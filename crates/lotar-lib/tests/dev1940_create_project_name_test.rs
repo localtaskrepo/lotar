@@ -104,7 +104,7 @@ const SURFACES: [(&str, Create); 3] = [
 #[test]
 fn sprint_release_and_links_hold_the_id_of_the_existing_project() {
     for (surface, create) in SURFACES {
-        for project in ["de", "De", "Delta", " DE "] {
+        for project in ["de", "De", "Delta", "delta", "DELTA", " DE "] {
             let ws = workspace();
             let case = format!("{surface} {project:?}");
             assert_eq!(create(json!({"title": "Planned work", "project": project, "sprints": [1], "releases": [1]})), "DE-2", "{case}");

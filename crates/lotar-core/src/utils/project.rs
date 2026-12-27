@@ -217,7 +217,8 @@ pub fn project_folder(prefix: &str, tasks_dir: &std::path::Path) -> Option<Strin
     existing_folder(&project_folders(tasks_dir), prefix)
 }
 
-/// The folder in `tasks_dir` of the project `input` names, by its prefix or its configured name.
+/// The folder in `tasks_dir` of the project `input` names: by its prefix, else by its configured name. For both the
+/// exact spelling wins over another letter case (DEV-2153).
 pub fn find_project(input: &str, tasks_dir: &std::path::Path) -> Option<String> {
     find_project_in(input, tasks_dir, &project_folders(tasks_dir))
 }
@@ -258,8 +259,9 @@ fn find_project_in(input: &str, tasks_dir: &std::path::Path, folders: &[String])
     {
         return Some(folder);
     }
-    let named = |folder: &&String| configured_name(tasks_dir, folder).is_some_and(|name| name == input);
-    folders.iter().find(named).cloned()
+    let named: Vec<(&String, String)> = folders.iter().filter_map(|folder| Some((folder, configured_name(tasks_dir, folder)?))).collect();
+    let exact = named.iter().find(|(_, name)| name == input);
+    exact.or_else(|| named.iter().find(|(_, name)| same_ignoring_case(name, input))).map(|(folder, _)| (*folder).clone())
 }
 
 /// Smart resolver that accepts either a project name or prefix and returns the appropriate prefix
@@ -274,16 +276,17 @@ pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String
     // to a project with a different configured name (Alpha vs Alphabet both
     // give ALPH), pick the next free prefix instead of merging the two
     // projects (DEV-269). A project named after its prefix (AUTH) has a
-    // different name too (DEV-1694); one without a name takes any.
+    // different name too (DEV-1694); one without a name takes any. A prefix
+    // that is another project's name is not free either: it would take that
+    // name over (DEV-2153).
     let generated_prefix = generate_project_prefix(input);
     let mut candidate = generated_prefix.clone();
     let mut suffix = 2;
     loop {
-        let Some(folder) = existing_folder(&folders, &candidate) else {
-            return candidate;
-        };
-        if configured_name(tasks_dir, &folder).is_none_or(|name| same_ignoring_case(&name, input)) {
-            return folder;
+        match existing_folder(&folders, &candidate) {
+            Some(folder) if configured_name(tasks_dir, &folder).is_none_or(|name| same_ignoring_case(&name, input)) => return folder,
+            None if find_project_in(&candidate, tasks_dir, &folders).is_none() => return candidate,
+            _ => {}
         }
         candidate = format!("{generated_prefix}{suffix}");
         suffix += 1;

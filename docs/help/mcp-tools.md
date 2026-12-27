@@ -20,7 +20,7 @@ Every MCP tool can be invoked directly (`method: "task/list"`) or through `tools
 
 ## Task Tools
 
-**Ticket numbers:** the tools that take `project` next to `id` or `ids[]` (`task_get`, `task_timeline`, `task_delete`, `task_restore`, `task_archive`, `task_unarchive` and the reference tools) also accept a number without its prefix, such as `"12"`. With `project` (a prefix in any letter case, or a project's name) it names that project's ticket only; without it, the default project's ticket, else the only ticket with that number. A number that fits no ticket, or several with none in the default project, is an error (an entry in `failed[]` for the bulk tools) and changes nothing. `task_update`, the comment tools and `task_move`, whose `project` is the target, need the full ID, such as `AUTH-12`.
+**Ticket numbers:** the tools that take `project` next to `id` or `ids[]` (`task_get`, `task_timeline`, `task_delete`, `task_restore`, `task_archive`, `task_unarchive` and the reference tools) also accept a number without its prefix, such as `"12"`. With `project` (a project's prefix or name, in any letter case) it names that project's ticket only; without it, the default project's ticket, else the only ticket with that number. A number that fits no ticket, or several with none in the default project, is an error (an entry in `failed[]` for the bulk tools) and changes nothing. `task_update`, the comment tools and `task_move`, whose `project` is the target, need the full ID, such as `AUTH-12`.
 
 **Repeated tickets:** the `task_bulk_*` tools handle each ticket once per call. A ticket named again in `ids[]`, also in another spelling the tool accepts (`AUTH-12`, `auth-012`) or by the ID it had before a move, counts once, at its first place, and `updated[]` lists it once.
 
@@ -35,7 +35,7 @@ Every MCP tool can be invoked directly (`method: "task/list"`) or through `tools
 - **Response:** JSON blob containing the saved `task` plus `metadata.appliedDefaults` (fields the server filled) and `metadata.enumHints` when available.
 - **Findings:** with `finding` (a stable key for a problem), the problem is reported once, as with [`lotar add --finding`](add.md#findings): the response adds `finding: {created, state, id}` (`state` is `new`, `recurred`, `open`, `suppressed` or `bundled`), and `task` is the ticket it names. With `bundle` too, a report joins today's bundle ticket as with [`lotar add --bundle`](add.md#bundles). When nothing was created there is no `metadata`.
 - **Similar tickets:** a created ticket's response adds `similar: [{id, title}]`, the open tickets of the project with a similar title ([Similar open tickets](add.md#similar-open-tickets)); left out when there are none.
-- **Project:** An explicit `project` is a project's prefix, in any letter case, or its name: `de` and `Delta` both create the task in project `DE` named `Delta`, as `lotar add -p` does. A name no project has starts a new project with the prefix and name [`lotar add -p`](add.md) gives it. When omitted, MCP uses the configured default project (`default.project` or `LOTAR_PROJECT`), else the existing project (first alphabetically), else a prefix from the repository folder name, for both enum validation and creation; it does not pre-validate against unrelated global values.
+- **Project:** An explicit `project` is a project's prefix or its name, in any letter case: `de`, `Delta` and `delta` all create the task in project `DE` named `Delta`, as `lotar add -p` does. A name no project has starts a new project with the prefix and name [`lotar add -p`](add.md) gives it. When omitted, MCP uses the configured default project (`default.project` or `LOTAR_PROJECT`), else the existing project (first alphabetically), else a prefix from the repository folder name, for both enum validation and creation; it does not pre-validate against unrelated global values.
 - **Type Alias:** A non-null `type` takes precedence over `task_type`; `type: null` permits the alias. This precedence is consistent in create, patch, and list filters, and REST follows it too.
 
 ### `task_get`
@@ -110,7 +110,7 @@ Reports add optional `report: {commits?, checks?, next?}` to plain comments only
 
 ### `task_move`
 
-- **Params:** `id` (an old ID of an already moved task works too), `project` (target prefix), optional `status`, `task_type`, `priority`, `reporter`, `assignee` (empty clears), `custom_fields` (`null` or `""` drops a field), `dry_run`, `force_archived`.
+- **Params:** `id` (an old ID of an already moved task works too), `project` (the target's prefix or name, in any letter case), optional `status`, `task_type`, `priority`, `reporter`, `assignee` (empty clears), `custom_fields` (`null` or `""` drops a field), `dry_run`, `force_archived`.
 - **Behavior:** gives the task the next free number in the target project, or its old number when it returns to a project it came from, and leaves a stub at the old ID that redirects every later request. Values the target does not have fall back to its defaults unless set; a custom field the target does not allow fails the call until it is set or dropped. Refused for deleted tasks, tasks with a running or queued agent job, archived tasks without `force_archived`, and values a [refusal rule](automation.md#refusing-a-change) of the target project turns down.
 - **Response:** `{from, to, changes: [{field, old, new}], dry_run, task: TaskDTO}`; `task.moved_from` lists earlier IDs.
 
@@ -265,18 +265,18 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** Paginated project metadata in `projects[]`, with `count`, `total`, `cursor`, `limit`, `hasMore`, and `nextCursor` (string or null). Projects are ordered by prefix.
 
 ### `project_stats`
-- **Params:** `name`: the project's prefix or full name. An unknown project is an error that lists the existing ones; an empty or blank name returns `-32602`.
+- **Params:** `name`: the project's prefix or full name, in any letter case. An unknown project is an error that lists the existing ones; an empty or blank name returns `-32602`.
 - **Response:** Aggregated stats (open counts, priorities, etc.) for the requested project.
 
 ## Config Tools
 
 ### `config_show`
-- **Params:** `global` (bool) and optional `project` scope: the prefix or the full name. An unknown project is an error that lists the existing ones; the default project may not exist yet.
+- **Params:** `global` (bool) and optional `project` scope: the prefix or the full name, in any letter case. An unknown project is an error that lists the existing ones; the default project may not exist yet.
 - **Response:** Pretty-printed YAML-equivalent JSON representing the resolved config at the requested scope.
 
 ### `config_set`
 - **Params:** `values` map of key→string plus optional `global`/`project` selectors. Values must be strings — non-string values are rejected by the schema (silent coercion was removed).
-- **Project:** `project` takes the prefix or the full name of an existing project; without it, the default project is used. An unknown project, or a default project without a folder, is an error (`Project 'GHOST' not found`) and nothing is created.
+- **Project:** `project` takes the prefix or the full name of an existing project, in any letter case; without it, the default project is used. An unknown project, or a default project without a folder, is an error (`Project 'GHOST' not found`) and nothing is created.
 - **Review delegation:** `{"project":"AUTH","values":{"review.reviewers":"alice,bob"}}` opts that project into named reviewers. A JSON-array string is also accepted; an empty string clears delegation. The setting is project-only, rejects directives/wildcards, and never bypasses active-job locks. See [review resolution](./status.md#review-resolution).
 - **Response:** Text summary indicating success along with any validation warnings/info from the config service.
 

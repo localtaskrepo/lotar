@@ -264,6 +264,60 @@ fn rest_config_set_default_project_finds_the_project_as_the_flag_does() {
     }
 }
 
+/// Projects with these prefixes and names, each with a ticket 1.
+fn named_workspace(projects: &[(&str, &str)]) -> Workspace {
+    let ws = Workspace::new(&projects.iter().map(|(prefix, _)| *prefix).collect::<Vec<_>>());
+    for (prefix, name) in projects {
+        ws.write(prefix, "config.yml", &format!("project:\n  name: {name}\n"));
+    }
+    ws
+}
+
+/// DEV-2153: `beta` is the project named `Beta`, not a new one.
+#[test]
+fn a_project_name_is_found_in_any_letter_case() {
+    for (name, spellings) in [("Beta", ["beta", "BETA"]), ("Été", ["été", "ÉTÉ"])] {
+        for typed in spellings {
+            let ws = named_workspace(&[("BB", name), ("WEB", "Site")]);
+            assert!(ws.ok(&["add", "two", "-p", typed]).contains("BB-2"), "{typed}");
+            let output = ws.command(&["add", "three"]).env("LOTAR_PROJECT", typed).output().unwrap();
+            assert!(String::from_utf8_lossy(&output.stdout).contains("BB-3"), "{typed}: {output:?}");
+            mcp_create(&ws, "four", Some(typed));
+            assert!(ws.tasks().join("BB/4.yml").exists(), "{typed}");
+
+            assert!(ws.ok(&["list", "-p", typed]).contains("BB-3"), "{typed}");
+            assert!(ws.ok(&["list", &format!("project:{typed}")]).contains("BB-3"), "{typed}");
+            assert!(ws.ok(&["config", "show", "--project", typed]).contains(name), "{typed}");
+            assert!(ws.ok(&["task", "move", "WEB-1", "--to", typed]).contains("BB-5"), "{typed}");
+            assert_eq!(ws.projects(), ["BB", "WEB"], "{typed}");
+        }
+    }
+}
+
+#[test]
+fn a_prefix_then_the_exact_name_win_over_a_name_in_another_letter_case() {
+    let ws = named_workspace(&[("BB", "Beta"), ("CC", "BETA")]);
+    for (typed, prefix) in [("Beta", "BB"), ("BETA", "CC"), ("beta", "BB"), ("cc", "CC")] {
+        assert_eq!(resolve_project_input(typed, &ws.tasks()), prefix, "{typed}");
+    }
+    let ws = named_workspace(&[("BB", "Beta"), ("BETA", "Other")]);
+    assert_eq!(resolve_project_input("beta", &ws.tasks()), "BETA");
+}
+
+/// The prefix of a new project is never another project's name: that project would no longer be found by it.
+#[test]
+fn a_new_project_gets_no_prefix_that_is_another_projects_name() {
+    let ws = named_workspace(&[("BB", "Beta")]);
+    assert!(!ws.run(&["list", "-p", "Betamax"]).status.success());
+    for number in [1, 2] {
+        assert!(ws.ok(&["add", "new", "-p", "Betamax"]).contains(&format!("BETA2-{number}")));
+    }
+    mcp_create(&ws, "three", Some("Betamax"));
+    assert_eq!(ws.projects(), ["BB", "BETA2"]);
+    assert!(ws.tasks().join("BETA2/3.yml").exists());
+    assert!(ws.ok(&["add", "old", "-p", "beta"]).contains("BB-2"));
+}
+
 fn mcp_create(ws: &Workspace, title: &str, env_project: Option<&str>) {
     mcp_create_with(ws, title, &["mcp"], env_project);
 }

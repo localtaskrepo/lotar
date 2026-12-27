@@ -17,7 +17,7 @@ Display the effective configuration for the global scope (default) or a specific
 lotar config show [--project=PREFIX_OR_NAME] [--explain] [--full]
 ```
 Options:
-- `--project` — Accepts a project prefix, project directory, or friendly name. If omitted, the command shows the merged global configuration and honors the CLI-wide `--project` flag when present. A name without a project is an error (exit code 1) that lists the existing projects.
+- `--project` — Accepts a project prefix, project directory, or friendly name, in any letter case. If omitted, the command shows the merged global configuration and honors the CLI-wide `--project` flag when present. A name without a project is an error (exit code 1) that lists the existing projects.
 - `--explain` — For text output, annotate each key with inline comments showing whether the value came from `--config` (`cli`), env, home, global, or project configuration. JSON output always includes a `sources` map regardless of this flag.
 - `--full` — Emit the entire effective configuration (canonical YAML by default, JSON payload when `--format=json`), its keys spelled as a config file reads them. Without `--full`, only non-default values from the allowed sources are shown, and the values `--config` sets, also when they equal the default.
 
@@ -238,7 +238,7 @@ Projects automatically get prefixes generated from their names:
 
 A prefix holds only letters, digits, `-` and `_`, and starts with a letter or digit. When the rules above give anything else, every other character than a letter or digit separates words: several words give their first letters (`my.x` → `MX`, `a b` → `AB`, `My & Co` → `MC`), one word its first 4 characters (`c++` → `C`). A name without a letter or digit gives `PROJ`. Leading `.` and `@` are dropped first (`.tmp` → `TMP`).
 
-`--project` finds an existing project by its prefix, in any case, or by its configured `project.name`. A name that matches neither never selects a project with another name, also when both give the same prefix: with a project `AUTH` named `AUTH`, `--project=AUTHOR` means the next free prefix, `AUTH2`, and [`lotar add`](./add.md#project-resolution) starts that project. The commands that only read (`list`, `config show`, `stats`, `changelog`, `sprint backlog`, `release backlog`) fail instead and list the existing projects: `Project 'AUTHOR' not found. Existing projects: AUTH.` Only a name you give is checked: a default project may not exist yet. Only a project without a `project.name` answers to every name that gives its prefix.
+`--project` finds an existing project by its prefix, else by its configured `project.name`. Letter case doesn't matter for either; when several projects match, the exact spelling wins, then the first by folder name. A name that matches neither never selects a project with another name, also when both give the same prefix: with a project `AUTH` named `AUTH`, `--project=AUTHOR` means the next free prefix, `AUTH2`, and [`lotar add`](./add.md#project-resolution) starts that project. A prefix that is another project's name isn't free either. The commands that only read (`list`, `config show`, `stats`, `changelog`, `sprint backlog`, `release backlog`) fail instead and list the existing projects: `Project 'AUTHOR' not found. Existing projects: AUTH.` Only a name you give is checked: a default project may not exist yet. Only a project without a `project.name` answers to every name that gives its prefix.
 
 ### Dry-Run Mode
 Use `--dry-run` to preview changes without applying them:

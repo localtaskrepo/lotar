@@ -263,7 +263,7 @@ Notes:
 | Symptom | Try this |
 | --- | --- |
 | “Task not found” or inconsistent IDs | Confirm you’re in the right workspace (`lotar status --explain` also prints context) or pass `--project`. |
-| `Project 'WBE' not found. Existing projects: …` | `--project` or `project:` names no project (exit code 1). Use a listed prefix, in any case, or the project's full name. A project without tickets is no error: it has an empty list. |
+| `Project 'WBE' not found. Existing projects: …` | `--project` or `project:` names no project (exit code 1). Use a listed prefix or the project's full name, in any letter case. A project without tickets is no error: it has an empty list. |
 | Filters return nothing | Drop the custom-field term to make sure the field exists; custom keys must match your config names. |
 | Sorting feels off | Ties between equal values always break by canonical ID ascending, even with `--reverse` (which flips the primary order only). Use `--sort-by field:<name>` for custom fields; tasks missing the field sort first ascending and last descending. |
 

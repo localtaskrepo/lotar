@@ -1,19 +1,73 @@
 title: 'lotar scan misses ;; TODO, %% TODO and ## TODO comments: a doubled comment token hides the signal word'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:06:18.389253+00:00
-modified: 2026-12-27T20:23:57.950458+00:00
+modified: 2026-12-27T20:29:54.223896+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-2129
   related:
   - DEV-2129
+comments:
+- date: 2026-12-27T20:27:20.157564+00:00
+  author: claude
+  text: |-
+    `lotar scan` now finds `;; TODO`, `%% TODO`, `## TODO` and longer runs such as `;;; TODO`, and writes the key after the signal word.
+
+    - **Fix:** in `crates/lotar-core/src/scanner.rs` a comment now starts after all repeats of its own token. Finding and inserting the key share this, so both agree.
+    - **Unchanged on purpose:** only the comment's own token may repeat. `// #TODO` in JS or a commented-out `#todo` selector in SCSS is still no finding.
+    - **Effect:** the next scan of an existing repo can report comments it missed before.
+    - **Test first:** `dev2135_scan_doubled_token_test.rs` failed before the fix (`;; TODO` in `.clj`), passes now.
+    - **Real run:** the built `lotar scan` found all 6 comments in `.clj`, `.erl` and `.py` files and inserted `(E2E-1)` to `(E2E-6)`.
+    - **Docs:** `docs/help/scan.md` names the repeated tokens.
+    - **Overlap:** none; `main` has no newer change to these files and merges cleanly. No other T3 thread was running in the project.
+  report:
+    commits:
+    - hash: d1ced17c4
+      what: skip a repeated comment token before the signal word
+    checks:
+    - command: cargo nextest run -E 'test(/scan/)'
+      result: passed
+      reason: 175 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review on another model
+  job: job-20261227T202344.804Z-13
+- date: 2026-12-27T20:29:37.306927+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d1ced17c4` on `agent/DEV-2135` (`crates/lotar-core/src/scanner.rs`, `crates/lotar-lib/tests/dev2135_scan_doubled_token_test.rs`, `docs/help/scan.md`), ticket `DEV-2135`, related `DEV-2129`, and recent `main` history on the touched files (no newer changes on `main`).
+    - **Fix:** skipping consecutive repeats of the matched line-comment `token` in `CommentLexer::read` (`tail.trim_start_matches(token)`) keeps discovery, key insertion, attribute stripping, and mention tracking aligned without allowing foreign symbols like `// #TODO` or `;; #TODO` to trigger findings.
+    - **Done when:** `;;`, `;;;`, `%%`, `%%%`, `##`, `###`, `////`, and `---` cases are covered for both discovery and key insertion, along with negative cases; `docs/help/scan.md` matches the behavior.
+    - **Checks:** `worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/scan/)'`, `npm run lint`, and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`) all passed; working tree clean, no UI changes, no findings.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: full suites run in merge
+  job: job-20261227T202731.527Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab36b317f8369faa99ff5107b304f384e55e7b1a3153c5186b7f787b7bbc73a36
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0e7dc6891b9441cadd616ad5ac3d2be436456a8b81f1b143d28d0f42afd4625
 description: |-
   Found in the review of DEV-2129. In Clojure, Scheme, Racket and Common Lisp a line comment is usually written `;;`, in Erlang `%%`. Now that DEV-2129 reads these files, `lotar scan` finds `; TODO: x` but not `;; TODO: x` (or `%% TODO: x` in `.erl`, `## TODO: x` in `.py`, `;; TODO` in `.ini`), and doesn't say it skipped them. `/// TODO` and `--- TODO` are found.
 
@@ -23,8 +77,8 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: `;; TODO: x` in `.clj`, `%% TODO: x` in `.erl` and `## TODO: x` in `.py` are each found, with the key written after the signal word.
-  - [ ] A line such as `;;; TODO` or `%%% TODO` is found too.
+  - [x] A failing test first: `;; TODO: x` in `.clj`, `%% TODO: x` in `.erl` and `## TODO: x` in `.py` are each found, with the key written after the signal word.
+  - [x] A line such as `;;; TODO` or `%%% TODO` is found too.
 tags:
 - scan
 - lexer
@@ -62,3 +116,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab36b317f8369faa99ff5107b304f384e55e7b1a3153c5186b7f787b7bbc73a36
+- at: 2026-12-27T20:27:20.016785+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T20:27:30.035356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T20:27:35.183895+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0e7dc6891b9441cadd616ad5ac3d2be436456a8b81f1b143d28d0f42afd4625
+- at: 2026-12-27T20:29:53.988849+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, lexer, spare
+    new: scan, lexer, spare, review-passed
+- at: 2026-12-27T20:29:54.223896+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, lexer, spare, review-passed
+    new: scan, lexer, spare
+fix_provider: claude
