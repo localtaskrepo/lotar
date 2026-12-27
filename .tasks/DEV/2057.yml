@@ -1,11 +1,11 @@
 title: MCP task_list says 'No tasks match' for a misspelled filter such as asignee:bob without a hint, where lotar list names it
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:21:54.671643+00:00
-modified: 2026-12-27T11:22:24.134754+00:00
+modified: 2026-12-27T11:34:06.557066+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +13,40 @@ relationships:
   - DEV-1644
   - DEV-1957
   - DEV-1825
+  - DEV-1992
+comments:
+- date: 2026-12-27T11:33:54.213315+00:00
+  author: claude
+  text: |-
+    MCP `task_list`, `sprint_backlog` and `release_backlog` now name a misspelled filter in `query`, with the same text as `lotar list`.
+
+    - **`task_list`**: the hint follows the usual `message`: `No tasks match the filters. "asignee:" is no filter, so it was searched as text. Did you mean "assignee:"?`
+    - **Backlogs**: the hint is in a new `message` field, left out when there is none.
+    - **Shared logic**: moved from `search.rs` to `crates/lotar-lib/src/services/filter_hints.rs`; the CLI uses it too, and its existing hint tests pass unchanged.
+    - **If the hint fails** (such as a broken project config), the list still comes back without it. Tested for all three tools.
+    - **Only `query` is checked**: the `search` param stays plain text.
+    - **Test**: `dev2057_mcp_filter_hint_test.rs`; 3 of its 5 tests failed without the MCP change, the other 2 guard what must stay.
+    - **Docs**: `docs/help/mcp-tools.md`, `docs/help/list.md`.
+    - **Overlap**: DEV-1992 (merging) edits another line of `docs/help/mcp-tools.md`; I told its thread. No conflict with `main`.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: cacd284a6
+      what: MCP lists give the misspelled-filter hint of lotar list
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest: mcp, list, backlog, search, release, help, docs, filter, hint tests (748)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T112224.365Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf1014b445a315939090c65b7937da7a3a74a83fcc44dca233e2c0308f1aa729
 description: |-
   MCP `task_list` answers a misspelled filter in `query` with "No tasks match the filters.", so an agent concludes there are no such tickets. `lotar list` names the mistake (DEV-1644, DEV-1957). Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch project:
 
@@ -30,14 +64,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `task_list` with `query` `asignee:bob` or `asignee=bob` and no match says so in `message`, with the closest filter, in the same cases as `lotar list`. Without a close filter it points to the list of filters.
-  - [ ] `-asignee:bob` gets the hint also when tickets are listed.
-  - [ ] No hint for a declared custom field, or a field that a ticket of the listed projects has (archived and deleted ones count).
-  - [ ] `sprint_backlog` and `release_backlog` give the same hint for their `query`, in a `message` field that is left out when there is none.
-  - [ ] Matches, counts and paging stay as they are; a hint is never an error. If working out the hint fails, the list is still returned.
-  - [ ] `lotar list` prints the same text as before.
-  - [ ] A test that fails before the fix covers the three tools.
-  - [ ] `docs/help/mcp-tools.md` and `docs/help/list.md` say it.
+  - [x] `task_list` with `query` `asignee:bob` or `asignee=bob` and no match says so in `message`, with the closest filter, in the same cases as `lotar list`. Without a close filter it points to the list of filters.
+  - [x] `-asignee:bob` gets the hint also when tickets are listed.
+  - [x] No hint for a declared custom field, or a field that a ticket of the listed projects has (archived and deleted ones count).
+  - [x] `sprint_backlog` and `release_backlog` give the same hint for their `query`, in a `message` field that is left out when there is none.
+  - [x] Matches, counts and paging stay as they are; a hint is never an error. If working out the hint fails, the list is still returned.
+  - [x] `lotar list` prints the same text as before.
+  - [x] A test that fails before the fix covers the three tools.
+  - [x] `docs/help/mcp-tools.md` and `docs/help/list.md` say it.
 tags:
 - spare
 history:
@@ -62,3 +96,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:28:38.914700+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:28:40.396463+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf1014b445a315939090c65b7937da7a3a74a83fcc44dca233e2c0308f1aa729
+- at: 2026-12-27T11:33:53.819938+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-27T11:33:55.262477+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1992"]}'
+- at: 2026-12-27T11:34:06.557066+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

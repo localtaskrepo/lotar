@@ -953,6 +953,29 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, layer: G
     merge_global_layer!(resolved <- layer, keys, defaults);
 }
 
+/// What a project with `project_config`, saved or not yet, resolves to in
+/// `tasks_dir`. Neither validated nor cached.
+pub fn resolve_project_layers(tasks_dir: &Path, project_config: ProjectConfig) -> ResolvedConfig {
+    // Precedence: CLI > env > project > home > global > defaults (in a served
+    // folder: project > global > instance > home). Env names
+    // the current process (an agent job, CI), so it outranks the shared
+    // project file (DEV-404).
+
+    // 1) The config files: defaults -> global -> home, in a served folder
+    // defaults -> home -> instance -> global
+    let mut resolved = ResolvedConfig::from_global(file_layers(tasks_dir));
+
+    // 2) Apply project-specific config over home/global
+    apply_project_config_overrides(&mut resolved, project_config);
+
+    // 3) Overlay environment variables (higher than project/home/global)
+    let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot_in(tasks_dir);
+    let env_keys = env_layer_keys(&env_snapshot);
+    overlay_global_into_resolved_with(&mut resolved, env_snapshot.global, &env_keys);
+    apply_cli_overrides(&mut resolved, Some(tasks_dir));
+    resolved
+}
+
 /// Get project-specific configuration by merging with global config
 pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str, tasks_dir: &std::path::Path) -> Result<ResolvedConfig, ConfigError> {
     // Fast path: per-project entries share the base cache map (keyed with a
@@ -971,24 +994,8 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
         return Ok(cached.resolved.clone());
     }
 
-    // Precedence: CLI > env > project > home > global > defaults (in a served
-    // folder: project > global > instance > home). Env names
-    // the current process (an agent job, CI), so it outranks the shared
-    // project file (DEV-404).
-
-    // 1) The config files: defaults -> global -> home, in a served folder
-    // defaults -> home -> instance -> global
-    let mut resolved = ResolvedConfig::from_global(file_layers(tasks_dir));
-
-    // 3) Apply project-specific config over home/global
     let project_config = crate::config::persistence::load_project_config_from_dir(project_name, tasks_dir)?;
-    apply_project_config_overrides(&mut resolved, project_config);
-
-    // 4) Overlay environment variables (higher than project/home/global)
-    let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot_in(tasks_dir);
-    let env_keys = env_layer_keys(&env_snapshot);
-    overlay_global_into_resolved_with(&mut resolved, env_snapshot.global, &env_keys);
-    apply_cli_overrides(&mut resolved, Some(tasks_dir));
+    let resolved = resolve_project_layers(tasks_dir, project_config);
 
     // DEV-21 read-time enforcement for the project-resolved chain (show/
     // inspect effective views use this path directly). Invalid explicit

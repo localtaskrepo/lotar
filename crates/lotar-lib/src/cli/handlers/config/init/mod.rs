@@ -15,7 +15,7 @@ use std::path::Path;
 use super::ConfigHandler;
 use super::validate::render_finding;
 use crate::config::manager::ConfigManager;
-use crate::config::resolution::default_priority_is_set;
+use crate::config::resolution::{default_priority_is_set, resolve_project_layers};
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
 use crate::config::validation::ConfigValidator;
 use crate::config::validation::errors::ValidationResult;
@@ -221,14 +221,26 @@ fn init_global(
     Ok(())
 }
 
-/// Fails when the project's config can't be written, and shows its warnings.
+/// Fails when the project's config can't be written, and shows its warnings, with those
+/// `lotar config validate --project` would give for the default status and priority.
 fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
     validate_init_path(tasks_root, Some(prefix))?;
     let path = crate::utils::paths::project_config_path(tasks_root, prefix);
     if path.exists() && !force {
         return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()).into());
     }
-    report_validation(&ConfigValidator::new(tasks_root).validate_project_config(cfg), "project", renderer)
+    let validator = ConfigValidator::new(tasks_root);
+    let mut result = validator.validate_project_config(cfg);
+    // The project's own lists are checked above; a default can also miss from an inherited list (DEV-2053).
+    let resolved = resolve_project_layers(tasks_root, cfg.clone());
+    let inherited = validator.validate_resolved_config(&resolved, || cfg.default_priority.is_some() || default_priority_is_set(tasks_root, None));
+    for warning in inherited.warnings {
+        let is_default = matches!(warning.field.as_deref(), Some("default_status" | "default_priority"));
+        if is_default && !result.warnings.iter().any(|shown| shown.field == warning.field) {
+            result.add_error(warning);
+        }
+    }
+    report_validation(&result, "project", renderer)
 }
 
 /// Shows what `lotar config validate --global` would find in the global config, and fails on errors.

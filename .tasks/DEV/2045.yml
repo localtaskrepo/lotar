@@ -5,11 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T09:00:47.463524+00:00
-modified: 2026-12-27T11:07:30.891292+00:00
+modified: 2026-12-27T11:28:14.001448+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2039
+  blocks:
+  - DEV-2056
   related:
   - DEV-2039
   - DEV-2056
@@ -172,4 +174,9 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, job-paused
+- at: 2026-12-27T11:28:14.001448+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2056"]}'
 fix_provider: claude

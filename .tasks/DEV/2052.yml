@@ -1,17 +1,18 @@
 title: A mistake inside a sync remote's mapping passes config validate and sync check, and the field silently never syncs
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T09:56:04.078951+00:00
-modified: 2026-12-27T11:01:32.101868+00:00
+modified: 2026-12-27T11:27:35.319280+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2048
   - DEV-2028
   - DEV-2047
+  - DEV-2060
 comments:
 - date: 2026-12-27T11:01:20.030495+00:00
   author: claude
@@ -45,8 +46,41 @@ comments:
       reason: tested with a local stand-in for GitHub
     next: Review and merge
   job: job-20261227T095634.943Z-2
+- date: 2026-12-27T11:27:26.843922+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `003504117` against the ticket, related work, main history and push/pull code. No blocking findings. The worktree is clean.
+    - Confirmed six tests failed before the fix. The rerun covers inherited mappings, field aliases, partial values, strict verification and successful `sync check` with warnings.
+    - The unchecked criterion is covered by `documented_mappings_and_scaffolds_have_no_mistake` and the updated `docs/help/sync.md`. Both uncommented scaffolds passed.
+    - Filed DEV-2060 for an existing bug in `crates/lotar-lib/src/services/sync_service/push.rs:418`. Only lowercase `closed` closes a new issue. DEV-2052 explicitly leaves push unchanged.
+  report:
+    commits:
+    - hash: '003504117'
+      what: reviewed sync mapping validation
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2052_/) + test(/sync/) + test(/verify/) + test(/config/) + test(/docs|help/)'
+      result: passed
+      reason: 782 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests, no smoke selected
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: live GitHub and Jira
+      result: not_run
+      reason: local GitHub stand-in
+    next: Merge DEV-2052. Track the existing push issue separately in DEV-2060.
+  job: job-20261227T110132.364Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8700eda2f7b7353a87cdce412f7c57e74274ed4a5c97cc3db8e3999facd93813
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a32fa8f61b05f42c03ac23cb677cafd82cfad493d459dcc51979c41e5abc7e3
 description: |-
   A misspelled field name, status or GitHub state inside `remotes.<name>.mapping` is accepted everywhere. The push reports success, but leaves that field out. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
 
@@ -166,4 +200,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T11:25:49.902046+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a32fa8f61b05f42c03ac23cb677cafd82cfad493d459dcc51979c41e5abc7e3
+- at: 2026-12-27T11:27:16.246560+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2060"]}'
+- at: 2026-12-27T11:27:34.953321+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, config, spare
+    new: sync, config, spare, review-passed
+- at: 2026-12-27T11:27:35.319280+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, config, spare, review-passed
+    new: sync, config, spare
 fix_provider: claude

@@ -1,17 +1,19 @@
 title: 'REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T11:22:25.535718+00:00
+modified: 2026-12-27T11:34:47.935765+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2054
   - DEV-2021
   - DEV-2022
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
 description: |-
   Several REST read endpoints ignore a query parameter they don't know. A misspelled `project` then returns every project's data with a 200. Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch workspace with projects AB and CD:
 
@@ -54,3 +56,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:34:44.909207+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:34:47.935765+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43

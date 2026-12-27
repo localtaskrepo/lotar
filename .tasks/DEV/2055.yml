@@ -1,17 +1,153 @@
 title: 'Web UI: the tooltip of a question option that clears a field ends in nothing (sets assignee: )'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T10:43:20.783611+00:00
-modified: 2026-12-27T11:22:27.992339+00:00
+modified: 2026-12-27T11:29:46.422157+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2049
+  - DEV-2061
+  - DEV-2062
+comments:
+- date: 2026-12-27T11:26:23.461912+00:00
+  author: claude
+  text: |-
+    The tooltip of a question option now says which fields it clears.
+
+    - Before: `Free it (sets assignee: ; tags: )`. Now: `Free it (clears assignee, tags)`
+    - Both kinds: `Close and free it (sets status: Done; clears assignee)`. Other values still read `sets status: Done`
+    - An option with an empty `set` shows only its label; before, it ended in `(sets )`
+    - Change: `optionTitle` in `view/components/QuestionPrompt.vue`; 4 of the 5 new cases in `view/__tests__/QuestionPrompt.spec.ts` failed on the old code
+    - Read in Chromium from the `title` of the buttons in the ticket panel, Tasks list and board, light and dark, at 1920, 1440 and 390 px
+    - No overlap with main in these files. DEV-2049 (`agent/DEV-2049`) merges cleanly with this; its `null` values read as cleared too
+
+    **Screenshots:** headless Chromium doesn't draw native tooltips, so before and after look the same. 14 of the 18 pairs are byte-identical. `board` dark and light at 1440, `panel` dark at 1440 and `panel` light at 1920 differ by at most 2 of 255 per colour channel, which is not visible.
+
+    - [board-before-dark-1440](attachment:board-before-dark-1440.777358973496e7eab9e9988c29f29870.png)
+    - [board-before-dark-1920](attachment:board-before-dark-1920.fa21007944a882cd2eeea987c5c210d9.png)
+    - [board-before-dark-390](attachment:board-before-dark-390.72ee20cc5abc58f81f6785302ebca95a.png)
+    - [board-before-light-1440](attachment:board-before-light-1440.6eabb2a3fef946e51b59dec53f47dc10.png)
+    - [board-before-light-1920](attachment:board-before-light-1920.6a02065cd6b59c7c9cae0bf3b27c58c4.png)
+    - [board-before-light-390](attachment:board-before-light-390.0cd2ed16b938f914eb6074ebf625562a.png)
+    - [list-before-dark-1440](attachment:list-before-dark-1440.1bc51ba8cee36ed4f0435a8fdd894029.png)
+    - [list-before-dark-1920](attachment:list-before-dark-1920.81be3d45f0323037c363e8ce7e8432ea.png)
+    - [list-before-dark-390](attachment:list-before-dark-390.dd26cbb1cd6b1f260052e08b7c71f9fb.png)
+    - [list-before-light-1440](attachment:list-before-light-1440.d342b7293faa4a2bdca674128368b55c.png)
+    - [list-before-light-1920](attachment:list-before-light-1920.dcc94ca4b348e4f68a195daaf8281deb.png)
+    - [list-before-light-390](attachment:list-before-light-390.bc722ce537c2da08a3bb2cf806a0250c.png)
+    - [panel-before-dark-1440](attachment:panel-before-dark-1440.50f541c364ce6dbf1d6441c564bd09be.png)
+    - [panel-before-dark-1920](attachment:panel-before-dark-1920.f71de7082ef976b55dd414f90cac0c98.png)
+    - [panel-before-dark-390](attachment:panel-before-dark-390.56ad8fece88f7c30af5a2be5dbac6d50.png)
+    - [panel-before-light-1440](attachment:panel-before-light-1440.6ccd47939e7cd65f4571ff22dd4d7723.png)
+    - [panel-before-light-1920](attachment:panel-before-light-1920.71eb35c790c2639920115400e453543d.png)
+    - [panel-before-light-390](attachment:panel-before-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png)
+    - [board-after-dark-1440](attachment:board-after-dark-1440.e274e31b61fe70a83b12b7a7969bedd8.png)
+    - [board-after-dark-1920](attachment:board-after-dark-1920.fa21007944a882cd2eeea987c5c210d9.png)
+    - [board-after-dark-390](attachment:board-after-dark-390.72ee20cc5abc58f81f6785302ebca95a.png)
+    - [board-after-light-1440](attachment:board-after-light-1440.3a78a1539f6ea5d63746d448368e5f6e.png)
+    - [board-after-light-1920](attachment:board-after-light-1920.6a02065cd6b59c7c9cae0bf3b27c58c4.png)
+    - [board-after-light-390](attachment:board-after-light-390.0cd2ed16b938f914eb6074ebf625562a.png)
+    - [list-after-dark-1440](attachment:list-after-dark-1440.1bc51ba8cee36ed4f0435a8fdd894029.png)
+    - [list-after-dark-1920](attachment:list-after-dark-1920.81be3d45f0323037c363e8ce7e8432ea.png)
+    - [list-after-dark-390](attachment:list-after-dark-390.dd26cbb1cd6b1f260052e08b7c71f9fb.png)
+    - [list-after-light-1440](attachment:list-after-light-1440.d342b7293faa4a2bdca674128368b55c.png)
+    - [list-after-light-1920](attachment:list-after-light-1920.dcc94ca4b348e4f68a195daaf8281deb.png)
+    - [list-after-light-390](attachment:list-after-light-390.bc722ce537c2da08a3bb2cf806a0250c.png)
+    - [panel-after-dark-1440](attachment:panel-after-dark-1440.4025515bf3bf2ff7f7485918f232e79d.png)
+    - [panel-after-dark-1920](attachment:panel-after-dark-1920.f71de7082ef976b55dd414f90cac0c98.png)
+    - [panel-after-dark-390](attachment:panel-after-dark-390.56ad8fece88f7c30af5a2be5dbac6d50.png)
+    - [panel-after-light-1440](attachment:panel-after-light-1440.6ccd47939e7cd65f4571ff22dd4d7723.png)
+    - [panel-after-light-1920](attachment:panel-after-light-1920.d208b3481d235c4b79a4a5e41241445e.png)
+    - [panel-after-light-390](attachment:panel-after-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png)
+  report:
+    commits:
+    - hash: e05c96117
+      what: tooltip says clears <field> for empty values, with unit tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build (after npm run build:smoke; 43 unit specs, perf.budgets smoke)
+      result: passed
+    - command: smoke ui.question-comments
+      result: passed
+    - command: agent-browser snapshot and Lighthouse
+      result: not_run
+      reason: only the title text changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T112214.779Z-15
+- date: 2026-12-27T11:26:39.244690+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261227T112635.255Z-16
+- date: 2026-12-27T11:29:36.197178+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `e05c96117` against `main`, file history, DEV-2049 and the option contract. Only `view/components/QuestionPrompt.vue` and `view/__tests__/QuestionPrompt.spec.ts` changed. No blocking findings.
+    - Replayed the spec against the parent in scratch. Four cases failed, including empty assignee and tags. On this branch all 391 affected unit tests, performance budgets and five question smoke tests passed. Worktree setup passed and git stayed clean.
+    - Read all 36 ticket shots and 18 fresh Chromium shots across both themes at 1920, 1440 and 390 px. No visible regression. At 390 px I used the list and board question toggles and panel Comments. No sideways scrolling.
+    - Native tooltips are absent from screenshots. Verified the actual button titles for clear, set and mixed options in all 18 cases. `agent-browser snapshot -i` showed named answer buttons.
+    - Lighthouse flagged existing panel issues outside this diff. Filed DEV-2061 for unnamed dropdowns and DEV-2062 for the dialog role.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.question-comments.smoke.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge e05c96117
+  job: job-20261227T112642.292Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823732ce25d194c0172e1936eb86f7b074891a19c4439b72ff870443fc85c720
+- attachment: board-before-dark-1440.777358973496e7eab9e9988c29f29870.png
+- attachment: board-before-dark-1920.fa21007944a882cd2eeea987c5c210d9.png
+- attachment: board-before-dark-390.72ee20cc5abc58f81f6785302ebca95a.png
+- attachment: board-before-light-1440.6eabb2a3fef946e51b59dec53f47dc10.png
+- attachment: board-before-light-1920.6a02065cd6b59c7c9cae0bf3b27c58c4.png
+- attachment: board-before-light-390.0cd2ed16b938f914eb6074ebf625562a.png
+- attachment: list-before-dark-1440.1bc51ba8cee36ed4f0435a8fdd894029.png
+- attachment: list-before-dark-1920.81be3d45f0323037c363e8ce7e8432ea.png
+- attachment: list-before-dark-390.dd26cbb1cd6b1f260052e08b7c71f9fb.png
+- attachment: list-before-light-1440.d342b7293faa4a2bdca674128368b55c.png
+- attachment: list-before-light-1920.dcc94ca4b348e4f68a195daaf8281deb.png
+- attachment: list-before-light-390.bc722ce537c2da08a3bb2cf806a0250c.png
+- attachment: panel-before-dark-1440.50f541c364ce6dbf1d6441c564bd09be.png
+- attachment: panel-before-dark-1920.f71de7082ef976b55dd414f90cac0c98.png
+- attachment: panel-before-dark-390.56ad8fece88f7c30af5a2be5dbac6d50.png
+- attachment: panel-before-light-1440.6ccd47939e7cd65f4571ff22dd4d7723.png
+- attachment: panel-before-light-1920.71eb35c790c2639920115400e453543d.png
+- attachment: panel-before-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png
+- attachment: board-after-dark-1440.e274e31b61fe70a83b12b7a7969bedd8.png
+- attachment: board-after-dark-1920.fa21007944a882cd2eeea987c5c210d9.png
+- attachment: board-after-dark-390.72ee20cc5abc58f81f6785302ebca95a.png
+- attachment: board-after-light-1440.3a78a1539f6ea5d63746d448368e5f6e.png
+- attachment: board-after-light-1920.6a02065cd6b59c7c9cae0bf3b27c58c4.png
+- attachment: board-after-light-390.0cd2ed16b938f914eb6074ebf625562a.png
+- attachment: list-after-dark-1440.1bc51ba8cee36ed4f0435a8fdd894029.png
+- attachment: list-after-dark-1920.81be3d45f0323037c363e8ce7e8432ea.png
+- attachment: list-after-dark-390.dd26cbb1cd6b1f260052e08b7c71f9fb.png
+- attachment: list-after-light-1440.d342b7293faa4a2bdca674128368b55c.png
+- attachment: list-after-light-1920.dcc94ca4b348e4f68a195daaf8281deb.png
+- attachment: list-after-light-390.bc722ce537c2da08a3bb2cf806a0250c.png
+- attachment: panel-after-dark-1440.4025515bf3bf2ff7f7485918f232e79d.png
+- attachment: panel-after-dark-1920.f71de7082ef976b55dd414f90cac0c98.png
+- attachment: panel-after-dark-390.56ad8fece88f7c30af5a2be5dbac6d50.png
+- attachment: panel-after-light-1440.6ccd47939e7cd65f4571ff22dd4d7723.png
+- attachment: panel-after-light-1920.d208b3481d235c4b79a4a5e41241445e.png
+- attachment: panel-after-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa8b633ee6697b66d5c80e55a341e31c4c1db2785e9e576bfcbd85f3ea5678df
 description: |-
   An option that clears a field, such as `set: { assignee: '' }`, shows the tooltip `Free it (sets assignee: )`. It doesn't say that the field is cleared.
 
@@ -19,11 +155,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing unit test first: an option with an empty `assignee` and `tags: []`.
-  - [ ] The tooltip says `clears assignee` for an empty value; other values still read `sets status: Done`.
+  - [x] A failing unit test first: an option with an empty `assignee` and `tags: []`.
+  - [x] The tooltip says `clears assignee` for an empty value; other values still read `sets status: Done`.
 tags:
 - agent
 - spare
+- ui
 history:
 - at: 2026-12-27T10:43:22.313515+00:00
   actor: claude
@@ -52,3 +189,65 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823732ce25d194c0172e1936eb86f7b074891a19c4439b72ff870443fc85c720
+- at: 2026-12-27T11:26:13.325451+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.777358973496e7eab9e9988c29f29870.png, attachment:board-before-dark-1920.fa21007944a882cd2eeea987c5c210d9.png, attachment:board-before-dark-390.72ee20cc5abc58f81f6785302ebca95a.png, attachment:board-before-light-1440.6eabb2a3fef946e51b59dec53f47dc10.png, attachment:board-before-light-1920.6a02065cd6b59c7c9cae0bf3b27c58c4.png, attachment:board-before-light-390.0cd2ed16b938f914eb6074ebf625562a.png, attachment:list-before-dark-1440.1bc51ba8cee36ed4f0435a8fdd894029.png, attachment:list-before-dark-1920.81be3d45f0323037c363e8ce7e8432ea.png, attachment:list-before-dark-390.dd26cbb1cd6b1f260052e08b7c71f9fb.png, attachment:list-before-light-1440.d342b7293faa4a2bdca674128368b55c.png, attachment:list-before-light-1920.dcc94ca4b348e4f68a195daaf8281deb.png, attachment:list-before-light-390.bc722ce537c2da08a3bb2cf806a0250c.png, attachment:panel-before-dark-1440.50f541c364ce6dbf1d6441c564bd09be.png, attachment:panel-before-dark-1920.f71de7082ef976b55dd414f90cac0c98.png, attachment:panel-before-dark-390.56ad8fece88f7c30af5a2be5dbac6d50.png, attachment:panel-before-light-1440.6ccd47939e7cd65f4571ff22dd4d7723.png, attachment:panel-before-light-1920.71eb35c790c2639920115400e453543d.png, attachment:panel-before-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png, attachment:board-after-dark-1440.e274e31b61fe70a83b12b7a7969bedd8.png, attachment:board-after-dark-1920.fa21007944a882cd2eeea987c5c210d9.png, attachment:board-after-dark-390.72ee20cc5abc58f81f6785302ebca95a.png, attachment:board-after-light-1440.3a78a1539f6ea5d63746d448368e5f6e.png, attachment:board-after-light-1920.6a02065cd6b59c7c9cae0bf3b27c58c4.png, attachment:board-after-light-390.0cd2ed16b938f914eb6074ebf625562a.png, attachment:list-after-dark-1440.1bc51ba8cee36ed4f0435a8fdd894029.png, attachment:list-after-dark-1920.81be3d45f0323037c363e8ce7e8432ea.png, attachment:list-after-dark-390.dd26cbb1cd6b1f260052e08b7c71f9fb.png, attachment:list-after-light-1440.d342b7293faa4a2bdca674128368b55c.png, attachment:list-after-light-1920.dcc94ca4b348e4f68a195daaf8281deb.png, attachment:list-after-light-390.bc722ce537c2da08a3bb2cf806a0250c.png, attachment:panel-after-dark-1440.4025515bf3bf2ff7f7485918f232e79d.png, attachment:panel-after-dark-1920.f71de7082ef976b55dd414f90cac0c98.png, attachment:panel-after-dark-390.56ad8fece88f7c30af5a2be5dbac6d50.png, attachment:panel-after-light-1440.6ccd47939e7cd65f4571ff22dd4d7723.png, attachment:panel-after-light-1920.d208b3481d235c4b79a4a5e41241445e.png, attachment:panel-after-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png
+- at: 2026-12-27T11:26:13.615051+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: agent, spare
+    new: agent, spare, ui
+- at: 2026-12-27T11:26:34.241720+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T11:26:40.644176+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T11:26:46.358794+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa8b633ee6697b66d5c80e55a341e31c4c1db2785e9e576bfcbd85f3ea5678df
+- at: 2026-12-27T11:29:25.656947+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2061"]}'
+- at: 2026-12-27T11:29:26.567537+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2062"]}'
+- at: 2026-12-27T11:29:45.850958+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, ui
+    new: agent, spare, ui, review-passed
+- at: 2026-12-27T11:29:46.422157+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, ui, review-passed
+    new: agent, spare, ui
+fix_provider: claude

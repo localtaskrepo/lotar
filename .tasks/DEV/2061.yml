@@ -1,0 +1,41 @@
+title: 'Task panel: give the four Summary dropdowns accessible names'
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-27T11:29:25.319010+00:00
+modified: 2026-12-27T11:30:00.291758+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2055
+description: |-
+  In the ordinary task panel, agent-browser snapshot -i shows four unnamed comboboxes with only their current values. Lighthouse agentic-browsing flags Type. In view/components/task-panel/TaskPanelSummarySection.vue:28-62 the labels only render in the split layout. Found on main's unchanged panel while reviewing DEV-2055.
+
+  ## Done when
+  - [ ] Cover the missing names with a failing test first.
+  - [ ] Project, Type, Status and Priority are each reachable by role and name in both layouts. Check agent-browser snapshot -i and Lighthouse with an existing task open.
+tags:
+- ui
+- health
+- spare
+custom_fields:
+  finding: accessibility:task-panel-summary-selects
+history:
+- at: 2026-12-27T11:29:26.652097+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:30:00.103913+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-27T11:30:00.291758+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

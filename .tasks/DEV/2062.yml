@@ -1,0 +1,41 @@
+title: 'Task panel: use an element that supports the dialog role'
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-27T11:29:26.276999+00:00
+modified: 2026-12-27T11:30:01.643010+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2055
+description: |-
+  Lighthouse agentic-browsing flags the aside with role="dialog" in view/components/TaskPanel.vue:10-14. Open an existing task in the panel and check agent-accessibility-tree. This markup is unchanged from main. Found reviewing DEV-2055.
+
+  ## Done when
+  - [ ] Add a failing regression check for the invalid role on the panel element.
+  - [ ] The panel remains a named modal dialog with working focus and dismissal. Lighthouse no longer flags the element for its role.
+tags:
+- ui
+- health
+- spare
+custom_fields:
+  finding: accessibility:task-panel-dialog-role
+history:
+- at: 2026-12-27T11:29:27.339170+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:30:01.463379+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-27T11:30:01.643010+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

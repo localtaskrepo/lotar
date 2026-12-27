@@ -1,16 +1,38 @@
 title: A second process exit while a kept job end replays can drop its end rules or outcome
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:06:57.984835+00:00
-modified: 2026-12-27T11:07:20.911838+00:00
+modified: 2026-12-27T11:28:21.419+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-2045
   related:
   - DEV-2045
   - DEV-1201
+comments:
+- date: 2026-12-27T11:28:14.541622+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2045; nothing changed yet.
+
+    - **Why:** the check needs `exit_after_steps`, and the fix changes the code that hands on a cut-off job end. Both exist only in DEV-2045's commit `c745b762d`, which is in review, not on `main`, and may still change.
+    - **Confirmed by reading that commit:** `replay_kept_job_ends` deletes the kept file before `apply_job_event_with` runs. Once the job's record is gone, nothing else points to the end.
+    - **Second gap, same reading:** after the rules' checkpoint is saved, the restored outcome is only marked pending in `end_and_take_outcome`. An exit in between loses it.
+    - **Plan:** keep the end's file until its outcome is taken, and note in it when the checkpoint is saved, so a later look applies only the outcome. First extend `end_rules_an_exit_cut_off_run_once_in_the_next_process` with exits during the replay, failing before the fix.
+    - **Not run:** no test reproduces the gap yet.
+  report:
+    checks:
+    - command: exit_after_steps check from the description
+      result: not_run
+      reason: the helper is only on DEV-2045's branch
+    next: Continue here once DEV-2045 is on main
+  job: job-20261227T110721.142Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f7aacf76bc823507a5b891afc036d1dc98aeac1c8a38b7ace1b05117959eced
 description: |-
   Found while fixing DEV-2045 (by reading the code, not reproduced):
 
@@ -25,6 +47,7 @@ description: |-
 tags:
 - health
 - spare
+- waits
 custom_fields:
   finding: serve:exit-during-kept-end-replay
 history:
@@ -49,3 +72,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:27:53.350151+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:27:54.745093+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f7aacf76bc823507a5b891afc036d1dc98aeac1c8a38b7ace1b05117959eced
+- at: 2026-12-27T11:28:14.001694+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2045"]}'
+- at: 2026-12-27T11:28:14.374319+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, waits
+- at: 2026-12-27T11:28:21.419+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

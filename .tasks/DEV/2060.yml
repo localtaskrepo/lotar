@@ -1,0 +1,42 @@
+title: GitHub push leaves a new issue open when Done maps to Closed instead of closed
+status: Todo
+priority: Medium
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-27T11:27:15.894517+00:00
+modified: 2026-12-27T11:27:46.891863+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2052
+description: |-
+  Found by reading the push path on main while reviewing DEV-2052. That ticket explicitly leaves push unchanged and accepts either letter case.
+
+  With `status: {field: state, values: {Done: Closed}}`, push a Done task without a reference. In `crates/lotar-lib/src/services/sync_service/`, `payloads.rs:285` preserves the case. The create request omits state (`github.rs:111`) and `push.rs:418` skips the closing PATCH unless the value is exactly `closed`. The task gets a reference to an open issue.
+
+  ## Done when
+
+  - [ ] A failing regression test first, using a local GitHub stand-in for a new issue.
+  - [ ] Valid open and closed mappings in any letter case work like lowercase on create and update. Check the requests, including the closing PATCH for a new issue.
+  - [ ] Jira and unrelated fields stay unchanged.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T11:27:17.100387+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:27:46.692310+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T11:27:46.891863+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
