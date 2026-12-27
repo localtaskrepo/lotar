@@ -69,7 +69,8 @@
                   <span class="change-kind" :class="'change-kind--' + change.kind">{{ formatKind(change.kind) }}</span>
                   <span class="change-label">{{ customFieldOfChange(change.field) ?? change.field }}</span>
                   <span v-if="change.old || change.new" class="change-values">
-                    <template v-if="change.old && change.new"
+                    <strong v-if="linkChangeText(change)">{{ linkChangeText(change) }}</strong>
+                    <template v-else-if="change.old && change.new"
                       >{{ change.old }} → <strong>{{ change.new }}</strong></template
                     >
                     <template v-else-if="change.new"
@@ -96,6 +97,7 @@ import IconGlyph from './IconGlyph.vue'
 import ReloadButton from './ReloadButton.vue'
 import UiButton from './UiButton.vue'
 import UiModal from './UiModal.vue'
+import { linkChangeText } from '../utils/relationships'
 import { customFieldOfChange, titleCase } from '../utils/text'
 
 const props = defineProps<{ open: boolean }>()

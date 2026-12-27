@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T19:11:56.083924+00:00
-modified: 2026-12-27T21:33:20.307504+00:00
+modified: 2026-12-27T21:43:18.149211+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -79,6 +79,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28dd63aef9771ec9bd40e92f0190716ffafb58001a1145fa66df8fa1ec36c49
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac900c11f151bb9c261e1e7cc3be309941ab81b471258cec2f5f728d52c27925e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa65887466591170cc6eea9f909d6071782a522870226c4c3057486de67826627
 description: |-
   Found while fixing DEV-2150, read in the code, not run.
 
@@ -195,4 +196,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2166"]}'
+- at: 2026-12-27T21:43:18.149211+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa65887466591170cc6eea9f909d6071782a522870226c4c3057486de67826627
 fix_provider: claude

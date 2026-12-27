@@ -41,7 +41,10 @@
             <ul v-if="item.entry.kind === 'change'" class="task-panel__history-changes">
               <li v-for="(change, idx) in item.changes" :key="idx" class="task-panel__history-change">
                 <strong>{{ formatFieldName(change.field) }}</strong>
-                <span class="task-panel__history-change-values">
+                <span v-if="linkChangeText(change)" class="task-panel__history-change-values">
+                  <span class="task-panel__history-new">{{ linkChangeText(change) }}</span>
+                </span>
+                <span v-else class="task-panel__history-change-values">
                   <span v-if="formatChangeValue(change.old)" class="task-panel__history-old">{{
                     formatChangeValue(change.old)
                   }}</span>
@@ -94,6 +97,7 @@ import { computed, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import type { TaskHistoryChange, TaskTimelineEntry } from '../../api/types'
 import { TIMELINE_FILTER_KEY, useActivityFilter } from '../../composables/task-panel/useActivityFilter'
+import { linkChangeText } from '../../utils/relationships'
 import FeatureSlot from '../../features/FeatureSlot'
 import { features, featureTimelineKinds, insertAfter } from '../../features/registry'
 import MarkdownContent from '../MarkdownContent.vue'
@@ -314,6 +318,8 @@ function onToggle(group: string, value: string) {
 }
 
 .task-panel__history-new {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 

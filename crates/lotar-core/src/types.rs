@@ -606,13 +606,61 @@ pub struct TaskChange {
     pub new: Option<String>,
 }
 
+/// The relationship kinds as task files write them, in the order they are listed.
+const LINK_KINDS: [&str; 7] = ["depends_on", "blocks", "related", "parent", "children", "fixes", "duplicate_of"];
+
+/// "+ depends-on APP-2, + related APP-3" for `{"depends_on":["APP-2"],"related":["APP-3"]}`.
+/// A kind this version does not know keeps its key. `None` when `json` does not hold links.
+fn link_words(sign: char, json: &str) -> Option<String> {
+    use serde_json::Value;
+    let mut links: std::collections::BTreeMap<String, Value> = serde_json::from_str(json).ok()?;
+    let known: Vec<_> = LINK_KINDS.iter().filter_map(|kind| links.remove_entry(*kind)).collect();
+    let mut words = Vec::new();
+    for (kind, value) in known.into_iter().chain(links) {
+        let is_known = LINK_KINDS.contains(&kind.as_str());
+        let items = match value {
+            Value::Array(items) => items,
+            value => vec![value],
+        };
+        let targets = items
+            .into_iter()
+            .map(|item| match item {
+                Value::String(id) => Some(id),
+                other => (!is_known).then(|| other.to_string()),
+            })
+            .collect::<Option<Vec<_>>>()?
+            .join(", ");
+        words.push(format!("{sign} {} {targets}", if is_known { kind.replace('_', "-") } else { kind }));
+    }
+    (!words.is_empty()).then(|| words.join(", "))
+}
+
+impl TaskChange {
+    /// A recorded link change in words: "- depends-on APP-2, + blocks APP-2".
+    /// `None` for other fields and for values that are not `removed: <JSON>`
+    /// and `added: <JSON>`, such as older snapshots. `linkChangeText` in
+    /// `view/utils/relationships.ts` says the same in the web.
+    pub fn link_text(&self) -> Option<String> {
+        if self.field != "relationships" {
+            return None;
+        }
+        let removed = self.old.as_deref().map(|old| link_words('-', old.strip_prefix("removed: ")?));
+        let added = self.new.as_deref().map(|new| link_words('+', new.strip_prefix("added: ")?));
+        let words = [removed, added].into_iter().flatten().collect::<Option<Vec<_>>>()?;
+        (!words.is_empty()).then(|| words.join(", "))
+    }
+}
+
 impl std::fmt::Display for TaskChange {
     /// "status Todo → Done", "assignee → ana", "assignee ana → (cleared)", on
     /// one line whatever the values hold. A custom field (`field:<name>`) goes
-    /// by its name.
+    /// by its name, a link change is said in words ([`TaskChange::link_text`]).
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
         let field = one_line(self.field.strip_prefix("field:").unwrap_or(&self.field));
+        if let Some(links) = self.link_text() {
+            return write!(f, "{field} {}", one_line(&links));
+        }
         match (self.old.as_deref().map(one_line), self.new.as_deref().map(one_line)) {
             (Some(old), Some(new)) => write!(f, "{field} {old} → {new}"),
             (None, Some(new)) => write!(f, "{field} → {new}"),

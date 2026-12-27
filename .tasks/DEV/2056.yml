@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T11:06:57.984835+00:00
-modified: 2026-12-27T21:26:39.048981+00:00
+modified: 2026-12-27T21:43:09.337126+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -75,6 +75,40 @@ comments:
       result: passed
     next: Merge agent/DEV-2056
   job: job-20261227T212247.998Z-15
+- date: 2026-12-27T21:43:07.650013+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2056` is in `main`.
+
+    - Rebased `agent/DEV-2056` onto `main` (`5cd73bab2e7a`): `8cd9f071f7a6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `8cd9f071f7a6`: https://github.com/localtaskrepo/lotar/actions/runs/52173976738
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2056` onto `main` (`729b21fe9387`): `c04cb95c97a1`
+    - The CI run passed on `8cd9f071f7a6`, and the rebase onto `main` was clean: `c04cb95c97a1` landed without a new run
+    - Fast-forwarded `main` to `c04cb95c97a1`
+    - Amended the pending `.tasks` changes into the merged commit: `e45e0c874702`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2159.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[serve:exit-during-kept-end-replay]`
+  report:
+    commits:
+    - hash: e45e0c874
+      what: DEV-2056 A second process exit while a kept job end replays can drop its end rules or outcome
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173976738, on `8cd9f071f7a6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173976738, on `8cd9f071f7a6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173976738, on `8cd9f071f7a6` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f7aacf76bc823507a5b891afc036d1dc98aeac1c8a38b7ace1b05117959eced
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e716981fe9c6c9e821b312a0b3cf8df26c5b66fc49ac7aee53dab72be2f3c64
@@ -93,6 +127,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: serve:exit-during-kept-end-replay
 history:
@@ -196,4 +231,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-27T21:43:09.337126+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

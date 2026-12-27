@@ -214,6 +214,11 @@ value, a removed one no new value. `lotar task timeline` shows it as
 `foo qux → zzz`. Older entries named `custom_fields` hold all of the ticket's
 custom fields before and after the edit, and stay as written.
 
+`lotar task timeline`, the task panel's Timeline tab and the activity drawer say
+a link change in words, such as `relationships - depends-on APP-2, + blocks APP-2`;
+the file, JSON, REST and MCP keep the stored `removed: {"depends_on":["APP-2"]}` and
+`added: {"blocks":["APP-2"]}`.
+
 Relationship history stores only the added and removed values, and description
 history only a line count such as `+3 -1 lines`: `lotar task diff` and
 `lotar task at` show the full texts from git. A batch repair also previews and

@@ -128,4 +128,48 @@ describe.concurrent('Task timeline (DEV-518)', () => {
             await workspace.dispose();
         }
     });
+
+    it('says link changes in words, in the timeline and the activity drawer (DEV-2164)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'ui-link-history-' });
+        try {
+            const created = await workspace.addTask('Link fixture');
+            const ids = Array.from({ length: 30 }, (_, index) => `APP-${1000 + index}`);
+            const change = (minutesAgo: number, values: { old?: string; new?: string }) => ({
+                at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+                actor: 'ana',
+                changes: [{ field: 'relationships', ...values }],
+            });
+            const task = parse(await workspace.readTaskYaml(created.id));
+            task.history = [
+                change(3, { new: `added: {"related":${JSON.stringify(ids)}}` }),
+                change(2, { old: 'removed: {"related":["APP-1000"]}' }),
+                change(1, { old: 'removed: {"depends_on":["APP-1"]}', new: 'added: {"blocks":["APP-1"]}' }),
+            ];
+            await workspace.write(relative(workspace.root, workspace.getTaskFilePath(created.id)), stringify(task));
+            await workspace.initGit();
+            const texts = [
+                '- depends-on APP-1, + blocks APP-1',
+                '- related APP-1000',
+                `+ related ${ids.join(', ')}`,
+            ].sort();
+
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage('about:blank', async (page) => {
+                    const shown = async (selector: string) =>
+                        (await page.locator(selector).allTextContents()).map((text) => text.trim()).sort();
+                    await page.goto(`${server.url}/task/${created.id}`);
+                    await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
+                    await expect.poll(() => shown('.task-panel__history-change-values')).toEqual(texts);
+                    await page.goto(server.url);
+                    await page.getByRole('button', { name: 'Activity', exact: true }).click();
+                    await expect.poll(() => shown('.activity-drawer .change-values')).toEqual(texts);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

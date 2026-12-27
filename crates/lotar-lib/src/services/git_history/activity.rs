@@ -121,7 +121,8 @@ fn extract_new_history_entries(previous: &[TaskChangeLogEntry], current: &[TaskC
 const FEED_VALUE_MAX_CHARS: usize = 200;
 
 /// `value` cut to [`FEED_VALUE_MAX_CHARS`] characters, the last one `…`, when
-/// it is longer than that.
+/// it is longer than that. Link changes are not cut: their JSON would not be
+/// readable any more, and every linked ID is shown (DEV-2164).
 fn feed_value(value: Option<String>) -> Option<String> {
     let mut value = value?;
     if value.chars().nth(FEED_VALUE_MAX_CHARS).is_some()
@@ -141,8 +142,9 @@ fn to_feed_history_entry(entry: TaskChangeLogEntry) -> ActivityFeedHistoryEntry 
             .changes
             .into_iter()
             .map(|change: TaskChange| {
+                let shown = if change.link_text().is_some() { |value| value } else { feed_value };
                 let TaskChange { field, old, new } = change;
-                ActivityFeedChange { kind: classify_change(&field).to_string(), field, old: feed_value(old), new: feed_value(new) }
+                ActivityFeedChange { kind: classify_change(&field).to_string(), field, old: shown(old), new: shown(new) }
             })
             .collect(),
     }
@@ -885,6 +887,21 @@ fn feed_values_are_cut_only_when_longer_than_the_limit() {
     assert_eq!(feed_value(value(199)), value(199));
     assert_eq!(feed_value(value(200)), value(200));
     assert_eq!(feed_value(value(201)), Some(format!("{}…", "é".repeat(199))));
+}
+
+#[cfg(test)]
+#[test]
+fn the_feed_keeps_a_link_change_whole() {
+    let ids: Vec<_> = (100..150).map(|number| format!("DEV-{number}")).collect();
+    let links = format!("{{\"related\":{}}}", serde_json::json!(ids));
+    let feed = |new: String| {
+        let changes = vec![TaskChange { field: "relationships".into(), old: None, new: Some(new) }];
+        to_feed_history_entry(TaskChangeLogEntry { changes, ..Default::default() }).changes.remove(0).new.unwrap()
+    };
+    let recorded = format!("added: {links}");
+    assert_eq!(feed(recorded.clone()), recorded);
+    // An older snapshot can hold every link of the ticket: cut like other values.
+    assert_eq!(feed(links).chars().count(), FEED_VALUE_MAX_CHARS);
 }
 
 #[cfg(test)]
