@@ -17,8 +17,12 @@ impl SyncHandler {
     ) -> LoTaRResult<()> {
         let mut project_resolver = ProjectResolver::new(resolver).map_err(|e| format!("Failed to initialize project resolver: {}", e))?;
 
+        let task_id = args.task_id.as_deref().map(|id| project_resolver.get_full_task_id(id.trim(), project)).transpose()?;
         let project_prefix = if let Some(explicit) = project {
             Some(project_resolver.resolve_project("", Some(explicit)).map_err(|e| format!("Project resolution failed: {}", e))?)
+        } else if task_id.is_some() {
+            // The task's own project.
+            None
         } else {
             let default_project = project_resolver.get_config().default_project.trim().to_string();
             if default_project.is_empty() { None } else { Some(default_project) }
@@ -29,7 +33,7 @@ impl SyncHandler {
             project: project_prefix.as_deref(),
             dry_run: args.dry_run,
             auth_profile: args.auth_profile.as_deref(),
-            task_id: args.task_id.as_deref(),
+            task_id: task_id.as_deref(),
             ..SyncOptions::default()
         };
         let result = SyncService::run(resolver, direction, options)?;

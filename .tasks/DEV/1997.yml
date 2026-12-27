@@ -1,0 +1,65 @@
+title: 'Web task panel saves every unset custom field as empty text: tabbing through one field changes the ticket, and so does creating one'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:36:56.303046+00:00
+modified: 2026-12-27T05:37:26.006521+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-1996
+description: |-
+  The web task panel saves every configured custom field the ticket doesn't have as empty text. Clicking into a custom field and tabbing out, without typing, is enough to change the ticket file, its `modified` time and its history. Creating a ticket in the web UI does the same.
+
+  **Steps** (scratch project, `0.18.0-next.54`, Chromium; the panel code on main is the same), with `custom_fields: [zone, area, team]`:
+
+  - AB-1 has only `zone: eu`. Open it, click into the value of `zone`, press Tab. The panel posts `{"zone":"eu","area":"","team":""}`; the file gets `area: ''` and `team: ''` and a history entry.
+  - AB-2 has no custom fields. Set `zone` to `us`: `area: ''` and `team: ''` are saved with it.
+  - AB-3 has `zone: eu`. Clear it: `zone: ''` stays in the file, and the other two are added.
+  - Create a ticket in the panel without touching custom fields: the file gets all three as `''`.
+
+  `lotar add` without `--field` writes no custom fields, and the bulk field dialog removes a field that is cleared (`withCustomField` in `view/utils/customFields.ts`).
+
+  ## Cause
+
+  `ensureConfiguredCustomFields` in `view/composables/task-panel/useTaskPanelCustomFields.ts` adds an empty row for each configured field. `buildCustomFields` sends those rows too, so the check against untouched edits in `commitCustomFields` (DEV-102) sees a difference. `customFieldsDirty` in the same file already ignores them. The smoke test for untouched fields (`smoke/tests/ui.noop-mutations.smoke.spec.ts`) doesn't cover a ticket that lacks a configured field.
+
+  ## Done when
+
+  - [ ] Tests that fail today cover the four cases above; the smoke test covers the untouched one.
+  - [ ] Focusing and leaving a custom field without a change sends no request, also when the ticket lacks configured fields.
+  - [ ] Editing one field saves that field and adds no empty ones.
+  - [ ] Clearing a field in the panel removes it from the ticket, as the bulk dialog does.
+  - [ ] Creating a ticket saves only the custom fields that have a value; configured default values are still saved.
+  - [ ] An empty value already stored in a ticket causes no save by itself and stays when another field is edited (`view/__tests__/TaskPanel.autosave.spec.ts` expects that; its comment that added empty fields are "a real additive change" is updated). Numbers, booleans, lists and objects in untouched fields keep their type.
+  - [ ] The panel still shows an empty row for every configured field.
+tags:
+- web-ui
+- spare
+history:
+- at: 2026-12-27T05:36:59.440704+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T05:37:13.587128+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: web
+    new: web-ui
+- at: 2026-12-27T05:37:25.151441+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-27T05:37:26.006521+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

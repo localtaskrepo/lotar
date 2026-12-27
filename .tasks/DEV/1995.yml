@@ -1,0 +1,112 @@
+title: lotar task edit says 'updated successfully' when nothing changed, and --select counts unchanged tickets as updated
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T05:27:13.978424+00:00
+modified: 2026-12-27T05:33:10.832743+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-1991
+  - DEV-1994
+comments:
+- date: 2026-12-27T05:32:55.967221+00:00
+  author: claude
+  text: |-
+    `lotar task edit` now says when it changed nothing, for one ticket and with `--select`.
+
+    - **One ticket:** prints `Nothing changed in 'AB-7'` and exits 0. JSON has that `message` and a new `changed` field (true or false); `status`, `task_id` and `task` stay.
+    - **`--select`:** `Updated 1 task(s): CD-2`, then `Nothing changed in 1 task(s): CD-1`. JSON adds `unchanged` next to `updated`. The "Updated 0 task(s)" line is gone.
+    - **Held for a running job:** says `CD-1: ravi will be assigned when job … ends`, as `lotar assignee` does, and JSON adds `deferred`. With `--select` such a ticket is in neither `updated` nor `unchanged`. If the same edit also changes another field, it is reported as updated too.
+    - **Tests:** the three in `crates/lotar-lib/tests/dev1995_edit_unchanged_test.rs` failed before the fix and pass now, as text and JSON.
+    - **Help:** the `edit` section of `docs/help/task.md` describes all this.
+    - **Other users:** a search of `~/Development` found nothing that reads the old messages.
+    - **Overlap:** none with main, and the only other running job (DEV-1994) is about the activity feed.
+  report:
+    commits:
+    - hash: 357d93860
+      what: task edit reports unchanged and held edits, with tests and help
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest: dev1995 and the related edit, select, job-outcome and help tests (263)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T052817.101Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39cddd5f60979e03b2e85b2c08d7b630888c2568d522723c0d33dd5e56d8dff3
+description: |-
+  `lotar task edit` ignores whether the update changed anything, so an edit that leaves the ticket file untouched reports success. `--dry-run` of the same command says it would change nothing, and `lotar priority` says the value is already set.
+
+  **Steps** (scratch project, `0.18.0-next.54`; the code on main is the same), AB-7 has priority Medium:
+  - `lotar task edit AB-7 --priority Medium --dry-run`: "Would change nothing in 'AB-7'"
+  - `lotar task edit AB-7 --priority Medium`: "Task 'AB-7' updated successfully" (the file's checksum stays the same)
+  - `lotar task edit AB-7` without any option: "updated successfully"
+  - `lotar task edit --select 'project=CD' --type Feature`, where both already are Feature: "Updated 2 task(s): CD-1, CD-2", and JSON lists both under `updated`
+
+  So a person or agent can't tell a mistaken edit (such as `--untag` with a tag the ticket doesn't have) from one that worked.
+
+  **Cause:** `crates/lotar-lib/src/cli/handlers/task/edit.rs` drops `TaskUpdateReceipt.changed`, which already holds the answer.
+
+  ## Done when
+  - Tests that fail today cover one ticket and `--select`, as text and JSON.
+  - An edit that changes nothing says so, names the ticket, and exits 0.
+  - `--select` counts only changed tickets as updated and names the unchanged ones separately; JSON does the same with an added field, and the present fields stay.
+  - An edit held for the ticket's work lease holder (`receipt.deferred`) is not reported as "nothing changed".
+  - The help page of `task edit` matches.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T05:27:15.683766+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T05:28:16.487862+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T05:28:16.711009+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T05:29:36.623830+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:29:42.084225+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39cddd5f60979e03b2e85b2c08d7b630888c2568d522723c0d33dd5e56d8dff3
+- at: 2026-12-27T05:32:59.409419+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1994"]}'
+- at: 2026-12-27T05:33:10.832743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

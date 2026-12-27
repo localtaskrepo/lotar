@@ -38,8 +38,8 @@ If you remove the reference after a sync, the next push creates a new issue. A p
 | Option | Commands | What it does |
 | --- | --- | --- |
 | `<remote>` | all | Name of the remote under `remotes:` in the config. |
-| `--project, -p <PREFIX>` | all | The local project to sync. Without it, LoTaR uses the default project. |
-| `--task <ID>` | pull, push | Sync only this task. For pull, the task must already be linked to an issue. |
+| `--project, -p <PREFIX>` | all | The local project to sync. Without it, LoTaR uses the project of the `--task` ticket, else the default project. |
+| `--task <ID>` | pull, push | Sync only this task. Takes the number alone too, as [other commands do](task-model.md). With `--project`, the task must be in that project. For pull, the task must already be linked to an issue. |
 | `--auth-profile <name>` | all | Use this auth profile instead of the one set on the remote. |
 | `--dry-run, -n` | pull, push | Show what would change. Nothing is written, locally or on the remote. |
 | `--format json` | all | Print the result as JSON. |

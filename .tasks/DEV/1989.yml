@@ -1,17 +1,18 @@
 title: 'lotar pull with when_empty: clear keeps a GitHub assignee that was removed, and reports an update on every run when both sides are empty'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T05:01:17.584660+00:00
-modified: 2026-12-27T05:19:28.777969+00:00
+modified: 2026-12-27T05:25:30.856987+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
   - DEV-1988
   - DEV-1990
+  - DEV-1984
 comments:
 - date: 2026-12-27T05:19:14.369983+00:00
   author: claude
@@ -45,8 +46,23 @@ comments:
       reason: tests drive the pull code against a local mock server
     next: Review
   job: job-20261227T050136.755Z-5
+- date: 2026-12-27T05:25:15.193511+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `93cfc0db4` (the only commit on `main..HEAD`), the ticket, DEV-1987/1988/1990, and the recent `main` commits to `sync_service/`. DEV-1984 changed `pull.rs` afterwards, in unrelated create code. `git merge-tree` against `main` is clean.
+    - `mapping.rs`: a cleared field is now always `""`. Tags still become `[]` through `to_list_value`, and custom fields still become null, so they work as before.
+    - `pull.rs`: empty and missing now count as the same for `assignee`, `reporter` and `description`. When the status changes, an empty assignee stays in the update so `auto.assign_on_status` doesn't assign the ticket. `task_update_field_names` then leaves it out of the report. The logic is correct.
+    - Every "Done when" item is covered by the `empty_fields` tests in `provider_tests.rs`: GitHub and Jira, one task and all issues, dry run and real run, `skip`/none, custom fields.
+    - Failing before the fix: in a scratch worktree with the three old source files, `a_pull_with_clear_empties_a_field_once` and `a_pulled_status_leaves_the_task_unassigned_and_reports_only_the_status` failed and the other 17 passed.
+    - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/sync_service::/)'`: 112 passed. `npm run lint` passed.
+    - Not rerun: `npm run test:changed` (the diff is Rust only) and the full suites (the merge runs them).
+    - No stray files and no second branch. No minor findings, no tickets filed.
+  job: job-20261227T051929.963Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A071589069d4f7327d524849bc640182b52c1375679a1f1460445d6f8572aa6ec
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8be6d2243318fcb9a542ce018ee5ee23c83911d86bc05ef28fb7e08539eb95
 description: |-
   With `when_empty: clear`, a pull should empty the local field when the remote one is empty. For an assignee mapped to GitHub's `assignees` it does nothing, and for other fields it reports an update on every run although nothing changed. Found in DEV-1987 with `0.18.0-next.54` against a fake local server.
 
@@ -143,4 +159,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T05:22:15.710475+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8be6d2243318fcb9a542ce018ee5ee23c83911d86bc05ef28fb7e08539eb95
+- at: 2026-12-27T05:25:17.851395+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1984"]}'
+- at: 2026-12-27T05:25:29.941482+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-27T05:25:30.856987+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
 fix_provider: claude

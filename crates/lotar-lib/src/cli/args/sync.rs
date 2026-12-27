@@ -28,7 +28,7 @@ pub struct SyncArgs {
     /// Sync remote name (e.g., jira-home, github-company)
     pub remote: String,
 
-    /// Sync a single task id (e.g., ABC-123)
+    /// Sync a single task (e.g., ABC-123, or 123 in the default project)
     #[arg(long = "task")]
     pub task_id: Option<String>,
 

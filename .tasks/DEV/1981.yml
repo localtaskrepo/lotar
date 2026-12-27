@@ -3,15 +3,15 @@ status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T04:32:59.672617+00:00
-modified: 2026-12-27T05:21:47.843422+00:00
+modified: 2026-12-27T05:27:38.105440+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1978
   - DEV-1982
   - DEV-1523
+  - DEV-1991
 comments:
 - date: 2026-12-27T04:43:03.266620+00:00
   author: claude
@@ -137,7 +137,6 @@ tags:
 - cli
 - config
 - spare
-- live-closing
 history:
 - at: 2026-12-27T04:33:01.831108+00:00
   actor: claude
@@ -252,4 +251,20 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-27T05:22:05.042554+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T05:22:05.513726+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, config, spare, live-closing
+    new: cli, config, spare
+- at: 2026-12-27T05:27:38.105440+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1991"]}'
 fix_provider: claude

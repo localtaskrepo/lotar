@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T05:16:20.255169+00:00
+modified: 2026-12-27T05:33:03.460924+00:00
 effort: 2.25pt
 relationships:
+  blocks:
+  - DEV-1992
   related:
   - DEV-1983
   - DEV-1918
@@ -57,9 +59,30 @@ comments:
     - **Not rerun:** I didn't build main to watch the new tests fail there. The old `preview_update` doc said it left out refusals, so the `status`, `edit` and `add` tests can't pass on main.
     - **Findings:** none. No tickets filed, no stray files.
   job: job-20261227T050949.519Z-20
+- date: 2026-12-27T05:33:01.008972+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1986` onto `main` conflicts in `crates/lotar-tasks/src/services/task_service.rs`; lotar aborted the rebase, `agent/DEV-1986` is unchanged.
+
+    - Rebased `agent/DEV-1986` onto `main` (`b9636bc75265`): `517dae0648ef`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `517dae0648ef`: https://github.com/localtaskrepo/lotar/actions/runs/52061663791
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52061663791'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52061663791'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52061663791'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e24387476c54748731d0f3160ad8bc4d07cc4659b7d897a00116b292031b49
 description: |-
   With a refusal rule (`on.updating.refuse` in `automation.yml`), `--dry-run` says the change would be made and exits 0; the real command is refused and exits 1. `docs/help/status.md` says "`--dry-run` shows exactly what would happen without writing."
 
@@ -208,4 +231,14 @@ history:
   - field: tags
     old: spare, job-paused, review-passed
     new: spare, job-paused
+- at: 2026-12-27T05:27:42.395343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1992"]}'
+- at: 2026-12-27T05:33:03.460924+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e24387476c54748731d0f3160ad8bc4d07cc4659b7d897a00116b292031b49
 fix_provider: claude

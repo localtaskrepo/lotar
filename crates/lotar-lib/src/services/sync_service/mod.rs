@@ -239,23 +239,20 @@ impl SyncService {
         let mgr = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path)
             .map_err(|e| LoTaRError::ValidationError(format!("Failed to load config: {}", e)))?;
 
-        let project_prefix = resolve_project_prefix(&mgr, resolver, project, task_id)?;
-        if let (Some(task_id), Some(prefix)) = (task_id, project_prefix.as_deref()) {
-            let trimmed = task_id.trim();
-            if !trimmed.is_empty() {
-                let expected = format!("{}-", prefix);
-                if !trimmed.starts_with(&expected) {
-                    return Err(LoTaRError::ValidationError(format!("Task '{}' does not belong to project '{}'", trimmed, prefix)));
-                }
-            }
+        let target = task_id.map(|id| named_task(&resolver.path, id)).transpose()?;
+        let project_prefix = resolve_project_prefix(&mgr, resolver, project, target.as_ref())?;
+        if let (Some(target), Some(prefix)) = (&target, project_prefix.as_deref())
+            && target.project != prefix
+        {
+            return Err(LoTaRError::ValidationError(format!("Task '{target}' does not belong to project '{prefix}'")));
         }
         let project_prefix = project_prefix.map(|prefix| canonical_sync_project(&resolver.path, &prefix)).transpose()?;
-        let canonical_target = task_id
-            .map(|id| {
-                let id = id.trim();
-                let prefix =
-                    crate::storage::operations::StorageOperations::get_project_for_task(id).ok_or_else(|| LoTaRError::InvalidTaskId(id.to_string()))?;
-                canonical_sync_task_id(&resolver.path, &prefix, id)
+        let canonical_target = target
+            .map(|target| {
+                if target.locate(&resolver.path).is_empty() {
+                    return Err(LoTaRError::TaskNotFound(target.canonical()));
+                }
+                canonical_sync_task_id(&resolver.path, &target.project, &target.canonical())
             })
             .transpose()?;
         let task_id = canonical_target.as_deref();
@@ -416,7 +413,22 @@ impl SyncService {
     }
 }
 
-fn resolve_project_prefix(mgr: &ConfigManager, resolver: &TasksDirectoryResolver, project: Option<&str>, task_id: Option<&str>) -> LoTaRResult<Option<String>> {
+/// The task `id` names today, in any letter case and after any move. The
+/// project of an unknown one is spelled as its folder.
+fn named_task(root: &Path, id: &str) -> LoTaRResult<crate::storage::TaskId> {
+    let mut task = crate::storage::TaskId::parse(&crate::storage::moves::current_id(root, id)).map_err(|_| LoTaRError::InvalidTaskId(id.trim().to_string()))?;
+    if let Some(folder) = crate::utils::project::project_folder(&task.project, root) {
+        task.project = folder;
+    }
+    Ok(task)
+}
+
+fn resolve_project_prefix(
+    mgr: &ConfigManager,
+    resolver: &TasksDirectoryResolver,
+    project: Option<&str>,
+    task: Option<&crate::storage::TaskId>,
+) -> LoTaRResult<Option<String>> {
     if let Some(project) = project {
         let resolved = crate::utils::project::resolve_project_input(project, &resolver.path);
         if resolved.trim().is_empty() {
@@ -425,10 +437,8 @@ fn resolve_project_prefix(mgr: &ConfigManager, resolver: &TasksDirectoryResolver
         return Ok(Some(resolved));
     }
 
-    if let Some(task_id) = task_id
-        && let Ok(parsed) = crate::storage::TaskId::parse(task_id.trim())
-    {
-        return Ok(Some(parsed.project));
+    if let Some(task) = task {
+        return Ok(Some(task.project.clone()));
     }
 
     let default_project = mgr.get_resolved_config().default_project.trim().to_string();

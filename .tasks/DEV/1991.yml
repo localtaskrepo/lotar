@@ -1,12 +1,65 @@
 title: 'Spare pass (2026-12-25T07, round 44): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T05:03:48.453628+00:00
-modified: 2026-12-27T05:20:48.829312+00:00
+modified: 2026-12-27T05:37:14.431117+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1993
+  - DEV-1994
+  - DEV-1995
+  - DEV-123
+  - DEV-1423
+  - DEV-1981
+  - DEV-1996
+comments:
+- date: 2026-12-27T05:27:33.127648+00:00
+  author: claude
+  text: |-
+    Repo health is good; two bugs found and filed. No code changed, so there is nothing to commit.
+
+    - **DEV-1994 (Medium):** the activity feed repeats a ticket's whole history when it is archived or moved, and lists a move twice.
+    - **DEV-1995 (Low):** `lotar task edit` says "updated successfully" when nothing changed. Round 32 saw this but didn't file it.
+    - **Security:** no known vulnerabilities in npm or Cargo packages, and no open GitHub alerts.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for the monthly pass. Outdated Cargo packages weren't listed.
+    - **`npx knip`:** 8 unused exported types, already known.
+    - **`repos.ts`:** 5 lines. `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is 3 commits behind standards, DEV-1423 is past its due date, one commit on main wasn't pushed yet, and the merged worktree DEV-1981 can be removed.
+    - **Seen, not filed:** editing one custom field in the web UI's ticket panel should also save the other configured fields as empty text (`zone: ''`). I read this in the code and saw the server store it, but didn't try it in a browser; two UI tests use such empty values.
+
+    **Not looked at:** the web UI in a browser, test coverage as a whole, a full comparison of docs and code. CI on main was still running when I looked.
+
+    Filed: DEV-1994, DEV-1995
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, already known
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 5 lines, listed above
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: only its usage text was printed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up DEV-1994 and DEV-1995
+  job: job-20261227T050349.927Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e84ffead63c5d9e24ca2037631c2c4c489664d67707937672312d938a060e2f
 description: |-
@@ -51,3 +104,37 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e84ffead63c5d9e24ca2037631c2c4c489664d67707937672312d938a060e2f
+- at: 2026-12-27T05:26:36.921848+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1993"]}'
+- at: 2026-12-27T05:27:13.204498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1994"]}'
+- at: 2026-12-27T05:27:14.356629+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1995"]}'
+- at: 2026-12-27T05:27:38.105960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1981"]}'
+- at: 2026-12-27T05:27:54.222975+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-27T05:37:14.431117+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1996"]}'
+fix_provider: claude

@@ -1,0 +1,114 @@
+title: Activity feed lists a ticket's whole history again when it is archived or moved to another project, and a move twice
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T05:27:12.086548+00:00
+modified: 2026-12-27T05:34:40.700812+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-1991
+  - DEV-1995
+comments:
+- date: 2026-12-27T05:34:33.424450+00:00
+  author: claude
+  text: |-
+    The activity feed now shows only what is new when a ticket is archived, restored or moved, and lists a move once, under the new ID.
+
+    - **Earlier file:** a ticket at a new path is compared with its old file in the parent commit: archive, nested folder, IDs in `moved_from`. Moving back onto its own stub works too.
+    - **Also covered:** renumbered tickets, several moves in one commit, and a commit that has the new file but not the old one's removal.
+    - **Move stubs** are left out of the feed, also when `.tasks` isn't tracked in git. With a `project` filter, a move shows only in the project the ticket moved to.
+    - **Known limit:** if a commit adds the new file of a ticket from a nested folder but leaves out the old file's change, its history is still listed again.
+    - **Tests:** the 5 in `dev1994_feed_moved_files_test.rs` failed before the fix. They also check a new ticket's first commit, with and without a `project` filter.
+    - **Speed:** 1000 items from this repo's backlog take 1.5 s, 1.4 s before (one run each).
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 3ab5de832
+      what: feed compares moved, archived and restored tickets with their earlier file
+    checks:
+    - command: npm run lint (its 7 parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: dev1994, dev1338, dev292, dev1840, dev1035, dev183, stats_git, task_history_git, activity (61 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T052815.014Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba393d5d9dfe80857c257e1716b34e1ca6516e4134e50c040966431f24ff1e4c
+description: |-
+  When a ticket is archived or moved to another project and that is committed, the activity feed (`GET /api/activity/feed`, the web UI's activity drawer) lists the ticket's **whole earlier history again** under the archive or move commit. An archive of many tickets fills the feed's limit with old changes. A move is also listed twice, once under the old ID and once under the new one.
+
+  **Steps** (scratch git repo, `0.18.0-next.54`; the code on main is the same):
+  1. `lotar add one -p AB`, `lotar add two -p AB`, `lotar add three -p CD`
+  2. Change priority and status of AB-1 and AB-2, commit `c1`.
+  3. `lotar task archive AB-2`, commit `c2`; `lotar task move AB-1 --to CD`, commit `c3`.
+  4. `GET /api/activity/feed?limit=200`
+
+  **Result**
+  - `c2 AB-2`: priority, status, assignee (all from `c1`) and `archived`
+  - `c3 CD-2`: priority, status, assignee (all from `c1`) and `moved`
+  - `c3 AB-1`: `moved` again
+
+  **Expected:** `c2` lists only `archived`; `c3` lists `moved` once, under CD-2.
+
+  **Cause:** `add_tracked_activity` in `crates/lotar-lib/src/services/git_history/activity.rs` reads the previous version from the same path (`<sha>^:<file>`). After an archive or move that path is new, so there is no previous version and every entry counts as new. The stub a move leaves has its own `moved` entry.
+
+  ## Done when
+  - A test that fails today commits an archive, a restore from the archive and a move to another project, and checks that the feed shows only the entries new in each commit.
+  - A file at a new path is compared with the ticket's version at its earlier path in the parent commit (archive, nested folder, earlier ID from `moved_from`).
+  - A move is listed once, under the ticket's new ID.
+  - A new ticket's first commit still lists its entries, also with a `project` filter, and `dev1338_feed_limit_test` and `dev292_performance_test` pass.
+tags:
+- web
+- spare
+history:
+- at: 2026-12-27T05:27:14.477408+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T05:28:14.442112+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web
+    new: web, spare
+- at: 2026-12-27T05:28:14.676924+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T05:28:39.685745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:28:43.606560+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba393d5d9dfe80857c257e1716b34e1ca6516e4134e50c040966431f24ff1e4c
+- at: 2026-12-27T05:32:59.409280+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1995"]}'
+- at: 2026-12-27T05:34:40.700812+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

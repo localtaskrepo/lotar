@@ -1,15 +1,33 @@
 title: 'Jira custom fields with paragraph text don''t sync: a push sends plain text where Jira wants its document format, a pull skips the value'
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:18:20.472095+00:00
-modified: 2026-12-27T05:20:16.352276+00:00
+modified: 2026-12-27T05:26:43.855347+00:00
 effort: 2.24pt
 relationships:
+  depends_on:
+  - DEV-1988
   related:
   - DEV-1988
+  - DEV-1991
+  - DEV-1992
+comments:
+- date: 2026-12-27T05:26:36.396975+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1988, which is merging now. No code changed yet.
+
+    - **Why:** the fix extends `JiraFieldKind::from_schema` and `jira_field_kind` in `jira.rs`, and the tests go into mod `jira_field_kinds`. These exist only in DEV-1988's commit `7a72d348f` on `agent/DEV-1988`, not on `main`.
+    - **State:** DEV-1988 passed its review and is with the merge agent. Building on its unmerged commit could carry it to `main` with this ticket if its merge fails.
+    - **Same files:** no other running fix job works on the Jira sync code (checked the running threads: DEV-1991, DEV-1992).
+  report:
+    next: 'When DEV-1988 is on main: rebase agent/DEV-1993 onto main, then write the failing tests first'
+  job: job-20261227T052017.032Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af07b18bed1e35528aa7f5470910f54fd406c3583c5e01690706f28fc9d6500d0
 description: |-
   A Jira custom field with paragraph text (kind `textarea`) doesn't sync. Found while working on DEV-1988, by reading the code and Jira's docs; not tried on a real Jira site.
 
@@ -29,6 +47,7 @@ description: |-
 tags:
 - sync
 - spare
+- waits
 history:
 - at: 2026-12-27T05:18:24.250033+00:00
   actor: claude
@@ -46,3 +65,37 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:26:11.300293+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:26:12.943195+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af07b18bed1e35528aa7f5470910f54fd406c3583c5e01690706f28fc9d6500d0
+- at: 2026-12-27T05:26:35.018950+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1988"]}'
+- at: 2026-12-27T05:26:35.936040+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, waits
+- at: 2026-12-27T05:26:36.922094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1991","DEV-1992"]}'
+- at: 2026-12-27T05:26:43.855347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
