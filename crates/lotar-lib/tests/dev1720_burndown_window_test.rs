@@ -1,12 +1,14 @@
 //! DEV-1720: a burndown ends with its sprint, not with the last ticket edit,
 //! and its ideal line reaches 0 on the computed end. The sprints here are in
 //! UTC, so the days are too.
+//! DEV-1956: days after today have an ideal value, but nothing remaining yet.
 
 use crate::common::cli::{Run, silent_in};
 use jiff::Timestamp;
-use lotar::services::sprint_reports::{SprintBurndownComputation, compute_sprint_burndown};
+use lotar::services::sprint_reports::{SprintBurndownComputation, SprintBurndownContext, compute_sprint_burndown};
 use lotar::services::sprint_service::SprintService;
 use lotar::storage::manager::Storage;
+use serde_json::{Value, json};
 use std::fs;
 use tempfile::TempDir;
 
@@ -39,16 +41,26 @@ fn workspace(plan: &str, actual: &str, tickets: &[&str]) -> TempDir {
     tmp
 }
 
-fn burndown(tmp: &TempDir, now: &str) -> SprintBurndownComputation {
+fn report(tmp: &TempDir, now: &str) -> SprintBurndownContext {
     let _tz = crate::common::env_mutex::EnvVarGuard::set("TZ", "UTC");
     let storage = Storage::new(&tmp.path().join(".tasks"));
     let record = SprintService::get(&storage, 1).unwrap();
     let now: Timestamp = now.parse().unwrap();
-    compute_sprint_burndown(&storage, &record, now).unwrap().computation
+    compute_sprint_burndown(&storage, &record, now).unwrap()
+}
+
+fn burndown(tmp: &TempDir, now: &str) -> SprintBurndownComputation {
+    report(tmp, now).computation
+}
+
+/// One field of every day in the JSON that CLI, REST and MCP share; `None` where it is left out.
+fn json_field(tmp: &TempDir, now: &str, field: &str) -> Vec<Option<Value>> {
+    let payload = serde_json::to_value(report(tmp, now).payload).unwrap();
+    payload["series"].as_array().unwrap().iter().map(|point| point.get(field).cloned()).collect()
 }
 
 fn remaining(computation: &SprintBurndownComputation) -> Vec<usize> {
-    computation.series.iter().map(|point| point.remaining_tasks).collect()
+    computation.series.iter().filter_map(|point| point.remaining_tasks).collect()
 }
 
 /// The ideal task line, after checking that points and hours follow it.
@@ -128,4 +140,65 @@ fn closed_sprint_without_a_start_ends_on_the_close_day_before_its_tickets() {
     let result = burndown(&workspace("", closed, &[EDITED_LATER]), "2026-12-24T12:00:00Z");
     assert_eq!(result.series.len(), 1);
     assert_eq!(result.series[0].date.date().to_string(), "2026-05-20");
+}
+
+/// Two tickets with points and two with hours; the first is done on June 2.
+fn mixed_tickets() -> [String; 4] {
+    let open = |effort: &str| format!("status: Todo\nmodified: 2026-06-01T00:00:00Z\neffort: {effort}\n");
+    let done = format!("status: Done\nmodified: 2026-06-02T10:00:00Z\neffort: 2pt\nhistory:\n{}", status_change("2026-06-02T10:00:00Z"));
+    [done, open("2pt"), open("4h"), open("4h")]
+}
+
+fn mixed_workspace(actual: &str) -> TempDir {
+    let tickets = mixed_tickets();
+    workspace(PLAN, actual, &tickets.each_ref().map(String::as_str))
+}
+
+#[test]
+fn running_sprint_has_nothing_remaining_after_today() {
+    let tmp = mixed_workspace(STARTED);
+    // The first and the last moment of June 3.
+    for now in ["2026-06-03T00:00:00Z", "2026-06-03T23:59:59Z"] {
+        assert_eq!(json_field(&tmp, now, "remaining_tasks"), [Some(json!(4)), Some(json!(3)), Some(json!(3)), None, None], "{now}");
+        assert_eq!(json_field(&tmp, now, "remaining_points"), [Some(json!(4.0)), Some(json!(2.0)), Some(json!(2.0)), None, None], "{now}");
+        assert_eq!(json_field(&tmp, now, "remaining_hours"), [Some(json!(8.0)), Some(json!(8.0)), Some(json!(8.0)), None, None], "{now}");
+        assert_eq!(ideal(&burndown(&tmp, now)), [4.0, 3.0, 2.0, 1.0, 0.0], "{now}");
+    }
+}
+
+#[test]
+fn sprint_that_has_not_started_has_only_ideal_values() {
+    let tmp = mixed_workspace("  {}\n");
+    let now = "2026-05-30T12:00:00Z";
+    for field in ["remaining_tasks", "remaining_points", "remaining_hours"] {
+        assert_eq!(json_field(&tmp, now, field), vec![None; 5], "{field}");
+    }
+    assert_eq!(ideal(&burndown(&tmp, now)), [4.0, 3.0, 2.0, 1.0, 0.0]);
+}
+
+#[test]
+fn closed_and_overdue_sprints_have_a_remaining_value_every_day() {
+    let closed = mixed_workspace(&closed("2026-06-04T12:00:00Z"));
+    assert_eq!(json_field(&closed, "2026-12-24T12:00:00Z", "remaining_tasks"), [4, 3, 3, 3].map(|left| Some(json!(left))));
+    let overdue = mixed_workspace(STARTED);
+    assert_eq!(json_field(&overdue, "2026-06-07T12:00:00Z", "remaining_tasks"), [4, 3, 3, 3, 3, 3, 3].map(|left| Some(json!(left))));
+}
+
+#[test]
+fn text_table_shows_a_dash_for_future_days_below_the_totals() {
+    let day = |offset: i64| Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC).date().saturating_add(lotar::utils::time::days(offset));
+    let plan = format!("  starts_at: {}\n  ends_at: {}\n", day(-3), day(3));
+    let tickets = mixed_tickets();
+    let tmp = workspace(&plan, &format!("  started_at: {}\n", day(-3)), &tickets.each_ref().map(String::as_str));
+    // Not today or the days next to it: the clock may pass midnight during the test.
+    let (past, future) = (day(-2).to_string(), day(2).to_string());
+    for (metric, total, left) in [("tasks", "Total tasks: 4", "3"), ("points", "Total points: 4", "2"), ("hours", "Total hours: 8", "8")] {
+        let out = silent_in(tmp.path()).env("TZ", "UTC").env_remove("LOTAR_TASKS_DIR").stdout_ok(&["sprint", "burndown", "1", "--metric", metric]);
+        let remaining = |day: &str| out.lines().find(|line| line.starts_with(day)).and_then(|line| line.split_whitespace().nth(1));
+        assert_eq!(remaining(&past), Some(left), "{out}");
+        assert_eq!(remaining(&future), Some("-"), "{out}");
+        let line = |start: &str| out.lines().position(|line| line.starts_with(start)).unwrap_or_else(|| panic!("no {start}: {out}"));
+        assert_eq!(line(total) + 1, line("Date "), "{out}");
+        assert!(line("-----") + 1 == line("20"), "{out}");
+    }
 }

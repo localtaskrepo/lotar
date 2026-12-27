@@ -1,0 +1,46 @@
+title: lotar stats effort leaves story points out of a group that also has hours, without saying so
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T03:38:59.618070+00:00
+modified: 2026-12-27T03:39:00.611692+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1964
+description: |-
+  When a group has estimates in both time and story points, the text output of `lotar stats effort` shows only one of them and doesn't say that the other is missing. Found in the spare pass DEV-1964 with `0.18.0-next.52`; the code is the same on `main` (`4bd8dcaba`).
+
+  ## What happens
+
+  Three open tickets: `2h` (nobody), `1d` (bob), `3pt` (nobody).
+
+  ```text
+  lotar stats effort                 8.00h  bob     2.00h  (none)
+  lotar stats effort --unit auto     8.00h  bob     2.00h  (none)
+  lotar stats effort --unit points     3pt  (none)    0pt  bob
+  ```
+
+  The `3pt` don't appear in the first two. `--format json` has them: `"key":"","hours":2.0,"points":3.0,"tasks":2`. `--unit auto` is documented as "hours for each group that has any, else points", so it hides them too.
+
+  ## Cause
+
+  `crates/lotar-lib/src/cli/handlers/stats/effort.rs`, the text branch near the end: it prints the value of the chosen unit and never looks at the row's other total.
+
+  ## Done when
+
+  - [ ] Text output says when a shown group also has effort in the other kind, with its amount: points for `--unit hours`, `days`, `weeks` and for an `auto` row shown in hours; hours for `--unit points`. My proposal for the row: `2.00h  (none)  (+3pt)`.
+  - [ ] A group with only the other kind (such as only points under `--unit hours`) shows its `0.00h` with the same note, so it doesn't look unestimated.
+  - [ ] A group without the other kind prints exactly as today.
+  - [ ] Order, `--limit` and the JSON output stay as they are; the `(too large, capped)` note still appears, for the total it belongs to.
+  - [ ] `docs/help/stats.md` (effort) describes the note.
+  - [ ] A test with a mixed group covers `hours`, `points` and `auto`, and fails before the fix.
+tags:
+- cli
+history:
+- at: 2026-12-27T03:39:00.611692+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

@@ -387,7 +387,7 @@ fn f3_burndown_utc_grid_uniform_across_23_25h_local_days() {
     // 03-09 cut (day whose day_end is 03-09T00:00Z).
     let (_keep, storage, record) = build("2026-03-06", "2026-03-10", &["2026-03-08T06:30:00Z"]);
     let burndown = lotar::services::sprint_reports::compute_sprint_burndown(&storage, &record, now).unwrap();
-    let remaining: Vec<usize> = burndown.computation.series.iter().map(|p| p.remaining_tasks).collect();
+    let remaining: Vec<usize> = burndown.computation.series.iter().filter_map(|p| p.remaining_tasks).collect();
     assert_eq!(remaining, vec![1, 1, 0, 0, 0], "spring-forward grid");
 
     // Fall-back week (local day 2026-11-01 is 25h): both passes of the
@@ -395,7 +395,7 @@ fn f3_burndown_utc_grid_uniform_across_23_25h_local_days() {
     // the 25h local day never splits a UTC grid cell.
     let (_keep, storage, record) = build("2026-10-30", "2026-11-03", &["2026-11-01T05:30:00Z"]);
     let burndown = lotar::services::sprint_reports::compute_sprint_burndown(&storage, &record, now).unwrap();
-    let remaining: Vec<usize> = burndown.computation.series.iter().map(|p| p.remaining_tasks).collect();
+    let remaining: Vec<usize> = burndown.computation.series.iter().filter_map(|p| p.remaining_tasks).collect();
     assert_eq!(remaining, vec![1, 1, 0, 0, 0], "fall-back grid");
 }
 

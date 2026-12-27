@@ -181,7 +181,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `sprint_burndown`
 - **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included).
-- **Response:** Same payload as the CLI sprint burndown report (`series[]` etc.). A point's `date` is the start of a day in the server's time zone; its date part is the day.
+- **Response:** Same payload as the CLI sprint burndown report (`series[]` etc.). A point's `date` is the start of a day in the server's time zone; its date part is the day. The `remaining_*` fields are left out on the days after today of an open sprint.
 
 ### `sprint_velocity`
 - **Params:** `limit` (positive integer, default 6), `include_active` (default false), `metric` (`tasks|points|hours`). Invalid explicit windows are rejected rather than silently defaulted.

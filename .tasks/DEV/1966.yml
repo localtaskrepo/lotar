@@ -1,0 +1,53 @@
+title: lotar show ab-1, status, comment, REST and MCP answer 'not found' for a lowercase ticket ID that lotar list and task history find
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2026-12-27T03:39:10.985972+00:00
+modified: 2026-12-27T03:39:12.362816+00:00
+effort: 3.69pt
+relationships:
+  related:
+  - DEV-1964
+  - DEV-1925
+  - DEV-1950
+description: |-
+  `lotar list ab-1` finds ticket `AB-1`, but `lotar show ab-1` and most other commands answer `not found`. DEV-1925 made the git history commands accept lowercase IDs and left the others open; this ticket is that rest. Accepting them everywhere is an agent's proposal, not an owner decision. Found in the spare pass DEV-1964 with `0.18.0-next.52`, in a scratch project on macOS.
+
+  ## What happens
+
+  - **Work with `ab-1`:** `lotar list ab-1`, `list id:ab-1`, `task history`; per DEV-1925 also `history-field`, `diff` and `at`; per DEV-1950 `list parent:ab-1`.
+  - **Answer `not found` or `missing`:** `lotar show`, `status`, `comment`, `edit`, `assignee`, `task delete`, `task archive`, `task move`, `task relationships` (also `add`, for both IDs), `sprint add`, `add --parent`.
+  - **REST:** `GET /api/tasks/get?id=ab-1` answers 404, and so does `POST /api/tasks/update`.
+  - **MCP:** `task_get`, `task_update`, `task_comment_add`, `task_reference_add` and `task_delete` answer `Task not found`.
+
+  A project is already accepted in any case (`tasks/list?project=ab`, `-p ab`).
+
+  ## Where
+
+  - `project_folder` in `crates/lotar-core/src/utils/project.rs` gives a prefix its real spelling; `resolve_task_file` in `crates/lotar-lib/src/cli/handlers/task/history.rs` uses it for IDs. Reuse it.
+  - CLI IDs pass through `full_task_id_in` and `follow_moves` in `crates/lotar-lib/src/cli/project.rs`. REST and MCP don't; look for one shared place before changing each handler.
+  - Never test a prefix with `exists()`: on macOS that gave one ticket two IDs (DEV-269).
+
+  ## Done when
+
+  - [ ] Every CLI command listed above does for `ab-1` what it does for `AB-1`. Output, JSON and saved files (relationships, sprint entries, redirects) always hold the real ID `AB-1`.
+  - [ ] The REST routes and MCP tools listed above do the same, also for IDs inside a request, such as relationship targets.
+  - [ ] Two project folders that differ only in case (possible on Linux): the one spelled exactly as typed wins, as in DEV-1925.
+  - [ ] A moved ticket's old ID in lowercase finds the ticket.
+  - [ ] An ID that matches no ticket in any case still answers as today, with exit code 1 or status 404. IDs of another repo (`<repo>:<ID>`) are unchanged.
+  - [ ] `docs/help` says once that letter case in IDs doesn't matter.
+  - [ ] Failing tests first: one CLI read, one CLI write, a relationship target, one REST route and one MCP tool, each with a lowercase ID and a check of the saved ID.
+tags:
+- cli
+history:
+- at: 2026-12-27T03:39:11.593242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1950"]}'
+- at: 2026-12-27T03:39:12.362816+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.69pt

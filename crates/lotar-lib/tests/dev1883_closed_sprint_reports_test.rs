@@ -90,7 +90,7 @@ impl Reports {
     fn burndown_end(&self, id: u32) -> (usize, f64, f64) {
         let context = compute_sprint_burndown(&self.storage, &self.record(id), self.now).unwrap();
         let last = context.computation.series.last().unwrap();
-        (last.remaining_tasks, last.remaining_points.unwrap_or(0.0), last.remaining_hours.unwrap_or(0.0))
+        (last.remaining_tasks.unwrap(), last.remaining_points.unwrap_or(0.0), last.remaining_hours.unwrap_or(0.0))
     }
 }
 

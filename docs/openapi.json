@@ -9303,19 +9303,22 @@
           },
           "remaining_tasks": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Tasks left at the end of the day. Left out on the days after today of an open sprint."
           },
           "ideal_tasks": {
             "type": "number"
           },
           "remaining_points": {
-            "type": ["number", "null"]
+            "type": ["number", "null"],
+            "description": "Points left at the end of the day. Left out on the days after today of an open sprint."
           },
           "ideal_points": {
             "type": ["number", "null"]
           },
           "remaining_hours": {
-            "type": ["number", "null"]
+            "type": ["number", "null"],
+            "description": "Hours left at the end of the day. Left out on the days after today of an open sprint."
           },
           "ideal_hours": {
             "type": ["number", "null"]
@@ -9323,7 +9326,6 @@
         },
         "required": [
           "date",
-          "remaining_tasks",
           "ideal_tasks"
         ]
       },

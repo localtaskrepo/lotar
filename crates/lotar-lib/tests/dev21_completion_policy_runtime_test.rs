@@ -313,7 +313,7 @@ fn mixed_project_sprint_analytics_resolve_each_task_policy() {
     let burndown = compute_sprint_burndown(&storage, &record, now).unwrap();
     assert_eq!(burndown.computation.totals.tasks, 3);
     let last = burndown.computation.series.last().unwrap();
-    assert_eq!(last.remaining_tasks, 1);
+    assert_eq!(last.remaining_tasks, Some(1));
 
     // Project stats agree with each project's own policy.
     let alpha = lotar::services::project_service::ProjectService::stats(&storage, "ALPHA");
@@ -367,7 +367,7 @@ fn reopened_and_terminal_to_terminal_timing_replay_per_cut() {
     // reopen instead of using the earliest-ever done timestamp.
     let now = time::utc(jiff::civil::date(2026, 9, 20), 12, 0, 0);
     let burndown = compute_sprint_burndown(&storage, &record, now).unwrap();
-    let remaining: Vec<usize> = burndown.computation.series.iter().map(|point| point.remaining_tasks).collect();
+    let remaining: Vec<usize> = burndown.computation.series.iter().filter_map(|point| point.remaining_tasks).collect();
     // Days 09-01..09-08 (window anchored by actual start/end).
     assert_eq!(remaining, vec![1, 0, 0, 1, 0, 0, 0, 0], "series: {remaining:?}");
 }

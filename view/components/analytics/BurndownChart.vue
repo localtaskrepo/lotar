@@ -49,7 +49,7 @@ function extractValue(
     const key = kind === 'remaining' ? point.remaining_hours : point.ideal_hours
     return typeof key === 'number' ? key : null
   }
-  return kind === 'remaining' ? point.remaining_tasks : point.ideal_tasks
+  return kind === 'remaining' ? (point.remaining_tasks ?? null) : point.ideal_tasks
 }
 
 const labels = computed(() => props.series.map((point) => formatLabel(point.date)))

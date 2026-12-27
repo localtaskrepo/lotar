@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T02:49:52.536170+00:00
-modified: 2026-12-27T03:16:26.003950+00:00
+modified: 2026-12-27T03:36:29.699103+00:00
 effort: 3.69pt
 relationships:
   related:
@@ -64,6 +64,33 @@ comments:
       result: passed
       reason: docLinks.spec.ts (4 passed)
   job: job-20261227T025913.585Z-2
+- date: 2026-12-27T03:36:26.478768+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1957` is in `main`.
+
+    - Rebased `agent/DEV-1957` onto `main` (`bf03a94288ef`): `1d4c14e0f89e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `1d4c14e0f89e`: https://github.com/localtaskrepo/lotar/actions/runs/52049533621
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1957` onto `main` (`4bd8dcaba957`): `830da4f5334a`
+    - The CI run passed on `1d4c14e0f89e`, and the rebase onto `main` was clean: `830da4f5334a` landed without a new run
+    - Fast-forwarded `main` to `830da4f5334a`
+    - Amended the pending `.tasks` changes into the merged commit: `d38499b9262a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d38499b92
+      what: 'DEV-1957 lotar list assigne=bob: a misspelled field with = finds nothing without a hint, where assigne:bob gets one'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049533621, on `1d4c14e0f89e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049533621, on `1d4c14e0f89e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049533621, on `1d4c14e0f89e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac871158de8178aa904b69dc9c674c50eb0d7515dbb6f7dec511b2ee08f44f9c6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d691ff16d3355ec51f18aa488053cac00bbe8e6f03791215dea8c8142f6ce39
@@ -89,6 +116,7 @@ description: |-
   - [x] `docs/help/list.md` mentions it next to the DEV-1644 hint.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T02:49:57.159303+00:00
   actor: claude
@@ -159,4 +187,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T03:36:29.699103+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

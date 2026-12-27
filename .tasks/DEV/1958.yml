@@ -1,15 +1,15 @@
 title: 'Link references: a javascript: address with a tab in it passes the check, and the task panel uses stored links unchecked'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T02:50:00.772532+00:00
-modified: 2026-12-27T03:33:49.638505+00:00
+modified: 2026-12-27T03:36:54.777194+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1955
+  - DEV-1523
 comments:
 - date: 2026-12-27T03:10:56.219335+00:00
   author: claude
@@ -119,6 +119,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049475452, on `06d77ce9208f` before a clean rebase'
+- date: 2026-12-27T03:36:42.799598+00:00
+  author: automation
+  text: DEV-1958 is on main (`@localtaskrepo/lotar` at `4bd8dcaba`, `step lotar` at `d38499b92`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4bd8dcaba957bd9b35cf8363206e7a91a4944133
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A344c1782db9ee80a486e8fb2f2942f849ca5b4d3113546717c16ce9ed83cfe44
 - attachment: panel-attachments-after-dark-1440.fbbe6004a07421ad9233956fa60483b3.png
@@ -146,6 +156,8 @@ references:
 - attachment: panel-references-before-light-1920.09f402b3c545c92d44e04aa3580da0c9.png
 - attachment: panel-references-before-light-390.20248661c236553a20c6eed3062da0fa.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63a0f6371256e9da334a18435d2d851a592cf675bc04aa6f39961b51fff9b528
+releases:
+- 34
 description: |-
   Hardening, not a known hole: a ticket's link reference can hold a `javascript:` address, and the task panel puts it into the page as it is. In the browsers tested a click did not run it, but only because the link opens with `target="_blank" rel="noopener"`. Found in the spare pass DEV-1955 (`0.18.0-next.51`).
 
@@ -166,7 +178,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T02:50:16.101256+00:00
   actor: claude
@@ -252,4 +263,37 @@ history:
   - field: tags
     old: spare, ui
     new: spare, ui, live-pending
+- at: 2026-12-27T03:36:41.914112+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T03:36:43.896950+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T03:36:45.863611+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-27T03:36:48.863172+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T03:36:54.055378+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T03:36:54.777194+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

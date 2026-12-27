@@ -10,7 +10,7 @@ use crate::services::sprint_reports::{SprintBurndownContext, compute_sprint_burn
 use crate::services::sprint_service::SprintService;
 use crate::storage::manager::Storage;
 
-use super::helpers::{format_float, select_sprint_id_for_review};
+use super::helpers::{format_float, metric_label, select_sprint_id_for_review};
 
 pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before running burndown.".to_string())?;
@@ -71,49 +71,24 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
         return;
     }
 
+    let totals = &computation.totals;
+    let total = match focus_metric {
+        SprintBurndownMetric::Tasks => totals.tasks.to_string(),
+        SprintBurndownMetric::Points => format_float(totals.points.unwrap_or(0.0)),
+        SprintBurndownMetric::Hours => format_float(totals.hours.unwrap_or(0.0)),
+    };
+    renderer.emit_raw_stdout(format_args!("Total {}: {total} | Ideal horizon: {} days", metric_label(focus_metric), computation.ideal_days));
     renderer.emit_raw_stdout("Date       Remaining  Ideal");
     renderer.emit_raw_stdout("--------------------------------");
 
-    match focus_metric {
-        SprintBurndownMetric::Tasks => {
-            renderer.emit_raw_stdout(format_args!("Total tasks: {} | Ideal horizon: {} days", computation.totals.tasks, computation.ideal_days));
-            for point in &context.computation.series {
-                let date_display = point.date.date();
-                renderer.emit_raw_stdout(format_args!("{}  {:>9}  {:>5.1}", date_display, point.remaining_tasks, point.ideal_tasks));
-            }
-        }
-        SprintBurndownMetric::Points => {
-            renderer.emit_raw_stdout(format_args!(
-                "Total points: {} | Ideal horizon: {} days",
-                format_float(computation.totals.points.unwrap_or(0.0)),
-                computation.ideal_days
-            ));
-            for point in &context.computation.series {
-                let date_display = point.date.date();
-                renderer.emit_raw_stdout(format_args!(
-                    "{}  {:>9}  {:>5.1}",
-                    date_display,
-                    format_float(point.remaining_points.unwrap_or(0.0)),
-                    point.ideal_points.unwrap_or(0.0)
-                ));
-            }
-        }
-        SprintBurndownMetric::Hours => {
-            renderer.emit_raw_stdout(format_args!(
-                "Total hours: {} | Ideal horizon: {} days",
-                format_float(computation.totals.hours.unwrap_or(0.0)),
-                computation.ideal_days
-            ));
-            for point in &context.computation.series {
-                let date_display = point.date.date();
-                renderer.emit_raw_stdout(format_args!(
-                    "{}  {:>9}  {:>5.1}",
-                    date_display,
-                    format_float(point.remaining_hours.unwrap_or(0.0)),
-                    point.ideal_hours.unwrap_or(0.0)
-                ));
-            }
-        }
+    for point in &computation.series {
+        let (remaining, ideal) = match focus_metric {
+            SprintBurndownMetric::Tasks => (point.remaining_tasks.map(|count| count.to_string()), point.ideal_tasks),
+            SprintBurndownMetric::Points => (point.remaining_points.map(format_float), point.ideal_points.unwrap_or(0.0)),
+            SprintBurndownMetric::Hours => (point.remaining_hours.map(format_float), point.ideal_hours.unwrap_or(0.0)),
+        };
+        // A day that hasn't happened yet has nothing remaining to show.
+        renderer.emit_raw_stdout(format_args!("{}  {:>9}  {:>5.1}", point.date.date(), remaining.as_deref().unwrap_or("-"), ideal));
     }
 
     if computation.totals.points.unwrap_or(0.0) > 0.0 && !matches!(focus_metric, SprintBurndownMetric::Points) {

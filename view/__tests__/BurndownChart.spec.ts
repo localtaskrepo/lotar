@@ -1,14 +1,19 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SprintBurndownPointPayload } from '../api/types'
 import BurndownChart from '../components/analytics/BurndownChart.vue'
 
-const drawn = vi.hoisted(() => ({ labels: [] as string[] }))
+const drawn = vi.hoisted(() => ({ labels: [] as string[], lines: {} as Record<string, unknown[]> }))
 
 vi.mock('chart.js', () => {
     class Chart {
         static register() {}
-        constructor(_context: unknown, config: { data: { labels: string[] } }) {
+        constructor(
+            _context: unknown,
+            config: { data: { labels: string[]; datasets: { label: string; data: unknown[] }[] } },
+        ) {
             drawn.labels = config.data.labels
+            drawn.lines = Object.fromEntries(config.data.datasets.map(({ label, data }) => [label, data]))
         }
         destroy() {}
     }
@@ -52,4 +57,23 @@ describe('BurndownChart labels (DEV-1788)', () => {
             label(12, 29),
         ])
     })
+})
+
+describe('BurndownChart lines (DEV-1956)', () => {
+    beforeEach(() => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never)
+    })
+
+    it.each(['tasks', 'points', 'hours'] as const)(
+        'ends the remaining %s at today and goes on with the ideal',
+        (metric) => {
+            const series = [
+                { date: '2026-12-26T00:00:00Z', [`remaining_${metric}`]: 3, [`ideal_${metric}`]: 2 },
+                { date: '2026-12-27T00:00:00Z', [`ideal_${metric}`]: 1 },
+                { date: '2026-12-28T00:00:00Z', [`ideal_${metric}`]: 0 },
+            ] as unknown as SprintBurndownPointPayload[]
+            mount(BurndownChart, { props: { series, metric } }).unmount()
+            expect(drawn.lines).toEqual({ Remaining: [3, null, null], Ideal: [2, 1, 0] })
+        },
+    )
 })

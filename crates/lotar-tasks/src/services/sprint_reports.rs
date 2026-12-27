@@ -186,7 +186,8 @@ pub struct SprintBurndownTotalsPayload {
 #[derive(Debug, Serialize, Clone)]
 pub struct SprintBurndownPointPayload {
     pub date: String,
-    pub remaining_tasks: usize,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub remaining_tasks: Option<usize>,
     pub ideal_tasks: f64,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub remaining_points: Option<f64>,
@@ -316,7 +317,8 @@ pub struct SprintBurndownTotals {
 pub struct SprintBurndownPoint {
     /// The start of the local day.
     pub date: ZonedDateTime,
-    pub remaining_tasks: usize,
+    /// The remaining values are `None` on the days after today of an open sprint.
+    pub remaining_tasks: Option<usize>,
     pub ideal_tasks: f64,
     pub remaining_points: Option<f64>,
     pub ideal_points: Option<f64>,
@@ -755,6 +757,8 @@ pub fn generate_burndown_series(
 
     for i in 0..=day_span {
         let day_start = local_day_start(i)?;
+        // What an open sprint has left on a day that hasn't begun is unknown.
+        let known = closed.is_some() || day_start.timestamp() <= now;
         let day_end = local_day_start(i + 1)?.timestamp();
         // What finishes after the close, also on the same day, doesn't count.
         let cut = closed.map_or(day_end, |closed| day_end.min(closed));
@@ -778,9 +782,9 @@ pub fn generate_burndown_series(
             }
         }
 
-        let remaining_tasks = total_tasks.saturating_sub(completed_tasks);
-        let mut remaining_points = points_available.map(|total| (total - completed_points).max(0.0));
-        let mut remaining_hours = hours_available.map(|total| (total - completed_hours).max(0.0));
+        let remaining_tasks = known.then(|| total_tasks.saturating_sub(completed_tasks));
+        let mut remaining_points = points_available.filter(|_| known).map(|total| (total - completed_points).max(0.0));
+        let mut remaining_hours = hours_available.filter(|_| known).map(|total| (total - completed_hours).max(0.0));
 
         if let Some(value) = remaining_points.as_mut()
             && value.abs() < 0.000_1

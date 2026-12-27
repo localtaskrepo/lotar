@@ -1341,7 +1341,8 @@ export interface SprintBurndownTotalsPayload {
 export interface SprintBurndownPointPayload {
     /** Start of the day counted, with the server's UTC offset; its date part is that day. */
     date: string
-    remaining_tasks: number
+    /** The remaining fields are left out on the days after today of an open sprint. */
+    remaining_tasks?: number
     ideal_tasks: number
     remaining_points?: number | null
     ideal_points?: number | null

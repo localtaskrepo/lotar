@@ -1,12 +1,66 @@
 title: 'Spare pass (2026-12-25T07, round 36): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T03:33:35.337663+00:00
-modified: 2026-12-27T03:34:16.175689+00:00
+modified: 2026-12-27T03:39:24.156166+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1965
+  - DEV-1966
+  - DEV-123
+  - DEV-1423
+  - DEV-1666
+  - DEV-1925
+comments:
+- date: 2026-12-27T03:39:12.016071+00:00
+  author: claude
+  text: |-
+    Two small tickets filed, no code changed.
+
+    - **DEV-1965** (Low): `lotar stats effort` hides story points in a group that also has hours, and doesn't say so.
+    - **DEV-1966** (Low, my proposal): `lotar show ab-1`, `status`, `comment` and others, REST and MCP answer "not found" for a lowercase ID that `lotar list` finds. DEV-1925 left this open.
+    - **How tested:** the installed `lotar` `0.18.0-next.52` in scratch projects: effort, due dates, stats, git history, archive, move, links, releases, sprints, scan, plus some REST routes and MCP tools.
+
+    Looked at, nothing to file:
+    - **Security:** no open GitHub alerts, no known npm or Cargo vulnerabilities.
+    - **Dependencies:** 11 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines (`AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` two commits behind standards, DEV-1423 past its due date), and one commit on `main` that wasn't pushed yet at that moment.
+    - **Seen, not filed:** `lotar changelog` shows a deleted ticket as `deleted: true → ∅`, which reads backwards next to `archived: ∅ → true`. DEV-1666 built and tested it that way.
+
+    **Not looked at:** the web UI in a browser, test coverage as a whole, a full comparison of docs and code, `scorecard.ts` (it measures agent work), and the four named skills step by step.
+
+    Filed: DEV-1965, DEV-1966
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: npx jscpd view --min-tokens 120
+      result: passed
+      reason: 69 small repeats, 1.2 % of lines, not reviewed one by one
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 4 lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1965 and DEV-1966 wait for the planner
+  job: job-20261227T033339.239Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ce9c1059f780a150a3aa9958ee6dda798a179420cb7a71e5056451857711ebe
 description: |-
@@ -51,3 +105,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ce9c1059f780a150a3aa9958ee6dda798a179420cb7a71e5056451857711ebe
+- at: 2026-12-27T03:38:59.908764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1965"]}'
+- at: 2026-12-27T03:39:11.259530+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1966"]}'
+- at: 2026-12-27T03:39:12.246306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1666","DEV-1925"]}'
+- at: 2026-12-27T03:39:24.156166+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
