@@ -1,24 +1,183 @@
 title: 'Task panel at phone width: the "+" of the References tab covers the end of "Timeline"'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T15:58:36.914116+00:00
-modified: 2026-12-27T16:19:12.814706+00:00
+modified: 2026-12-27T16:26:29.818258+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2107
+  - DEV-2104
+comments:
+- date: 2026-12-27T16:23:51.238723+00:00
+  author: claude
+  text: |-
+    At 390 px, no activity tab is covered by a tab's buttons any more, in light and dark; 1440 and 1920 px look exactly as before.
+
+    - **Cause:** the tab bar kept room for one button (`2.75rem`), but References has two (add and reload).
+    - **Fix:** `view/components/task-panel/task-panel.css` keeps room for two. On screens up to 480 px the tabs sit a little closer together, so they stay on two rows instead of three.
+    - **You will notice:** at phone width the tabs are slightly tighter on all five activity tabs, so they don't jump when you switch.
+    - **Test:** new smoke test in `smoke/tests/ui.phone-layout.smoke.spec.ts`: light and dark, at 390, 1440 and 1920 px. It failed on "Timeline" before the fix and passes now.
+    - **Screenshots:** 60 attached, all five tabs. The before and after shots at 1440 and 1920 px are byte-identical in every pair. The "Couldn't load commits" text on the Commits tab comes from the demo folder, which is not a git repository.
+    - **Overlap:** none. `main` moved by `e14b7a7a1` (DEV-2104, search), other files, merges cleanly. DEV-2107 changes the panel's code, not this CSS. No other running thread's ticket is about these files, so I messaged no one.
+
+    **References at 390 px**
+
+    ![ticket-references-after-dark-390](attachment:ticket-references-after-dark-390.9026265698f52050d1c50871f42c36e4.png)
+    ![ticket-references-after-light-390](attachment:ticket-references-after-light-390.26515fea7503cbc6a5e29e75e458053d.png)
+    ![ticket-references-before-dark-390](attachment:ticket-references-before-dark-390.fd2fd7f1c6a7d5d9b881e4e9af5b9839.png)
+    ![ticket-references-before-light-390](attachment:ticket-references-before-light-390.cb7c0a7094c6411240f64363304d6550.png)
+
+    **All other shots**
+
+    - [ticket-comments-after-dark-1440](attachment:ticket-comments-after-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png)
+    - [ticket-comments-after-dark-1920](attachment:ticket-comments-after-dark-1920.11a6e039459330b4e61af499c47377dc.png)
+    - [ticket-comments-after-dark-390](attachment:ticket-comments-after-dark-390.843d2cd446571a4e6a63fd57f972a21c.png)
+    - [ticket-comments-after-light-1440](attachment:ticket-comments-after-light-1440.0dc45342ceca48d05abfcdf69c5450e3.png)
+    - [ticket-comments-after-light-1920](attachment:ticket-comments-after-light-1920.da8721cf22a7b71136a61fe8d9e2f0f5.png)
+    - [ticket-comments-after-light-390](attachment:ticket-comments-after-light-390.d65b5754660a949747bcfbd5750d8282.png)
+    - [ticket-comments-before-dark-1440](attachment:ticket-comments-before-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png)
+    - [ticket-comments-before-dark-1920](attachment:ticket-comments-before-dark-1920.11a6e039459330b4e61af499c47377dc.png)
+    - [ticket-comments-before-dark-390](attachment:ticket-comments-before-dark-390.305920cdbf1275c206b700a7604b2c46.png)
+    - [ticket-comments-before-light-1440](attachment:ticket-comments-before-light-1440.0dc45342ceca48d05abfcdf69c5450e3.png)
+    - [ticket-comments-before-light-1920](attachment:ticket-comments-before-light-1920.da8721cf22a7b71136a61fe8d9e2f0f5.png)
+    - [ticket-comments-before-light-390](attachment:ticket-comments-before-light-390.c5a4461598c92bfc2f4c3c30d4300e0a.png)
+    - [ticket-commits-after-dark-1440](attachment:ticket-commits-after-dark-1440.995d74a7d3da17ccfa873a05011620eb.png)
+    - [ticket-commits-after-dark-1920](attachment:ticket-commits-after-dark-1920.bbb271324a8320be12d484a833183dfe.png)
+    - [ticket-commits-after-dark-390](attachment:ticket-commits-after-dark-390.ceb1772e9646493f081f92d2cbe11f00.png)
+    - [ticket-commits-after-light-1440](attachment:ticket-commits-after-light-1440.933eaad560d4731ec55f9805ea48dd03.png)
+    - [ticket-commits-after-light-1920](attachment:ticket-commits-after-light-1920.e69a8da42388d4f19ed67375e2f4b59c.png)
+    - [ticket-commits-after-light-390](attachment:ticket-commits-after-light-390.8f1254dc51f6b8f4b50d2e111259068c.png)
+    - [ticket-commits-before-dark-1440](attachment:ticket-commits-before-dark-1440.995d74a7d3da17ccfa873a05011620eb.png)
+    - [ticket-commits-before-dark-1920](attachment:ticket-commits-before-dark-1920.bbb271324a8320be12d484a833183dfe.png)
+    - [ticket-commits-before-dark-390](attachment:ticket-commits-before-dark-390.9f685d1f490e932c97da7f5381d4353d.png)
+    - [ticket-commits-before-light-1440](attachment:ticket-commits-before-light-1440.933eaad560d4731ec55f9805ea48dd03.png)
+    - [ticket-commits-before-light-1920](attachment:ticket-commits-before-light-1920.e69a8da42388d4f19ed67375e2f4b59c.png)
+    - [ticket-commits-before-light-390](attachment:ticket-commits-before-light-390.1c061a646420029cd5898139ff663108.png)
+    - [ticket-references-after-dark-1440](attachment:ticket-references-after-dark-1440.d0b75f2c392fe2e1f0b373006bf9ede2.png)
+    - [ticket-references-after-dark-1920](attachment:ticket-references-after-dark-1920.fd39bf7bb51205379410c4ac083f6efb.png)
+    - [ticket-references-after-light-1440](attachment:ticket-references-after-light-1440.5c7673b838d1a9aced7a7af48a43a0d6.png)
+    - [ticket-references-after-light-1920](attachment:ticket-references-after-light-1920.430e20cf05b9b0c3cdddb7059cb1bb22.png)
+    - [ticket-references-before-dark-1440](attachment:ticket-references-before-dark-1440.d0b75f2c392fe2e1f0b373006bf9ede2.png)
+    - [ticket-references-before-dark-1920](attachment:ticket-references-before-dark-1920.fd39bf7bb51205379410c4ac083f6efb.png)
+    - [ticket-references-before-light-1440](attachment:ticket-references-before-light-1440.5c7673b838d1a9aced7a7af48a43a0d6.png)
+    - [ticket-references-before-light-1920](attachment:ticket-references-before-light-1920.430e20cf05b9b0c3cdddb7059cb1bb22.png)
+    - [ticket-relationships-after-dark-1440](attachment:ticket-relationships-after-dark-1440.a8434764c95b53d4e75fc9c0e773c9b1.png)
+    - [ticket-relationships-after-dark-1920](attachment:ticket-relationships-after-dark-1920.c13b57ad5ca29f261bec4d10c3e9d5ca.png)
+    - [ticket-relationships-after-dark-390](attachment:ticket-relationships-after-dark-390.2a276b2cf3af376f4936ce73935b8084.png)
+    - [ticket-relationships-after-light-1440](attachment:ticket-relationships-after-light-1440.4edbf6eb6ad8c79b60c9102c6d2c86d8.png)
+    - [ticket-relationships-after-light-1920](attachment:ticket-relationships-after-light-1920.b308f3222091bc4e832630775fadbbf7.png)
+    - [ticket-relationships-after-light-390](attachment:ticket-relationships-after-light-390.b946bb214604160ebccd289deaf95187.png)
+    - [ticket-relationships-before-dark-1440](attachment:ticket-relationships-before-dark-1440.a8434764c95b53d4e75fc9c0e773c9b1.png)
+    - [ticket-relationships-before-dark-1920](attachment:ticket-relationships-before-dark-1920.c13b57ad5ca29f261bec4d10c3e9d5ca.png)
+    - [ticket-relationships-before-dark-390](attachment:ticket-relationships-before-dark-390.2ee70aeedb1dbe92e68c4f779a7bab1e.png)
+    - [ticket-relationships-before-light-1440](attachment:ticket-relationships-before-light-1440.4edbf6eb6ad8c79b60c9102c6d2c86d8.png)
+    - [ticket-relationships-before-light-1920](attachment:ticket-relationships-before-light-1920.b308f3222091bc4e832630775fadbbf7.png)
+    - [ticket-relationships-before-light-390](attachment:ticket-relationships-before-light-390.d8ec1e759ed1404dced9201618ab7d54.png)
+    - [ticket-timeline-after-dark-1440](attachment:ticket-timeline-after-dark-1440.ac75b0f6493029467f7de546fa5d530f.png)
+    - [ticket-timeline-after-dark-1920](attachment:ticket-timeline-after-dark-1920.671dc2199d3fad2dc891e54dc4587682.png)
+    - [ticket-timeline-after-dark-390](attachment:ticket-timeline-after-dark-390.fcba62bb1e28ce4ccc7de1ecd429c7c9.png)
+    - [ticket-timeline-after-light-1440](attachment:ticket-timeline-after-light-1440.447de5cd3c2378f1c7cce68a63551157.png)
+    - [ticket-timeline-after-light-1920](attachment:ticket-timeline-after-light-1920.9218ea603b0e8059415c031579af914d.png)
+    - [ticket-timeline-after-light-390](attachment:ticket-timeline-after-light-390.f6a537defc7d105d08ac93eb1be96de0.png)
+    - [ticket-timeline-before-dark-1440](attachment:ticket-timeline-before-dark-1440.ac75b0f6493029467f7de546fa5d530f.png)
+    - [ticket-timeline-before-dark-1920](attachment:ticket-timeline-before-dark-1920.671dc2199d3fad2dc891e54dc4587682.png)
+    - [ticket-timeline-before-dark-390](attachment:ticket-timeline-before-dark-390.0026d5bcb8913ceaf8d19a20bec54167.png)
+    - [ticket-timeline-before-light-1440](attachment:ticket-timeline-before-light-1440.447de5cd3c2378f1c7cce68a63551157.png)
+    - [ticket-timeline-before-light-1920](attachment:ticket-timeline-before-light-1920.9218ea603b0e8059415c031579af914d.png)
+    - [ticket-timeline-before-light-390](attachment:ticket-timeline-before-light-390.aadb795d8a5214233e0675f35d58bbe2.png)
+  report:
+    commits:
+    - hash: dfe714681
+      what: room for two buttons beside the activity tabs, tighter tabs on phones, smoke test
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: smoke ui.phone-layout
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261227T155902.070Z-4
+- date: 2026-12-27T16:26:28.690050+00:00
+  author: automation
+  text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
+  job: job-20261227T162409.388Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3358f9a5635f8bc49690de68ff9f699c30327eb1a5927912ef51b0d6a58083e5
+- attachment: ticket-comments-after-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png
+- attachment: ticket-comments-after-dark-1920.11a6e039459330b4e61af499c47377dc.png
+- attachment: ticket-comments-after-dark-390.843d2cd446571a4e6a63fd57f972a21c.png
+- attachment: ticket-comments-after-light-1440.0dc45342ceca48d05abfcdf69c5450e3.png
+- attachment: ticket-comments-after-light-1920.da8721cf22a7b71136a61fe8d9e2f0f5.png
+- attachment: ticket-comments-after-light-390.d65b5754660a949747bcfbd5750d8282.png
+- attachment: ticket-comments-before-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png
+- attachment: ticket-comments-before-dark-1920.11a6e039459330b4e61af499c47377dc.png
+- attachment: ticket-comments-before-dark-390.305920cdbf1275c206b700a7604b2c46.png
+- attachment: ticket-comments-before-light-1440.0dc45342ceca48d05abfcdf69c5450e3.png
+- attachment: ticket-comments-before-light-1920.da8721cf22a7b71136a61fe8d9e2f0f5.png
+- attachment: ticket-comments-before-light-390.c5a4461598c92bfc2f4c3c30d4300e0a.png
+- attachment: ticket-commits-after-dark-1440.995d74a7d3da17ccfa873a05011620eb.png
+- attachment: ticket-commits-after-dark-1920.bbb271324a8320be12d484a833183dfe.png
+- attachment: ticket-commits-after-dark-390.ceb1772e9646493f081f92d2cbe11f00.png
+- attachment: ticket-commits-after-light-1440.933eaad560d4731ec55f9805ea48dd03.png
+- attachment: ticket-commits-after-light-1920.e69a8da42388d4f19ed67375e2f4b59c.png
+- attachment: ticket-commits-after-light-390.8f1254dc51f6b8f4b50d2e111259068c.png
+- attachment: ticket-commits-before-dark-1440.995d74a7d3da17ccfa873a05011620eb.png
+- attachment: ticket-commits-before-dark-1920.bbb271324a8320be12d484a833183dfe.png
+- attachment: ticket-commits-before-dark-390.9f685d1f490e932c97da7f5381d4353d.png
+- attachment: ticket-commits-before-light-1440.933eaad560d4731ec55f9805ea48dd03.png
+- attachment: ticket-commits-before-light-1920.e69a8da42388d4f19ed67375e2f4b59c.png
+- attachment: ticket-commits-before-light-390.1c061a646420029cd5898139ff663108.png
+- attachment: ticket-references-after-dark-1440.d0b75f2c392fe2e1f0b373006bf9ede2.png
+- attachment: ticket-references-after-dark-1920.fd39bf7bb51205379410c4ac083f6efb.png
+- attachment: ticket-references-after-dark-390.9026265698f52050d1c50871f42c36e4.png
+- attachment: ticket-references-after-light-1440.5c7673b838d1a9aced7a7af48a43a0d6.png
+- attachment: ticket-references-after-light-1920.430e20cf05b9b0c3cdddb7059cb1bb22.png
+- attachment: ticket-references-after-light-390.26515fea7503cbc6a5e29e75e458053d.png
+- attachment: ticket-references-before-dark-1440.d0b75f2c392fe2e1f0b373006bf9ede2.png
+- attachment: ticket-references-before-dark-1920.fd39bf7bb51205379410c4ac083f6efb.png
+- attachment: ticket-references-before-dark-390.fd2fd7f1c6a7d5d9b881e4e9af5b9839.png
+- attachment: ticket-references-before-light-1440.5c7673b838d1a9aced7a7af48a43a0d6.png
+- attachment: ticket-references-before-light-1920.430e20cf05b9b0c3cdddb7059cb1bb22.png
+- attachment: ticket-references-before-light-390.cb7c0a7094c6411240f64363304d6550.png
+- attachment: ticket-relationships-after-dark-1440.a8434764c95b53d4e75fc9c0e773c9b1.png
+- attachment: ticket-relationships-after-dark-1920.c13b57ad5ca29f261bec4d10c3e9d5ca.png
+- attachment: ticket-relationships-after-dark-390.2a276b2cf3af376f4936ce73935b8084.png
+- attachment: ticket-relationships-after-light-1440.4edbf6eb6ad8c79b60c9102c6d2c86d8.png
+- attachment: ticket-relationships-after-light-1920.b308f3222091bc4e832630775fadbbf7.png
+- attachment: ticket-relationships-after-light-390.b946bb214604160ebccd289deaf95187.png
+- attachment: ticket-relationships-before-dark-1440.a8434764c95b53d4e75fc9c0e773c9b1.png
+- attachment: ticket-relationships-before-dark-1920.c13b57ad5ca29f261bec4d10c3e9d5ca.png
+- attachment: ticket-relationships-before-dark-390.2ee70aeedb1dbe92e68c4f779a7bab1e.png
+- attachment: ticket-relationships-before-light-1440.4edbf6eb6ad8c79b60c9102c6d2c86d8.png
+- attachment: ticket-relationships-before-light-1920.b308f3222091bc4e832630775fadbbf7.png
+- attachment: ticket-relationships-before-light-390.d8ec1e759ed1404dced9201618ab7d54.png
+- attachment: ticket-timeline-after-dark-1440.ac75b0f6493029467f7de546fa5d530f.png
+- attachment: ticket-timeline-after-dark-1920.671dc2199d3fad2dc891e54dc4587682.png
+- attachment: ticket-timeline-after-dark-390.fcba62bb1e28ce4ccc7de1ecd429c7c9.png
+- attachment: ticket-timeline-after-light-1440.447de5cd3c2378f1c7cce68a63551157.png
+- attachment: ticket-timeline-after-light-1920.9218ea603b0e8059415c031579af914d.png
+- attachment: ticket-timeline-after-light-390.f6a537defc7d105d08ac93eb1be96de0.png
+- attachment: ticket-timeline-before-dark-1440.ac75b0f6493029467f7de546fa5d530f.png
+- attachment: ticket-timeline-before-dark-1920.671dc2199d3fad2dc891e54dc4587682.png
+- attachment: ticket-timeline-before-dark-390.0026d5bcb8913ceaf8d19a20bec54167.png
+- attachment: ticket-timeline-before-light-1440.447de5cd3c2378f1c7cce68a63551157.png
+- attachment: ticket-timeline-before-light-1920.9218ea603b0e8059415c031579af914d.png
+- attachment: ticket-timeline-before-light-390.aadb795d8a5214233e0675f35d58bbe2.png
 description: |-
   At 390 px wide, with the References tab open in the task panel, the Add reference button ("+") sits on top of the last letter of the "Timeline" tab. The tabs wrap to two rows, but the buttons at the right don't get room of their own. Seen in `ticket-references-before-light-390` on DEV-2107 (not caused by it).
 
   ## Done when
 
-  - [ ] At 390 px, no tab label is covered by the tab's buttons, on any activity tab that has buttons, in light and dark.
-  - [ ] Tabs and buttons keep their place at 1440 and 1920 px.
+  - [x] At 390 px, no tab label is covered by the tab's buttons, on any activity tab that has buttons, in light and dark.
+  - [x] Tabs and buttons keep their place at 1440 and 1920 px.
 tags:
 - ui
 - spare
@@ -50,3 +209,334 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3358f9a5635f8bc49690de68ff9f699c30327eb1a5927912ef51b0d6a58083e5
+- at: 2026-12-27T16:22:35.643935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-after-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png
+- at: 2026-12-27T16:22:35.944148+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-after-dark-1920.11a6e039459330b4e61af499c47377dc.png
+- at: 2026-12-27T16:22:36.167508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-after-dark-390.843d2cd446571a4e6a63fd57f972a21c.png
+- at: 2026-12-27T16:22:36.422086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-after-light-1440.0dc45342ceca48d05abfcdf69c5450e3.png
+- at: 2026-12-27T16:22:36.690954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-after-light-1920.da8721cf22a7b71136a61fe8d9e2f0f5.png
+- at: 2026-12-27T16:22:36.964066+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-after-light-390.d65b5754660a949747bcfbd5750d8282.png
+- at: 2026-12-27T16:22:37.166874+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-before-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png
+- at: 2026-12-27T16:22:37.367514+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-before-dark-1920.11a6e039459330b4e61af499c47377dc.png
+- at: 2026-12-27T16:22:37.631940+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-before-dark-390.305920cdbf1275c206b700a7604b2c46.png
+- at: 2026-12-27T16:22:37.889038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-before-light-1440.0dc45342ceca48d05abfcdf69c5450e3.png
+- at: 2026-12-27T16:22:38.153536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-before-light-1920.da8721cf22a7b71136a61fe8d9e2f0f5.png
+- at: 2026-12-27T16:22:38.503382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-comments-before-light-390.c5a4461598c92bfc2f4c3c30d4300e0a.png
+- at: 2026-12-27T16:22:38.822377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-after-dark-1440.995d74a7d3da17ccfa873a05011620eb.png
+- at: 2026-12-27T16:22:39.094008+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-after-dark-1920.bbb271324a8320be12d484a833183dfe.png
+- at: 2026-12-27T16:22:39.429405+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-after-dark-390.ceb1772e9646493f081f92d2cbe11f00.png
+- at: 2026-12-27T16:22:39.701211+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-after-light-1440.933eaad560d4731ec55f9805ea48dd03.png
+- at: 2026-12-27T16:22:39.978821+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-after-light-1920.e69a8da42388d4f19ed67375e2f4b59c.png
+- at: 2026-12-27T16:22:40.242678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-after-light-390.8f1254dc51f6b8f4b50d2e111259068c.png
+- at: 2026-12-27T16:22:40.460955+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-before-dark-1440.995d74a7d3da17ccfa873a05011620eb.png
+- at: 2026-12-27T16:22:40.784320+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-before-dark-1920.bbb271324a8320be12d484a833183dfe.png
+- at: 2026-12-27T16:22:41.136468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-before-dark-390.9f685d1f490e932c97da7f5381d4353d.png
+- at: 2026-12-27T16:22:41.381665+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-before-light-1440.933eaad560d4731ec55f9805ea48dd03.png
+- at: 2026-12-27T16:22:41.650699+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-before-light-1920.e69a8da42388d4f19ed67375e2f4b59c.png
+- at: 2026-12-27T16:22:41.956159+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-commits-before-light-390.1c061a646420029cd5898139ff663108.png
+- at: 2026-12-27T16:22:42.224171+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-after-dark-1440.d0b75f2c392fe2e1f0b373006bf9ede2.png
+- at: 2026-12-27T16:22:42.485690+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-after-dark-1920.fd39bf7bb51205379410c4ac083f6efb.png
+- at: 2026-12-27T16:22:42.810023+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-after-dark-390.9026265698f52050d1c50871f42c36e4.png
+- at: 2026-12-27T16:22:43.121279+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-after-light-1440.5c7673b838d1a9aced7a7af48a43a0d6.png
+- at: 2026-12-27T16:22:43.364165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-after-light-1920.430e20cf05b9b0c3cdddb7059cb1bb22.png
+- at: 2026-12-27T16:22:43.611105+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-after-light-390.26515fea7503cbc6a5e29e75e458053d.png
+- at: 2026-12-27T16:22:43.869216+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-before-dark-1440.d0b75f2c392fe2e1f0b373006bf9ede2.png
+- at: 2026-12-27T16:22:44.106498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-before-dark-1920.fd39bf7bb51205379410c4ac083f6efb.png
+- at: 2026-12-27T16:22:44.379275+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-before-dark-390.fd2fd7f1c6a7d5d9b881e4e9af5b9839.png
+- at: 2026-12-27T16:22:44.643824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-before-light-1440.5c7673b838d1a9aced7a7af48a43a0d6.png
+- at: 2026-12-27T16:22:44.951647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-before-light-1920.430e20cf05b9b0c3cdddb7059cb1bb22.png
+- at: 2026-12-27T16:22:45.314963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-references-before-light-390.cb7c0a7094c6411240f64363304d6550.png
+- at: 2026-12-27T16:22:45.650970+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-after-dark-1440.a8434764c95b53d4e75fc9c0e773c9b1.png
+- at: 2026-12-27T16:22:45.883151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-after-dark-1920.c13b57ad5ca29f261bec4d10c3e9d5ca.png
+- at: 2026-12-27T16:22:46.156397+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-after-dark-390.2a276b2cf3af376f4936ce73935b8084.png
+- at: 2026-12-27T16:22:46.417490+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-after-light-1440.4edbf6eb6ad8c79b60c9102c6d2c86d8.png
+- at: 2026-12-27T16:22:46.681429+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-after-light-1920.b308f3222091bc4e832630775fadbbf7.png
+- at: 2026-12-27T16:22:46.921715+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-after-light-390.b946bb214604160ebccd289deaf95187.png
+- at: 2026-12-27T16:22:47.161361+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-before-dark-1440.a8434764c95b53d4e75fc9c0e773c9b1.png
+- at: 2026-12-27T16:22:47.423128+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-before-dark-1920.c13b57ad5ca29f261bec4d10c3e9d5ca.png
+- at: 2026-12-27T16:22:47.695827+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-before-dark-390.2ee70aeedb1dbe92e68c4f779a7bab1e.png
+- at: 2026-12-27T16:22:47.942320+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-before-light-1440.4edbf6eb6ad8c79b60c9102c6d2c86d8.png
+- at: 2026-12-27T16:22:48.191348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-before-light-1920.b308f3222091bc4e832630775fadbbf7.png
+- at: 2026-12-27T16:22:48.466196+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-relationships-before-light-390.d8ec1e759ed1404dced9201618ab7d54.png
+- at: 2026-12-27T16:22:48.767684+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-after-dark-1440.ac75b0f6493029467f7de546fa5d530f.png
+- at: 2026-12-27T16:22:49.115948+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-after-dark-1920.671dc2199d3fad2dc891e54dc4587682.png
+- at: 2026-12-27T16:22:49.406221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-after-dark-390.fcba62bb1e28ce4ccc7de1ecd429c7c9.png
+- at: 2026-12-27T16:22:49.661013+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-after-light-1440.447de5cd3c2378f1c7cce68a63551157.png
+- at: 2026-12-27T16:22:49.889515+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-after-light-1920.9218ea603b0e8059415c031579af914d.png
+- at: 2026-12-27T16:22:50.162843+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-after-light-390.f6a537defc7d105d08ac93eb1be96de0.png
+- at: 2026-12-27T16:22:50.359729+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-before-dark-1440.ac75b0f6493029467f7de546fa5d530f.png
+- at: 2026-12-27T16:22:50.569667+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-before-dark-1920.671dc2199d3fad2dc891e54dc4587682.png
+- at: 2026-12-27T16:22:50.756595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-before-dark-390.0026d5bcb8913ceaf8d19a20bec54167.png
+- at: 2026-12-27T16:22:50.943067+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-before-light-1440.447de5cd3c2378f1c7cce68a63551157.png
+- at: 2026-12-27T16:22:51.180364+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-before-light-1920.9218ea603b0e8059415c031579af914d.png
+- at: 2026-12-27T16:22:51.385049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-timeline-before-light-390.aadb795d8a5214233e0675f35d58bbe2.png
+- at: 2026-12-27T16:23:40.367296+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:23:40.906730+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:23:53.029682+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2104"]}'
+- at: 2026-12-27T16:24:08.423600+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T16:26:29.818258+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

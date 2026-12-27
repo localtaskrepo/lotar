@@ -1,26 +1,134 @@
 title: Red text on red-tinted chips is 4.1 to 4.3:1 in the paper red (light) and retro (dark) themes, below 4.5:1
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T14:55:55.436591+00:00
-modified: 2026-12-27T16:18:51.731061+00:00
+modified: 2026-12-27T16:26:46.056387+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2088
   related:
   - DEV-2088
+comments:
+- date: 2026-12-27T16:26:35.258543+00:00
+  author: claude
+  text: |-
+    Red text on red chips now reaches at least 4.5:1 in every theme, light and dark.
+
+    - **Paper red, light:** `--color-danger` goes from `#c2410c` to `#b53c0b` (slightly darker). Worst case 4.31 → 4.63.
+    - **Retro, dark (all four palettes):** `#ff6b6b` → `#ff8a8a` (slightly lighter). Worst case 4.21 → 4.55.
+    - **Side effect:** other red in these two themes (delete buttons, icons, borders) shifts by the same small amount. No other theme changes, Classic default included.
+    - **Check:** `npm run check:themes` now tests red text on the strongest chip tint in use (18%) over each theme's three background colours. Before the colour fix it failed on exactly these themes.
+    - **Guard:** a test in `view/__tests__/themes.spec.ts` fails if a style puts red text on a stronger red tint than the check covers.
+    - **Measured in the browser, before → after:** sync "Failed" pill 4.29 → 4.62 (paper), 4.26 → 4.57 (retro); sprint chip in the task panel 4.33 → 4.66 and 4.32 → 4.64.
+    - **Not measured in the browser:** the other chips (agent job status, releases, review badge); the theme check covers their tints.
+    - **Overlap with main:** none.
+
+    Screenshots: light is paper red, dark is retro. The panel and sync shots are scrolled to the chip. The sync reports are invented test data.
+
+    - list, light: [1920 before](attachment:list-before-light-1920.c18afffb5699f4df3614b8fd386b50d6.png), [1920 after](attachment:list-after-light-1920.4ec9b753c2e3605ee063eeff4e249019.png), [1440 before](attachment:list-before-light-1440.038c685cbd4a3a874526a2cc3bb09d23.png), [1440 after](attachment:list-after-light-1440.058d3860635a4560340e86d312578aa6.png), [390 before](attachment:list-before-light-390.f4798d25849d53b7a63d3d33462f1862.png), [390 after](attachment:list-after-light-390.0686318cd4abe0e11da8fd90de67a641.png)
+    - list, dark: [1920 before](attachment:list-before-dark-1920.4ec5aaeec6ae48ae7c5faf6f04730243.png), [1920 after](attachment:list-after-dark-1920.858b30bcc8699f6d7a227cb11c20f8eb.png), [1440 before](attachment:list-before-dark-1440.177e83008e4dda86fd0ad6da2315308f.png), [1440 after](attachment:list-after-dark-1440.ef69ed3951c197beedc3ba71aa52428c.png), [390 before](attachment:list-before-dark-390.cb48324a4087c3a19f3a460ac43c1333.png), [390 after](attachment:list-after-dark-390.5b13dac4e6d8d496f025511d7fa772a6.png)
+    - board, light: [1920 before](attachment:board-before-light-1920.1287e8f3fa56d7abf1cea0ceedfa90e9.png), [1920 after](attachment:board-after-light-1920.7906246e701d8563d25ee9e97ed48887.png), [1440 before](attachment:board-before-light-1440.f98e0a424dd3460a186e11dac066dc0f.png), [1440 after](attachment:board-after-light-1440.ae4f5cb4b754ec91bd7c407fa5a77939.png), [390 before](attachment:board-before-light-390.ba9f706497e9c770e6aefbb304bcb640.png), [390 after](attachment:board-after-light-390.5e4cd0466ee190ba28bc879c38668fa1.png)
+    - board, dark: [1920 before](attachment:board-before-dark-1920.08866330b7a2a452ccf223f0bd63b732.png), [1920 after](attachment:board-after-dark-1920.0d068a8306dd666b187a56d83938630a.png), [1440 before](attachment:board-before-dark-1440.dba5f9c4a5f6a9b3b129a36901c9a693.png), [1440 after](attachment:board-after-dark-1440.39acc1ff927327fb49d7685ff78e42d6.png), [390 before](attachment:board-before-dark-390.53cab455c0a9f5d3c21edaacef4e5727.png), [390 after](attachment:board-after-dark-390.3582e78915e22dfe8d16af5a8760d56c.png)
+    - panel, light: [1920 before](attachment:panel-before-light-1920.b9dea73721a738be478fdd0960a4eedb.png), [1920 after](attachment:panel-after-light-1920.fdba826de4f50453f229bd0c66b238f1.png), [1440 before](attachment:panel-before-light-1440.bc83e6dc89f4a5176166906636e1b519.png), [1440 after](attachment:panel-after-light-1440.848fd5e4aeeee8770e893dba2127cc4c.png), [390 before](attachment:panel-before-light-390.5adb01ab73f51a28a06c013d6478ba59.png), [390 after](attachment:panel-after-light-390.fc8e29a6cc82c3f29f0ae565dcd73601.png)
+    - panel, dark: [1920 before](attachment:panel-before-dark-1920.9706247d6c2a1728dc936ea7cac93bc9.png), [1920 after](attachment:panel-after-dark-1920.aa8f25261da14a9543872b64250ad144.png), [1440 before](attachment:panel-before-dark-1440.b3e7cfef69baa78fdfe462a786c21b5c.png), [1440 after](attachment:panel-after-dark-1440.d145b27bf71439e2d9b5ef94088c8275.png), [390 before](attachment:panel-before-dark-390.d7fd1ee152ff4d57eaa34c27d097b754.png), [390 after](attachment:panel-after-dark-390.f96c8f897ae31dd6cd3af02801767fef.png)
+    - sprints, light: [1920 before](attachment:sprints-before-light-1920.862e7ccdfdc8283204fc77567910e852.png), [1920 after](attachment:sprints-after-light-1920.a5a3133b888bec195bc0c9f4e0be607a.png), [1440 before](attachment:sprints-before-light-1440.9967d963920c0c97ed9732f3eaa82d03.png), [1440 after](attachment:sprints-after-light-1440.426f1f0133882fe8900dd43830ca4345.png), [390 before](attachment:sprints-before-light-390.b86299aa566058c3b20d603b82bc1c92.png), [390 after](attachment:sprints-after-light-390.87130bc0dd51e2c3a73ee337c8197fd0.png)
+    - sprints, dark: [1920 before](attachment:sprints-before-dark-1920.e8a836d250d58c2afc3c8ac92bdf6758.png), [1920 after](attachment:sprints-after-dark-1920.8145fa74e65c44f566785648bcefab4c.png), [1440 before](attachment:sprints-before-dark-1440.52134d8d6a40c2b934c814c3b566975e.png), [1440 after](attachment:sprints-after-dark-1440.665db8d6c4ab98690edd018554ef97ac.png), [390 before](attachment:sprints-before-dark-390.7253e37c7979314e1f48ba4c9c93f057.png), [390 after](attachment:sprints-after-dark-390.2b94864b8446ed2d41bc4adcd9fd6cf0.png)
+    - sync, light: [1920 before](attachment:sync-before-light-1920.22fb2d87ef04326528b53e43d8d1ef7b.png), [1920 after](attachment:sync-after-light-1920.528b78ba585e8bd89a6fe9a5a2670159.png), [1440 before](attachment:sync-before-light-1440.247a5cad6976854873c28b9ea734ebdb.png), [1440 after](attachment:sync-after-light-1440.5a4417010e8d5afbe407f23f4503028b.png), [390 before](attachment:sync-before-light-390.a939c0a28bc427a4a8e658028d95383b.png), [390 after](attachment:sync-after-light-390.aed9b7fb22793c9ef9b8f27546435895.png)
+    - sync, dark: [1920 before](attachment:sync-before-dark-1920.48646ffa83c0a96402783f02c3bfd6e7.png), [1920 after](attachment:sync-after-dark-1920.ebe5f3104174e8fb6818897df8d61da3.png), [1440 before](attachment:sync-before-dark-1440.3a0bcc501256683bcefff5376ab8cc71.png), [1440 after](attachment:sync-after-dark-1440.c5c0ae73b2d3f694a0bc4041d87d0b23.png), [390 before](attachment:sync-before-dark-390.315db03542efc577f81779d6787c78e1.png), [390 after](attachment:sync-after-dark-390.2f4043b2cf85d52ae7e747e6b5f65c0d.png)
+  report:
+    commits:
+    - hash: 02646b8fc
+      what: darker red in paper red light, lighter red in retro dark, chip check in check:themes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run check:themes
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: on a build made just before
+    - command: smoke ui.theming, ui.overdue-contrast
+      result: passed
+    - command: vitest chartTheme.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T155900.769Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac79d5bb696c65d6a4a319b5e91611186897dff4747750e13753d0d84cb58e202
+- attachment: board-after-dark-1440.39acc1ff927327fb49d7685ff78e42d6.png
+- attachment: board-after-dark-1920.0d068a8306dd666b187a56d83938630a.png
+- attachment: board-after-dark-390.3582e78915e22dfe8d16af5a8760d56c.png
+- attachment: board-after-light-1440.ae4f5cb4b754ec91bd7c407fa5a77939.png
+- attachment: board-after-light-1920.7906246e701d8563d25ee9e97ed48887.png
+- attachment: board-after-light-390.5e4cd0466ee190ba28bc879c38668fa1.png
+- attachment: board-before-dark-1440.dba5f9c4a5f6a9b3b129a36901c9a693.png
+- attachment: board-before-dark-1920.08866330b7a2a452ccf223f0bd63b732.png
+- attachment: board-before-dark-390.53cab455c0a9f5d3c21edaacef4e5727.png
+- attachment: board-before-light-1440.f98e0a424dd3460a186e11dac066dc0f.png
+- attachment: board-before-light-1920.1287e8f3fa56d7abf1cea0ceedfa90e9.png
+- attachment: board-before-light-390.ba9f706497e9c770e6aefbb304bcb640.png
+- attachment: list-after-dark-1440.ef69ed3951c197beedc3ba71aa52428c.png
+- attachment: list-after-dark-1920.858b30bcc8699f6d7a227cb11c20f8eb.png
+- attachment: list-after-dark-390.5b13dac4e6d8d496f025511d7fa772a6.png
+- attachment: list-after-light-1440.058d3860635a4560340e86d312578aa6.png
+- attachment: list-after-light-1920.4ec9b753c2e3605ee063eeff4e249019.png
+- attachment: list-after-light-390.0686318cd4abe0e11da8fd90de67a641.png
+- attachment: list-before-dark-1440.177e83008e4dda86fd0ad6da2315308f.png
+- attachment: list-before-dark-1920.4ec5aaeec6ae48ae7c5faf6f04730243.png
+- attachment: list-before-dark-390.cb48324a4087c3a19f3a460ac43c1333.png
+- attachment: list-before-light-1440.038c685cbd4a3a874526a2cc3bb09d23.png
+- attachment: list-before-light-1920.c18afffb5699f4df3614b8fd386b50d6.png
+- attachment: list-before-light-390.f4798d25849d53b7a63d3d33462f1862.png
+- attachment: panel-after-dark-1440.d145b27bf71439e2d9b5ef94088c8275.png
+- attachment: panel-after-dark-1920.aa8f25261da14a9543872b64250ad144.png
+- attachment: panel-after-dark-390.f96c8f897ae31dd6cd3af02801767fef.png
+- attachment: panel-after-light-1440.848fd5e4aeeee8770e893dba2127cc4c.png
+- attachment: panel-after-light-1920.fdba826de4f50453f229bd0c66b238f1.png
+- attachment: panel-after-light-390.fc8e29a6cc82c3f29f0ae565dcd73601.png
+- attachment: panel-before-dark-1440.b3e7cfef69baa78fdfe462a786c21b5c.png
+- attachment: panel-before-dark-1920.9706247d6c2a1728dc936ea7cac93bc9.png
+- attachment: panel-before-dark-390.d7fd1ee152ff4d57eaa34c27d097b754.png
+- attachment: panel-before-light-1440.bc83e6dc89f4a5176166906636e1b519.png
+- attachment: panel-before-light-1920.b9dea73721a738be478fdd0960a4eedb.png
+- attachment: panel-before-light-390.5adb01ab73f51a28a06c013d6478ba59.png
+- attachment: sprints-after-dark-1440.665db8d6c4ab98690edd018554ef97ac.png
+- attachment: sprints-after-dark-1920.8145fa74e65c44f566785648bcefab4c.png
+- attachment: sprints-after-dark-390.2b94864b8446ed2d41bc4adcd9fd6cf0.png
+- attachment: sprints-after-light-1440.426f1f0133882fe8900dd43830ca4345.png
+- attachment: sprints-after-light-1920.a5a3133b888bec195bc0c9f4e0be607a.png
+- attachment: sprints-after-light-390.87130bc0dd51e2c3a73ee337c8197fd0.png
+- attachment: sprints-before-dark-1440.52134d8d6a40c2b934c814c3b566975e.png
+- attachment: sprints-before-dark-1920.e8a836d250d58c2afc3c8ac92bdf6758.png
+- attachment: sprints-before-dark-390.7253e37c7979314e1f48ba4c9c93f057.png
+- attachment: sprints-before-light-1440.9967d963920c0c97ed9732f3eaa82d03.png
+- attachment: sprints-before-light-1920.862e7ccdfdc8283204fc77567910e852.png
+- attachment: sprints-before-light-390.b86299aa566058c3b20d603b82bc1c92.png
+- attachment: sync-after-dark-1440.c5c0ae73b2d3f694a0bc4041d87d0b23.png
+- attachment: sync-after-dark-1920.ebe5f3104174e8fb6818897df8d61da3.png
+- attachment: sync-after-dark-390.2f4043b2cf85d52ae7e747e6b5f65c0d.png
+- attachment: sync-after-light-1440.5a4417010e8d5afbe407f23f4503028b.png
+- attachment: sync-after-light-1920.528b78ba585e8bd89a6fe9a5a2670159.png
+- attachment: sync-after-light-390.aed9b7fb22793c9ef9b8f27546435895.png
+- attachment: sync-before-dark-1440.3a0bcc501256683bcefff5376ab8cc71.png
+- attachment: sync-before-dark-1920.48646ffa83c0a96402783f02c3bfd6e7.png
+- attachment: sync-before-dark-390.315db03542efc577f81779d6787c78e1.png
+- attachment: sync-before-light-1440.247a5cad6976854873c28b9ea734ebdb.png
+- attachment: sync-before-light-1920.22fb2d87ef04326528b53e43d8d1ef7b.png
+- attachment: sync-before-light-390.a939c0a28bc427a4a8e658028d95383b.png
 description: |-
   After DEV-2088, red text uses `--color-danger-strong` and reaches 4.5:1 on `--color-bg` and `--color-surface` in every theme. Red text on a red-tinted chip background (a `color-mix` of `--color-danger` behind danger-strong text, for example `.scan-pill--failed`, sync pills in `view/components/sync/sync-pills.css`) is still about 4.1 to 4.3:1 in two optional themes: paper red (light) and retro (dark). The DEV-2088 fix agent measured this and left it out of scope.
 
   ## Done when
 
-  - [ ] Each red-tinted chip with danger-strong text measures at least 4.5:1 in every theme, light and dark; the fix changes the chip's tint or that theme's own colours, not the frozen Classic default palette (`view/themes.css`).
-  - [ ] `scripts/check-theme-contrast.mjs` (or a test) checks danger-strong text on the chip tint, so `npm run check:themes` fails when a theme drops below 4.5.
+  - [x] Each red-tinted chip with danger-strong text measures at least 4.5:1 in every theme, light and dark; the fix changes the chip's tint or that theme's own colours, not the frozen Classic default palette (`view/themes.css`).
+  - [x] `scripts/check-theme-contrast.mjs` (or a test) checks danger-strong text on the chip tint, so `npm run check:themes` fails when a theme drops below 4.5.
 tags:
 - ui
 - a11y
@@ -58,3 +166,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac79d5bb696c65d6a4a319b5e91611186897dff4747750e13753d0d84cb58e202
+- at: 2026-12-27T16:26:18.777616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.39acc1ff927327fb49d7685ff78e42d6.png, attachment:board-after-dark-1920.0d068a8306dd666b187a56d83938630a.png, attachment:board-after-dark-390.3582e78915e22dfe8d16af5a8760d56c.png, attachment:board-after-light-1440.ae4f5cb4b754ec91bd7c407fa5a77939.png, attachment:board-after-light-1920.7906246e701d8563d25ee9e97ed48887.png, attachment:board-after-light-390.5e4cd0466ee190ba28bc879c38668fa1.png, attachment:board-before-dark-1440.dba5f9c4a5f6a9b3b129a36901c9a693.png, attachment:board-before-dark-1920.08866330b7a2a452ccf223f0bd63b732.png, attachment:board-before-dark-390.53cab455c0a9f5d3c21edaacef4e5727.png, attachment:board-before-light-1440.f98e0a424dd3460a186e11dac066dc0f.png, attachment:board-before-light-1920.1287e8f3fa56d7abf1cea0ceedfa90e9.png, attachment:board-before-light-390.ba9f706497e9c770e6aefbb304bcb640.png, attachment:list-after-dark-1440.ef69ed3951c197beedc3ba71aa52428c.png, attachment:list-after-dark-1920.858b30bcc8699f6d7a227cb11c20f8eb.png, attachment:list-after-dark-390.5b13dac4e6d8d496f025511d7fa772a6.png, attachment:list-after-light-1440.058d3860635a4560340e86d312578aa6.png, attachment:list-after-light-1920.4ec9b753c2e3605ee063eeff4e249019.png, attachment:list-after-light-390.0686318cd4abe0e11da8fd90de67a641.png, attachment:list-before-dark-1440.177e83008e4dda86fd0ad6da2315308f.png, attachment:list-before-dark-1920.4ec5aaeec6ae48ae7c5faf6f04730243.png, attachment:list-before-dark-390.cb48324a4087c3a19f3a460ac43c1333.png, attachment:list-before-light-1440.038c685cbd4a3a874526a2cc3bb09d23.png, attachment:list-before-light-1920.c18afffb5699f4df3614b8fd386b50d6.png, attachment:list-before-light-390.f4798d25849d53b7a63d3d33462f1862.png, attachment:panel-after-dark-1440.d145b27bf71439e2d9b5ef94088c8275.png, attachment:panel-after-dark-1920.aa8f25261da14a9543872b64250ad144.png, attachment:panel-after-dark-390.f96c8f897ae31dd6cd3af02801767fef.png, attachment:panel-after-light-1440.848fd5e4aeeee8770e893dba2127cc4c.png, attachment:panel-after-light-1920.fdba826de4f50453f229bd0c66b238f1.png, attachment:panel-after-light-390.fc8e29a6cc82c3f29f0ae565dcd73601.png, attachment:panel-before-dark-1440.b3e7cfef69baa78fdfe462a786c21b5c.png, attachment:panel-before-dark-1920.9706247d6c2a1728dc936ea7cac93bc9.png, attachment:panel-before-dark-390.d7fd1ee152ff4d57eaa34c27d097b754.png, attachment:panel-before-light-1440.bc83e6dc89f4a5176166906636e1b519.png, attachment:panel-before-light-1920.b9dea73721a738be478fdd0960a4eedb.png, attachment:panel-before-light-390.5adb01ab73f51a28a06c013d6478ba59.png, attachment:sprints-after-dark-1440.665db8d6c4ab98690edd018554ef97ac.png, attachment:sprints-after-dark-1920.8145fa74e65c44f566785648bcefab4c.png, attachment:sprints-after-dark-390.2b94864b8446ed2d41bc4adcd9fd6cf0.png, attachment:sprints-after-light-1440.426f1f0133882fe8900dd43830ca4345.png, attachment:sprints-after-light-1920.a5a3133b888bec195bc0c9f4e0be607a.png, attachment:sprints-after-light-390.87130bc0dd51e2c3a73ee337c8197fd0.png, attachment:sprints-before-dark-1440.52134d8d6a40c2b934c814c3b566975e.png, attachment:sprints-before-dark-1920.e8a836d250d58c2afc3c8ac92bdf6758.png, attachment:sprints-before-dark-390.7253e37c7979314e1f48ba4c9c93f057.png, attachment:sprints-before-light-1440.9967d963920c0c97ed9732f3eaa82d03.png, attachment:sprints-before-light-1920.862e7ccdfdc8283204fc77567910e852.png, attachment:sprints-before-light-390.b86299aa566058c3b20d603b82bc1c92.png, attachment:sync-after-dark-1440.c5c0ae73b2d3f694a0bc4041d87d0b23.png, attachment:sync-after-dark-1920.ebe5f3104174e8fb6818897df8d61da3.png, attachment:sync-after-dark-390.2f4043b2cf85d52ae7e747e6b5f65c0d.png, attachment:sync-after-light-1440.5a4417010e8d5afbe407f23f4503028b.png, attachment:sync-after-light-1920.528b78ba585e8bd89a6fe9a5a2670159.png, attachment:sync-after-light-390.aed9b7fb22793c9ef9b8f27546435895.png, attachment:sync-before-dark-1440.3a0bcc501256683bcefff5376ab8cc71.png, attachment:sync-before-dark-1920.48646ffa83c0a96402783f02c3bfd6e7.png, attachment:sync-before-dark-390.315db03542efc577f81779d6787c78e1.png, attachment:sync-before-light-1440.247a5cad6976854873c28b9ea734ebdb.png, attachment:sync-before-light-1920.22fb2d87ef04326528b53e43d8d1ef7b.png, attachment:sync-before-light-390.a939c0a28bc427a4a8e658028d95383b.png
+- at: 2026-12-27T16:26:34.734237+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:26:35.012511+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:26:46.056387+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

@@ -5,7 +5,19 @@ import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-158: command palette (Ctrl/Cmd+K) and single-key shortcuts.
-function seed(): Record<string, string> {
+function task(title: string): string {
+    return stringify({
+        title,
+        status: 'Todo',
+        priority: 'Medium',
+        type: 'Feature',
+        reporter: 'Fixture',
+        created: '2026-01-01T00:00:00Z',
+        modified: '2026-01-01T00:00:00Z',
+    });
+}
+
+function seed(more: Record<string, string> = {}): Record<string, string> {
     return {
         '.tasks/config.yml': stringify({
             issue: { states: ['Todo', 'Done'], priorities: ['Low', 'Medium', 'High'], types: ['Feature'] },
@@ -13,21 +25,16 @@ function seed(): Record<string, string> {
             auto: { set_reporter: false },
         }),
         '.tasks/KEY/config.yml': 'project.name: Keyboard fixture\n',
-        '.tasks/KEY/7.yml': stringify({
-            title: 'Keyboard reachable task',
-            status: 'Todo',
-            priority: 'Medium',
-            type: 'Feature',
-            reporter: 'Fixture',
-            created: '2026-01-01T00:00:00Z',
-            modified: '2026-01-01T00:00:00Z',
-        }),
+        '.tasks/KEY/7.yml': task('Keyboard reachable task'),
+        ...more,
     };
 }
 
 describe('Keyboard shortcuts and command palette (DEV-158)', () => {
     it('navigates, creates and finds tasks from the keyboard', async ({ expect }) => {
-        const workspace = await SmokeWorkspace.create({ seedFiles: seed() });
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: seed({ '.tasks/KEY/71.yml': task('Seventy-first task') }),
+        });
         const server = await startLotarServer(workspace);
         try {
             await withPage(`${server.url}/`, async (page) => {
@@ -74,6 +81,30 @@ describe('Keyboard shortcuts and command palette (DEV-158)', () => {
                 await input.press('Enter');
                 await page.locator('.task-panel').waitFor({ state: 'visible' });
                 await expect.poll(() => page.locator('.task-panel').textContent()).toContain('Keyboard reachable task');
+                await page.keyboard.press('Escape');
+                await page.locator('.task-panel').waitFor({ state: 'detached' });
+
+                // Enter right after more typing opens the task of the new text, not the one still found
+                // for the earlier text (DEV-2103).
+                await openPalette();
+                await input.fill('KEY-7');
+                await page.getByTestId('command-palette-option-task-KEY-7').waitFor({ state: 'visible' });
+                let release = () => {};
+                const held = new Promise<void>((resolve) => (release = resolve));
+                await page.route('**/api/tasks/suggest*', async (route) => {
+                    await held;
+                    await route.continue();
+                });
+                const before = await input.boundingBox();
+                await input.press('1');
+                await page.getByTestId('command-palette-option-task-KEY-7').waitFor({ state: 'detached' });
+                // The field stays where it was while the search runs.
+                expect(await input.boundingBox()).toEqual(before);
+                await input.press('Enter');
+                expect(await page.locator('.task-panel').count()).toBe(0);
+                release();
+                await expect.poll(() => page.locator('.task-panel').textContent()).toContain('Seventy-first task');
+                await palette.waitFor({ state: 'detached' });
                 await page.keyboard.press('Escape');
                 await page.locator('.task-panel').waitFor({ state: 'detached' });
 

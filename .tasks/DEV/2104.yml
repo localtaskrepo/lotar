@@ -1,11 +1,10 @@
 title: 'Ticket search ranks a lowercase ID start by text: dev-210 lists DEV-2103 before DEV-2100, DEV-210 doesn''t'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:37:30.639711+00:00
-modified: 2026-12-27T15:51:38.150973+00:00
+modified: 2026-12-27T16:26:05.778603+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-2100
   - DEV-2101
   - DEV-2103
+  - DEV-2109
+  - DEV-1523
 comments:
 - date: 2026-12-27T15:45:14.814208+00:00
   author: claude
@@ -53,10 +54,49 @@ comments:
     - `rustfmt --edition 2024 --check` on both files and `cargo clippy -p lotar-tasks --all-targets` clean.
     - Not UI work (tags backend, spare): no app run. No stray files, no findings filed.
   job: job-20261227T154524.822Z-33
+- date: 2026-12-27T16:22:22.855336+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2104` is in `main`.
+
+    - Rebased `agent/DEV-2104` onto `main` (`7d69514d83c0`): `892f7f653243`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `892f7f653243`: https://github.com/localtaskrepo/lotar/actions/runs/52134071970
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2104` onto `main` (`f48ed380dfd0`): `c7206b5ee3aa`
+    - The CI run passed on `892f7f653243`, and the rebase onto `main` was clean: `c7206b5ee3aa` landed without a new run
+    - Fast-forwarded `main` to `c7206b5ee3aa`
+    - Amended the pending `.tasks` changes into the merged commit: `e14b7a7a18e5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e14b7a7a1
+      what: 'DEV-2104 Ticket search ranks a lowercase ID start by text: dev-210 lists DEV-2103 before DEV-2100, DEV-210 doesn''t'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134071970, on `892f7f653243` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134071970, on `892f7f653243` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134071970, on `892f7f653243` before a clean rebase'
+- date: 2026-12-27T16:26:00.928252+00:00
+  author: automation
+  text: DEV-2104 is on main (`@localtaskrepo/lotar` at `e14b7a7a1`, `step lotar` at `e14b7a7a1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e14b7a7a18e5d129e90eeeafdd7d7ec7e0bc8585
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f734b215215bdae3eb21ffb4ae1374e5f0642e4c4d720c0c367dd643ac18b3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A539c5227c782a3c5c39a99a08eb82edf2d82515cf18c08df2f0a4fdbca47ee6a
+releases:
+- 34
 description: |-
   Typing the start of a ticket ID in lowercase in a ticket search (command palette, link fields) ranks tickets by their text instead of by their ID. On this backlog `DEV-210` suggests DEV-2100, DEV-2101, DEV-2102, DEV-2103; `dev-210` puts DEV-2103 first, because its title mentions DEV-210. Found in the spare pass DEV-2102 (2026-12-27) with `GET /api/tasks/suggest?q=…&limit=6`.
 
@@ -162,5 +202,49 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-27T16:22:24.179166+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-27T16:23:53.029364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2109"]}'
+- at: 2026-12-27T16:26:00.521850+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T16:26:01.250971+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T16:26:02.050951+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-27T16:26:03.282106+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T16:26:05.308801+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T16:26:05.778603+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

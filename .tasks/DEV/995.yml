@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-02T21:00:33.503893+00:00
-modified: 2026-12-05T17:53:43.956358+00:00
+modified: 2026-12-27T16:25:08.522524+00:00
 relationships:
   depends_on:
   - DEV-1044
@@ -17,6 +17,7 @@ relationships:
   - DEV-1033
   - DEV-973
   - DEV-992
+  - DEV-2114
 comments:
 - date: 2026-12-02T21:21:57.145132+00:00
   author: claude
@@ -1063,3 +1064,8 @@ history:
   - field: tags
     old: web-ui, ui, live-pending
     new: web-ui, ui
+- at: 2026-12-27T16:25:08.522524+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2114"]}'

@@ -1,19 +1,62 @@
 title: 'Release list: an older load that answers late replaces the newer list, or shows its error over it'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T16:13:12.194762+00:00
-modified: 2026-12-27T16:21:18.276236+00:00
+modified: 2026-12-27T16:26:15.508298+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2108
   - DEV-1359
   - DEV-2113
+comments:
+- date: 2026-12-27T16:26:05.399368+00:00
+  author: claude
+  text: |-
+    Fixed: only the newest load of the release list sets the list, its error and the loading state.
+
+    - `view/composables/useReleases.ts`: a load that a newer one overtook changes nothing. Its caller waits for the newest list.
+    - 5 new cases in `view/__tests__/useReleases.spec.ts`: late answer, late failure, older load answering or failing first, newest load failing. All 5 fail on the old code and pass now. The DEV-1359 test (a forced load joins one that waits for the stream) still passes.
+    - In a browser, with the first answer held back until the newer one had loaded: before, the Releases page showed only `0.1.0`; now it shows `0.2.0` and `0.1.0`. Same at all 3 widths, light and dark.
+    - As the ticket asks, a forced load that fails still rejects for its caller, also when overtaken. So the Releases page can still show its own error if its own request fails late: it hasn't loaded its tickets then. The shared list and `error` stay right.
+    - No overlap with `main` in these files, no conflict. No open agent thread works on them.
+
+    Before: ![light 1920](attachment:releases-before-light-1920.a1286866a790bfa637165512b27a3d0f.png) ![light 1440](attachment:releases-before-light-1440.c52d1545b64265ed891c15d3af6b6226.png) ![light 390](attachment:releases-before-light-390.41b434d0c6df526fd95490cc907c669b.png) ![dark 1920](attachment:releases-before-dark-1920.dc350726a94da5a91ac6a501e490aae9.png) ![dark 1440](attachment:releases-before-dark-1440.64b3949d8bb5ae5cfc235a1da8f847bc.png) ![dark 390](attachment:releases-before-dark-390.09ab84d13e846da48e5d1abfba8b0491.png)
+
+    After: ![light 1920](attachment:releases-after-light-1920.5ae6d8e4216fce133e16f8a06592c7c9.png) ![light 1440](attachment:releases-after-light-1440.e2ea938e050f4fb874242e5d343240ef.png) ![light 390](attachment:releases-after-light-390.cec9efc09c3f3a51241496ada666c5b1.png) ![dark 1920](attachment:releases-after-dark-1920.4506f5b0ab58a5f6c635e53a0a063e63.png) ![dark 1440](attachment:releases-after-dark-1440.b0a1a4ad80bf32002c68e885ac712ae2.png) ![dark 390](attachment:releases-after-dark-390.474910011e6ec2ea3c53f2fb6a109a09.png)
+  report:
+    commits:
+    - hash: b30e3eee2
+      what: an overtaken release-list load changes nothing
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/useReleases.spec.ts
+      result: passed
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review b30e3eee2
+  job: job-20261227T161342.919Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab259431228cd5bba8b3c921fde44e61c8d5ca2b66ba0dfc1f35e543a6add5f3d
+- attachment: releases-after-dark-1440.b0a1a4ad80bf32002c68e885ac712ae2.png
+- attachment: releases-after-dark-1920.4506f5b0ab58a5f6c635e53a0a063e63.png
+- attachment: releases-after-dark-390.474910011e6ec2ea3c53f2fb6a109a09.png
+- attachment: releases-after-light-1440.e2ea938e050f4fb874242e5d343240ef.png
+- attachment: releases-after-light-1920.5ae6d8e4216fce133e16f8a06592c7c9.png
+- attachment: releases-after-light-390.cec9efc09c3f3a51241496ada666c5b1.png
+- attachment: releases-before-dark-1440.64b3949d8bb5ae5cfc235a1da8f847bc.png
+- attachment: releases-before-dark-1920.dc350726a94da5a91ac6a501e490aae9.png
+- attachment: releases-before-dark-390.09ab84d13e846da48e5d1abfba8b0491.png
+- attachment: releases-before-light-1440.c52d1545b64265ed891c15d3af6b6226.png
+- attachment: releases-before-light-1920.a1286866a790bfa637165512b27a3d0f.png
+- attachment: releases-before-light-390.41b434d0c6df526fd95490cc907c669b.png
 description: |-
   When two loads of the release list overlap, the one that answers last wins, even if it was asked first. The Releases page and every release menu then show the old list until the next change or reload. An older load that fails late also shows its error over a list that loaded fine. Found in spare pass DEV-2108 (2026-12-27).
 
@@ -77,3 +120,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2113"]}'
+- at: 2026-12-27T16:25:54.044097+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.b0a1a4ad80bf32002c68e885ac712ae2.png, attachment:releases-after-dark-1920.4506f5b0ab58a5f6c635e53a0a063e63.png, attachment:releases-after-dark-390.474910011e6ec2ea3c53f2fb6a109a09.png, attachment:releases-after-light-1440.e2ea938e050f4fb874242e5d343240ef.png, attachment:releases-after-light-1920.5ae6d8e4216fce133e16f8a06592c7c9.png, attachment:releases-after-light-390.cec9efc09c3f3a51241496ada666c5b1.png, attachment:releases-before-dark-1440.64b3949d8bb5ae5cfc235a1da8f847bc.png, attachment:releases-before-dark-1920.dc350726a94da5a91ac6a501e490aae9.png, attachment:releases-before-dark-390.09ab84d13e846da48e5d1abfba8b0491.png, attachment:releases-before-light-1440.c52d1545b64265ed891c15d3af6b6226.png, attachment:releases-before-light-1920.a1286866a790bfa637165512b27a3d0f.png, attachment:releases-before-light-390.41b434d0c6df526fd95490cc907c669b.png
+- at: 2026-12-27T16:26:15.508298+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

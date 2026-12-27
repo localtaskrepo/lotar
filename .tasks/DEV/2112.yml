@@ -1,12 +1,60 @@
 title: 'Spare pass (2026-12-25T07, round 76): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T16:13:45.571059+00:00
-modified: 2026-12-27T16:22:06.283028+00:00
+modified: 2026-12-27T16:25:29.512519+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2114
+  - DEV-2115
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T16:25:19.801759+00:00
+  author: claude
+  text: |-
+    Two small web UI bugs filed; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2114** (Low): text you type in the Comments tab while a comment is being sent or saved is lost when the answer arrives.
+    - **DEV-2115** (Low): "Try it" in the automation rule dialog can show the result of an earlier try under another rule, ticket or event.
+    - **How tested:** both reproduced with temporary unit tests (since deleted), not in a browser.
+
+    Looked at, not filed:
+    - **Board layout and sorting, table columns, sync run tracking, sprint calendar, dates, versions:** read the code, found nothing I would file.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: CLI, MCP, REST, hubs, agent jobs, doc drift, test coverage. I didn't run the skills `security`, `major-upgrades` and `doc-drift` (not installed here); `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2114, DEV-2115
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: exactly at its limit of 8
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: runs for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2114 and DEV-2115 wait for the planner
+  job: job-20261227T161346.896Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa14b20242beb28c401ad3cfe4e0685788563e1a25894503ee97ff1c600caddbb
 description: |-
@@ -51,3 +99,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa14b20242beb28c401ad3cfe4e0685788563e1a25894503ee97ff1c600caddbb
+- at: 2026-12-27T16:25:08.522194+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2114"]}'
+- at: 2026-12-27T16:25:11.225454+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2115"]}'
+- at: 2026-12-27T16:25:20.050108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T16:25:29.512519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

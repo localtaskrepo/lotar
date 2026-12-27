@@ -1,0 +1,65 @@
+title: 'Rule dialog, Try it: the result of an earlier try stays, or appears late, under another rule, ticket or event'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:25:10.332509+00:00
+modified: 2026-12-27T16:27:07.573530+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2112
+  - DEV-2103
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A748172ec5e9e0a8c27029228c0c5cf1c7c8ea78f7eb93cf9b40dda4aec009065
+description: |-
+  Found by the spare pass DEV-2112. "Try it" in the automation rule dialog shows what a rule would do to a ticket. It can show the answer for something other than what the dialog now holds. Reproduced with temporary unit tests (since deleted), not in a browser.
+
+  ## Cause
+
+  `view/composables/useAutomationRuleTry.ts`:
+
+  - **Late answer:** `resetTry` clears the result when another rule or recipe is loaded, but a `tryRule` still running writes its result afterwards. The next rule then shows "It would: ..." from the earlier rule.
+  - **Old result:** after a try on `A-1`, typing `A-2` leaves the result for `A-1` standing, and it doesn't name its ticket. By the code, changing the event or the rule's conditions and actions does the same.
+
+  DEV-2103 changes the ticket search in the same file and was being merged when this was filed: build on it. It doesn't cover the result.
+
+  ## Done when
+
+  - [ ] An answer or error of a try that started before the rule, recipe, ticket or event changed is never shown.
+  - [ ] Changing the ticket field, the event or the rule itself (conditions, actions, name) removes the shown result and error.
+  - [ ] After such a change "Try on this task" is usable at once, and the end of the earlier try doesn't unlock the button while a newer try runs.
+  - [ ] Closing the dialog keeps the picked ticket, as now; the result is gone when it opens again.
+  - [ ] Unit tests with a held-back answer cover a changed rule, ticket and event, and fail before the fix.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:25:12.551090+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:25:43.516912+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:25:43.848574+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:27:06.095267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:27:07.573530+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A748172ec5e9e0a8c27029228c0c5cf1c7c8ea78f7eb93cf9b40dda4aec009065

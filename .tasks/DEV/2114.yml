@@ -1,0 +1,64 @@
+title: 'Task panel: text you type while a comment is being sent or saved is lost when the answer arrives'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:25:07.441362+00:00
+modified: 2026-12-27T16:26:52.086576+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2112
+  - DEV-995
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
+description: |-
+  Found by the spare pass DEV-2112. On a slow connection the Comments tab drops what you typed, without a message. Reproduced with temporary unit tests (since deleted), not in a browser.
+
+  ## Cause
+
+  Both cases are in `view/composables/useTaskComments.ts`; the ticket stays the same, so the check from DEV-995 doesn't help.
+
+  - **New comment:** the text field stays open for typing while a comment is sent (only the send button is locked). When the answer arrives, `addComment` empties the field, with everything typed since.
+  - **Editing:** while the edit of comment 1 is saved, Edit on comment 2 still works. When the first save's answer arrives, `saveCommentEdit` calls `cancelEditComment`, which closes comment 2's editor and drops its text. `startEditComment` also clears `editingCommentSubmitting`.
+
+  ## Done when
+
+  - [ ] New comment: text typed or changed after sending is still in the field when the answer arrives. An unchanged field is emptied, as now.
+  - [ ] A failed send keeps the text and shows the error, as now.
+  - [ ] Editing: the answer to comment 1's save leaves an editor opened meanwhile on another comment open, with its text, and leaves that editor's own save lock alone. A failed save of comment 1 does the same and shows its error.
+  - [ ] Without a second editor, a successful save closes the editor and a failed one keeps it open with its text, as now.
+  - [ ] Switching tickets during a request behaves as DEV-995 set it (`view/__tests__/TaskPanel.switchRace.spec.ts` passes).
+  - [ ] Unit tests with a held-back answer cover both cases and fail before the fix.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:25:10.754403+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:25:40.704400+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:25:40.968526+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:26:50.452742+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:26:52.086576+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c

@@ -24,32 +24,41 @@ export function useAutomationRuleTry(options: { project: () => string; rule: () 
     }
 
     let searchTimer: ReturnType<typeof setTimeout> | null = null
+    // Only the answer for the current text counts; an earlier one can arrive later.
+    let searchRequest = 0
+    let taskRequest = 0
     function searchPreviewTasks() {
         if (searchTimer) clearTimeout(searchTimer)
+        searchRequest += 1
         const query = previewQuery.value.trim()
-        if (!query) return
+        if (!query) {
+            previewSuggestions.value = []
+            return
+        }
         searchTimer = setTimeout(() => void loadSuggestions(query), 200)
     }
 
     async function loadSuggestions(query: string) {
+        const request = searchRequest
+        let found: typeof previewSuggestions.value = []
         try {
-            previewSuggestions.value = await api.suggestTasks(query, options.project() || undefined, 8)
+            found = await api.suggestTasks(query, options.project() || undefined, 8)
         } catch {
-            previewSuggestions.value = []
+            // Suggestions are optional: a full ID works without them.
         }
+        if (request === searchRequest) previewSuggestions.value = found
     }
 
     async function loadPreviewTask() {
+        const request = ++taskRequest
         const id = previewQuery.value.trim()
-        if (!id) {
-            previewTask.value = null
-            return
-        }
+        let task: TaskDTO | null = null
         try {
-            previewTask.value = await api.getTask(id)
+            if (id) task = await api.getTask(id)
         } catch {
-            previewTask.value = null
+            // No such task: previews go without one.
         }
+        if (request === taskRequest) previewTask.value = task
     }
 
     async function tryRule() {

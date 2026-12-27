@@ -19,7 +19,14 @@
         spellcheck="false"
         @keydown="onInputKeydown"
       />
-      <div :id="listId" class="palette__list" role="listbox" aria-label="Results">
+      <div
+        :id="listId"
+        ref="list"
+        class="palette__list"
+        role="listbox"
+        aria-label="Results"
+        :style="searchingTasks ? { minHeight: `${heldHeight}px` } : undefined"
+      >
         <div v-for="group in groups" :key="group.name" role="group" :aria-labelledby="groupId(group.name)">
           <div :id="groupId(group.name)" class="palette__group" role="presentation">{{ group.name }}</div>
           <div
@@ -97,6 +104,9 @@ const TASK_LIMIT = 8
 const TASK_DEBOUNCE_MS = 120
 
 const input = ref<HTMLInputElement | null>(null)
+const list = ref<HTMLElement | null>(null)
+/** The list keeps this height while a search runs, so the centered palette doesn't jump with every key. */
+const heldHeight = ref(0)
 const query = ref('')
 const activeIndex = ref(0)
 const tasks = ref<Array<{ id: string; title: string }>>([])
@@ -105,6 +115,8 @@ const listId = useId()
 const idPrefix = useId()
 let taskTimer: ReturnType<typeof setTimeout> | null = null
 let taskRequest = 0
+/** Enter came while the search still ran: open its first task when it answers. */
+let openFirstTask = false
 
 const matchedCommands = computed<PaletteItem[]>(() =>
   props.commands
@@ -129,11 +141,12 @@ const taskItems = computed<PaletteItem[]>(() =>
   })),
 )
 
+const looksLikeId = computed(() => /^[A-Za-z][\w-]*-\d+$|^\d+$/.test(query.value.trim()))
+
 /** Commands first, unless the query looks like a task ID. */
 const items = computed<PaletteItem[]>(() => {
-  const looksLikeId = /^[A-Za-z][\w-]*-\d+$|^\d+$/.test(query.value.trim())
   const commands = PALETTE_GROUPS.flatMap((group) => matchedCommands.value.filter((item) => item.group === group))
-  return looksLikeId ? [...taskItems.value, ...commands] : [...commands, ...taskItems.value]
+  return looksLikeId.value ? [...taskItems.value, ...commands] : [...commands, ...taskItems.value]
 })
 
 const groups = computed(() => {
@@ -155,27 +168,40 @@ watch(items, () => {
   if (activeIndex.value >= items.value.length) activeIndex.value = 0
 })
 
-watch(query, (value) => {
+/** Drops the tasks found so far, a search on its way and an Enter waiting for it. */
+function resetTaskSearch() {
   activeIndex.value = 0
   if (taskTimer) clearTimeout(taskTimer)
-  const text = value.trim()
-  if (!text) {
-    tasks.value = []
-    searchingTasks.value = false
-    return
+  taskRequest += 1
+  tasks.value = []
+  searchingTasks.value = false
+  openFirstTask = false
+}
+
+async function searchTasks(text: string) {
+  const request = taskRequest
+  let found: typeof tasks.value = []
+  try {
+    const answer = await api.suggestTasks(text, undefined, TASK_LIMIT)
+    if (Array.isArray(answer)) found = answer
+  } catch {
+    // A failed search finds nothing; the commands stay available.
   }
+  if (request !== taskRequest) return
+  tasks.value = found
+  searchingTasks.value = false
+  const first = taskItems.value[0]
+  if (openFirstTask && first) run(first)
+  openFirstTask = false
+}
+
+watch(query, (value) => {
+  resetTaskSearch()
+  const text = value.trim()
+  if (!text) return
+  heldHeight.value = list.value?.offsetHeight ?? 0
   searchingTasks.value = true
-  const request = ++taskRequest
-  taskTimer = setTimeout(async () => {
-    try {
-      const found = await api.suggestTasks(text, undefined, TASK_LIMIT)
-      if (request === taskRequest) tasks.value = Array.isArray(found) ? found : []
-    } catch {
-      if (request === taskRequest) tasks.value = []
-    } finally {
-      if (request === taskRequest) searchingTasks.value = false
-    }
-  }, TASK_DEBOUNCE_MS)
+  taskTimer = setTimeout(() => void searchTasks(text), TASK_DEBOUNCE_MS)
 })
 
 watch(
@@ -183,10 +209,7 @@ watch(
   (open) => {
     if (open) return
     query.value = ''
-    tasks.value = []
-    activeIndex.value = 0
-    taskRequest += 1
-    if (taskTimer) clearTimeout(taskTimer)
+    resetTaskSearch()
   },
 )
 
@@ -222,7 +245,8 @@ function onInputKeydown(event: KeyboardEvent) {
     activeIndex.value = items.value.length - 1
   } else if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault()
-    if (activeItem.value) run(activeItem.value)
+    if (searchingTasks.value && (looksLikeId.value || !matchedCommands.value.length)) openFirstTask = true
+    else if (activeItem.value) run(activeItem.value)
   }
 }
 </script>

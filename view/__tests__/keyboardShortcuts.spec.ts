@@ -182,6 +182,134 @@ describe('CommandPalette', () => {
         wrapper.unmount()
     })
 
+    /** Task searches that answer only when told to, by search text. */
+    function holdSearches() {
+        const held = new Map<string, { resolve: (tasks: unknown[]) => void; reject: (error: Error) => void }>()
+        api.suggestTasks.mockImplementation(
+            (text: string) => new Promise((resolve, reject) => held.set(text, { resolve, reject })),
+        )
+        return held
+    }
+
+    async function type(text: string, wait = 200) {
+        const input = document.querySelector<HTMLInputElement>('[data-testid="command-palette-input"]')!
+        input.value = text
+        input.dispatchEvent(new Event('input'))
+        await vi.advanceTimersByTimeAsync(wait)
+        await flushPromises()
+    }
+
+    async function pressEnter() {
+        const input = document.querySelector('[data-testid="command-palette-input"]')!
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+        await flushPromises()
+    }
+
+    const optionTexts = () => [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent.trim())
+
+    it('never offers a task found for the earlier text; Enter opens the one found for the new text (DEV-2103)', async () => {
+        const held = holdSearches()
+        const wrapper = mountPalette(commands())
+        await type('DEV-210')
+        held.get('DEV-210')!.resolve([{ id: 'DEV-210', title: 'Earlier' }])
+        await flushPromises()
+        expect(optionTexts()).toHaveLength(1)
+
+        await type('DEV-2102', 0)
+        expect(optionTexts()).toEqual([])
+        await pressEnter()
+        expect(wrapper.emitted('open-task')).toBeUndefined()
+        expect(wrapper.emitted('close')).toBeUndefined()
+
+        await vi.advanceTimersByTimeAsync(200)
+        held.get('DEV-2102')!.resolve([
+            { id: 'DEV-2102', title: 'Wanted' },
+            { id: 'DEV-21', title: 'Second' },
+        ])
+        await flushPromises()
+        expect(wrapper.emitted('open-task')).toEqual([['DEV-2102']])
+        expect(wrapper.emitted('close')).toHaveLength(1)
+        wrapper.unmount()
+    })
+
+    it('opens the task, not a matching command, for Enter on an ID still being searched (DEV-2103)', async () => {
+        const held = holdSearches()
+        const run = vi.fn()
+        const wrapper = mountPalette([{ id: 'copy', group: 'This task', label: 'Copy ID DEV-7', run }])
+        await type('DEV-7')
+        expect(optionTexts()).toEqual(['Copy ID DEV-7'])
+        await pressEnter()
+        expect(run).not.toHaveBeenCalled()
+        held.get('DEV-7')!.resolve([{ id: 'DEV-7', title: 'Seven' }])
+        await flushPromises()
+        expect(run).not.toHaveBeenCalled()
+        expect(wrapper.emitted('open-task')).toEqual([['DEV-7']])
+        wrapper.unmount()
+    })
+
+    it('opens the first task for Enter on text no command matches (DEV-2103)', async () => {
+        const held = holdSearches()
+        const wrapper = mountPalette(commands())
+        await type('login', 0)
+        await pressEnter()
+        await vi.advanceTimersByTimeAsync(200)
+        held.get('login')!.resolve([{ id: 'A-1', title: 'Fix login' }])
+        await flushPromises()
+        expect(wrapper.emitted('open-task')).toEqual([['A-1']])
+        wrapper.unmount()
+    })
+
+    it('forgets a waiting Enter when the text changes or the palette closes (DEV-2103)', async () => {
+        const held = holdSearches()
+        const wrapper = mountPalette(commands())
+        await type('login')
+        await pressEnter()
+        await type('logout')
+        held.get('login')!.resolve([{ id: 'A-1', title: 'Fix login' }])
+        held.get('logout')!.resolve([{ id: 'A-2', title: 'Fix logout' }])
+        await flushPromises()
+        expect(optionTexts()).toEqual([expect.stringContaining('Fix logout')])
+
+        await type('signin')
+        await pressEnter()
+        await wrapper.setProps({ open: false })
+        held.get('signin')!.resolve([{ id: 'A-3', title: 'Fix sign-in' }])
+        await flushPromises()
+        await wrapper.setProps({ open: true })
+        expect(optionTexts()).toHaveLength(3)
+        expect(wrapper.emitted('open-task')).toBeUndefined()
+        wrapper.unmount()
+    })
+
+    it('stays open when the search Enter waits for finds nothing or fails (DEV-2103)', async () => {
+        const held = holdSearches()
+        const wrapper = mountPalette(commands())
+        await type('DEV-98')
+        await pressEnter()
+        held.get('DEV-98')!.resolve([])
+        await flushPromises()
+        await type('DEV-99')
+        await pressEnter()
+        held.get('DEV-99')!.reject(new Error('offline'))
+        await flushPromises()
+        expect(document.querySelector('.palette__empty')?.textContent).toContain('Nothing matches.')
+        expect(wrapper.emitted('open-task')).toBeUndefined()
+        expect(wrapper.emitted('close')).toBeUndefined()
+        wrapper.unmount()
+    })
+
+    it('adds no tasks from a search that answers after the text was cleared (DEV-2103)', async () => {
+        const held = holdSearches()
+        const wrapper = mountPalette(commands())
+        await type('login')
+        await type('')
+        held.get('login')!.resolve([{ id: 'A-1', title: 'Fix login' }])
+        await flushPromises()
+        expect(optionTexts()).toHaveLength(3)
+        expect(optionTexts().join()).not.toContain('Fix login')
+        wrapper.unmount()
+    })
+
     it('moves the highlight with the arrow keys and wraps around', async () => {
         const wrapper = mountPalette(commands())
         await flushPromises()

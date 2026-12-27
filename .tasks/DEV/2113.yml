@@ -1,16 +1,18 @@
 title: 'Release form: the refresh after one save can end the next save''s lock, so Escape closes a form that is still saving'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T16:21:17.500982+00:00
-modified: 2026-12-27T16:21:51.252594+00:00
+modified: 2026-12-27T16:26:18.691587+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2111
   - DEV-2110
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad25b02074e725e020d178aa91c2538805756567ef2e6a236ae141a16874dc555
 description: |-
   Found from the code while fixing DEV-2111 (the sprint form had the same flaw); not reproduced.
 
@@ -41,3 +43,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T16:26:16.916646+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:26:18.691587+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad25b02074e725e020d178aa91c2538805756567ef2e6a236ae141a16874dc555
