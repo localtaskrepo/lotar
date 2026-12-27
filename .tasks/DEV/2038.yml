@@ -1,12 +1,64 @@
 title: 'Spare pass (2026-12-25T07, round 57): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T08:26:25.557305+00:00
-modified: 2026-12-27T08:26:26.869173+00:00
+modified: 2026-12-27T08:50:55.510116+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2040
+  - DEV-2041
+  - DEV-2042
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T08:50:45.117684+00:00
+  author: claude
+  text: |-
+    Three bugs filed, two in `lotar scan` and one in `lotar stats`; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2041** (Medium): `lotar scan` skips source files that aren't UTF-8 without saying so. Their TODOs are missing, and `lotar verify --strict` passes.
+    - **DEV-2040** (Low): `lotar stats churn` and `stats changed` order equal tickets at random. Six runs of `churn` on this repo gave six different lists.
+    - **DEV-2042** (Low): `# FIXME [priority=High]: fix y` becomes a ticket titled `: fix y`.
+    - **How tested:** the installed `0.18.0-next.57` in scratch projects: most `stats` and `sprint` commands, and `scan` on 10 small source files.
+    - **Docs:** a script compared the options in the help pages' `lotar` commands with the CLI's own help (167 commands). I found no wrong option.
+
+    Looked at, not filed:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, REST and MCP calls, sync, agent jobs, measured test coverage, and what the docs say beyond option names. I read the skills `security`, `major-upgrades` and `doc-drift` only in part and ran none; `deslop` needs a code diff.
+
+    Filed: DEV-2040, DEV-2041, DEV-2042
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2040, DEV-2041 and DEV-2042 wait for the planner
+  job: job-20261227T082627.095Z-33
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87484f8db78e1da6efcd1bb52d3eb5062d56129a5505395092683dbc2c8e5924
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +90,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T08:46:59.230627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:47:01.796681+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87484f8db78e1da6efcd1bb52d3eb5062d56129a5505395092683dbc2c8e5924
+- at: 2026-12-27T08:50:31.992902+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2040"]}'
+- at: 2026-12-27T08:50:33.011551+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2041"]}'
+- at: 2026-12-27T08:50:34.028839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2042"]}'
+- at: 2026-12-27T08:50:45.463311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T08:50:55.510116+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

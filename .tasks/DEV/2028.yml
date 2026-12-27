@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:09:42.629764+00:00
-modified: 2026-12-27T08:37:24.445108+00:00
+modified: 2026-12-27T08:53:07.502478+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -16,6 +16,7 @@ relationships:
   - DEV-2029
   - DEV-2030
   - DEV-2036
+  - DEV-2034
 comments:
 - date: 2026-12-27T08:25:51.899655+00:00
   author: claude
@@ -69,6 +70,12 @@ comments:
     - command: lotar config validate (global + DEV)
       result: passed
   job: job-20261227T082602.683Z-26
+- date: 2026-12-27T08:53:07.285052+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2034 (`af3fa347a`, files with a byte order mark): the branches merge without conflicts, but `unknown_keys` in `crates/lotar-core/src/config/unknown_keys.rs` parses the raw file text. A config file with the mark would then get no warnings about misspelled keys.
+
+    Whichever lands second changes its `serde_yaml_ng::from_str::<Value>(content)` to `crate::utils::yaml::from_str::<Value>(content)`, the helper DEV-2034 adds.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af236212673627bf592ab68bf3cc61a7b587275d0582b62d36b37a3981b973c0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af18351a63b4beffa013fea5e93654e540966943eb0b448191d32d16a9d34e754
@@ -211,4 +218,9 @@ history:
   - field: tags
     old: config, spare, review-passed
     new: config, spare
+- at: 2026-12-27T08:53:07.502478+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2034"]}'
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: After a ticket moves, the release lists and the answers to ticket changes still show its old ID in links
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T08:28:09.160722+00:00
+modified: 2026-12-27T08:52:42.194852+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -14,6 +13,9 @@ relationships:
   - DEV-2012
   - DEV-2027
   - DEV-1986
+  - DEV-1523
+  - DEV-2035
+  - DEV-2044
 comments:
 - date: 2026-12-27T07:11:00.583956+00:00
   author: claude
@@ -96,10 +98,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2014` onto `main` conflicts in `crates/lotar-tasks/src/services/task_service.rs`; lotar aborted the rebase, `agent/DEV-2014` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-27T08:45:23.151349+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `3ad2b6a99` on `main`.
+
+    - **Conflict**: `crates/lotar-tasks/src/services/task_service.rs`, end of create, against DEV-1986 (`d23cfa8d7`). Resolved as the fix comment said: `if skip_automation { return Ok(Self::with_current_links(storage, dto)); }`. `cargo check -p lotar-tasks` passed.
+    - **Checks**: CI run on `6d9041185` passed in full (lint, Rust tests, UI unit, smoke, Windows): https://github.com/localtaskrepo/lotar/actions/runs/52081509224. `merge/DEV-2014` deleted.
+    - **Main**: fast-forwarded, the open `.tasks` ticket edits amended in, pushed `b295bd80f..3ad2b6a99`.
+    - **Trust**: no rule or config files changed, not needed.
+    - **Follow-ups**: none new; DEV-2027 already tracks the manual automation run.
+  report:
+    commits:
+    - hash: 3ad2b6a99
+      what: DEV-2014 current IDs in release lists and change answers (rebased, .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52081509224
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52081509224
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52081509224
+  job: job-20261227T081504.165Z-21
+- date: 2026-12-27T08:46:31.267759+00:00
+  author: automation
+  text: DEV-2014 is on main (`@localtaskrepo/lotar` at `3ad2b6a99`, `step lotar` at `3ad2b6a99`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3ad2b6a995ddcd6c5f6aa3342e54e1217fb76507
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5273e4b85d30c2e043ab0b0464d3d28e552373a0f8ec681ad6cc5075591da3f9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab016f7d1ad4222969d57e638479f277f091c8874c2926b1f16d0196cfafacd40
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada3a46fc1557fdfe78d9423c39cf3efd1fec9f6ef2e4ecbdbd5561bd3cb0b5f6
+releases:
+- 34
 description: |-
   DEV-2012 made the task lists and `lotar task relationships` show a moved ticket's current ID. These reads still show the stored old one. The old ID still opens the moved ticket, so nothing is lost, but a script that compares IDs sees two tickets.
 
@@ -258,4 +297,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada3a46fc1557fdfe78d9423c39cf3efd1fec9f6ef2e4ecbdbd5561bd3cb0b5f6
+- at: 2026-12-27T08:45:37.081499+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T08:46:30.704862+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T08:46:31.839373+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T08:46:33.354202+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T08:46:34.987668+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T08:46:38.728624+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T08:46:39.325942+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
+- at: 2026-12-27T08:49:27.388291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2035"]}'
+- at: 2026-12-27T08:52:42.194852+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2044"]}'
 fix_provider: claude

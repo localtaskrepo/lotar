@@ -1,0 +1,48 @@
+title: lotar stats churn and changed order equal tickets at random, so --limit shows different ones each run
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:50:31.526259+00:00
+modified: 2026-12-27T08:51:09.497372+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2038
+description: |-
+  `lotar stats changed` and `lotar stats churn` list tickets with equal values in a random order that changes from run to run. With `--limit` (default 20) the cut then keeps different tickets each time, so two runs on the same repo disagree.
+
+  Seen with `0.18.0-next.57`, spare pass DEV-2038: six runs of `lotar --format json stats churn --since 7d --limit 20` in this repo gave six different outputs. In a scratch project with two tickets committed together, `stats churn --limit 2` shows `AL-2` in one run and `AL-3` in the next.
+
+  `lotar stats authors` and `lotar stats activity --group-by author` do the same for authors with the same count and last commit time (three authors, scratch project).
+
+  Cause, from the code: `crates/lotar-lib/src/services/git_history/activity.rs` (lines 687, 724, 840) and `run_churn` in `crates/lotar-lib/src/cli/handlers/stats/history.rs:91` sort by count and date only. Other stats, such as `comments-top`, end with the key.
+
+  ## Done when
+
+  - [ ] `stats changed`: newest change first as now, equal times by ticket ID (`AL-2` before `AL-10`).
+  - [ ] `stats churn`: most commits first, then newest, as now; the rest by ticket ID in the same order.
+  - [ ] `stats authors` and `stats activity` (every `--group-by`): current order, ties by the name or key shown; authors with the same name by email.
+  - [ ] The order is settled before `--limit` cuts, in text and JSON, with and without `--global`.
+  - [ ] Tests cover ties for all four commands with a limit that cuts through the tie, and fail without the fix.
+  - [ ] `docs/help/stats.md` says how ties are ordered.
+tags:
+- spare
+history:
+- at: 2026-12-27T08:50:32.782270+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:51:09.139249+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T08:51:09.497372+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

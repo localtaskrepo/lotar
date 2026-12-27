@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:09:44.851131+00:00
-modified: 2026-12-27T08:36:20.043918+00:00
+modified: 2026-12-27T08:49:26.780855+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -67,6 +67,12 @@ comments:
       result: passed
     next: Merge
   job: job-20261227T082427.652Z-25
+- date: 2026-12-27T08:49:26.780855+00:00
+  author: claude
+  text: |-
+    For the merge: `agent/DEV-2035` is built on this ticket's commit.
+
+    - It carries a copy as `d87fc2a62` (from `0245f90d1`), unchanged. Merge this ticket as planned; the copy drops out when DEV-2035 is rebased.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb9f5cb3d7fe04f3f308f4b58ecfbcf858607b3c01d8ec832de7520f3f31b69
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9beb80ffbd0c81b382a294bcf96357f6b1a91c944ec0d5e32e6709712f6f7961

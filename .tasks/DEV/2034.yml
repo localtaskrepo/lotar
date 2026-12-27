@@ -1,16 +1,51 @@
 title: Ticket and config files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:21:35.980708+00:00
-modified: 2026-12-27T08:38:32.784576+00:00
+modified: 2026-12-27T08:53:20.066413+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
   - DEV-2030
+  - DEV-2035
+  - DEV-2028
+  - DEV-2032
+comments:
+- date: 2026-12-27T08:53:07.807131+00:00
+  author: claude
+  text: |-
+    Files saved with a UTF-8 byte order mark now read the same as without it, on the CLI, over REST and from git.
+
+    - **One helper:** `crates/lotar-core/src/utils/yaml.rs` drops one leading mark. The readers of tickets, global, project and home config, `automation.yml`, sprints and releases use it, and so does everything read from git (`changelog`, `task history`, `task diff --fields`, `task at`).
+    - **Saving:** comments and unknown keys stay as before, and the saved file no longer has the mark.
+    - **Tests:** `dev2034_bom_test.rs` runs the same commands and REST calls on a plain and a marked workspace and compares the results. All five tests failed with the helper switched off.
+    - **Trust:** the fingerprint of `automation.yml` still covers the raw file, so nothing already trusted changes. Adding or removing the mark in that file asks for trust again.
+    - **Docs:** one line in `docs/help/config.md`.
+    - **Overlap:** merges cleanly with DEV-2028, DEV-2030 and DEV-2032. DEV-2028 adds a new config reader that needs the helper too; noted on that ticket. DEV-2035 also edits `persistence.rs`, `resolution.rs` and `config.md`; its agent says whoever lands second rebases.
+    - **Instructions:** no durable finding.
+  report:
+    commits:
+    - hash: af3fa347a
+      what: read YAML files with a byte order mark
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev2034_bom_test and 1547 related tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    - command: Windows
+      result: not_run
+      reason: no Windows machine here, the tests write the mark themselves
+    next: Review, then merge. If DEV-2028 is on main by then, make unknown_keys in config/unknown_keys.rs parse with crate::utils::yaml::from_str
+  job: job-20261227T082621.139Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52
 description: |-
@@ -31,11 +66,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: a file with a BOM and several keys for a ticket, the global, project and home config, `automation.yml`, a sprint and a release.
-  - [ ] Each of them reads the same as without the BOM, on the CLI and over REST. One shared helper strips a single leading BOM; no copies per file type.
-  - [ ] Ticket versions read from git (`changelog`, `task history`, `task diff --fields`, `task at`) accept it too.
-  - [ ] Saving such a file keeps all its content and leaves no BOM in the middle of the file.
-  - [ ] Files without a BOM are read and written as before. UTF-16 files stay unreadable (out of scope).
+  - [x] Failing tests first: a file with a BOM and several keys for a ticket, the global, project and home config, `automation.yml`, a sprint and a release.
+  - [x] Each of them reads the same as without the BOM, on the CLI and over REST. One shared helper strips a single leading BOM; no copies per file type.
+  - [x] Ticket versions read from git (`changelog`, `task history`, `task diff --fields`, `task at`) accept it too.
+  - [x] Saving such a file keeps all its content and leaves no BOM in the middle of the file.
+  - [x] Files without a BOM are read and written as before. UTF-16 files stay unreadable (out of scope).
 tags:
 - storage
 - spare
@@ -72,3 +107,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52
+- at: 2026-12-27T08:49:27.388725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2035"]}'
+- at: 2026-12-27T08:53:07.123137+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T08:53:07.502763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2028"]}'
+- at: 2026-12-27T08:53:08.160709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2032"]}'
+- at: 2026-12-27T08:53:20.066413+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

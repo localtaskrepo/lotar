@@ -1,0 +1,51 @@
+title: 'lotar scan skips source files that aren''t UTF-8 without saying so: their TODOs are missing and verify passes'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:50:32.627724+00:00
+modified: 2026-12-27T08:51:05.742923+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2038
+description: |-
+  `lotar scan` skips a source file that isn't valid UTF-8 without a word. One Latin-1 `é` in a comment, common in older C, C# or PHP code, hides every TODO in that file, and the scan still says `No TODO comments found` with exit code 0.
+
+  Seen with `0.18.0-next.57`, spare pass DEV-2038:
+
+  - `src/l.js` holding `// TODO: caf\xe9 latin1`: `lotar scan --dry-run --detailed src/l.js` finds nothing; `--format json` has `"count":0` and empty `warnings` and `partial_files`; `--verbose` doesn't name the file either.
+  - A UTF-16 file (`// TODO: utf16 file`) in a scan of several paths is left out the same way.
+  - `lotar verify --strict` passes on such a file, though it warns about files read only in part.
+
+  Cause: `scan_file` in `crates/lotar-core/src/scanner.rs` (line 1035) ignores a failed `read_to_string`. The anchor refresh in `scan_anchor_service.rs` leaves such files alone on purpose; that stays.
+
+  ## Done when
+
+  - [ ] A supported source file that scan can't read (not UTF-8, or no read permission) is reported, never silently skipped. Text output ends with one line giving the number of such files; `--detailed` lists each path with the reason.
+  - [ ] `lotar --format json scan` and the REST scan list them with path and reason, in a field of their own or in `partial_files`; the Scan page shows them. REST types, `docs/openapi.json` and the web types agree.
+  - [ ] `lotar verify` reports each as a warning that never blocks, like files read only in part.
+  - [ ] The exit code and `status` stay as they are for such a file alone, as for files read only in part. Findings in the other files are processed as before.
+  - [ ] Scan never writes to such a file, and its tickets' code references stay, also with `--reanchor`.
+  - [ ] Files that scan ignores (ignore files, `--exclude`, unsupported types) are not reported.
+  - [ ] Tests cover Latin-1, UTF-16 and an unreadable file (Unix); `docs/help/scan.md` describes the report.
+tags:
+- spare
+history:
+- at: 2026-12-27T08:50:34.154284+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:51:05.539890+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T08:51:05.742923+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

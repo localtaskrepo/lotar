@@ -246,7 +246,7 @@ fn main() {
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(err) => {
-            eprintln!("lotar-agent-wrapper: failed to spawn child: {err}");
+            eprintln!("lotar-agent-wrapper: {}", start_failure(&cfg.child_program, &cmd.get_program().to_string_lossy(), &err));
             std::process::exit(1);
         }
     };
@@ -264,6 +264,12 @@ fn main() {
     };
 
     std::process::exit(status.code().unwrap_or(1));
+}
+
+/// Why the command didn't start: `configured` as the profile names it, and the `started` program where that is another
+/// one (a batch shim's). Never its arguments or environment, which can hold secrets (DEV-2025).
+fn start_failure(configured: &str, started: &str, err: &std::io::Error) -> String {
+    if started == configured { format!("could not start '{configured}': {err}") } else { format!("could not start '{started}' for '{configured}': {err}") }
 }
 
 /// How often the wrapper looks whether its child exited or its lotar died.
@@ -373,6 +379,13 @@ mod tests {
             );
             assert!(parent_gone(42, None).ends_with("ended the job's command\n"));
         }
+    }
+
+    #[test]
+    fn a_start_failure_names_the_configured_program_and_the_one_its_shim_runs() {
+        let err = || std::io::Error::other("gone");
+        assert_eq!(start_failure("/nope/x", "/nope/x", &err()), "could not start '/nope/x': gone");
+        assert_eq!(start_failure("claude.cmd", "node", &err()), "could not start 'node' for 'claude.cmd': gone");
     }
 
     #[test]

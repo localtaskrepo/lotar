@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T08:25:50.432246+00:00
-modified: 2026-12-27T08:44:50.080295+00:00
+modified: 2026-12-27T08:48:18.054709+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,8 +15,13 @@ references:
 description: |-
   Found during DEV-2028. `config show` writes `default: strict-members:` (`crates/lotar-core/src/config/fields.rs`, `.source("default.strict-members")`, and `crates/lotar-lib/src/cli/handlers/config/render.rs`), but a config file only reads `default.strict_members`. Copied into a config it has no effect; `config validate` now warns about it.
 
-  Done when:
+  The same holds for every other key `config show` prints with a hyphen: `issue.*-states`, `bug-types`, `tag-properties`, `field-properties`, `custom-fields-from`, `scan.*`, `auto.*`, `branch.*-aliases` (added 2026-12-27 by @fix: same cause, same lines).
+
+  ## Done when
   - [ ] `config show` and its source label print `default.strict_members`, with a test that fails first.
+  - [ ] Every other key `config show` prints with a hyphen is printed with underscores, as the file reads it, with and without `--full` and `--explain`.
+  - [ ] The output of `config show --explain`, saved as the config file, gives the same settings (test).
+  - [ ] What a config file accepts, and the REST and `config` values of the JSON output, stay as they are. The `sources` map of `config show --format json` uses the same underscore paths (they are the source labels).
 tags:
 - config
 - spare
@@ -48,3 +53,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aef412140982ae1783050356fb76ed6a78d75c4bba1ce1d3a7b3b4001ccfef2
+- at: 2026-12-27T08:45:51.372458+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -1 lines
+- at: 2026-12-27T08:48:18.054709+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

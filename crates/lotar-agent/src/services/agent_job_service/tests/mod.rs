@@ -165,6 +165,29 @@ fn waiting_run_start_failure_names_the_missing_program_or_folder() {
     assert_eq!(start_failure(program, dir.path(), &spawn(program, dir.path())), format!("`{program}` doesn't exist"));
 }
 
+/// DEV-2025: a job whose working directory is gone names that directory, not
+/// the program, though both fail with the same OS error.
+#[test]
+fn a_job_in_a_missing_directory_names_the_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let gone = dir.path().join("gone");
+    let profile = AgentProfileDetail {
+        runner: "command".into(),
+        command: Some("lotar-no-such-program".into()),
+        args: vec!["arg-secret".into()],
+        env: [("API_KEY".to_string(), "env-secret".to_string())].into(),
+        ..Default::default()
+    };
+    let job_id = "dev2025-gone";
+    JOB_REGISTRY.lock().unwrap().jobs.insert(job_id.to_string(), unit_job_state(job_id));
+    let end = run_command(job_id, &profile, &JobPrompt::default(), HashMap::new(), &gone, dir.path(), "TEST-1", None);
+    JOB_REGISTRY.lock().unwrap().jobs.remove(job_id);
+
+    let RunEnd::Failed(message) = end else { panic!("the job did not fail") };
+    assert!(message.starts_with(&format!("could not use the working directory '{}': ", gone.display())), "{message}");
+    assert!(!message.contains("lotar-no-such-program") && !message.contains("secret"), "{message}");
+}
+
 /// DEV-835: T3 Code's Claude jobs and headless Claude jobs share one
 /// login, so one pause.
 #[test]

@@ -291,7 +291,9 @@ pub(super) fn run_command(
     // cancels take: a slow fork under load stalls none of them (DEV-1207).
     let child = match cmd.spawn() {
         Ok(child) => child,
-        Err(err) => return RunEnd::Failed(format!("Failed to spawn runner: {}", err)),
+        // A missing working directory and a missing program give the same OS error (DEV-2025).
+        Err(err) if !working_dir.is_dir() => return RunEnd::Failed(format!("could not use the working directory '{}': {err}", working_dir.display())),
+        Err(err) => return RunEnd::Failed(format!("could not start '{}': {err}", command.program)),
     };
     let child = Arc::new(Mutex::new(child));
     let stdout = child.lock().ok().and_then(|mut c| c.stdout.take());

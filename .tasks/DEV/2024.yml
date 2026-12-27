@@ -1,11 +1,11 @@
 title: 'Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T08:14:14.401165+00:00
+modified: 2026-12-27T08:49:54.030395+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -61,9 +61,48 @@ comments:
     - command: 'smoke (6 specs: ui.many-tabs, webserver.browser-load, ui.relationships, ui.soft-delete, perf.budgets, ui.live-update-requests)'
       result: passed
   job: job-20261227T075432.553Z-1
+- date: 2026-12-27T08:49:01.987668+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/52081348892 failed on `3ad2bdb90e7d`, and again when its failed jobs reran. Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52081348892 --log-failed --attempt 2`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3883091Z     ^[[90m   |^[[39m                                        ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3884934Z     ^[[90m 30|^[[39m                             ^[[34mexpect^[[39m(^[[34maddress^[[39m(page)^[[33m.^[[39mpathname)^[[33m.^[[39m^[[34mtoBe^[[39m(path)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3886500Z     ^[[90m 31|^[[39m                             expect(address(page).searchParams.get('kee…\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3887619Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3888607Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3889793Z ^[[90m ^[[2m❯^[[22m tests/ui.single-project-back.smoke.spec.ts:^[[2m22:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3890413Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3890866Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3891474Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3893465Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.single-project-back.smoke.spec.ts^[[2m > ^[[22mUI project selection and browser Back^[[2m > ^[[22mleaves a page that restored the saved one of several projects\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3895610Z ^[[31m^[[1mTimeoutError^[[22m: page.waitForLoadState: Timeout 30000ms exceeded.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3896919Z ^[[36m ^[[2m❯^[[22m tests/ui.single-project-back.smoke.spec.ts:^[[2m64:36^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3898848Z     ^[[90m 62|^[[39m                         ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mgoto^[[39m(^[[32m`^[[39m^[[36m${^[[39mserver^[[33m.^[[39murl^[[36m}^[[39m^[[32m^[[39m^[[36m${^[[39mpath^[[36m}^[[39m^[[32m`^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3900854Z     ^[[90m 63|^[[39m                         await expect.poll(() => projectOf(page), { mes…\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3902578Z     ^[[90m 64|^[[39m                         ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mwaitForLoadState^[[39m(^[[32m'networkidle'^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3903802Z     ^[[90m   |^[[39m                                    ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3904871Z     ^[[90m 65|^[[39m                         ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mgoBack^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3906026Z     ^[[90m 66|^[[39m                         await expect.poll(() => address(page).pathname…\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3907011Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3907934Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3909098Z ^[[90m ^[[2m❯^[[22m tests/ui.single-project-back.smoke.spec.ts:^[[2m57:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3909709Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3910161Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3910573Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3912849Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.single-project-back.smoke.spec.ts^[[2m > ^[[22mUI project selection and browser Back^[[2m > ^[[22madds one entry for a picked project, and Back returns to the project before\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3915144Z ^[[31m^[[1mTimeoutError^[[22m: page.waitForLoadState: Timeout 30000ms exceeded.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3916479Z ^[[36m ^[[2m❯^[[22m tests/ui.single-project-back.smoke.spec.ts:^[[2m89:36^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3917667Z     ^[[90m 87|^[[39m                         await page.getByTestId('filter-toggle').click(…\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3918763Z     ^[[90m 88|^[[39m                         await expect.poll(() => select.inputValue()).t…\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3920131Z     ^[[90m 89|^[[39m                         ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mwaitForLoadState^[[39m(^[[32m'networkidle'^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3921468Z     ^[[90m   |^[[39m                                    ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3922563Z     ^[[90m 90|^[[39m                         const entries = await page.evaluate(() => hist…\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3923712Z     ^[[90m 91|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3924402Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3925370Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3926512Z ^[[90m ^[[2m❯^[[22m tests/ui.single-project-back.smoke.spec.ts:^[[2m85:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3927146Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3927600Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3928010Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3929923Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.task-timeline-conversation.smoke.spec.ts^[[2m > ^[[22mTask timeline conversation (DEV-909)^[[2m > ^[[22mreads a job conversation from its harnessmux event log only when it is opened\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3932225Z ^[[31m^[[1mTimeoutError^[[22m: page.waitForLoadState: Timeout 30000ms exceeded.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3933724Z ^[[36m ^[[2m❯^[[22m tests/ui.task-timeline-conversation.smoke.spec.ts:^[[2m249:32^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3934955Z     ^[[90m247|^[[39m                     // A Claude turn: the thread opens without asking …\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3936640Z     ^[[90m248|^[[39m                     ^[[35mconst^[[39m first ^[[33m=^[[39m ^[[35mawait^[[39m ^[[34mopenThread^[[39m(claude^[[33m.^[[39mid^[[33m,^[[39m ^[[34m0^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3938570Z     ^[[90m249|^[[39m                     ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mwaitForLoadState^[[39m(^[[32m'networkidle'^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3939612Z     ^[[90m   |^[[39m                                ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3940618Z     ^[[90m250|^[[39m                     ^[[34mexpect^[[39m(transcriptRequests)^[[33m.^[[39m^[[34mtoEqual^[[39m([])^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3942372Z     ^[[90m251|^[[39m                     ^[[35mconst^[[39m panel ^[[33m=^[[39m ^[[35mawait^[[39m ^[[34mopenConversation^[[39m(first)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3943621Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3945248Z ^[[90m ^[[2m❯^[[22m tests/ui.task-timeline-conversation.smoke.spec.ts:^[[2m224:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3945923Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3946389Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3946788Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3946820Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3947732Z ^[[2m Test Files ^[[22m ^[[1m^[[31m5 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m145 passed^[[39m^[[22m^[[90m (150)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3949226Z ^[[2m      Tests ^[[22m ^[[1m^[[31m7 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m483 passed^[[39m^[[22m^[[90m (490)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3950227Z ^[[2m   Start at ^[[22m 08:42:37\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3953600Z ^[[2m   Duration ^[[22m 344.71s^[[2m (tests 88%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.3969816Z \nSmoke Tests\tRun smoke suite\t2026-12-27T08:48:22.4603269Z ##[error]Process completed with exit code 1.\n```\n\n- Rebased `agent/DEV-2024` onto `main` (`b295bd80f496`): `3ad2bdb90e7d`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52081348892'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52081348892'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52081348892'
+    next: The merge agent takes over in a new session
+- date: 2026-12-27T08:49:38.946091+00:00
+  author: claude
+  text: |-
+    Merge stopped: smoke fails on CI because of the branch. Sent back to @fix.
+
+    - Run https://github.com/localtaskrepo/lotar/actions/runs/52081348892 on `3ad2bdb90` (rebased onto main `b295bd80f`) failed both attempts with the **same 7 tests**. Main at `b295bd80f` passed (run `52081014888`), so the branch causes it.
+    - Failing: `perf.page-gate`, `ui.hover-breakdowns`, `ui.insights` (DEV-187), `ui.single-project-back` (3 tests), `ui.task-timeline-conversation`.
+    - All 7 are `page.waitForLoadState('networkidle')` timeouts (30 s). Likely cause: on CI's Linux Chromium, Playwright counts a request from the shared worker (`view/workers/`) as still running, so the page never goes idle. Before, each tab's own `/api/events` stream didn't block it.
+    - These specs didn't run locally in the fix or the review, which ran 5 or 6 targeted smoke specs. Run one of them first, e.g. `ui.single-project-back`.
+    - Read the failures with `gh run view 52081348892 --log-failed --attempt 2`.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: smoke failed first; the run's other jobs passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: smoke failed first; the run's other jobs passed
+    - command: npm run -s smoke
+      result: failed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52081348892 (both attempts)
+    next: 'Fix: make the 7 smoke tests pass with the shared worker on CI''s Linux Chromium, then merge again'
+  job: job-20261227T081414.629Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159bdc1b96535ef5ead1eaaf2650286adb3e53a89772d1105e8460db72fa401d
 description: |-
   The web UI hangs in the sixth tab of one browser when `lotar serve` is opened directly (`http://127.0.0.1:<port>`). Each tab keeps its own event stream (`/api/events`) open. Browsers allow six connections per host over HTTP/1.1, so five streams leave one and the sixth takes the last: every other request then waits.
 
@@ -88,6 +127,7 @@ description: |-
   - [x] `docs/help/sse.md` or `docs/help/serve.md` says how tabs share the stream, if that is something a user can notice.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T07:42:05.794572+00:00
   actor: claude
@@ -183,4 +223,24 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T08:49:03.677728+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159bdc1b96535ef5ead1eaaf2650286adb3e53a89772d1105e8460db72fa401d
+- at: 2026-12-27T08:49:53.739757+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T08:49:54.030395+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
 fix_provider: claude

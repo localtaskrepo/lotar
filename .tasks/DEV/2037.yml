@@ -1,15 +1,17 @@
 title: 'An automation condition parent: [DEV-1] also matches children of DEV-12'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T08:26:20.184971+00:00
-modified: 2026-12-27T08:26:51.217702+00:00
+modified: 2026-12-27T08:50:18.689743+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2027
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e5c59f9323e4bc2fdd9740f6c30dd2cef9739d635570902028ffd2da783c37
 description: |-
   Found while working on DEV-2027, reproduced with `lotar automation run --dry-run` in a scratch folder.
 
@@ -42,3 +44,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T08:50:17.387735+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:50:18.689743+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e5c59f9323e4bc2fdd9740f6c30dd2cef9739d635570902028ffd2da783c37

@@ -1,15 +1,55 @@
 title: lotar list --project=X ignores a broken global config.yml without a warning
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:24:13.559632+00:00
-modified: 2026-12-27T08:43:53.116225+00:00
+modified: 2026-12-27T08:49:38.851019+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2030
+  - DEV-2014
+  - DEV-2034
+comments:
+- date: 2026-12-27T08:49:27.162347+00:00
+  author: claude
+  text: |-
+    `lotar list --project=APP` now warns once on stderr when the global config is broken, and still prints its list.
+
+    - Example: `Global config is ignored: Invalid config YAML at line 3 column 12 (/repo/.tasks/config.yml). Run lotar config validate.`
+    - Every read that goes on without the file gets this, because the warning sits where the config files are merged (`file_layers` in `resolution.rs`). With `--format json`, stdout stays valid JSON.
+    - A file lotar can't read gets the same warning with the hint for sandboxes and permissions. A missing file gives none.
+    - Also fixed: a broken instance config was skipped just as silently. It now warns as `Instance config is ignored: ...`.
+    - `lotar list`, `add`, `status` and `config validate` still fail with exit code 1. Some, such as `list` and `add`, now print the warning above their error.
+    - In a long-running server, a config that breaks in a new way warns again; before, the home config warned only once per process.
+    - New tests: `dev2035_broken_global_config_warning_test.rs`. Both warning tests failed before the change. `docs/help/config.md` describes the warning.
+    - **Depends on DEV-2030**, which isn't merged yet: the line number comes from there, so its commit is on this branch too. It drops out in a rebase once DEV-2030 is on `main`.
+    - Overlap: rebased onto `3ad2b6a99` (DEV-2014) without conflicts. DEV-2034 edits the same config files, not committed yet; I told its thread.
+  report:
+    commits:
+    - hash: fbbcc2089
+      what: reads warn about a config file they skip
+    - hash: d87fc2a62
+      what: copy of DEV-2030's commit, which this builds on
+    checks:
+    - command: npm run lint (its 7 parts, run in parallel; clippy and Rust formatting again after the rebase)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run, config, home, instance, init, verify, sync, serve and help tests (1203, before the rebase)
+      result: passed
+    - command: cargo nextest run, config, home, instance and resolution tests (609, after the rebase)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review only fbbcc2089, then merge after DEV-2030
+  job: job-20261227T082622.821Z-31
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A631e36466e38d70c8801d1fd50d1917f9c570d4a1c814d1db9d4fe2494236896
 description: |-
@@ -21,9 +61,9 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing test first: a broken global config with `lotar list --project=APP`, in text and with `--format json`.
-  - [ ] Reads that go on with a broken global config warn once on stderr, naming the file and line, as they do for a broken home config. JSON on stdout stays valid.
-  - [ ] Commands that fail today still fail with the same exit code.
+  - [x] Failing test first: a broken global config with `lotar list --project=APP`, in text and with `--format json`.
+  - [x] Reads that go on with a broken global config warn once on stderr, naming the file and line, as they do for a broken home config. JSON on stdout stays valid.
+  - [x] Commands that fail today still fail with the same exit code.
 tags:
 - config
 - spare
@@ -55,3 +95,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A631e36466e38d70c8801d1fd50d1917f9c570d4a1c814d1db9d4fe2494236896
+- at: 2026-12-27T08:49:26.586217+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T08:49:27.388853+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2014","DEV-2034"]}'
+- at: 2026-12-27T08:49:38.851019+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

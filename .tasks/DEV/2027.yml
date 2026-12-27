@@ -5,12 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T08:04:49.497674+00:00
-modified: 2026-12-27T08:26:33.932012+00:00
+modified: 2026-12-27T08:53:00.800124+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2044
   related:
   - DEV-2014
   - DEV-2037
+  - DEV-2044
 comments:
 - date: 2026-12-27T08:26:22.783235+00:00
   author: claude
@@ -47,6 +50,7 @@ comments:
   job: job-20261227T080505.342Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96f5ec66bea67c546753f2a10e2a7e8d3b94a20cb5cf6f7e2a468fd6732fa4b1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dd11682ef021c0e7b48ba0ae1fcf6f9e641781ebe6daf336adbece47f6e3b3
 description: |-
   Found while working on DEV-2014, reproduced with lotar 0.18.0-next.57 in a scratch folder.
 
@@ -127,4 +131,19 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T08:49:53.608842+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dd11682ef021c0e7b48ba0ae1fcf6f9e641781ebe6daf336adbece47f6e3b3
+- at: 2026-12-27T08:52:42.195269+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2044"]}'
+- at: 2026-12-27T08:53:00.800124+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2044"]}'
 fix_provider: claude

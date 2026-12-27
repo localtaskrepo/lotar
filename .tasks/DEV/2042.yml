@@ -1,0 +1,54 @@
+title: lotar scan titles start with ':' or '-' when the comment has its [key=value] block before the colon
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:50:33.727089+00:00
+modified: 2026-12-27T08:51:13.465684+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2038
+description: |-
+  When a TODO comment has its `[key=value]` block between the signal word and the colon, the ticket's title starts with that colon.
+
+  Seen with `0.18.0-next.57`, spare pass DEV-2038:
+
+  | Comment | Title now | Expected |
+  | --- | --- | --- |
+  | `# FIXME [priority=High] [tag=ui]: fix y` | `: fix y` | `fix y` |
+  | `// Bug [priority=high]: crashes` | `: crashes` | `crashes` |
+  | `// TODO [tag=ui] - dash` | `- dash` | `dash` |
+
+  The source line gets a gap too: `# FIXME (BE-3) : fix y` instead of `# FIXME (BE-3): fix y`.
+
+  Cause: `coerce_entry_title` in `crates/lotar-lib/src/services/scan_service.rs:509` removes the blocks after the scanner already stripped the separator (`strip_title_separator` in `crates/lotar-core/src/scanner.rs`), so a separator behind a block stays.
+
+  ## Done when
+
+  - [ ] The three comments above give the expected titles, in `lotar scan` and the REST scan.
+  - [ ] With `scan.strip_attributes` on, the edited line is `# FIXME (BE-3): fix y`, without a space before the colon. With it off, the blocks stay in the source as written and the titles are the same.
+  - [ ] A comment with only a block and a separator (`// TODO [tag=ui]:`) gets the title `TODO in <file>:<line>`.
+  - [ ] Text elsewhere stays: `// TODO: x - y` keeps `x - y`, `[not metadata]` and `arr[0]` stay, and a colon later in the text stays.
+  - [ ] Titles of existing tickets don't change, and a second scan changes nothing.
+  - [ ] Tests cover these cases and fail without the fix; `docs/help/scan.md` still matches.
+tags:
+- spare
+history:
+- at: 2026-12-27T08:50:34.771044+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:51:13.008620+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T08:51:13.465684+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

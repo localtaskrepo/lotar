@@ -1,15 +1,17 @@
 title: An upgrade exit right after a job completes drops its end rules, so the ticket stalls without a review
-status: Todo
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T08:33:09.009983+00:00
-modified: 2026-12-27T08:33:10.775507+00:00
+modified: 2026-12-27T08:51:28.439235+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2025
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedb598084d4f19bd750222f752522ab992a026f37b95572c0c6bd5f6983de9d
 description: |-
   An upgrade exit of `lotar serve` that lands just after a job completes drops that job's end rules: no review starts and the ticket stays InProgress on `@fix`.
 
@@ -40,3 +42,14 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T08:51:26.483835+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:51:28.439235+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedb598084d4f19bd750222f752522ab992a026f37b95572c0c6bd5f6983de9d
