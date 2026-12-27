@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T08:09:44.851131+00:00
-modified: 2026-12-27T08:09:46.092635+00:00
+modified: 2026-12-27T08:10:20.212173+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -37,9 +38,21 @@ description: |-
   - [ ] The path appears once per message; exit codes stay the same.
 tags:
 - config
+- spare
 history:
 - at: 2026-12-27T08:09:46.092635+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T08:10:19.919818+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-27T08:10:20.212173+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

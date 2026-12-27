@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T08:05:01.247542+00:00
+modified: 2026-12-27T08:10:13.208778+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -58,6 +58,7 @@ comments:
   job: job-20261227T074104.894Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5273e4b85d30c2e043ab0b0464d3d28e552373a0f8ec681ad6cc5075591da3f9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab016f7d1ad4222969d57e638479f277f091c8874c2926b1f16d0196cfafacd40
 description: |-
   DEV-2012 made the task lists and `lotar task relationships` show a moved ticket's current ID. These reads still show the stored old one. The old ID still opens the moved ticket, so nothing is lost, but a script that compares IDs sees two tickets.
 
@@ -188,4 +189,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T08:10:13.208778+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab016f7d1ad4222969d57e638479f277f091c8874c2926b1f16d0196cfafacd40
 fix_provider: claude

@@ -47,8 +47,9 @@ let startupRouteHandled = false
 router.beforeEach((to, from, next) => {
     if (!startupRouteHandled) {
         startupRouteHandled = true
-        // A task link (also the panel's Reload page) opens that task where it points.
-        if (to.path === '/' && !to.query.taskPanel) {
+        // Only a plain `/` goes to the startup destination: a query names what to
+        // open on Tasks (a task, a search, filters, a project; DEV-2018).
+        if (to.path === '/' && Object.keys(to.query).length === 0) {
             const redirect = getStartupRedirectPath(to.path)
             if (redirect) {
                 next(redirect)

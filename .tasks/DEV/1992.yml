@@ -1,11 +1,11 @@
 title: lotar task move --status Done passes a refusal rule that refuses lotar status Done
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:08:44.927723+00:00
-modified: 2026-12-27T06:59:56.458084+00:00
+modified: 2026-12-27T08:11:07.800754+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -84,7 +84,6 @@ description: |-
 tags:
 - cli
 - spare
-- waits
 history:
 - at: 2026-12-27T05:08:47.666631+00:00
   actor: claude
@@ -170,4 +169,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2012"]}'
+- at: 2026-12-27T08:11:07.800754+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: cli, spare, waits
+    new: cli, spare
 fix_provider: claude

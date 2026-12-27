@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T07:54:32.283406+00:00
+modified: 2026-12-27T08:10:13.163202+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -45,6 +45,7 @@ comments:
   job: job-20261227T074237.423Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
 description: |-
   The web UI hangs in the sixth tab of one browser when `lotar serve` is opened directly (`http://127.0.0.1:<port>`). Each tab keeps its own event stream (`/api/events`) open. Browsers allow six connections per host over HTTP/1.1, so five streams leave one and the sixth takes the last: every other request then waits.
 
@@ -141,4 +142,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T08:10:13.163202+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
 fix_provider: claude

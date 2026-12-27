@@ -56,6 +56,12 @@ Tasks open in the **side panel** on the right, or in the **large view**, a cente
 
 The same card has the attachment and link options: show attachments, show link references next to them, and detect links in the title and description.
 
+## Startup Destination
+
+**Startup destination** picks the page LoTaR opens when you load its plain address (`/`): one fixed page, or **Remember where I left off** for the last main section you visited. Stored as `localStorage` key `lotar.preferences.startupDestination` (default: Tasks list).
+
+A Tasks address with a query always opens Tasks with that query, whatever the startup destination is: a search or filter (`/?q=login`, `/?status=Todo&tags=ui`), a task (`/?taskPanel=PROJ-1`), and also a project alone (`/?project=PROJ`). The Tasks page keeps its project and sort order in its address, so reloading or bookmarking it brings you back to it. With only a project in the address, Tasks also restores [its last search and filters](#filters).
+
 ## Navigation
 
 On wide screens the navigation is a sidebar grouped into Work, Overview, Automation, Repository and You; at 900 px and narrower it is a row of links in the top bar that scrolls sideways. **Navigation on wide screens** picks **Sidebar** (the default) or **Top bar**, which puts the brand, the new-task and search buttons and the links in one row across the top of the page, as on phones: Preferences and Activity show as icons and the app version moves to the end of the page. Stored as `localStorage` key `lotar.preferences.layout.navigation`; phones always use the top bar.

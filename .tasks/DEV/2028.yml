@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T08:09:42.629764+00:00
-modified: 2026-12-27T08:09:44.383949+00:00
+modified: 2026-12-27T08:10:16.866004+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -65,6 +66,7 @@ description: |-
   - [ ] `docs/help/config-reference.md`, `config.md` and `verify.md` say what happens.
 tags:
 - config
+- spare
 history:
 - at: 2026-12-27T08:09:43.367677+00:00
   actor: claude
@@ -76,3 +78,14 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T08:10:16.646009+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-27T08:10:16.866004+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

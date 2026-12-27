@@ -1,11 +1,10 @@
 title: lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T08:05:49.213370+00:00
+modified: 2026-12-27T08:11:16.054706+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -21,6 +20,7 @@ relationships:
   - DEV-1988
   - DEV-2007
   - DEV-2014
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:09:01.533292+00:00
   author: claude
@@ -219,6 +219,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077572171'
+- date: 2026-12-27T08:10:59.858508+00:00
+  author: automation
+  text: DEV-1986 is on main (`@localtaskrepo/lotar` at `d23cfa8d7`, `step lotar` at `046ca3f6f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d23cfa8d7a39d4fe1f5a523f8a4b07618f9c1f4f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
@@ -226,6 +236,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0de81da9e4765f2f40f983a8fa5f01c3f8c4876978c930f8762366277fdd615
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a60a7fb3c9fc579e7a64cde09b2b825ac2c471072fa5754042b9580cf1b0b28
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a99d93622bd09a620d135debbd3bc2b0eb3a67ba4bd7500645ec8b2cd2a7084
+releases:
+- 34
 description: |-
   With a refusal rule (`on.updating.refuse` in `automation.yml`), `--dry-run` says the change would be made and exits 0; the real command is refused and exits 1. `docs/help/status.md` says "`--dry-run` shows exactly what would happen without writing."
 
@@ -262,7 +274,6 @@ description: |-
   - [x] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-27T04:46:59.980406+00:00
   actor: claude
@@ -515,4 +526,37 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-27T08:10:59.485342+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T08:11:00.144838+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T08:11:00.717867+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T08:11:03.372216+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T08:11:15.295505+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T08:11:16.054706+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
