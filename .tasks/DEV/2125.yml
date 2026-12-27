@@ -1,0 +1,62 @@
+title: GitHub push removes an issue's other assignees, also when nobody changed the ticket
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T17:38:10.505942+00:00
+modified: 2026-12-27T17:38:40.154473+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2124
+  - DEV-1738
+description: |-
+  A ticket has one assignee, a GitHub issue can have several. A pull stores the first one. The next push compares that one name with the issue's whole list, finds a difference and sends the one name. GitHub then drops everybody else from the issue. No ticket was edited in between.
+
+  Seen with the installed `0.18.0-next.64` against a fake GitHub server on this Mac, not the real GitHub:
+
+  - Mapping `assignee: assignees`; issue 1 has the assignees `ann` and `bob`.
+  - `lotar pull gh`: the ticket gets `assignee: ann`.
+  - `lotar push gh` right after: "Updated: 1", and the request is `PATCH /repos/o/r/issues/1 {"assignees": ["ann"]}`. `bob` is gone.
+
+  Cause: `filter_github_payload_against_issue` in `crates/lotar-lib/src/services/sync_service/payloads.rs` compares the two lists as wholes. Labels had the same kind of loss and keep the issue's others since DEV-1738 (`with_kept_labels` in `push.rs`). `docs/help/sync.md` doesn't mention that a push removes assignees.
+
+  ## Done when
+
+  The rules below are a proposal from the spare pass, not an owner decision.
+
+  - [ ] The ticket's assignee is among the issue's assignees (any case, any position): a push sends no `assignees` and, with nothing else changed, counts the ticket as skipped. `--dry-run` says the same.
+  - [ ] The ticket's assignee is not among them: a push replaces the first one, which is the one a pull reads, and keeps the others.
+  - [ ] A pull keeps the ticket's assignee while that person is still among the issue's assignees; otherwise it takes the first. Without this, a changed order on GitHub would switch the ticket's assignee.
+  - [ ] Empty assignee: with `when_empty: clear` a push still removes all assignees; without it, it sends nothing, as today.
+  - [ ] `add` items on this mapping are added when they are missing, and don't remove anyone.
+  - [ ] The issue can't be read before the push: assignees are left out with a warning, as labels are.
+  - [ ] A custom field mapped to `assignees` that holds the whole list still replaces it.
+  - [ ] Failing tests first, in `provider_tests.rs`: pull then push with two assignees sends nothing, a changed assignee keeps the second one, and a dry run matches the real push.
+  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say what happens to the other assignees.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T17:38:11.320289+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1738"]}'
+- at: 2026-12-27T17:38:12.189423+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T17:38:39.925756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T17:38:40.154473+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

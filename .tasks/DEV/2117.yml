@@ -1,17 +1,18 @@
 title: 'Tasks page: the "Set a field" and release dialogs stay open when the filter changes, and still act on tasks from the old list'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:34:04.086260+00:00
-modified: 2026-12-27T17:18:18.957556+00:00
+modified: 2026-12-27T17:38:47.755250+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2116
   - DEV-2113
   - DEV-2115
+  - DEV-1523
+  - DEV-2122
 comments:
 - date: 2026-12-27T16:45:04.569499+00:00
   author: claude
@@ -88,6 +89,43 @@ comments:
       - All 12 (light and dark at 1920, 1440 and 390) show the dialog closed and the list intact. The page doesn't scroll sideways at 390 (`scrollWidth` 390).
     - **Findings:** none. No tickets filed.
   job: job-20261227T171558.273Z-13
+- date: 2026-12-27T17:35:07.144596+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2117` is in `main`.
+
+    - Rebased `agent/DEV-2117` onto `main` (`9e842a2244e2`): `f78a47d2f9f8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `f78a47d2f9f8`: https://github.com/localtaskrepo/lotar/actions/runs/52143896939
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2117` onto `main` (`2dad7f81c1ae`): `e92b07707d29`
+    - The CI run passed on `f78a47d2f9f8`, and the rebase onto `main` was clean: `e92b07707d29` landed without a new run
+    - Fast-forwarded `main` to `e92b07707d29`
+    - Amended the pending `.tasks` changes into the merged commit: `a343d1a09ef5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a343d1a09
+      what: 'DEV-2117 Tasks page: the "Set a field" and release dialogs stay open when the filter changes, and still act on tasks from the old list'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52143896939, on `f78a47d2f9f8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52143896939, on `f78a47d2f9f8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52143896939, on `f78a47d2f9f8` before a clean rebase'
+- date: 2026-12-27T17:35:50.866483+00:00
+  author: automation
+  text: DEV-2117 is on main (`@localtaskrepo/lotar` at `a343d1a09`, `step lotar` at `a343d1a09`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a343d1a09ef5494fa106f69a01ecb0da5d560233
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c82be9d1e629ba9d13a726fb598dbe746b25756ffeeca096f67b769f6b46640
 - attachment: tasks-field-dialog-back-after-dark-1440.d39cebab81da5ba2454a953c302d704d.png
@@ -115,6 +153,8 @@ references:
 - attachment: tasks-release-dialog-back-before-light-1920.3b3382dd4a8071b5c012306a0da27fcc.png
 - attachment: tasks-release-dialog-back-before-light-390.6c1658a5fa83898ee577b8ed05cbacda.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16e8bcfa5200823157c2a32eddf8874ba5353cfa472560e173e9bb0d909b9188
+releases:
+- 34
 description: |-
   When the filter of the Tasks page changes while a dialog for picked tasks is open (for example with the browser's Back button), the page drops the selection and closes the assign, sprint and delete dialogs. "Set a field on N tasks" and "Add to / Remove from release" stay open and keep the old tasks. Saving then changes tasks the list may no longer show; the dialog names only their number. Found in spare pass DEV-2116 (2026-12-27).
 
@@ -422,4 +462,48 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T17:35:08.565048+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T17:35:50.595982+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:35:51.102405+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:35:51.595025+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T17:35:52.604352+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:36:00.150364+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:36:00.428033+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-27T17:38:47.755250+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2122"]}'
 fix_provider: claude

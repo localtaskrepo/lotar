@@ -60,6 +60,7 @@ interface UseTaskPanelPersistenceOptions {
     validate: () => boolean
     closePanel: () => void
     resetActivity: () => void
+    cancelEditComment: () => void
     refreshConfig: (project: string) => Promise<void>
     loadCommitHistory: (id: string, limit?: number) => Promise<void>
     emit: TaskPanelEmitter
@@ -649,6 +650,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             if (!current()) return undefined
             applyTaskSnapshot(options.task, data)
             options.applyTask(data)
+            options.cancelEditComment()
             // Commits load on their own: a slow or hanging git must not keep
             // the task from showing (DEV-466).
             void options.loadCommitHistory(id)

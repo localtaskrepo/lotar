@@ -649,6 +649,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         validate,
         closePanel,
         resetActivity,
+        cancelEditComment,
         refreshConfig,
         loadCommitHistory,
         emit,

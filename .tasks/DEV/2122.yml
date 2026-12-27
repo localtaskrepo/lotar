@@ -1,17 +1,99 @@
 title: 'Web UI: after one failed request, file names in text stay without links and projects show as prefixes until the page is reloaded'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T16:44:01.503186+00:00
-modified: 2026-12-27T17:29:41.023970+00:00
+modified: 2026-12-27T17:38:58.099635+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2119
+  - DEV-2117
+comments:
+- date: 2026-12-27T17:38:47.003047+00:00
+  author: claude
+  text: |-
+    Fixed: after a failed request, file links and project names come back without a page reload
+
+    - **File names:** a failed lookup is no longer kept as "no file". The name is asked for again when a text that names it is shown again; texts already on the page get the link too. (`useFileReferences.ts`, `MarkdownContent.vue`)
+    - **Project names:** after a failed load, the next component that needs names loads the list again. (`useProjectNames.ts`) This also applies when a later refresh fails, not only the first load.
+    - **No request loop:** a text asks at most once per showing. In Chromium with both requests failing, the counts stayed the same over 2 idle seconds.
+    - **Small side effect:** a relative image whose lookup failed shows its alt text until the lookup works, instead of a broken address.
+    - **Tests:** new `failedLookups.spec.ts`, 6 tests. 5 fail without the fix; the sixth guards "no file is not asked again", which already worked.
+    - **Browser check**, old and new build, requests cut off and then restored: Insights heading `APP` before, `Platform` after; on reopening the ticket, `docs/guide.md` and `OPS-1` are plain before, links after.
+    - **Not photographed:** other pages with project names (board, calendar, releases, dependencies, tasks); they use the same shared list.
+    - **Overlap with main:** none in these files; `a343d1a09` (DEV-2117) landed meanwhile and merges cleanly.
+
+    Screenshots, each taken after the failure and recovery:
+
+    - [insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png](attachment:insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png)
+    - [insights-after-dark-1920.ecf8a297413c4e166fdf8af732e9c463.png](attachment:insights-after-dark-1920.ecf8a297413c4e166fdf8af732e9c463.png)
+    - [insights-after-dark-390.4febaaf719c095635d0e5a5fb7d31d74.png](attachment:insights-after-dark-390.4febaaf719c095635d0e5a5fb7d31d74.png)
+    - [insights-after-light-1440.4287a256d3f1076eb95f93641e3c9681.png](attachment:insights-after-light-1440.4287a256d3f1076eb95f93641e3c9681.png)
+    - [insights-after-light-1920.b24b754527d89b6c4c80aaff99093455.png](attachment:insights-after-light-1920.b24b754527d89b6c4c80aaff99093455.png)
+    - [insights-after-light-390.0f510bb3e8f12f90220f916f47bad882.png](attachment:insights-after-light-390.0f510bb3e8f12f90220f916f47bad882.png)
+    - [insights-before-dark-1440.c75559eeb0419de67129938056ff26c2.png](attachment:insights-before-dark-1440.c75559eeb0419de67129938056ff26c2.png)
+    - [insights-before-dark-1920.1a399cf93af0a59c42280ec4b2d78456.png](attachment:insights-before-dark-1920.1a399cf93af0a59c42280ec4b2d78456.png)
+    - [insights-before-dark-390.09a95e3a902cd7eda26ef44946d01615.png](attachment:insights-before-dark-390.09a95e3a902cd7eda26ef44946d01615.png)
+    - [insights-before-light-1440.5222e606528a8b740f16923ba1aaf815.png](attachment:insights-before-light-1440.5222e606528a8b740f16923ba1aaf815.png)
+    - [insights-before-light-1920.7eb602053bce01663c276d1939d9b659.png](attachment:insights-before-light-1920.7eb602053bce01663c276d1939d9b659.png)
+    - [insights-before-light-390.84dddb6c837f624ba4a3338c07307298.png](attachment:insights-before-light-390.84dddb6c837f624ba4a3338c07307298.png)
+    - [task-panel-after-dark-1440.40a30d1031f74c3c1cc9865c85df4208.png](attachment:task-panel-after-dark-1440.40a30d1031f74c3c1cc9865c85df4208.png)
+    - [task-panel-after-dark-1920.e17c865e6ff2a6667549d6060e3cd5ee.png](attachment:task-panel-after-dark-1920.e17c865e6ff2a6667549d6060e3cd5ee.png)
+    - [task-panel-after-dark-390.325214c5f326715045ceaf5729d170f6.png](attachment:task-panel-after-dark-390.325214c5f326715045ceaf5729d170f6.png)
+    - [task-panel-after-light-1440.4fc27410054955cb2b230cebc1fe2ee7.png](attachment:task-panel-after-light-1440.4fc27410054955cb2b230cebc1fe2ee7.png)
+    - [task-panel-after-light-1920.3af485935dbd7eb8b7224137f2a849c4.png](attachment:task-panel-after-light-1920.3af485935dbd7eb8b7224137f2a849c4.png)
+    - [task-panel-after-light-390.a14ab489d8c78b25439b9ab9b2b8b811.png](attachment:task-panel-after-light-390.a14ab489d8c78b25439b9ab9b2b8b811.png)
+    - [task-panel-before-dark-1440.b1155b1ef7a5174ac44d0d8590c5df81.png](attachment:task-panel-before-dark-1440.b1155b1ef7a5174ac44d0d8590c5df81.png)
+    - [task-panel-before-dark-1920.249707c6b09bf70d967c3495112ecfdc.png](attachment:task-panel-before-dark-1920.249707c6b09bf70d967c3495112ecfdc.png)
+    - [task-panel-before-dark-390.0bc4e0299dd97e152d9c2520dc4b88d4.png](attachment:task-panel-before-dark-390.0bc4e0299dd97e152d9c2520dc4b88d4.png)
+    - [task-panel-before-light-1440.5dc10f9f30b749c07df0cb87948f5517.png](attachment:task-panel-before-light-1440.5dc10f9f30b749c07df0cb87948f5517.png)
+    - [task-panel-before-light-1920.fb7836048d9654db1351b6249f198aea.png](attachment:task-panel-before-light-1920.fb7836048d9654db1351b6249f198aea.png)
+    - [task-panel-before-light-390.106ddd448044592ba7deef9249852366.png](attachment:task-panel-before-light-390.106ddd448044592ba7deef9249852366.png)
+  report:
+    commits:
+    - hash: 78c9f0e67
+      what: retry failed file lookups and project list loads
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- failedLookups
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T172928.686Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d
+- attachment: insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png
+- attachment: insights-after-dark-1920.ecf8a297413c4e166fdf8af732e9c463.png
+- attachment: insights-after-dark-390.4febaaf719c095635d0e5a5fb7d31d74.png
+- attachment: insights-after-light-1440.4287a256d3f1076eb95f93641e3c9681.png
+- attachment: insights-after-light-1920.b24b754527d89b6c4c80aaff99093455.png
+- attachment: insights-after-light-390.0f510bb3e8f12f90220f916f47bad882.png
+- attachment: insights-before-dark-1440.c75559eeb0419de67129938056ff26c2.png
+- attachment: insights-before-dark-1920.1a399cf93af0a59c42280ec4b2d78456.png
+- attachment: insights-before-dark-390.09a95e3a902cd7eda26ef44946d01615.png
+- attachment: insights-before-light-1440.5222e606528a8b740f16923ba1aaf815.png
+- attachment: insights-before-light-1920.7eb602053bce01663c276d1939d9b659.png
+- attachment: insights-before-light-390.84dddb6c837f624ba4a3338c07307298.png
+- attachment: task-panel-after-dark-1440.40a30d1031f74c3c1cc9865c85df4208.png
+- attachment: task-panel-after-dark-1920.e17c865e6ff2a6667549d6060e3cd5ee.png
+- attachment: task-panel-after-dark-390.325214c5f326715045ceaf5729d170f6.png
+- attachment: task-panel-after-light-1440.4fc27410054955cb2b230cebc1fe2ee7.png
+- attachment: task-panel-after-light-1920.3af485935dbd7eb8b7224137f2a849c4.png
+- attachment: task-panel-after-light-390.a14ab489d8c78b25439b9ab9b2b8b811.png
+- attachment: task-panel-before-dark-1440.b1155b1ef7a5174ac44d0d8590c5df81.png
+- attachment: task-panel-before-dark-1920.249707c6b09bf70d967c3495112ecfdc.png
+- attachment: task-panel-before-dark-390.0bc4e0299dd97e152d9c2520dc4b88d4.png
+- attachment: task-panel-before-light-1440.5dc10f9f30b749c07df0cb87948f5517.png
+- attachment: task-panel-before-light-1920.fb7836048d9654db1351b6249f198aea.png
+- attachment: task-panel-before-light-390.106ddd448044592ba7deef9249852366.png
 description: |-
   Found by the spare pass DEV-2119. When one request fails, such as while `lotar serve` restarts, the open tab keeps the failure until the page is reloaded. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -22,14 +104,15 @@ description: |-
 
   ## Done when
 
-  - [ ] After a failed file lookup, the same name is looked up again when text that names it is shown again (opening the ticket again is enough), and becomes a link once the lookup succeeds, without a page reload.
-  - [ ] A name the server answered as no file stays plain text and is not asked for again, as now.
-  - [ ] After a failed first load of the project list, the next component that uses project names loads it again. Names and ticket links then also appear in components already on the page.
-  - [ ] While the server stays unreachable there is no request loop: a failed answer alone, or the re-render it causes, sends no new request.
-  - [ ] A project list that loaded is not loaded again by each new component, as now.
-  - [ ] Unit tests with a request that fails once cover both cases and fail before the fix; one counts the requests while every request fails.
+  - [x] After a failed file lookup, the same name is looked up again when text that names it is shown again (opening the ticket again is enough), and becomes a link once the lookup succeeds, without a page reload.
+  - [x] A name the server answered as no file stays plain text and is not asked for again, as now.
+  - [x] After a failed first load of the project list, the next component that uses project names loads it again. Names and ticket links then also appear in components already on the page.
+  - [x] While the server stays unreachable there is no request loop: a failed answer alone, or the re-render it causes, sends no new request.
+  - [x] A project list that loaded is not loaded again by each new component, as now.
+  - [x] Unit tests with a request that fails once cover both cases and fail before the fix; one counts the requests while every request fails.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-27T16:44:02.747956+00:00
   actor: claude
@@ -58,3 +141,31 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d
+- at: 2026-12-27T17:38:46.435660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png, attachment:insights-after-dark-1920.ecf8a297413c4e166fdf8af732e9c463.png, attachment:insights-after-dark-390.4febaaf719c095635d0e5a5fb7d31d74.png, attachment:insights-after-light-1440.4287a256d3f1076eb95f93641e3c9681.png, attachment:insights-after-light-1920.b24b754527d89b6c4c80aaff99093455.png, attachment:insights-after-light-390.0f510bb3e8f12f90220f916f47bad882.png, attachment:insights-before-dark-1440.c75559eeb0419de67129938056ff26c2.png, attachment:insights-before-dark-1920.1a399cf93af0a59c42280ec4b2d78456.png, attachment:insights-before-dark-390.09a95e3a902cd7eda26ef44946d01615.png, attachment:insights-before-light-1440.5222e606528a8b740f16923ba1aaf815.png, attachment:insights-before-light-1920.7eb602053bce01663c276d1939d9b659.png, attachment:insights-before-light-390.84dddb6c837f624ba4a3338c07307298.png, attachment:task-panel-after-dark-1440.40a30d1031f74c3c1cc9865c85df4208.png, attachment:task-panel-after-dark-1920.e17c865e6ff2a6667549d6060e3cd5ee.png, attachment:task-panel-after-dark-390.325214c5f326715045ceaf5729d170f6.png, attachment:task-panel-after-light-1440.4fc27410054955cb2b230cebc1fe2ee7.png, attachment:task-panel-after-light-1920.3af485935dbd7eb8b7224137f2a849c4.png, attachment:task-panel-after-light-390.a14ab489d8c78b25439b9ab9b2b8b811.png, attachment:task-panel-before-dark-1440.b1155b1ef7a5174ac44d0d8590c5df81.png, attachment:task-panel-before-dark-1920.249707c6b09bf70d967c3495112ecfdc.png, attachment:task-panel-before-dark-390.0bc4e0299dd97e152d9c2520dc4b88d4.png, attachment:task-panel-before-light-1440.5dc10f9f30b749c07df0cb87948f5517.png, attachment:task-panel-before-light-1920.fb7836048d9654db1351b6249f198aea.png, attachment:task-panel-before-light-390.106ddd448044592ba7deef9249852366.png
+- at: 2026-12-27T17:38:46.709407+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-27T17:38:47.755901+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2117"]}'
+- at: 2026-12-27T17:38:58.099635+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

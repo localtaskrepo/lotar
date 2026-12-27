@@ -202,7 +202,6 @@ export function useTaskPanelFormLifecycle(options: UseTaskPanelFormLifecycleOpti
         void options.preloadPeople(options.form.project)
         options.applyTaskCustomFields(data.custom_fields)
         options.applyRelationshipsFromTask(data)
-        options.cancelEditComment()
 
         void nextTick(() => (options.suppressWatch.value = false))
     }

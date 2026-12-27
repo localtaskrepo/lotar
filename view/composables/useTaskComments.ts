@@ -28,6 +28,8 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
     const editingCommentText = ref('')
     const editingCommentSubmitting = ref(false)
     const editingCommentTextarea = ref<HTMLTextAreaElement | null>(null)
+    /** DEV-2114: changes when an editor opens or closes, so a late save answer leaves a newer editor alone. */
+    let editorSession = 0
     /** DEV-488: the `date` of the question an answer is being sent for. */
     const answeringQuestion = ref<string | null>(null)
 
@@ -44,6 +46,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
     }
 
     function cancelEditComment() {
+        editorSession += 1
         editingCommentIndex.value = null
         editingCommentText.value = ''
         editingCommentSubmitting.value = false
@@ -77,6 +80,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
     function startEditComment(index: number) {
         const list = options.task.comments
         if (!Array.isArray(list) || !list[index]) return
+        editorSession += 1
         editingCommentIndex.value = index
         editingCommentText.value = list[index].text || ''
         editingCommentSubmitting.value = false
@@ -100,13 +104,15 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         if (isDeletedTask(options.task)) return
         const id = options.task.id
         if (!id) return
-        const trimmed = newComment.value.trim()
+        const sent = newComment.value
+        const trimmed = sent.trim()
         if (!trimmed) return
         const current = options.requestScope(id)
         options.submitting.value = true
         try {
             const updated = await api.addComment(id, trimmed)
-            if (applyResponse(current, updated)) newComment.value = ''
+            // DEV-2114: text changed since sending is a new draft.
+            if (applyResponse(current, updated) && newComment.value === sent) newComment.value = ''
         } catch (error: unknown) {
             showToast(errorMessage(error) || 'Failed to add comment')
         } finally {
@@ -133,14 +139,16 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
             return
         }
         const current = options.requestScope(id)
+        const session = editorSession
+        const sameEditor = () => session === editorSession
         editingCommentSubmitting.value = true
         try {
             const updated = await api.updateComment(id, targetIndex, trimmed)
-            if (applyResponse(current, updated)) cancelEditComment()
+            if (applyResponse(current, updated) && sameEditor()) cancelEditComment()
         } catch (error: unknown) {
             showToast(errorMessage(error) || 'Failed to update comment')
         } finally {
-            if (current()) editingCommentSubmitting.value = false
+            if (current() && sameEditor()) editingCommentSubmitting.value = false
         }
     }
 

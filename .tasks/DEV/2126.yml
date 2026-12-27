@@ -1,0 +1,54 @@
+title: 'lotar pull changes a tag to another one that maps to the same label: server becomes backend'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T17:38:11.810136+00:00
+modified: 2026-12-27T17:38:41.558938+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2124
+description: |-
+  When two tags map to one label, a pull replaces the ticket's tag with the alphabetically first of the two, although nothing changed on the remote. `docs/help/sync.md` says: "When several local values map to the same remote value, a pull keeps the task's current value." Status, type and priority do that; lists don't.
+
+  Seen with the installed `0.18.0-next.64` against a fake GitHub server on this Mac:
+
+  - Mapping `tags: { field: labels, values: { backend: area, server: area } }`; the issue has the labels `area` and `keep`.
+  - The ticket has the tags `server` and `keep`. `lotar push gh`: "Skipped: 1", so both sides match.
+  - `lotar pull gh`: "Updated: 1", and the ticket now has `backend` and `keep`.
+
+  Cause: in `map_remote_value_for_pull` (`crates/lotar-lib/src/services/sync_service/mapping.rs`) the branch for lists takes `candidates.first()` and never looks at the ticket's current values. By the code, custom list fields (Jira multi-select, components, labels) have the same problem; only tags were tried.
+
+  ## Done when
+
+  - [ ] A pull keeps the ticket's current value when it maps to a label the issue still has, compared in any case.
+  - [ ] The ticket has several of the values that map to that label (`backend` and `server`): it keeps all of them.
+  - [ ] The ticket has none of them, or is new: it gets the alphabetically first, as today.
+  - [ ] The label is gone from the issue: all values that map to it go, as today.
+  - [ ] Unmapped labels come in as they are, as today.
+  - [ ] A pull right after a push that skipped the ticket also skips it, and its tags and history stay the same.
+  - [ ] The same holds for a custom list field, for example a Jira multi-select with `values`.
+  - [ ] Failing tests first, for tags and for one custom list field.
+  - [ ] The sentence in `docs/help/sync.md` covers lists too.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T17:38:12.665436+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T17:38:41.346315+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T17:38:41.558938+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-25T07, round 79): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T16:44:33.372982+00:00
-modified: 2026-12-27T16:44:35.065597+00:00
+modified: 2026-12-27T17:38:30.634374+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2125
+  - DEV-2126
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T17:38:21.108586+00:00
+  author: claude
+  text: |-
+    Two sync bugs filed, one of which removes people from GitHub issues; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2125** (Medium): a ticket holds one assignee, a GitHub issue can have several. A pull followed by a push removes everyone but the first from the issue, without any edit in between.
+    - **DEV-2126** (Low): when two tags map to the same label, a pull changes the ticket's tag to the alphabetically first one (`server` becomes `backend`).
+    - **How tested:** both reproduced with the installed `0.18.0-next.64` against a fake GitHub server on this Mac, not the real GitHub.
+
+    Looked at, not filed:
+    - **Sync code:** read pull, push and field mapping; also half of the MCP sprint tools. Nothing else worth a ticket.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, REST, hubs, agent jobs, test coverage, a real Jira or GitHub. I didn't run the full passes of the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2125, DEV-2126
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 known unused types
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known points, see comment
+    - command: CI on main
+      result: not_run
+      reason: QA, Coverage and CodeQL for a343d1a09 were still running
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2125 and DEV-2126 wait for the planner
+  job: job-20261227T173509.613Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac01923133d6206bcf04f6ec69f34720618b448e322bc335dbbbd00c9a4818d4f
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +88,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T17:35:22.522078+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T17:35:24.019732+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac01923133d6206bcf04f6ec69f34720618b448e322bc335dbbbd00c9a4818d4f
+- at: 2026-12-27T17:38:11.038481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2125"]}'
+- at: 2026-12-27T17:38:12.106755+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2126"]}'
+- at: 2026-12-27T17:38:21.325861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T17:38:30.634374+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

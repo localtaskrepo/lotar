@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T15:50:54.799054+00:00
-modified: 2026-12-27T17:24:57.355194+00:00
+modified: 2026-12-27T17:38:39.972316+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -114,6 +114,7 @@ references:
 - attachment: scan-after-dark-390.46de6a3d62530cf546ef931423ccec97.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d410be2960cde63a04b80f72dd29799bf78db1c763ab0365ee251d2d00cea52
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12cf8e9804837ac2dea23f54e4ccdb9ee00d328c35890aaea96775bd8e9070f6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5074d9a823e7cf43fed77ed7f6c9ae020f22d802c9d15e5ec50635a8a9457a6f
 description: |-
   On the Scan page, the Project picker disappears when the settings of the picked project can't be loaded. You can't pick another project or go back to Global; only reloading the page helps. Found in spare pass DEV-2105 (2026-12-27).
 
@@ -327,4 +328,9 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-27T17:38:39.972316+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5074d9a823e7cf43fed77ed7f6c9ae020f22d802c9d15e5ec50635a8a9457a6f
 fix_provider: claude
