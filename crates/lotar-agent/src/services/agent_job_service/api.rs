@@ -948,7 +948,9 @@ impl AgentJobService {
             let _ = AgentQueueService::launched(&tasks_dir, &entry);
         }
         flush_event_log();
+        // It never started, so it has no end rules to run.
         settle_cancelled_job(id);
+        crate::services::automation_service::drop_held_job_end(&tasks_dir, id);
         true
     }
 

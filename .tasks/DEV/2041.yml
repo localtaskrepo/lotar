@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:50:32.627724+00:00
-modified: 2026-12-27T10:00:52.778093+00:00
+modified: 2026-12-27T10:22:51.915429+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2038
   - DEV-2028
   - DEV-2042
+  - DEV-2033
+  - DEV-2035
 comments:
 - date: 2026-12-27T09:18:48.819943+00:00
   author: claude
@@ -66,6 +68,34 @@ comments:
     - **UI review:** inspected all 12 attached before/after screenshots (light/dark at 1920, 1440, 390 px) and ran the built app locally in a scratch workspace to capture and inspect 6 own after screenshots (light/dark at 1920, 1440, 390 px; `scrollWidth` matched viewport width with no sideways scroll at 390 px).
     - **Findings:** none.
   job: job-20261227T095625.311Z-4
+- date: 2026-12-27T10:22:50.148786+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2041` is in `main`.
+
+    - Rebased `agent/DEV-2041` onto `main` (`605c1b1e03c4`): `f3d0ffb5bcee`
+    - Waited 52 s after CI for the merge of DEV-2035, then DEV-2033 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `f3d0ffb5bcee`: https://github.com/localtaskrepo/lotar/actions/runs/52091806194
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2041` onto `main` (`d7164625ecc2`): `a7cc644c65c4`
+    - The CI run passed on `f3d0ffb5bcee`, and the rebase onto `main` was clean: `a7cc644c65c4` landed without a new run
+    - Fast-forwarded `main` to `a7cc644c65c4`
+    - Amended the pending `.tasks` changes into the merged commit: `65b03242db21`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 65b03242d
+      what: 'DEV-2041 lotar scan skips source files that aren''t UTF-8 without saying so: their TODOs are missing and verify passes'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091806194, on `f3d0ffb5bcee` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091806194, on `f3d0ffb5bcee` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091806194, on `f3d0ffb5bcee` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
 - attachment: scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png
@@ -104,6 +134,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-27T08:50:34.154284+00:00
   actor: claude
@@ -276,4 +307,15 @@ history:
   - field: tags
     old: spare, ui, review-passed
     new: spare, ui
+- at: 2026-12-27T10:22:50.353001+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2033","DEV-2035"]}'
+- at: 2026-12-27T10:22:51.915429+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
 fix_provider: claude

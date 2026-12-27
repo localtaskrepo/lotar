@@ -567,6 +567,8 @@ impl Drop for RunningJobSlot<'_> {
             let _ = AgentQueueService::launched(self.tasks_dir, &entry);
         }
         crate::services::agent_active_jobs::unregister(self.tasks_dir, self.job_id);
+        // An end whose rules never ran, such as one cancelled as it ended.
+        crate::services::automation_service::drop_held_job_end(self.tasks_dir, self.job_id);
         if let Ok(mut registry) = JOB_REGISTRY.lock() {
             if registry.active_by_ticket.get(self.ticket_id).is_some_and(|id| id == self.job_id) {
                 registry.active_by_ticket.remove(self.ticket_id);

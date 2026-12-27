@@ -145,6 +145,82 @@ fn a_job_whose_log_ended_is_not_taken_over() {
     assert!(events.is_empty(), "nothing is added to the ended job's log: {events:?}");
 }
 
+/// DEV-2039: a process that exits (an upgrade) after it logged a job's end, before the end rules ran, leaves them and
+/// the outcome recorded during the job to the next process; an end that wasn't cut off runs them itself, once.
+#[test]
+fn end_rules_an_exit_cut_off_run_once_in_the_next_process() {
+    use crate::services::agent_active_jobs;
+    let (tmp, tasks_dir) = dev56_workspace();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    }
+    let hooks = ["completed", "failed", "cancelled"].map(|end| format!("        job_{end}:\n          comment: {end} ${{{{agent.job_id}}}}\n")).concat();
+    fs::write(tasks_dir.join("automation.yml"), format!("automation:\n  rules:\n    - name: End\n      on:\n{hooks}")).expect("rules");
+    let config = crate::config::resolution::config_for_project(&tasks_dir, Some("AJB")).expect("config");
+    let workspace = tasks_dir.parent().expect("workspace").to_path_buf();
+    let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+
+    for (end, cut_off) in ["completed", "failed", "cancelled"].into_iter().flat_map(|end| [(end, true), (end, false)]) {
+        let case = format!("{end}, cut off: {cut_off}");
+        let task = crate::api_types::TaskCreate { title: case.clone(), project: Some("AJB".into()), ..Default::default() };
+        let ticket = TaskService::create(&mut Storage::new(&tasks_dir), task).expect("ticket").id;
+        let job_id = format!("job-dev2039-{end}-{cut_off}");
+        let mut state = unit_job_state(&job_id);
+        state.record.ticket_id = ticket.clone();
+        state.record.tasks_dir = tasks_dir.clone();
+        state.record.workspace_root = workspace.clone();
+        state.record.agent_logs_dir = Some(logs_dir.clone());
+        let header = crate::services::agent_log_service::JobLogHeader {
+            job_id: job_id.clone(),
+            ticket_id: ticket.clone(),
+            runner: "command".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: None,
+            host: Default::default(),
+        };
+        AgentLogService::init_log(&workspace, Some(&logs_dir), header).expect("init log");
+        JOB_REGISTRY.lock().expect("registry").jobs.insert(job_id.clone(), state);
+        let record =
+            agent_active_jobs::ActiveJob { ticket_id: ticket.clone(), runner: "command".into(), session_id: None, ..orphan_record(&job_id, None, false) };
+        agent_active_jobs::register(&tasks_dir, &record);
+        let outcome = crate::api_types::JobOutcome { holder: job_id.clone(), assignee: Some("bob".into()), ..Default::default() };
+        agent_active_jobs::record_outcome(&tasks_dir, &outcome).expect("outcome");
+
+        exit_fault::set_before_end_rules(cut_off);
+        match end {
+            "completed" => finalize_job(&job_id, &ticket, Some(0), &[], &tasks_dir, &config),
+            "failed" => end_unfinished_job(&job_id, &ticket, "stalled", false, None, &tasks_dir),
+            _ => {
+                update_job(&job_id, |state| state.record.status = AgentJobStatus::Cancelled);
+                finalize_cancelled_job(&job_id);
+            }
+        }
+        exit_fault::set_before_end_rules(false);
+        let task = || TaskService::get(&Storage::new(&tasks_dir), &ticket, None).expect("ticket");
+        let ran = || task().comments.iter().filter(|comment| comment.text == format!("{end} {job_id}")).count();
+        assert_eq!(ran(), usize::from(!cut_off), "{case}: before the next process");
+        // Another process's look before the takeover leaves the end alone.
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        assert_eq!(ran(), usize::from(!cut_off), "{case}: a look without the takeover");
+        JOB_REGISTRY.lock().expect("registry").jobs.remove(&job_id);
+
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+        assert_eq!(ran(), 1, "{case}: {:?}", task().comments);
+        assert_eq!(task().assignee.as_deref(), Some("bob"), "{case}: the recorded outcome");
+        assert!(agent_active_jobs::orphaned(&tasks_dir).is_empty(), "{case}: the record is gone");
+        assert!(!crate::services::automation_service::holds_job_end(&tasks_dir, &job_id), "{case}: nothing is left of the end");
+    }
+}
+
 #[test]
 fn a_job_saves_its_record_before_its_start_is_logged() {
     let queue = tempdir().expect("queue dir");

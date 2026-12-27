@@ -371,12 +371,15 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
     let ticket_id = parsed.canonical();
     let runner_kind = job.runner.parse::<AgentRunnerKind>().unwrap_or(AgentRunnerKind::Command);
     // A job whose log has its final status ended; its process exited after
-    // that, before it dropped the record (DEV-544).
+    // that, before it dropped the record (DEV-544). End rules it hadn't run
+    // yet run at this look (DEV-2039).
     let ended = agent_logs_dir.as_deref().is_some_and(|dir| AgentLogService::load_status(&workspace_root, dir, &job.job_id).ok().flatten().is_some());
     if ended {
-        crate::services::agent_active_jobs::unregister(tasks_dir, &job.job_id);
+        crate::services::automation_service::release_held_job_end(tasks_dir, &job.job_id);
         return;
     }
+    // It goes on here, to an end of its own.
+    crate::services::automation_service::drop_held_job_end(tasks_dir, &job.job_id);
     let profile = job
         .agent
         .as_deref()

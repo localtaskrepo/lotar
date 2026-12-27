@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:21:31.868609+00:00
-modified: 2026-12-27T10:22:20.820789+00:00
+modified: 2026-12-27T10:22:50.352057+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
   - DEV-2034
   - DEV-2035
+  - DEV-2041
 comments:
 - date: 2026-12-27T08:42:57.406345+00:00
   author: claude
@@ -233,4 +234,9 @@ history:
   - field: tags
     old: cli, spare, job-paused
     new: cli, spare, live-pending
+- at: 2026-12-27T10:22:50.352057+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2041"]}'
 fix_provider: claude

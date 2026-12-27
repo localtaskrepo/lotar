@@ -3,6 +3,7 @@
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::errors::AgentResult;
+use crate::services::automation_service::{drop_held_job_end, hold_job_end};
 
 /// Close a cancelled job's record and log, once: it no longer counts as its
 /// ticket's job. Returns the record and its agent's session.
@@ -27,6 +28,7 @@ pub(super) fn settle_cancelled_job(job_id: &str) -> Option<(AgentJobRecord, Opti
     // earlier job's (DEV-899).
     let agent_session =
         record.session_id.as_deref().and_then(|name| crate::services::agent_runner::registry().load(name).ok()).and_then(|session| session.agent_session);
+    hold_job_end(&record.tasks_dir, &record.ticket_id, AutomationEvent::JobCancelled, job_context_for(job_id).as_ref());
     let _ = AgentLogService::write_status_with_usage(
         &record.workspace_root,
         record.agent_logs_dir.as_deref(),
@@ -528,13 +530,20 @@ pub(super) fn finalize_job(
         return;
     }
 
+    let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened_pause.map(|reason| reason.as_str().to_string()), ..context });
+    let end_event = match (success, paused.is_some()) {
+        (true, _) => AutomationEvent::JobCompleted,
+        (false, true) => AutomationEvent::JobPaused,
+        (false, false) => AutomationEvent::JobFailed,
+    };
     if let Some(record) = job_record(job_id) {
+        // Before the status: once the log has it, a takeover only runs what is held (DEV-2039).
+        record_fix_author(job_id, ticket_id, tasks_dir, &record, &scope.provider);
+        hold_job_end(tasks_dir, ticket_id, end_event, job_context.as_ref());
         let status = crate::services::agent_log_service::JobStatusLine { ticket_commit, agent_session, resumes_at, ..record.log_status() };
         let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, status);
-        record_fix_author(job_id, ticket_id, tasks_dir, &record, &scope.provider);
     }
 
-    let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened_pause.map(|reason| reason.as_str().to_string()), ..context });
     let mut registry = JOB_REGISTRY.lock().ok();
     if let Some(ref mut registry) = registry {
         if registry.active_by_ticket.get(ticket_id).is_some_and(|id| id == job_id) {
@@ -554,13 +563,12 @@ pub(super) fn finalize_job(
     // A paused job runs only its `job_paused` rules: its retry ends it
     // (DEV-604, DEV-584).
     if !should_stop_job(job_id) && paused.is_some() {
-        end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, AutomationEvent::JobPaused, job_context));
+        end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, end_event, job_context));
     } else if !should_stop_job(job_id) {
-        let event = if success { AutomationEvent::JobCompleted } else { AutomationEvent::JobFailed };
         // A review that wrote its verdict but forgot the tag (DEV-1356); a
         // failed one only blocks, it never passes.
         end.step("the review's verdict", || tag_verdict_from_comment(job_id, ticket_id, tasks_dir, job_context.as_ref(), success));
-        end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context));
+        end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, end_event, job_context));
         if success {
             for backend in thread_backends() {
                 end.step(backend.end_steps().0, || backend.settle(job_id, config));
@@ -699,10 +707,13 @@ pub(super) fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, p
         return;
     }
 
+    let event = if paused { AutomationEvent::JobPaused } else { AutomationEvent::JobFailed };
+    let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened.map(|reason| reason.as_str().to_string()), ..context });
     if let Some(record) = job_record(job_id) {
-        let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, record.log_status());
         let provider = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone()));
         record_fix_author(job_id, ticket_id, tasks_dir, &record, &provider.unwrap_or_default());
+        hold_job_end(tasks_dir, ticket_id, event, job_context.as_ref());
+        let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, record.log_status());
     }
 
     let mut registry = JOB_REGISTRY.lock().ok();
@@ -712,8 +723,6 @@ pub(super) fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, p
         registry.active_by_ticket.remove(ticket_id);
     }
     drop(registry);
-    let event = if paused { AutomationEvent::JobPaused } else { AutomationEvent::JobFailed };
-    let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened.map(|reason| reason.as_str().to_string()), ..context });
     // A review that stalled after its blocking comment still sends the work
     // back (DEV-1372); a failed one never passes from its comment.
     if !paused {
@@ -745,6 +754,10 @@ pub(super) fn apply_job_end_rules(
     event: AutomationEvent,
     job_context: Option<AutomationJobContext>,
 ) {
+    #[cfg(test)]
+    if exit_fault::exits_before_end_rules() {
+        return;
+    }
     crate::services::agent_active_jobs::mark_ending(tasks_dir, job_id);
     let before = ticket_state(tasks_dir, ticket_id);
     if let (Some(job), Some((_, assignee))) = (job_context.as_ref(), before.as_ref())
@@ -762,6 +775,7 @@ pub(super) fn apply_job_end_rules(
     // The rules' `run` output would reach only this process's stderr: the
     // job's log keeps a note on each (DEV-726).
     let (result, runs) = crate::services::automation_service::with_run_notes(|| AutomationService::apply_job_event(tasks_dir, ticket_id, event, job_context));
+    drop_held_job_end(tasks_dir, job_id);
     update_job(job_id, |state| {
         for note in &runs {
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
@@ -864,4 +878,17 @@ where
         updater(state);
     }
     flush_event_log();
+}
+
+/// Stands in for a process that exits once a job's end is logged, before its end rules.
+#[cfg(test)]
+pub(super) mod exit_fault {
+    use std::cell::Cell;
+    thread_local! { static BEFORE_END_RULES: Cell<bool> = const { Cell::new(false) }; }
+    pub(in super::super) fn set_before_end_rules(exits: bool) {
+        BEFORE_END_RULES.with(|slot| slot.set(exits));
+    }
+    pub(super) fn exits_before_end_rules() -> bool {
+        BEFORE_END_RULES.with(Cell::get)
+    }
 }
