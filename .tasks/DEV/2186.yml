@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:51:39.016854+00:00
-modified: 2026-12-27T23:04:18.539839+00:00
+modified: 2026-12-27T23:18:30.527589+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -62,9 +62,16 @@ comments:
       result: passed
       reason: 97 + 34 passed
   job: job-20261227T225657.612Z-1
+- date: 2026-12-27T23:18:29.212474+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2186` onto `main` conflicts in `docs/help/sprints.md`; lotar aborted the rebase, `agent/DEV-2186` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0b68010ad42331fed38ba45fb6e057751241b94d86f1b23a3559a0b9f3d1d18
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ebbe258eb95f3fcfc2f2832f82a494a6d115f548b0ba91840726e3782ddcca8
 description: |-
   Deleting a sprint takes its tickets out of it for good: the ticket list is in the sprint file (`.tasks/@sprints/<ID>.yml`), and that file is removed. The help page and `--help` say the opposite, so someone can delete a sprint expecting to still find its tickets by the lingering references. The command doesn't say how many tickets it takes out either. Found in spare pass DEV-2185.
 
@@ -169,4 +176,9 @@ history:
   - field: tags
     old: cli, docs, spare, review-passed
     new: cli, docs, spare
+- at: 2026-12-27T23:18:30.527589+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ebbe258eb95f3fcfc2f2832f82a494a6d115f548b0ba91840726e3782ddcca8
 fix_provider: claude

@@ -1,17 +1,17 @@
 title: lotar release backlog 'release:1.0.0' lists every open ticket without a release plus the ones in 1.0.0
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:20:48.716966+00:00
-modified: 2026-12-27T23:12:04.559295+00:00
+modified: 2026-12-27T23:17:21.684140+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2176
   - DEV-1907
   - DEV-2168
+  - DEV-1523
 comments:
 - date: 2026-12-27T22:30:37.263363+00:00
   author: claude
@@ -88,9 +88,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52184297904, on `413493cdba4c` before a clean rebase'
+- date: 2026-12-27T23:17:13.149231+00:00
+  author: automation
+  text: DEV-2177 is on main (`@localtaskrepo/lotar` at `da4f97a47`, `step lotar` at `be33b859b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: da4f97a47886a5eb0c54a21e9b66f2a36831b2e6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec9e16bf7ad2fb29b3410c91e801b786df0f4722adf649f1c1b4343d4adc854
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c6c14c8cf8405a55fabec8bc4c9e28d8c927a13ef67d387b3c06d8cb3fd5138
+releases:
+- 34
 description: |-
   `lotar release backlog` lists open tickets that are in no release. With a `release:` filter in its query it also lists tickets that are in that release, so the filter widens the list instead of narrowing it. `docs/help/releases.md` says the query narrows the backlog. Found in the spare pass DEV-2176.
 
@@ -127,7 +139,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T22:20:50.057148+00:00
   actor: claude
@@ -210,4 +221,37 @@ history:
   - field: tags
     old: cli, spare, job-paused
     new: cli, spare, live-pending
+- at: 2026-12-27T23:17:11.594951+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T23:17:14.500726+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T23:17:16.024055+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T23:17:17.808744+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T23:17:20.984098+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T23:17:21.684140+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

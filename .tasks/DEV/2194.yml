@@ -1,0 +1,46 @@
+title: 'Web ticket panel: changing a field back while its first save still runs loses the change back'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T23:18:20.982390+00:00
+modified: 2026-12-27T23:18:22.963782+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2191
+  - DEV-1997
+description: |-
+  In the web ticket panel, edit a field, leave it, then put the old value back and leave it again before the first save has answered. Nothing is sent for the second edit, and the first save's answer puts the first edit back into the field and keeps it stored. It needs a slow server or quick hands.
+
+  Found while checking DEV-2191 (2026-12-27).
+
+  ## How to reproduce
+
+  Seen with a build of `agent/DEV-2191` in a scratch workspace, headless Chromium, `POST /api/tasks/update` delayed by 1 s:
+
+  - Ticket titled `Plain`: type `Changed`, leave the field, type `Plain` within the second, leave again.
+  - One request is sent (`"title":"Changed"`). Field and file end as `Changed`.
+
+  ## Cause
+
+  Read in `view/composables/task-panel/useTaskPanelPersistence.ts`: `updateField` compares the form with `options.task`, which still holds the value from before the running save, so the change back looks like no edit. Only the title was tried; the other fields in `updateField` use the same comparison. Custom fields handle this already (DEV-1997).
+
+  ## Done when
+
+  - [ ] A field in `updateField` put back while its save is running or queued is saved with the old value, and the panel shows it.
+  - [ ] Leaving a field without an edit still sends nothing (DEV-102, DEV-2191).
+  - [ ] Tests in `view/__tests__/TaskPanel.autosave.spec.ts` cover title and due date and fail before the fix.
+tags:
+- web-ui
+history:
+- at: 2026-12-27T23:18:22.194082+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1997"]}'
+- at: 2026-12-27T23:18:22.963782+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

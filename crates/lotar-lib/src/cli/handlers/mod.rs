@@ -741,7 +741,7 @@ impl AddHandler {
         let Some(priority) = config.effective_default_priority() else { Self::exit_on_empty_list("priority") };
         if !priority.eq_ignore_case(config.default_priority.as_str()) && is_set() {
             Self::warn_logger().log_warn(format_args!(
-                "Warning: Global default priority '{}' is not in project priority list [{}]. Using first configured value.",
+                "Warning: default.priority '{}' is not in project priority list [{}]. Using first configured value.",
                 config.default_priority,
                 Self::joined(&config.issue_priorities.values)
             ));
@@ -755,7 +755,7 @@ impl AddHandler {
         let Some(status) = config.effective_default_status() else { Self::exit_on_empty_list("status") };
         if let Some(configured) = config.default_status.as_ref().filter(|configured| !status.eq_ignore_case(configured.as_str())) {
             Self::warn_logger().log_warn(format_args!(
-                "Warning: Project default status '{configured}' is not in configured status list [{}]. Using smart fallback.",
+                "Warning: default.status '{configured}' is not in configured status list [{}]. Using smart fallback.",
                 Self::joined(&config.issue_states.values)
             ));
         }

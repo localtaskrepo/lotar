@@ -106,8 +106,8 @@ fn a_config_flag_default_in_another_case_gives_the_listed_value() {
 fn an_unlisted_default_falls_back_to_the_first_value_and_add_warns() {
     let (tmp, tasks_dir, _env) = workspace("default.priority: urgent\ndefault.status: parked\n", "");
     let out = assert_created(tmp.path(), &tasks_dir, "Low", "Todo");
-    assert!(out.contains("default priority 'urgent' is not in"), "{out}");
-    assert!(out.contains("default status 'parked' is not in"), "{out}");
+    assert!(out.contains("Warning: default.priority 'urgent' is not in"), "{out}");
+    assert!(out.contains("Warning: default.status 'parked' is not in"), "{out}");
 }
 
 #[test]

@@ -242,7 +242,7 @@ impl TestEnvironment {
             .arg(format!("--project={project}"))
             .assert()
             .success()
-            .stderr(predicate::str::contains("default priority").not());
+            .stderr(predicate::str::contains("default.priority").not());
     }
 
     /// Helper to create task without warnings
@@ -301,7 +301,7 @@ mod priority_smart_defaults {
     /// when it equals the built-in default (DEV-1978).
     #[test]
     fn test_priority_fallback_warns_only_for_a_configured_default() {
-        const WARNING: &str = "Warning: Global default priority 'Medium' is not in project priority list [P1, P2]";
+        const WARNING: &str = "Warning: default.priority 'Medium' is not in project priority list [P1, P2]";
         let config = |env: &TestEnvironment, file: &str, extra: &str| {
             let path = env.path().join(".tasks").join(file);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -369,6 +369,24 @@ mod priority_smart_defaults {
 
 mod status_smart_defaults {
     use super::*;
+
+    /// The warning names the key, not a config file, so it is true wherever
+    /// the value is set (DEV-2187).
+    #[test]
+    fn test_status_fallback_warning_fits_a_project_and_a_global_default() {
+        const WARNING: &str = "Warning: default.status 'Parked' is not in configured status list [Open, Closed]";
+        let set = "default.status: Parked\n";
+
+        for (global_extra, project_extra) in [(set, ""), ("", set)] {
+            let env = TestEnvironment::new();
+            let tasks_dir = env.path().join(".tasks");
+            std::fs::create_dir_all(tasks_dir.join("DEMO")).unwrap();
+            std::fs::write(tasks_dir.join("config.yml"), format!("default.project: DEMO\n{global_extra}")).unwrap();
+            std::fs::write(tasks_dir.join("DEMO/config.yml"), format!("project.name: demo\nissue.states: [Open, Closed]\n{project_extra}")).unwrap();
+            env.create_task_with_warning("DEMO", "Configured default", WARNING);
+            env.assert_task_status("DEMO", "Open");
+        }
+    }
 
     #[test]
     fn test_status_uses_first_when_no_explicit_default() {

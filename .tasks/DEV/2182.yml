@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:37:00.110639+00:00
-modified: 2026-12-27T23:02:12.749599+00:00
+modified: 2026-12-27T23:18:14.174373+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -78,6 +78,38 @@ comments:
     - command: cargo nextest run --cargo-profile dev -E 'test(/sprint/) or test(/openapi/) or test(/help/) or test(/mcp/)'
       result: passed
   job: job-20261227T225651.694Z-4
+- date: 2026-12-27T23:18:12.748835+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2182` is in `main`.
+
+    - Rebased `agent/DEV-2182` onto `main` (`c95e4b7b1efd`): `322fdd528017`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `322fdd528017`: https://github.com/localtaskrepo/lotar/actions/runs/52185157943
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2182` onto `main` (`70781a438cb3`): `be33b859bbfc`
+    - The CI run passed on `322fdd528017`, and the rebase onto `main` was clean: `be33b859bbfc` landed without a new run
+    - Fast-forwarded `main` to `be33b859bbfc`
+    - Amended the pending `.tasks` changes into the merged commit: `9f29abd76f52`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/2177.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9f29abd76
+      what: DEV-2182 Moving a ticket to another sprint takes it out of completed sprints too, so their review and stats change
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52185157943, on `322fdd528017` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52185157943, on `322fdd528017` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52185157943, on `322fdd528017` before a clean rebase'
 references:
 - code: crates/lotar-tasks/src/services/sprint_assignment.rs#155-206
 - code: view/composables/sprints/useSprintDragDrop.ts#306-358
@@ -119,6 +151,7 @@ tags:
 - sprints
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T22:37:01.542720+00:00
   actor: claude
@@ -290,4 +323,10 @@ history:
   - field: tags
     old: sprints, ui, spare, review-passed
     new: sprints, ui, spare
+- at: 2026-12-27T23:18:14.174373+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sprints, ui, spare
+    new: sprints, ui, spare, live-pending
 fix_provider: claude
