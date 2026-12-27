@@ -2130,3 +2130,191 @@ mod jira_field_kinds {
         }
     }
 }
+
+/// DEV-2125: a ticket has one assignee, a GitHub issue can have several.
+mod several_assignees {
+    use super::*;
+
+    struct Setup {
+        _temp: tempfile::TempDir,
+        resolver: TasksDirectoryResolver,
+        remote: SyncRemoteConfig,
+        id: String,
+    }
+
+    fn to_assignees() -> SyncFieldMappingDetail {
+        SyncFieldMappingDetail { field: Some("assignees".into()), ..Default::default() }
+    }
+
+    impl Setup {
+        /// A task linked to issue 7, with `assignee` mapped as given.
+        fn new(assignee: Option<&str>, detail: SyncFieldMappingDetail) -> Self {
+            let (temp, resolver, mut remote) = workspace(SyncProvider::Github);
+            remote.mapping.insert("title".into(), SyncFieldMapping::Simple("title".into()));
+            remote.mapping.insert("assignee".into(), SyncFieldMapping::Detailed(detail));
+            let mut storage = Storage::new(&resolver.path);
+            let create = TaskCreate { title: "T".into(), project: Some("TEST".into()), assignee: assignee.map(str::to_string), ..Default::default() };
+            let id = TaskService::create(&mut storage, create).unwrap().id;
+            attach_sync_reference(&mut storage, &id, "github", "org/repo#7").unwrap();
+            Self { _temp: temp, resolver, remote, id }
+        }
+
+        fn run(&self, api: &MockApi, direction: SyncDirection, dry_run: bool) -> (SyncReportRecorder, Vec<String>) {
+            let mut recorder = recorder(direction, dry_run);
+            let mut warnings = Vec::new();
+            let mut journal = SyncJournal::open(&self.resolver.path, dry_run).unwrap();
+            let target = SyncTarget { resolver: &self.resolver, remote: &self.remote, task_id: Some(&self.id), dry_run };
+            let sinks = SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal };
+            let client = api.client(SyncProvider::Github);
+            match direction {
+                SyncDirection::Push => perform_push(target, Some("TEST"), Some(&client), sinks),
+                SyncDirection::Pull => perform_pull(target, "TEST", None, &client, sinks),
+            }
+            .unwrap();
+            (recorder, warnings)
+        }
+
+        /// The assignees a push sends, or `None` when it skips the task. The
+        /// dry run before it must report the same.
+        #[track_caller]
+        fn pushed(&self, current: &[&str]) -> Option<JsonValue> {
+            let api = issue_with(current);
+            let (preview, _) = self.run(&api, SyncDirection::Push, true);
+            assert_eq!(api.write_count(), 0, "a dry run writes nothing");
+            let (report, warnings) = self.run(&api, SyncDirection::Push, false);
+            assert_eq!(warnings, Vec::<String>::new());
+            let counts = |report: &SyncReportRecorder| (report.summary.updated, report.summary.skipped, report.entries[0].fields.clone());
+            assert_eq!(counts(&preview), counts(&report), "the dry run says what the push does");
+            let write = api.requests().into_iter().find(|request| request.method != "GET");
+            assert_eq!(report.summary.skipped, usize::from(write.is_none()));
+            write.map(|request| {
+                let sent: JsonValue = serde_json::from_str(&request.body).unwrap();
+                assert_eq!(sent.as_object().unwrap().len(), 1, "only the assignees: {sent}");
+                sent["assignees"].clone()
+            })
+        }
+
+        /// The task's assignee after a pull.
+        fn pulled(&self, current: &[&str]) -> Option<String> {
+            self.run(&issue_with(current), SyncDirection::Pull, false);
+            TaskService::get(&Storage::new(&self.resolver.path), &self.id, None).unwrap().assignee
+        }
+
+        fn assign(&self, assignee: &str) {
+            let update = TaskUpdate { assignee: Some(assignee.into()), ..Default::default() };
+            TaskService::update(&mut Storage::new(&self.resolver.path), &self.id, update).unwrap();
+        }
+    }
+
+    fn issue_with(assignees: &[&str]) -> MockApi {
+        let assignees: Vec<_> = assignees.iter().map(|login| json!({ "login": login })).collect();
+        MockApi::start(move |_| ok(json!({"number": 7, "title": "T", "assignees": assignees})))
+    }
+
+    #[test]
+    fn a_push_right_after_a_pull_sends_nothing() {
+        let setup = Setup::new(None, to_assignees());
+        assert_eq!(setup.pulled(&["ann", "bob"]).as_deref(), Some("ann"));
+        assert_eq!(setup.pushed(&["ann", "bob"]), None);
+    }
+
+    #[test]
+    fn an_assignee_the_issue_has_is_not_sent() {
+        for current in [&["ann", "bob"][..], &["bob", "ANN"], &["Ann"]] {
+            assert_eq!(Setup::new(Some("ann"), to_assignees()).pushed(current), None, "{current:?}");
+        }
+    }
+
+    #[test]
+    fn a_changed_assignee_replaces_the_first_and_keeps_the_others() {
+        let setup = Setup::new(None, to_assignees());
+        setup.pulled(&["ann", "bob", "cy"]);
+        setup.assign("dan");
+        assert_eq!(setup.pushed(&["ann", "bob", "cy"]), Some(json!(["dan", "bob", "cy"])));
+        assert_eq!(setup.pushed(&[]), Some(json!(["dan"])));
+    }
+
+    #[test]
+    fn a_pull_keeps_an_assignee_the_issue_still_has() {
+        let setup = Setup::new(Some("ann"), to_assignees());
+        assert_eq!(setup.pulled(&["bob", "Ann"]).as_deref(), Some("ann"));
+        assert_eq!(setup.pulled(&["bob", "cy"]).as_deref(), Some("bob"));
+    }
+
+    #[test]
+    fn translated_names_follow_the_same_rules() {
+        let values = [("Ann", "ann-gh"), ("Bob", "bob-gh")].map(|(local, remote)| (local.to_string(), remote.to_string())).into();
+        let setup = Setup::new(Some("Ann"), SyncFieldMappingDetail { values, ..to_assignees() });
+        assert_eq!(setup.pulled(&["bob-gh", "ann-gh"]).as_deref(), Some("Ann"));
+        assert_eq!(setup.pushed(&["bob-gh", "ann-gh"]), None);
+        assert_eq!(setup.pushed(&["bob-gh", "cy"]), Some(json!(["ann-gh", "cy"])));
+        assert_eq!(setup.pulled(&["bob-gh", "cy"]).as_deref(), Some("Bob"));
+        // Someone `values` doesn't name: kept as Bob, the next push would remove them.
+        assert_eq!(setup.pulled(&["cy", "ann-gh"]).as_deref(), Some("cy"));
+        assert_eq!(setup.pushed(&["cy", "ann-gh"]), None);
+    }
+
+    #[test]
+    fn an_empty_assignee_removes_everybody_only_with_clear() {
+        let clear = SyncFieldMappingDetail { when_empty: Some(SyncWhenEmpty::Clear), ..to_assignees() };
+        assert_eq!(Setup::new(None, clear.clone()).pushed(&["ann", "bob"]), Some(json!([])));
+        assert_eq!(Setup::new(None, clear.clone()).pushed(&[]), None);
+        let clear_and_add = SyncFieldMappingDetail { add: vec!["lead".into()], ..clear };
+        assert_eq!(Setup::new(None, clear_and_add).pushed(&["ann", "bob"]), Some(json!(["lead"])));
+        assert_eq!(Setup::new(None, to_assignees()).pushed(&["ann", "bob"]), None);
+    }
+
+    #[test]
+    fn add_items_remove_nobody() {
+        let add = SyncFieldMappingDetail { add: vec!["lead".into()], ..to_assignees() };
+        let setup = Setup::new(Some("ann"), add);
+        assert_eq!(setup.pushed(&["bob", "ann"]), Some(json!(["ann", "lead", "bob"])), "only the added one is missing");
+        assert_eq!(setup.pushed(&["bob", "Lead", "ann"]), None);
+        assert_eq!(setup.pushed(&["bob", "cy"]), Some(json!(["ann", "lead", "cy"])));
+        assert_eq!(setup.pushed(&["lead", "bob"]), Some(json!(["ann", "lead", "bob"])), "the first one is an added one and stays");
+    }
+
+    #[test]
+    fn two_people_fields_keep_each_others_person() {
+        let mut setup = Setup::new(Some("ann"), to_assignees());
+        setup.remote.mapping.insert("reporter".into(), SyncFieldMapping::Simple("assignees".into()));
+        let update = TaskUpdate { reporter: Some("rae".into()), ..Default::default() };
+        TaskService::update(&mut Storage::new(&setup.resolver.path), &setup.id, update).unwrap();
+        assert_eq!(setup.pushed(&["rae", "bob", "ann"]), None);
+        assert_eq!(setup.pushed(&["rae", "bob"]), Some(json!(["ann", "rae", "bob"])));
+        setup.pulled(&["rae", "ann"]);
+        let task = TaskService::get(&Storage::new(&setup.resolver.path), &setup.id, None).unwrap();
+        assert_eq!((task.assignee.as_deref(), task.reporter.as_deref()), (Some("ann"), Some("rae")));
+    }
+
+    #[test]
+    fn a_custom_field_replaces_the_whole_list() {
+        let mut setup = Setup::new(None, to_assignees());
+        setup.remote.mapping.remove("assignee");
+        setup.remote.mapping.insert("people".into(), SyncFieldMapping::Simple("assignees".into()));
+        let mut fields = crate::types::CustomFields::new();
+        fields.insert("people".into(), serde_yaml_ng::from_str("[cy, bob]").unwrap());
+        let update = TaskUpdate { custom_fields: Some(fields), ..Default::default() };
+        TaskService::update(&mut Storage::new(&setup.resolver.path), &setup.id, update).unwrap();
+        assert_eq!(setup.pushed(&["ann", "bob"]), Some(json!(["cy", "bob"])));
+        assert_eq!(setup.pushed(&["bob", "cy"]), None);
+    }
+
+    /// Without the issue's assignees, a push can't tell whom it would remove.
+    #[test]
+    fn assignees_are_left_out_when_the_issue_cannot_be_read() {
+        let setup = Setup::new(Some("ann"), to_assignees());
+        let api = MockApi::start(|request| if request.method == "GET" { (500, json!({"message": "down"})) } else { ok(json!({})) });
+        for dry_run in [true, false] {
+            let (report, warnings) = setup.run(&api, SyncDirection::Push, dry_run);
+            assert_eq!(report.entries[0].fields, ["title"], "dry run: {dry_run}");
+            assert!(warnings.iter().any(|warning| warning.contains("org/repo#7: assignees not pushed")), "{warnings:?}");
+        }
+        // Clearing removes everybody whoever they are, so it needs no reading.
+        let clear = Setup::new(None, SyncFieldMappingDetail { when_empty: Some(SyncWhenEmpty::Clear), ..to_assignees() });
+        clear.run(&api, SyncDirection::Push, false);
+        let writes: Vec<JsonValue> =
+            api.requests().iter().filter(|request| request.method != "GET").map(|request| serde_json::from_str(&request.body).unwrap()).collect();
+        assert_eq!(writes, [json!({"title": "T"}), json!({"title": "T", "assignees": []})]);
+    }
+}

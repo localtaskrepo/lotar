@@ -47,6 +47,19 @@ pub(super) fn map_issue_to_local_fields(
             remote_value
         };
 
+        // An issue can have several assignees, the field holds one: that person
+        // stays while the issue has them, else the first one counts (DEV-2125).
+        let remote_value = match remote_value {
+            Some(FieldValue::List(people)) if provider == SyncProvider::Github && is_person_field(local_key) && !people.is_empty() => {
+                let current = existing_value.clone().and_then(|value| map_local_value(&detail, value).to_string_value());
+                if current.is_some_and(|current| people.iter().any(|person| person.eq_ignore_ascii_case(&current))) {
+                    continue;
+                }
+                people.into_iter().next().map(FieldValue::String)
+            }
+            other => other,
+        };
+
         let preferred = if local_key == "status" { preferred_statuses(config) } else { Vec::new() };
         let mapped = apply_mapping_for_pull(local_key, &detail, remote_value, existing_value.as_ref(), &preferred);
         if let Some(value) = mapped {
@@ -58,6 +71,10 @@ pub(super) fn map_issue_to_local_fields(
         }
     }
     out
+}
+
+fn is_person_field(local_key: &str) -> bool {
+    matches!(local_key, "assignee" | "reporter")
 }
 
 /// Whether a mapping reads and writes the issue's labels.

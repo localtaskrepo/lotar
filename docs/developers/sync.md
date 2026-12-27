@@ -145,6 +145,7 @@ auth_profiles:
 - `when_empty: clear` removes the remote value when the local field is empty. `skip`, the default, sends nothing.
 - `add` with an empty local field: creating an issue pushes the `add` items; an update pushes them only under `clear`, where they replace the list. Under `skip` an update leaves the list alone, since pushing the `add` items would remove the others.
 - When a scalar field maps to `labels` and tags are not sent (no `tags` mapping to `labels`, or empty tags under `skip`), an update merges with the labels on the issue and replaces only the labels of the scalar fields it sends: those in `values`, plus the project's `issue.states`, `issue.types` or `issue.priorities` names that `values` leaves out (not with `set`), matched without case. Without a `tags` mapping to `labels`, a custom field mapped there owns the list: when sent, it replaces all labels. If fetching the issue fails, labels are left out of that push, with a warning.
+- When `assignee` (or `reporter`) maps to GitHub's `assignees`, an update merges with the assignees on the issue: a person who is among them (any case, any position) changes nothing, a missing one replaces the first and keeps the rest, and missing `add` items are added. A custom field mapped there, or an empty field under `when_empty: clear`, owns the list and replaces it. If fetching the issue fails, assignees are left out with a warning, unless such a field owns the list.
 
 Shorthand is allowed for basic mappings:
 
@@ -164,6 +165,7 @@ mapping:
   - Unmapped local fields remain untouched.
   - `status`, `type` or `priority` mapped to `labels` takes the first label that is in `values` or, unless the mapping has `set`, is a configured name that `values` leaves out. Without one the task keeps its value. A `tags` mapping to `labels` leaves these labels out.
   - In a list (tags, list custom fields) with `values`, the task keeps every item that a push sends as the remote value. Without one, the first local value in alphabetical order comes in. A list whose items are the same in another order is no change.
+  - `assignee` or `reporter` mapped to GitHub's `assignees` keeps its person while the issue still has them, else takes the first one, through `values` when listed there.
 - Push:
   - Only mapped fields are updated remotely.
   - Unmapped remote fields remain untouched.

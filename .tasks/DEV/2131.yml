@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:01:44.483861+00:00
-modified: 2026-12-27T18:13:11.383771+00:00
+modified: 2026-12-27T18:46:17.622904+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -57,6 +57,9 @@ comments:
     - **Not rerun:** `npm run test:changed`, the full suites and smoke (the merge runs those). This is not UI work, so there are no screenshots.
     - **Findings:** none. No tickets filed.
   job: job-20261227T180741.142Z-8
+- date: 2026-12-27T18:46:17.622904+00:00
+  author: claude
+  text: 'Stalled since 2026-12-27T18:13Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebf3830c85eb3648debcf61584785449b9a1fe4a677bc0a5a0174f1f5e0c6904
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5170ced21188effb0cf0eeb41a4e5ee7cca42fa19bd9261a6abab75d2b5fc5fd
@@ -205,4 +208,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2126"]}'
+- at: 2026-12-27T18:46:16.235062+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T18:46:16.760791+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
 fix_provider: claude

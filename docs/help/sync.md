@@ -199,6 +199,16 @@ When the local field is empty and has no `default`, `when_empty` decides what a 
 
 A push replaces the whole label list of an issue. When it sends no tags, because `tags` isn't mapped to `labels` or the task has none and skips them, but another field, such as `priority`, maps to `labels`, the push keeps the labels already on the issue and replaces only that field's own labels: those listed in its `values` and, for `status`, `type` and `priority`, the project's configured names that `values` leaves out (all of them without `values`), in upper or lower case. A mapping with `set` replaces only the labels in its `values`. A custom field mapped to `labels` while `tags` is not replaces the whole list, as tags do. If the issue can't be read first, the push leaves the labels out and warns.
 
+A ticket has one assignee, a GitHub issue can have several. When `assignee` maps to `assignees`:
+
+- A push sends nothing while the ticket's assignee is one of the issue's, in upper or lower case. Otherwise that person replaces the issue's first assignee, and the others stay. This also holds when you reassign a ticket whose old assignee was not the first: the first one is replaced, and the old one stays on the issue.
+- `add` items are added when they are missing and remove nobody.
+- An empty assignee with `when_empty: clear` removes all assignees except the `add` items; without it, the push leaves them alone.
+- A pull keeps the ticket's assignee while that person is one of the issue's. Otherwise it takes the first, translated through `values` if listed there.
+- If the issue can't be read first, the push leaves the assignees out and warns. A `clear` is still sent.
+
+`reporter` follows the same rules when it maps to `assignees`. A custom field mapped to `assignees` holds the whole list, and a push replaces the issue's list with it.
+
 When `status`, `type` or `priority` maps to `labels`, a pull takes the first label that is one of that field's own labels, as described above, in upper or lower case. When the issue has none, the task keeps its value, and a new task gets the project's default. If `tags` also maps to `labels`, the field's own labels don't become tags.
 
 A [version field](./config.md#version-fields) maps to Jira's `fixVersions` or `versions`, or to a GitHub milestone:
@@ -259,7 +269,7 @@ A pull leaves the task's value alone, with a warning, when the Jira field holds 
 **GitHub**
 
 - An issue is either `open` or `closed`, so map every local status to one of the two, in upper or lower case.
-- Assignees and labels are lists. Map `assignee` to `assignees` and `tags` to `labels`. A pull saves labels as they are, also ones the project's `issue.tags` doesn't list.
+- Assignees and labels are lists. Map `assignee` to `assignees` (a push keeps the issue's other assignees, see [Field mapping](#field-mapping)) and `tags` to `labels`. A pull saves labels as they are, also ones the project's `issue.tags` doesn't list.
 - An issue has one milestone. A push finds the repository milestone whose title matches the local value, ignoring a leading `v`, and sets it. When there is none, it skips the milestone with a warning: create the milestone on GitHub first. With a list of versions, the first one is pushed.
 
 ## Results and reports

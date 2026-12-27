@@ -1,0 +1,56 @@
+title: lotar push reads the ticket folder again for each task, as pull did
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T18:34:16.562560+00:00
+modified: 2026-12-27T18:42:08.372811+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2140
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674456c7b35ad289bfbfab1a59c0761855e8de0c8633c38aa811c7f25715f353
+description: |-
+  A project push in `crates/lotar-lib/src/services/sync_service/push.rs` lists the tasks, then calls `canonical_sync_task_id` and `TaskService::get` for each one. Each call lists the project's folders again, and `get` also rescans every ticket for epic progress. The time grows with the square of the ticket count.
+
+  Found while fixing the same thing in pull (DEV-2140: 168.8 s to 0.7 s on DEV). Read from the code; push was not timed.
+
+  Unlike pull, push reads each task again while it sends requests, so a task edited during a long push goes out as it is then. Keep that: check `push_tags` on the listed task first, then read again only the tasks that are sent, without epic progress (`get_without_progress`).
+
+  ## Done when
+  - [ ] A project push lists each ticket folder a fixed number of times plus at most once per task it sends, not once per task in the project; a test fails on the old behaviour (as `read_cost` in `provider_tests.rs`).
+  - [ ] A task edited after the push started is still sent as it is when its turn comes.
+  - [ ] Before and after times of a dry-run push on DEV are in a comment.
+tags:
+- health
+- spare
+history:
+- at: 2026-12-27T18:34:19.646676+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T18:34:55.452121+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T18:34:55.906046+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:42:06.667525+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:42:08.372811+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674456c7b35ad289bfbfab1a59c0761855e8de0c8633c38aa811c7f25715f353

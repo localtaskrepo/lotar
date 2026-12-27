@@ -1,14 +1,17 @@
 title: 'Agent queue: start one waiting job before other folders'' jobs, also when the load supervisor''s limit is used up'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T18:22:33.345247+00:00
-modified: 2026-12-27T18:22:36.517075+00:00
+modified: 2026-12-27T18:39:15.677293+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-1243
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b424498bdaa19b0f74d720f59adad75a74047dedfcadec116d2c868b40710a
 description: |-
   A job that must start next on this Mac can still wait behind other folders' jobs. Moving it to the front only counts in its own folder's queue.
 
@@ -27,9 +30,47 @@ description: |-
   - [ ] The claim ends when the entry starts, leaves the queue, waits for something else, or its worker is gone.
   - [ ] The memory, CPU and disk gates and usage holds still hold the marked entry.
   - [ ] `docs/help/agent.md` (Queue order, Provider gate, load supervisor) and the `--help` text say so.
+
+  ## Rules for each case
+  - CLI: `--machine` only with `--first`; without it the command is refused. REST: `POST /api/agent-queue/move` takes `to: machine`; a queued entry shows `machine: true`.
+  - The last move wins: a later `--first`, `--up`, `--down` or `--last` without `--machine` ends the mark. A failed start keeps it (the entry goes back marked); a new job's retry doesn't.
+  - Precedence for a free place: a marked entry, then `queue: first`, then the rest. Entries of the same rank don't wait for each other: the first worker to look takes the place.
+  - Provider and allowance both full: the entry claims both. Only one full: only that one, so no place idles.
+  - A gate, usage hold, pause, project or global `max_parallel_jobs`, its ticket's running job or a merge's check lock holds the entry: it claims nothing.
+  - `light` jobs neither claim nor wait for the allowance. The allowance claim also works with `provider_gate.max_parallel_jobs: 0`.
+  - A worker that fails to renew: the claim ends with its process or after 2 minutes, as DEV-1243.
+tags:
+- spare
 history:
 - at: 2026-12-27T18:22:36.517075+00:00
   actor: claude
   changes:
   - field: effort
     new: 3.77pt
+- at: 2026-12-27T18:24:04.711260+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T18:24:05.884040+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:34:09.405662+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:34:13.395448+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b424498bdaa19b0f74d720f59adad75a74047dedfcadec116d2c868b40710a
+- at: 2026-12-27T18:39:15.677293+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines

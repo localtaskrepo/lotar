@@ -107,6 +107,12 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                             warnings.push(format!("{} issue {}: labels not pushed, to keep the ones it has", label, reference));
                             changed_fields = payload.field_names();
                         }
+                        if let PushPayload::Github(github) = &mut payload
+                            && github.drop_assignees()
+                        {
+                            warnings.push(format!("{} issue {}: assignees not pushed, to keep the ones it has", label, reference));
+                            changed_fields = payload.field_names();
+                        }
                     }
                 }
                 if payload.is_empty() {
@@ -346,7 +352,7 @@ impl PushPayload {
 
     /// Drop fields that already match the remote issue; returns the fields
     /// still to push. With `replaceable`, pushed labels replace only those and
-    /// the issue's other labels stay.
+    /// the issue's other labels stay. So do a GitHub issue's other assignees.
     pub(super) fn diff_against_remote(
         &mut self,
         client: &SyncClient,
@@ -371,6 +377,7 @@ impl PushPayload {
                 {
                     payload.labels = with_kept_labels(std::mem::take(&mut payload.labels), read_github_field(&issue, "labels"), replaceable);
                 }
+                payload.keep_assignees(&issue);
                 Ok(filter_github_payload_against_issue(&issue, payload))
             }
             _ => unreachable!("payload and target are built for the same provider"),

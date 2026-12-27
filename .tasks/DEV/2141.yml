@@ -1,16 +1,76 @@
 title: 'Due date ''in 3 weekdays'' is saved as 3 weeks from now, and ''in 3 decades'' as 3 days: any word starting with w or d counts as a unit'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:20:30.484527+00:00
-modified: 2026-12-27T18:21:50.780022+00:00
+modified: 2026-12-27T18:36:39.326151+00:00
 effort: 2.26pt
 relationships:
   related:
   - DEV-2132
   - DEV-2139
+comments:
+- date: 2026-12-27T18:32:30.630388+00:00
+  author: claude
+  text: |-
+    `in 3 weekdays`, `in 3 decades` and `in 2 dozen` are now refused with the "Invalid date" error, and nothing is saved.
+
+    - **Fix:** `crates/lotar-core/src/utils/time.rs` has one reader for day and week units, matching only `d`, `day`, `days`, `w`, `week`, `weeks` in any letter case. All four places use it.
+    - **Business days:** `+3 businessfoo` and `+3 business weeks` are refused; `+3bd`, `+3 business days` and `next business day` still work.
+    - **Also refused now:** short forms that passed by accident, such as `3 wks`. Automation spans and sprint lengths use the same reader.
+    - **Also accepted now:** `+3 d` and `+3 w`, which were refused although `in 3 d` worked.
+    - **Tests:** the new `time.rs` test failed before the fix. A CLI test covers `due-date`, `add --due`, `sprint create --starts-at` and `stats changed --since/--until`, and checks that nothing is saved.
+    - **Overlap:** DEV-2132 (`b1411575e`) changes the same file and is not on main yet, so this branch starts from main without it. The two merge cleanly, and 52 date and stats tests pass with both applied.
+  report:
+    commits:
+    - hash: 7dd061c55
+      what: units are matched as whole words; unit and CLI tests
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: time.rs, due date, sprint, stats and automation tests (134)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; either order with DEV-2132 works
+  job: job-20261227T182151.905Z-23
+- date: 2026-12-27T18:36:21.687950+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the diff of `7dd061c55` (`crates/lotar-core/src/utils/time.rs`, `crates/lotar-lib/tests/due_date_new_formats_test.rs`), the ticket, DEV-2132 and DEV-2139, and the recent commits to `time.rs` on main.
+    - **Done when:** every box holds. One reader (`parse_day_or_week_unit`) matches only `d`, `day`, `days`, `w`, `week`, `weeks`. All callers lower-case the input first, so letter case still works. Business days take only `+Nbd`, `+N business` or `+N business day(s)`.
+    - **Before the fix:** I put the new unit test on main's `time.rs` and it fails there, at line 697.
+    - **Callers:** the automation conditions (`automation_matching.rs`) and sprint lengths (`sprint_timing.rs`, `sprint_status.rs`) use `parse_duration_like`/`parse_time_span`. Their tests pass. Sprint lengths are already saved in the strict form `parse_sprint_duration` uses, and no docs offer a loose unit such as `wks`.
+    - **Reran:** `cargo nextest` for 252 tests in the time, due-date, automation and sprint areas, `npm run lint` and `npm run test:changed`: all pass. `worktree.ts create` ran.
+    - **DEV-2132:** `git merge-tree HEAD b1411575e` merges cleanly.
+    - No stray files, no UI change, no minor findings filed.
+  report:
+    checks:
+    - command: cargo nextest (time, due_date_new_formats_test, automation_matching, sprint; 252 tests)
+      result: passed
+    - command: new unit test on main's time.rs
+      result: passed
+      reason: fails as expected
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261227T183251.915Z-34
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab233e0136d0f8930c442dce60b76272002cf3a909b60bc3121abdb1519856b4a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05b340125a8e59c9c56e26111e2fa0fc4c91d65cbd47b5338d34e83fbbf05a3
 description: |-
   A due date typed as `in 3 weekdays` is saved as 3 **weeks** from now, without a message. The date reader checks only how the unit word starts, so any word that starts with `d` counts as days and, in most forms, any word that starts with `w` counts as weeks. Found in the spare pass DEV-2139.
 
@@ -37,11 +97,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `in 3 weekdays`, `+3 weekdays`, `3 weekdays ago`, `in 3 decades` and `in 2 dozen` are refused with the existing "Invalid date" error, and nothing is saved, in `lotar due-date`, `lotar add --due` and `lotar sprint create --starts-at`.
-  - [ ] `lotar stats changed --since` and `--until` refuse `3 weekdays` and `3 decades` with their existing error.
-  - [ ] `d`, `day`, `days`, `w`, `week` and `weeks` still work in any letter case wherever they work today: `in 3 days`, `in 3 d`, `+2w`, `+2 weeks`, `3 days ago`, `14d`, `2 weeks`.
-  - [ ] `+3bd`, `+3 business days`, `+1 business day` and `next business day` still work; `+3 businessfoo` is refused.
-  - [ ] A test in `time.rs` that fails before the fix covers the refused and the accepted forms.
+  - [x] `in 3 weekdays`, `+3 weekdays`, `3 weekdays ago`, `in 3 decades` and `in 2 dozen` are refused with the existing "Invalid date" error, and nothing is saved, in `lotar due-date`, `lotar add --due` and `lotar sprint create --starts-at`.
+  - [x] `lotar stats changed --since` and `--until` refuse `3 weekdays` and `3 decades` with their existing error.
+  - [x] `d`, `day`, `days`, `w`, `week` and `weeks` still work in any letter case wherever they work today: `in 3 days`, `in 3 d`, `+2w`, `+2 weeks`, `3 days ago`, `14d`, `2 weeks`.
+  - [x] `+3bd`, `+3 business days`, `+1 business day` and `next business day` still work; `+3 businessfoo` is refused.
+  - [x] A test in `time.rs` that fails before the fix covers the refused and the accepted forms.
 tags:
 - cli
 - spare
@@ -67,3 +127,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T18:28:02.383008+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:28:06.801726+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab233e0136d0f8930c442dce60b76272002cf3a909b60bc3121abdb1519856b4a
+- at: 2026-12-27T18:32:21.022892+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T18:32:50.509776+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T18:34:09.745086+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05b340125a8e59c9c56e26111e2fa0fc4c91d65cbd47b5338d34e83fbbf05a3
+- at: 2026-12-27T18:36:36.221300+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T18:36:39.326151+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

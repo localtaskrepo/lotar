@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:01:46.516690+00:00
-modified: 2026-12-27T18:20:32.089456+00:00
+modified: 2026-12-27T18:32:23.478704+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -57,6 +57,13 @@ comments:
     - Reran: `cargo nextest run` on the new and related time/stats tests (44 passed), `cargo clippy --all-targets --all-features -D warnings` (clean), `rustfmt --check` and `prettier --check` on the changed files (clean). `worktree.ts create` ran fine.
     - No UI change; no follow-ups filed.
   job: job-20261227T180809.378Z-9
+- date: 2026-12-27T18:32:23.478704+00:00
+  author: claude
+  text: |-
+    DEV-2141 (`7dd061c55`) also changes `crates/lotar-core/src/utils/time.rs`; no conflict.
+
+    - It rewrites `is_bare_offset` and `parse_unsigned_days_or_weeks`, which `parse_since` calls here. Same names and signatures.
+    - Tried both together: `git merge-tree` is clean and the date, `--since`/`--until` and git stats tests pass (52).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a62fabcf6eeb81c9ec8a55bb4eb67a2dcd288a2652e3a67a64fc7f7a6a72776

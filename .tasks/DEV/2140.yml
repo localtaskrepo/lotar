@@ -5,14 +5,79 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T18:19:17.184471+00:00
-modified: 2026-12-27T18:22:05.948645+00:00
+modified: 2026-12-27T18:44:45.690952+00:00
 effort: 2.25pt
 relationships:
   related:
   - standards:STD-1231
   - DEV-1878
+  - DEV-2145
+  - DEV-2125
+comments:
+- date: 2026-12-27T18:34:28.067427+00:00
+  author: claude
+  text: |-
+    `lotar pull` on DEV now takes 0.7 s instead of 2 min 49 s.
+
+    - **Times:** same dry run on the real DEV tickets, load about 22 to 24. Before (installed build): 168.8 s. After (release build): 0.72 s and 0.76 s.
+    - **Cause:** for each task, the pull listed the project folder again and rescanned every ticket for epic progress.
+    - **Fix (`pull.rs`):** it uses the tasks it just listed, and checks their IDs against one folder listing.
+    - **Test:** `read_cost` in `provider_tests.rs` counts reads for 150 tasks. It failed on the old code (128,163 folder entries read) and also checks that archived, deleted and moved tasks still match.
+    - **Kept:** an ID stored in two workspace roots still stops the pull, now with a message naming both files (new test).
+    - **Changed:** a moved ticket whose new ID no longer exists used to stop the whole pull. From the code, its issue is now skipped as deleted; no test covers this.
+    - **Limit:** a real pull still looks up each ticket it updates or creates.
+    - **Overlap:** DEV-2125 changes `provider_tests.rs` too; a trial merge with its branch and with `main` has no conflict. I told its thread.
+    - **Follow-up:** push has the same flaw, filed as DEV-2145.
+  report:
+    commits:
+    - hash: f27c94404
+      what: pull reads each ticket folder a fixed number of times
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'cargo nextest: sync, pull, dev183, dev286, dev300, dev92, dev1878 (237 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: dry-run pull against real GitHub
+      result: not_run
+      reason: its token is behind opgate; a local stand-in API answered with no issues
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T182033.799Z-19
+- date: 2026-12-27T18:41:00.803863+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/services/sync_service/pull.rs:151` no longer checks move chains. If `TEST-2` points to a hard-deleted `OPS-1`, or the chain loops, line 201 reports an ordinary deleted skip and pull succeeds. Main stops before writes. This hides a broken link from the daily job and contradicts `docs/help/task-model.md:123` (DEV-183).
+    - Keep the folder memo. Validate move chains before applying issues, propagate broken and loop errors, and still skip valid stubs. Add both error cases to `provider_tests.rs` alongside the read-count test.
+    - Traced `moves.rs:140-161` and `task_service.rs:1002-1015` against `f27c94404` and main `01533565b`. Read related tickets, sync help, recent history and the reported 168.8 s to 0.72–0.76 s timings with a local GitHub stand-in. I did not repeat the timing.
+    - Setup, lint, 237 targeted tests and `npm run test:changed` passed. No new tickets.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E "test(/sync|pull|dev183|dev286|dev300|dev92|dev1878/)"
+      result: passed
+      reason: 237 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: live GitHub dry run
+      result: not_run
+      reason: opgate token required
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Restore move errors while keeping the folder memo and add regression tests.
+  job: job-20261227T183437.382Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb55c1e51c90a34b4870ad6cacc45de5243caf0675697f9eb027644cdc1225f3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70ac83110f569ba02494a48d6600867e00f4c6afda3fd068f750481df62761ca
 description: |-
   `lotar pull` from a filtered GitHub remote with no matching issue takes 2 min 56 s on DEV (about 2,970 entries in `.tasks/DEV`), nearly all of it CPU. The same pull takes 1 to 4 s on ASP, OPGA and HARN (about 660 entries).
 
@@ -23,11 +88,12 @@ description: |-
   Why it matters: STD-1231 runs this pull daily for four repos under opgate, which ends a run after 15 minutes.
 
   ## Done when
-  - [ ] A pull reads each ticket folder a fixed number of times, not once per task; a test fails on the old behaviour.
-  - [ ] The dry run above on DEV takes a few seconds; before and after times are in a comment.
-  - [ ] Deleted, archived and moved tasks still match their issue (DEV-92, DEV-1878, DEV-183 tests pass).
+  - [x] A pull reads each ticket folder a fixed number of times, not once per task; a test fails on the old behaviour.
+  - [x] The dry run above on DEV takes a few seconds; before and after times are in a comment.
+  - [x] Deleted, archived and moved tasks still match their issue (DEV-92, DEV-1878, DEV-183 tests pass).
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-27T18:19:19.210184+00:00
   actor: claude
@@ -61,3 +127,64 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb55c1e51c90a34b4870ad6cacc45de5243caf0675697f9eb027644cdc1225f3
+- at: 2026-12-27T18:34:17.624498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2145"]}'
+- at: 2026-12-27T18:34:19.331223+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:34:19.846338+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:34:20.316754+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:34:28.575917+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2125"]}'
+- at: 2026-12-27T18:34:36.987448+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T18:39:43.604831+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70ac83110f569ba02494a48d6600867e00f4c6afda3fd068f750481df62761ca
+- at: 2026-12-27T18:41:02.647838+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-27T18:41:11.621295+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-27T18:44:45.690952+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+fix_provider: claude

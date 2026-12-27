@@ -1,0 +1,72 @@
+title: 'Automation: a condition effort: 16h never matches, because the ticket stores 16.00h: a refusal rule lets the change through'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T18:41:22.458251+00:00
+modified: 2026-12-27T18:41:55.818748+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2146
+description: |-
+  A rule condition on `effort` compares text. LoTaR saves time efforts in hours with two decimals (`lotar effort 2 16h` stores `16.00h`), so `effort: 16h` in a rule never matches, and nothing warns. A refusal rule then lets through the change it should stop.
+
+  ## Reproduce
+
+  Scratch project, installed `0.18.0-next.65`, `.tasks/AB/automation.yml`:
+
+  ```yaml
+  automation:
+    rules:
+      - name: big
+        when: { effort: 16h }
+        on: { updating: { refuse: "split it" } }
+      - name: two
+        when: { current: { effort: 2h } }
+        on: { manual: { comment: "two hours" } }
+      - name: not two
+        when: { current: { not: { effort: 2h } } }
+        on: { manual: { add: { tags: [not2h] } } }
+  ```
+
+  - `lotar effort 2 16h` is saved; it should be refused with "split it".
+  - With a ticket of `2h`, `lotar automation run --dry-run` skips `two` and picks `not two`.
+  - `lotar config validate --project=AB` reports no problem with these conditions.
+  - `effort: "2.00h"` matches; so does `8pt`, because whole points are stored as typed. `5.0pt` doesn't match a stored `5pt`.
+
+  ## Where
+
+  `crates/lotar-agent/src/services/automation_matching.rs`: `matches_field_map` passes the stored effort as a plain string to `matches_value_condition`, whose `value_equals` compares text. From reading the code, `any`, `all` and `none` use `value_contains`, so `any: [2.00h]` would also match `12.00h`. `crates/lotar-core/src/utils/effort.rs` has `parse_effort`, which gives the canonical form.
+
+  ## Done when
+
+  - [ ] A test that fails before the fix covers each case below.
+  - [ ] In `when`, `current`, `not` and the `from`/`to` of `changes`, an effort value matches when it means the same effort: `2h`, `120m` and `2.00h` are equal, and so are `5pt` and `5.0pt`. Hours never equal points.
+  - [ ] This holds for the plain value, a list of values, `equals`, `in`, `any`, `all` and `none`; `2h` doesn't match `12h`.
+  - [ ] `exists`, `matches`, `starts_with` and `contains` keep testing the stored text.
+  - [ ] An `updating` rule with `when: { effort: 16h }` refuses `lotar effort <ID> 16h` and `960m`.
+  - [ ] An effort in a condition that can't be read (`effort: big`) never matches, and `lotar config validate`, `lotar verify` and saving the rules warn about it with the rule's name.
+  - [ ] `lotar automation run`, `simulate` and event rules agree.
+  - [ ] `docs/help/automation.md` says how effort values are compared.
+tags:
+- automation
+- spare
+history:
+- at: 2026-12-27T18:41:26.495345+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T18:41:55.246437+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation
+    new: automation, spare
+- at: 2026-12-27T18:41:55.818748+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 84): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T18:21:55.814841+00:00
-modified: 2026-12-27T18:22:00.797356+00:00
+modified: 2026-12-27T18:33:24.575530+00:00
 effort: 1.63pt
+relationships:
+  related:
+  - DEV-2144
+  - DEV-123
+  - DEV-1423
+  - DEV-2139
+comments:
+- date: 2026-12-27T18:33:09.098202+00:00
+  author: claude
+  text: |-
+    One small bug in the MCP tools found and filed; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2144** (Low): when an agent names the same ticket twice in one bulk call, the ticket gets the comment, or the text added to its description, twice.
+    - **How tested:** reproduced with the installed `0.18.0-next.65` in scratch projects.
+
+    Looked at, not filed:
+    - **MCP:** about 200 calls on tasks, comments, questions, links, references, sprints, releases and config. Nothing else worth a ticket.
+    - **`lotar list`:** about 25 filters compared with `docs/help/list.md`: no mismatch found.
+    - **Dependencies:** I didn't check for newer versions this round. DEV-2139 listed 11 small npm updates and `mermaid` 13 an hour ago, for the monthly pass; TypeScript 7 is DEV-123.
+    - **`repos.ts`:** `AGENTS.md` is at its 8 KB limit, and DEV-1423 is past its due date.
+
+    Not covered: the web UI, REST, real sync, hubs, running agent jobs, test coverage. I read the skills `security`, `major-upgrades` and `doc-drift` but didn't run their full passes; `deslop` needs a code diff. I didn't run `scorecard.ts`.
+
+    Filed: DEV-2144
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 known unused types, exactly at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md size and DEV-1423 past due
+    - command: CI on main
+      result: not_run
+      reason: QA, Coverage and CodeQL for 01533565b were still running
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261227T182201.553Z-24
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6054eecb007e5992d936fd0bb51708d7efd5f2b01b3f3a5a73005e480753ca43
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T18:28:51.949937+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:28:55.167102+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6054eecb007e5992d936fd0bb51708d7efd5f2b01b3f3a5a73005e480753ca43
+- at: 2026-12-27T18:32:54.617863+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2144"]}'
+- at: 2026-12-27T18:33:10.198142+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-2139"]}'
+- at: 2026-12-27T18:33:24.575530+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

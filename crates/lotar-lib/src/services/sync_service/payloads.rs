@@ -13,6 +13,13 @@ pub(super) struct GithubIssuePayload {
     pub(super) assignees: Vec<String>,
     pub(super) labels_explicit: bool,
     pub(super) assignees_explicit: bool,
+    /// The `assignees` that come from a ticket's person fields, without the
+    /// `add` items. A field that holds one person says nothing about the
+    /// issue's other assignees (DEV-2125).
+    pub(super) people: Vec<String>,
+    /// A list field, or an empty one with `when_empty: clear`, decides on the
+    /// issue's whole assignee list.
+    pub(super) owns_assignees: bool,
     /// Milestone title to set; empty clears the milestone.
     pub(super) milestone: Option<String>,
     /// The milestone's number, which GitHub takes instead of the title.
@@ -20,6 +27,30 @@ pub(super) struct GithubIssuePayload {
 }
 
 impl GithubIssuePayload {
+    /// Keep the issue's other assignees: a person who is not among them
+    /// replaces the first, the one a pull reads.
+    pub(super) fn keep_assignees(&mut self, issue: &JsonValue) {
+        if !self.assignees_explicit || self.owns_assignees {
+            return;
+        }
+        let has = |list: &[String], person: &str| list.iter().any(|other| other.eq_ignore_ascii_case(person));
+        let mut current = read_github_field(issue, "assignees").map(|assignees| assignees.to_list_value()).unwrap_or_default();
+        if self.people.iter().any(|person| !has(&current, person)) && !current.is_empty() {
+            current.remove(0);
+        }
+        self.assignees.extend(current);
+        self.assignees = dedupe_list(std::mem::take(&mut self.assignees));
+    }
+
+    /// Leave out assignees that would remove the issue's others; returns whether there were any.
+    pub(super) fn drop_assignees(&mut self) -> bool {
+        if self.owns_assignees {
+            return false;
+        }
+        self.assignees.clear();
+        std::mem::take(&mut self.assignees_explicit)
+    }
+
     pub(super) fn is_empty(&self, include_state: bool) -> bool {
         self.title.is_none()
             && self.body.is_none()
@@ -168,6 +199,13 @@ pub(super) fn build_github_payload(
         let Some(value) = mapped else {
             continue;
         };
+        if remote_field.eq_ignore_ascii_case("assignees") {
+            let without_add = SyncFieldMappingDetail { add: Vec::new(), ..detail };
+            match apply_mapping_for_push(true, local_value_for_field(task, local_key), &without_add, op) {
+                Some(person) if is_scalar_local_field(local_key) && !person.is_empty() => payload.people.extend(person.to_list_value()),
+                _ => payload.owns_assignees = true,
+            }
+        }
         apply_github_field(&mut payload, &remote_field, value);
     }
 

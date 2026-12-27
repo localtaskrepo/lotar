@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T17:49:59.275946+00:00
-modified: 2026-12-27T18:07:31.797924+00:00
+modified: 2026-12-27T18:26:53.295555+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -70,9 +70,30 @@ comments:
     - **Overlap:** DEV-2128 (Merging) also touches `scanner.rs`; DEV-2134 already tracks the duplicated `$%` / `\;` handling.
     - **Minor, filed (depend on this one):** DEV-2135 `;; TODO` / `%% TODO` / `## TODO` are missed (pre-existing in `comment_body`, now visible in Lisp and Erlang). DEV-2136 Perl `%h` stops reading the file; `%` opens no literal in Perl (the ticket asked to keep that rule).
   job: job-20261227T175840.610Z-2
+- date: 2026-12-27T18:26:44.552802+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2129` onto `main` conflicts in `crates/lotar-core/src/scanner.rs`; lotar aborted the rebase, `agent/DEV-2129` is unchanged.
+
+    - Rebased `agent/DEV-2129` onto `main` (`276db42b8100`): `f6563d36234b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `f6563d36234b`: https://github.com/localtaskrepo/lotar/actions/runs/52150018524
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52150018524'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52150018524'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52150018524'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7831948beff548332c6376dad5a37114cc39fe8844efc67cdbbf1d8e490f6af0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94c58152e5ffc9a3738288d8477bccd986b4f4457c0a90f40b07426f1ce70da5
 description: |-
   `docs/help/scan.md` lists Kotlin as covered "out of the box", but `lotar scan` finds nothing in a `.kt` file and doesn't say that it skipped it. The scanner's list holds the language's name (`kotlin`) where the file extension belongs, so only a file called `x.kotlin` is read. Ten other languages have the same mistake.
 
@@ -240,4 +261,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2131"]}'
+- at: 2026-12-27T18:26:53.295555+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94c58152e5ffc9a3738288d8477bccd986b4f4457c0a90f40b07426f1ce70da5
 fix_provider: claude

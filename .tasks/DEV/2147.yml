@@ -1,0 +1,71 @@
+title: 'Automation: sprint_changed rules never run: adding, moving or removing a ticket in a sprint fires nothing'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T18:41:19.434194+00:00
+modified: 2026-12-27T18:41:52.614766+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2146
+description: |-
+  Automation rules with `on: sprint_changed` never run when a ticket joins, changes or leaves a sprint. `docs/help/automation.md` ("Actions (`on`)") says the event fires "when the task's sprint memberships change", and `lotar automation simulate --event sprint_changed` shows the rule as matching. The same rule with `release_changed` runs.
+
+  ## Reproduce
+
+  Scratch project, installed `0.18.0-next.65`, `.tasks/AB/automation.yml`:
+
+  ```yaml
+  automation:
+    rules:
+      - name: spr
+        on: { sprint_changed: { comment: "SPR" }, release_changed: { comment: "REL" } }
+  ```
+
+  No comment is written after any of these:
+
+  - CLI: `lotar sprint add 1 AB-1`, `lotar sprint move 2 AB-1`, `lotar sprint remove 2 AB-1`
+  - REST: `POST /api/sprints/add`, and `POST /api/tasks/update` with `{"id":"AB-2","sprints":[1]}`
+  - MCP: `sprint_add`
+
+  `POST /api/releases/add` writes `REL`.
+
+  ## Where
+
+  - `crates/lotar-tasks/src/services/sprint_assignment.rs`, `apply_assignment`: writes the sprint files and calls no task hook.
+  - `crates/lotar-agent/src/services/automation_service.rs`, `apply_task_update`: adds `SprintChanged` when `previous.sprints` differs from `current.sprints`; no path tried above gets there with a difference.
+  - The rule actions `add: { sprint }` and `remove: { sprint }` call the same `assign_tasks` / `remove_tasks`, so firing inside the shared function would let rules trigger rules, which the docs rule out.
+
+  ## Done when
+
+  - [ ] A test that fails before the fix covers each path below.
+  - [ ] `sprint add`, `move` and `remove` on the CLI, REST and MCP, and a task update that sets `sprints` over REST or MCP, fire `sprint_changed` once for each ticket whose membership changed, with the same companion events (`updated`, `start`) a release change fires.
+  - [ ] A move from one sprint to another fires once, not twice.
+  - [ ] `${{previous.sprints[*]}}` holds the old sprint IDs and `${{ticket.sprints[*]}}` the new ones.
+  - [ ] Nothing fires for a ticket that was already in the sprint (or not in it, for a remove), for reordering inside a sprint, or for a ticket created in a sprint (`created` fires there).
+  - [ ] A rule's own `add: { sprint }` or `remove: { sprint }` fires no rules.
+  - [ ] Rules run after the sprint files are saved; a failing rule is reported and the sprint change stays.
+  - [ ] The answers list what the rules changed (`rule_changes`), as for releases.
+  - [ ] `docs/help/automation.md` says what deleting a sprint fires, and matches the behaviour.
+tags:
+- automation
+- spare
+history:
+- at: 2026-12-27T18:41:23.191069+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T18:41:52.023312+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation
+    new: automation, spare
+- at: 2026-12-27T18:41:52.614766+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

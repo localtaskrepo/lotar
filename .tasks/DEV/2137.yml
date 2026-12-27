@@ -1,17 +1,18 @@
 title: 'lotar changelog and task diff --fields show a deletion backwards: deleted: true → ∅'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T18:11:40.328965+00:00
-modified: 2026-12-27T18:20:44.417113+00:00
+modified: 2026-12-27T18:28:06.111572+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-2133
   - DEV-1666
   - DEV-2138
+  - DEV-2032
 comments:
 - date: 2026-12-27T18:20:29.789681+00:00
   author: claude
@@ -42,8 +43,22 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T181313.537Z-10
+- date: 2026-12-27T18:27:47.601142+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** ticket and Done when, fix comment, DEV-1666/DEV-2133 context, diff of `97da6dec0` (4 files, 22 lines), recent main commits to the touched files (`bb7c00f98` DEV-2032 unreadable; still compatible).
+    - **Fix:** `FieldChange::deleted()` in `crates/lotar-lib/src/services/task_field_diff.rs:19` is the only source of `deleted`; used by `changelog.rs:263` and `task_field_diff.rs:61`, so both commands flip. `restored`, `archived`, `unreadable`, order unchanged.
+    - **Tests:** the five named tests now expect `∅ → true`; the `task diff --fields` test also checks text. Old expectations would fail against the new code (one-line flip).
+    - **Docs:** `docs/help/changelog.md` shows text and JSON form; `docs/help/history.md` agrees. No `openapi.json` or UI consumer of this JSON.
+    - **Scripts:** my own grep of `~/Development` for `"deleted"` readers found nothing that reads changelog JSON, matching the fix comment.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^changelog_integration_test::/) | test(/task_field_diff/)'` 38 passed; `rustfmt --check` and `prettier --check` on changed files clean. `worktree.ts create` ran without error.
+    - No UI work (tags `cli,spare`), no stray files, no findings.
+  job: job-20261227T182047.500Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad46798d42b0fa6c68a0cd9528912d71984081b4488e274160fd7e3d097414d71
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fec6fec1d764927cc8e231d07e6017cf78317921f3deda2095d1806f4c9c83e
 description: |-
   `lotar changelog` and `lotar task diff --fields` show a deletion with its two sides swapped. `deleted: true → ∅` reads as "was deleted, now isn't", the opposite of what happened. Found in the spare pass DEV-2133 with `0.18.0-next.65`, in a scratch repository.
 
@@ -150,4 +165,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T18:27:08.803526+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fec6fec1d764927cc8e231d07e6017cf78317921f3deda2095d1806f4c9c83e
+- at: 2026-12-27T18:27:50.507754+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2032"]}'
+- at: 2026-12-27T18:28:05.071925+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T18:28:06.111572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude
