@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:52:40.456050+00:00
-modified: 2026-12-27T15:04:17.495445+00:00
+modified: 2026-12-27T15:21:02.046117+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -52,6 +52,37 @@ comments:
     - **Not run:** full suites (the merge runs them); no UI change, so no screenshots.
     - **Findings:** none.
   job: job-20261227T150156.911Z-4
+- date: 2026-12-27T15:21:00.637144+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2092` is in `main`.
+
+    - Rebase onto `main` changed nothing (`a39a1a566f6e`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `a39a1a566f6e`: https://github.com/localtaskrepo/lotar/actions/runs/52127247216
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2092` onto `main` (`a2705751ecb0`): `68f1a4829801`
+    - The CI run passed on `a39a1a566f6e`, and the rebase onto `main` was clean: `68f1a4829801` landed without a new run
+    - Fast-forwarded `main` to `68f1a4829801`
+    - Amended the pending `.tasks` changes into the merged commit: `95032649f17a`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2086.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 95032649f
+      what: DEV-2092 lotar stats --until 14d is refused, though the help offers it for --since and --until alike
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52127247216, on `a39a1a566f6e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52127247216, on `a39a1a566f6e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52127247216, on `a39a1a566f6e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6c8d8ea79262c673fbed2558ff88b5187757811aa75a6e617a47500048c8e77
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59639a62c54e25bf04fb8ac8fab8a73eb9ab8f36703de6a1337dcd353954320b
@@ -86,6 +117,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T14:52:41.571723+00:00
   actor: claude
@@ -181,4 +213,10 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T15:21:02.046117+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

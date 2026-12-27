@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T14:13:44.222435+00:00
-modified: 2026-12-27T15:03:17.282615+00:00
+modified: 2026-12-27T15:21:06.839122+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -64,6 +64,7 @@ references:
 - attachment: burndown-before-light-1440.5294f9ecfcc6dc12029a94283be83010.png
 - attachment: burndown-before-light-1920.6b8e0346cf62760a368e5c36f5a1c4cf.png
 - attachment: burndown-before-light-390.1985e27872567fecde03353bfb9038ad.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A713c0e8af57114280c37cfeda22905ec224010fd1a430240ed009c4b7413fa48
 description: |-
   The burndown's dashed Ideal line asks for `--color-accent-soft` (`view/components/analytics/BurndownChart.vue`, `datasets`), which no stylesheet in `view/` defines. `resolveCssVar` then falls back to the body text colour, so the line is drawn white on dark and near-black on light instead of in a soft accent.
 
@@ -199,4 +200,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T15:21:06.839122+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A713c0e8af57114280c37cfeda22905ec224010fd1a430240ed009c4b7413fa48
 fix_provider: claude

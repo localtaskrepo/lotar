@@ -1,0 +1,50 @@
+title: 'MCP sprint_delete refuses a sprint given as a number (sprint: 1), which sprint_get and sprint_update accept'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T15:21:14.196263+00:00
+modified: 2026-12-27T15:21:44.719160+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2099
+description: |-
+  MCP `sprint_delete` refuses a sprint given as a number, which the other sprint tools accept. An agent that just called `sprint_update {"sprint": 1}` gets an error for `sprint_delete {"sprint": 1}`.
+
+  Seen with `0.18.0-next.62` in a scratch project (DEV-2099):
+
+  - `sprint_get {"sprint": 1}` and `sprint_update {"sprint": 1, "label": "z"}`: ok
+  - `sprint_delete {"sprint": 1}`: `Invalid params`, `/sprint: expected type one of [string, null], found number`
+  - `sprint_delete {"sprint": "1"}` and `{"sprint_id": 2}`: ok
+
+  Cause: in `crates/lotar-lib/src/mcp/server/tools/sprints.rs`, `make_sprint_delete_tool` gives `sprint` the type `["string", "null"]`; the get, update, summary, burndown, add and remove tools have `["string", "integer", "null"]`. The handler (`handle_sprint_delete`) reads the value with `parse_required_sprint`, as `sprint_update` does.
+
+  ## Done when
+
+  - [ ] `sprint_delete {"sprint": 1}` deletes sprint #1 and answers as `{"sprint": "#1"}` does.
+  - [ ] `"1"`, `"#1"` and `sprint_id` work as before; `sprint_id` still wins when both are given.
+  - [ ] Keywords (`active`, `next`, `previous`), `0` and negative numbers are still refused and delete nothing.
+  - [ ] A number that names no sprint answers `Sprint #N not found`.
+  - [ ] The tool's description of `sprint` and `docs/help/mcp-tools.md` (`sprint_delete`) say a number works.
+  - [ ] A test that failed before the fix covers the number (next to `dev1696_sprint_references_test.rs`).
+tags:
+- spare
+history:
+- at: 2026-12-27T15:21:15.279164+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T15:21:44.521291+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T15:21:44.719160+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

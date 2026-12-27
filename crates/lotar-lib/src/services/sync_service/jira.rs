@@ -175,6 +175,11 @@ pub(super) fn jira_user_value(
         return Some(json!({"accountId": account_id}));
     }
 
+    if client.is_none() {
+        // A dry run without a client only lists the field's name.
+        return Some(JsonValue::Null);
+    }
+
     if let Some(account_id) = lookup_jira_account_id(trimmed, client, lookup, warnings) {
         return Some(json!({"accountId": account_id}));
     }

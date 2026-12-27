@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 72): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T15:16:31.414465+00:00
-modified: 2026-12-27T15:16:45.695753+00:00
+modified: 2026-12-27T15:21:35.558393+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2100
+  - DEV-2101
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T15:21:25.716278+00:00
+  author: claude
+  text: |-
+    One small MCP bug and one cleanup filed; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2100** (Low): the MCP tool `sprint_delete` refuses a sprint given as a number (`sprint: 1`), which `sprint_get` and `sprint_update` accept.
+    - **DEV-2101** (Low): sprint stats and summary compute the same numbers in two copies of about 80 lines, and their Points/Hours text is copied too. No wrong output known.
+    - **How tested:** the installed `0.18.0-next.62` in scratch projects: releases, effort, priority, due dates, comments and questions, automation rules, config, about 50 MCP calls, and 37 REST reads compared with `docs/openapi.json`. Copied code found with `jscpd`.
+
+    Looked at, not filed:
+    - **REST docs:** `/api/config/show` returns about 50 settings that my script didn't find in the schema. I didn't check whether the schema leaves them open on purpose.
+    - **Sprint update:** setting a sprint's label to the one it has says "Updated" though the file stays the same; releases say "unchanged". Harmless.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, sync, hubs, agent jobs, test coverage. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2100, DEV-2101
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: runs for the newest commits had not finished; QA, Coverage and CodeQL passed for DEV-2076
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2100 and DEV-2101 wait for the planner
+  job: job-20261227T151632.782Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98353a16a130cba384fcaeb7a96a1cbf5d6c1cd6b7b6a0757405e44e57d5ea6
 description: |-
@@ -51,3 +100,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98353a16a130cba384fcaeb7a96a1cbf5d6c1cd6b7b6a0757405e44e57d5ea6
+- at: 2026-12-27T15:21:14.538428+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2100"]}'
+- at: 2026-12-27T15:21:15.577157+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2101"]}'
+- at: 2026-12-27T15:21:25.925866+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T15:21:35.558393+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

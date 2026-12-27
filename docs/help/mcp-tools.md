@@ -285,7 +285,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `sync_push`
 - **Params:** `remote` (required), optional `project`, `task_id`, `auth_profile`, `dry_run`, `include_report`, `write_report`, `client_run_id`.
-- **Behavior:** `task_id` targets one local task with the same project/ID validation as `sync_pull`; omit it or pass `null` for the selected project's scope. Unknown fields such as `dryrun` remain errors and never trigger a live sync.
+- **Behavior:** `task_id` targets one local task with the same project/ID validation as `sync_pull`; omit it or pass `null` for the selected project's scope. `dry_run` previews changes: it reads the remote, or without credentials looks only at the local tasks and says so in a warning. Unknown fields such as `dryrun` remain errors and never trigger a live sync.
 - **Response:** JSON summary plus report metadata; `include_report` returns per-item entries.
 
 ## Agent Tools

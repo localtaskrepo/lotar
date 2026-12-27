@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T15:01:01.313024+00:00
-modified: 2026-12-27T15:08:48.894217+00:00
+modified: 2026-12-27T15:21:58.015668+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -42,6 +42,7 @@ comments:
   job: job-20261227T150153.280Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbbb17f6fd80b8751d88a4ee57d28b8b7355d6b05eda1f4533ea4d0669369c8f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A843948e4e1fcc98ab8e61aa681ee1a6494feafba057d7de89a161e88e4139f5e
 description: |-
   Three `lotar sprint` error messages ask for two arguments that refuse each other, and one `sprint velocity` hint names an option that doesn't help. Agents retry as told and fail again. Seen on `0.18.0-next.62`; the code on `main` (`bf41b399e`) is the same.
 
@@ -132,4 +133,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T15:21:58.015668+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A843948e4e1fcc98ab8e61aa681ee1a6494feafba057d7de89a161e88e4139f5e
 fix_provider: claude

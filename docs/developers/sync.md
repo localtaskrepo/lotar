@@ -69,7 +69,7 @@ To recover an indeterminate operation:
 3. If it committed, fill only the missing `task_id` or `reference` in the matching JSON entry with the verified ID. Retry the same project/remote to attach the reference. Resolve any conflicting local reference explicitly first.
 4. Remove an intent only after verifying that creation did not occur. If the outcome remains uncertain, keep it blocked. Never delete a remote issue as blind compensation.
 
-Recovery guarantees depend on keeping the journal with its workspace and on filesystem locking/fsync support. A read-only task or directory is checked before remote creation, but concurrent non-sync edits and later I/O failures can still cause linking to fail; the returned identity remains recoverable. Dry runs do not acquire/create the lock, persist recovery state, attach references, write reports, or mutate the remote. Pull dry runs still read remote data; push dry runs without resolved auth warn that pending recovery is not reconciled.
+Recovery guarantees depend on keeping the journal with its workspace and on filesystem locking/fsync support. A read-only task or directory is checked before remote creation, but concurrent non-sync edits and later I/O failures can still cause linking to fail; the returned identity remains recoverable. Dry runs do not acquire/create the lock, persist recovery state, attach references, write reports, or mutate the remote. Dry runs with resolved auth read remote data (GET requests only) and check pending recovery as the real run does: a pending operation that would stop the run stops the dry run too, and a push counts a task whose created issue is known, but not linked yet, as linked. Push dry runs without resolved auth warn that pending recovery is not reconciled.
 
 The shared atomic writer syncs its temporary file before publishing and never deletes the old journal to retry a failed replacement. Sync additionally fsyncs parent directories on Unix after publication and before forgetting a durable task link. Portable `std::fs` does not provide directory fsync on Windows; Windows power-loss durability is not claimed or runtime-verified by the macOS regression tests.
 
@@ -206,7 +206,7 @@ How to get GitHub values:
 ## Error handling and reporting
 
 - Each sync run returns a summary plus per-task results (created/updated/skipped/failed).
-- `--dry-run` returns the same report without applying changes.
+- `--dry-run` returns the same report without applying changes. A push dry run takes the same path as the push up to the first write: it looks up Jira users, issue types, versions and field kinds, or GitHub milestones, and compares each linked issue. If building the auth context fails (no profile, or its token or email variable isn't set), it runs without a client: one warning gives the reason and says that unchanged issues count as updated, and fields that need a lookup are listed by name only. A pull dry run fails without auth.
 - A status or state change sent after the main write (a Jira transition, closing a new GitHub issue) that fails records the task as failed, with only the applied fields in the entry. The reference is attached and the journal entry removed before that request, so a later push updates the issue.
 - Per-task failures are normally non-fatal to the overall run. Invalid/indeterminate recovery state and concurrent sync runs abort safely with an actionable error.
 - Sync runs emit SSE progress events (`sync_started`, `sync_progress`, `sync_completed`, `sync_failed`) so the UI can show live status.

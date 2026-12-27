@@ -1,0 +1,45 @@
+title: 'Sprint stats and summary: the same numbers, timeline and Points/Hours text are written twice'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T15:21:15.179772+00:00
+modified: 2026-12-27T15:21:46.056208+00:00
+effort: 1.65pt
+relationships:
+  related:
+  - DEV-2099
+description: |-
+  The sprint reports hold copied code, so a fix to one report can miss the other. Found with `jscpd` in DEV-2099; no wrong output is known today.
+
+  - `crates/lotar-tasks/src/services/sprint_reports.rs`: `compute_sprint_stats` and `compute_sprint_summary` build the task counts, hours, points, capacity ratios and timeline with the same code, about 80 lines each. They differ only in `status_breakdown` (stats) and `blocked` / `blocked_tasks` (summary).
+  - `crates/lotar-lib/src/cli/handlers/sprint/reporting/details/text.rs`: the Points and Hours blocks (about 48 lines) stand twice, in the summary and the stats text.
+  - `format_duration(SignedDuration)` stands twice with the same behaviour: `crates/lotar-lib/src/cli/handlers/sprint/reporting/helpers.rs` and `crates/lotar-tasks/src/services/sprint_timing.rs` (already `pub`).
+
+  ## Done when
+
+  - [ ] The shared numbers and timeline of stats and summary are computed in one place in `sprint_reports.rs`.
+  - [ ] The Points and Hours text is written in one place in `text.rs`, for both reports.
+  - [ ] One sprint `format_duration` is left, used by all its callers; the separate one for tasks (`cli::handlers::task::format_duration`) stays.
+  - [ ] Text and JSON of `lotar sprint stats` and `lotar sprint summary`, and the REST and MCP answers, are unchanged: same fields, order, wording and warnings. Compare before and after for a sprint with points, hours, capacity exceeded, a blocked ticket, and one without dates.
+  - [ ] No option, setting or public field is added; the change removes more lines than it adds.
+tags:
+- spare
+history:
+- at: 2026-12-27T15:21:16.324066+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.65pt
+- at: 2026-12-27T15:21:45.869258+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T15:21:46.056208+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

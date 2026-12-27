@@ -174,7 +174,7 @@ fn sync_dry_run_never_writes_journal_tasks_or_remote() {
                 SyncDirection::Push => perform_push(
                     SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: true },
                     Some("TEST"),
-                    None,
+                    Some(&client),
                     SyncSinks { recorder: &mut report, warnings: &mut vec![], journal: &mut journal },
                 )
                 .unwrap(),
@@ -316,6 +316,16 @@ fn sync_dry_recovery_preserves_journal_and_rejects_cross_scope_linking() {
     )
     .unwrap();
     assert_eq!(preview.summary.created, 0);
+    // The push links the task to its pending issue first, so it creates none (DEV-2091).
+    let mut preview = recorder(SyncDirection::Push, true);
+    perform_push(
+        SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: true },
+        Some("TEST"),
+        Some(&client),
+        SyncSinks { recorder: &mut preview, warnings: &mut vec![], journal: &mut journal },
+    )
+    .unwrap();
+    assert_eq!((preview.summary.created, preview.entries[0].reference.as_deref()), (0, Some("org/repo#7")));
     assert_eq!(fs::read(&journal.path).unwrap(), before);
     let mut other = scope.clone();
     other.destination = "org/other".into();

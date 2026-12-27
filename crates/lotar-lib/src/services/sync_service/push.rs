@@ -62,9 +62,19 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 make_entry(SyncEntryStatus::Skipped, Some(task.id.clone()), Some(reference.to_string()), Some(task.title.clone()), Some(message.to_string())),
             );
         };
-        match determine_reference_state(remote, &task) {
+        let state = match determine_reference_state(remote, &task) {
+            // The push links the task to an issue an interrupted run created before it selects tasks; a dry run doesn't.
+            ReferenceState::None if dry_run && client.is_some() => journal
+                .links
+                .iter()
+                .find(|link| link.task_id.as_deref() == Some(task.id.as_str()))
+                .and_then(|link| link.reference.clone())
+                .map_or(ReferenceState::None, ReferenceState::Matching),
+            state => state,
+        };
+        match state {
             ReferenceState::Matching(reference) => {
-                if remote.provider == SyncProvider::Jira && !dry_run {
+                if remote.provider == SyncProvider::Jira {
                     ensure_jira_issue_types(&mut lookup, client, remote, warnings);
                 }
                 let mut payload = PushPayload::build(remote, &task, SyncOperation::Update, client, &mut lookup, warnings);
@@ -73,18 +83,15 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                     skipped(recorder, &reference, "No changes to push");
                     continue;
                 }
-                if dry_run {
+                let would_update = |recorder: &mut SyncReportRecorder, reference: String, fields: Vec<String>| {
+                    let message = Some("Dry run: would update".to_string());
                     recorder.record(
                         SyncEntryStatus::Updated,
-                        make_entry_with_fields(
-                            SyncEntryStatus::Updated,
-                            Some(task.id.clone()),
-                            Some(reference.clone()),
-                            Some(task.title.clone()),
-                            changed_fields,
-                            Some("Dry run: would update".to_string()),
-                        ),
+                        make_entry_with_fields(SyncEntryStatus::Updated, Some(task.id.clone()), Some(reference), Some(task.title.clone()), fields, message),
                     );
+                };
+                if dry_run && client.is_none() {
+                    would_update(recorder, reference, changed_fields);
                     continue;
                 }
                 let client = require_sync_client(client)?;
@@ -104,6 +111,10 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 }
                 if payload.is_empty() {
                     skipped(recorder, &reference, "No changes to push");
+                    continue;
+                }
+                if dry_run {
+                    would_update(recorder, reference, changed_fields);
                     continue;
                 }
                 if let Err(err) = payload.send_update(client, &target) {
@@ -138,6 +149,9 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
             }
             ReferenceState::None => {
                 if dry_run {
+                    if remote.provider == SyncProvider::Jira {
+                        ensure_jira_issue_types(&mut lookup, client, remote, warnings);
+                    }
                     let payload = PushPayload::build(remote, &task, SyncOperation::Create, client, &mut lookup, warnings);
                     let message = format_field_list(&payload.field_names()).map(|fields| format!("Dry run: would create {}", fields));
                     recorder.record(

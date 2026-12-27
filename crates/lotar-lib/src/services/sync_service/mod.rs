@@ -281,9 +281,7 @@ impl SyncService {
         let mut warnings = Vec::new();
         let mut info = Vec::new();
         let auth_profile_name = select_auth_profile(auth_profile, &remote_config);
-        let needs_auth = direction == SyncDirection::Pull || !dry_run;
-
-        let auth_context = if needs_auth {
+        let signed_in = (|| {
             let profile_name =
                 auth_profile_name.as_deref().ok_or_else(|| LoTaRError::ValidationError("Auth profile is required for sync operations".to_string()))?;
             let home_config = ConfigManager::load_home_config().map_err(|e| LoTaRError::ValidationError(format!("Failed to load home config: {}", e)))?;
@@ -291,18 +289,17 @@ impl SyncService {
                 .auth_profiles
                 .get(profile_name)
                 .ok_or_else(|| LoTaRError::ValidationError(format!("Auth profile '{}' not found in home config", profile_name)))?;
-            Some(build_auth_context(&remote_config, profile_name, profile, &mut warnings)?)
-        } else {
-            if let Some(profile_name) = auth_profile_name.as_deref() {
-                if let Ok(home) = ConfigManager::load_home_config() {
-                    if !home.auth_profiles.contains_key(profile_name) {
-                        warnings.push(format!("Auth profile '{}' not found in home config", profile_name));
-                    }
-                } else {
-                    warnings.push("Home config not available; auth profile cannot be resolved".into());
-                }
+            build_auth_context(&remote_config, profile_name, profile, &mut warnings)
+        })();
+        let auth_context = match signed_in {
+            Ok(auth) => Some(auth),
+            // A push can be previewed without credentials, from the local tasks alone (DEV-2091).
+            Err(err) if direction == SyncDirection::Push && dry_run => {
+                let reason = if let LoTaRError::ValidationError(reason) = err { reason } else { err.to_string() };
+                warnings.push(format!("The dry run did not read the remote, so unchanged issues count as updated: {reason}"));
+                None
             }
-            None
+            Err(err) => return Err(err),
         };
 
         let client = auth_context.map(SyncClient::new);

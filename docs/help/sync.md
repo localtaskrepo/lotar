@@ -8,6 +8,7 @@ Copy tasks between LoTaR and Jira or GitHub issues. Sync is in beta and only run
 lotar sync check jira-home              # test the credentials and settings; changes nothing
 lotar pull jira-home --dry-run          # preview what a pull would change
 lotar pull jira-home                    # bring remote issues into local tasks
+lotar push jira-home --dry-run          # preview what a push would change
 lotar push jira-home --task DEMO-1      # send one task to the remote
 lotar push jira-home                    # send every task in the project (or those with a push_tags tag)
 ```
@@ -41,12 +42,18 @@ If you remove the reference after a sync, the next push creates a new issue. A p
 | `--project, -p <PREFIX>` | all | The local project to sync. Without it, LoTaR uses the project of the `--task` ticket, else the default project. |
 | `--task <ID>` | pull, push | Sync only this task. Takes the number alone too, as [other commands do](task-model.md). With `--project`, the task must be in that project. For pull, the task must already be linked to an issue. |
 | `--auth-profile <name>` | all | Use this auth profile instead of the one set on the remote. |
-| `--dry-run, -n` | pull, push | Show what would change. Nothing is written, locally or on the remote. |
+| `--dry-run, -n` | pull, push | Show what would change. Nothing is written, locally or on the remote. See [Dry runs](#dry-runs). |
 | `--format json` | all | Print the result as JSON. |
 
 A pull with no project and no default project uses the Jira project key as the local prefix and warns about it. A GitHub pull needs a project.
 
 `lotar sync check` connects to the remote. It checks the credentials, the Jira project or GitHub repository, and the filter, and warns about [mistakes in the mapping](#set-up-a-remote). It does not read or change any task.
+
+### Dry runs
+
+A dry run reads the remote with your credentials and compares it with the tasks, so it counts and lists what the real run would change. It can't tell whether the remote will accept each change.
+
+A push dry run also works without credentials: with no auth profile, or when the variable for its token or email isn't set. It then looks only at the local tasks and warns that it did not read the remote, so every linked task counts as updated, also when its issue is unchanged. When a single issue can't be read, the dry run warns and counts its task as updated. A pull dry run always needs credentials.
 
 ## Set up a remote
 

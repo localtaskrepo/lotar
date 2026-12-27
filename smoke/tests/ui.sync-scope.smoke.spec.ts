@@ -442,8 +442,8 @@ describe('UI sync scope isolation (DEV-67)', () => {
                 await withPage(`${server.url}/sync?project=ALPHA`, async (page) => {
                     await remoteRow(page, 'shared-jira').waitFor({ timeout: 15_000 });
 
-                    // Real REST push, dry run: offline by contract — the stub
-                    // must observe zero requests.
+                    // Real REST push, dry run: it reads the remote (DEV-2091),
+                    // and the stub must observe no write.
                     const result = await apiPost<{ summary: { created: number }; report: { dry_run: boolean } }>(
                         server.url,
                         '/api/sync/push',
@@ -474,7 +474,8 @@ describe('UI sync scope isolation (DEV-67)', () => {
                     await page.waitForSelector(`.report-entry:has-text("${seeded.id}")`, { timeout: 10_000 });
                     await page.waitForSelector('.report-entry:has-text("would create")', { timeout: 10_000 });
 
-                    expect(stub.allRequests().length).toBe(0);
+                    const methods = new Set(stub.allRequests().map((request) => request.method));
+                    expect([...methods]).toEqual(['GET']);
                     expect(await fs.pathExists(`${workspace.tasksDir}/@reports`)).toBe(false);
                 });
             } finally {

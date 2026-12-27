@@ -1,11 +1,10 @@
 title: 'Live events: creating or deleting a ticket through lotar serve sends a second task_updated for the same change'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T14:13:53.634801+00:00
-modified: 2026-12-27T15:20:49.456403+00:00
+modified: 2026-12-27T15:20:53.146420+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -134,7 +133,6 @@ description: |-
   - [x] `docs/help/sse.md` still matches what is sent.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-27T14:14:00.553431+00:00
   actor: claude
@@ -221,4 +219,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T15:20:49.940264+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T15:20:51.092879+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T15:20:52.882465+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T15:20:53.146420+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
