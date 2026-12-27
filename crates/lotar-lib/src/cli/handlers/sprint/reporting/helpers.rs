@@ -1,7 +1,6 @@
 use crate::services::sprint_metrics::SprintBurndownMetric;
 use crate::services::sprint_service::SprintRecord;
 use crate::services::sprint_status::{self, SprintLifecycleState};
-use jiff::SignedDuration;
 use jiff::Timestamp;
 
 pub(crate) fn format_percentage(value: Option<f64>) -> String {
@@ -31,35 +30,6 @@ pub(crate) fn metric_label(metric: SprintBurndownMetric) -> &'static str {
         SprintBurndownMetric::Points => "points",
         SprintBurndownMetric::Hours => "hours",
     }
-}
-
-pub(crate) fn format_duration(duration: SignedDuration) -> String {
-    let mut seconds = duration.as_secs();
-    let negative = seconds < 0;
-    if negative {
-        seconds = -seconds;
-    }
-
-    let days = seconds / 86_400;
-    let hours = (seconds % 86_400) / 3_600;
-    let minutes = (seconds % 3_600) / 60;
-
-    let mut parts = Vec::new();
-    if days > 0 {
-        parts.push(format!("{}d", days));
-    }
-    if hours > 0 {
-        parts.push(format!("{}h", hours));
-    }
-    if minutes > 0 && days == 0 {
-        parts.push(format!("{}m", minutes));
-    }
-    if parts.is_empty() {
-        parts.push("0m".to_string());
-    }
-
-    let text = parts.join(" ");
-    if negative { format!("-{text}") } else { text }
 }
 
 pub(crate) fn select_sprint_id_for_review(records: &[SprintRecord]) -> Option<u32> {

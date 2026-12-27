@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T15:16:02.289603+00:00
-modified: 2026-12-27T15:53:14.001811+00:00
+modified: 2026-12-27T16:18:09.260344+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1976
   - DEV-2096
+  - DEV-2097
 comments:
 - date: 2026-12-27T15:28:55.319622+00:00
   author: claude
@@ -65,6 +66,34 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261227T152905.755Z-22
+- date: 2026-12-27T16:18:07.693368+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2098` is in `main`.
+
+    - Rebased `agent/DEV-2098` onto `main` (`7d69514d83c0`): `f5861822866b`
+    - Waited 18 s after CI for the merge of DEV-2097 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `f5861822866b`: https://github.com/localtaskrepo/lotar/actions/runs/52133361229
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2098` onto `main` (`033916422fc6`): `aa98e3872623`
+    - The CI run passed on `f5861822866b`, and the rebase onto `main` was clean: `aa98e3872623` landed without a new run
+    - Fast-forwarded `main` to `aa98e3872623`
+    - Amended the pending `.tasks` changes into the merged commit: `7d2c28001863`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7d2c28001
+      what: DEV-2098 lotar completions install writes the scripts into the current folder when XDG_DATA_HOME, ZDOTDIR or ZSH is set but empty
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133361229, on `f5861822866b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133361229, on `f5861822866b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133361229, on `f5861822866b` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa32bd426030ad08b5ef1d009ab11ed5444377fc187e54f7cb9f94b679ecc710b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7c14fe8fea2bf1475c829f0b9c5dde43af525fa981cfef94d8c439d567d3479
@@ -94,7 +123,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T15:16:03.338148+00:00
   actor: claude
@@ -171,4 +200,15 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T16:18:07.904590+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2097"]}'
+- at: 2026-12-27T16:18:09.260344+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude

@@ -1,9 +1,10 @@
 use crate::output::OutputRenderer;
-use crate::services::sprint_reports::{SprintReviewContext, SprintStatsContext, SprintSummaryContext};
+use crate::services::sprint_reports::{SprintReviewContext, SprintStatsContext, SprintStatsEffortPayload, SprintSummaryContext};
+use crate::services::sprint_timing::format_duration;
 use crate::storage::sprint::{SprintActual, SprintPlan};
 use crate::utils::time::Rfc3339;
 
-use super::super::helpers::{format_duration, format_float, format_percentage};
+use super::super::helpers::{format_float, format_percentage};
 
 pub(super) fn render_review_text(renderer: &OutputRenderer, context: &SprintReviewContext) {
     let summary = &context.summary;
@@ -126,51 +127,8 @@ pub(super) fn render_summary_text(renderer: &OutputRenderer, context: &SprintSum
         }
     }
 
-    if let Some(points) = payload.metrics.points.as_ref() {
-        renderer.emit_raw_stdout(format_args!(
-            "Points: {} committed • {} done • {} remaining ({} complete)",
-            format_float(points.committed),
-            format_float(points.done),
-            format_float(points.remaining),
-            format_percentage(Some(points.completion_ratio)),
-        ));
-
-        if let Some(capacity) = points.capacity {
-            renderer.emit_raw_stdout(format_args!(
-                "  Capacity: {} planned • {} committed • {} consumed",
-                format_float(capacity),
-                format_percentage(points.capacity_commitment_ratio),
-                format_percentage(points.capacity_consumed_ratio),
-            ));
-
-            if points.committed > capacity + 0.000_1 {
-                renderer.emit_warning(format_args!("Points commitment exceeds capacity by {}.", format_float(points.committed - capacity)));
-            }
-        }
-    }
-
-    if let Some(hours) = payload.metrics.hours.as_ref() {
-        renderer.emit_raw_stdout(format_args!(
-            "Hours: {} committed • {} done • {} remaining ({} complete)",
-            format_float(hours.committed),
-            format_float(hours.done),
-            format_float(hours.remaining),
-            format_percentage(Some(hours.completion_ratio)),
-        ));
-
-        if let Some(capacity) = hours.capacity {
-            renderer.emit_raw_stdout(format_args!(
-                "  Capacity: {} planned • {} committed • {} consumed",
-                format_float(capacity),
-                format_percentage(hours.capacity_commitment_ratio),
-                format_percentage(hours.capacity_consumed_ratio),
-            ));
-
-            if hours.committed > capacity + 0.000_1 {
-                renderer.emit_warning(format_args!("Hour commitment exceeds capacity by {}.", format_float(hours.committed - capacity)));
-            }
-        }
-    }
+    emit_effort(renderer, "Points", "Points", payload.metrics.points.as_ref());
+    emit_effort(renderer, "Hours", "Hour", payload.metrics.hours.as_ref());
 
     if let Some(start) = lifecycle.actual_start.as_ref() {
         renderer.emit_raw_stdout(format_args!("Started: {}", start.to_rfc3339()));
@@ -230,51 +188,8 @@ pub(super) fn render_stats_text(renderer: &OutputRenderer, context: &SprintStats
         }
     }
 
-    if let Some(points) = payload.metrics.points.as_ref() {
-        renderer.emit_raw_stdout(format_args!(
-            "Points: {} committed • {} done • {} remaining ({} complete)",
-            format_float(points.committed),
-            format_float(points.done),
-            format_float(points.remaining),
-            format_percentage(Some(points.completion_ratio)),
-        ));
-
-        if let Some(capacity) = points.capacity {
-            renderer.emit_raw_stdout(format_args!(
-                "  Capacity: {} planned • {} committed • {} consumed",
-                format_float(capacity),
-                format_percentage(points.capacity_commitment_ratio),
-                format_percentage(points.capacity_consumed_ratio),
-            ));
-
-            if points.committed > capacity + 0.000_1 {
-                renderer.emit_warning(format_args!("Points commitment exceeds capacity by {}.", format_float(points.committed - capacity)));
-            }
-        }
-    }
-
-    if let Some(hours) = payload.metrics.hours.as_ref() {
-        renderer.emit_raw_stdout(format_args!(
-            "Hours: {} committed • {} done • {} remaining ({} complete)",
-            format_float(hours.committed),
-            format_float(hours.done),
-            format_float(hours.remaining),
-            format_percentage(Some(hours.completion_ratio)),
-        ));
-
-        if let Some(capacity) = hours.capacity {
-            renderer.emit_raw_stdout(format_args!(
-                "  Capacity: {} planned • {} committed • {} consumed",
-                format_float(capacity),
-                format_percentage(hours.capacity_commitment_ratio),
-                format_percentage(hours.capacity_consumed_ratio),
-            ));
-
-            if hours.committed > capacity + 0.000_1 {
-                renderer.emit_warning(format_args!("Hour commitment exceeds capacity by {}.", format_float(hours.committed - capacity)));
-            }
-        }
-    }
+    emit_effort(renderer, "Points", "Points", payload.metrics.points.as_ref());
+    emit_effort(renderer, "Hours", "Hour", payload.metrics.hours.as_ref());
 
     renderer.emit_raw_stdout("Timeline:");
     if let Some(start) = lifecycle.planned_start.as_ref() {
@@ -308,6 +223,33 @@ pub(super) fn render_stats_text(renderer: &OutputRenderer, context: &SprintStats
     }
     if let Some(duration) = durations.overdue {
         renderer.emit_raw_stdout(format_args!("  Overdue by: {}", format_duration(duration)));
+    }
+}
+
+/// The figures and capacity of one kind of effort, in the summary and the stats.
+/// `noun` names it in the warning.
+fn emit_effort(renderer: &OutputRenderer, label: &str, noun: &str, effort: Option<&SprintStatsEffortPayload>) {
+    let Some(effort) = effort else { return };
+    renderer.emit_raw_stdout(format_args!(
+        "{}: {} committed • {} done • {} remaining ({} complete)",
+        label,
+        format_float(effort.committed),
+        format_float(effort.done),
+        format_float(effort.remaining),
+        format_percentage(Some(effort.completion_ratio)),
+    ));
+
+    if let Some(capacity) = effort.capacity {
+        renderer.emit_raw_stdout(format_args!(
+            "  Capacity: {} planned • {} committed • {} consumed",
+            format_float(capacity),
+            format_percentage(effort.capacity_commitment_ratio),
+            format_percentage(effort.capacity_consumed_ratio),
+        ));
+
+        if effort.committed > capacity + 0.000_1 {
+            renderer.emit_warning(format_args!("{} commitment exceeds capacity by {}.", noun, format_float(effort.committed - capacity)));
+        }
     }
 }
 

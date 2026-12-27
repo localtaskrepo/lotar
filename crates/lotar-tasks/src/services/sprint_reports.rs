@@ -368,7 +368,20 @@ pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, now: Time
     SprintReviewContext { payload, metrics, summary, lifecycle }
 }
 
-pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintStatsContext {
+/// The part that sprint stats and sprint summary report alike.
+struct SprintReport {
+    lifecycle: SprintLifecycleStatus,
+    summary: SprintSummary,
+    detail: SprintDetail,
+    metrics: SprintTaskMetrics,
+    durations: SprintDurations,
+    tasks: SprintStatsCountsPayload,
+    hours: Option<SprintStatsEffortPayload>,
+    points: Option<SprintStatsEffortPayload>,
+    timeline: SprintStatsTimelinePayload,
+}
+
+fn compute_sprint_report(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintReport {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -378,157 +391,77 @@ pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, now: Times
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
     let metrics = summarize_sprint_tasks(&tasks, &done_sets, lifecycle.actual_end);
 
-    let capacity_points = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.points).map(|value| value as f64);
-    let capacity_hours = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.hours).map(|value| value as f64);
+    let capacity = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref());
+    let capacity_points = capacity.and_then(|capacity| capacity.points).map(|value| value as f64);
+    let capacity_hours = capacity.and_then(|capacity| capacity.hours).map(|value| value as f64);
 
     let durations = compute_sprint_durations(record, &lifecycle, now);
 
-    let planned_duration_days = durations.planned.map(duration_to_days);
-    let actual_duration_days = durations.actual.map(duration_to_days);
-    let elapsed_days = durations.elapsed.map(duration_to_days);
-    let remaining_days = durations.remaining.map(duration_to_days);
-    let overdue_days = durations.overdue.map(duration_to_days);
+    SprintReport {
+        tasks: SprintStatsCountsPayload {
+            committed: metrics.total_tasks,
+            done: metrics.done_tasks,
+            remaining: metrics.remaining_tasks_count(),
+            completion_ratio: ratio_usize(metrics.done_tasks, metrics.total_tasks).unwrap_or(0.0),
+        },
+        hours: effort_payload(metrics.total_hours, metrics.done_hours, metrics.remaining_hours(), capacity_hours),
+        points: effort_payload(metrics.total_points, metrics.done_points, metrics.remaining_points(), capacity_points),
+        timeline: SprintStatsTimelinePayload {
+            planned_start: lifecycle.planned_start.map(|dt| dt.to_rfc3339()),
+            actual_start: lifecycle.actual_start.map(|dt| dt.to_rfc3339()),
+            planned_end: lifecycle.planned_end.map(|dt| dt.to_rfc3339()),
+            computed_end: lifecycle.computed_end.map(|dt| dt.to_rfc3339()),
+            actual_end: lifecycle.actual_end.map(|dt| dt.to_rfc3339()),
+            planned_duration_days: durations.planned.map(duration_to_days),
+            actual_duration_days: durations.actual.map(duration_to_days),
+            elapsed_days: durations.elapsed.map(duration_to_days),
+            remaining_days: durations.remaining.map(duration_to_days),
+            overdue_days: durations.overdue.map(duration_to_days),
+        },
+        lifecycle,
+        summary,
+        detail,
+        metrics,
+        durations,
+    }
+}
 
-    let tasks_payload = SprintStatsCountsPayload {
-        committed: metrics.total_tasks,
-        done: metrics.done_tasks,
-        remaining: metrics.remaining_tasks_count(),
-        completion_ratio: ratio_usize(metrics.done_tasks, metrics.total_tasks).unwrap_or(0.0),
-    };
+/// None when the sprint has neither effort of this kind nor a capacity for it.
+fn effort_payload(committed: f64, done: f64, remaining: f64, capacity: Option<f64>) -> Option<SprintStatsEffortPayload> {
+    (committed > 0.0 || done > 0.0 || remaining > 0.0 || capacity.is_some()).then(|| SprintStatsEffortPayload {
+        committed,
+        done,
+        remaining,
+        completion_ratio: ratio(done, committed).unwrap_or(0.0),
+        capacity,
+        capacity_commitment_ratio: capacity.and_then(|cap| ratio(committed, cap)),
+        capacity_consumed_ratio: capacity.and_then(|cap| ratio(done, cap)),
+    })
+}
 
-    let hours_payload = if metrics.total_hours > 0.0 || metrics.done_hours > 0.0 || metrics.remaining_hours() > 0.0 || capacity_hours.is_some() {
-        Some(SprintStatsEffortPayload {
-            committed: metrics.total_hours,
-            done: metrics.done_hours,
-            remaining: metrics.remaining_hours(),
-            completion_ratio: ratio(metrics.done_hours, metrics.total_hours).unwrap_or(0.0),
-            capacity: capacity_hours,
-            capacity_commitment_ratio: capacity_hours.and_then(|cap| ratio(metrics.total_hours, cap)),
-            capacity_consumed_ratio: capacity_hours.and_then(|cap| ratio(metrics.done_hours, cap)),
-        })
-    } else {
-        None
-    };
-
-    let points_payload = if metrics.total_points > 0.0 || metrics.done_points > 0.0 || metrics.remaining_points() > 0.0 || capacity_points.is_some() {
-        Some(SprintStatsEffortPayload {
-            committed: metrics.total_points,
-            done: metrics.done_points,
-            remaining: metrics.remaining_points(),
-            completion_ratio: ratio(metrics.done_points, metrics.total_points).unwrap_or(0.0),
-            capacity: capacity_points,
-            capacity_commitment_ratio: capacity_points.and_then(|cap| ratio(metrics.total_points, cap)),
-            capacity_consumed_ratio: capacity_points.and_then(|cap| ratio(metrics.done_points, cap)),
-        })
-    } else {
-        None
-    };
-
-    let metrics_payload =
-        SprintStatsMetricsPayload { tasks: tasks_payload, hours: hours_payload, points: points_payload, status_breakdown: metrics.status_breakdown.clone() };
-
-    let timeline_payload = SprintStatsTimelinePayload {
-        planned_start: lifecycle.planned_start.map(|dt| dt.to_rfc3339()),
-        actual_start: lifecycle.actual_start.map(|dt| dt.to_rfc3339()),
-        planned_end: lifecycle.planned_end.map(|dt| dt.to_rfc3339()),
-        computed_end: lifecycle.computed_end.map(|dt| dt.to_rfc3339()),
-        actual_end: lifecycle.actual_end.map(|dt| dt.to_rfc3339()),
-        planned_duration_days,
-        actual_duration_days,
-        elapsed_days,
-        remaining_days,
-        overdue_days,
-    };
+pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintStatsContext {
+    let SprintReport { lifecycle, summary, detail, metrics, durations, tasks, hours, points, timeline } = compute_sprint_report(storage, record, now);
 
     let payload = SprintStatsResponse {
         status: "ok",
         sprint: detail,
         lifecycle: SprintReviewLifecyclePayload::from_status(&lifecycle),
-        metrics: metrics_payload,
-        timeline: timeline_payload,
+        metrics: SprintStatsMetricsPayload { tasks, hours, points, status_breakdown: metrics.status_breakdown.clone() },
+        timeline,
     };
 
     SprintStatsContext { payload, metrics, durations, summary, lifecycle }
 }
 
 pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintSummaryContext {
-    let lifecycle = sprint_status::derive_status(&record.sprint, now);
-    let summary = SprintSummary::from_record(record, &lifecycle);
-    let detail = SprintDetail::from_record(record, &summary, &lifecycle);
-
-    let tasks = SprintService::load_tasks_for_record(storage, record);
-
-    let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets, lifecycle.actual_end);
-
-    let capacity_points = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.points).map(|value| value as f64);
-    let capacity_hours = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.hours).map(|value| value as f64);
-
-    let durations = compute_sprint_durations(record, &lifecycle, now);
-
-    let planned_duration_days = durations.planned.map(duration_to_days);
-    let actual_duration_days = durations.actual.map(duration_to_days);
-    let elapsed_days = durations.elapsed.map(duration_to_days);
-    let remaining_days = durations.remaining.map(duration_to_days);
-    let overdue_days = durations.overdue.map(duration_to_days);
-
-    let tasks_payload = SprintStatsCountsPayload {
-        committed: metrics.total_tasks,
-        done: metrics.done_tasks,
-        remaining: metrics.remaining_tasks_count(),
-        completion_ratio: ratio_usize(metrics.done_tasks, metrics.total_tasks).unwrap_or(0.0),
-    };
-
-    let hours_payload = if metrics.total_hours > 0.0 || metrics.done_hours > 0.0 || metrics.remaining_hours() > 0.0 || capacity_hours.is_some() {
-        Some(SprintStatsEffortPayload {
-            committed: metrics.total_hours,
-            done: metrics.done_hours,
-            remaining: metrics.remaining_hours(),
-            completion_ratio: ratio(metrics.done_hours, metrics.total_hours).unwrap_or(0.0),
-            capacity: capacity_hours,
-            capacity_commitment_ratio: capacity_hours.and_then(|cap| ratio(metrics.total_hours, cap)),
-            capacity_consumed_ratio: capacity_hours.and_then(|cap| ratio(metrics.done_hours, cap)),
-        })
-    } else {
-        None
-    };
-
-    let points_payload = if metrics.total_points > 0.0 || metrics.done_points > 0.0 || metrics.remaining_points() > 0.0 || capacity_points.is_some() {
-        Some(SprintStatsEffortPayload {
-            committed: metrics.total_points,
-            done: metrics.done_points,
-            remaining: metrics.remaining_points(),
-            completion_ratio: ratio(metrics.done_points, metrics.total_points).unwrap_or(0.0),
-            capacity: capacity_points,
-            capacity_commitment_ratio: capacity_points.and_then(|cap| ratio(metrics.total_points, cap)),
-            capacity_consumed_ratio: capacity_points.and_then(|cap| ratio(metrics.done_points, cap)),
-        })
-    } else {
-        None
-    };
-
-    let metrics_payload =
-        SprintSummaryReportMetrics { tasks: tasks_payload, hours: hours_payload, points: points_payload, blocked: metrics.blocked_tasks.len() };
-
-    let timeline_payload = SprintStatsTimelinePayload {
-        planned_start: lifecycle.planned_start.map(|dt| dt.to_rfc3339()),
-        actual_start: lifecycle.actual_start.map(|dt| dt.to_rfc3339()),
-        planned_end: lifecycle.planned_end.map(|dt| dt.to_rfc3339()),
-        computed_end: lifecycle.computed_end.map(|dt| dt.to_rfc3339()),
-        actual_end: lifecycle.actual_end.map(|dt| dt.to_rfc3339()),
-        planned_duration_days,
-        actual_duration_days,
-        elapsed_days,
-        remaining_days,
-        overdue_days,
-    };
+    let SprintReport { lifecycle, summary, detail, metrics, durations, tasks, hours, points, timeline } = compute_sprint_report(storage, record, now);
 
     let payload = SprintSummaryReportResponse {
         status: "ok",
         sprint: detail,
         lifecycle: SprintReviewLifecyclePayload::from_status(&lifecycle),
-        metrics: metrics_payload,
-        timeline: timeline_payload,
+        metrics: SprintSummaryReportMetrics { tasks, hours, points, blocked: metrics.blocked_tasks.len() },
+        timeline,
         blocked_tasks: metrics.blocked_tasks.clone(),
     };
 
