@@ -1,0 +1,208 @@
+//! DEV-1928: `lotar init --dry-run` makes the checks of the real command,
+//! says what would happen to each file, and creates nothing.
+
+use crate::common::cli::silent_in;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Output;
+use tempfile::TempDir;
+
+fn run(dir: &Path, args: &[&str]) -> Output {
+    let mut cmd = silent_in(dir);
+    for var in ["LOTAR_TASKS_DIR", "LOTAR_WORKSPACE_ROOT", "LOTAR_PROJECT", "LOTAR_DEFAULT_PROJECT"] {
+        cmd.env_remove(var);
+    }
+    cmd.args(args).output().unwrap()
+}
+
+fn ok(dir: &Path, args: &[&str]) -> Output {
+    let output = run(dir, args);
+    assert!(output.status.success(), "{args:?}: {output:?}");
+    output
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// Every file (with its content) and folder below `dir`.
+fn tree(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+    let mut found = BTreeMap::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(tree(&path));
+            found.insert(path, None);
+        } else {
+            let content = fs::read(&path).unwrap();
+            found.insert(path, Some(content));
+        }
+    }
+    found
+}
+
+/// Runs `args` as a dry run, under both command names, and checks that it changes nothing.
+fn dry(dir: &Path, args: &[&str]) -> Output {
+    let before = tree(dir);
+    let alias = run(dir, &[&["init", "--yes", "--dry-run"], args].concat());
+    let canonical = run(dir, &[&["config", "init", "--yes", "--dry-run"], args].concat());
+    assert_eq!(alias, canonical, "{args:?}");
+    assert_eq!(tree(dir), before, "{args:?} changed files");
+    alias
+}
+
+fn dry_ok(dir: &Path, args: &[&str]) -> Output {
+    let output = dry(dir, args);
+    assert!(output.status.success(), "{args:?}: {output:?}");
+    output
+}
+
+/// A workspace with project `backend` in BACK, which is `default.project`.
+fn workspace() -> TempDir {
+    let tmp = TempDir::new().unwrap();
+    ok(tmp.path(), &["init", "--yes", "--project=backend"]);
+    tmp
+}
+
+fn global_line(output: &Output) -> String {
+    stdout(output).lines().find(|line| line.contains("Global config:")).unwrap_or_default().to_string()
+}
+
+#[test]
+fn a_dry_run_fails_as_the_real_command_does() {
+    let cases: [(&[&str], &str); 5] = [
+        (&["--project=team2"], "TEAM"),
+        (&["--project=frontend", "--copy-from=NOPE"], "Source project 'NOPE' does not exist"),
+        (&["--project=other", "--prefix=OTHER"], "Project config already exists"),
+        (&["--global", "--workflow=agile"], "Global config already exists"),
+        (&["--project=roles", "--copy-from=OTHER", "--states=Open,Closed"], "gives roles to statuses the new project doesn't have"),
+    ];
+    let tmp = workspace();
+    ok(tmp.path(), &["init", "--yes", "--project=team"]);
+    let other = tmp.path().join(".tasks/OTHER");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("config.yml"), "issue:\n  done_states: [Done]\n").unwrap();
+    for (args, message) in cases {
+        for format in [&[][..], &["--format=json"]] {
+            let args = [args, format].concat();
+            let preview = dry(tmp.path(), &args);
+            let before = tree(tmp.path());
+            let real = run(tmp.path(), &[&["init", "--yes"], &args[..]].concat());
+            assert!(!real.status.success(), "{args:?}: {real:?}");
+            assert!(stderr(&real).contains(message), "{args:?}: {real:?}");
+            assert_eq!(preview, real, "{args:?}");
+            assert_eq!(tree(tmp.path()), before);
+        }
+    }
+}
+
+#[test]
+fn force_lets_the_dry_run_succeed_where_the_real_command_does() {
+    let tmp = workspace();
+    for (args, line) in [
+        (&["--project=backend", "--force"][..], "BACK/config.yml (overwritten)"),
+        (&["--global", "--workflow=agile", "--force"], ".tasks/config.yml (updated)"),
+    ] {
+        let text = stdout(&dry_ok(tmp.path(), args)).replace('\\', "/");
+        assert!(text.contains(line), "{text}");
+        ok(tmp.path(), &[&["init", "--yes"], args].concat());
+    }
+}
+
+#[test]
+fn a_dry_run_shows_the_warnings_of_the_real_run() {
+    for (args, warning) in [
+        (&["--project=app", "--states=Todo", "--default-status=Foo"][..], "Foo"),
+        (&["--project=app", "--workflow=agent-pipeline", "--states=Todo,Done"], "name statuses this project doesn't have"),
+    ] {
+        let tmp = TempDir::new().unwrap();
+        let preview = dry_ok(tmp.path(), args);
+        let real = ok(tmp.path(), &[&["init", "--yes"], args].concat());
+        assert!(stderr(&preview).contains(warning), "{args:?}: {preview:?}");
+        assert_eq!(stderr(&preview), stderr(&real), "{args:?}");
+    }
+}
+
+#[test]
+fn an_existing_automation_file_is_left_out_of_the_plan_without_force() {
+    let args = ["--project=mobile", "--workflow=agent-pipeline", "--states=Todo,Done"];
+    let tmp = TempDir::new().unwrap();
+    fs::create_dir_all(tmp.path().join(".tasks/MOBI")).unwrap();
+    fs::write(tmp.path().join(".tasks/MOBI/automation.yml"), "automation:\n  rules: []\n").unwrap();
+
+    let forced = dry_ok(tmp.path(), &[&args[..], &["--force"]].concat());
+    assert!(stdout(&forced).contains("automation.yml (overwritten)"), "{forced:?}");
+    assert!(stderr(&forced).contains("name statuses this project doesn't have"), "{forced:?}");
+
+    let preview = dry_ok(tmp.path(), &args);
+    assert!(stdout(&preview).contains("automation.yml (unchanged)"), "{preview:?}");
+    assert!(stderr(&preview).contains("Skipping existing"), "{preview:?}");
+    let real = ok(tmp.path(), &[&["init", "--yes"], &args[..]].concat());
+    assert_eq!(stderr(&preview), stderr(&real));
+}
+
+#[test]
+fn the_global_config_line_says_what_will_happen() {
+    let tmp = TempDir::new().unwrap();
+    let args = ["--project=frontend"];
+    let global = tmp.path().join(".tasks/config.yml");
+    assert!(global_line(&dry_ok(tmp.path(), &args)).ends_with("config.yml (new, default.project=FRON)"));
+
+    fs::create_dir(tmp.path().join(".tasks")).unwrap();
+    fs::write(&global, "default:\n  assignee: alice\n").unwrap();
+    assert!(global_line(&dry_ok(tmp.path(), &args)).ends_with("config.yml (setting default.project=FRON)"));
+    ok(tmp.path(), &["init", "--yes", "--project=frontend"]);
+    assert!(fs::read_to_string(&global).unwrap().contains("project: FRON"));
+
+    let line = global_line(&dry_ok(tmp.path(), &["--project=backend"]));
+    assert!(line.ends_with("config.yml (unchanged, default.project=FRON)"), "{line}");
+    let before = fs::read(&global).unwrap();
+    ok(tmp.path(), &["init", "--yes", "--project=backend"]);
+    assert_eq!(fs::read(&global).unwrap(), before);
+}
+
+#[test]
+fn json_output_is_one_object_with_the_planned_paths() {
+    let plan = |dir: &Path, args: &[&str]| -> Value {
+        let output = dry_ok(dir, &[args, &["--format=json"]].concat());
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|e| panic!("{e}: {output:?}"))
+    };
+    let actions = |plan: &Value| -> Vec<(String, String, String)> {
+        let text = |item: &Value, key: &str| item[key].as_str().unwrap_or_default().to_string();
+        let file = |path: String| path.replace('\\', "/").rsplit_once(".tasks/").map(|(_, file)| file.to_string()).unwrap_or_default();
+        plan["plan"].as_array().unwrap().iter().map(|item| (text(item, "kind"), file(text(item, "path")), text(item, "action"))).collect()
+    };
+    let expect = |items: &[(&str, &str, &str)]| -> Vec<(String, String, String)> {
+        items.iter().map(|(kind, path, action)| (kind.to_string(), path.to_string(), action.to_string())).collect()
+    };
+
+    let tmp = workspace();
+    let project = plan(tmp.path(), &["--project=frontend", "--workflow=agent-team", "--with=sync:jira"]);
+    assert_eq!(project["status"], "success");
+    assert_eq!(project["dry_run"], true);
+    assert_eq!(project["workflow"], "default");
+    assert_eq!(project["prefix"], "FRON");
+    assert_eq!(
+        actions(&project),
+        expect(&[
+            ("project_config", "FRON/config.yml", "create"),
+            ("global_config", "config.yml", "unchanged"),
+            ("automation", "FRON/automation.yml", "create"),
+            ("agent_template", "FRON/config.yml", "merge"),
+            ("sync_jira", "FRON/config.yml", "append"),
+        ])
+    );
+
+    let global = plan(tmp.path(), &["--global", "--with=agents,automation", "--force"]);
+    assert_eq!(global["prefix"], Value::Null);
+    assert_eq!(
+        actions(&global),
+        expect(&[("global_config", "config.yml", "update"), ("automation", "automation.yml", "create"), ("agents_example", "config.yml", "append")])
+    );
+}

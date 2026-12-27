@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T00:11:07.323809+00:00
-modified: 2026-12-27T00:22:14.895497+00:00
+modified: 2026-12-27T00:34:13.523120+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1928
+  - DEV-1934
 comments:
 - date: 2026-12-27T00:21:54.333189+00:00
   author: claude
@@ -40,6 +41,7 @@ comments:
   job: job-20261227T001601.566Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae281cce4cd1b9bf8f0e5401b78bbe8762ead2ca8bdeee5156c8f53509d439139
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa47f5d33874aa0e5cd6aed4f7767745db23b053bfbbda600c3313a82df44d1b6
 description: |-
   `lotar init --global` writes its config without checking it, so a default that isn't in its list is saved without a word. A project init validates the same settings and warns.
 
@@ -98,4 +100,14 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T00:27:43.447535+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1934"]}'
+- at: 2026-12-27T00:34:13.523120+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa47f5d33874aa0e5cd6aed4f7767745db23b053bfbbda600c3313a82df44d1b6
 fix_provider: claude

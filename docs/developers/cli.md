@@ -98,7 +98,7 @@ Each section links to relevant source files and tests. Additions should follow t
 - **User help:** [../help/config.md](../help/config.md) & [../help/templates.md](../help/templates.md)
 - **Implementation:** Args in `crates/lotar-lib/src/cli/args/config.rs`; handlers under `crates/lotar-lib/src/cli/handlers/config/{show,set,validate,normalize}.rs` and in the `config/init/` directory, plus the renderer utilities in `render.rs`.
 - **Services:** `services::config_service` for persistence + schema validation; template sources under `crates/lotar-lib/src/cli/handlers/config/init/templates/`.
-- **Tests:** `crates/lotar-lib/tests/config_validation_test.rs`, `crates/lotar-lib/tests/config_integration_test.rs`, `crates/lotar-lib/tests/config_service_branch_alias_test.rs`, `crates/lotar-lib/tests/config_set_categories_tags_test.rs`, `crates/lotar-lib/tests/config_explain_test.rs`.
+- **Tests:** `crates/lotar-lib/tests/config_validation_test.rs`, `crates/lotar-lib/tests/config_integration_test.rs`, `crates/lotar-lib/tests/config_service_branch_alias_test.rs`, `crates/lotar-lib/tests/config_set_categories_tags_test.rs`, `crates/lotar-lib/tests/config_explain_test.rs`, `crates/lotar-lib/tests/cli_init_behavior_test.rs`, `crates/lotar-lib/tests/dev1928_init_dry_run_test.rs`.
 
 ### lotar templates
 

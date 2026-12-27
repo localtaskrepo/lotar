@@ -7,7 +7,7 @@
 
 use crate::errors::LoTaRResult;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::output::OutputRenderer;
 
@@ -93,6 +93,38 @@ impl ScaffoldPlan {
     }
 }
 
+/// The config file init writes: the project's, else the global one.
+pub fn config_path(tasks_root: &Path, project_prefix: Option<&str>) -> PathBuf {
+    match project_prefix {
+        Some(p) => crate::utils::paths::project_config_path(tasks_root, p),
+        None => crate::utils::paths::global_config_path(tasks_root),
+    }
+}
+
+/// Where the plan's `automation.yml` goes, if it has one.
+pub fn automation_path(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPlan) -> Option<PathBuf> {
+    if matches!(plan.automation, AutomationScaffold::None) {
+        return None;
+    }
+    Some(match project_prefix {
+        Some(p) => crate::utils::paths::project_automation_path(tasks_root, p),
+        None => crate::utils::paths::global_automation_path(tasks_root),
+    })
+}
+
+/// Whether [`apply`] would write `automation.yml`; warns when an existing one stays.
+pub fn writes_automation(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPlan, force: bool, renderer: &OutputRenderer) -> bool {
+    automation_path(tasks_root, project_prefix, plan).is_some_and(|path| may_write(&path, force, renderer))
+}
+
+fn may_write(path: &Path, force: bool, renderer: &OutputRenderer) -> bool {
+    if path.exists() && !force {
+        renderer.emit_warning(format_args!("Skipping existing {} (use --force to overwrite)", path.display()));
+        return false;
+    }
+    true
+}
+
 /// Write scaffold files. Paths are relative to the provided tasks root.
 /// When `project_prefix` is `Some`, scaffolds are written to the project dir.
 /// Returns whether it wrote `automation.yml` (an existing one stays without `force`).
@@ -103,40 +135,27 @@ pub fn apply(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPla
     }
 
     // automation.yml
-    if let Some(content) = automation_yaml(&plan.automation) {
-        let path = match project_prefix {
-            Some(p) => crate::utils::paths::project_automation_path(tasks_root, p),
-            None => crate::utils::paths::global_automation_path(tasks_root),
-        };
+    if let (Some(path), Some(content)) = (automation_path(tasks_root, project_prefix, plan), automation_yaml(&plan.automation)) {
         wrote_automation = write_scaffold(&path, &content, force, renderer)?;
     }
 
     // The example agent profile is appended to the config as a commented
     // block; agent templates are merged into the config by the caller.
     if matches!(plan.agents, AgentsScaffold::Example) {
-        let target = match project_prefix {
-            Some(p) => crate::utils::paths::project_config_path(tasks_root, p),
-            None => crate::utils::paths::global_config_path(tasks_root),
-        };
-        append_comment_block(&target, AGENTS_EXAMPLE_BLOCK, "agents", renderer)?;
+        append_comment_block(&config_path(tasks_root, project_prefix), AGENTS_EXAMPLE_BLOCK, "agents", renderer)?;
     }
 
     // sync remotes — append to project config (or global config) as a
     // commented block. Small scaffolds stay inline as requested.
     if !plan.sync_remotes.is_empty() {
-        let target = match project_prefix {
-            Some(p) => crate::utils::paths::project_config_path(tasks_root, p),
-            None => crate::utils::paths::global_config_path(tasks_root),
-        };
-        append_sync_comment(&target, &plan.sync_remotes, renderer)?;
+        append_sync_comment(&config_path(tasks_root, project_prefix), &plan.sync_remotes, renderer)?;
     }
 
     Ok(wrote_automation)
 }
 
 fn write_scaffold(path: &Path, content: &str, force: bool, renderer: &OutputRenderer) -> LoTaRResult<bool> {
-    if path.exists() && !force {
-        renderer.emit_warning(format_args!("Skipping existing {} (use --force to overwrite)", path.display()));
+    if !may_write(path, force, renderer) {
         return Ok(false);
     }
     if let Some(parent) = path.parent() {

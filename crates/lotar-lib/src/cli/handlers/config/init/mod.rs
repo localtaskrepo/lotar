@@ -1,12 +1,13 @@
 //! Orchestrator for `lotar init` / `lotar config init`.
 
 mod builder;
+mod plan;
 mod scaffolds;
 mod wizard;
 
 use crate::errors::LoTaRResult;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::ConfigHandler;
 use crate::config::manager::ConfigManager;
@@ -17,6 +18,7 @@ use crate::utils::project::{check_generated_prefix_owner, generate_project_prefi
 use crate::workspace::TasksDirectoryResolver;
 
 use builder::{InitOverrides, WorkflowPreset};
+use plan::InitPlan;
 use scaffolds::{AgentsScaffold, AutomationScaffold, ScaffoldPlan, SyncRemote};
 use wizard::{WizardInputs, WizardOutcome};
 
@@ -91,24 +93,10 @@ impl ConfigHandler {
         validate_init_path(&tasks_root, Some(&prefix))?;
         validate_init_path(&tasks_root, None)?;
         // Fail before creating a project if the global config cannot be preserved.
-        load_existing_global(&crate::utils::paths::global_config_path(&tasks_root))?;
-        let project_config_path = crate::utils::paths::project_config_path(&tasks_root, &prefix);
         let global_config_path = crate::utils::paths::global_config_path(&tasks_root);
+        let existing_global = load_existing_global(&global_config_path)?;
 
-        if args.dry_run {
-            renderer.emit_info(format_args!("DRY RUN — workflow '{}', prefix '{}'", outcome.workflow.label(), prefix));
-            renderer.emit_raw_stdout(format_args!("  • Project config: {}", project_config_path.display()));
-            if !global_config_path.exists() {
-                renderer.emit_raw_stdout(format_args!("  • Global config: {} (new)", global_config_path.display()));
-            } else {
-                renderer.emit_raw_stdout(format_args!("  • Global config: {} (ensuring default.project={})", global_config_path.display(), prefix));
-            }
-            render_scaffold_plan(&tasks_root, Some(&prefix), &scaffolds, renderer);
-            renderer.emit_success("Dry run completed. Re-run without --dry-run to apply.");
-            return Ok(());
-        }
-
-        // Build and write project config.
+        // Build and check the project config; a dry run stops before the first write.
         let mut project_config = builder::build_project_config(&project_name, outcome.workflow, &overrides);
         if let Some(yaml) = scaffolds::agent_template_config(&scaffolds.agents) {
             let template =
@@ -129,20 +117,32 @@ impl ConfigHandler {
             builder::missing_states(named.iter().map(String::as_str), &builder::effective_states(&project_config, &tasks_root)?)
         };
 
-        write_project_config(&tasks_root, &prefix, &project_name, &project_config, args.force, renderer)?;
+        check_project_config(&tasks_root, &prefix, &project_config, args.force, renderer)?;
 
-        // Always ensure a global config exists with default.project set.
-        ensure_global_config_has_default(&tasks_root, &prefix, renderer)?;
-
-        // Scaffolds (project-scoped).
-        let wrote_automation = scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)?;
-        if wrote_automation && !missing.is_empty() {
+        let writes_automation = if args.dry_run {
+            let mut plan = InitPlan::default();
+            plan.project_config(&crate::utils::paths::project_config_path(&tasks_root, &prefix));
+            plan.default_project(&global_config_path, existing_global.as_ref(), &prefix);
+            plan.scaffolds(&tasks_root, Some(&prefix), &scaffolds, args.force);
+            plan.emit(renderer, outcome.workflow.label(), Some(&prefix));
+            scaffolds::writes_automation(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)
+        } else {
+            write_project_config(&tasks_root, &prefix, &project_name, &project_config, renderer)?;
+            // Always ensure a global config exists with default.project set.
+            ensure_global_config_has_default(&tasks_root, existing_global, &prefix, renderer)?;
+            // Scaffolds (project-scoped).
+            scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)?
+        };
+        if writes_automation && !missing.is_empty() {
             renderer.emit_warning(format_args!(
                 "The rules in {} name statuses this project doesn't have: {}. Change them to the project's own statuses, or add these to issue.states, before you assign a ticket to an agent; `lotar config validate --project={}` checks the rules.",
                 crate::utils::paths::project_automation_path(&tasks_root, &prefix).display(),
                 missing.join(", "),
                 prefix
             ));
+        }
+        if args.dry_run {
+            return Ok(());
         }
 
         // Invalidate caches so subsequent commands see the fresh config.
@@ -164,14 +164,6 @@ fn init_global(
     validate_init_path(tasks_root, None)?;
     let existing = load_existing_global(&global_path)?;
 
-    if args.dry_run {
-        renderer.emit_info(format_args!("DRY RUN — global workflow '{}'", workflow.label()));
-        renderer.emit_raw_stdout(format_args!("  • Global config: {}", global_path.display()));
-        render_scaffold_plan(tasks_root, None, scaffolds, renderer);
-        renderer.emit_success("Dry run completed. Re-run without --dry-run to apply.");
-        return Ok(());
-    }
-
     if global_path.exists() && !args.force {
         return Err(format!("Global config already exists at {}. Use --force to overwrite.", global_path.display()).into());
     }
@@ -181,6 +173,15 @@ fn init_global(
         let template = crate::config::normalization::parse_global_from_yaml_str(&yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
         builder::apply_agent_template_global(&mut cfg, template, overrides);
     }
+    if args.dry_run {
+        let mut plan = InitPlan::default();
+        plan.global_config(&global_path);
+        plan.scaffolds(tasks_root, None, scaffolds, args.force);
+        plan.emit(renderer, workflow.label(), None);
+        scaffolds::writes_automation(tasks_root, None, scaffolds, args.force, renderer);
+        return Ok(());
+    }
+
     crate::config::operations::overwrite_global_config(tasks_root, &cfg)?;
     renderer.emit_success(format_args!("Global configuration initialized at: {}", global_path.display()));
 
@@ -189,13 +190,13 @@ fn init_global(
     Ok(())
 }
 
-fn write_project_config(tasks_root: &Path, prefix: &str, project_name: &str, cfg: &ProjectConfig, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
+/// Fails when the project's config can't be written, and shows its warnings.
+fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
     validate_init_path(tasks_root, Some(prefix))?;
     let path = crate::utils::paths::project_config_path(tasks_root, prefix);
     if path.exists() && !force {
         return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()).into());
     }
-    // Validate before writing.
     let validator = crate::config::validation::ConfigValidator::new(tasks_root);
     let result = validator.validate_project_config(cfg);
     for w in &result.warnings {
@@ -207,26 +208,23 @@ fn write_project_config(tasks_root: &Path, prefix: &str, project_name: &str, cfg
         }
         return Err("Generated project configuration failed validation".into());
     }
+    Ok(())
+}
 
+fn write_project_config(tasks_root: &Path, prefix: &str, project_name: &str, cfg: &ProjectConfig, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let path = crate::utils::paths::project_config_path(tasks_root, prefix);
     crate::config::operations::overwrite_project_config(tasks_root, prefix, cfg)?;
     renderer.emit_success(format_args!("Project '{}' initialized at: {}", project_name, path.display()));
     Ok(())
 }
 
-fn ensure_global_config_has_default(tasks_root: &Path, prefix: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
+fn ensure_global_config_has_default(tasks_root: &Path, existing: Option<GlobalConfig>, prefix: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let path = crate::utils::paths::global_config_path(tasks_root);
-    if path.exists() {
-        match crate::config::persistence::load_global_config(Some(tasks_root)) {
-            Ok(mut cfg) => {
-                if cfg.default_project.is_empty() {
-                    cfg.default_project = prefix.to_string();
-                    ConfigManager::save_global_config(tasks_root, &cfg)?;
-                    renderer.emit_info(format_args!("Set default_project to '{}' in {}", prefix, path.display()));
-                }
-            }
-            Err(e) => {
-                return Err(format!("Could not parse existing global config: {}", e).into());
-            }
+    if let Some(mut cfg) = existing {
+        if cfg.default_project.is_empty() {
+            cfg.default_project = prefix.to_string();
+            ConfigManager::save_global_config(tasks_root, &cfg)?;
+            renderer.emit_info(format_args!("Set default_project to '{}' in {}", prefix, path.display()));
         }
         return Ok(());
     }
@@ -267,33 +265,6 @@ fn validate_init_path(tasks_root: &Path, prefix: Option<&str>) -> LoTaRResult<()
         }
     }
     Ok(())
-}
-
-fn render_scaffold_plan(tasks_root: &Path, prefix: Option<&str>, plan: &ScaffoldPlan, renderer: &OutputRenderer) {
-    if plan.is_empty() {
-        return;
-    }
-    if !matches!(plan.automation, AutomationScaffold::None) {
-        let p: PathBuf = match prefix {
-            Some(p) => crate::utils::paths::project_automation_path(tasks_root, p),
-            None => crate::utils::paths::global_automation_path(tasks_root),
-        };
-        renderer.emit_raw_stdout(format_args!("  • Automation scaffold: {}", p.display()));
-    }
-    match plan.agents {
-        AgentsScaffold::None => {}
-        AgentsScaffold::Example => renderer.emit_raw_stdout("  • Agents scaffold (commented): example profile appended to the config"),
-        AgentsScaffold::Pipeline | AgentsScaffold::Reviewed | AgentsScaffold::Team => {
-            renderer.emit_raw_stdout("  • Agent template: statuses, agent profiles and worktree settings merged into the config")
-        }
-    }
-    for r in &plan.sync_remotes {
-        let label = match r {
-            SyncRemote::Jira => "jira",
-            SyncRemote::GitHub => "github",
-        };
-        renderer.emit_raw_stdout(format_args!("  • Sync scaffold (commented): {}", label));
-    }
 }
 
 fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> LoTaRResult<InitOverrides> {

@@ -55,7 +55,10 @@ Behavior:
 - Overrides: `--default-assignee`, `--default-reporter`, `--default-priority`, `--default-status`, `--states`, `--types`, `--priorities`, `--tags` (comma-separated for lists).
 - `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`), its types with `issue.bug_types`, its tags and custom fields with their properties (colour, type); see [Templates](templates.md#initializing-from-a-template).
 - `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults.
-- `--dry-run` prints the resolved plan (paths and scaffolds) without touching disk.
+- `--dry-run` makes the checks of the real command and creates no file or folder. Where the real command would refuse (an existing config without `--force`, an unknown `--copy-from` source, an invalid config), it fails with the same message and exit code; otherwise it shows the same warnings and prints the plan:
+  - Each path, and what happens to a file that exists: `overwritten`, `updated` or `unchanged`.
+  - The global config is `new`, gets `default.project` because it has none (`setting default.project=FRON`), or stays as it is (`unchanged, default.project=BACK`).
+  - `--format json` prints one object with `status`, `message`, `dry_run`, `workflow`, `prefix` (null with `--global`) and `plan`, a list of `{kind, action, path}`. `kind` is `project_config`, `global_config`, `automation`, `agent_template`, `agents_example`, `sync_jira` or `sync_github`; `action` is `create`, `overwrite`, `update`, `set_default_project`, `unchanged`, `merge` or `append`. Warnings and errors go to stderr.
 - `--force` overwrites existing config / scaffold files: the config is written fresh in canonical form, so its old comments and unknown keys are gone.
 - Without `--prefix`, init refuses a project name that shortens to the prefix of a project with another name (`team2` when `TEAM` belongs to `team`), also with `--force` and `--dry-run`. No file changes; the error names that project and a free `--prefix`. The same project name in any letter case is reinitialized with `--force`.
 - Prefix syntax and destination safety are checked even with `--force` and before creating a missing tasks directory. Absolute paths, traversal, and symlinked config destinations are rejected; force only bypasses the overwrite check and, with an explicit `--prefix`, the collision check: `--prefix=TEAM --force` overwrites whatever project `TEAM` holds.
@@ -230,6 +233,8 @@ Use `--dry-run` to preview changes without applying them:
 lotar config init --project=TestProject --dry-run
 # Output: ℹ️  DRY RUN — workflow 'default', prefix 'TEST'
 #   • Project config: <tasks dir>/TEST/config.yml
+#   • Global config: <tasks dir>/config.yml (new, default.project=TEST)
+# ✅ Dry run completed. Re-run without --dry-run to apply.
 ```
 
 ### Validation & Conflict Detection

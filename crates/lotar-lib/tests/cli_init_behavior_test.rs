@@ -372,11 +372,7 @@ fn dry_run_writes_no_files() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
     silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=App", "--dry-run"]);
-    let tasks = tmp.path().join(".tasks");
-    if tasks.exists() {
-        let has_files = walkdir(&tasks).into_iter().any(|p| p.is_file());
-        assert!(!has_files, "dry-run must not write any files");
-    }
+    assert!(!tmp.path().join(".tasks").exists(), "dry-run must not create a file or folder");
 }
 
 #[test]

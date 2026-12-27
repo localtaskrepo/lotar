@@ -1,15 +1,50 @@
 title: Sorting by a number field lists 10 before 9, and sorting by title lists Zeta before apple
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T00:07:14.330989+00:00
-modified: 2026-12-27T00:07:55.923357+00:00
+modified: 2026-12-27T00:33:34.699639+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1929
+  - DEV-1936
+comments:
+- date: 2026-12-27T00:33:21.646852+00:00
+  author: claude
+  text: |-
+    Number fields now sort by value and titles ignore letter case and accents, in `lotar list`, REST, MCP and the web UI.
+
+    - **Number fields:** no value, then `-1, 2, 9, 10, 10.5`, then other text. `10` and `'10'` count the same, by the rule `--sum` uses.
+    - **Titles:** `apple, Banana, beta two, four, Ünder three, Zeta one`.
+    - **My choice:** an empty value (`Points:` or `''`) comes after tickets without the field and before numbers. `--sum` counts it as missing, and it already sorted there.
+    - **Tests:** the new tests failed before the fix. Rust and `taskSort.spec.ts` read the same cases from `crates/lotar-tasks/tests/fixtures/sort_cases.json`. Two older tests expected capitals first; I changed them to the new order.
+    - **Help:** `docs/help/list.md` describes both orders.
+    - **Follow-up:** DEV-1936. The dependency graph doesn't know which fields are versions, so it can sort them wrongly. It did so before this change too.
+    - **Overlap with main:** none; main has no newer commits.
+  report:
+    commits:
+    - hash: 96af2fb80
+      what: the fix, tests and help text
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its separate parts, side by side
+    - command: cargo nextest run (lotar-tasks and the sort, search, sum and custom field tests)
+      result: passed
+      reason: 422 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 1981 UI tests and the smoke specs it picked
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review and merge
+  job: job-20261227T000756.177Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e2d06dd9cc9fb7ce46d6b476d7b95671640b04ffb6576fdff4da24e28781089
 description: |-
   Two sort keys give an order a reader doesn't expect, in `lotar list` and REST. The web UI's own sort has the same rules in its code. Found in the spare pass DEV-1929 with `0.18.0-next.50` in a scratch project.
 
@@ -26,15 +61,15 @@ description: |-
 
   Orders below are ascending; descending is the exact reverse, except that equal values stay in ID order, as today.
 
-  - [ ] `field:<name>` / `custom:<name>`: missing values first (as now), then numbers by value (`-1, 2, 9, 10, 10.5`), then all other text in today's text order.
-  - [ ] A value counts as a number by the rule `--sum` uses (`sum_field` in `task_list.rs`: trimmed, parses as a finite number), whether the YAML has `10` or `'10'`. `10` and `10.0` are equal. `inf` and `NaN` are text.
-  - [ ] Mixed values (`2`, `abc`, `10`) always give the same order, whatever order the tickets were read in.
-  - [ ] Fields declared `type: version` sort as before.
-  - [ ] `title`: letter case and Latin accents don't matter (the rule of `fold` in `crates/lotar-core/src/utils/text_search.rs`): `apple, Banana, beta two, four, Ünder three, Zeta one`. Titles equal under that rule stay in ID order.
-  - [ ] `lotar list`, `GET /api/tasks/list`, MCP `task_list` and the web's Tasks, Board and Sprints sorting give the same order. Rust and `taskSort.spec.ts` check it against one shared cases file, as `version_sort_cases.json` does for versions.
-  - [ ] Other sort keys keep their order.
-  - [ ] `docs/help/list.md` says how number fields and titles sort.
-  - [ ] A failing test comes first for each of the two.
+  - [x] `field:<name>` / `custom:<name>`: missing values first (as now), then numbers by value (`-1, 2, 9, 10, 10.5`), then all other text in today's text order.
+  - [x] A value counts as a number by the rule `--sum` uses (`sum_field` in `task_list.rs`: trimmed, parses as a finite number), whether the YAML has `10` or `'10'`. `10` and `10.0` are equal. `inf` and `NaN` are text.
+  - [x] Mixed values (`2`, `abc`, `10`) always give the same order, whatever order the tickets were read in.
+  - [x] Fields declared `type: version` sort as before.
+  - [x] `title`: letter case and Latin accents don't matter (the rule of `fold` in `crates/lotar-core/src/utils/text_search.rs`): `apple, Banana, beta two, four, Ünder three, Zeta one`. Titles equal under that rule stay in ID order.
+  - [x] `lotar list`, `GET /api/tasks/list`, MCP `task_list` and the web's Tasks, Board and Sprints sorting give the same order. Rust and `taskSort.spec.ts` check it against one shared cases file, as `version_sort_cases.json` does for versions.
+  - [x] Other sort keys keep their order.
+  - [x] `docs/help/list.md` says how number fields and titles sort.
+  - [x] A failing test comes first for each of the two.
 tags:
 - spare
 history:
@@ -54,3 +89,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:23:46.959905+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:23:48.692231+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e2d06dd9cc9fb7ce46d6b476d7b95671640b04ffb6576fdff4da24e28781089
+- at: 2026-12-27T00:33:18.565871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1936"]}'
+- at: 2026-12-27T00:33:21.197173+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-27T00:33:34.699639+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,0 +1,55 @@
+title: 'Dependency graph sorts version fields as numbers and text: 1.10 before 1.9'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T00:33:16.897496+00:00
+modified: 2026-12-27T00:34:13.429049+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1931
+references:
+- file: view/components/DependencyGraph.vue
+description: |-
+  The dependency graph sorts a `type: version` field as ordinary values, so its cards can come in another order than the Tasks page. Found from the code during DEV-1931; not reproduced in a browser.
+
+  ## Cause
+
+  `view/components/DependencyGraph.vue` calls `compareTasks(a, b, sortBy, order)` without the `versionFields` option. The comparator in `view/utils/taskSort.ts` knows version fields only from that option. Without it, `1.10` sorts before `1.9`, and `1.2.3` after both. `view/pages/Dependencies.vue` already has `versionFields` from `useConfig()`.
+
+  ## Done when
+
+  - [ ] The graph sorts a version field in version order, like the Tasks page.
+  - [ ] A failing test in `DependencyGraph.spec.ts` comes first.
+tags:
+- web-ui
+- spare
+history:
+- at: 2026-12-27T00:33:18.566141+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1931"]}'
+- at: 2026-12-27T00:33:19.611144+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/components/DependencyGraph.vue
+- at: 2026-12-27T00:33:20.910398+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T00:34:12.850547+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-27T00:34:13.429049+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

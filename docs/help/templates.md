@@ -75,7 +75,7 @@ Run `lotar config init --workflow=<name>` to materialize one of the templates.
 - `--dry-run` prints the plan (including prefix availability checks) without touching disk.
 - `--force` overwrites an existing config file after validation. Without `--prefix` that is only the config of the project with the same name (any letter case), never another project's.
 
-Every `init` call serializes the merged YAML, validates it, and writes the canonical, normalized structure. If you later hand-edit the file, run `lotar config normalize --project=PREFIX --write` (or `--global`) to reformat it again.
+Every `init` call serializes the merged YAML, validates it, and writes the canonical, normalized structure. With `--dry-run` it stops before the first write: it shows the same warnings and fails where the real command would ([details](config.md#init)). If you later hand-edit the file, run `lotar config normalize --project=PREFIX --write` (or `--global`) to reformat it again.
 
 ## Template contents & normalization rules
 

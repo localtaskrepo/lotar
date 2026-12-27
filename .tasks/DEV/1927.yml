@@ -1,11 +1,10 @@
 title: lotar init --force overwrites another project's config when both names shorten to the same prefix, and the error suggests --force
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T23:42:18.030198+00:00
-modified: 2026-12-27T00:17:26.485329+00:00
+modified: 2026-12-27T00:24:34.543338+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1922
   - DEV-1928
   - DEV-1930
+  - DEV-1523
 comments:
 - date: 2026-12-26T23:57:55.367833+00:00
   author: claude
@@ -58,9 +58,49 @@ comments:
     - Not rerun: `npm run lint` (frontend and gates; no frontend files changed) and `npm run test:changed`. No UI.
     - No minor findings to file. The wizard has no automated test and an unnamed config can still be overwritten; the fix comment already says both.
   job: job-20261227T000329.642Z-12
+- date: 2026-12-27T00:23:23.589222+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1927` is in `main`.
+
+    - Rebased `agent/DEV-1927` onto `main` (`5910292682b0`): `5544cb5d3b64`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `5544cb5d3b64`: https://github.com/localtaskrepo/lotar/actions/runs/52029242168
+    - `main` moved on during the checks: rebasing again
+    - Left `5910292682b0` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1927` onto `main` (`0c8bf0e3f1ca`): `49200b45182a`
+    - The CI run passed on `5544cb5d3b64`, and the rebase onto `main` was clean: `49200b45182a` landed without a new run
+    - Fast-forwarded `main` to `49200b45182a`
+    - Amended the pending `.tasks` changes into the merged commit: `b8db70c1f604`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b8db70c1f
+      what: DEV-1927 lotar init --force overwrites another project's config when both names shorten to the same prefix, and the error suggests --force
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52029242168, on `5544cb5d3b64` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52029242168, on `5544cb5d3b64` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52029242168, on `5544cb5d3b64` before a clean rebase'
+- date: 2026-12-27T00:24:04.390738+00:00
+  author: automation
+  text: DEV-1927 is on main (`@localtaskrepo/lotar` at `b8db70c1f`, `step lotar` at `b8db70c1f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b8db70c1f6046920c5380a0363a5e2b0979944c6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f46bc251e573945cc14a7793b900e381076e020c5fc3c4ccbe77d988f99446
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6951dc86ebb113ce526c0b2dffe234ffaa8f24bff3ac4ab077dfd3cd57757cd6
+releases:
+- 34
 description: |-
   `lotar init --project team2` in a workspace that has the project `team` (prefix `TEAM`) fails with "Project config already exists at .tasks/TEAM/config.yml. Use --force to overwrite." Following that hint overwrites `team`'s config.
 
@@ -192,4 +232,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1930"]}'
+- at: 2026-12-27T00:23:25.157979+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T00:24:03.625807+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T00:24:05.869202+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T00:24:07.418769+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T00:24:09.871265+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T00:24:33.246775+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T00:24:34.543338+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -1,0 +1,66 @@
+title: config templates, config normalize and init --dry-run print text that isn't JSON with --format json
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T00:27:15.181202+00:00
+modified: 2026-12-27T00:30:30.964256+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1932
+  - DEV-1928
+  - DEV-1933
+description: |-
+  With `--format json`, three commands print lines on stdout that aren't JSON, so a script or `jq` fails on them. `docs/help/main.md` promises "structured payloads for scripts" for this flag. Found in the spare pass DEV-1932 with `0.18.0-next.50`.
+
+  ## What happens
+
+  | Command (with `--format json`) | stdout today |
+  | --- | --- |
+  | `lotar config templates` | two JSON messages with bullet lines (`  • default   - Minimal setup; ...`) between them |
+  | `lotar config normalize [-p <PREFIX>]` (without `--write`) | plain YAML |
+  | `lotar init --project <new> --dry-run` | bullet lines (`  • Project config: ...`), then one JSON message |
+
+  ## Cause
+
+  `crates/lotar-lib/src/cli/handlers/config/mod.rs` (`ConfigAction::Templates`), `normalize.rs` and `init/` call `renderer.emit_raw_stdout` without looking at the output format. The other commands checked in the pass that succeeded print JSON only.
+
+  DEV-1928 and DEV-1933 rewrite the `init` dry run (`init/plan.rs`), and their branches still print the bullets raw: build on what they land.
+
+  ## Done when
+
+  - [ ] `config templates` prints one JSON object that lists every preset and template with its name and description.
+  - [ ] `config normalize` without `--write` prints one JSON object with, per file, its scope, path, whether it would change, and the canonical YAML as a string.
+  - [ ] `init --dry-run` and `config init --dry-run` print one JSON object with the planned files and scaffolds; nothing is written.
+  - [ ] A failing command still prints its JSON error on stderr and exits 1.
+  - [ ] Text output of all three stays as it is.
+  - [ ] `config validate` stays one JSON message per line, as `docs/help/config.md` describes.
+  - [ ] A test parses the whole stdout of each command as JSON, and fails before the fix.
+  - [ ] `docs/help/config.md` names the JSON shapes.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T00:27:43.683308+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1928","DEV-1933"]}'
+- at: 2026-12-27T00:27:53.757680+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T00:30:29.299380+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T00:30:30.964256+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

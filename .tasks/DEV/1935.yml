@@ -1,0 +1,65 @@
+title: sprint list, calendar, velocity and backlog leave their list out of the JSON when it is empty
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T00:27:49.975059+00:00
+modified: 2026-12-27T00:30:42.969958+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1932
+description: |-
+  When there is nothing to list, four sprint commands leave their list out of the JSON instead of printing `[]`. A script that reads `.sprints[]` or `.tasks[]` fails in a new project and works once there is one entry. Found in the spare pass DEV-1932 with `0.18.0-next.50`.
+
+  ## What happens
+
+  In a project without tickets and sprints:
+
+  ```text
+  lotar --format json sprint list      {"status":"ok","count":0,"truncated":false}
+  lotar --format json sprint calendar  {"status":"ok","count":0,"truncated":false}
+  lotar --format json sprint velocity  {"status":"ok","metric":"points","count":0,"truncated":false}
+  lotar --format json sprint backlog   {"status":"ok","count":0,"truncated":false}
+  ```
+
+  `lotar list`, `release list`, `release backlog`, `stats tags` and `changelog` print the empty list (`"tasks":[]`, `"releases":[]`, `"items":[]`).
+
+  ## Cause
+
+  The list fields carry `skip_serializing_if = "Vec::is_empty"`, for example in `crates/lotar-lib/src/cli/handlers/sprint/reporting/list.rs` (`sprints`) and `sprint/assignment/backlog.rs` (`tasks`). Check the velocity and calendar payloads, which may be shared with REST and MCP.
+
+  ## Done when
+
+  - [ ] The four commands always print their main list, `[]` when empty, under the same key as when it has entries.
+  - [ ] Optional extras (`missing_sprints`, `integrity`, warnings) stay left out when empty.
+  - [ ] Where REST or MCP share the payload, they print the empty list too, and `docs/openapi.json`, `crates/lotar-core/src/api_types` and `view/api/types.ts` agree with it.
+  - [ ] A test covers each of the four commands without entries, and fails before the fix.
+
+  Where the fields are: velocity `entries` in `crates/lotar-tasks/src/services/sprint_velocity.rs:98`, calendar `sprints` in `crates/lotar-tasks/src/services/sprint_reports.rs:244`, REST backlog `tasks` in `crates/lotar-core/src/api_types/sprint.rs:202`. `view/api/types.ts` already declares velocity `entries` as always present, which the server does not keep when it is empty.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T00:28:04.049625+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T00:28:11.789483+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -0 lines
+- at: 2026-12-27T00:30:41.447443+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T00:30:42.969958+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
