@@ -31,27 +31,11 @@ function parseDate(value?: string | null): Date | null {
     return parsed ? startOfLocalDay(parsed) : null
 }
 
+/** Days in a plan length: a count and a unit, with or without a space ("2w", "2weeks", "10 days"). */
 function parsePlanLengthDays(value?: string | null): number | null {
-    if (!value) return null
-    const trimmed = value.trim()
-    if (!trimmed) return null
-    const normalized = trimmed.toLowerCase()
-    const suffix = normalized[normalized.length - 1]
-    if (suffix === 'd' || suffix === 'w') {
-        const num = normalized.slice(0, -1).trim()
-        const parsed = Number(num)
-        if (!Number.isFinite(parsed) || parsed <= 0) return null
-        return suffix === 'd' ? parsed : parsed * 7
-    }
-    const parts = normalized.split(/\s+/)
-    if (parts.length === 2) {
-        const numeric = Number(parts[0])
-        if (!Number.isFinite(numeric) || numeric <= 0) return null
-        const unit = parts[1] ?? ''
-        if (unit.startsWith('d')) return numeric
-        if (unit.startsWith('w')) return numeric * 7
-    }
-    return null
+    const [, count, unit] = /^(\+?[\d.]+)\s*([dw])[a-z]*$/.exec(value?.trim().toLowerCase() ?? '') ?? []
+    const days = Number(count) * (unit === 'w' ? 7 : 1)
+    return days > 0 ? days : null
 }
 
 function normalizeSprintWindow(sprint: SprintListItem): SprintWindow | null {

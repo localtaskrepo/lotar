@@ -202,9 +202,8 @@ fn parse_length(field: &'static str, value: Option<&String>, warnings: &mut Vec<
         if trimmed.is_empty() {
             return None;
         }
-        match time::parse_duration_like(trimmed) {
-            // Whole days: the lenient grammar has no hours.
-            Some(duration) => Span::new().try_days(time::whole_days(duration)).ok(),
+        match time::saved_sprint_length_days(trimmed) {
+            Some(days) => Span::new().try_days(days).ok(),
             None => {
                 warnings.push(SprintStatusWarning::UnparseableLength { field, value: raw.clone() });
                 None

@@ -1,11 +1,11 @@
 title: lotar release backlog 'release:1.0.0' lists every open ticket without a release plus the ones in 1.0.0
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T22:20:48.716966+00:00
-modified: 2026-12-27T22:30:49.336453+00:00
+modified: 2026-12-27T22:36:39.881490+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -39,8 +39,31 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T222118.339Z-16
+- date: 2026-12-27T22:36:17.783107+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `9674bd819` on `agent/DEV-2177` (6 files: `release_service.rs`, `cli/handlers/release.rs`, `routes/releases.rs`, `mcp/server/handlers/releases.rs`, `dev393_releases_test.rs`, `docs/help/releases.md`), related tickets `DEV-2176`, `DEV-1907`, `DEV-2168`, recent `main` history on touched files, and `sprint_assignment.rs` (`backlog_tasks` already retains `task.sprints.is_empty()`).
+    - **Done when:** all items met. `ReleaseService::run_backlog` unconditionally filters `task.releases.is_empty()` after `task_list::run` and removes `backlog_input`, matching sprint backlog's pattern. The new test `a_release_filter_never_brings_released_tickets_into_the_backlog` covers `1.0.0`, `#1`, label, `>=1.0`, `none`, `none,1.0.0`, `release:nope` errors, text empty message, `ids=`, and `lotar list 'release:none,1.0.0'` across CLI, REST, and MCP.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, 22 targeted nextest tests (`dev393_releases_test` + `release_service`), `npm run lint`, and `npm run test:changed` (`docLinks.spec.ts` + 2 smoke perf specs) all passed; clean trial merge with `main`.
+    - **Findings / tickets filed:** none.
+  report:
+    checks:
+    - command: cargo nextest run (dev393_releases_test + release_service, 22 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261227T223049.645Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec9e16bf7ad2fb29b3410c91e801b786df0f4722adf649f1c1b4343d4adc854
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c6c14c8cf8405a55fabec8bc4c9e28d8c927a13ef67d387b3c06d8cb3fd5138
 description: |-
   `lotar release backlog` lists open tickets that are in no release. With a `release:` filter in its query it also lists tickets that are in that release, so the filter widens the list instead of narrowing it. `docs/help/releases.md` says the query narrows the backlog. Found in the spare pass DEV-2176.
 
@@ -124,4 +147,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T22:33:38.405886+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c6c14c8cf8405a55fabec8bc4c9e28d8c927a13ef67d387b3c06d8cb3fd5138
+- at: 2026-12-27T22:36:18.080202+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T22:36:39.881490+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

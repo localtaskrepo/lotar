@@ -1,12 +1,52 @@
 title: 'Spare pass (2026-12-25T07, round 97): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T22:30:30.530627+00:00
-modified: 2026-12-27T22:32:57.857805+00:00
+modified: 2026-12-27T22:37:21.348410+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2182
+comments:
+- date: 2026-12-27T22:37:11.062533+00:00
+  author: claude
+  text: |-
+    One bug filed; nothing in the repo changed, so there is nothing to commit.
+
+    - **DEV-2182 (Medium):** moving a ticket to another sprint also takes it out of completed sprints. In a scratch workspace a closed sprint's review went from 3 tickets with 2 open to 1 ticket and "All sprint tasks are complete". CLI and REST reproduced; the web drag and dialog only read in the code.
+    - **Security:** no open GitHub alerts, no npm or cargo advisories.
+    - **Dependencies:** 13 npm packages have newer versions, left for the monthly pass. Newer Rust crate versions were not checked.
+    - **Docs:** no broken links or anchors found.
+    - **Test gaps:** the lowest covered files are the MCP agent handler (53 %) and the CLI agent handler (54 %). Not filed: no concrete fault found there.
+    - **CI on main:** QA, Coverage and CodeQL Advanced for 52e871dad were still running at the last look.
+
+    Filed: DEV-2182
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: two known problems, AGENTS.md at its size limit and DEV-1423 past due since 2026-12-24
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: Fix DEV-2182
+  job: job-20261227T223032.767Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2a499248ad3c170c14bbd8b5bede54941d15ee2a6cc3ddaf958ea6eb0446137
 description: |-
@@ -51,3 +91,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2a499248ad3c170c14bbd8b5bede54941d15ee2a6cc3ddaf958ea6eb0446137
+- at: 2026-12-27T22:37:00.567052+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2182"]}'
+- at: 2026-12-27T22:37:21.348410+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

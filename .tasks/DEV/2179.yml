@@ -1,19 +1,70 @@
 title: lotar task timeline says 'Task not found' for a deleted ticket that lotar show prints; REST and MCP do too
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T22:29:46.794978+00:00
-modified: 2026-12-27T22:31:15.172449+00:00
+modified: 2026-12-27T22:39:26.452481+00:00
 effort: 2.28pt
 relationships:
   blocks:
   - DEV-2180
   related:
   - DEV-2178
+  - DEV-2170
+comments:
+- date: 2026-12-27T22:35:22.462635+00:00
+  author: claude
+  text: |-
+    The timeline of a soft-deleted ticket now shows everything, the deletion included, on the command line, over REST and in MCP.
+
+    - **Fix:** `TaskTimelineService::build` reads with `get_including_deleted`; all three surfaces share it.
+    - **Still `Task not found`** (exit 1, REST 404): a ticket that never existed or was deleted with `--hard`.
+    - **Moved ticket:** the old ID shows the ticket it became, also when that one is deleted.
+    - **Test:** `dev2179_deleted_ticket_timeline_test.rs` compares the three surfaces. The deleted-ticket cases failed before the fix.
+    - **Docs:** `docs/help/task.md`, `docs/help/mcp-tools.md`, `docs/openapi.json` and the MCP tool's description.
+    - **Unchanged:** REST needs the full ID (`AL-5`, not `5`), as before.
+    - **Overlap:** none. `main` moved by `52e871dad` (DEV-2170), which touches none of these files; no running thread works on them.
+  report:
+    commits:
+    - hash: 788eb9813
+      what: timeline reads soft-deleted tickets, tests, docs
+    checks:
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: cargo nextest run (137 timeline, MCP, REST contract and ID tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T223027.268Z-21
+- date: 2026-12-27T22:39:07.909588+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `788eb9813` on `agent/DEV-2179`, `TaskTimelineService::build` (`crates/lotar-lib/src/services/task_timeline.rs`), its CLI/REST/MCP callers, `TaskService::get_including_deleted`, `crates/lotar-lib/tests/dev2179_deleted_ticket_timeline_test.rs`, and the doc updates (`docs/help/task.md`, `docs/help/mcp-tools.md`, `docs/openapi.json`, `crates/lotar-lib/src/mcp/server/tools/tasks.rs`).
+    - **Scope & Done when:** all six criteria are met. Soft-deleted tickets return their full timeline (including the `deleted` change and git commits) on CLI, REST and MCP; moved tickets resolve to their current ID (active or soft-deleted); hard-deleted and unknown IDs still return `Task not found` (exit 1 / HTTP 404). No stray files or unrelated edits.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, targeted `cargo nextest run` (15/15 passed), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts` 4/4 passed).
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2179_deleted_ticket_timeline_test::/) | test(/timeline/) | test(/openapi/)'
+      result: passed
+      reason: (15/15)
+    - command: npm run test:changed
+      result: passed
+      reason: (docLinks.spec.ts 4/4)
+  job: job-20261227T223534.950Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90cb38a64516ed8974fc975f1c352fa0cc658403d4dd32f049c79a1f3bfb5ed6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6147b1b5e07905bf6ba6bb2851283767cd184d9c058eed1102c8b300b66e23bb
 description: |-
   A soft-deleted ticket still has its history, and `lotar show`, `lotar task history` and `lotar task diff` read it. The timeline claims that the ticket doesn't exist.
 
@@ -32,12 +83,12 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar task timeline <ID>` of a soft-deleted ticket lists its entries, the deletion included, in text and JSON (exit 0).
-  - [ ] `GET /api/tasks/timeline` and MCP `task_timeline` return the same entries.
-  - [ ] A ticket that never existed or was deleted with `--hard` still answers `Task not found` (exit 1, REST 404).
-  - [ ] The old ID of a moved ticket still shows the ticket it became.
-  - [ ] A test that failed before covers the command line, REST and MCP.
-  - [ ] `docs/help/task.md` (timeline), `docs/help/mcp-tools.md` and `docs/openapi.json` say that deleted tickets work.
+  - [x] `lotar task timeline <ID>` of a soft-deleted ticket lists its entries, the deletion included, in text and JSON (exit 0).
+  - [x] `GET /api/tasks/timeline` and MCP `task_timeline` return the same entries.
+  - [x] A ticket that never existed or was deleted with `--hard` still answers `Task not found` (exit 1, REST 404).
+  - [x] The old ID of a moved ticket still shows the ticket it became.
+  - [x] A test that failed before covers the command line, REST and MCP.
+  - [x] `docs/help/task.md` (timeline), `docs/help/mcp-tools.md` and `docs/openapi.json` say that deleted tickets work.
 tags:
 - spare
 history:
@@ -73,3 +124,71 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90cb38a64516ed8974fc975f1c352fa0cc658403d4dd32f049c79a1f3bfb5ed6
+- at: 2026-12-27T22:35:20.645790+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:35:20.989016+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:35:21.307721+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:35:21.612846+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:35:21.928904+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:35:22.264601+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:35:22.745892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2170"]}'
+- at: 2026-12-27T22:35:34.377861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T22:36:55.070085+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6147b1b5e07905bf6ba6bb2851283767cd184d9c058eed1102c8b300b66e23bb
+- at: 2026-12-27T22:39:26.179802+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T22:39:26.452481+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

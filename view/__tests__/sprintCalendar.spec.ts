@@ -138,6 +138,16 @@ describe('sprint calendar helpers', () => {
             expect([second.length, second[0], second[second.length - 1]]).toEqual([14, '2027-01-18', '2027-01-31'])
         })
 
+        // DEV-2172: the server saves these as typed.
+        it.each([
+            ['2weeks', '2027-01-18', '2027-01-17', 14],
+            ['1week', '2027-01-11', '2027-01-10', 7],
+            ['10days', '2027-01-14', '2027-01-13', 10],
+        ])('reads a length written as one word: %s', (plan_length, end, last, count) => {
+            const days = daysOf(planned('2027-01-04', end, { plan_length }))
+            expect([days.length, days[days.length - 1]]).toEqual([count, last])
+        })
+
         it('an explicit planned end stays the last day', () => {
             const days = daysOf(
                 planned('2027-01-04', '2027-01-18', {
@@ -185,6 +195,9 @@ describe('sprint calendar helpers', () => {
         expect(__test_only_parsePlanLengthDays('10 days')).toBe(10)
         expect(__test_only_parsePlanLengthDays('2 wks')).toBe(14)
         expect(__test_only_parsePlanLengthDays('  0d ')).toBeNull()
+        for (const unreadable of ['0days', '2 months', '2months', 'soon', 'weeks', '-2weeks']) {
+            expect(__test_only_parsePlanLengthDays(unreadable), unreadable).toBeNull()
+        }
     })
 
     it('keeps planned window even when actual dates differ and flags dimming boundaries', () => {

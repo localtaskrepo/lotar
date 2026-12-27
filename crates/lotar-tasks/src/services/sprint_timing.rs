@@ -17,7 +17,7 @@ pub struct SprintDurations {
 pub fn compute_sprint_durations(record: &SprintRecord, lifecycle: &SprintLifecycleStatus, now: Timestamp) -> SprintDurations {
     let planned_duration = match (lifecycle.planned_start, lifecycle.planned_end) {
         (Some(start), Some(end)) if end > start => Some(end - start),
-        _ => record.sprint.plan.as_ref().and_then(|plan| plan.length.as_ref()).and_then(|value| time::parse_duration_like(value)),
+        _ => record.sprint.plan.as_ref().and_then(|plan| plan.length.as_ref()).and_then(|value| time::saved_sprint_length_days(value)).and_then(time::try_days),
     };
 
     let actual_duration = match (lifecycle.actual_start, lifecycle.actual_end) {

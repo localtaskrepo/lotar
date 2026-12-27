@@ -1,0 +1,78 @@
+title: Moving a ticket to another sprint takes it out of completed sprints too, so their review and stats change
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:37:00.110639+00:00
+modified: 2026-12-27T22:37:47.480039+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2181
+references:
+- code: crates/lotar-tasks/src/services/sprint_assignment.rs#155-206
+- code: view/composables/sprints/useSprintDragDrop.ts#306-358
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7aaf00e2c02adbc0d9d7d11ca32398ea61ce2dfee8ef9b977d646757db5649a2
+description: |-
+  Moving an unfinished ticket from a completed sprint to the next one takes it out of the completed sprint, so that sprint's record changes without a warning. `docs/help/sprints.md` promises the opposite: "Closed sprints stay as they were".
+
+  Reproduced with lotar 0.18.0-next.68 in a scratch workspace: S1 closed with DEMO-1 (Done), DEMO-2 and DEMO-3 (Todo). `lotar sprint review 1` says "3 total, 1 done, 2 remaining". After `lotar sprint move 2 DEMO-2` and `lotar sprint move 3 DEMO-3` it says "1 total, 1 done, 0 remaining" and "All sprint tasks are complete".
+
+  REST `POST /api/sprints/add` with `force_single: true` and no `allow_closed` does the same. From reading the code, so do a drag between sprints on the web Sprints page and the sprint dialog (it replaces by default); neither was tried in a browser. Dragging the ticket to the backlog instead is refused unless "Allow editing closed sprints" is on.
+
+  ## Cause
+  `apply_assignment` in `crates/lotar-tasks/src/services/sprint_assignment.rs` checks only that the target sprint is open. The `force_single` part then removes the ticket from every other sprint, closed ones included. `onSprintDrop` in `view/composables/sprints/useSprintDragDrop.ts` checks only the target and the sprint dragged from.
+
+  ## Fix
+  Without `allow_closed`, a move keeps the ticket's memberships in closed sprints and removes only those in open ones. With `allow_closed` it replaces all of them, as now. Fix it in the shared service, so CLI, REST, MCP and web agree. An explicit `sprint remove` from a closed sprint stays as documented.
+
+  ## Done when
+  - [ ] A failing test first: a ticket in a closed and an open sprint, moved to a third without `allow_closed`, stays in the closed sprint and leaves the open one
+  - [ ] `sprint review`, `stats` and `velocity` of the closed sprint are the same before and after that move
+  - [ ] `sprint move`, `sprint add --force`, REST and MCP `force_single` behave the same; the `replaced` entries name only sprints the ticket really left
+  - [ ] With `allow_closed` the closed membership is replaced too, covered by a test
+  - [ ] A web drag from one open sprint to another and the sprint dialog keep the closed membership, checked in a browser or smoke test
+  - [ ] `docs/help/sprints.md` says this for `add --force`, `move` and `--allow-closed`
+tags:
+- sprints
+- ui
+- spare
+history:
+- at: 2026-12-27T22:37:01.542720+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:37:04.694977+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-tasks/src/services/sprint_assignment.rs#155-206
+- at: 2026-12-27T22:37:04.850410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:view/composables/sprints/useSprintDragDrop.ts#306-358
+- at: 2026-12-27T22:37:31.258859+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sprints, ui
+    new: sprints, ui, spare
+- at: 2026-12-27T22:37:31.463262+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T22:37:45.933630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:37:47.480039+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7aaf00e2c02adbc0d9d7d11ca32398ea61ce2dfee8ef9b977d646757db5649a2

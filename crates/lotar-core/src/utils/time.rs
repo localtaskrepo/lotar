@@ -351,6 +351,16 @@ pub fn parse_sprint_length(input: &str) -> Result<Span, String> {
     parse_sprint_duration(input, false, false)
 }
 
+/// The whole days in a saved sprint length. Reads everything
+/// [`parse_sprint_length`] accepts, and what older sprint files hold that it
+/// refuses today: a length over the maximum, `+2w` or `0d`.
+pub fn saved_sprint_length_days(input: &str) -> Option<i64> {
+    match parse_sprint_length(input) {
+        Ok(length) => Some(i64::from(length.get_weeks()) * 7 + i64::from(length.get_days())),
+        Err(_) => parse_duration_like(input).map(whole_days),
+    }
+}
+
 /// Validate a sprint overdue grace period (`sprints.defaults.overdue_after`,
 /// `--overdue-after`): zero or more hours, days or weeks, at most ten years.
 pub fn parse_sprint_overdue_after(input: &str) -> Result<Span, String> {

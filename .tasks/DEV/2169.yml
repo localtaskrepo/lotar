@@ -1,11 +1,11 @@
 title: Relationship graph filter project:delt gives an empty graph instead of DELT's
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T21:52:14.235160+00:00
-modified: 2026-12-27T22:30:40.920277+00:00
+modified: 2026-12-27T22:33:20.791824+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -53,6 +53,32 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T222050.228Z-15
+- date: 2026-12-27T22:33:04.317649+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Read:** `424c70a65` on `agent/DEV-2169`, `crates/lotar-tasks/src/services/relationships/graph.rs`, `check.rs`, `task_list.rs`, REST/MCP/CLI relationship handlers, `crates/lotar-lib/tests/dev2166_relationship_project_spelling_test.rs`, `docs/help/mcp-tools.md`, `docs/help/api-quick-reference.md`, and DEV-2166/DEV-2169. No overlap with recent `main` commits on the touched files.
+    - **Verified:** `graph` resolves `input.project` via `named_scope` after `TaskQueryInput::from_params`, covering both `filters.project` and `project:` in `filters.query` (CLI `--filter`), preserving nested-workspace config lookup, letting explicit `project` always win, and returning an empty graph for unknown projects.
+    - **Checks rerun:** `worktree.ts create`, `npm run lint`, 154 targeted Rust relationship/DEV-2166 tests via `cargo nextest`, and `npm run test:changed` all passed with a clean working tree.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    commits:
+    - hash: 424c70a65
+      what: DEV-2169 Relationship graph filter project:delt gives an empty graph instead of DELT's
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2166_relationship_project_spelling_test::/) | test(/relationship/)'
+      result: passed
+      reason: 154 passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 UI spec (4 tests)
+    next: Merge agent/DEV-2169
+  job: job-20261227T222536.390Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c956a1ea917ee42c88927b61f3720e034501fd7b9eab7ab3c8759ec5be0630b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9ca6b373040d04a165b4df30dce9691dabf6c71ec437afd2748413b3b9c2adb
@@ -166,4 +192,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9ca6b373040d04a165b4df30dce9691dabf6c71ec437afd2748413b3b9c2adb
+- at: 2026-12-27T22:33:20.438046+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-27T22:33:20.791824+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude
