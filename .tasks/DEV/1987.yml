@@ -1,12 +1,64 @@
 title: 'Spare pass (2026-12-25T07, round 43): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T04:47:43.262986+00:00
-modified: 2026-12-27T04:47:45.457413+00:00
+modified: 2026-12-27T05:01:44.887581+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1988
+  - DEV-1989
+  - DEV-1990
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T05:01:32.761151+00:00
+  author: claude
+  text: |-
+    Three sync bugs found and filed; no open security alerts. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-1988** (Medium): Jira select, multi-select, number and components fields don't sync. With `when_empty: clear`, a pull deletes the local value although Jira has one. A push sends plain text, not the format Jira documents.
+    - **DEV-1989** (Low): with `when_empty: clear`, a pull keeps an assignee that was removed on GitHub. When both sides are empty, it reports an update on every run.
+    - **DEV-1990** (Low): the search for a Jira project has no quotes around its key. Jira asks for them when the key is a reserved word, such as `DATE` or `USER`.
+    - **How tested:** read the sync code, then ran the installed `lotar` `0.18.0-next.54` in scratch projects against a fake local Jira and GitHub server, and compared with Atlassian's docs. Nothing was tried on a real Jira site.
+
+    Looked at, nothing to file:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` three commits behind standards, DEV-1423 past its due date.
+    - **Repeated code:** `jscpd` shows many short repeats (6 to 22 lines) in the agent queue code. I didn't go through them.
+
+    **Not looked at:** the web UI in a browser, measured test coverage, a full comparison of docs and code, and `scorecard.ts` (it measures agent work). Of the four named skills, `security`, `major-upgrades` and `doc-drift` aren't in the standards `skills` folder; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-1988, DEV-1989, DEV-1990
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1988, DEV-1989 and DEV-1990 wait for the planner
+  job: job-20261227T045710.592Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70ad1d7df21862c000eaf1fd1f00fce0cb6740d7da40431240d454ad69215d9d
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +90,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:57:29.269125+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:57:30.628742+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70ad1d7df21862c000eaf1fd1f00fce0cb6740d7da40431240d454ad69215d9d
+- at: 2026-12-27T05:01:16.461195+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1988"]}'
+- at: 2026-12-27T05:01:18.297447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1989"]}'
+- at: 2026-12-27T05:01:20.761080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1990"]}'
+- at: 2026-12-27T05:01:33.062892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T05:01:44.887581+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

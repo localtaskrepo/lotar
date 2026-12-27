@@ -439,15 +439,16 @@ fn priority_lists_equal(a: &[crate::types::Priority], b: &[crate::types::Priorit
     a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| enum_token_eq(x.as_str(), y.as_str()))
 }
 
-/// Enumerate a project's task files fail-closed. Non-numeric YAML files are
+/// Enumerate a project's active tasks fail-closed. Non-numeric YAML files are
 /// ignored (matching search semantics); numeric-stem files must be readable
 /// and parseable or validation cannot claim the task set was inspected.
 fn enumerate_project_tasks(project_dir: &Path, prefix: &str) -> Result<Vec<(String, Task)>, ConfigError> {
     if !project_dir.is_dir() {
         return Ok(Vec::new());
     }
-    // Nested folders count; archived tasks do not, so old values kept only
-    // by archived tasks never block a config change (unarchive re-validates).
+    // Nested folders count; archived and deleted tasks do not, so old values
+    // only they keep never block a config change (unarchive and restore
+    // re-validate). A malformed file blocks, deleted or not.
     let files: Vec<PathBuf> =
         crate::storage::layout::task_files(project_dir, crate::storage::layout::ArchiveFilter::Exclude).into_iter().map(|file| file.path).collect();
     let mut tasks = Vec::new();
@@ -457,7 +458,9 @@ fn enumerate_project_tasks(project_dir: &Path, prefix: &str) -> Result<Vec<(Stri
             .map_err(|e| ConfigError::io(&format!("Failed to read task file {} during conflict validation", path.display()), &e))?;
         let task: Task = serde_yaml_ng::from_str(&content)
             .map_err(|e| ConfigError::ParseError(format!("Malformed task file {} during conflict validation: {}", path.display(), e)))?;
-        tasks.push((format!("{}-{}", prefix, numeric), task));
+        if task.deleted_at.is_none() {
+            tasks.push((format!("{}-{}", prefix, numeric), task));
+        }
     }
     Ok(tasks)
 }

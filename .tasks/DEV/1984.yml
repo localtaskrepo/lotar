@@ -1,18 +1,74 @@
 title: 'lotar pull: one issue the project refuses (such as an unknown status) blocks every later pull and push of that remote until a file is edited by hand'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T04:46:40.674610+00:00
-modified: 2026-12-27T04:49:15.485175+00:00
+modified: 2026-12-27T05:09:01.204192+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1983
   - DEV-1569
+  - DEV-1985
+  - DEV-1986
+comments:
+- date: 2026-12-27T04:53:30.598755+00:00
+  author: claude
+  text: |-
+    An issue the project refuses now fails alone on a pull, and the next pull tries it again. Nothing has to be edited by hand.
+
+    - **Fix:** `TaskService::try_create_with` reports whether the error came before the write started. If it did, the pull removes the entry from `.sync-pending.json` and leaves out the "Indeterminate" text.
+    - **Still blocks:** an error during the write, also when it was rolled back. If removing the entry fails, the run stops and the entry stays. Push code is unchanged.
+    - **Tests:** the DEV-1569 test now expects the new behaviour, for a refused field value and a blank title; it failed before the fix. A second test injects a write failure and checks that it still blocks.
+    - **Unknown status:** not tested on its own; it is refused at the same stage as the field value.
+    - **REST and MCP:** `partial` is tested over the CLI only; all three use the same `SyncService::run`, whose status logic I didn't change.
+    - **`--dry-run`:** still counts such an issue as created. `docs/help/sync.md` now says the preview doesn't check values, the second option in "Done when".
+    - **Existing entries:** an entry an older version left behind still blocks until it is removed as the help describes.
+    - **Overlap:** nothing new on `main` in these files. DEV-1985 is changing another part of `sync_service/mod.rs` and one row of `docs/help/sync.md`.
+  report:
+    commits:
+    - hash: a68eeacb4
+      what: a refused local create on a pull leaves no pending entry
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'nextest: sync, dev300, dev89, finding and help tests (244)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T044734.689Z-42
+- date: 2026-12-27T04:56:49.788946+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `a68eeacb4` (only commit on `main..HEAD`), the ticket, the fix comment and `TaskService::create_marking_write`. Nothing on `main` since the branch touches these files, and it merges cleanly.
+    - **Split point is right:** `write_started` is set right before `txn.commit_checked`. Every refusal comes before that point: title, status, priority, type, custom field, `check_create` refusal rules, and also `stage_create`, which only stages files. So `nothing_written` can't be true once a ticket might exist. Errors from the commit and later still keep the entry.
+    - **`withdraw(pending)`:** this removes the last entry, the one `begin` just pushed. Nothing is appended in between, so the index is correct. Push code is unchanged.
+    - **Done when:** each point is met. `--dry-run` takes the documented option (the help says the preview doesn't check values). `partial` is tested over the CLI, and REST and MCP share `SyncService::run`.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/sync_pull_create_that_fails|a_pull_whose_ticket|dev300_cli_sync_followups|sync_retry|sync_service/)'`: 115 passed, including both new tests.
+    - **Fails before the fix:** I forced `nothing_written` to false and `a_pull_whose_ticket_the_project_refuses_fails_alone_and_is_tried_again` failed. I restored the file afterwards.
+    - **Lint:** `cargo clippy --all-targets --all-features -- -D warnings` and `npm run lint:fmt` passed. I didn't rerun the frontend or JS lint, because the branch doesn't touch them.
+    - **Not UI work:** the tag is spare and the diff has no pages, so no screenshots are needed.
+    - **Heads-up:** DEV-1986 is about to change `create_with` in `task_service.rs`. Whichever branch merges second rebases.
+    - No minor findings, no tickets filed.
+  job: job-20261227T045348.280Z-1
+- date: 2026-12-27T05:09:01.204192+00:00
+  author: claude
+  text: |-
+    DEV-1986 (`af1b191c5`, branch `agent/DEV-1986`) conflicts with this ticket's `a68eeacb4` in `crates/lotar-tasks/src/services/task_service.rs`, in two places. Whichever merges second resolves it:
+
+    - `CreateFailure` and `NewTask`: keep both structs
+    - Around `create_with`: DEV-1986 moved the code that builds the ticket out of `create_with` into `new_task`. Keep `create_with`, `try_create_with` and `create_marking_write` from this ticket, and let `create_marking_write` start with DEV-1986's `new_task` call
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A506e18f895e75515aec0099ba0f9ee1177521077a05d813db90149cf984ee111
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad865966324a9f8903312a8ade5a22dde55d50696a68f1471f00a9ee048e3fe3c
 description: |-
   When a pull can't create a ticket because the project refuses its values, every later `lotar pull` and `lotar push` for that project and remote fails with "Indeterminate sync creation", also with `--task` for another ticket. Fixing the mapping, as the message and the help say, doesn't help: someone has to edit `.tasks/.sync-pending.json` by hand.
 
@@ -43,14 +99,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A pull whose local create is refused before anything is written reports that issue as failed with the reason, without the "Indeterminate" text, and leaves no entry for it in `.tasks/.sync-pending.json`
-  - [ ] The next pull tries that issue again: it is created once the mapping or config is fixed, and fails alone while it isn't. Other issues, `--task` and push work meanwhile
-  - [ ] An error after the write may have started (I/O error, crash, an error of unknown origin) still keeps the entry and blocks, as today. The code tells the two apart by where the error arose, not by its message text
-  - [ ] The run still exits 1 with status `partial`, over the CLI, REST and MCP
-  - [ ] Push is unchanged: a create the remote server rejected stays indeterminate
-  - [ ] `--dry-run` counts such an issue as failed with the same reason, or `docs/help/sync.md` says the preview doesn't check values
-  - [ ] The test above is changed to the new behaviour (failing first), with a second test for an error that must still block
-  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say the same as the code
+  - [x] A pull whose local create is refused before anything is written reports that issue as failed with the reason, without the "Indeterminate" text, and leaves no entry for it in `.tasks/.sync-pending.json`
+  - [x] The next pull tries that issue again: it is created once the mapping or config is fixed, and fails alone while it isn't. Other issues, `--task` and push work meanwhile
+  - [x] An error after the write may have started (I/O error, crash, an error of unknown origin) still keeps the entry and blocks, as today. The code tells the two apart by where the error arose, not by its message text
+  - [x] The run still exits 1 with status `partial`, over the CLI, REST and MCP
+  - [x] Push is unchanged: a create the remote server rejected stays indeterminate
+  - [x] `--dry-run` counts such an issue as failed with the same reason, or `docs/help/sync.md` says the preview doesn't check values
+  - [x] The test above is changed to the new behaviour (failing first), with a second test for an error that must still block
+  - [x] `docs/help/sync.md` and `docs/developers/sync.md` say the same as the code
 tags:
 - spare
 history:
@@ -81,3 +137,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A506e18f895e75515aec0099ba0f9ee1177521077a05d813db90149cf984ee111
+- at: 2026-12-27T04:53:30.164202+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-27T04:53:31.852060+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1985"]}'
+- at: 2026-12-27T04:53:46.486144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T04:54:17.318845+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad865966324a9f8903312a8ade5a22dde55d50696a68f1471f00a9ee048e3fe3c
+- at: 2026-12-27T04:56:50.904621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1986"]}'
+- at: 2026-12-27T04:57:02.807937+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T04:57:03.497048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

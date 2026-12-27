@@ -1,0 +1,69 @@
+title: 'Jira select, multi-select, number and components fields don''t sync: a pull skips or deletes the local value, a push sends plain text'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:01:15.510201+00:00
+modified: 2026-12-27T05:01:34.508121+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1987
+description: |-
+  A Jira select, multi-select, number or components field in a remote's `mapping` doesn't sync. A pull leaves the value out without a word, and with `when_empty: clear` it deletes the local value although Jira has one. A push sends plain text, which isn't the format Jira documents. Found in DEV-1987 with `0.18.0-next.54` against a fake local Jira server; not tried on a real Jira site.
+
+  ## What happens
+
+  Mapping: `tier: {field: customfield_1, when_empty: clear}`, the same for `areas` (`customfield_2`) and `comps` (`components`), and `points: customfield_3`.
+
+  | Jira field | Jira has | Pull | Push sends | Jira documents |
+  | --- | --- | --- | --- | --- |
+  | Select | `{"value":"Gold"}` | local `Silver` is **deleted** | `"Silver"` | `{"value":"Silver"}` |
+  | Multi-select | `[{"value":"Web"}]` | local `Mobile` is **deleted** | `"Mobile"` | `[{"value":"Mobile"}]` |
+  | Components | `[{"name":"API"}]` | local `UI` is **deleted** | `"UI"` | `[{"name":"UI"}]` |
+  | Number | `5.0` | `5.0` as text | `"3"` | `3` |
+
+  Without `when_empty: clear` the pull says "No changes to apply" and the field stays empty.
+
+  `docs/help/sync.md` names `customfield_10010` as a field you can map and lists no limit on its kind.
+
+  Formats: [Jira REST API examples](https://developer.atlassian.com/server/jira/platform/jira-rest-api-examples/), [Advanced field editing using JSON](https://support.atlassian.com/cloud-automation/docs/advanced-field-editing-using-json/).
+
+  ## Cause
+
+  - Pull: `read_generic_field` in `remote_fields.rs` returns nothing for an object and drops every object in a list, so the field looks empty.
+  - Push: the last branch of `apply_jira_field` in `payloads.rs` sends a string or a list of strings for every field it doesn't know. `field_expects_list` doesn't list `components`.
+
+  ## Done when
+
+  - [ ] A pull reads a select field's `value`, each `value` of a multi-select, and each component's `name`.
+  - [ ] A pull never clears a local value while the Jira field has one. A kind of field it can't read (an object without `value` or `name`) is left alone, with a warning that names the field, also with `when_empty: clear`.
+  - [ ] An empty Jira field still clears the local value with `when_empty: clear`, and is still left alone without it.
+  - [ ] A push sends select, multi-select, number and components fields in the documented format. The format comes from what Jira says about the field, not from what the local value looks like: a text field that holds `3` still gets the text `"3"`.
+  - [ ] When the field's kind can't be found out, or the local value doesn't fit it (`abc` for a number), the push leaves that field out with a warning and still sends the others.
+  - [ ] A second push without changes reports "No changes to push" for each of these kinds; `5` and `5.0` count as the same number.
+  - [ ] `values` translates select, multi-select and component names in both directions.
+  - [ ] Text custom fields, labels and versions work as before.
+  - [ ] Tests against the fake server in `provider_tests.rs` cover each kind for pull, push, clear and an unknown kind; the first ones fail before the fix.
+  - [ ] `docs/help/sync.md` lists the supported kinds of Jira field.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T05:01:18.512140+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-27T05:01:34.204323+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T05:01:34.508121+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

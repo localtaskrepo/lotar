@@ -1,0 +1,53 @@
+title: 'lotar pull with when_empty: clear keeps a GitHub assignee that was removed, and reports an update on every run when both sides are empty'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:01:17.584660+00:00
+modified: 2026-12-27T05:01:36.397002+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1987
+description: |-
+  With `when_empty: clear`, a pull should empty the local field when the remote one is empty. For an assignee mapped to GitHub's `assignees` it does nothing, and for other fields it reports an update on every run although nothing changed. Found in DEV-1987 with `0.18.0-next.54` against a fake local server.
+
+  ## What happens
+
+  1. **GitHub assignee stays.** Mapping `assignee: {field: assignees, when_empty: clear}`, the ticket is assigned to `bob`, the issue has no assignees. `lotar pull gh` says `Skipped: 1` and the ticket keeps `bob`. The same mapping to Jira's `assignee` clears it.
+  2. **An update every time.** The ticket has no assignee and the Jira issue has none either: every `lotar pull jira` says `Updated: 1`, and the report lists `assignee`. The same happens with an empty GitHub body mapped to `description`. The ticket file doesn't change, but the counts and the reports in `.tasks/@reports/` are wrong, and a dry run promises a change that isn't one.
+
+  ## Cause
+
+  - 1: `clear_value_for_pull` in `mapping.rs` returns an empty list for a remote list, and `field_value_to_string_allow_empty` turns that into "no value" for `assignee`.
+  - 2: `build_task_update_from_issue` in `pull.rs` compares the cleared value `""` with a missing local value and counts them as different.
+
+  ## Done when
+
+  - [ ] With `when_empty: clear`, a GitHub issue without assignees clears the ticket's assignee, in a pull of all issues and in one with `--task`.
+  - [ ] With `skip` or no `when_empty`, the assignee stays, as today.
+  - [ ] When both sides are empty, `assignee`, `reporter` and `description` count as unchanged: the pull says `Skipped` with "No changes to apply", also with `--dry-run`.
+  - [ ] When the ticket has a value and the remote is empty, the pull still clears it, counts one update and names the field; the next pull says `Skipped`.
+  - [ ] Tags and custom fields with `clear` work as before.
+  - [ ] Tests for GitHub and Jira cover these cases and fail before the fix.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T05:01:20.878579+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-27T05:01:36.103502+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T05:01:36.397002+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,18 +1,63 @@
 title: lotar pull and push --task 1 or ab-1 answer 'does not belong to project AB' for ticket AB-1
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T04:46:42.303948+00:00
-modified: 2026-12-27T04:50:27.705310+00:00
+modified: 2026-12-27T05:06:03.639151+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1983
   - DEV-1966
+  - DEV-1984
+comments:
+- date: 2026-12-27T04:55:47.540202+00:00
+  author: claude
+  text: |-
+    `lotar pull` and `lotar push` now take `--task 1` and `--task ab-1` for `AB-1`.
+
+    - **CLI:** uses the same ID lookup as `lotar show`, with or without `-p AB`. Output, report and journal hold `AB-1`.
+    - **REST and MCP:** `ab-1` works. A bare number is refused with `Invalid task ID: 1`, as in the other routes.
+    - **Errors:** `ZED-1` with `-p AB` is still refused with the same message. An unknown ID now says it wasn't found (REST: 404, added to `docs/openapi.json`).
+    - **Changed on purpose:** without `-p`, the ticket decides the project, as in other commands, REST and MCP. `--task ZED-1` was refused when the default project was `AB`; now it syncs with `ZED`'s remotes. A number that `AB` doesn't have finds the only ticket with that number elsewhere.
+    - **Moved tickets:** with `-p AB`, an old ID whose ticket moved to `ZED` is refused, since the ticket is in `ZED` now.
+    - **Help:** the `--task` and `--project` rows in `docs/help/sync.md` say this.
+    - **Tests:** `dev1985_sync_task_id_test.rs` has 7 tests; all failed before the fix. The moved-ticket case has no test.
+    - **Overlap:** none with `main`. DEV-1984 is also working on sync, in other files; I told its agent.
+  report:
+    commits:
+    - hash: 4fac6f210
+      what: push and pull find the --task ticket by number and in any letter case
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest: dev1985, sync, openapi, dev64, help, resolver, dev1966, dev183'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T044740.010Z-43
+- date: 2026-12-27T05:05:51.526245+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `4fac6f210` (only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1966's shared ID handling (`moves::current_id`, `get_full_task_id`), `docs/help/sync.md`, `docs/openapi.json`. Merges cleanly onto `main` (`3e5b41cd7`); no newer `main` commits touch these files.
+    - **Done when:** CLI resolves `--task` with `get_full_task_id` like `lotar show`; the service checks the resolved ticket's project instead of `starts_with`. REST and MCP take `ab-1`, and refuse a bare number the same way `/api/tasks/get` does. Report and journal hold `AB-2`, which the tests check. `ZED-1` with `-p AB` keeps today's message; an unknown ID gets not-found (REST 404, also in openapi).
+    - **Behaviour change** (without `-p`, the ticket picks the project): this matches the ticket's "the project other commands would use" and how REST and MCP already work. Documented in `sync.md`.
+    - **Tests:** in a scratch copy with `main`'s `src`, all 7 tests in `dev1985_sync_task_id_test.rs` failed. On the branch they pass, along with all sync-filtered tests: `cargo nextest run --cargo-profile dev --workspace --all-features -E 'test(/dev1985_sync_task_id_test::/) | test(/sync/)'` (145 passed).
+    - **Lint:** `npm run lint` passed.
+    - **Not run:** `npm run test:changed`, because the branch has no UI changes. The full suites run at the merge.
+    - No stray files and no follow-up tickets filed.
+  job: job-20261227T045557.942Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c9a321dac34179b71c8e870d6eac8ac058e3795acb43f43fbf8c1615405976
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A971b8a385930556cfa55f806ba951ecba006c2bd6b60528b8240659c04040d57
 description: |-
   `lotar show 1` finds ticket `AB-1`, but `lotar pull gh --task 1` and `lotar push gh --task 1` fail with `Task '1' does not belong to project 'AB'`. `--task ab-1` gives the same error when `-p AB` is given. The message is wrong: the ticket is in that project.
 
@@ -24,12 +69,12 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar pull <remote> --task` and `lotar push <remote> --task` take `1` and `ab-1` for `AB-1`, with `-p AB` and with only a default project. A bare number means the project other commands would use
-  - [ ] The sync REST routes and the MCP tools `sync_pull` and `sync_push` take `ab-1` for their task ID too; a bare number there works as in the other routes and tools
-  - [ ] Output, report and journal hold the real ID `AB-1`
-  - [ ] A ticket of another project (`OTHER-1` with `-p AB`) is still refused with today's message; an ID that matches no ticket says it wasn't found
-  - [ ] Failing tests first, one each for a bare number and a lowercase ID
-  - [ ] The `--task` row in `docs/help/sync.md` is still right
+  - [x] `lotar pull <remote> --task` and `lotar push <remote> --task` take `1` and `ab-1` for `AB-1`, with `-p AB` and with only a default project. A bare number means the project other commands would use
+  - [x] The sync REST routes and the MCP tools `sync_pull` and `sync_push` take `ab-1` for their task ID too; a bare number there works as in the other routes and tools
+  - [x] Output, report and journal hold the real ID `AB-1`
+  - [x] A ticket of another project (`OTHER-1` with `-p AB`) is still refused with today's message; an ID that matches no ticket says it wasn't found
+  - [x] Failing tests first, one each for a bare number and a lowercase ID
+  - [x] The `--task` row in `docs/help/sync.md` is still right
 tags:
 - spare
 history:
@@ -60,3 +105,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c9a321dac34179b71c8e870d6eac8ac058e3795acb43f43fbf8c1615405976
+- at: 2026-12-27T04:53:31.852516+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1984"]}'
+- at: 2026-12-27T04:55:47.322392+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T04:55:57.679841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T05:01:51.850089+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A971b8a385930556cfa55f806ba951ecba006c2bd6b60528b8240659c04040d57
+- at: 2026-12-27T05:06:03.236992+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T05:06:03.639151+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

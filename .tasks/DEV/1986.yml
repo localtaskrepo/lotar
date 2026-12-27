@@ -1,11 +1,11 @@
 title: lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T04:47:41.557554+00:00
+modified: 2026-12-27T05:10:01.082183+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +13,39 @@ relationships:
   - DEV-1918
   - DEV-1463
   - DEV-1928
+  - DEV-1984
+  - DEV-1992
+comments:
+- date: 2026-12-27T05:09:01.533292+00:00
+  author: claude
+  text: |-
+    `--dry-run` now fails with the same message and exit code as the real command when a refusal rule forbids the change.
+
+    - **Commands:** `status`, `priority`, `assignee`, `due-date`, `effort` (also `--clear`), `task edit` and `add` (also with `--finding`), in text and JSON. All use the write's own check. The assignee that `lotar status` sets by itself counts too.
+    - **Also new:** these previews now make the write's other checks too, so a value the real command rejects can fail in the preview as well.
+    - **Running job:** a status or assignee held until someone else's job ends is not refused, as in the real command.
+    - **`task move`:** its preview and the real move already agree, because neither asks the rules. A move can therefore set a status a rule forbids: filed as DEV-1992.
+    - **Tests:** `dev1986_dry_run_refusal_test.rs`, 9 tests. Those for `status`, `task edit` and `add` failed before the fix. The refusal section of `docs/help/automation.md` mentions `--dry-run`.
+    - **Overlap:** no conflict with main. DEV-1984 (`a68eeacb4`) conflicts in two places in `task_service.rs`; how to resolve them is in a comment there.
+  report:
+    commits:
+    - hash: af1b191c5
+      what: --dry-run checks the refusal rules
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (908 tests: dry-run, refusal rules, findings, add, status, automation)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T045352.510Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
 description: |-
   With a refusal rule (`on.updating.refuse` in `automation.yml`), `--dry-run` says the change would be made and exits 0; the real command is refused and exits 1. `docs/help/status.md` says "`--dry-run` shows exactly what would happen without writing."
 
@@ -41,14 +74,15 @@ description: |-
 
   ## Done when
 
-  - [ ] `--dry-run` of `status`, `priority`, `assignee`, `due-date`, `effort`, `task edit` and `add` fails with the same message and exit code as the real command when a refusal rule refuses the change, in text and `--format json`
-  - [ ] Changes the preview adds itself count too, such as the assignee `lotar status` would set
-  - [ ] A preview no rule refuses prints what it prints today, writes nothing, and runs no rule action
-  - [ ] `task move --dry-run` is checked, and fixed if it has the same gap
-  - [ ] A test that fails first covers `status`, `task edit` and `add`
-  - [ ] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
+  - [x] `--dry-run` of `status`, `priority`, `assignee`, `due-date`, `effort`, `task edit` and `add` fails with the same message and exit code as the real command when a refusal rule refuses the change, in text and `--format json`
+  - [x] Changes the preview adds itself count too, such as the assignee `lotar status` would set
+  - [x] A preview no rule refuses prints what it prints today, writes nothing, and runs no rule action
+  - [x] `task move --dry-run` is checked, and fixed if it has the same gap
+  - [x] A test that fails first covers `status`, `task edit` and `add`
+  - [x] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T04:46:59.980406+00:00
   actor: claude
@@ -71,3 +105,75 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:53:30.840794+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-27T04:54:25.524453+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:54:29.522052+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
+- at: 2026-12-27T04:56:50.905032+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1984"]}'
+- at: 2026-12-27T05:08:45.805168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1992"]}'
+- at: 2026-12-27T05:08:59.866842+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:09:00.128977+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:09:00.383959+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:09:00.622413+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:09:00.815275+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:09:01.041793+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:09:44.743568+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T05:10:01.082183+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
+fix_provider: claude

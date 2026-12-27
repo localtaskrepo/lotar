@@ -1,0 +1,48 @@
+title: lotar pull searches Jira without quotes around the project key, which Jira requires for reserved words such as DATE or USER
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:01:20.057078+00:00
+modified: 2026-12-27T05:01:38.197489+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1987
+description: |-
+  For a Jira remote without a `filter`, `lotar pull` and `lotar sync check` search with `project = <key>`, without quotes. Jira reserves about 200 words in searches and asks for quotes around them, and its key rules don't exclude them: `DATE`, `ORDER`, `USER` or `IN`. Found in DEV-1987 by reading the code; a fake local server received `project = DATE` from `0.18.0-next.54`.
+
+  Jira's docs: "These words need to be surrounded by quotation marks (single or double) if you wish to use them in queries" ([reserved words](https://support.atlassian.com/jira-software-cloud/docs/what-is-advanced-search-in-jira-cloud/)). They don't say what an unquoted one does, and it wasn't tried on a real Jira site; an error for every pull of such a project is the likely result.
+
+  ## Cause
+
+  `jira_query_for_remote` in `jira.rs` builds `format!("project = {}", trimmed)`.
+
+  ## Done when
+
+  - [ ] Without a `filter`, the search is `project = "<key>"` for every key, in `lotar pull` and `lotar sync check`.
+  - [ ] A quote or backslash in the configured key is escaped, so it can't change the search.
+  - [ ] A remote's own `filter` is sent as written, and wins over `project`, as today.
+  - [ ] The unit test for the default query fails before the fix and covers a reserved word such as `DATE`.
+  - [ ] `docs/help/sync.md`, `docs/developers/sync.md` and `docs/help/config-reference.md` show the quoted form wherever they name the default search.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T05:01:22.721307+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-27T05:01:37.937729+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T05:01:38.197489+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

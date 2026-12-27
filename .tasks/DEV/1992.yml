@@ -1,0 +1,62 @@
+title: lotar task move --status Done passes a refusal rule that refuses lotar status Done
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:08:44.927723+00:00
+modified: 2026-12-27T05:10:14.116183+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1986
+description: |-
+  `lotar task move` can set a status that a refusal rule (`on.updating.refuse` in `automation.yml`) forbids. The section "Refusing a change" in `docs/help/automation.md` says every change goes through these rules, so a rule such as "work must be on main before Done" can be passed by accident with a move.
+
+  Found while working on DEV-1986, which makes `--dry-run` check the rules.
+
+  ## Steps
+
+  In a scratch project QA with this rule, and a second project NEW:
+
+  ```yaml
+  automation:
+    rules:
+      - name: Done
+        when: { status: Done }
+        on: { updating: { refuse: "no Done" } }
+  ```
+
+  - `lotar status QA-1 Done` is refused
+  - `lotar task move QA-1 --to NEW --status Done` moves the ticket and sets Done
+
+  ## Where
+
+  `crates/lotar-tasks/src/services/task_move.rs` never asks the rules. `TaskService::check_refusal` in `task_service.rs` is the shared check. The dry run of a move uses the same code as the move, so both should get it in one place.
+
+  ## Done when
+
+  - [ ] A move whose changes (status, priority, type, assignee, custom fields) a refusal rule matches is refused with the rule's text, and nothing is moved
+  - [ ] `--dry-run`, REST and MCP moves are refused the same way
+  - [ ] A move that changes only the project is not refused by a rule on a field the move leaves alone
+  - [ ] A test that fails first; `a_move_and_its_preview_agree` in `dev1986_dry_run_refusal_test.rs` then expects the refusal
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T05:08:47.666631+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-27T05:10:13.673699+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T05:10:14.116183+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

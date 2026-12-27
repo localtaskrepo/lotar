@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:33:53.687754+00:00
-modified: 2026-12-27T04:45:53.302593+00:00
+modified: 2026-12-27T04:53:25.329286+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -96,6 +96,7 @@ description: |-
   - [x] "Validation & Conflict Detection" in `docs/help/config.md` says archived and deleted tickets don't count
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T04:33:58.420397+00:00
   actor: claude
@@ -166,4 +167,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T04:53:25.329286+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude
