@@ -212,30 +212,36 @@ fn a_pull_that_cannot_update_one_ticket_still_updates_the_others() {
 }
 
 #[test]
-fn a_pull_that_cannot_create_a_ticket_keeps_the_intent_and_blocks_the_next_pull() {
-    let issues = Arc::new(Mutex::new(json!([issue(1, "one", "someday"), issue(2, "two", "v1.0.0")])));
-    let fixtures = pull_workspace(&issues);
-    let root = fixtures.get_temp_path();
-    let (ok, response, report) = pull(root);
-    assert!(!ok, "a partial pull exits non-zero: {response}");
-    let failed = entries(&report, "failed");
-    assert_eq!(failed.len(), 1, "{report}");
-    assert_eq!(failed[0]["reference"], "acme/demo#1");
-    let reason = failed[0]["message"].as_str().unwrap();
-    assert!(reason.contains("Failed to create local task") && reason.contains("someday"), "{reason}");
-    assert_eq!(titles(root), ["push me", "two"]);
+fn a_pull_whose_ticket_the_project_refuses_fails_alone_and_is_tried_again() {
+    // DEV-1984: refused before anything is written, so there is nothing to reconcile by hand.
+    for (refused, reason, fixed) in
+        [(issue(1, "one", "someday"), "someday", issue(1, "one", "v1.0.0")), (issue(1, " ", "v1.0.0"), "Title cannot be empty", issue(1, "one", "v1.0.0"))]
+    {
+        let issues = Arc::new(Mutex::new(json!([refused, issue(2, "two", "v1.0.0")])));
+        let fixtures = pull_workspace(&issues);
+        let root = fixtures.get_temp_path();
+        let journal = || std::fs::read_to_string(root.join(".tasks/.sync-pending.json")).unwrap();
+        // The second pull finds the issue still refused.
+        for _ in 0..2 {
+            let (ok, response, report) = pull(root);
+            assert!(!ok && response["status"] == "partial", "a partial pull exits non-zero: {response}");
+            assert!(!response["warnings"].to_string().contains("Indeterminate"), "{response}");
+            let failed = entries(&report, "failed");
+            assert_eq!(failed.len(), 1, "{report}");
+            assert_eq!(failed[0]["reference"], "acme/demo#1");
+            let message = failed[0]["message"].as_str().unwrap();
+            assert!(message.contains("Failed to create local task") && message.contains(reason), "{message}");
+            assert_eq!(titles(root), ["push me", "two"]);
+            assert_eq!(journal(), "[]", "no entry is left for the refused ticket");
+        }
 
-    let journal = || std::fs::read_to_string(root.join(".tasks/.sync-pending.json")).unwrap();
-    let kept = journal();
-    let links: Value = serde_json::from_str(&kept).unwrap();
-    assert_eq!(links.as_array().map(Vec::len), Some(1), "only the failed creation stays: {links}");
-    assert_eq!((&links[0]["reference"], &links[0]["task_id"]), (&"acme/demo#1".into(), &Value::Null), "{links}");
+        // A pending entry would stop this push too, also as a dry run.
+        let push = lotar(root, root).output_of(&["push", "origin", "--task", "GH-2", "--dry-run"]);
+        assert!(push.status.success(), "{}", String::from_utf8_lossy(&push.stderr));
 
-    // Also when the issue could be saved now: whether the first try created a ticket is for a person to check.
-    *issues.lock().unwrap() = json!([issue(1, "one", "v1.0.0"), issue(2, "two", "v1.0.0")]);
-    let out = lotar(root, root).output_of(&["pull", "origin"]);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(!out.status.success() && stderr.contains("Indeterminate sync creation"), "{stderr}");
-    assert_eq!(titles(root), ["push me", "two"], "no ticket is created twice");
-    assert_eq!(journal(), kept);
+        *issues.lock().unwrap() = json!([fixed, issue(2, "two", "v1.0.0")]);
+        let (ok, response, _) = pull(root);
+        assert!(ok && response["summary"]["created"] == 1, "{response}");
+        assert_eq!(titles(root), ["one", "push me", "two"]);
+    }
 }

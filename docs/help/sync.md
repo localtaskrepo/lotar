@@ -198,7 +198,7 @@ mapping:
 
 A pull stores the Jira version's name or the milestone's title without a leading `v` (version `v0.15.0` becomes `0.15.0`). A title that is not a version fails that issue with the field's error.
 
-A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it. When several local values map to the same remote value, a pull keeps the task's current value. A new task, or one whose value is not among them, gets the project's default status when it is one of them, else the status listed first in `issue.states`; a priority or type gets the first one in alphabetical order.
+A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it; the next pull tries the issue again. `--dry-run` doesn't check the values, so it counts such an issue as created. When several local values map to the same remote value, a pull keeps the task's current value. A new task, or one whose value is not among them, gets the project's default status when it is one of them, else the status listed first in `issue.states`; a priority or type gets the first one in alphabetical order.
 
 A push compares each mapped field with the issue and sends only what differs. In titles, descriptions and custom text fields, a change from lower to upper case counts. Labels, statuses, people and other names, and values translated through `values`, compare without case. Line endings and blank lines at the start or end of a text don't count.
 
@@ -244,6 +244,8 @@ To fix it:
 3. If it was not, remove that entry from the file and run the command again.
 
 Do not delete the file to get rid of the error. Leave `.tasks/.sync-pending.lock` alone too. Both are runtime files, kept out of git by the `.tasks/.gitignore` LoTaR writes; an older `.gitignore` needs a `.sync-pending.json` line added by hand (see [serve](serve.md)).
+
+An issue the project refuses on a pull, such as one with a blank title or an unknown status, leaves no entry: it counts as failed, and the next pull tries it again.
 
 ## See also
 

@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T05:18:20.472095+00:00
-modified: 2026-12-27T05:18:24.250033+00:00
+modified: 2026-12-27T05:20:16.352276+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -27,9 +28,21 @@ description: |-
   - [ ] `docs/help/sync.md`, "Kinds of Jira field", lists paragraph text and drops the advice not to map it.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-27T05:18:24.250033+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.24pt
+- at: 2026-12-27T05:20:15.836765+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T05:20:16.352276+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

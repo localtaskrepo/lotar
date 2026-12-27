@@ -234,6 +234,34 @@ fn sync_returned_identity_journal_failure_never_recreates() {
     }
 }
 
+/// DEV-1984: once the write has started, a failed create may have left a ticket.
+#[test]
+fn sync_pull_create_that_fails_while_writing_stays_indeterminate() {
+    let (_temp, resolver, remote) = fixture(SyncProvider::Github);
+    let server = mock_remote(SyncProvider::Github, false);
+    let client = server.client(SyncProvider::Github);
+    let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+    let (mut report, mut warnings) = (recorder(SyncDirection::Pull, false), vec![]);
+    crate::storage::transaction::fault::fail_publish_at(0);
+    perform_pull(
+        SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+        "TEST",
+        None,
+        &client,
+        SyncSinks { recorder: &mut report, warnings: &mut warnings, journal: &mut journal },
+    )
+    .unwrap();
+    assert_eq!((report.summary.created, report.summary.failed), (0, 1));
+    let warnings = warnings.join("\n");
+    assert!(warnings.contains("injected publish failure") && warnings.contains("Indeterminate"), "{warnings}");
+    drop(journal);
+    let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+    assert_eq!(journal.links.len(), 1);
+    assert_eq!((journal.links[0].task_id.as_deref(), journal.links[0].reference.is_some()), (None, true));
+    let blocked = journal.reconcile(&resolver, &pending_scope(&remote, &client), Some("TEST"), None, &remote).unwrap_err();
+    assert!(blocked.to_string().contains("Indeterminate"), "{blocked}");
+}
+
 #[test]
 fn sync_lock_scope_corruption_and_unreturned_local_id_fail_closed() {
     let (_temp, resolver, remote) = fixture(SyncProvider::Github);

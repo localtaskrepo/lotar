@@ -58,7 +58,9 @@ A retry reconciles known IDs before selecting tasks or indexing references, incl
 
 Task identity is the file resolved by the current storage lookup, not the raw request string. Storage aliases such as `TEST-01`, `TEST-+1`, and `TEST-1-extra` all key the same `TEST-1` operation. Target selection, new intents, and loaded journal entries are canonicalized before comparison; unknown or invalid stored task IDs block recovery rather than being skipped. Canonicalization during a dry run is in-memory only.
 
-There is no atomic transaction between a remote server and local storage. If creation fails or the process stops after creation but before its returned ID is journaled, sync reports **Indeterminate sync creation** and will not create again automatically. This also applies when local task creation commits but fails before returning an ID. Even an apparently rejected create is treated conservatively.
+There is no atomic transaction between a remote server and local storage. If creation fails or the process stops after creation but before its returned ID is journaled, sync reports **Indeterminate sync creation** and will not create again automatically. This also applies when local task creation commits but fails before returning an ID. A create the remote server apparently rejected is treated conservatively too.
+
+A pull's local create is different when it is refused before its write starts (a blank title, a status, priority, type or custom field the project doesn't accept, a refusal rule): no task can exist, so sync removes the intent, records that issue as failed and tries it again on the next pull. `TaskService::try_create_with` tells the two apart by where the error arose (`CreateFailure::nothing_written`), not by its text. An error while the task is being written keeps the intent, also when the write was rolled back. If removing the intent fails, the run stops and the intent stays.
 
 To recover an indeterminate operation:
 

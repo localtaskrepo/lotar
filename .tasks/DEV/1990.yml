@@ -5,13 +5,42 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:01:20.057078+00:00
-modified: 2026-12-27T05:19:34.605644+00:00
+modified: 2026-12-27T05:21:47.363326+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
   - DEV-1989
   - DEV-1988
+comments:
+- date: 2026-12-27T05:21:47.363326+00:00
+  author: claude
+  text: |-
+    Without a `filter`, `lotar pull` and `lotar sync check` now search Jira with `project = "<key>"`, for every key.
+
+    - **Fix:** `jira_query_for_remote` in `jira.rs` adds the quotes and escapes a quote or backslash in the key. A remote's own `filter` is still sent as written and wins.
+    - **Test first:** the unit test failed before the fix. It covers `DEMO`, `DATE`, a key with quotes and one with a backslash.
+    - **Real run:** the built `lotar` sent `project = "DATE"` to a fake local server, from both `pull` and `sync check`. With a `filter`, both sent the filter unchanged.
+    - **Smoke:** two checks in `ui.sync-scope.smoke.spec.ts` expected the old form and now expect the quotes.
+    - **Docs:** `docs/help/sync.md` and `docs/developers/sync.md` show the quoted form. `docs/help/config-reference.md` didn't name the default search; now it does.
+    - **Overlap:** none. `main` changed none of these files since the branch started, and the branch merges cleanly with `main`, DEV-1988 (`7a72d348f`) and DEV-1989 (`93cfc0db4`).
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 710668ca4
+      what: quote and escape the Jira project key in the default search
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: pull from a real Jira site
+      result: not_run
+      reason: no Jira project with a reserved key here
+    next: Review, then merge
+  job: job-20261227T050138.558Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A486ce5aa3a61e5c437f7db6c0ab42ba0acae47b4f8af94fc035ca6dd7ae12583
 description: |-
@@ -25,11 +54,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Without a `filter`, the search is `project = "<key>"` for every key, in `lotar pull` and `lotar sync check`.
-  - [ ] A quote or backslash in the configured key is escaped, so it can't change the search.
-  - [ ] A remote's own `filter` is sent as written, and wins over `project`, as today.
-  - [ ] The unit test for the default query fails before the fix and covers a reserved word such as `DATE`.
-  - [ ] `docs/help/sync.md`, `docs/developers/sync.md` and `docs/help/config-reference.md` show the quoted form wherever they name the default search.
+  - [x] Without a `filter`, the search is `project = "<key>"` for every key, in `lotar pull` and `lotar sync check`.
+  - [x] A quote or backslash in the configured key is escaped, so it can't change the search.
+  - [x] A remote's own `filter` is sent as written, and wins over `project`, as today.
+  - [x] The unit test for the default query fails before the fix and covers a reserved word such as `DATE`.
+  - [x] `docs/help/sync.md`, `docs/developers/sync.md` and `docs/help/config-reference.md` show the quoted form wherever they name the default search.
 tags:
 - sync
 - spare
@@ -71,3 +100,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1988"]}'
+- at: 2026-12-27T05:21:44.862033+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:21:45.582413+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:21:46.190076+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:21:46.585217+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:21:47.023001+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

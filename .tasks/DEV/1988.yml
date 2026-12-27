@@ -1,11 +1,11 @@
 title: 'Jira select, multi-select, number and components fields don''t sync: a pull skips or deletes the local value, a push sends plain text'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T05:01:15.510201+00:00
-modified: 2026-12-27T05:19:34.605243+00:00
+modified: 2026-12-27T05:20:12.110963+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -136,3 +136,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1990"]}'
+- at: 2026-12-27T05:20:12.110963+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

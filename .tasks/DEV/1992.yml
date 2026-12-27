@@ -1,15 +1,17 @@
 title: lotar task move --status Done passes a refusal rule that refuses lotar status Done
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:08:44.927723+00:00
-modified: 2026-12-27T05:10:14.116183+00:00
+modified: 2026-12-27T05:21:39.413227+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1986
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c25eaabde9dadbdb9361b657ed9ec46382fa7663cde6cb7c122f807289f4e84
 description: |-
   `lotar task move` can set a status that a refusal rule (`on.updating.refuse` in `automation.yml`) forbids. The section "Refusing a change" in `docs/help/automation.md` says every change goes through these rules, so a rule such as "work must be on main before Done" can be passed by accident with a move.
 
@@ -60,3 +62,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:21:36.051650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:21:39.413227+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c25eaabde9dadbdb9361b657ed9ec46382fa7663cde6cb7c122f807289f4e84

@@ -281,20 +281,18 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
             })?;
             let project_name = project_name.filter(|name| crate::utils::project::needs_project_name(name, project, &resolver.path)).map(str::to_string);
             let options = CreateOptions { any_person: true, any_tag: true, project_name, ..CreateOptions::default() };
-            let created_task = match TaskService::create_with(&mut storage, create, options) {
+            let created_task = match TaskService::try_create_with(&mut storage, create, options) {
                 Ok(task) => task,
-                Err(err) => {
-                    failures.push(format!("Failed to create local task: {}; {}", err, journal.indeterminate()));
+                Err(CreateFailure { error, nothing_written }) => {
+                    let message = format!("Failed to create local task: {error}");
+                    failures.push(if nothing_written { message.clone() } else { format!("{message}; {}", journal.indeterminate()) });
                     recorder.record(
                         SyncEntryStatus::Failed,
-                        make_entry(
-                            SyncEntryStatus::Failed,
-                            None,
-                            Some(reference.clone()),
-                            issue_title.clone(),
-                            Some(format!("Failed to create local task: {}", err)),
-                        ),
+                        make_entry(SyncEntryStatus::Failed, None, Some(reference.clone()), issue_title.clone(), Some(message)),
                     );
+                    if nothing_written {
+                        journal.withdraw(pending)?;
+                    }
                     continue;
                 }
             };

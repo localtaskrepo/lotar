@@ -107,6 +107,12 @@ impl SyncJournal {
         Ok(self.links.len() - 1)
     }
 
+    /// Drops an intent whose create certainly wrote nothing (DEV-1984).
+    pub(super) fn withdraw(&mut self, index: usize) -> LoTaRResult<()> {
+        self.links.remove(index);
+        self.save()
+    }
+
     pub(super) fn save_result(&mut self, index: usize) -> LoTaRResult<()> {
         self.links[index].canonicalize(self.path.parent().expect("journal has a parent"))?;
         self.save().map_err(|err| {

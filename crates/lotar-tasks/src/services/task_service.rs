@@ -450,6 +450,15 @@ pub struct CreateOptions {
     pub any_tag: bool,
 }
 
+/// Why [`TaskService::try_create_with`] created no task it can name.
+#[derive(Debug)]
+pub struct CreateFailure {
+    pub error: LoTaRError,
+    /// The error came before the write started, so no task was created
+    /// (DEV-1984). `false`: it came during the write, a rolled-back one too.
+    pub nothing_written: bool,
+}
+
 /// Execution context for comment mutations, shared by every surface so
 /// single and bulk operations record identical history and fire identical
 /// post-commit hooks.
@@ -637,6 +646,18 @@ impl TaskService {
 
     /// [`Self::create`] with the extras a finding report needs (DEV-317).
     pub fn create_with(storage: &mut Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<TaskDTO> {
+        Self::try_create_with(storage, req, options).map_err(|failure| failure.error)
+    }
+
+    /// [`Self::create_with`] for a caller that must know whether a failed
+    /// create may have left a task.
+    pub fn try_create_with(storage: &mut Storage, req: TaskCreate, options: CreateOptions) -> Result<TaskDTO, CreateFailure> {
+        let mut write_started = false;
+        Self::create_marking_write(storage, req, options, &mut write_started).map_err(|error| CreateFailure { error, nothing_written: !write_started })
+    }
+
+    /// Sets `write_started` right before the first file of the task is written.
+    fn create_marking_write(storage: &mut Storage, req: TaskCreate, options: CreateOptions, write_started: &mut bool) -> LoTaRResult<TaskDTO> {
         let TaskCreate {
             title,
             project,
@@ -835,6 +856,7 @@ impl TaskService {
                 &t.relationships,
                 relationship_context.as_ref(),
             )?;
+            *write_started = true;
             txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
             Ok((id, config, config_populated, counterparts))
         })?;
