@@ -57,6 +57,12 @@ pub fn member_for_comparison(value: &str) -> String {
     value.trim().trim_start_matches('@').to_ascii_lowercase()
 }
 
+/// Whether `value` is a word for "no one" rather than a name: `none`,
+/// `unassigned` or `__none__`, the list filter's value (DEV-1954).
+pub fn names_nobody(value: &str) -> bool {
+    matches!(member_for_comparison(value).as_str(), "none" | "unassigned" | "__none__")
+}
+
 /// Compare assignment identities without conflating operational directives
 /// with same-named humans. Unknown human aliases still normalize as before.
 pub fn member_for_assignment_comparison(value: &str, is_agent_profile: impl Fn(&str) -> bool) -> String {

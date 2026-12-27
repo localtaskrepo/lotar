@@ -194,7 +194,7 @@ impl AddHandler {
             let result = if autop_members_enabled { validator.validate_assignee_allow_unknown(assignee) } else { validator.validate_assignee(assignee) };
             Some(result.map_err(|e| format!("Assignee validation failed: {}", e))?)
         } else {
-            config.default_assignee.clone()
+            config.default_assignee.clone().filter(|name| !crate::utils::member::names_nobody(name))
         };
 
         // Validate reporter if provided
@@ -286,7 +286,7 @@ impl AddHandler {
                 .default_reporter
                 .as_deref()
                 .map(str::trim)
-                .filter(|raw| !raw.is_empty())
+                .filter(|raw| !raw.is_empty() && !crate::utils::member::names_nobody(raw))
                 .and_then(|raw| crate::utils::identity::resolve_me_alias_for_project(raw, Some(resolver.path.as_path()), Some(&project_for_storage)));
             from_config.or_else(|| crate::utils::identity::resolve_current_user_for_project(Some(resolver.path.as_path()), Some(&project_for_storage)))
         } else {

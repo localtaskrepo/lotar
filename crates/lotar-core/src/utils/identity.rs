@@ -90,9 +90,9 @@ impl Drop for CallerGuard {
     }
 }
 
-/// Act as `actor` on this thread until the guard drops; blank leaves the user as detected.
+/// Act as `actor` on this thread until the guard drops; blank, or a word for no one, leaves the user as detected.
 pub fn act_as_caller(actor: Option<&str>) -> CallerGuard {
-    let actor = actor.map(str::trim).filter(|actor| !actor.is_empty()).map(str::to_string);
+    let actor = actor.map(str::trim).filter(|actor| !actor.is_empty() && !super::member::names_nobody(actor)).map(str::to_string);
     let previous = CALLER.with(|caller| {
         let previous = caller.borrow().clone();
         if actor.is_some() {

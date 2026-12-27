@@ -1,16 +1,31 @@
 title: lotar list assignee:none finds no unassigned tickets, and -assignee:none doesn't leave them out
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T03:16:15.842510+00:00
-modified: 2026-12-27T03:17:42.802618+00:00
+modified: 2026-12-27T03:21:35.998437+00:00
 effort: 2.25pt
 relationships:
+  depends_on:
+  - DEV-1954
   related:
   - DEV-1959
   - DEV-1954
+comments:
+- date: 2026-12-27T03:21:27.714698+00:00
+  author: claude
+  text: |-
+    **Waiting for DEV-1954 to reach `main`; no code changed yet.** This ticket reuses its `names_nobody`, and the merge is still running.
+
+    - `4a8c68d26` (DEV-1954) is on `agent/DEV-1954` and `origin/merge/DEV-1954`, not on `main` (`6593cbcb3`).
+    - To watch for when building: `names_nobody` drops a leading `@`, so `@none` counts as nobody too. The filter must check for an agent profile named `none` first, so `@none` still finds its tickets.
+    - Where the change goes: `TaskQueryInput::resolve_as` in `crates/lotar-tasks/src/services/task_list.rs` reads the word, for CLI, REST and MCP alike; the `assignee_none` match in `crates/lotar-tasks/src/services/task_service.rs` must also accept old tickets that hold `none` or `unassigned`.
+    - Next: rebase on `main` once DEV-1954 is done, then failing tests first.
+  job: job-20261227T031744.159Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f862d12620e45046b36bbc6319866016808c5b56751ce558f76a3286b2677e
 description: |-
   `lotar list assignee:none` finds nothing, exit 0, even when tickets have no assignee. `lotar list -- -assignee:none` ("not unassigned") lists the unassigned ones. Only `assignee:__none__` works. Found in the spare pass DEV-1959.
 
@@ -40,6 +55,7 @@ description: |-
 tags:
 - cli
 - spare
+- waits
 history:
 - at: 2026-12-27T03:16:26.219654+00:00
   actor: claude
@@ -57,3 +73,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T03:20:56.231747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:20:57.847908+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f862d12620e45046b36bbc6319866016808c5b56751ce558f76a3286b2677e
+- at: 2026-12-27T03:21:26.561496+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1954"]}'
+- at: 2026-12-27T03:21:27.447465+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, waits
+- at: 2026-12-27T03:21:35.998437+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

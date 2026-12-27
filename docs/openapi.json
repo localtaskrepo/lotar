@@ -6154,11 +6154,11 @@
           },
           "reporter": {
             "type": ["string", "null"],
-            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, or @me when no current user is found, is refused (400) and nothing is saved."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, a word for no one (none, unassigned, __none__), or @me when no current user is found, is refused (400) and nothing is saved."
           },
           "assignee": {
             "type": ["string", "null"],
-            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, or @me when no current user is found, is refused (400) and nothing is saved."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, a word for no one (none, unassigned, __none__), or @me when no current user is found, is refused (400) and nothing is saved."
           },
           "due_date": {
             "type": ["string", "null"],
@@ -6247,11 +6247,11 @@
           },
           "reporter": {
             "type": ["string", "null"],
-            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, a word for no one (none, unassigned, __none__), or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
           },
           "assignee": {
             "type": ["string", "null"],
-            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, a word for no one (none, unassigned, __none__), or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
           },
           "due_date": {
             "type": ["string", "null"],
@@ -6333,11 +6333,11 @@
           },
           "reporter": {
             "type": ["string", "null"],
-            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, a word for no one (none, unassigned, __none__), or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
           },
           "assignee": {
             "type": ["string", "null"],
-            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
+            "description": "A username, an email address, @me (the current user), @<agent profile>, or a name lotar already knows: one in the project's members, its default assignee or reporter, the current user's own, or one the task already holds. Anything else, a word for no one (none, unassigned, __none__), or @me when no current user is found, is refused (400) and nothing is saved. null or empty string clears."
           },
           "due_date": {
             "type": ["string", "null"],

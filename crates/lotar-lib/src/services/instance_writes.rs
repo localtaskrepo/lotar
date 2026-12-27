@@ -308,7 +308,7 @@ fn create_body(root: &Path, request: &TaskCreate, project: &str) -> LoTaRResult<
             .default_reporter
             .as_deref()
             .map(str::trim)
-            .filter(|reporter| !reporter.is_empty())
+            .filter(|reporter| !reporter.is_empty() && !crate::utils::member::names_nobody(reporter))
             .and_then(|reporter| crate::utils::identity::resolve_me_alias_for_project(reporter, Some(root), Some(project)))
             .or_else(|| crate::utils::identity::resolve_current_user_for_project(Some(root), Some(project)));
     }

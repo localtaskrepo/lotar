@@ -512,7 +512,10 @@ mod targeted_pull {
         let mut storage = Storage::new(&resolver.path);
         let task = task_with_reference(&resolver, None);
         attach_sync_reference(&mut storage, &task.id, "jira", "ENG-7").unwrap();
-        let issue = |key: &str| json!({"id": key, "key": key, "fields": {"summary": "Remote", "assignee": {"accountId": "557058:ada", "displayName": "Ada (ex-staff)"}}});
+        let issue = |key: &str| {
+            let name = if key == "ENG-8" { "none" } else { "Ada (ex-staff)" };
+            json!({"id": key, "key": key, "fields": {"summary": "Remote", "assignee": {"accountId": "557058:ada", "displayName": name}}})
+        };
         let api = MockApi::start(move |request| {
             if request.path.contains("search") { ok(json!({"issues": [issue("ENG-7"), issue("ENG-8")], "isLast": true})) } else { ok(issue("ENG-7")) }
         });
@@ -529,8 +532,8 @@ mod targeted_pull {
 
         drop(journal);
         assert_eq!((recorder.summary.updated, recorder.summary.created, recorder.summary.failed), (1, 1, 0));
-        for id in ["TEST-1", "TEST-2"] {
-            assert_eq!(TaskService::get(&storage, id, None).unwrap().assignee.as_deref(), Some("Ada (ex-staff)"), "{id}");
+        for (id, name) in [("TEST-1", "Ada (ex-staff)"), ("TEST-2", "none")] {
+            assert_eq!(TaskService::get(&storage, id, None).unwrap().assignee.as_deref(), Some(name), "{id}");
         }
 
         std::fs::write(resolver.path.join("TEST/1.yml"), std::fs::read_to_string(resolver.path.join("TEST/1.yml")).unwrap().replace("Ada (ex-staff)", "ada"))

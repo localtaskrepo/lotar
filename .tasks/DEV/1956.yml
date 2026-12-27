@@ -1,11 +1,11 @@
 title: Sprint burndown shows remaining work for days that haven't happened yet, as a flat line to the planned end
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T02:49:44.255555+00:00
-modified: 2026-12-27T03:17:44.522007+00:00
+modified: 2026-12-27T03:22:32.253953+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -81,6 +81,30 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T030110.607Z-4
+- date: 2026-12-27T03:22:03.826163+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff (`20ebc577e`):** 12 files, matches every "Done when" item and leaves closed/overdue sprints and DEV-1720 window rules intact. No overlap with recent `main` commits on the touched files.
+    - **Logic & contracts:** `generate_burndown_series` in `crates/lotar-tasks/src/services/sprint_reports.rs` omits `remaining_tasks`/`remaining_points`/`remaining_hours` when `closed.is_none() && day_start.timestamp() > now`; `burndown.rs` moves the totals line above the header and renders `-` for future days; `BurndownChart.vue` maps missing `remaining_tasks` to `null`. Confirmed `crates/lotar-core/src/api_types.rs` has no burndown types, and `view/api/types.ts`, `docs/openapi.json`, `docs/help/sprints.md`, and `docs/help/mcp-tools.md` agree.
+    - **Checks rerun:** `worktree.ts create`, `npm run lint`, targeted `cargo nextest run` (49 passed), `npm run test:ui` on `BurndownChart.spec.ts` and `SprintAnalyticsDialog.spec.ts` (20 passed), and `npm run test:changed` (passed, 66 smoke tests).
+    - **UI & screenshots:** read all 24 attached before/after screenshots (`burndown-running` and `burndown-not-started`, light/dark, 1920/1440/390 px), started the worktree build against a scratch project, verified CLI text/JSON and `/api/sprints/burndown`, and took and read 12 fresh after screenshots (no visual regressions, `scrollWidth === 390` at 390 px).
+    - **Follow-ups:** `DEV-1960` is filed with its own Done when and depends on `DEV-1956`. No findings, no tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (49 burndown/sprint/openapi tests)
+      result: passed
+    - command: 'npm run test:ui (BurndownChart, SprintAnalyticsDialog: 20)'
+      result: passed
+    - command: npm run test:changed (160 UI unit specs, 25 smoke specs / 66 tests)
+      result: passed
+    - command: live app CLI/REST + 12 after screenshots (light/dark, 1920/1440/390)
+      result: passed
+    next: merge
+  job: job-20261227T031718.220Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88b7895f2d5ad2f242f7f66ee72247d9aa78a1c01e5e32b8df21368e7b7ef5e8
 - attachment: burndown-not-started-after-dark-1440.f2b681e2a61a0c868e9b7918518b051f.png
@@ -215,4 +239,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb17bfe6197bd29c912555c5ab50b8e839c028444925af9e0311c59763882c35
+- at: 2026-12-27T03:22:06.182549+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-27T03:22:32.253953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
 fix_provider: claude

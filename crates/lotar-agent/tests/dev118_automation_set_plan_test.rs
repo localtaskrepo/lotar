@@ -330,3 +330,39 @@ fn an_unusual_name_is_skipped_and_reported() {
     TaskService::update(&mut storage, &task.id, TaskUpdate { status: Some("Done".into()), ..TaskUpdate::default() }).unwrap();
     assert_eq!(TaskService::get(&storage, &task.id, None).unwrap().assignee.as_deref(), Some("Sam Example"));
 }
+
+/// DEV-1954: a rule can't assign "no one" by a name, whether it writes the
+/// word, picks it from the members or copies it from an old ticket.
+#[test]
+fn a_word_for_no_one_is_never_assigned() {
+    let (_tmp, tasks_dir) = workspace();
+    let config = tasks_dir.join("TEST/config.yml");
+    std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+    let before = std::fs::read_to_string(&config).unwrap_or_default();
+    std::fs::write(&config, before + "members: [none, alice, Unassigned]\n").unwrap();
+    let mut storage = Storage::new(&tasks_dir);
+    let task = create_task(&mut storage, "People");
+    let file = tasks_dir.join("TEST/1.yml");
+    let seeded = std::fs::read_to_string(&file).unwrap() + "reporter: none\n";
+    let mut run = |assignee: &str| {
+        std::fs::write(&file, &seeded).unwrap();
+        set_automation(
+            &tasks_dir,
+            &format!(
+                "    - name: People\n      when: {{status: InProgress}}\n      on:\n        updated:\n          set: {{priority: High, assignee: \"{assignee}\"}}\n"
+            ),
+        );
+        start_in_progress(&mut storage, &task.id);
+        let after = TaskService::get(&storage, &task.id, None).unwrap();
+        assert_eq!(after.priority.to_string(), "High", "{assignee}: the rule's other fields apply");
+        (after.assignee, after.comments.into_iter().map(|comment| comment.text).collect::<Vec<_>>())
+    };
+
+    let (assignee, said) = run("none");
+    assert_eq!(assignee, None);
+    assert!(said.len() == 1 && said[0].contains("didn't set assignee 'none'") && said[0].contains("means no one"), "{said:?}");
+    for _ in 0..3 {
+        assert_eq!(run("@round_robin"), (Some("alice".to_string()), vec![]));
+    }
+    assert_eq!(run("@reporter"), (None, vec![]));
+}

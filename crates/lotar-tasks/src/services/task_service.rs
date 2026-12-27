@@ -724,7 +724,11 @@ impl TaskService {
             // Prefer configured default_reporter, then fall back
             if let Some(rep) = config.default_reporter.clone().and_then(|s| {
                 let trimmed = s.trim();
-                if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&project)) }
+                if trimmed.is_empty() || crate::utils::member::names_nobody(trimmed) {
+                    None
+                } else {
+                    resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&project))
+                }
             }) {
                 Some(rep)
             } else {
@@ -743,7 +747,11 @@ impl TaskService {
             .or_else(|| {
                 config.default_assignee.as_ref().and_then(|raw| {
                     let trimmed = raw.trim();
-                    if trimmed.is_empty() { None } else { resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&project)) }
+                    if trimmed.is_empty() || crate::utils::member::names_nobody(trimmed) {
+                        None
+                    } else {
+                        resolve_me_alias_for_project(trimmed, Some(&storage.root_path), Some(&project))
+                    }
                 })
             });
         t.due_date = due_date;

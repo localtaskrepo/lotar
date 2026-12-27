@@ -6,8 +6,7 @@ use super::*;
 const TAG_VALUES: &str = "Where the project's issue.tags lists tags without the wildcard *, a tag outside the list is refused unless the task already has it.";
 
 /// What a reporter or assignee takes, for the parameter descriptions.
-pub(super) const PERSON_VALUES: &str =
-    "A username, an email address, @me, @<agent profile>, or a name lotar already knows (such as one in the project's members); anything else is refused.";
+pub(super) const PERSON_VALUES: &str = "A username, an email address, @me, @<agent profile>, or a name lotar already knows (such as one in the project's members); anything else is refused, also none and unassigned.";
 
 /// What a due date may be, for the tool descriptions.
 pub(super) const DUE_DATE_VALUES: &str = "A date (2026-12-24), a date with a time (2026-12-24T18:00:00+01:00, or 2026-12-24 18:00 in local time), or a relative date saved as the date it means (tomorrow, +3d, in 2 weeks, next monday, +1bd). Anything else is refused.";

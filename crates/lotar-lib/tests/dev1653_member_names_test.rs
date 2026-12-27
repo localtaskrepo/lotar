@@ -273,3 +273,86 @@ fn a_question_and_its_answer_check_the_names_an_option_sets() {
         assert_eq!(stored(&file, "assignee").as_deref(), Some("Sam Example"));
     }
 }
+
+/// DEV-1954: words that say "no one" are no names.
+const NOBODY: [&str; 7] = ["none", "None", " none ", "unassigned", "UNASSIGNED", "__none__", "@none"];
+
+#[test]
+fn every_surface_refuses_a_word_for_no_one_and_says_how_to_clear() {
+    let (tmp, tasks_dir, _env) = workspace("  - none\n  - unassigned\n");
+    seed(&tasks_dir, "assignee: alice\nreporter: bob\n");
+    let before = snapshot(&tasks_dir);
+    for (field, cli_clear) in [("assignee", "lotar assignee <ID> --clear"), ("reporter", "lotar task edit <ID> --reporter")] {
+        for value in NOBODY {
+            for (path, body) in
+                [("/api/tasks/add", json!({"title": "New", field: value})), ("/api/tasks/update", json!({"id": "DEMO-1", "title": "Changed", field: value}))]
+            {
+                let (status, body) = rest(path, &body);
+                assert_eq!((status, &body["error"]["code"]), (400, &json!("INVALID_ARGUMENT")), "{path} {field} {value}: {body}");
+                assert!(body.to_string().contains("an empty value or null"), "{body}");
+            }
+            for (tool, arguments) in [
+                ("task_create", json!({"title": "New", "project": "DEMO", field: value})),
+                ("task_update", json!({"id": "DEMO-1", "patch": {"title": "Changed", field: value}})),
+            ] {
+                let reply = mcp(tool, &arguments);
+                assert_eq!(reply["error"]["code"], -32602, "{tool} {field} {value}: {reply}");
+                assert!(reply.to_string().contains("an empty value or null"), "{reply}");
+            }
+            let option = format!("--{field}={value}");
+            let mut commands = vec![vec!["add", "New", &option], vec!["task", "edit", "DEMO-1", &option]];
+            if field == "assignee" {
+                commands.extend([vec!["assignee", "DEMO-1", value], vec!["status", "DEMO-1", "InProgress", &option]]);
+            }
+            for args in commands {
+                let out = silent_in(tmp.path()).output_of(&args);
+                assert_eq!(out.status.code(), Some(1), "{args:?}");
+                assert!(String::from_utf8_lossy(&out.stderr).contains(cli_clear), "{args:?}: {out:?}");
+            }
+        }
+    }
+    assert_eq!(snapshot(&tasks_dir), before);
+
+    let file = tasks_dir.join("DEMO/1.yml");
+    silent_in(tmp.path()).stdout_ok(&["assignee", "DEMO-1", "--clear"]);
+    assert_eq!(stored(&file, "assignee"), None);
+    silent_in(tmp.path()).stdout_ok(&["task", "edit", "DEMO-1", "--reporter", ""]);
+    assert_eq!(stored(&file, "reporter"), None);
+    assert!(silent_in(tmp.path()).stdout_ok(&["list", "assignee:__none__"]).contains("DEMO-1"));
+}
+
+#[test]
+fn a_ticket_held_by_no_ones_name_stays_editable_but_does_not_spread_it() {
+    let (tmp, tasks_dir, _env) = workspace("");
+    for (field, other) in [("assignee", "reporter"), ("reporter", "assignee")] {
+        let file = seed(&tasks_dir, &format!("{field}: none\n"));
+        let (status, body) = rest("/api/tasks/update", &json!({"id": "DEMO-1", "title": "One", field: "none"}));
+        assert_eq!(status, 200, "{body}");
+        let reply = mcp("task_update", &json!({"id": "DEMO-1", "patch": {"title": "Two", field: "none"}}));
+        assert!(reply["error"].is_null(), "{reply}");
+        silent_in(tmp.path()).stdout_ok(&["task", "edit", "DEMO-1", "--title=Three", &format!("--{field}=none")]);
+        assert_eq!((stored(&file, "title").as_deref(), stored(&file, field).as_deref()), (Some("Three"), Some("none")));
+
+        let (status, body) = rest("/api/tasks/update", &json!({"id": "DEMO-1", other: "none"}));
+        assert_eq!(status, 400, "{body}");
+    }
+    let file = seed(&tasks_dir, "reporter: none\n");
+    let out = silent_in(tmp.path()).output_of(&["assignee", "DEMO-1", "none"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--clear"), "{out:?}");
+    assert_eq!(stored(&file, "assignee"), None);
+}
+
+#[test]
+fn a_configured_default_of_no_one_leaves_the_field_empty() {
+    let (tmp, tasks_dir, _env) = workspace("default:\n  assignee: none\n  reporter: Unassigned\n");
+    let _me = EnvVarGuard::set("LOTAR_DEFAULT_REPORTER", "none");
+    let (status, body) = rest_as(Some("none"), "/api/tasks/add", &json!({"title": "New"}));
+    assert_eq!(status, 201, "{body}");
+    silent_in(tmp.path()).env("LOTAR_DEFAULT_REPORTER", "none").stdout_ok(&["add", "Next"]);
+    for name in ["1.yml", "2.yml"] {
+        let file = tasks_dir.join("DEMO").join(name);
+        assert_eq!(stored(&file, "assignee"), None, "{name}");
+        let reporter = stored(&file, "reporter").unwrap_or_default();
+        assert!(!NOBODY.iter().any(|word| word.eq_ignore_ascii_case(&reporter)), "{name}: {reporter}");
+    }
+}

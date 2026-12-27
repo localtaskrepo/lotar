@@ -8,7 +8,7 @@
 use crate::config::types::{CustomFieldType, ResolvedConfig};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::types::{CustomFieldValue, CustomFields, Priority, TaskStatus, TaskType};
-use crate::utils::member::{is_builtin_directive, is_email_like, is_valid_username, member_for_comparison};
+use crate::utils::member::{is_builtin_directive, is_email_like, is_valid_username, member_for_comparison, names_nobody};
 use crate::utils::time::{self, Rfc3339};
 use std::path::Path;
 
@@ -220,6 +220,16 @@ pub fn check_person_format(label: &str, raw: &str) -> Result<(), String> {
     })
 }
 
+/// Refuse a word for "no one" such as `none`: saved as a name, the ticket
+/// would count as assigned (DEV-1954). The message says how to clear the field.
+pub fn check_names_someone(label: &str, raw: &str) -> Result<(), String> {
+    if !names_nobody(raw) {
+        return Ok(());
+    }
+    let command = if label.eq_ignore_ascii_case("reporter") { "lotar task edit <ID> --reporter \"\"" } else { "lotar assignee <ID> --clear" };
+    Err(format!("'{}' means no one, it is not a name. To clear the field on a ticket, send an empty value or null; in the CLI: {command}", raw.trim()))
+}
+
 /// Which names a ticket takes as its assignee or reporter: the one check of
 /// every surface (DEV-1653). `strict_members` is enforced on top of it.
 #[derive(Clone, Copy)]
@@ -233,7 +243,9 @@ pub struct PersonCheck<'a> {
 }
 
 impl PersonCheck<'_> {
-    /// Accept a blank value (it clears the field), a well-formed name, and
+    /// Refuse a word for "no one", unless it is what the field holds already
+    /// or the name of an agent profile (`@none`). Otherwise
+    /// accept a blank value (it clears the field), a well-formed name, and
     /// any name lotar already knows: on the ticket, in the project's members
     /// or defaults, or the current user's own (a git name such as "Sam
     /// Example").
@@ -242,8 +254,13 @@ impl PersonCheck<'_> {
         if name.is_empty() {
             return Ok(());
         }
+        let is_named = |known: &str| known.trim() == name || member_for_comparison(known) == name.to_ascii_lowercase();
+        let [assignee, reporter] = self.on_ticket;
+        let held = if label.eq_ignore_ascii_case("reporter") { reporter } else { assignee };
+        if !held.is_some_and(is_named) && !name.strip_prefix('@').is_some_and(|name| self.config.is_agent(name)) {
+            check_names_someone(label, name)?;
+        }
         check_person_format(label, name).or_else(|refusal| {
-            let is_named = |known: &str| known.trim() == name || member_for_comparison(known) == name.to_ascii_lowercase();
             let known = self.on_ticket.into_iter().flatten().any(is_named)
                 || self.config.members.iter().any(|member| is_named(member))
                 || [&self.config.default_assignee, &self.config.default_reporter].into_iter().flatten().any(|default| is_named(default))

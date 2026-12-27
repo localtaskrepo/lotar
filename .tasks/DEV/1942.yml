@@ -1,17 +1,18 @@
 title: 'Dependencies page: Sort by shows blank for malformed sort_by=custom: with empty field name'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@merge'
 created: 2026-12-27T01:41:12.586675+00:00
-modified: 2026-12-27T02:44:38.282222+00:00
+modified: 2026-12-27T03:21:51.215379+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-1938
   related:
   - DEV-1938
+  - DEV-1953
+  - DEV-1523
 comments:
 - date: 2026-12-27T02:40:31.902257+00:00
   author: claude
@@ -75,6 +76,45 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-1942 into main
   job: job-20261227T024108.171Z-36
+- date: 2026-12-27T03:20:21.238541+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1942` is in `main`.
+
+    - Rebased `agent/DEV-1942` onto `main` (`9910cfd7ee36`): `ac752adca4df`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `ac752adca4df`: https://github.com/localtaskrepo/lotar/actions/runs/52047371459
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1942` onto `main` (`bf03a94288ef`): `f904411d9b5d`
+    - The CI run passed on `ac752adca4df`, and the rebase onto `main` was clean: `f904411d9b5d` landed without a new run
+    - Fast-forwarded `main` to `f904411d9b5d`
+    - Amended the pending `.tasks` changes into the merged commit: `4687d04e9d71`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4687d04e9
+      what: 'DEV-1942 Dependencies page: Sort by shows blank for malformed sort_by=custom: with empty field name'
+    - hash: 6593cbcb3
+      what: DEV-1953 lotar stats activity --group-by project counts archived tickets under a project @archive, and lists @sprints, @releases and subfolders as projects
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52047371459, on `ac752adca4df` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52047371459, on `ac752adca4df` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52047371459, on `ac752adca4df` before a clean rebase'
+- date: 2026-12-27T03:21:42.067254+00:00
+  author: automation
+  text: DEV-1942 is on main (`@localtaskrepo/lotar` at `4687d04e9`, `step lotar` at `6593cbcb3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4687d04e9d71782347008fbb6fa25cb47829e06b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac824ff5de7aeea60a03f73b475001e9bb7fef40c9b36656b5eff2ce2f7c5e513
 - attachment: dependencies-after-dark-1440.3592e69888328a74c00f1cd784da2dfb.png
@@ -90,6 +130,8 @@ references:
 - attachment: dependencies-before-light-1920.98b0e738f16edb923023e992ff3cb08f.png
 - attachment: dependencies-before-light-390.fdb54f287d56fe97297e918dedb91270.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ab658ab3a32ebea503872de26689986945efc29b0c463be0e0732b0070cd2b
+releases:
+- 34
 description: |-
   In `view/pages/Dependencies.vue`, `sortOptions` checks `if (active.startsWith('custom:')) fields.add(active.slice('custom:'.length))`. When the URL has a malformed `sort_by=custom:` (or `sort_by=custom:   `), `normalizeSortBy` returns `null`, `activeSort` keeps `'custom:'`, and `sortOptions` adds an empty field name `''` to `fieldLabels`, producing a blank `<option>` label instead of showing `'custom:'` as written.
 
@@ -236,5 +278,49 @@ history:
     new: '@merge'
   - field: tags
     old: web-ui, ui, spare, review-passed
+    new: web-ui, ui, spare
+- at: 2026-12-27T03:20:23.502432+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, spare
+    new: web-ui, ui, spare, live-pending
+- at: 2026-12-27T03:20:47.499461+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1953"]}'
+- at: 2026-12-27T03:21:41.173793+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T03:21:43.017354+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T03:21:44.431106+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, spare, live-pending
+    new: web-ui, ui, spare, live-closing
+- at: 2026-12-27T03:21:46.562882+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T03:21:50.537579+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T03:21:51.215379+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, spare, live-closing
     new: web-ui, ui, spare
 fix_provider: claude

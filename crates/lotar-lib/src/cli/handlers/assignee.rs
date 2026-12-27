@@ -70,7 +70,7 @@ pub(super) fn validate_new_assignee(candidate: &str, task: &crate::storage::task
     // The ticket's own reporter is an identity LoTaR already stored, even
     // when it is not username-shaped (a git user.name such as "Sam Example"),
     // so handing a ticket back to its reporter always works.
-    if task.reporter.as_deref().is_some_and(|reporter| reporter.trim() == trimmed) {
+    if task.reporter.as_deref().is_some_and(|reporter| reporter.trim() == trimmed) && !crate::utils::member::names_nobody(trimmed) {
         return Ok(trimmed.to_string());
     }
     let validator = CliValidator::new(&ctx.config).with_people(&ctx.tasks_dir.path, ctx.effective_project.as_deref(), Some(task));

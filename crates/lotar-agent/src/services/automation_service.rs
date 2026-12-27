@@ -3505,12 +3505,13 @@ impl CheckedField {
 
     /// Why a value was skipped, for the ticket's comment.
     fn refusal(self, value: &str) -> String {
+        let person_refusal = |label, value| validation::check_names_someone(label, value).and_then(|()| validation::check_person_format(label, value)).err();
         match self {
             Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule.".to_string(),
             Self::Effort => "it is not a valid effort such as 2h or 5pt.".to_string(),
             Self::DueDate => validation::normalize_due_date(value).err().unwrap_or_default(),
-            Self::Assignee => validation::check_person_format("Assignee", value).err().unwrap_or_default(),
-            Self::Reporter => validation::check_person_format("Reporter", value).err().unwrap_or_default(),
+            Self::Assignee => person_refusal("Assignee", value).unwrap_or_default(),
+            Self::Reporter => person_refusal("Reporter", value).unwrap_or_default(),
         }
     }
 }
@@ -3648,11 +3649,14 @@ fn apply_set_action(
     if let Some(effort) = plan.effort {
         patch.effort = Some(effort);
     }
+    // A token such as `@reporter` can stand for a "none" an old ticket holds:
+    // the field then stays as it is.
+    let takes_name = |name: &str| !crate::utils::member::names_nobody(name) || name.strip_prefix('@').is_some_and(|name| config.is_agent(name));
     if let Some(value) = plan.assignee.as_deref() {
-        patch.assignee = resolve_assignee_value(value, current, config, storage);
+        patch.assignee = resolve_assignee_value(value, current, config, storage).filter(|name| takes_name(name));
     }
     if let Some(value) = plan.reporter.as_deref() {
-        patch.reporter = resolve_reporter_value(value, current, tasks_dir);
+        patch.reporter = resolve_reporter_value(value, current, tasks_dir).filter(|name| takes_name(name));
     }
 
     // `tags` wins over the `labels` alias when both are present.
@@ -4514,12 +4518,13 @@ fn resolve_assignee_value(value: &str, task: &TaskDTO, config: &ResolvedConfig, 
 /// Global round-robin counter for cycling through project members.
 static ROUND_ROBIN_COUNTER: std::sync::LazyLock<Mutex<usize>> = std::sync::LazyLock::new(|| Mutex::new(0));
 
-/// Filter project members to exclude @-prefixed special tokens and agent profiles.
+/// Filter project members to exclude @-prefixed special tokens, agent
+/// profiles and words for "no one".
 fn real_members(config: &ResolvedConfig) -> Vec<String> {
     config
         .members
         .iter()
-        .filter(|m| !m.starts_with('@'))
+        .filter(|m| !m.starts_with('@') && !crate::utils::member::names_nobody(m))
         .filter(|m| !config.agent().agent_profiles.keys().any(|name| m.eq_ignore_ascii_case(name)))
         .cloned()
         .collect()
