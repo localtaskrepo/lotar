@@ -40,7 +40,7 @@ describe('perf budget page gate (DEV-1359)', () => {
         try {
             const server = await startLotarServer(workspace);
             try {
-                await withBrowser({}, async (context) => {
+                await withBrowser({ ownEventStream: true }, async (context) => {
                     for (const budget of CONFIG_PAGES) {
                         const url = `${server.url}${budget.path}`;
 

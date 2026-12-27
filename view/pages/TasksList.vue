@@ -777,12 +777,7 @@ const { openDeleteDialog, restoreTask } = deletion
 
 const { refresh: refreshProjects } = useProjects()
 
-let sse: {
-  es: EventSource
-  close(): void
-  on(event: string, handler: (e: MessageEvent) => void): void
-  off(event: string, handler: (e: MessageEvent) => void): void
-} | null = null
+let sse: ReturnType<typeof useSse> | null = null
 const sseUnsubscribers: Array<() => void> = []
 let disposed = false
 // A move to another page is underway (its page may still be loading): writing

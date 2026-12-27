@@ -13,7 +13,8 @@
 // - smoke specs that reach the change: a changed spec; a changed smoke helper (the exports its changed lines are in) or
 //   fake agent script; a changed page's route; an API path a changed view line calls (specs that watch those requests,
 //   and the ones that watch every `/api/` request) or a changed HTTP route serves; agent job code (specs that run a fake
-//   agent); a CSS class or test id the change removed from the UI (specs that look for it); and perf.budgets for any
+//   agent); a CSS class or test id the change removed from the UI (specs that look for it); a worker or stream a changed
+//   view line opens (specs that wait for networkidle); and perf.budgets for any
 //   change under view/ or the HTTP routes (it counts requests per page);
 // - the spec that checks the links between the docs, for a changed page of theirs.
 // It prints each pick with its reason and lists the changed files it found no spec for. Rust tests stay with nextest.
@@ -35,6 +36,8 @@ const AGENT_FIXTURES = 'smoke/helpers/agent-fixtures.ts';
 // A file reached from more pages than this is shared UI: its routes would pick most of the suite.
 const MAX_ROUTES = 3;
 const REQUEST_WATCH = /\.on\(\s*['"](?:request|response|requestfinished)['"]|waitForRequest|waitForResponse|\.route\(/;
+// A connection a page keeps open can keep Playwright's `networkidle` from ever coming (DEV-2024).
+const OPENS_CONNECTION = /new (?:SharedWorker|Worker|EventSource|WebSocket)\(/;
 const ALL_API_WATCH = /['"`]\/api\/['"`]/;
 
 /**
@@ -385,6 +388,11 @@ export function selectTests(changes, reader) {
             }
             if (file.startsWith('view/__tests__/')) continue;
             pick(smoke, PERF_BUDGETS, `${file} is UI: budgets count requests per page`, file);
+            if (change.text.some((line) => OPENS_CONNECTION.test(line))) {
+                for (const spec of smokeSpecs.filter((name) => (reader.read(name) ?? '').includes("'networkidle'"))) {
+                    pick(smoke, spec, `waits for networkidle; ${file} changes a worker or stream it opens`, file);
+                }
+            }
             const pages = routes.filter(({ page }) => pageReach.get(page)?.has(file));
             if (!appReach.has(file) && pages.length <= MAX_ROUTES) {
                 for (const { route, page } of pages.filter(({ route }) => route !== '/')) {

@@ -1,11 +1,11 @@
 title: An automation rule that sets assignee, due_date or tags to null does nothing and passes config validate
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-27T09:22:18.026878+00:00
-modified: 2026-12-27T09:51:27.039330+00:00
+modified: 2026-12-27T10:33:10.120632+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -81,6 +81,38 @@ comments:
 
     - keeps this ticket's `:placeholder` lines and DEV-2050's `:label` and `:aria-label` lines, and both new tests
     - changes this ticket's test selector `select[aria-label="Field to set"]` to `select[aria-label="Field to set in action 1"]`
+- date: 2026-12-27T10:22:56.347434+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T102252.618Z-9
+- date: 2026-12-27T10:32:37.655399+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed `8722cc965` on `agent/DEV-2047` (14 files, merges cleanly with `main` at `946987123`).
+
+    - **Backend & validation:** `null_as_empty` and `null_as_no_tags` in `crates/lotar-agent/src/automation/types.rs` cleanly distinguish explicit `null`/`~`/blank from omitted keys. `crates/lotar-agent/src/services/automation_service.rs` and `crates/lotar-agent/src/services/automation_validation.rs` report and skip empty `status`, `priority`, `type` and `title` while running other actions, and `lotar automation simulate` previews `Clear <field>`.
+    - **Web editor & docs:** `view/utils/automationRules.ts`, `view/utils/automationText.ts`, `view/utils/automationRuleFields.ts` and `view/components/automation/AutomationRuleActions.vue` preserve clearable nulls on save, drop blank unset rows, and show `clear <field>` / `Empty: clears the field`. `docs/help/automation.md` documents the behavior; `docs/openapi.json` (`AutomationSetRequest.yaml`) needs no change.
+    - **UI review:** Read all 24 attached before/after screenshots (`automation-rules` and `automation-rule-dialog`, light/dark, 1920/1440/390 px) and captured 12 fresh after screenshots from this worktree (`scrollWidth === 390` at 390 px in both themes). No new visual issues; pre-existing issues are already tracked in `DEV-2049`, `DEV-2050` and `DEV-2051`.
+    - **Checks:** `worktree.ts create`, `npm run lint`, `npm run test:changed` (137 UI specs, 18 smoke files / 51 tests), `cargo nextest run --cargo-profile dev -E 'test(/dev2047|a_job_rule_clears|automation/)'`, and `npm run test:smoke:quick -- smoke/tests/ui.automation.smoke.spec.ts` (9/9) all passed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2047|a_job_rule_clears|automation/)'
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.automation.smoke.spec.ts
+      result: passed
+    - command: ui-review screenshots (1920, 1440, 390, light/dark)
+      result: passed
+    - command: agent-browser snapshot -i
+      result: not_run
+      reason: CDP connection refused in this sandbox (covered by fix agent and DEV-2050)
+    next: Merge 8722cc965 into main
+  job: job-20261227T102423.918Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3987f24073b20d4ad06d10b17324247a1216c8e58ec25635fafda7a91498d068
 - attachment: automation-rule-dialog-after-dark-1440.cf18b0f245baa4e03517be077a8ff9d1.png
@@ -107,6 +139,7 @@ references:
 - attachment: automation-rules-before-light-1440.499040e08c8588b21b4e4f9279b92fac.png
 - attachment: automation-rules-before-light-1920.a49f2741727fb462b524ee63ab7085c5.png
 - attachment: automation-rules-before-light-390.3b609287bcb2ced1610673b23f9b8ec0.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac45aa82e2fc930549652eff35fedcfc070d82e058b34600136d168907108fc68
 description: |-
   A rule with `set: { assignee: null }` leaves the assignee as it is. `lotar config validate --project AB` calls the rules valid, and when the rule runs nothing is printed or commented.
 
@@ -357,4 +390,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T10:22:57.549292+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T10:24:29.787820+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac45aa82e2fc930549652eff35fedcfc070d82e058b34600136d168907108fc68
+- at: 2026-12-27T10:32:37.968061+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-27T10:33:10.120632+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
 fix_provider: claude

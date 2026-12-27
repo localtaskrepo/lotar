@@ -76,46 +76,50 @@ describe.concurrent('UI hover cards for totals (DEV-1609)', () => {
         try {
             const server = await startLotarServer(workspace);
             try {
-                await withPage(`${server.url}/boards?project=HOV`, async (page) => {
-                    await page.setViewportSize({ width: 1280, height: 900 });
-                    await page.evaluate(() => {
-                        localStorage.setItem('lotar.boardGroupBy::HOV', 'priority');
-                        localStorage.setItem('lotar.boardFields.columns::HOV', '["id","title","relationships"]');
-                    });
-                    await page.reload();
-                    const lane = page.getByRole('button', { name: 'High: 4 tickets, count per status' });
-                    await expect(lane).toBeVisible();
-                    await page.waitForLoadState('networkidle');
-                    const requests: string[] = [];
-                    page.on('request', (request) => requests.push(request.url()));
+                await withPage(
+                    `${server.url}/boards?project=HOV`,
+                    async (page) => {
+                        await page.setViewportSize({ width: 1280, height: 900 });
+                        await page.evaluate(() => {
+                            localStorage.setItem('lotar.boardGroupBy::HOV', 'priority');
+                            localStorage.setItem('lotar.boardFields.columns::HOV', '["id","title","relationships"]');
+                        });
+                        await page.reload();
+                        const lane = page.getByRole('button', { name: 'High: 4 tickets, count per status' });
+                        await expect(lane).toBeVisible();
+                        await page.waitForLoadState('networkidle');
+                        const requests: string[] = [];
+                        page.on('request', (request) => requests.push(request.url()));
 
-                    await expectParts(page, lane, [/^Todo\s*2$/, /^Doing\s*1$/, /^Done\s*1$/, /^Total\s*4$/]);
-                    await lane.click();
-                    await expect(page.locator('.swimlane-toggle[aria-expanded="false"]')).toHaveCount(0);
-                    await page.keyboard.press('Escape');
+                        await expectParts(page, lane, [/^Todo\s*2$/, /^Doing\s*1$/, /^Done\s*1$/, /^Total\s*4$/]);
+                        await lane.click();
+                        await expect(page.locator('.swimlane-toggle[aria-expanded="false"]')).toHaveCount(0);
+                        await page.keyboard.press('Escape');
 
-                    const more = page.getByRole('button', { name: /^HOV-1 Blocks: \+2 more$/ });
-                    await more.click();
-                    await expect(card(page).locator('li')).toHaveCount(5);
-                    await expect(card(page).locator('li').last()).toHaveText(/HOV-6\s*Card 6\s*Doing/);
-                    await expect(page).toHaveURL(/\/boards\?project=HOV$/);
-                    await page.keyboard.press('Escape');
-                    const children = page.getByRole('button', { name: 'HOV-1: 1 of 2 children done' });
-                    await expectParts(page, children, [/^Todo\s*1$/, /^Done\s*1$/, /^Total\s*2$/]);
-                    expect(requests).toEqual([]);
+                        const more = page.getByRole('button', { name: /^HOV-1 Blocks: \+2 more$/ });
+                        await more.click();
+                        await expect(card(page).locator('li')).toHaveCount(5);
+                        await expect(card(page).locator('li').last()).toHaveText(/HOV-6\s*Card 6\s*Doing/);
+                        await expect(page).toHaveURL(/\/boards\?project=HOV$/);
+                        await page.keyboard.press('Escape');
+                        const children = page.getByRole('button', { name: 'HOV-1: 1 of 2 children done' });
+                        await expectParts(page, children, [/^Todo\s*1$/, /^Done\s*1$/, /^Total\s*2$/]);
+                        expect(requests).toEqual([]);
 
-                    await page.goto(`${server.url}/sprints?project=HOV`);
-                    const sprint = page.getByRole('button', { name: /: 4 tasks, count per status$/ });
-                    await expectParts(page, sprint, [/^Todo\s*2$/, /^Doing\s*1$/, /^Done\s*1$/, /^Total\s*4$/]);
+                        await page.goto(`${server.url}/sprints?project=HOV`);
+                        const sprint = page.getByRole('button', { name: /: 4 tasks, count per status$/ });
+                        await expectParts(page, sprint, [/^Todo\s*2$/, /^Doing\s*1$/, /^Done\s*1$/, /^Total\s*4$/]);
 
-                    await page.goto(`${server.url}/insights?project=HOV`);
-                    const open = page.locator('button.stat-tile').filter({ hasText: /^\s*Open/ });
-                    await expectParts(page, open, [/^Todo\s*3$/, /^Doing\s*2$/, /^Total\s*5$/]);
+                        await page.goto(`${server.url}/insights?project=HOV`);
+                        const open = page.locator('button.stat-tile').filter({ hasText: /^\s*Open/ });
+                        await expectParts(page, open, [/^Todo\s*3$/, /^Doing\s*2$/, /^Total\s*5$/]);
 
-                    await page.setViewportSize({ width: 390, height: 844 });
-                    await expectParts(page, open, [/^Todo\s*3$/, /^Doing\s*2$/, /^Total\s*5$/]);
-                    expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBe(390);
-                });
+                        await page.setViewportSize({ width: 390, height: 844 });
+                        await expectParts(page, open, [/^Todo\s*3$/, /^Doing\s*2$/, /^Total\s*5$/]);
+                        expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBe(390);
+                    },
+                    { ownEventStream: true },
+                );
             } finally {
                 await server.stop();
             }

@@ -1,11 +1,11 @@
 title: lotar config show prints default.strict-members, a key the config file doesn't read
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T08:25:50.432246+00:00
-modified: 2026-12-27T09:50:59.174220+00:00
+modified: 2026-12-27T10:26:07.360832+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -38,8 +38,35 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T082624.563Z-32
+- date: 2026-12-27T10:25:42.267364+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `5290dbc40` on `agent/DEV-2036` against `main` (`946987123`), `DEV-2036`, related `DEV-2028`, and all 11 touched files.
+    - **Done when verified:** `crates/lotar-core/src/config/fields.rs`, `crates/lotar-agent/src/agent_config/fields.rs`, and `crates/lotar-lib/src/cli/handlers/config/render.rs` no longer emit or look up hyphenated keys; `catalog_invariants_hold` in both core and agent now rejects hyphens in `.source(...)`. Config parsing, REST shapes, and JSON `config` values are unchanged; JSON `sources` uses the underscore labels.
+    - **Goldens & tests:** verified both `config_canonical_golden.txt` files differ only by `-` to `_` spelling and resulting sort order. `crates/lotar-lib/tests/dev2036_config_show_keys_test.rs` round-trips `config show --explain` into `config.yml` and checks `config validate` has no "has no effect" warning.
+    - **Checks:** `npm run lint`, targeted `cargo nextest run` (544 passed), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed) all passed cleanly. No findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/config|dev265|dev2028|dev2030|dev2036/)'
+      result: passed
+      reason: 544 passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts 4 passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Merge agent/DEV-2036 into main
+  job: job-20261227T102258.797Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aef412140982ae1783050356fb76ed6a78d75c4bba1ce1d3a7b3b4001ccfef2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4955adf0eee4cc97aa63357a3244a6b602679c7b7663e329b8596121a898adc
 description: |-
   Found during DEV-2028. `config show` writes `default: strict-members:` (`crates/lotar-core/src/config/fields.rs`, `.source("default.strict-members")`, and `crates/lotar-lib/src/cli/handlers/config/render.rs`), but a config file only reads `default.strict_members`. Copied into a config it has no effect; `config validate` now warns about it.
 
@@ -105,4 +132,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T10:23:03.019730+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4955adf0eee4cc97aa63357a3244a6b602679c7b7663e329b8596121a898adc
+- at: 2026-12-27T10:25:42.589213+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, review-passed
+- at: 2026-12-27T10:26:07.360832+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, spare, review-passed
+    new: config, spare
 fix_provider: claude

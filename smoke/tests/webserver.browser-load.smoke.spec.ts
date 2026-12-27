@@ -9,12 +9,12 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
  * Browser-level connection-handling regression for `lotar serve`, run
  * WITHOUT Git so it executes in sandboxes where .git initialization is
  * blocked. Two tabs share ONE browser context — the real two-tab user
- * scenario. The app holds a single consolidated /api/events stream per
- * tab, so both tabs together stay far below Chromium's per-host
- * connection pool cap and concurrent `page.reload()` calls must complete
+ * scenario. A shared worker holds one /api/events stream for all tabs
+ * (DEV-2024), so they stay far below Chromium's per-host connection pool
+ * cap and concurrent `page.reload()` calls must complete
  * under Playwright's DEFAULT waitUntil ('load') and default 30s timeout —
  * no relaxed waiting. A regression back to serial socket servicing or to
- * multiple SSE streams per tab fails this test the same way the original
+ * SSE streams per tab fails this test the same way the original
  * Linux CI run (37864256299) failed.
  */
 
@@ -31,7 +31,7 @@ function trackEventSourceRequests(page: Page): () => number {
 }
 
 describe.skipIf(!lotarBinaryAvailable)('lotar serve browser load contract (real binary, no git)', () => {
-    it('two tabs in one context each hold one event source and reload concurrently', async ({ expect }) => {
+    it('two tabs in one context open no event source of their own and reload concurrently', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ name: 'dev101-browser-load-' });
         try {
             const server = await startLotarServer(workspace);
@@ -61,20 +61,16 @@ describe.skipIf(!lotarBinaryAvailable)('lotar serve browser load contract (real 
                         pageB.waitForSelector('text=Dev101 reload task', { timeout: 15_000 }),
                     ]);
 
-                    // Exactly one consolidated /api/events source per tab.
-                    await expect.poll(eventSourcesA, { timeout: 15_000 }).toBe(1);
-                    await expect.poll(eventSourcesB, { timeout: 15_000 }).toBe(1);
-
                     await addTaskViaApi('Dev101 live update task');
 
                     // The real task event reaches both tabs before any reload,
-                    // and neither tab needed a second SSE connection to see it.
+                    // through the shared worker: neither tab opened a stream.
                     await Promise.all([
                         pageA.waitForSelector('text=Dev101 live update task', { timeout: 15_000 }),
                         pageB.waitForSelector('text=Dev101 live update task', { timeout: 15_000 }),
                     ]);
-                    expect(eventSourcesA()).toBe(1);
-                    expect(eventSourcesB()).toBe(1);
+                    expect(eventSourcesA()).toBe(0);
+                    expect(eventSourcesB()).toBe(0);
 
                     // Default waitUntil 'load' and default timeout on purpose.
                     await Promise.all([pageA.reload(), pageB.reload()]);
@@ -83,8 +79,8 @@ describe.skipIf(!lotarBinaryAvailable)('lotar serve browser load contract (real 
                         pageA.waitForSelector('text=Dev101 live update task', { timeout: 15_000 }),
                         pageB.waitForSelector('text=Dev101 live update task', { timeout: 15_000 }),
                     ]);
-                    await expect.poll(eventSourcesA, { timeout: 15_000 }).toBe(2);
-                    await expect.poll(eventSourcesB, { timeout: 15_000 }).toBe(2);
+                    expect(eventSourcesA()).toBe(0);
+                    expect(eventSourcesB()).toBe(0);
                 });
             } finally {
                 await server.stop();

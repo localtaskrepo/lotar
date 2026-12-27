@@ -42,6 +42,8 @@ async function withLiveTaskPage(
         await page.addInitScript(() => {
             const state = window as Window & { taskEventsReady?: boolean; taskEvents?: string[] };
             state.taskEvents = [];
+            // The tab then opens the stream itself, where this script sees it (DEV-2024).
+            Reflect.deleteProperty(window, 'SharedWorker');
             const NativeEventSource = window.EventSource;
             window.EventSource = class extends NativeEventSource {
                 constructor(url: string | URL, options?: EventSourceInit) {

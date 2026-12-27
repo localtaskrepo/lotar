@@ -55,6 +55,14 @@ test('DEV-1215: a class or test id gone from the UI picks the specs that look fo
     assert.ok(!pickFor("page.locator('.timeline__item')", '<li class="timeline__item">'), 'still in the UI');
 });
 
+test('DEV-2024: a changed worker or stream picks the specs that wait for networkidle', () => {
+    const waits = 'smoke/tests/ui.single-project-back.smoke.spec.ts';
+    const file = 'view/composables/sharedEventSource.ts';
+    const pick = (text) => selectTests([{ path: file, lines: new Set([1]), text: [text] }], reader).smoke;
+    assert.ok(pick('const worker = new SharedWorker(url)').has(waits));
+    assert.ok(!pick('const kinds = new Set()').has(waits));
+});
+
 test('DEV-1357: the fake ACP agent and the session code pick the agent jobs page spec', () => {
     for (const file of [
         'smoke/helpers/acp-agent.mjs',

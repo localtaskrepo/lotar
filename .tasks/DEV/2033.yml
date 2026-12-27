@@ -1,11 +1,10 @@
 title: lotar task archive moves an unreadable ticket file into the archive, then says it could not be archived
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:21:31.868609+00:00
-modified: 2026-12-27T10:22:50.352057+00:00
+modified: 2026-12-27T10:26:22.106369+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-2034
   - DEV-2035
   - DEV-2041
+  - DEV-2039
+  - DEV-1523
 comments:
 - date: 2026-12-27T08:42:57.406345+00:00
   author: claude
@@ -93,9 +94,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52090998292, on `0711f2effa64` before a clean rebase'
+- date: 2026-12-27T10:26:17.831623+00:00
+  author: automation
+  text: DEV-2033 is on main (`@localtaskrepo/lotar` at `d7164625e`, `step lotar` at `946987123`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d7164625ecc246d098f39801a7fd92a75918918a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32bb3df2f9cc07344c9c0b62e8ab105a7d854ad39aa695d4dfd6819421ad2994
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde6c065827a7ee12928097094eae1eaac78052d004bb8cce2b30ec25f154090
+releases:
+- 34
 description: |-
   `lotar task archive` on a ticket whose file can't be read moves the file into `@archive` and then reports that the ticket could not be archived. Found in the spare pass DEV-2031 with `0.18.0-next.57`.
 
@@ -121,7 +134,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T08:21:36.576227+00:00
   actor: claude
@@ -239,4 +251,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2041"]}'
+- at: 2026-12-27T10:24:15.529746+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2039"]}'
+- at: 2026-12-27T10:26:17.545505+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T10:26:18.052701+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T10:26:18.541340+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T10:26:19.785156+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T10:26:21.786945+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T10:26:22.106369+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

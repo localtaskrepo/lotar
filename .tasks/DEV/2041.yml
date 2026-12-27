@@ -1,11 +1,10 @@
 title: 'lotar scan skips source files that aren''t UTF-8 without saying so: their TODOs are missing and verify passes'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:50:32.627724+00:00
-modified: 2026-12-27T10:22:51.915429+00:00
+modified: 2026-12-27T10:26:09.864403+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-2042
   - DEV-2033
   - DEV-2035
+  - DEV-2039
+  - DEV-1523
 comments:
 - date: 2026-12-27T09:18:48.819943+00:00
   author: claude
@@ -96,6 +97,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091806194, on `f3d0ffb5bcee` before a clean rebase'
+- date: 2026-12-27T10:26:05.603687+00:00
+  author: automation
+  text: DEV-2041 is on main (`@localtaskrepo/lotar` at `65b03242d`, `step lotar` at `946987123`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 65b03242db217863f1fc50626309e6c4a389d39b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
 - attachment: scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png
@@ -111,6 +122,8 @@ references:
 - attachment: scan-before-light-1920.7a1de234bc8c35775a458d49b73b9d16.png
 - attachment: scan-before-light-390.041d9e37502afa3764f9e09d1c3f33be.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a62a15ca77608ff1dcfd343d1aaf009f8d2148cf8305a7c9083ad10c1443f92
+releases:
+- 34
 description: |-
   `lotar scan` skips a source file that isn't valid UTF-8 without a word. One Latin-1 `é` in a comment, common in older C, C# or PHP code, hides every TODO in that file, and the scan still says `No TODO comments found` with exit code 0.
 
@@ -134,7 +147,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T08:50:34.154284+00:00
   actor: claude
@@ -318,4 +330,42 @@ history:
   - field: tags
     old: spare, ui
     new: spare, ui, live-pending
+- at: 2026-12-27T10:24:15.531309+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2039"]}'
+- at: 2026-12-27T10:26:05.338469+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T10:26:05.823676+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T10:26:06.271955+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-27T10:26:07.467544+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T10:26:09.565079+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T10:26:09.864403+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

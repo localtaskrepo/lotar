@@ -4,10 +4,15 @@ import { oweCleanup } from './owed-cleanup.js';
 export interface BrowserSessionOptions {
     readonly headless?: boolean;
     readonly context?: BrowserContextOptions;
+    /**
+     * Each tab holds its own event stream instead of sharing one through a shared worker (DEV-2024). Needed for
+     * `waitForLoadState('networkidle')`: Playwright never sees the worker's script request finish, so it waits forever.
+     */
+    readonly ownEventStream?: boolean;
 }
 
 export interface PageVisitOptions extends BrowserSessionOptions {
-    readonly waitUntil?: 'load' | 'domcontentloaded' | 'networkidle';
+    readonly waitUntil?: 'load' | 'domcontentloaded';
 }
 
 /**
@@ -89,6 +94,9 @@ export async function withBrowser<T>(
     try {
         const context = await browser.newContext(options.context);
         try {
+            if (options.ownEventStream) {
+                await context.addInitScript(() => Reflect.deleteProperty(window, 'SharedWorker'));
+            }
             return await callback(context, browser);
         } finally {
             await context.close();

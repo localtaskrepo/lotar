@@ -11,6 +11,10 @@ curl -N "http://localhost:8080/api/events?kinds=task_created,task_updated"
 
 The server responds with `text/event-stream`, sends an initial `retry: 1000` hint, and keeps the TCP connection open until the client disconnects. Heartbeat comments (`:heartbeat`) are emitted every ~15 seconds (2s when `LOTAR_TEST_FAST_IO=1`) so intermediaries know the stream is still alive.
 
+## Browser tabs
+
+A browser opens at most six connections to one server over plain HTTP, and each event stream holds one. The web UI therefore shares one stream between all its tabs in a browser, through a [shared worker](https://developer.mozilla.org/en-US/docs/Web/API/SharedWorker): any number of tabs can stay open, and closing one doesn't stop live updates in the others. Where the browser has no shared workers (Chrome on Android, for example) or blocks them, each tab opens its own stream; the sixth open tab then waits until another closes. Your own pages and scripts count too: each `EventSource` on the same address in the same browser takes a connection.
+
 ## Query parameters
 
 | Parameter | Details |

@@ -1,11 +1,11 @@
 title: A process exit while a job's end rules run drops the outcome recorded during the job; one before job_paused rules drops those rules
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T09:00:47.463524+00:00
-modified: 2026-12-27T09:28:38.454640+00:00
+modified: 2026-12-27T10:25:59.181242+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -42,7 +42,6 @@ description: |-
 tags:
 - health
 - spare
-- waits
 custom_fields:
   finding: serve:exit-during-end-rules-drops-outcome
 history:
@@ -90,4 +89,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T10:25:59.181242+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, spare, waits
+    new: health, spare
 fix_provider: claude

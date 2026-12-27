@@ -221,75 +221,78 @@ describe.concurrent('Task timeline conversation (DEV-909)', () => {
                 env: { HARNESSMUX_HOME: path.join(workspace.root, '.harnessmux') },
             });
             try {
-                await withBrowser({ context: { viewport: { width: 390, height: 844 } } }, async (context) => {
-                    const page = await context.newPage();
-                    const transcriptRequests: string[] = [];
-                    page.on('request', (request) => {
-                        if (request.url().includes('/api/jobs/transcript')) transcriptRequests.push(request.url());
-                    });
+                await withBrowser(
+                    { ownEventStream: true, context: { viewport: { width: 390, height: 844 } } },
+                    async (context) => {
+                        const page = await context.newPage();
+                        const transcriptRequests: string[] = [];
+                        page.on('request', (request) => {
+                            if (request.url().includes('/api/jobs/transcript')) transcriptRequests.push(request.url());
+                        });
 
-                    /** Opens the ticket's Timeline, then the thread of its `index`th job (newest first). */
-                    const openThread = async (ticket: string, index: number) => {
-                        await page.goto(`${server.url}/task/${ticket}`, { waitUntil: 'domcontentloaded' });
-                        await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
-                        const run = page.getByTestId('timeline-job').nth(index);
-                        await run.getByRole('button', { name: 'Show thread' }).click();
-                        await expect.poll(() => run.locator('.log-list').count()).toBeGreaterThan(0);
-                        return run;
-                    };
-                    const openConversation = async (run: ReturnType<Page['getByTestId']>) => {
-                        await run.getByRole('button', { name: 'Show conversation' }).click();
-                        const panel = run.getByRole('region', { name: 'Conversation' });
-                        await expect.poll(() => panel.isVisible()).toBe(true);
-                        return panel;
-                    };
+                        /** Opens the ticket's Timeline, then the thread of its `index`th job (newest first). */
+                        const openThread = async (ticket: string, index: number) => {
+                            await page.goto(`${server.url}/task/${ticket}`, { waitUntil: 'domcontentloaded' });
+                            await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
+                            const run = page.getByTestId('timeline-job').nth(index);
+                            await run.getByRole('button', { name: 'Show thread' }).click();
+                            await expect.poll(() => run.locator('.log-list').count()).toBeGreaterThan(0);
+                            return run;
+                        };
+                        const openConversation = async (run: ReturnType<Page['getByTestId']>) => {
+                            await run.getByRole('button', { name: 'Show conversation' }).click();
+                            const panel = run.getByRole('region', { name: 'Conversation' });
+                            await expect.poll(() => panel.isVisible()).toBe(true);
+                            return panel;
+                        };
 
-                    // A Claude turn: the thread opens without asking for the conversation.
-                    const first = await openThread(claude.id, 0);
-                    await page.waitForLoadState('networkidle');
-                    expect(transcriptRequests).toEqual([]);
-                    const panel = await openConversation(first);
-                    await expect.poll(() => panel.textContent()).toContain('Fixed the parser and added a test.');
-                    const text = (await panel.textContent()) ?? '';
-                    for (const part of [
-                        'Turn 1 of 1 in the claude session claude-one',
-                        'Fix the parser.',
-                        'cargo test -p parser',
-                    ]) {
-                        expect(text).toContain(part);
-                    }
-                    expect(text).not.toContain('Tool calls are in T3');
-                    expect(transcriptRequests).toHaveLength(1);
+                        // A Claude turn: the thread opens without asking for the conversation.
+                        const first = await openThread(claude.id, 0);
+                        await page.waitForLoadState('networkidle');
+                        expect(transcriptRequests).toEqual([]);
+                        const panel = await openConversation(first);
+                        await expect.poll(() => panel.textContent()).toContain('Fixed the parser and added a test.');
+                        const text = (await panel.textContent()) ?? '';
+                        for (const part of [
+                            'Turn 1 of 1 in the claude session claude-one',
+                            'Fix the parser.',
+                            'cargo test -p parser',
+                        ]) {
+                            expect(text).toContain(part);
+                        }
+                        expect(text).not.toContain('Tool calls are in T3');
+                        expect(transcriptRequests).toHaveLength(1);
 
-                    // A reused session: the rework job reads turn 2 only, the review job turn 1.
-                    const rework = await openThread(reused.id, 0);
-                    const second = await openConversation(rework);
-                    await expect.poll(() => second.textContent()).toContain('Added the test.');
-                    expect(await second.textContent()).toContain('Turn 2 of 2');
-                    expect(await second.textContent()).not.toContain('The test is missing.');
+                        // A reused session: the rework job reads turn 2 only, the review job turn 1.
+                        const rework = await openThread(reused.id, 0);
+                        const second = await openConversation(rework);
+                        await expect.poll(() => second.textContent()).toContain('Added the test.');
+                        expect(await second.textContent()).toContain('Turn 2 of 2');
+                        expect(await second.textContent()).not.toContain('The test is missing.');
 
-                    // T3 Code: both link to the thread; the one without tool events says where they are.
-                    const plain = await openThread(t3.id, 0);
-                    const plainPanel = await openConversation(plain);
-                    await expect.poll(() => plainPanel.textContent()).toContain('The page is fixed.');
-                    expect(await plainPanel.textContent()).toContain('Tool calls are in T3');
-                    expect(await plainPanel.getByRole('link', { name: 'Open in T3' }).getAttribute('href')).toBe(
-                        T3_LINK,
-                    );
-                    const withTools = page.getByTestId('timeline-job').nth(1);
-                    await withTools.getByRole('button', { name: 'Show thread' }).click();
-                    const toolsPanel = await openConversation(withTools);
-                    await expect.poll(() => toolsPanel.textContent()).toContain('npm run lint');
-                    expect(await toolsPanel.textContent()).not.toContain('Tool calls are in T3');
-                    expect(await toolsPanel.getByRole('link', { name: 'Open in T3' }).count()).toBe(1);
+                        // T3 Code: both link to the thread; the one without tool events says where they are.
+                        const plain = await openThread(t3.id, 0);
+                        const plainPanel = await openConversation(plain);
+                        await expect.poll(() => plainPanel.textContent()).toContain('The page is fixed.');
+                        expect(await plainPanel.textContent()).toContain('Tool calls are in T3');
+                        expect(await plainPanel.getByRole('link', { name: 'Open in T3' }).getAttribute('href')).toBe(
+                            T3_LINK,
+                        );
+                        const withTools = page.getByTestId('timeline-job').nth(1);
+                        await withTools.getByRole('button', { name: 'Show thread' }).click();
+                        const toolsPanel = await openConversation(withTools);
+                        await expect.poll(() => toolsPanel.textContent()).toContain('npm run lint');
+                        expect(await toolsPanel.textContent()).not.toContain('Tool calls are in T3');
+                        expect(await toolsPanel.getByRole('link', { name: 'Open in T3' }).count()).toBe(1);
 
-                    // An expired session: the job's summary stays.
-                    const old = await openThread(gone.id, 0);
-                    const expired = await openConversation(old);
-                    await expect
-                        .poll(() => expired.textContent())
-                        .toContain('The conversation is no longer on this machine.');
-                });
+                        // An expired session: the job's summary stays.
+                        const old = await openThread(gone.id, 0);
+                        const expired = await openConversation(old);
+                        await expect
+                            .poll(() => expired.textContent())
+                            .toContain('The conversation is no longer on this machine.');
+                    },
+                );
             } finally {
                 await server.stop();
             }

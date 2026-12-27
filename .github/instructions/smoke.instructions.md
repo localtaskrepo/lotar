@@ -13,6 +13,8 @@ excludeAgent: ["code-review"]
 - In concurrent Vitest cases, use test-scoped `expect` (`async ({ expect }) =>`)
   for polling and capture or pass that instance through asynchronous helpers;
   imported global `expect.poll` can lose its test context during parallel waits.
+- `waitForLoadState('networkidle')` needs `ownEventStream: true` in the `withBrowser`/`withPage`
+  options: with the shared event stream worker the page never counts as idle (DEV-2024).
 
 ## Commands
 

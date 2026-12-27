@@ -1,8 +1,9 @@
 import { forgetSharedGets } from '../api/sharedGets'
+import { openEventStream, type EventStream } from './sharedEventSource'
 
 export interface SseOptions {
     /**
-     * Called when the underlying EventSource (re)opens AFTER the first
+     * Called when the underlying stream (re)opens AFTER the first
      * successful connection. Use it to refresh state that may have missed
      * events while the connection was down. Optional; existing callers that
      * pass only URL params are unaffected.
@@ -10,7 +11,7 @@ export interface SseOptions {
     onReconnect?: () => void
 }
 
-const connections = new Map<string, { es: EventSource; consumers: number; opens: number }>()
+const connections = new Map<string, { es: EventStream; consumers: number; opens: number }>()
 
 const LIFECYCLE_EVENTS = ['open', 'error', 'ready']
 /** A count that follows the task events which already reported the change (DEV-1480). */
@@ -34,7 +35,8 @@ export function useSse(
         usp.set(k, String(v))
     })
     // One unfiltered stream per scope avoids exhausting the browser's per-host
-    // socket pool. Project/debounce/other server parameters still isolate streams.
+    // socket pool; openEventStream shares it between tabs too (DEV-2024).
+    // Project/debounce/other server parameters still isolate streams.
     const sharedEvents = path === '/api/events'
     const kinds = sharedEvents ? (usp.get('kinds') ?? usp.get('topic')) : null
     const allowedKinds =
@@ -55,7 +57,7 @@ export function useSse(
     const url = `${path}${usp.toString() ? '?' + usp.toString() : ''}`
     let connection = connections.get(url)
     if (!connection || connection.es.readyState === EventSource.CLOSED) {
-        connection = { es: new EventSource(url), consumers: 0, opens: 0 }
+        connection = { es: openEventStream(url), consumers: 0, opens: 0 }
         const created = connection
         created.es.addEventListener('open', () => {
             created.opens += 1

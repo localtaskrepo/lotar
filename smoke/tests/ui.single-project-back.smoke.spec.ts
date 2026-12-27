@@ -19,24 +19,31 @@ describe('UI project selection and browser Back', () => {
             try {
                 for (const path of PAGES) {
                     // The second visit in the same browser restores the project from the saved filter.
-                    await withPage(`${server.url}/preferences`, async (page) => {
-                        for (const visit of ['first', 'second']) {
-                            const entries = await page.evaluate(() => history.length);
-                            await page.goto(`${server.url}${path}?keep=1#here`);
-                            await expect
-                                .poll(() => projectOf(page), { message: `${path}, ${visit} visit`, timeout: 20_000 })
-                                .toBe('CBK');
-                            await page.waitForLoadState('networkidle');
-                            expect(address(page).pathname).toBe(path);
-                            expect(address(page).searchParams.get('keep')).toBe('1');
-                            expect(address(page).hash).toBe('#here');
-                            expect(await page.evaluate(() => history.length), path).toBe(entries + 1);
-                            await page.goBack();
-                            await expect.poll(() => address(page).pathname, { message: path }).toBe('/preferences');
-                            // Leave no forward entry, so the next visit's count starts from a full list.
-                            await page.goto(`${server.url}/preferences?visited=1`);
-                        }
-                    });
+                    await withPage(
+                        `${server.url}/preferences`,
+                        async (page) => {
+                            for (const visit of ['first', 'second']) {
+                                const entries = await page.evaluate(() => history.length);
+                                await page.goto(`${server.url}${path}?keep=1#here`);
+                                await expect
+                                    .poll(() => projectOf(page), {
+                                        message: `${path}, ${visit} visit`,
+                                        timeout: 20_000,
+                                    })
+                                    .toBe('CBK');
+                                await page.waitForLoadState('networkidle');
+                                expect(address(page).pathname).toBe(path);
+                                expect(address(page).searchParams.get('keep')).toBe('1');
+                                expect(address(page).hash).toBe('#here');
+                                expect(await page.evaluate(() => history.length), path).toBe(entries + 1);
+                                await page.goBack();
+                                await expect.poll(() => address(page).pathname, { message: path }).toBe('/preferences');
+                                // Leave no forward entry, so the next visit's count starts from a full list.
+                                await page.goto(`${server.url}/preferences?visited=1`);
+                            }
+                        },
+                        { ownEventStream: true },
+                    );
                 }
             } finally {
                 await server.stop();
@@ -54,17 +61,21 @@ describe('UI project selection and browser Back', () => {
             const server = await startLotarServer(workspace);
             try {
                 for (const path of PAGES) {
-                    await withPage(`${server.url}${path}`, async (page) => {
-                        await page.getByTestId('filter-toggle').click({ timeout: 20_000 });
-                        await page.getByTestId('filter-project').selectOption('OTH');
-                        await expect.poll(() => projectOf(page), { message: path }).toBe('OTH');
-                        await page.goto(`${server.url}/preferences`);
-                        await page.goto(`${server.url}${path}`);
-                        await expect.poll(() => projectOf(page), { message: path, timeout: 20_000 }).toBe('OTH');
-                        await page.waitForLoadState('networkidle');
-                        await page.goBack();
-                        await expect.poll(() => address(page).pathname, { message: path }).toBe('/preferences');
-                    });
+                    await withPage(
+                        `${server.url}${path}`,
+                        async (page) => {
+                            await page.getByTestId('filter-toggle').click({ timeout: 20_000 });
+                            await page.getByTestId('filter-project').selectOption('OTH');
+                            await expect.poll(() => projectOf(page), { message: path }).toBe('OTH');
+                            await page.goto(`${server.url}/preferences`);
+                            await page.goto(`${server.url}${path}`);
+                            await expect.poll(() => projectOf(page), { message: path, timeout: 20_000 }).toBe('OTH');
+                            await page.waitForLoadState('networkidle');
+                            await page.goBack();
+                            await expect.poll(() => address(page).pathname, { message: path }).toBe('/preferences');
+                        },
+                        { ownEventStream: true },
+                    );
                 }
             } finally {
                 await server.stop();
@@ -82,21 +93,25 @@ describe('UI project selection and browser Back', () => {
             const server = await startLotarServer(workspace);
             try {
                 for (const path of PAGES) {
-                    await withPage(`${server.url}${path}?project=CBK`, async (page) => {
-                        const select = page.getByTestId('filter-project');
-                        await page.getByTestId('filter-toggle').click({ timeout: 20_000 });
-                        await expect.poll(() => select.inputValue()).toBe('CBK');
-                        await page.waitForLoadState('networkidle');
-                        const entries = await page.evaluate(() => history.length);
+                    await withPage(
+                        `${server.url}${path}?project=CBK`,
+                        async (page) => {
+                            const select = page.getByTestId('filter-project');
+                            await page.getByTestId('filter-toggle').click({ timeout: 20_000 });
+                            await expect.poll(() => select.inputValue()).toBe('CBK');
+                            await page.waitForLoadState('networkidle');
+                            const entries = await page.evaluate(() => history.length);
 
-                        await select.selectOption('OTH');
-                        await expect.poll(() => projectOf(page), { message: path }).toBe('OTH');
-                        await page.waitForLoadState('networkidle');
-                        expect(await page.evaluate(() => history.length), path).toBe(entries + 1);
-                        await page.goBack();
-                        await expect.poll(() => projectOf(page), { message: path }).toBe('CBK');
-                        await expect.poll(() => select.inputValue(), { message: path }).toBe('CBK');
-                    });
+                            await select.selectOption('OTH');
+                            await expect.poll(() => projectOf(page), { message: path }).toBe('OTH');
+                            await page.waitForLoadState('networkidle');
+                            expect(await page.evaluate(() => history.length), path).toBe(entries + 1);
+                            await page.goBack();
+                            await expect.poll(() => projectOf(page), { message: path }).toBe('CBK');
+                            await expect.poll(() => select.inputValue(), { message: path }).toBe('CBK');
+                        },
+                        { ownEventStream: true },
+                    );
                 }
             } finally {
                 await server.stop();

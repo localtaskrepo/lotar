@@ -388,7 +388,7 @@ describe.concurrent('UI Insights (DEV-91)', () => {
             await seedTask(workspace, { project: 'SLOW', title: 'Insights slow' });
             const server = await startLotarServer(workspace);
             try {
-                await withBrowser({}, async (context) => {
+                await withBrowser({ ownEventStream: true }, async (context) => {
                     let release!: () => void;
                     const held = new Promise<void>((resolve) => (release = resolve));
                     let heldOnce = false;

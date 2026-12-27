@@ -54,6 +54,8 @@ async function openThenWriteRelationships(
     await page.addInitScript(() => {
         const state = window as Window & { sseOpen?: boolean; taskUpdates?: string[] };
         state.taskUpdates = [];
+        // The tab then opens the stream itself, where this script sees it (DEV-2024).
+        Reflect.deleteProperty(window, 'SharedWorker');
         const NativeEventSource = window.EventSource;
         window.EventSource = class extends NativeEventSource {
             constructor(source: string | URL, options?: EventSourceInit) {
