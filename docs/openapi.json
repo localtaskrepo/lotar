@@ -1075,7 +1075,7 @@
     },
     "/api/agent-queue/move": {
       "post": {
-        "summary": "Move a queued entry to the front, up, down or to the back; it keeps its prompt and settings",
+        "summary": "Move a queued entry to the front (also of the whole machine), up, down or to the back; it keeps its prompt and settings",
         "requestBody": {
           "required": true,
           "content": {
@@ -12848,6 +12848,7 @@
           "kind": {"type": "string", "description": "What the job does: release, merge, review, fix, another profile's name, or run for a bare runner."},
           "priority": {"type": ["string", "null"], "description": "The ticket's priority when the entry was queued."},
           "pinned": {"type": "boolean", "description": "Moved by hand, or a paused job's retry: it keeps its place."},
+          "machine": {"type": "boolean", "description": "Moved to the front of this machine: it takes the next free place before other folders' jobs. Left out when false (DEV-2143)."},
           "starting": {"type": "boolean", "description": "A worker is starting its job: it can't be moved."},
           "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a provider usage hold, a paused queue, a free slot, its ticket's running job, or `starting`."},
           "held_until": {"type": "string", "format": "date-time", "description": "A queue pause or a usage limit's reset holds the entry back, whatever it waits for first; the pause tries again or the limit resets then (DEV-1362)."},
@@ -13148,7 +13149,7 @@
         "properties": {
           "ticket_id": { "type": "string" },
           "agent": { "type": "string", "description": "The entry's profile, needed when the ticket is queued for several" },
-          "to": { "type": "string", "enum": ["first", "up", "down", "last"] }
+          "to": { "type": "string", "enum": ["first", "machine", "up", "down", "last"], "description": "machine: to the front, also before the jobs of the machine's other tasks folders" }
         },
         "required": ["ticket_id", "to"]
       },

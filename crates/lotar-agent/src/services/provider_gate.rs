@@ -341,6 +341,10 @@ struct Reservation {
     provider: String,
     pid: u32,
     at: String,
+    /// The claim of an entry moved first on this machine (DEV-2143), which
+    /// `queue: first` jobs wait behind too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    machine: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -351,14 +355,29 @@ struct Ledger {
     /// in any tasks folder: one check per provider at a time (DEV-987).
     #[serde(default)]
     rechecks: BTreeMap<String, String>,
-    /// The next free slot of a provider, kept for a `queue: first` entry
-    /// that waits for it (DEV-1243): the jobs not `first` in every tasks
-    /// folder count each claim as a running job.
+    /// The next free slot of a provider, kept for an entry that waits for it:
+    /// one of a `queue: first` profile (DEV-1243) or moved first on this
+    /// machine (DEV-2143). The jobs ranked below it in every tasks folder
+    /// count each claim as a running job.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     first: Vec<Reservation>,
+    /// The next places under the load supervisor's allowance, kept the same
+    /// way whatever the provider, which is empty here (DEV-2143).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    places: Vec<Reservation>,
 }
 
-/// How long a `queue: first` entry's claim holds unless its worker renews
+impl Ledger {
+    /// Drop the claims `ends` picks: whether there were any.
+    fn drop_claims(&mut self, ends: impl Fn(&Reservation) -> bool) -> bool {
+        let before = self.first.len() + self.places.len();
+        self.first.retain(|claim| !ends(claim));
+        self.places.retain(|claim| !ends(claim));
+        self.first.len() + self.places.len() != before
+    }
+}
+
+/// How long such a claim holds unless its worker renews
 /// it: each pass of the worker does (DEV-1243).
 const CLAIM_TTL: SignedDuration = SignedDuration::from_mins(2);
 
@@ -404,7 +423,7 @@ pub fn release(tasks_dir: &Path, ticket_id: &str, taken_by: Option<Timestamp>) {
     let _ = lock.unlock();
 }
 
-/// Drop this process's `queue: first` claims for `tasks_dir` whose ticket
+/// Drop this process's claims for `tasks_dir` whose ticket
 /// no longer waits in its queue (DEV-1247): a pass that doesn't look at the
 /// queue (it is empty, or this machine's slots are locked) doesn't make them
 /// again, and they would hold a slot until [`CLAIM_TTL`].
@@ -414,16 +433,15 @@ pub fn drop_left_claims<'a>(tasks_dir: &Path, waiting: impl IntoIterator<Item = 
     let pid = std::process::id();
     let left = |claim: &Reservation| claim.pid == pid && claim.key.starts_with(&folder) && !waiting.contains(&claim.key);
     // Read without the lock first: most passes have no claim to drop.
-    if !read_ledger().first.iter().any(left) {
+    let ledger = read_ledger();
+    if !ledger.first.iter().chain(&ledger.places).any(left) {
         return;
     }
     let Some(lock) = lock_ledger() else {
         return;
     };
     let mut ledger = read_ledger();
-    let before = ledger.first.len();
-    ledger.first.retain(|claim| !left(claim));
-    if ledger.first.len() != before {
+    if ledger.drop_claims(left) {
         save_ledger(&ledger);
     }
     let _ = lock.unlock();
@@ -474,6 +492,57 @@ fn counted_jobs(own: &[OwnJob], reservations: Vec<Reservation>, now: Timestamp) 
     jobs
 }
 
+/// Who takes the next free place on the machine: a claim counts only for
+/// the jobs ranked below it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum QueueRank {
+    #[default]
+    Normal,
+    /// Of a `queue: first` profile (DEV-1243).
+    First,
+    /// Moved first on this machine (DEV-2143).
+    Machine,
+}
+
+/// A free place kept for the ticket's waiting entry: the jobs ranked below
+/// it count it as taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptPlace {
+    ticket: String,
+    rank: QueueRank,
+}
+
+impl From<&Reservation> for KeptPlace {
+    fn from(claim: &Reservation) -> Self {
+        Self {
+            ticket: claim.key.rsplit('\n').next().unwrap_or(&claim.key).to_string(),
+            rank: if claim.machine { QueueRank::Machine } else { QueueRank::First },
+        }
+    }
+}
+
+/// The places kept from a job of `rank`: how many, and the end of its wait
+/// reason that names them (empty for none).
+pub fn kept_from(places: &[KeptPlace], rank: QueueRank) -> (usize, String) {
+    let of = |kept: QueueRank| places.iter().filter(|place| place.rank == kept && kept > rank).map(|place| place.ticket.as_str()).collect::<Vec<_>>();
+    let (machine, first) = (of(QueueRank::Machine), of(QueueRank::First));
+    let mut kept = Vec::new();
+    if !machine.is_empty() {
+        kept.push(format!("the job of {}, moved first on this machine", machine.join(", ")));
+    }
+    if !first.is_empty() {
+        kept.push(format!("the queue: first job of {}", first.join(", ")));
+    }
+    let text = if kept.is_empty() { String::new() } else { format!("; the next kept for {}", kept.join(" and ")) };
+    (machine.len() + first.len(), text)
+}
+
+/// The places under the load supervisor's allowance kept now, read without
+/// the ledger's lock, which the caller may hold (DEV-2143).
+pub fn kept_places() -> Vec<KeptPlace> {
+    live_claims(read_ledger().places, Timestamp::now()).iter().map(KeptPlace::from).collect()
+}
+
 /// The per-provider limit and the jobs it counts, for one queue pass.
 /// [`ProviderSlots::admit`] holds the machine's ledger until it is dropped:
 /// the slots it takes are saved, so the other tasks folders' workers count
@@ -482,10 +551,10 @@ fn counted_jobs(own: &[OwnJob], reservations: Vec<Reservation>, now: Timestamp) 
 pub struct ProviderSlots {
     limit: usize,
     running: HashMap<String, usize>,
-    /// Each provider's tickets with a `queue: first` claim (DEV-1243).
-    claims: HashMap<String, Vec<String>>,
-    /// The job asked about is `queue: first`: the claims don't count for it.
-    first: bool,
+    /// Each provider's kept slots (DEV-1243).
+    claims: HashMap<String, Vec<KeptPlace>>,
+    /// The job asked about: only the claims ranked over it count.
+    rank: QueueRank,
     ledger: Option<(File, Ledger)>,
     changed: bool,
 }
@@ -519,18 +588,18 @@ impl ProviderSlots {
         for reservation in &ledger.reservations {
             jobs.entry(reservation.key.clone()).or_insert_with(|| reservation.provider.clone());
         }
-        let claims_before = ledger.first.len();
-        ledger.first = live_claims(std::mem::take(&mut ledger.first), Timestamp::now());
-        let changed = ledger.reservations.len() != before || ledger.first.len() != claims_before;
+        let now = Timestamp::now();
+        let ended = ledger.drop_claims(|claim| !claim_holds(claim, now));
+        let changed = ledger.reservations.len() != before || ended;
         let claims = if limit == 0 { HashMap::new() } else { claims_of(&ledger.first) };
-        Self { limit, running: count(jobs), claims, first: false, ledger: Some((lock, ledger)), changed }
+        Self { limit, running: count(jobs), claims, rank: QueueRank::Normal, ledger: Some((lock, ledger)), changed }
     }
 
     /// The machine's ledger alone, for a saved usage hold's recheck
     /// ([`ProviderSlots::recheck_wait`]); it takes no slot.
     pub fn rechecks() -> Self {
         let ledger = lock_ledger().map(|lock| (lock, read_ledger()));
-        Self { limit: 0, running: HashMap::new(), claims: HashMap::new(), first: false, ledger, changed: false }
+        Self { limit: 0, running: HashMap::new(), claims: HashMap::new(), rank: QueueRank::Normal, ledger, changed: false }
     }
 
     /// When a held job may next try `provider` under a saved usage hold, if
@@ -554,32 +623,50 @@ impl ProviderSlots {
     }
 
     fn new(limit: usize, running: HashMap<String, usize>) -> Self {
-        Self { limit, running, claims: HashMap::new(), first: false, ledger: None, changed: false }
+        Self { limit, running, claims: HashMap::new(), rank: QueueRank::Normal, ledger: None, changed: false }
     }
 
-    /// Ask for a job of a `queue: first` profile (`true`) or another one:
-    /// the claims of waiting `first` entries count only for the others
-    /// (DEV-1243).
-    pub fn set_first(&mut self, first: bool) {
-        self.first = first;
+    /// Ask for a job of this rank: the claims of waiting entries count only
+    /// for the jobs ranked below them (DEV-1243, DEV-2143).
+    pub fn set_rank(&mut self, rank: QueueRank) {
+        self.rank = rank;
     }
 
-    /// Keep `provider`'s next free slot for the ticket's `queue: first`
-    /// entry, which waits for it (DEV-1243): renewed on each pass, it ends
-    /// when the entry takes a slot, after [`CLAIM_TTL`] without renewal, or
-    /// with the worker's process.
-    pub fn claim_first(&mut self, tasks_dir: &Path, ticket_id: &str, provider: &str) {
-        if self.limit == 0 || provider.is_empty() {
-            return;
-        }
-        let Some((_, ledger)) = self.ledger.as_mut() else {
+    /// Keep the next free places the ticket's entry of the asked rank waits
+    /// for: `provider`'s slot when that is full (DEV-1243), and one under
+    /// the load supervisor's allowance when that is used up (`place`,
+    /// DEV-2143). Renewed on each pass, they end when the entry takes a
+    /// slot, after [`CLAIM_TTL`] without renewal, or with the worker's process.
+    pub fn claim_next(&mut self, tasks_dir: &Path, ticket_id: &str, provider: Option<&str>, place: bool) {
+        let limited = self.limit > 0;
+        let Some((_, ledger)) = self.ledger.as_mut().filter(|_| self.rank > QueueRank::Normal) else {
             return;
         };
         let key = slot_key(tasks_dir, ticket_id);
-        ledger.first.retain(|claim| claim.key != key);
-        ledger.first.push(Reservation { key, provider: provider.to_string(), pid: std::process::id(), at: Timestamp::now().to_string() });
+        let pid = std::process::id();
+        ledger.drop_claims(|claim| claim.key == key && claim.pid != pid);
+        // One place of each kind per ticket, as one of its entries runs at a
+        // time; it keeps the rank of the strongest of them.
+        let claim = |claims: &mut Vec<Reservation>, provider: &str| {
+            let same = |claim: &Reservation| claim.key == key && claim.provider == provider;
+            let machine = self.rank == QueueRank::Machine || claims.iter().any(|claim| same(claim) && claim.machine);
+            claims.retain(|claim| !same(claim));
+            claims.push(Reservation { key: key.clone(), provider: provider.to_string(), pid, at: Timestamp::now().to_string(), machine });
+        };
+        if let Some(provider) = provider.filter(|provider| limited && !provider.is_empty()) {
+            claim(&mut ledger.first, provider);
+        }
+        if place {
+            claim(&mut ledger.places, "");
+        }
         self.claims = claims_of(&ledger.first);
         self.changed = true;
+    }
+
+    /// The places under the load supervisor's allowance kept now, with the
+    /// claims this pass dropped and made (DEV-2143).
+    pub fn kept_places(&self) -> Vec<KeptPlace> {
+        self.ledger.as_ref().map_or_else(kept_places, |(_, ledger)| ledger.places.iter().map(KeptPlace::from).collect())
     }
 
     /// Drop this process's claims for `tasks_dir`, before its queue pass
@@ -591,9 +678,7 @@ impl ProviderSlots {
         };
         let folder = slot_key(tasks_dir, "");
         let pid = std::process::id();
-        let before = ledger.first.len();
-        ledger.first.retain(|claim| claim.pid != pid || !claim.key.starts_with(&folder));
-        if ledger.first.len() != before {
+        if ledger.drop_claims(|claim| claim.pid == pid && claim.key.starts_with(&folder)) {
             self.claims = claims_of(&ledger.first);
             self.changed = true;
         }
@@ -619,17 +704,18 @@ impl ProviderSlots {
             .map(|running| format!("no free slot ({running} of agent.provider_gate.max_parallel_jobs {} running{})", self.limit, self.kept(provider)))
     }
 
-    /// The claims a job not `first` waits behind, named (DEV-1243).
+    /// The claims the asked job waits behind, named (DEV-1243).
     fn kept(&self, provider: &str) -> String {
-        match self.claims.get(provider).filter(|_| !self.first) {
-            Some(tickets) if !tickets.is_empty() => format!("; the next kept for the queue: first job of {}", tickets.join(", ")),
-            _ => String::new(),
-        }
+        self.kept_slots(provider).1
+    }
+
+    fn kept_slots(&self, provider: &str) -> (usize, String) {
+        self.claims.get(provider).map_or_else(Default::default, |places| kept_from(places, self.rank))
     }
 
     fn running_at_limit(&self, provider: &str) -> Option<usize> {
         let running = self.running.get(provider).copied().unwrap_or(0);
-        let claimed = if self.first { 0 } else { self.claims.get(provider).map_or(0, Vec::len) };
+        let (claimed, _) = self.kept_slots(provider);
         (self.limit > 0 && !provider.is_empty() && running + claimed >= self.limit).then_some(running)
     }
 
@@ -654,12 +740,17 @@ impl ProviderSlots {
         {
             let key = slot_key(tasks_dir, ticket_id);
             ledger.reservations.retain(|reservation| reservation.key != key);
-            // A `queue: first` entry that takes its slot ends its claim.
-            if ledger.first.iter().any(|claim| claim.key == key) {
-                ledger.first.retain(|claim| claim.key != key);
+            // An entry that takes its slot ends its claims.
+            if ledger.drop_claims(|claim| claim.key == key) {
                 self.claims = claims_of(&ledger.first);
             }
-            ledger.reservations.push(Reservation { key, provider: provider.to_string(), pid: std::process::id(), at: Timestamp::now().to_string() });
+            ledger.reservations.push(Reservation {
+                key,
+                provider: provider.to_string(),
+                pid: std::process::id(),
+                at: Timestamp::now().to_string(),
+                machine: false,
+            });
             self.changed = true;
         }
         true
@@ -693,20 +784,18 @@ fn live(reservations: Vec<Reservation>, recorded: &HashSet<String>, now: Timesta
 /// The claims that still hold: their process runs and renewed them within
 /// [`CLAIM_TTL`].
 fn live_claims(claims: Vec<Reservation>, now: Timestamp) -> Vec<Reservation> {
-    claims
-        .into_iter()
-        .filter(|claim| {
-            crate::services::agent_active_jobs::process_alive(claim.pid) && claim.at.parse::<Timestamp>().is_ok_and(|at| now.duration_since(at) < CLAIM_TTL)
-        })
-        .collect()
+    claims.into_iter().filter(|claim| claim_holds(claim, now)).collect()
 }
 
-/// Each provider's claimed tickets, by their ID alone.
-fn claims_of(claims: &[Reservation]) -> HashMap<String, Vec<String>> {
-    let mut by_provider: HashMap<String, Vec<String>> = HashMap::new();
+fn claim_holds(claim: &Reservation, now: Timestamp) -> bool {
+    crate::services::agent_active_jobs::process_alive(claim.pid) && claim.at.parse::<Timestamp>().is_ok_and(|at| now.duration_since(at) < CLAIM_TTL)
+}
+
+/// Each provider's claimed slots.
+fn claims_of(claims: &[Reservation]) -> HashMap<String, Vec<KeptPlace>> {
+    let mut by_provider: HashMap<String, Vec<KeptPlace>> = HashMap::new();
     for claim in claims {
-        let ticket = claim.key.rsplit('\n').next().unwrap_or(&claim.key).to_string();
-        by_provider.entry(claim.provider.clone()).or_default().push(ticket);
+        by_provider.entry(claim.provider.clone()).or_default().push(claim.into());
     }
     by_provider
 }

@@ -250,6 +250,12 @@ pub struct AgentQueueMoveArgs {
     /// To the front: it starts next
     #[arg(long)]
     pub first: bool,
+    /// With --first: also before other folders' jobs on this machine. The
+    /// entry keeps the next free place for itself while its provider is full
+    /// or the load supervisor allows no more jobs; memory, CPU and disk gates
+    /// and usage holds still hold it. A later move without it ends this
+    #[arg(long, requires = "first", conflicts_with_all = ["up", "down", "last"])]
+    pub machine: bool,
     /// One place up
     #[arg(long)]
     pub up: bool,

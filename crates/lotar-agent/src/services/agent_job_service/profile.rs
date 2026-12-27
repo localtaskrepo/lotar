@@ -352,7 +352,7 @@ pub(crate) fn profile_starts_first(tasks_dir: &std::path::Path, req: &AgentJobCr
     crate::config::resolution::config_for_project(tasks_dir, project.as_deref())
         .ok()
         .and_then(|config| resolve_profile(&config, req).ok())
-        .is_some_and(|profile| profile_first(&profile))
+        .is_some_and(|profile| profile_rank(&profile) == QueueRank::First)
 }
 
 /// Whether the profile named `agent` is `light` for the ticket's project
@@ -369,9 +369,9 @@ pub(crate) fn profile_light(tasks_dir: &std::path::Path, ticket_id: &str, agent:
         .is_some_and(|config| config.agent().agent_profiles.get(agent).is_some_and(|profile| profile.light))
 }
 
-/// Whether `profile` is `queue: first` (DEV-1243).
-pub(super) fn profile_first(profile: &AgentProfileDetail) -> bool {
-    profile.queue == Some(crate::config::types::AgentQueuePlace::First)
+/// The rank of `profile`'s jobs: whether it is `queue: first` (DEV-1243).
+pub(super) fn profile_rank(profile: &AgentProfileDetail) -> QueueRank {
+    if profile.queue == Some(crate::config::types::AgentQueuePlace::First) { QueueRank::First } else { QueueRank::Normal }
 }
 
 /// The usage fallback entry a job moves to, and why (DEV-1085).

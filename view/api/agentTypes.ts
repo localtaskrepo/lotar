@@ -332,6 +332,8 @@ export interface AgentQueuedTicket {
     priority?: string | null
     /** Moved by hand, or a paused job's retry: it keeps its place (DEV-786) */
     pinned: boolean
+    /** Moved to the front of this machine: it takes the next free place before other folders' jobs (DEV-2143) */
+    machine?: boolean
     /** A worker is starting its job: it can't be moved (DEV-786) */
     starting: boolean
     /** What the ticket waits for: a free slot, its ticket's running job, memory, a paused queue, a worker */
@@ -593,7 +595,7 @@ export interface StatusWaitingTicket {
     ticket_url: string
 }
 
-export type AgentQueueMove = 'first' | 'up' | 'down' | 'last'
+export type AgentQueueMove = 'first' | 'machine' | 'up' | 'down' | 'last'
 
 export interface AgentQueueMoveRequest {
     ticket_id: string

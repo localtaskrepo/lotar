@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T09:22:16.675860+00:00
-modified: 2026-12-27T20:48:38.940125+00:00
+modified: 2026-12-27T21:08:03.803061+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2043
   - DEV-1992
   - DEV-2034
+  - DEV-2047
 comments:
 - date: 2026-12-27T10:00:38.889398+00:00
   author: claude
@@ -72,6 +73,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2046` onto `main` conflicts in `crates/lotar-agent/src/services/automation_service.rs`; lotar aborted the rebase, `agent/DEV-2046` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-27T21:07:50.619828+00:00
+  author: claude
+  text: |-
+    Merged and pushed to `main` as `b496b76c8`.
+
+    - **Conflict:** `describe_action` in `crates/lotar-agent/src/services/automation_service.rs`, where DEV-2047 changed the code on `main`. I kept both sides: `main`'s loops and "Clear …" for empty values, and the branch's `is_builtin_directive` for assignee and reporter. `@ME` as reporter shows "Set reporter to current user", an empty reporter shows "Clear reporter", and the order of actions is the same as on `main`.
+    - **Checks:** all CI jobs passed on the rebased commit `a26d8f52a`: run `52169450969`. The `merge/DEV-2046` branch is deleted.
+    - `.tasks` changes in the main checkout went into the merged commit by amending it. The commit changes no rules or config, so no `lotar trust` was needed.
+    - **Pushed:** `6da479954..b496b76c8`. No work is left for after the merge.
+  report:
+    commits:
+    - hash: b496b76c8
+      what: DEV-2046 @me in any letter case is the current user (rebased onto main, conflict resolved)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/52169450969 on a26d8f52a (Rust Quality Checks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/52169450969 on a26d8f52a (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/52169450969 on a26d8f52a (Smoke Tests)
+  job: job-20261227T204826.977Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa769bb7d7b5c51011b3a72f6931ae08d38f08f0cd6ab1f012ca7b584e1debb79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa946b85c95a11d285b8f000d240e54a48208fdf46d8bd3149eeb70df3e8f7823
@@ -103,7 +128,7 @@ description: |-
   Found in the spare pass DEV-2043.
 tags:
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T09:22:18.641046+00:00
   actor: claude
@@ -185,4 +210,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d04f4053fa4375d796f75177ed417a15864ccf4764635fe48bfdd29918982b8
+- at: 2026-12-27T21:07:50.892673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T21:08:03.803061+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
 fix_provider: claude

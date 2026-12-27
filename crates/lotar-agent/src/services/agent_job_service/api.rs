@@ -393,7 +393,7 @@ impl AgentJobService {
                     // host, whose jobs count against its `max_jobs` (DEV-1101).
                     match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
                         Some(reason) => host_or(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, reason),
-                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, light)?,
+                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, light, QueueRank::Normal)?,
                     }
                 }
                 JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
@@ -838,7 +838,7 @@ impl AgentJobService {
         }
         let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
         let merge_wait = pending.is_merge_job.then(|| merge_wait_reason(&registry, pending)).flatten();
-        Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id, light) {
+        Some(match slot_wait_reason(&registry, &pending.tasks_dir, &pending.ticket_id, light, profile_rank(&pending.profile)) {
             Ok(Some(reason)) => format!("it is {reason}"),
             _ => merge_wait.unwrap_or_else(|| "it waits in the job queue".to_string()),
         })

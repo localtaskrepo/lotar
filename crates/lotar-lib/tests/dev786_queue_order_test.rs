@@ -55,6 +55,17 @@ fn the_queue_lists_by_priority_with_kinds_and_moves_an_entry() {
     assert!(moved.contains("Moved TEST-1 (fix @fix) to place 1 of 3."), "{moved}");
     assert_eq!(order(), ["TEST-1 fix Low", "TEST-3 fix High", "TEST-2 review Medium"]);
 
+    // DEV-2143: also before other folders' jobs, until the next plain move.
+    let moved = run(&["agent", "queue", "move", "TEST-2", "--first", "--machine"]);
+    assert!(moved.contains("Moved TEST-2 (review @review) to place 1 of 3, before other folders' jobs on this machine."), "{moved}");
+    assert!(run(&["agent", "queue"]).lines().any(|line| line.contains("\tTEST-2\t") && line.contains("\tmachine\t")));
+    run(&["agent", "queue", "move", "TEST-2", "--first"]);
+    assert!(run(&["agent", "queue"]).lines().any(|line| line.contains("\tTEST-2\t") && line.contains("\tkept\t")));
+    for wrong in [&["--machine"][..], &["--last", "--machine"]] {
+        let refused = cmd().args(["agent", "queue", "move", "TEST-2"]).args(wrong).output().unwrap();
+        assert!(!refused.status.success(), "{wrong:?}: --machine goes only with --first");
+    }
+
     let missing = cmd().args(["agent", "queue", "move", "TEST-9", "--up"]).output().unwrap();
     assert!(!missing.status.success());
     assert!(String::from_utf8_lossy(&missing.stderr).contains("TEST-9 is not in the queue"), "{}", String::from_utf8_lossy(&missing.stderr));

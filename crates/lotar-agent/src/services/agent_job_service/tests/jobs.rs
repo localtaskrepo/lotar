@@ -666,7 +666,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     crate::services::agent_active_jobs::register(&tasks_dir, &record("job-1", "AJB-1"));
     crate::services::agent_active_jobs::mark_mac_waiting(&tasks_dir, "job-1", "AJB-1");
     assert_eq!(
-        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-2", &[], false).unwrap(),
+        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-2", &[], false, Default::default()).unwrap(),
         None,
         "the waiting job holds no slot"
     );
@@ -691,7 +691,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     crate::services::agent_active_jobs::unregister(&tasks_dir, "job-2");
     assert_eq!(claim_mac_slot("job-1", &tasks_dir, "AJB-1", false), None, "the normal job ended");
     assert!(
-        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-3", &[], false).unwrap().is_some(),
+        crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(&tasks_dir, "AJB-3", &[], false, Default::default()).unwrap().is_some(),
         "the claimed slot counts"
     );
     crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");

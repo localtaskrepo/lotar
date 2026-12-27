@@ -71,9 +71,16 @@ pub(super) fn wait_for_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticke
 
 /// Why a job for the ticket waits under `agent.worktree.max_parallel_jobs`:
 /// the queue worker's rule, with the jobs that hold this process's slots.
-/// A `light` job passes the load supervisor (DEV-1266).
-pub(super) fn slot_wait_reason(registry: &JobRegistry, tasks_dir: &std::path::Path, ticket_id: &str, light: bool) -> LoTaRResult<Option<String>> {
-    crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, &slot_jobs(registry), light)
+/// A `light` job passes the load supervisor (DEV-1266), any other waits
+/// behind the claims ranked over `rank` (DEV-2143).
+pub(super) fn slot_wait_reason(
+    registry: &JobRegistry,
+    tasks_dir: &std::path::Path,
+    ticket_id: &str,
+    light: bool,
+    rank: QueueRank,
+) -> LoTaRResult<Option<String>> {
+    crate::services::agent_queue_service::AgentQueueService::slot_wait_reason(tasks_dir, ticket_id, &slot_jobs(registry), light, rank)
 }
 
 /// [`slot_wait_reason`], but a job this machine has no slot for runs on its
@@ -86,8 +93,9 @@ pub(super) fn host_or_wait(
     agent: Option<&str>,
     job_id: &str,
     light: bool,
+    rank: QueueRank,
 ) -> LoTaRResult<Option<String>> {
-    let Some(reason) = slot_wait_reason(registry, tasks_dir, ticket_id, light)? else {
+    let Some(reason) = slot_wait_reason(registry, tasks_dir, ticket_id, light, rank)? else {
         return Ok(None);
     };
     Ok(host_or(tasks_dir, ticket_id, agent, job_id, reason))

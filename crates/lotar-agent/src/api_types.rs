@@ -880,6 +880,9 @@ pub struct AgentQueuedTicket {
     pub priority: Option<String>,
     /// Moved by hand, or a paused job's retry: it keeps its place (DEV-786)
     pub pinned: bool,
+    /// Moved to the front of this machine: it takes the next free place before other folders' jobs (DEV-2143)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub machine: bool,
     /// A worker took it and is starting its job: it can't be moved (DEV-786)
     pub starting: bool,
     /// What the ticket waits for: a free slot, its ticket's running job, memory, a paused queue, a worker
@@ -1340,6 +1343,8 @@ pub struct StatusWaitingTicket {
 #[serde(rename_all = "snake_case")]
 pub enum AgentQueueMove {
     First,
+    /// To the front, also before the jobs of the machine's other tasks folders (DEV-2143)
+    Machine,
     Up,
     Down,
     Last,

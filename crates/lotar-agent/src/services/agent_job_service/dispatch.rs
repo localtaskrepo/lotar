@@ -95,7 +95,7 @@ pub(super) fn process_pending_queue() {
                 let mut slots = crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry));
                 // A `queue: first` job doesn't wait behind the claims of
                 // other `first` entries (DEV-1243).
-                slots.set_first(profile_first(&profile));
+                slots.set_rank(profile_rank(&profile));
                 let choice = state
                     .and_then(|state| {
                         let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
@@ -121,7 +121,18 @@ pub(super) fn process_pending_queue() {
                     } else if !provider_free {
                         host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                     } else {
-                        matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id, light), Ok(None))
+                        matches!(
+                            host_or_wait(
+                                &registry,
+                                &pending.tasks_dir,
+                                &pending.ticket_id,
+                                pending.agent.as_deref(),
+                                &pending.job_id,
+                                light,
+                                profile_rank(&profile)
+                            ),
+                            Ok(None)
+                        )
                     };
                     // On this machine, a merge waits for its check lock.
                     let on_host = job_host(&pending.job_id).is_some();

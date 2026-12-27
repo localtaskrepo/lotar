@@ -10,7 +10,9 @@ use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_active_jobs::QueuedJob;
 use crate::services::agent_job_service::{AgentJobService, QueueRoute};
 use crate::services::launch_gate::{Hold, JobKind};
-use crate::services::provider_gate::ProviderSlots;
+#[cfg(feature = "machine")]
+use crate::services::provider_gate::kept_from;
+use crate::services::provider_gate::{KeptPlace, ProviderSlots, QueueRank};
 use crate::services::worker_priority;
 use crate::utils::time::{self, Rfc3339};
 use fs2::FileExt;
@@ -529,10 +531,15 @@ pub struct AgentQueueEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota_function: Option<String>,
     /// Its profile is `queue: first` (DEV-1243), read as it is placed: it
-    /// starts before every entry that isn't, and claims the next free
-    /// provider slot on the machine while its provider is full.
+    /// starts before every entry that isn't, and claims the machine's next
+    /// free place while its provider or the load supervisor's allowance is full.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub first: bool,
+    /// Moved before every tasks folder's entries on this machine (DEV-2143):
+    /// it claims the next free place before `queue: first` entries do. A
+    /// later move without `--machine` ends it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub machine: bool,
     /// Queued for the ticket's assignee, with no other job at work on it: the
     /// entry leaves the queue once the ticket is unassigned or someone
     /// else's (DEV-1648). Not set for a job someone started for another
@@ -590,6 +597,7 @@ impl AgentQueueEntry {
             attempts: self.attempts,
             not_before: self.not_before.clone(),
             pinned: self.pinned,
+            machine: self.machine,
             starting,
             waits_for,
             held_until,
@@ -603,6 +611,15 @@ impl AgentQueueEntry {
     fn kind_rank(&self) -> u8 {
         use crate::services::profile_kind::ProfileKind;
         ProfileKind::of(&self.kind()).map_or(3, ProfileKind::start_rank)
+    }
+
+    /// Whose claims on the machine's next free place it waits behind.
+    fn rank(&self) -> QueueRank {
+        match (self.machine, self.first) {
+            (true, _) => QueueRank::Machine,
+            (_, true) => QueueRank::First,
+            _ => QueueRank::Normal,
+        }
     }
 
     /// When the entry still waits for its `not_before` time, that time.
@@ -649,6 +666,7 @@ impl AgentQueueEntry {
             queued_on_done: None,
             quota_function: quota_function_of(req.quota_function.as_deref()),
             first: false,
+            machine: false,
             for_assignee: false,
         }
     }
@@ -1031,6 +1049,8 @@ impl AgentQueueService {
     /// when the ticket has entries for several) to the front, one up, one
     /// down or to the back (DEV-786). It keeps its prompt and settings, and
     /// its place: new entries are placed among the entries not moved.
+    /// [`QueueMove::Machine`]: to the front, also before the entries of the
+    /// machine's other tasks folders (DEV-2143); any later move ends that.
     pub fn move_entry(tasks_dir: &Path, ticket_id: &str, agent: Option<&str>, to: QueueMove) -> LoTaRResult<MovedEntry> {
         let mut moved = Err(LoTaRError::ValidationError(format!("{ticket_id} is not in the queue")));
         with_locked_queue(tasks_dir, |state| {
@@ -1053,8 +1073,9 @@ impl AgentQueueService {
             };
             let mut entry = state.pending.remove(index);
             entry.pinned = true;
+            entry.machine = to == QueueMove::Machine;
             let target = match to {
-                QueueMove::First => 0,
+                QueueMove::First | QueueMove::Machine => 0,
                 QueueMove::Up => index.saturating_sub(1),
                 QueueMove::Down => (index + 1).min(state.pending.len()),
                 QueueMove::Last => state.pending.len(),
@@ -1146,7 +1167,12 @@ impl AgentQueueService {
         }
         let reason = job_slots(tasks_dir, pending, &AgentJobService::jobs_in_slots())
             .ok()
-            .and_then(|slots| pending.iter().find_map(|entry| slots.wait_reason(entry_project(entry).as_deref(), false)))
+            .and_then(|mut slots| {
+                pending.iter().find_map(|entry| {
+                    slots.set_rank(entry.rank());
+                    slots.wait_reason(entry_project(entry).as_deref(), false)
+                })
+            })
             .unwrap_or_else(|| "waiting for the running jobs of their tickets to end".to_string());
         (WorkerState::Active, Some(reason))
     }
@@ -1272,10 +1298,12 @@ impl AgentQueueService {
     /// together, its project's for that project's), or `None` when it may
     /// start. `own_jobs` are this process's jobs (ticket, job id); the
     /// records of the other processes are added (DEV-630). A `light` job's
-    /// passes the load supervisor (DEV-1266).
-    pub fn slot_wait_reason(tasks_dir: &Path, ticket_id: &str, own_jobs: &[(String, String)], light: bool) -> LoTaRResult<Option<String>> {
+    /// passes the load supervisor (DEV-1266), any other waits behind the
+    /// claims ranked over `rank` (DEV-2143).
+    pub fn slot_wait_reason(tasks_dir: &Path, ticket_id: &str, own_jobs: &[(String, String)], light: bool, rank: QueueRank) -> LoTaRResult<Option<String>> {
         let project = ticket_project(ticket_id);
-        let slots = job_slots_for(tasks_dir, project.iter().cloned(), own_jobs, None)?;
+        let mut slots = job_slots_for(tasks_dir, project.iter().cloned(), own_jobs, None)?;
+        slots.set_rank(rank);
         Ok(slots.wait_reason(project.as_deref(), light))
     }
 
@@ -1865,7 +1893,7 @@ impl AgentQueueService {
             // Threads T3 Code runs again with no job (DEV-626).
             AgentJobService::adopt_resumed_t3_threads(tasks_dir);
         }
-        // The `queue: first` claims of entries that left the queue end now,
+        // The claims of entries that left the queue end now,
         // also when no look below makes the claims again (DEV-1247); an
         // upgraded worker takes no entry, so it keeps none.
         let pending = if upgraded { Vec::new() } else { read_queue(tasks_dir)?.map(|state| state.pending).unwrap_or_default() };
@@ -2097,7 +2125,10 @@ fn entries_waits(
                 return ("starting".to_string(), None);
             }
             let light = entry.light(tasks_dir);
-            provider_slots.set_first(entry.first);
+            provider_slots.set_rank(entry.rank());
+            if let Some(slots) = slots.as_mut() {
+                slots.set_rank(entry.rank());
+            }
             let QueueRoute { scope, fallback, skipped, .. } = entry_route(tasks_dir, entry, pauses, Some(&provider_slots));
             // A pause or a usage limit's reset that holds the entry back, whatever
             // it waits for first: the web UI shows it paused (DEV-1362).
@@ -3050,8 +3081,8 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
     // another tasks folder's worker counts the slots this pass takes.
     let own_jobs = AgentJobService::active_jobs();
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &AgentJobService::active_job_providers());
-    // This folder's `queue: first` claims are made again below by the
-    // entries that still wait for their provider's slot (DEV-1243).
+    // This folder's claims on the next free places are made again below by
+    // the entries that still wait for them (DEV-1243, DEV-2143).
     provider_slots.drop_claims(tasks_dir);
     let mut in_line = None;
     with_locked_queue(tasks_dir, |state| {
@@ -3155,7 +3186,8 @@ impl Round<'_> {
         }
         let merge = entry.takes_check_lock(tasks_dir);
         let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
-        self.provider_slots.set_first(entry.first);
+        self.provider_slots.set_rank(entry.rank());
+        self.slots.set_rank(entry.rank());
         let QueueRoute { scope, fallback, fallback_why, t3_default, .. } = entry_route(tasks_dir, &entry, &self.pauses, Some(&*self.provider_slots));
         // A job paused on a usage limit waits for the reset (DEV-584),
         // unless it moves to its profile's usage fallback (DEV-986).
@@ -3252,17 +3284,24 @@ impl Round<'_> {
         let provider_full = self.provider_slots.wait_reason(provider).is_some();
         let light = entry.light(self.tasks_dir);
         let memory_held = self.holds.iter().any(|hold| hold.holds(job));
-        let slot_free = !memory_held && self.slots.wait_reason(entry_project(entry).as_deref(), light).is_none();
-        let mac_free = slot_free && !provider_full;
+        let within_limits = !memory_held && self.slots.limit_wait(entry_project(entry).as_deref()).is_none();
+        // The provider's claims are current; the allowance's are read from
+        // them, as this pass may have dropped or made some (DEV-2143).
+        self.slots.set_kept(self.provider_slots.kept_places());
+        let allowance_full = self.slots.supervised_wait(light).is_some();
+        let mac_free = within_limits && !allowance_full && !provider_full;
         if merge && mac_free && self.lock_waits(&entry.ticket_id) {
             return None;
         }
         let on_mac = mac_free && self.slots.take(entry, light);
         if !on_mac && !reserve_on_host(self.tasks_dir, entry) {
-            // A `queue: first` entry that waits only for its provider's
-            // slot keeps the next free one on the machine (DEV-1243).
-            if entry.first && provider_full && slot_free {
-                self.provider_slots.claim_first(self.tasks_dir, &entry.ticket_id, provider);
+            // A `queue: first` entry, or one moved first on this machine,
+            // that waits only for its provider's slot or the load
+            // supervisor's allowance keeps the next free one of each that
+            // is full: a job's end can free both (DEV-1243, DEV-2143).
+            let waits_for_place = within_limits && (provider_full || allowance_full) && entry.rank() > QueueRank::Normal;
+            if waits_for_place && !(merge && self.lock_held_for(&entry.ticket_id)) {
+                self.provider_slots.claim_next(self.tasks_dir, &entry.ticket_id, provider_full.then_some(provider), allowance_full);
             }
             return None;
         }
@@ -3272,6 +3311,12 @@ impl Round<'_> {
             return None;
         }
         Some(on_mac)
+    }
+
+    /// Whether the ticket's merge would wait for the check lock too, asked
+    /// while something else holds it: it joins no line (DEV-2143).
+    fn lock_held_for(&self, ticket_id: &str) -> bool {
+        self.merge_waits.unwrap_or_else(|| AgentJobService::merge_waits_for_check_lock(self.tasks_dir, ticket_id, false, false).is_some())
     }
 
     /// Whether the ticket's merge would wait for the check lock. Asked only
@@ -3404,9 +3449,35 @@ struct JobSlots {
     /// counts (DEV-1242): all but `light` ones (DEV-1269).
     #[cfg(feature = "machine")]
     mac_running: usize,
+    /// The places under the allowance kept for waiting entries, and the
+    /// rank of the job asked about: those ranked over it count as running
+    /// jobs (DEV-2143).
+    #[cfg(feature = "machine")]
+    kept: Vec<KeptPlace>,
+    #[cfg(feature = "machine")]
+    rank: QueueRank,
 }
 
 impl JobSlots {
+    /// Ask for a job of this rank: the places kept for higher ones aren't
+    /// free for it (DEV-2143).
+    #[cfg(feature = "machine")]
+    fn set_rank(&mut self, rank: QueueRank) {
+        self.rank = rank;
+    }
+
+    #[cfg(feature = "machine")]
+    fn set_kept(&mut self, kept: Vec<KeptPlace>) {
+        self.kept = kept;
+    }
+
+    /// Without feature `machine` there is no allowance to keep a place under.
+    #[cfg(not(feature = "machine"))]
+    fn set_rank(&mut self, _rank: QueueRank) {}
+
+    #[cfg(not(feature = "machine"))]
+    fn set_kept(&mut self, _kept: Vec<KeptPlace>) {}
+
     /// Take a slot for the entry when the global and its project's limit
     /// both have one free; `light`: also when the load supervisor allows no
     /// more (DEV-1266).
@@ -3450,14 +3521,24 @@ impl JobSlots {
     /// profile's job passes the load supervisor (DEV-1266): it adds almost
     /// no CPU here.
     fn wait_reason(&self, project: Option<&str>, light: bool) -> Option<String> {
-        if let Slot { running, limit: Some(max) } = self.total
-            && running >= max
-        {
-            return Some(format!("waiting for a free slot ({running} of the global agent.worktree.max_parallel_jobs {max} running)"));
+        self.global_wait().or_else(|| self.supervised_wait(light)).or_else(|| self.project_wait(project))
+    }
+
+    /// Why a job of the project waits under `max_parallel_jobs` alone.
+    fn limit_wait(&self, project: Option<&str>) -> Option<String> {
+        self.global_wait().or_else(|| self.project_wait(project))
+    }
+
+    fn global_wait(&self) -> Option<String> {
+        match self.total {
+            Slot { running, limit: Some(max) } if running >= max => {
+                Some(format!("waiting for a free slot ({running} of the global agent.worktree.max_parallel_jobs {max} running)"))
+            }
+            _ => None,
         }
-        if let Some(reason) = self.supervised_wait(light) {
-            return Some(reason);
-        }
+    }
+
+    fn project_wait(&self, project: Option<&str>) -> Option<String> {
         let project = project?;
         match self.projects.get(project) {
             Some(&Slot { running, limit: Some(max) }) if running >= max => {
@@ -3471,15 +3552,16 @@ impl JobSlots {
     #[cfg(feature = "machine")]
     fn supervised_wait(&self, light: bool) -> Option<String> {
         let supervised = self.supervised.as_ref().filter(|_| !light);
+        let (claimed, kept) = kept_from(&self.kept, self.rank);
         if let Some(allowance) = supervised.filter(|allowance| !allowance.paused.is_empty()) {
             return Some(format!(
-                "waiting for a free slot ({} running, {} paused by the load supervisor resume first)",
+                "waiting for a free slot ({} running, {} paused by the load supervisor resume first{kept})",
                 self.mac_running,
                 allowance.paused.len()
             ));
         }
-        supervised.filter(|allowance| self.mac_running >= allowance.jobs).map(|allowance| {
-            format!("waiting for a free slot ({} running, the load supervisor allows {} now: {})", self.mac_running, allowance.jobs, allowance.why)
+        supervised.filter(|allowance| self.mac_running + claimed >= allowance.jobs).map(|allowance| {
+            format!("waiting for a free slot ({} running, the load supervisor allows {} now: {}{kept})", self.mac_running, allowance.jobs, allowance.why)
         })
     }
 
@@ -3529,6 +3611,10 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
         supervised,
         #[cfg(feature = "machine")]
         mac_running,
+        #[cfg(feature = "machine")]
+        kept: crate::services::provider_gate::kept_places(),
+        #[cfg(feature = "machine")]
+        rank: QueueRank::Normal,
     })
 }
 
@@ -5740,6 +5826,316 @@ mod tests {
         assert_eq!(dequeue_startable(&other, &[]).unwrap().len(), 1, "the claim ended with the empty queue's pass");
     }
 
+    /// A `first_queue` folder whose jobs the load supervisor also holds.
+    #[cfg(feature = "machine")]
+    fn supervised_queue(dir: &Path, folder: &str, provider_limit: usize) -> PathBuf {
+        let tasks_dir = first_queue(dir, folder, &["High", "High"]);
+        let config = std::fs::read_to_string(tasks_dir.join("config.yml")).unwrap();
+        let config = config.replace("max_parallel_jobs: 1\n", &format!("max_parallel_jobs: {provider_limit}\n  memory_gate:\n    enabled: true\n"));
+        std::fs::write(tasks_dir.join("config.yml"), config).unwrap();
+        tasks_dir
+    }
+
+    /// The load supervisor allows `jobs`, decided now: no step is due.
+    #[cfg(feature = "machine")]
+    fn allow_jobs(jobs: usize) {
+        let state = serde_json::json!({ "jobs": jobs, "why": "test", "adjusted_at": time::now_rfc3339() });
+        std::fs::create_dir_all(queue_dir()).unwrap();
+        std::fs::write(crate::services::load_supervisor::state_path(), state.to_string()).unwrap();
+    }
+
+    fn move_machine(tasks_dir: &Path, ticket: &str) {
+        AgentQueueService::move_entry(tasks_dir, ticket, None, QueueMove::Machine).unwrap();
+    }
+
+    fn started(tasks_dir: &Path) -> Vec<String> {
+        dequeue_startable(tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect()
+    }
+
+    fn why_waits(tasks_dir: &Path) -> Vec<String> {
+        let pending = AgentQueueService::list_pending(tasks_dir).unwrap();
+        entries_wait_for(tasks_dir, WorkerState::Active, &pending, &[], &[], &[], true)
+    }
+
+    /// A hold as the memory and CPU (`host_takes`) or the disk gate gives it.
+    fn gate_hold(host_takes: bool) -> Hold {
+        Hold { waits_for: "a gate".into(), description: "short".into(), passes_light: false, passes_merge: false, host_takes }
+    }
+
+    /// A third folder whose Codex job, `job-elsewhere`, runs.
+    fn elsewhere(dir: &Path) -> PathBuf {
+        let third = dir.join("third/.tasks");
+        std::fs::create_dir_all(&third).unwrap();
+        running_record(&third, "job-elsewhere", "OTH-1", &serde_json::json!({ "provider": "codex" }));
+        third
+    }
+
+    fn end_elsewhere(third: &Path) {
+        crate::services::agent_active_jobs::unregister(third, "job-elsewhere");
+    }
+
+    /// DEV-2143: with the provider full, an entry moved first on the machine
+    /// takes the next slot before another folder's entry, also before a
+    /// `queue: first` one; moved first in its folder alone it claims nothing.
+    #[test]
+    fn dev2143_a_machine_first_entry_takes_the_providers_next_slot() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let mine = first_queue(dir.path(), "mine", &["Low", "Low"]);
+        let other = first_queue(dir.path(), "other", &["High", "High", "High"]);
+        queue_agent(&mine, "TEST-1", "fix");
+        queue_agent(&mine, "TEST-2", "fix");
+        move_machine(&mine, "TEST-2");
+        queue_agent(&other, "TEST-1", "triage");
+        queue_agent(&other, "TEST-3", "fix");
+        let third = elsewhere(dir.path());
+        assert!(started(&mine).is_empty() && started(&other).is_empty(), "the gate is full");
+        end_elsewhere(&third);
+
+        assert!(started(&other).is_empty(), "the slot is kept for the moved entry");
+        let why = why_waits(&other);
+        assert!(why[0].ends_with("; the next kept for the job of TEST-2, moved first on this machine)"), "{why:?}");
+        assert!(why[1].contains("the job of TEST-2, moved first on this machine"), "{why:?}");
+        assert!(why[1].contains("the queue: first job of TEST-1"), "{why:?}");
+        assert_eq!(started(&mine), ["TEST-2"], "before its folder's other entry too");
+        let why = why_waits(&other);
+        assert!(!why[0].contains("TEST-2"), "the claim ended with the start: {why:?}");
+
+        // `--first` alone claims nothing on the machine.
+        crate::services::provider_gate::release(&mine, "TEST-2", None);
+        AgentQueueService::remove(&other, "TEST-1").unwrap();
+        let third = elsewhere(dir.path());
+        AgentQueueService::move_entry(&mine, "TEST-1", None, QueueMove::First).unwrap();
+        assert!(started(&mine).is_empty() && started(&other).is_empty());
+        end_elsewhere(&third);
+        assert_eq!(started(&other), ["TEST-3"]);
+    }
+
+    /// DEV-2143: a machine-first entry's claim ends when it leaves the
+    /// queue, is moved without `--machine`, waits for something else, or its
+    /// worker's process is gone.
+    #[test]
+    fn dev2143_the_claim_ends_with_its_reason() {
+        type End = (&'static str, fn(&Path));
+        let ends: [End; 7] = [
+            ("left the queue", |mine| {
+                AgentQueueService::remove(mine, "TEST-1").unwrap();
+                AgentQueueService::worker_pass(mine, false).unwrap();
+            }),
+            ("moved again", |mine| {
+                AgentQueueService::move_entry(mine, "TEST-1", None, QueueMove::First).unwrap();
+                assert!(started(mine).is_empty());
+            }),
+            ("a gate holds it", |mine| {
+                assert!(dequeue_startable(mine, &[gate_hold(false)]).unwrap().is_empty());
+            }),
+            ("a gate an agent host takes holds it", |mine| {
+                assert!(dequeue_startable(mine, &[gate_hold(true)]).unwrap().is_empty());
+            }),
+            ("a usage limit holds it", |mine| {
+                with_locked_queue(mine, |state| state.pending[0].not_before = Some("2999-01-01T00:00:00Z".into())).unwrap();
+                assert!(started(mine).is_empty());
+            }),
+            ("its ticket runs a job", |mine| {
+                running_record(mine, "job-own", "TEST-1", &serde_json::json!({ "provider": "claudeAgent" }));
+                assert!(started(mine).is_empty());
+            }),
+            ("its worker is gone", |_| {
+                let path = queue_dir().join("provider-slots.json");
+                let mut ledger: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+                ledger["first"][0]["pid"] = serde_json::json!(999_999_999);
+                std::fs::write(&path, ledger.to_string()).unwrap();
+            }),
+        ];
+        for (why, end) in ends {
+            let dir = tempdir().unwrap();
+            let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+            let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            let mine = first_queue(dir.path(), "mine", &["Low"]);
+            let other = first_queue(dir.path(), "other", &["High"]);
+            queue_agent(&mine, "TEST-1", "fix");
+            move_machine(&mine, "TEST-1");
+            queue_agent(&other, "TEST-1", "fix");
+            let third = elsewhere(dir.path());
+            assert!(started(&mine).is_empty(), "{why}: the gate is full");
+            assert!(why_waits(&other)[0].contains("moved first on this machine"), "{why}: {:?}", why_waits(&other));
+            end(&mine);
+            end_elsewhere(&third);
+            assert_eq!(started(&other), ["TEST-1"], "{why}: nothing keeps the slot");
+        }
+    }
+
+    /// DEV-2143: with the load supervisor's allowance used up, a
+    /// machine-first entry keeps the next place, before a `queue: first`
+    /// one; the provider gate may be off.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2143_a_machine_first_entry_takes_the_allowances_next_place() {
+        for provider_limit in [0, 9] {
+            let dir = tempdir().unwrap();
+            let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+            let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+            let mine = supervised_queue(dir.path(), "mine", provider_limit);
+            let other = supervised_queue(dir.path(), "other", provider_limit);
+            queue_agent(&mine, "TEST-1", "fix");
+            move_machine(&mine, "TEST-1");
+            queue_agent(&other, "TEST-1", "triage");
+            queue_agent(&other, "TEST-2", "fix");
+            allow_jobs(1);
+            let third = elsewhere(dir.path());
+            assert!(started(&mine).is_empty() && started(&other).is_empty(), "the allowance is used up");
+            end_elsewhere(&third);
+
+            assert!(started(&other).is_empty(), "the place is kept for the moved entry");
+            let why = why_waits(&other);
+            assert!(why[0].contains("the load supervisor allows 1 now: test; the next kept for the job of TEST-1, moved first on this machine"), "{why:?}");
+            let direct = AgentQueueService::slot_wait_reason(&other, "TEST-2", &[], false, QueueRank::Normal).unwrap().unwrap();
+            assert!(direct.contains("moved first on this machine"), "a job started directly waits too: {direct}");
+            assert_eq!(AgentQueueService::slot_wait_reason(&other, "TEST-2", &[], true, QueueRank::Normal).unwrap(), None, "a light job doesn't");
+            assert_eq!(started(&mine), ["TEST-1"]);
+            running_record(&mine, "job-mine", "TEST-1", &serde_json::json!({ "provider": "codex" }));
+            let why = why_waits(&other);
+            assert!(!why[0].contains("kept for"), "the claim ended with the start: {why:?}");
+        }
+    }
+
+    /// DEV-2143: a `queue: first` entry keeps the allowance's next place
+    /// from the other folders' normal entries.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2143_a_first_entry_takes_the_allowances_next_place() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+        let [mine, other] = ["mine", "other"].map(|folder| supervised_queue(dir.path(), folder, 9));
+        queue_agent(&mine, "TEST-1", "triage");
+        queue_agent(&other, "TEST-1", "fix");
+        allow_jobs(1);
+        let third = elsewhere(dir.path());
+        assert!(started(&mine).is_empty(), "the allowance is used up");
+        end_elsewhere(&third);
+        assert!(started(&other).is_empty(), "the place is kept for the triage job");
+        assert!(why_waits(&other)[0].contains("the next kept for the queue: first job of TEST-1"), "{:?}", why_waits(&other));
+        // An entry that leaves ends its claim, though its queue is empty now.
+        AgentQueueService::remove(&mine, "TEST-1").unwrap();
+        AgentQueueService::worker_pass(&mine, false).unwrap();
+        assert_eq!(started(&other), ["TEST-1"]);
+    }
+
+    /// DEV-2143: with the provider and the allowance both full, the entry
+    /// keeps both, so the job whose end frees both leaves them to it; with
+    /// one full it keeps only that one.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2143_an_entry_claims_each_limit_that_is_full() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+        let mine = supervised_queue(dir.path(), "mine", 1);
+        queue_agent(&mine, "TEST-1", "fix");
+        move_machine(&mine, "TEST-1");
+        let third = elsewhere(dir.path());
+        let claims = || {
+            let ledger: serde_json::Value = serde_json::from_slice(&std::fs::read(queue_dir().join("provider-slots.json")).unwrap()).unwrap();
+            ["first", "places"].map(|list| ledger[list].as_array().map_or(0, Vec::len))
+        };
+        allow_jobs(1);
+        assert!(started(&mine).is_empty());
+        assert_eq!(claims(), [1, 1], "both are full");
+        allow_jobs(5);
+        assert!(started(&mine).is_empty());
+        assert_eq!(claims(), [1, 0], "only the provider is full");
+        // A held entry keeps neither.
+        assert!(dequeue_startable(&mine, &[gate_hold(false)]).unwrap().is_empty());
+        assert_eq!(claims(), [0, 0]);
+        end_elsewhere(&third);
+        assert_eq!(started(&mine), ["TEST-1"]);
+        assert_eq!(claims(), [0, 0]);
+    }
+
+    /// DEV-2143: a merge that waits for the machine's check lock too keeps
+    /// no place and joins no line; once the lock is free it keeps its place.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2143_a_merge_the_check_lock_holds_claims_nothing() {
+        for (full, provider_limit, allowed) in [("provider", 1, 9), ("allowance", 9, 1)] {
+            let dir = tempdir().unwrap();
+            let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+            let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+            let (port, _lock) = own_check_lock();
+            let [mine, other] = ["mine", "other"].map(|folder| supervised_queue(dir.path(), folder, provider_limit));
+            queue_agent(&mine, "TEST-1", "merge");
+            move_machine(&mine, "TEST-1");
+            queue_agent(&other, "TEST-1", "fix");
+            allow_jobs(allowed);
+            let third = elsewhere(dir.path());
+            let holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+            assert!(started(&mine).is_empty(), "{full} full");
+            assert!(!why_waits(&other)[0].contains("kept for"), "{full}: the lock holds the merge: {:?}", why_waits(&other));
+            assert!(!Path::new(&format!("/tmp/lotar-check-lock-{port}")).exists(), "{full}: the merge joined the lock's line");
+            drop(holder);
+            assert!(started(&mine).is_empty(), "{full} full");
+            assert!(why_waits(&other)[0].contains("the job of TEST-1, moved first on this machine"), "{full}: {:?}", why_waits(&other));
+            // The lock is taken again before the place is free.
+            let _holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+            assert!(started(&mine).is_empty(), "{full} full");
+            end_elsewhere(&third);
+            assert_eq!(started(&other), ["TEST-1"], "{full}: the runnable job starts");
+        }
+    }
+
+    /// DEV-2143: a ticket's `queue: first` entry leaves the claim of its
+    /// other profile's entry, moved first on the machine, as strong as it is.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2143_a_tickets_other_profile_keeps_its_machine_claim() {
+        for (full, provider_limit, allowed) in [("provider", 1, 9), ("allowance", 9, 1)] {
+            let dir = tempdir().unwrap();
+            let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+            let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+            let [mine, other] = ["mine", "other"].map(|folder| supervised_queue(dir.path(), folder, provider_limit));
+            queue_agent(&mine, "TEST-1", "fix");
+            queue_agent(&mine, "TEST-1", "triage");
+            AgentQueueService::move_entry(&mine, "TEST-1", Some("fix"), QueueMove::Machine).unwrap();
+            queue_agent(&other, "TEST-2", "triage");
+            allow_jobs(allowed);
+            let third = elsewhere(dir.path());
+            assert!(started(&mine).is_empty(), "{full} full");
+            let why = why_waits(&other);
+            assert!(why[0].contains("; the next kept for the job of TEST-1, moved first on this machine"), "{full}: one claim: {why:?}");
+            end_elsewhere(&third);
+            assert!(started(&other).is_empty(), "{full}: the place is kept for the moved entry");
+            let taken = dequeue_startable(&mine, &[]).unwrap();
+            assert_eq!(taken.iter().map(|entry| entry.agent.as_str()).collect::<Vec<_>>(), ["fix"], "{full}");
+        }
+    }
+
+    /// DEV-2143: a failed start keeps the mark; the next plain move ends it.
+    #[test]
+    fn dev2143_the_mark_survives_a_failed_start_and_ends_with_the_next_move() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let mine = first_queue(dir.path(), "mine", &["Low"]);
+        queue_agent(&mine, "TEST-1", "fix");
+        move_machine(&mine, "TEST-1");
+        let taken = dequeue_startable(&mine, &[]).unwrap().remove(0);
+        requeue_entry(&mine, taken, &LoTaRError::ValidationError("no runner".into())).unwrap();
+        assert!(read_state(&mine).unwrap().pending[0].machine, "the entry goes back marked");
+        let asked: crate::api_types::AgentQueueMoveRequest = serde_json::from_value(serde_json::json!({ "ticket_id": "TEST-1", "to": "machine" })).unwrap();
+        assert_eq!(asked.to, QueueMove::Machine, "the REST name");
+        for to in [QueueMove::First, QueueMove::Up, QueueMove::Down, QueueMove::Last] {
+            move_machine(&mine, "TEST-1");
+            assert!(!AgentQueueService::move_entry(&mine, "TEST-1", None, to).unwrap().entry.machine, "{to:?}");
+        }
+    }
+
     /// A queue folder whose `fix` profile runs on Claude and falls back to
     /// Gemini, then Codex (DEV-1085), with tickets TEST-1 to TEST-`tickets`.
     fn fallback_list_queue(dir: &Path, tickets: usize, gate: &str) -> PathBuf {
@@ -7025,11 +7421,11 @@ agents:
         assert_eq!(pending_count(&tasks_dir).unwrap(), 2);
 
         let running: Vec<_> = drained.iter().enumerate().map(|(idx, ticket)| (ticket.clone(), format!("job-{idx}"))).collect();
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLC-1", &running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLC-1", &running, false, QueueRank::Normal).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (3 of the global agent.worktree.max_parallel_jobs 3 running)"));
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", &running[..1], false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "GLA-2", &running[..1], false, QueueRank::Normal).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of GLA's agent.worktree.max_parallel_jobs 1 running)"));
-        assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", &running[..1], false).unwrap(), None);
+        assert_eq!(AgentQueueService::slot_wait_reason(&tasks_dir, "GLB-3", &running[..1], false, QueueRank::Normal).unwrap(), None);
     }
 
     /// DEV-1233: after the restart of 2026-12-08 the worker started 9 queued
@@ -7059,7 +7455,7 @@ agents:
         assert_eq!(drained.len(), 1, "one job starts, not nine");
         assert_eq!(pending_count(&tasks_dir).unwrap(), 8);
         let running = vec![(drained[0].ticket_id.clone(), "job-1".to_string())];
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", &running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "BST-2", &running, false, QueueRank::Normal).unwrap();
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -7117,7 +7513,7 @@ agents:
 
         assert!(dequeue_startable(&second, &[]).unwrap().is_empty(), "the second folder's queue waits for the same allowance");
         assert_eq!(pending_count(&second).unwrap(), 1);
-        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", &[], false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", &[], false, QueueRank::Normal).unwrap();
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -7379,7 +7775,7 @@ agents:
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, state.to_string()).unwrap();
         let running = vec![("PSD-1".to_string(), "job-1".to_string())];
-        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", &running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", &running, false, QueueRank::Normal).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 running, 1 paused by the load supervisor resume first)"));
     }
 
@@ -7397,12 +7793,16 @@ agents:
         std::fs::write(first.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 1\n").unwrap();
         std::fs::write(second.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 5\n").unwrap();
         let running = vec![("ONE-1".to_string(), "job-one".to_string())];
-        assert_eq!(AgentQueueService::slot_wait_reason(&second, "TWO-1", &running, false).unwrap(), None, "unserved, each folder has its own limit");
+        assert_eq!(
+            AgentQueueService::slot_wait_reason(&second, "TWO-1", &running, false, QueueRank::Normal).unwrap(),
+            None,
+            "unserved, each folder has its own limit"
+        );
 
         crate::services::instance::record_instance(&[first.clone(), second.clone()], None).unwrap();
         let folders = crate::services::instance::worker_folders(&second);
         assert_eq!(folders, [canonical_tasks_dir(&first), canonical_tasks_dir(&second)]);
-        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", &running, false).unwrap();
+        let reason = AgentQueueService::slot_wait_reason(&second, "TWO-1", &running, false, QueueRank::Normal).unwrap();
         assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)"));
 
         // The instance's worker holds its folder's lock: no worker starts for the other folder.

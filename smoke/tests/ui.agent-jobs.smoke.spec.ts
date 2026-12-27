@@ -180,13 +180,24 @@ async function openJobRow(page: import('@playwright/test').Page, testId: string,
     await page.locator(DETAIL).waitFor({ state: 'visible', timeout: 15_000 });
 }
 
+// A job reads completed a moment before its ticket is free for the next one:
+// its end rules run in between. A start refused as busy is tried again.
 async function startJobViaApi(serverUrl: string, ticketId: string, agent: string, prompt: string) {
-    const response = await fetch(`${serverUrl}/api/jobs`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ticket_id: ticketId, agent, prompt }),
-    });
-    expect(response.ok).toBe(true);
+    const start = async () => {
+        const response = await fetch(`${serverUrl}/api/jobs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ticket_id: ticketId, agent, prompt }),
+        });
+        return { ok: response.ok, answer: await response.text() };
+    };
+    const deadline = Date.now() + WAIT_BUDGET_MS;
+    let started = await start();
+    while (!started.ok && started.answer.includes('already has an active job') && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        started = await start();
+    }
+    expect(started.ok, started.answer).toBe(true);
 }
 
 async function fetchJobsViaApi(serverUrl: string, ticketId?: string): Promise<JobRecord[]> {
@@ -1637,7 +1648,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     // A queued job's age fits its column instead of running into the next one.
                     const queuedAge = page.getByTestId('agent-queued-job').locator('.queue-row__waits').first();
                     await expect.poll(() => queuedAge.textContent(), { timeout: 15_000 }).toMatch(/ago$/);
-                    expect(await queuedAge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+                    await expect.poll(() => queuedAge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
                     await trigger.click();
                     const dialog = page.getByRole('dialog', { name: 'Stop all agent jobs', exact: true });
                     await dialog.waitFor({ state: 'visible' });

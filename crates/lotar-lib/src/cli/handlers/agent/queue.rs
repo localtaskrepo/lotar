@@ -182,6 +182,7 @@ impl AgentHandler {
             }
             Some(AgentQueueAction::Move(args)) => {
                 let to = match (args.first, args.up, args.down) {
+                    (true, _, _) if args.machine => AgentQueueMove::Machine,
                     (true, _, _) => AgentQueueMove::First,
                     (_, true, _) => AgentQueueMove::Up,
                     (_, _, true) => AgentQueueMove::Down,
@@ -195,12 +196,13 @@ impl AgentHandler {
                     renderer.emit_json(&moved.to_api(&overview));
                 } else {
                     renderer.emit_success(format!(
-                        "Moved {} ({} {}) to place {} of {}.",
+                        "Moved {} ({} {}) to place {} of {}{}.",
                         moved.entry.ticket_id,
                         moved.entry.kind(),
                         if moved.entry.agent.is_empty() { moved.entry.runner.clone().unwrap_or_default() } else { format!("@{}", moved.entry.agent) },
                         moved.position,
-                        moved.total
+                        moved.total,
+                        if moved.entry.machine { ", before other folders' jobs on this machine" } else { "" }
                     ));
                 }
                 Ok(())
@@ -375,6 +377,8 @@ impl AgentHandler {
                             entry.not_before.as_deref().unwrap_or("-"),
                             if queued.starting {
                                 "starting"
+                            } else if entry.machine {
+                                "machine"
                             } else if entry.pinned {
                                 "kept"
                             } else {
