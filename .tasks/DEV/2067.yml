@@ -1,15 +1,18 @@
 title: 'Task panel: keyboard focus doesn''t enter the open panel and Tab leaves it'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T11:53:01.297914+00:00
-modified: 2026-12-27T13:26:16.428352+00:00
+modified: 2026-12-27T13:34:20.139340+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2078
   related:
   - DEV-2062
+  - DEV-2078
 comments:
 - date: 2026-12-27T12:32:37.399541+00:00
   author: claude
@@ -56,6 +59,35 @@ comments:
   author: automation
   text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
   job: job-20261227T123304.229Z-43
+- date: 2026-12-27T13:34:07.994142+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The panel now takes the keyboard, keeps Tab in, and gives focus back to what opened it. All three "Done when" items hold. One minor follow-up is filed.
+
+    **Read**
+    - `b58adf252` (only commit on `agent/DEV-2067`, no rework branch), ticket, both comments, DEV-2062, `AGENTS.md`.
+    - `useModalStack.ts` is `UiModal.vue`'s stack moved out unchanged, plus `focusDialog`, `summary` in the focus list, a Tab check that also counts scrolling blocks, focus hand-back across nested dialogs, and `[data-above-modals]`/tooltips left usable.
+    - Hover cards teleported to `body` sit at `--z-modal-high`, above the panel's new `--z-modal` layer; the agent indicator teleports into the panel.
+    - New smoke spec failed before the fix (the fix agent's log, 04:18); covers Tab, Shift+Tab, Escape, close button, backdrop, tags, references and the palette.
+
+    **Reran**
+    - `vue-tsc`, `oxlint`, `eslint .`, Prettier on changed files: passed.
+    - `npm run test:changed`: passed. Smoke `ui.panel-focus`, `ui.panel-safety`, `ui.panel-back`: passed.
+    - Main moved on (DEV-2062 changed `TaskPanel.vue`). This commit applied onto `main` in a scratch worktree: `vue-tsc` clean, all 2345 UI unit tests pass.
+
+    **In the browser** (Atlas demo, own script)
+    - 80 Tab and 80 Shift+Tab from `ATLS-5`: `0` stops outside the panel.
+    - Escape in the Sync dialog closes only the dialog, and focus goes back to "Sync issue".
+    - Attachment viewer: focus moves in, Tab stays in, Escape returns focus to the tile.
+    - Code reference preview shows and stays under the pointer.
+    - Board card and table row get focus back on close. No `inert` and no `overflow` left behind.
+    - Screenshots, light and dark at 1920, 1440 and 390: no visible change. Same for the fix agent's 60 before/after shots.
+
+    **Minor, filed**
+    - [DEV-2078](https://lotar.pyxzl.net/task/DEV-2078): keyboard users can't reach the attachment "Undo" toast while the panel is open. It is the only toast with a button. It depends on this ticket.
+  job: job-20261227T132612.459Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9769bf143a643111ed66d490be838b5ca5a54443b51184e821b0e2c811680ae
 - attachment: panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png
@@ -540,4 +572,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A699f1ad2a1aac44c75fc338806ae87a2017a7688a8f8f93de191bb766c692702
+- at: 2026-12-27T13:33:54.062920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2078"]}'
+- at: 2026-12-27T13:33:56.538640+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2078"]}'
+- at: 2026-12-27T13:34:19.622559+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, review-passed
+- at: 2026-12-27T13:34:20.139340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, health, spare, review-passed
+    new: ui, health, spare
 fix_provider: claude

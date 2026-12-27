@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:59:11.987015+00:00
-modified: 2026-12-27T13:25:57.960861+00:00
+modified: 2026-12-27T13:31:14.092715+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -32,6 +32,7 @@ comments:
   job: job-20261227T120341.286Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fcde24adac2417ced2d36e7c7bb089c3e727abbe17d16c9cf699cf13a434b79
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07d46857ad0f48b30733a5582fb5ee9ef29a43077b26c9533cc13b94b671cdc6
 description: |-
   The CLI refuses a `--select` that excludes a misspelled filter (DEV-2063). The same selection over MCP and REST is still accepted and changes every ticket. Found by reading the code while working on DEV-2063, not run.
 
@@ -109,4 +110,9 @@ history:
   - field: tags
     old: spare, waits
     new: spare
+- at: 2026-12-27T13:31:14.092715+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07d46857ad0f48b30733a5582fb5ee9ef29a43077b26c9533cc13b94b671cdc6
 fix_provider: claude

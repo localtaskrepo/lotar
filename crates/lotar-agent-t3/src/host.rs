@@ -251,6 +251,10 @@ mod tests {
         let down = probe(&host(), &local);
         assert!(matches!(&down, Probe::Down(why) if why.contains("nothing within")), "{down:?}");
         let hung_t3 = LocalT3 { program: hang.clone(), ..fake_ssh(dir.path(), Some("0.1.13")) };
+        // Here the fake ssh must answer within the limit before `t3` hangs, and
+        // a busy Mac can take over 300 ms to start a new script (DEV-2071).
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "5000") };
         let refused = probe(&host(), &hung_t3);
         assert!(matches!(&refused, Probe::Refused(why) if why.contains("did not finish within")), "{refused:?}");
         assert!(started.elapsed() < Duration::from_secs(20), "took {:?}", started.elapsed());

@@ -1,11 +1,11 @@
 title: 'Automations page: every rule''s Edit, Move and Delete buttons have the same name for screen readers and agents'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T09:44:52.676371+00:00
-modified: 2026-12-27T13:30:20.685357+00:00
+modified: 2026-12-27T13:35:50.987979+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -21,6 +21,7 @@ relationships:
   - DEV-2049
   - DEV-2076
   - DEV-2074
+  - DEV-2058
 comments:
 - date: 2026-12-27T09:51:26.627916+00:00
   author: claude
@@ -172,6 +173,47 @@ comments:
       - DEV-2049 moved `main` to `83a7070a5`. It can no longer fast-forward to `8f3146a3a`. The last pass covered `c73a6bc62` (comment 5).
       - Owner decisions in Standards apply here, `docs/decisions/2026-11-15-inbox-triage.md` for retries and `docs/decisions/2026-12-07-ci-merges.md` for CI before landing.
       - Cancel the retry before landing or revert the DEV-2050 commit afterward.
+- date: 2026-12-27T13:33:23.946235+00:00
+  author: claude
+  text: |-
+    Rebased onto `main` for the retry; the code is unchanged and ready to land.
+
+    - `agent/DEV-2050` is now `983552c64`, on `65ca1fa7a`. The rebase was clean, and `git range-diff` shows the same patch as `8f3146a3a`
+    - UI unit tests: 91 passed; smoke specs: 52 passed
+    - No overlap: nothing that landed since touches the 7 changed files. `c08172cce` (DEV-2058) landed during the checks, so the merge job has to rebase once more
+    - Screenshots: the 24 before/after ones already on the ticket still apply, as the patch is the same; none retaken
+    - The race remains: CI takes about 20 minutes, and another merge can reach `main` first again
+  report:
+    commits:
+    - hash: 983552c64
+      what: rule and row controls on the Automations page have unique names
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s test:changed
+      result: passed
+    - command: full CI on 983552c64
+      result: not_run
+      reason: the merge job runs it
+    next: Review, then the merge job rebases, runs CI and lands it
+  job: job-20261227T133011.478Z-22
+- date: 2026-12-27T13:33:37.717941+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T133333.590Z-23
+- date: 2026-12-27T13:35:40.489092+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `983552c64` on `agent/DEV-2050` (on `65ca1fa7a`; `main` is one commit ahead, `c08172cce` DEV-2058, which touches none of the 7 files). `git range-diff` shows it is the same patch as `8f3146a3a`, which passed review before
+    - All 3 "Done when" items hold: each rule's buttons name the rule, with `(rule N)` added when two rules share a name; each dialog row's controls name their position and field; unit and smoke tests find them by these names
+    - Unit spec `view/__tests__/AutomationRulesEditor.spec.ts`: 16 passed; with `main`'s components swapped in, 7 fail, so the tests catch the bug
+    - Smoke `smoke/tests/ui.automation.smoke.spec.ts` (`npm run test:smoke:agent`): 9 passed. Prettier, oxlint, ESLint and `vue-tsc` on the changed files: clean
+    - Live `lotar serve` from this branch, `agent-browser snapshot -i` on `/automations` and the Edit dialog: every name is unique ("Edit Nightly (rule 2)", "Remove action 5: run"), and numbering updates after a row is removed
+    - Screenshots: the 24 on the ticket, plus my own at 1440 px and at 390 px in dark mode: no visual change, `scrollWidth` 390
+    - No findings; no tickets filed
+  job: job-20261227T133340.019Z-24
 references:
 - file: view/components/automation/AutomationRuleActions.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
@@ -203,6 +245,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea64c3646d298304d42450be1899f557496183b8a73ec4eacf5c35da1b8b4a1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3ddab2a303f1242e14b2994c56cfc23ddabb278bce333aa1eb21b1e9d6fc027
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A649317b3b72806e13d8af20f460656ae96cbf438100f51d5511d74f69967ef33
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb11083fb85ae7692ae0256ae142027dfee766ddc63d7ec7959399c9047e63a4
 description: |-
   On the Automations page every rule has buttons named only "Edit", "Move up", "Move down", "Duplicate" and "Delete". In the rule dialog every action row has "Field to set" and "Remove action". Someone using a screen reader, or an agent reading the page, can't tell which rule or row a button belongs to.
 
@@ -532,4 +575,47 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A649317b3b72806e13d8af20f460656ae96cbf438100f51d5511d74f69967ef33
+- at: 2026-12-27T13:33:24.475985+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2058"]}'
+- at: 2026-12-27T13:33:32.631614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T13:33:38.839583+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T13:33:45.155940+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb11083fb85ae7692ae0256ae142027dfee766ddc63d7ec7959399c9047e63a4
+- at: 2026-12-27T13:35:50.669088+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, retry-fix
+    new: ui, spare, retry-fix, review-passed
+- at: 2026-12-27T13:35:50.987979+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, retry-fix, review-passed
+    new: ui, spare, retry-fix
 fix_provider: claude

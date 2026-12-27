@@ -1,11 +1,10 @@
 title: 'REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T13:02:38.858539+00:00
+modified: 2026-12-27T13:35:55.972113+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +14,8 @@ relationships:
   - DEV-2069
   - DEV-2065
   - DEV-2072
+  - DEV-2050
+  - DEV-1523
 comments:
 - date: 2026-12-27T11:46:26.755680+00:00
   author: claude
@@ -158,11 +159,54 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261227T125843.581Z-7
+- date: 2026-12-27T13:31:02.549571+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2058` is in `main`.
+
+    - Rebased `agent/DEV-2058` onto `main` (`192886af86e7`): `7349109a792e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 24 min on `7349109a792e`: https://github.com/localtaskrepo/lotar/actions/runs/52113168423
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2058` onto `main` (`65ca1fa7ad3d`): `c19703eae90d`
+    - The CI run passed on `7349109a792e`, and the rebase onto `main` was clean: `c19703eae90d` landed without a new run
+    - Fast-forwarded `main` to `c19703eae90d`
+    - Amended the pending `.tasks` changes into the merged commit: `c08172ccebea`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2072.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c08172cce
+      what: 'DEV-2058 REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52113168423, on `7349109a792e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52113168423, on `7349109a792e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52113168423, on `7349109a792e` before a clean rebase'
+- date: 2026-12-27T13:35:52.006341+00:00
+  author: automation
+  text: DEV-2058 is on main (`@localtaskrepo/lotar` at `c08172cce`, `step lotar` at `c08172cce`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c08172ccebead92ad4337c931b80a52f59a72e16
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15326d4beff9ec5f4d81d76177f8908930c4ea5f2379837eea17e1be312b3eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17173d22222be42d1da181df90c65657bea524c65b3217334e30c2c7a38f1a50
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfc1454e970c2569e50765ec853d8c5c234fd1fc34d48f89b350e811f0aab9c2
+releases:
+- 34
 description: |-
   Several REST read endpoints ignore a query parameter they don't know. A misspelled `project` then returns every project's data with a 200. Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch workspace with projects AB and CD:
 
@@ -188,8 +232,6 @@ description: |-
   - [x] `docs/help/api-quick-reference.md` says it, and `docs/openapi.json` lists the parameters and the 400.
 tags:
 - spare
-- review-returned
-- job-paused
 history:
 - at: 2026-12-27T11:21:57.054258+00:00
   actor: claude
@@ -336,4 +378,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2072"]}'
+- at: 2026-12-27T13:31:03.869578+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T13:33:24.476652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2050"]}'
+- at: 2026-12-27T13:35:51.691061+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T13:35:52.257266+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T13:35:52.777897+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T13:35:53.669387+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T13:35:55.594702+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T13:35:55.972113+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
