@@ -1,25 +1,34 @@
 //! Warns about a condition name that is neither a condition field nor a
 //! custom field the scope declares (DEV-1884). Such a condition never
 //! matches, so under `not:` its rule acts on the tickets it should skip.
-//! The same goes for a field `changes:` can't match (DEV-1895).
-use crate::automation::types::{AutomationConditionGroup, AutomationFile};
+//! The same goes for a field `changes:` can't match (DEV-1895) and for an
+//! `effort` value that is none (DEV-2148).
+use crate::automation::types::{AutomationConditionGroup, AutomationFieldCondition, AutomationFile};
 use crate::config::persistence::existing_projects;
 use crate::config::resolution::config_for_project_strict;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use crate::services::automation_matching::{CHANGE_FIELDS, condition_fields, is_change_field, prefixed_custom_field};
+use crate::services::automation_matching::{CHANGE_FIELDS, condition_fields, is_change_field, is_effort_field, prefixed_custom_field};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::{TaskFilter, manager::Storage};
 use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
+use crate::utils::effort::parse_effort;
 use crate::utils::fields::is_reserved_field;
 use crate::utils::text_search::typo_distance;
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// Add a warning for each unknown condition name of the rules in `file`, the
-/// file of `project` (else the repository's, whose rules run for every project).
-pub(crate) fn warn_unknown_names(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, config: &ResolvedConfig, result: &mut ValidationResult) {
+/// Add a warning for each unknown condition name and unreadable effort of the
+/// rules in `file`, the file of `project` (else the repository's, whose rules
+/// run for every project).
+pub(crate) fn warn_conditions_that_never_match(
+    tasks_dir: &Path,
+    project: Option<&str>,
+    file: &AutomationFile,
+    config: &ResolvedConfig,
+    result: &mut ValidationResult,
+) {
     if file.automation.rules().iter().all(|rule| rule.when.is_none()) {
         return;
     }
@@ -98,6 +107,8 @@ impl<'a> Scope<'a> {
         let changes = group.changes.iter().flat_map(|changes| changes.keys());
         problems.extend(changes.filter_map(|name| self.change_problem(name).or_else(|| named(name))));
         problems.extend(group.custom_fields.keys().filter_map(|name| self.custom_problem(name)));
+        let sides = group.changes.iter().flatten().flat_map(|(name, change)| change.from.iter().chain(&change.to).map(move |side| (name, side)));
+        problems.extend(group.fields.iter().chain(sides).filter(|(name, _)| is_effort_field(name)).flat_map(|(_, condition)| effort_problems(condition)));
     }
 
     /// What is wrong with `name` where a condition field or a custom field can stand.
@@ -168,6 +179,19 @@ impl<'a> Scope<'a> {
         });
         used.contains(&name.to_ascii_lowercase())
     }
+}
+
+/// The values of an `effort` condition that are no effort. `contains`,
+/// `starts_with` and `matches` test the stored text, so they take any.
+fn effort_problems(condition: &AutomationFieldCondition) -> Vec<String> {
+    let map = condition.as_map();
+    let values = map.equals.into_iter().chain([map.r#in, map.any, map.all, map.none].into_iter().flatten().flatten());
+    values
+        .filter_map(|value| {
+            let reason = parse_effort(&value).err()?;
+            Some(format!("effort '{value}' can't be read ({reason}), so it never matches; use for example 2h, 1d 4h or 5pt"))
+        })
+        .collect()
 }
 
 fn is_condition_field(name: &str) -> bool {

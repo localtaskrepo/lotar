@@ -132,6 +132,14 @@ pub fn parse_effort(input: &str) -> Result<EffortParsed, String> {
     Ok(parsed)
 }
 
+/// Whether two texts mean the same effort once saved: `2h` and `120m`, `5pt`
+/// and `5.0pt`. Hours never equal points, and text that is no effort equals nothing.
+pub fn same_effort(a: &str, b: &str) -> bool {
+    // Saving rounds to two decimals, so the saved forms are compared.
+    let saved = |raw: &str| parse_effort(raw).and_then(|parsed| parse_effort(&parsed.canonical)).ok().map(|parsed| parsed.kind);
+    saved(a).is_some_and(|a| saved(b) == Some(a))
+}
+
 /// Parse an effort that is only compared with others, such as a filter's
 /// `effort_min`: it may be smaller than the two saved decimals can hold.
 pub fn parse_effort_bound(input: &str) -> Result<EffortParsed, String> {

@@ -1,11 +1,11 @@
 title: Assigning @ME or @Me gives the ticket to a person named ME, where the list filter reads it as you
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T09:22:16.675860+00:00
-modified: 2026-12-27T20:13:54.801966+00:00
+modified: 2026-12-27T20:18:44.006485+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -43,6 +43,29 @@ comments:
 - date: 2026-12-27T20:13:54.801966+00:00
   author: automation
   text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa946b85c95a11d285b8f000d240e54a48208fdf46d8bd3149eeb70df3e8f7823 of the job job-20261227T110136.096Z-5 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T201354.786Z-10: DEV-2046 goes back to @review, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-27T20:18:12.509607+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `8d8d74366` on `agent/DEV-2046` (10 files), `DEV-2046` and related tickets (`DEV-2043`, `DEV-1992`, `DEV-2034`), `docs/help/assignee.md`, and recent `main` commits on touched files.
+    - **Coverage:** all "Done when" items are met. `is_builtin_directive` in `crates/lotar-core/src/utils/member.rs` now ignores ASCII case and surrounding whitespace and `normalize_member_value` normalizes to `@me`; `resolve_me_alias_for_project`, `task_questions.rs`, `task_list.rs`, `identity_detectors.rs`, `agent_job_service/run.rs`, `cli/handlers/mod.rs` and `automation_service.rs` all delegate to it. Verified no remaining exact `"@me"` comparisons in `crates/` and that `crates/lotar-lib/src/services/scan_service.rs` uses the shared helpers.
+    - **Merge note:** `DEV-2047` (`10133704e`) landed on `main` after `8d8d74366` and refactored `describe_action` in `crates/lotar-agent/src/services/automation_service.rs`, so rebasing onto `main` will conflict there; keep both `set_or_clear` for empty values and `is_builtin_directive(&value)` for `"Set reporter to current user"`.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and targeted `cargo nextest`; all passed, worktree clean.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 UI spec (4 tests) + 9 smoke specs (76 tests)
+    - command: cargo nextest (dev2046, member, identity, automation_service, task_questions, assignee, me_alias)
+      result: passed
+    - command: npm test / full smoke
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T201354.786Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa769bb7d7b5c51011b3a72f6931ae08d38f08f0cd6ab1f012ca7b584e1debb79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa946b85c95a11d285b8f000d240e54a48208fdf46d8bd3149eeb70df3e8f7823
@@ -131,5 +154,23 @@ history:
   changes:
   - field: tags
     old: spare
+    new: spare, job-paused
+- at: 2026-12-27T20:18:12.783546+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-27T20:18:44.006485+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
     new: spare, job-paused
 fix_provider: claude

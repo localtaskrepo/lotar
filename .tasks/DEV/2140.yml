@@ -1,11 +1,10 @@
 title: 'lotar pull takes 3 minutes on a project with 2,970 tickets: it reads the ticket folder again for each task'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:19:17.184471+00:00
-modified: 2026-12-27T19:53:15.979039+00:00
+modified: 2026-12-27T20:20:48.598390+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1878
   - DEV-2145
   - DEV-2125
+  - DEV-1523
 comments:
 - date: 2026-12-27T18:34:28.067427+00:00
   author: claude
@@ -134,10 +134,49 @@ comments:
       reason: merge only
     next: Merge dd1f02026
   job: job-20261227T184801.290Z-46
+- date: 2026-12-27T20:15:00.059201+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2140` is in `main`.
+
+    - Rebased `agent/DEV-2140` onto `main` (`80332efd3349`): `5dd5e3d0b140`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `5dd5e3d0b140`: https://github.com/localtaskrepo/lotar/actions/runs/52162782863
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2140` onto `main` (`494d902ee6dd`): `f69295df9332`
+    - The CI run passed on `5dd5e3d0b140`, and the rebase onto `main` was clean: `f69295df9332` landed without a new run
+    - Fast-forwarded `main` to `f69295df9332`
+    - Amended the pending `.tasks` changes into the merged commit: `bb440ed2ed43`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bb440ed2e
+      what: 'DEV-2140 lotar pull takes 3 minutes on a project with 2,970 tickets: it reads the ticket folder again for each task'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162782863, on `5dd5e3d0b140` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162782863, on `5dd5e3d0b140` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162782863, on `5dd5e3d0b140` before a clean rebase'
+- date: 2026-12-27T20:20:44.699832+00:00
+  author: automation
+  text: DEV-2140 is on main (`@localtaskrepo/lotar` at `bb440ed2e`, `step lotar` at `bb440ed2e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bb440ed2ed43000ff8802218a5b7e54182ee0cb5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb55c1e51c90a34b4870ad6cacc45de5243caf0675697f9eb027644cdc1225f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70ac83110f569ba02494a48d6600867e00f4c6afda3fd068f750481df62761ca
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53ff8d602a2dc4ce5b9c60de92eba8d8871a8e2b060281c764e9b5f59624ea31
+releases:
+- 34
 description: |-
   `lotar pull` from a filtered GitHub remote with no matching issue takes 2 min 56 s on DEV (about 2,970 entries in `.tasks/DEV`), nearly all of it CPU. The same pull takes 1 to 4 s on ASP, OPGA and HARN (about 660 entries).
 
@@ -153,8 +192,6 @@ description: |-
   - [x] Deleted, archived and moved tasks still match their issue (DEV-92, DEV-1878, DEV-183 tests pass).
 tags:
 - spare
-- review-returned
-- job-paused
 history:
 - at: 2026-12-27T18:19:19.210184+00:00
   actor: claude
@@ -286,4 +323,43 @@ history:
   - field: tags
     old: spare, review-returned
     new: spare, review-returned, job-paused
+- at: 2026-12-27T20:15:00.928870+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T20:20:44.454421+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T20:20:44.918359+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T20:20:45.352134+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T20:20:46.458924+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T20:20:48.367254+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T20:20:48.598390+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

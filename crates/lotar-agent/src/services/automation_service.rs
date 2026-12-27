@@ -1859,7 +1859,7 @@ fn resolve_action_for_event_with_fallback(on: &crate::automation::types::Automat
 /// Check the automation file of a scope, `config` being the scope's.
 fn validate_file(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, config: &ResolvedConfig) -> ValidationResult {
     let mut result = validate_rules(file, config);
-    crate::services::automation_condition_names::warn_unknown_names(tasks_dir, project, file, config, &mut result);
+    crate::services::automation_condition_names::warn_conditions_that_never_match(tasks_dir, project, file, config, &mut result);
     result
 }
 

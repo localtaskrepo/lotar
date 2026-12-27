@@ -7,6 +7,7 @@ use crate::config::types::ResolvedConfig;
 use crate::storage::TaskId;
 use crate::storage::moves::MoveResolver;
 use crate::utils::custom_fields::find_value;
+use crate::utils::effort::same_effort;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
 use jiff::Timestamp;
@@ -61,6 +62,8 @@ struct FieldChange {
 #[derive(Debug, Clone, PartialEq)]
 enum AutomationValue {
     String(String),
+    /// An effort as it is stored: whole values compare by what they mean (DEV-2148).
+    Effort(String),
     List(Vec<String>),
 }
 
@@ -159,6 +162,11 @@ fn change_key(field: &str) -> String {
     }
 }
 
+/// Whether a condition names the ticket's effort.
+pub(crate) fn is_effort_field(field: &str) -> bool {
+    change_key(field) == "effort"
+}
+
 /// Whether `changes:` can match the built-in field `field` (DEV-1895).
 pub(crate) fn is_change_field(field: &str) -> bool {
     CHANGE_FIELDS.contains(&change_key(field).as_str())
@@ -182,7 +190,8 @@ fn capture_change(field: &str, before: Option<String>, after: Option<String>, ou
     if before.as_ref().map(|v| v.trim()) == after.as_ref().map(|v| v.trim()) {
         return;
     }
-    out.insert(field.to_lowercase(), FieldChange { before: before.map(AutomationValue::String), after: after.map(AutomationValue::String) });
+    let value = if field == "effort" { AutomationValue::Effort } else { AutomationValue::String };
+    out.insert(field.to_lowercase(), FieldChange { before: before.map(value), after: after.map(value) });
 }
 
 // ── Change requirements (DEV-362) ───────────────────────────────────────────
@@ -548,7 +557,7 @@ fn matches_field_map(
             "title" => Some(AutomationValue::String(current.title.clone())),
             "description" => current.description.clone().map(AutomationValue::String),
             "due_date" => current.due_date.clone().map(AutomationValue::String),
-            "effort" => current.effort.clone().map(AutomationValue::String),
+            "effort" => current.effort.clone().map(AutomationValue::Effort),
             "tags" | "labels" => Some(AutomationValue::List(normalize_tags(current.tags.clone()))),
             "sprint" | "sprints" => {
                 // Sprint conditions evaluate current state (not changeset).
@@ -639,8 +648,9 @@ fn matches_links(condition: &AutomationFieldCondition, links: Option<AutomationV
     let current = |id: String| if TaskId::parse(id.trim()).is_ok() { moves.current(&id) } else { id };
     let all_current = |ids: Vec<String>| ids.into_iter().map(current).collect::<Vec<_>>();
     let links = links.map(|links| match links {
-        AutomationValue::String(id) => AutomationValue::String(current(id)),
         AutomationValue::List(ids) => AutomationValue::List(all_current(ids)),
+        // `relationship_value` gives lists only.
+        other => other,
     });
     let map = condition.as_map();
     let condition = AutomationFieldConditionMap {
@@ -825,17 +835,17 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
         return false;
     }
     if let Some(list) = map.any.as_ref()
-        && !list.iter().any(|entry| value_contains(value, entry))
+        && !list.iter().any(|entry| value_has(value, entry))
     {
         return false;
     }
     if let Some(list) = map.all.as_ref()
-        && !list.iter().all(|entry| value_contains(value, entry))
+        && !list.iter().all(|entry| value_has(value, entry))
     {
         return false;
     }
     if let Some(list) = map.none.as_ref()
-        && list.iter().any(|entry| value_contains(value, entry))
+        && list.iter().any(|entry| value_has(value, entry))
     {
         return false;
     }
@@ -846,7 +856,7 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
     }
     if let Some(exists) = map.exists {
         let present = match value {
-            AutomationValue::String(v) => !v.trim().is_empty(),
+            AutomationValue::String(v) | AutomationValue::Effort(v) => !v.trim().is_empty(),
             AutomationValue::List(v) => !v.is_empty(),
         };
         if present != exists {
@@ -870,7 +880,7 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
             return false;
         };
         let items: Vec<&String> = match value {
-            AutomationValue::String(v) => vec![v],
+            AutomationValue::String(v) | AutomationValue::Effort(v) => vec![v],
             AutomationValue::List(values) => values.iter().collect(),
         };
         let matched = items.iter().filter_map(|raw| crate::utils::version::Version::parse(raw).ok()).any(|version| range.matches(&version));
@@ -884,27 +894,33 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
 fn value_equals(value: &AutomationValue, expected: &str) -> bool {
     match value {
         AutomationValue::String(v) => v.eq_ignore_ascii_case(expected.trim()),
+        AutomationValue::Effort(v) => same_effort(v, expected),
         AutomationValue::List(values) => values.iter().any(|entry| entry.eq_ignore_ascii_case(expected.trim())),
     }
 }
 
+/// An entry of `any`, `all` or `none`: part of a text, but a whole effort.
+fn value_has(value: &AutomationValue, entry: &str) -> bool {
+    if matches!(value, AutomationValue::Effort(_)) { value_equals(value, entry) } else { value_contains(value, entry) }
+}
+
 fn value_contains(value: &AutomationValue, expected: &str) -> bool {
     match value {
-        AutomationValue::String(v) => v.to_ascii_lowercase().contains(&expected.to_ascii_lowercase()),
+        AutomationValue::String(v) | AutomationValue::Effort(v) => v.to_ascii_lowercase().contains(&expected.to_ascii_lowercase()),
         AutomationValue::List(values) => values.iter().any(|entry| entry.eq_ignore_ascii_case(expected.trim())),
     }
 }
 
 fn value_starts_with(value: &AutomationValue, prefix: &str) -> bool {
     match value {
-        AutomationValue::String(v) => v.to_ascii_lowercase().starts_with(&prefix.to_ascii_lowercase()),
+        AutomationValue::String(v) | AutomationValue::Effort(v) => v.to_ascii_lowercase().starts_with(&prefix.to_ascii_lowercase()),
         AutomationValue::List(values) => values.iter().any(|entry| entry.to_ascii_lowercase().starts_with(&prefix.to_ascii_lowercase())),
     }
 }
 
 fn value_matches_regex(value: &AutomationValue, regex: &Regex) -> bool {
     match value {
-        AutomationValue::String(v) => regex.is_match(v),
+        AutomationValue::String(v) | AutomationValue::Effort(v) => regex.is_match(v),
         AutomationValue::List(values) => values.iter().any(|entry| regex.is_match(entry)),
     }
 }
@@ -1021,7 +1037,7 @@ pub(crate) enum SpanOperator {
 /// Evaluate date-specific conditions (before, within, older_than) against a value.
 fn matches_date_conditions(value: &AutomationValue, map: &AutomationFieldConditionMap) -> bool {
     let date_str = match value {
-        AutomationValue::String(v) => v.as_str(),
+        AutomationValue::String(v) | AutomationValue::Effort(v) => v.as_str(),
         AutomationValue::List(_) => return false,
     };
     let Some(field_date) = resolve_date_reference(date_str) else {
