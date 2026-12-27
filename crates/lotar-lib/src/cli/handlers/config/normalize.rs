@@ -3,6 +3,7 @@ use crate::config::types::{GlobalConfig, ProjectConfig};
 use crate::config::unknown_keys::{UnknownKey, unknown_keys};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::utils::yaml::comments;
 use crate::workspace::TasksDirectoryResolver;
 use std::path::{Path, PathBuf};
 
@@ -96,6 +97,10 @@ impl ConfigHandler {
                 renderer.emit_warning(format_args!("Would drop '{}' from {}: {}", key.path, file.label, key.reason));
             }
 
+            if !write && file.drops_comments() {
+                renderer.emit_warning(format_args!("Would drop the comments from {}", file.label));
+            }
+
             if !write {
                 renderer.emit_raw_stdout(&file.canonical);
             } else if !unchanged {
@@ -106,6 +111,9 @@ impl ConfigHandler {
                 renderer.emit_success(format_args!("Normalized {} -> {}", file.label, file.path.display()));
                 for key in &file.unknown {
                     renderer.emit_warning(format_args!("Dropped '{}' from {}: {}", key.path, file.label, key.reason));
+                }
+                if file.drops_comments() {
+                    renderer.emit_warning(format_args!("Dropped the comments from {}", file.label));
                 }
                 changed += 1;
             }
@@ -130,6 +138,11 @@ struct ConfigFile {
 }
 
 impl ConfigFile {
+    /// Whether the file has a comment that its canonical form doesn't.
+    fn drops_comments(&self) -> bool {
+        comments(&self.current).any(|comment| !self.canonical.lines().any(|line| line == comment))
+    }
+
     /// Its entry in the JSON object of a run without `--write`.
     fn preview(&self) -> serde_json::Value {
         let (scope, prefix) = match &self.parsed {
@@ -142,6 +155,7 @@ impl ConfigFile {
             "path": self.path.display().to_string(),
             "would_change": self.current != self.canonical,
             "unknown_keys": self.unknown.iter().map(|key| &key.path).collect::<Vec<_>>(),
+            "drops_comments": self.drops_comments(),
             "yaml": self.canonical,
         })
     }

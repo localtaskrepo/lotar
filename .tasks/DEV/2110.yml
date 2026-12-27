@@ -1,11 +1,10 @@
 title: 'Release list: an older load that answers late replaces the newer list, or shows its error over it'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:13:12.194762+00:00
-modified: 2026-12-27T17:15:39.718309+00:00
+modified: 2026-12-27T17:20:53.889061+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1359
   - DEV-2113
   - DEV-1575
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:26:05.399368+00:00
   author: claude
@@ -89,6 +89,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140818406, on `3a3b45dabfc2` before a clean rebase'
+- date: 2026-12-27T17:20:49.540182+00:00
+  author: automation
+  text: DEV-2110 is on main (`@localtaskrepo/lotar` at `9e842a224`, `step lotar` at `5d48d22ef`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9e842a2244e28faf17dc5f7a60b41225535e51f8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab259431228cd5bba8b3c921fde44e61c8d5ca2b66ba0dfc1f35e543a6add5f3d
 - attachment: releases-after-dark-1440.b0a1a4ad80bf32002c68e885ac712ae2.png
@@ -104,6 +114,8 @@ references:
 - attachment: releases-before-light-1920.a1286866a790bfa637165512b27a3d0f.png
 - attachment: releases-before-light-390.41b434d0c6df526fd95490cc907c669b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c6fea900e546ba67e4f2d494b0beb2f04665a81657d6fc1ff5e2716416b6da1
+releases:
+- 34
 description: |-
   When two loads of the release list overlap, the one that answers last wins, even if it was asked first. The Releases page and every release menu then show the old list until the next change or reload. An older load that fails late also shows its error over a list that loaded fine. Found in spare pass DEV-2108 (2026-12-27).
 
@@ -129,7 +141,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T16:13:12.892919+00:00
   actor: claude
@@ -228,4 +239,37 @@ history:
   - field: tags
     old: ui, spare, job-paused
     new: ui, spare, live-pending
+- at: 2026-12-27T17:20:49.251696+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:20:49.801304+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:20:50.286605+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T17:20:51.594269+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:20:53.641432+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:20:53.889061+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

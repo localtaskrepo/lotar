@@ -1,11 +1,11 @@
 title: 'Scan page: when a project''s settings can''t be loaded, the Project picker disappears, so you can''t switch back'
-status: Merging
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-27T15:50:54.799054+00:00
-modified: 2026-12-27T16:53:19.508161+00:00
+modified: 2026-12-27T17:24:57.355194+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -73,6 +73,31 @@ comments:
     - **Not checked:** a hub in a browser (unit tests only, same as the fix agent).
     - **Findings:** none; no tickets filed.
   job: job-20261227T162042.801Z-10
+- date: 2026-12-27T17:24:18.214627+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/52140826386 failed on `f5dc3c5a6da8`, and again when its failed jobs reran. Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52140826386 --log-failed --attempt 2`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0603007Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0603396Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0603808Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0604313Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0605194Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0605911Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0607033Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0607834Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0608141Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0608342Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0608576Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0608931Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0609310Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0610067Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0610886Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0611515Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0611798Z   }\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0612154Z ]\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.0612372Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.1908339Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 8103^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.1910264Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:48.1911716Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 8101^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:49.9258350Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 1267^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:49.9259267Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:49.9260796Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 1164^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:49.9262584Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 1264^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2030827Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.board-agent-filter.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 1825^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2036322Z    ^[[32m✓^[[39m UI board agent filter (DEV-1292) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2037643Z      ^[[33m^[[2m✓^[[22m^[[39m shows only the task with a job and drops it when the job ends^[[33m 1822^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2114150Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2114883Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2115681Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2119899Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/perf.page-gate.smoke.spec.ts^[[2m > ^[[22mperf budget page gate (DEV-1359)^[[2m > ^[[22mcounts first data only once the data answer arrived and rendered\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2128848Z ^[[31m^[[1mAssertionError^[[22m: scan: expected 1 to be +0 // Object.is equality^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2129544Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2130427Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2130907Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2131150Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2131340Z ^[[32m- 0^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2131710Z ^[[31m+ 1^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2131907Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2132491Z ^[[36m ^[[2m❯^[[22m tests/perf.page-gate.smoke.spec.ts:^[[2m55:93^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2168051Z     ^[[90m 53|^[[39m                             // The marker is the data, not an error or…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2169221Z     ^[[90m 54|^[[39m                             await failed.waitForLoadState('networkidle…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2170541Z     ^[[90m 55|^[[39m                             expect(await failed.locator(budget.data).c…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2171833Z     ^[[90m   |^[[39m                                                                                             ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2172882Z     ^[[90m 56|^[[39m                         } ^[[35mfinally^[[39m {\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2173905Z     ^[[90m 57|^[[39m                             ^[[35mawait^[[39m failed^[[33m.^[[39m^[[34mclose^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2175005Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m100:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2175989Z ^[[90m ^[[2m❯^[[22m tests/perf.page-gate.smoke.spec.ts:^[[2m43:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2176474Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2177192Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2177564Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2179149Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2188079Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m155 passed^[[39m^[[22m^[[90m (156)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2191597Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m505 passed^[[39m^[[22m^[[90m (506)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2192536Z ^[[2m   Start at ^[[22m 17:18:25\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2199012Z ^[[2m   Duration ^[[22m 326.94s^[[2m (tests 83%, import 14%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2216764Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:23:52.2947980Z ##[error]Process completed with exit code 1.\n```\n\n- Rebased `agent/DEV-2106` onto `main` (`ef1c6e7a5441`): `f5dc3c5a6da8`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140826386'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140826386'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140826386'
+    next: The merge agent takes over in a new session
+- date: 2026-12-27T17:24:45.339924+00:00
+  author: claude
+  text: |-
+    Merge stopped: the full smoke suite fails because of this branch, back to fix.
+
+    - **Failed:** `smoke/tests/perf.page-gate.smoke.spec.ts` "counts first data only once the data answer arrived and rendered": `scan: expected 1 to be 0` (CI run https://github.com/localtaskrepo/lotar/actions/runs/52140826386, on `f5dc3c5a6`, also on rerun).
+    - **Cause:** the perf budget's data marker for Scan is `[data-testid="scan-settings"]` (`smoke/helpers/perf-pages.ts:192`). The fix keeps that wrapper (`view/pages/ScanView.vue`, `scan-sidebar-fields`) rendered during `configError` so the Project picker stays, so a failed config load now counts as "data loaded". On `main` the wrapper sits in the `v-else` and the test passes.
+    - **Fix idea:** move `data-testid="scan-settings"` to the part only a successful load renders (the `v-if="!configError"` fields), or give the gate a marker that needs loaded config; keep the picker outside it. Update tests that use `scan-settings` for the picker.
+    - **Not run:** lint/test:agent were not rerun by me; the merge reruns all checks.
+  job: job-20261227T165336.908Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932962f450afa0cef482bf894c3af7ec51abb454d4096dbd481411b8ed070ad2
 - attachment: scan-before-light-1920.2acb834d420de77bf683baa32f50d417.png
@@ -88,6 +113,7 @@ references:
 - attachment: scan-after-dark-1440.3d09951182726f9dd5cadd93b1ba540f.png
 - attachment: scan-after-dark-390.46de6a3d62530cf546ef931423ccec97.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d410be2960cde63a04b80f72dd29799bf78db1c763ab0365ee251d2d00cea52
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12cf8e9804837ac2dea23f54e4ccdb9ee00d328c35890aaea96775bd8e9070f6
 description: |-
   On the Scan page, the Project picker disappears when the settings of the picked project can't be loaded. You can't pick another project or go back to Global; only reloading the page helps. Found in spare pass DEV-2105 (2026-12-27).
 
@@ -113,7 +139,7 @@ description: |-
 tags:
 - ui
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T15:50:57.292314+00:00
   actor: claude
@@ -281,4 +307,24 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, job-paused
+- at: 2026-12-27T17:24:19.458022+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12cf8e9804837ac2dea23f54e4ccdb9ee00d328c35890aaea96775bd8e9070f6
+- at: 2026-12-27T17:24:57.107507+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused
+    new: ui, spare, live-pending
+- at: 2026-12-27T17:24:57.355194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
 fix_provider: claude

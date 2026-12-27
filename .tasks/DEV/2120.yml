@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T16:34:37.706121+00:00
-modified: 2026-12-27T17:15:56.921813+00:00
+modified: 2026-12-27T17:29:09.189654+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -51,6 +51,20 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T171551.821Z-12
+- date: 2026-12-27T17:29:08.753102+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `f866b2d22` against `main`, the ticket, DEV-2114, AGENTS.md, recent `main` commits to the touched files (none since the fix's base that conflict; `git merge-tree` merges cleanly).
+    - **Done when:** all five items hold. `useTaskComments.ts` now hands answers to `mergeServerTask` (no `Object.assign` first); `useTaskPanelState.ts` also refreshes relationships, which the merge skips. Removing the pass-through `useTaskPanelComments.ts` is fine.
+    - **Side effect checked:** the old `applyTask` also cancelled an open comment edit on every comment answer; now only the edited comment's own save closes it. Comments are soft-deleted and appended, so indexes stay valid: an improvement, not a bug.
+    - **`applyTaskSnapshot` change** (`view/utils/text.ts`): clears reporter, assignee, due date, effort and description when the answer leaves them out. Matches `TaskDTO`'s `skip_serializing_if` in `crates/lotar-core/src/api_types/task.rs`. List rows never reach it (`isListRow` guard).
+    - **Fails before:** `TaskPanel.commentFieldRace.spec.ts` on `main` code: 7 of 9 failed (in a scratch worktree, since removed).
+    - **Reran:** `npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel*`: 214 passed; `npm run lint`: passed; `npm run test:changed`: passed. `worktree.ts create`: ran fine.
+    - **UI:** read the 24 linked shots (title kept after, conflict box at 390 px dark). My own: dev server on a scratch workspace, answer held back in the browser: typed title kept, comment shown, server title unchanged, no sideways scroll at 390 px.
+    - No minor findings filed.
+  job: job-20261227T172458.239Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5bbe1c1c4118ef2103fdf2e98465398a10e903f417662fc066fa763f9f7c8fd
 - attachment: comment-conflict-after-dark-1440.d0d42c2ea3abe71af8a544e9643b238d.png
@@ -77,6 +91,7 @@ references:
 - attachment: comment-title-before-light-1440.ff44c68bf7d0548798d41ec88395c3f5.png
 - attachment: comment-title-before-light-1920.43ed6e0a328cc235a1d87ac6361d6ae7.png
 - attachment: comment-title-before-light-390.2615e5429cbd8d9cfefe644389b9d5e1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8460b6390e35ffb83c4b37e4ef15412bdf69955a8d89f809abf5b4a5e7f5baef
 description: |-
   Found while fixing DEV-2114; reproduced with a temporary unit test (since deleted), not in a browser.
 
@@ -96,6 +111,7 @@ description: |-
 tags:
 - ui
 - spare
+- review-passed
 history:
 - at: 2026-12-27T16:34:39.022203+00:00
   actor: claude
@@ -149,4 +165,15 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T17:25:02.759740+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8460b6390e35ffb83c4b37e4ef15412bdf69955a8d89f809abf5b4a5e7f5baef
+- at: 2026-12-27T17:29:09.189654+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
 fix_provider: claude

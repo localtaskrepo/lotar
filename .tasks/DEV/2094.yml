@@ -1,11 +1,10 @@
 title: Red text on red-tinted chips is 4.1 to 4.3:1 in the paper red (light) and retro (dark) themes, below 4.5:1
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T14:55:55.436591+00:00
-modified: 2026-12-27T16:53:19.692306+00:00
+modified: 2026-12-27T17:25:52.812074+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2088
   - DEV-2121
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:26:35.258543+00:00
   author: claude
@@ -80,6 +80,33 @@ comments:
     - **Minor, filed:** DEV-2121. The "SOME FAILED" sync pill wraps onto two lines in paper at 1440 px. It does this before the change too, so it is not caused by this branch.
     - Predicts / Must not change / Check on lines: not applicable (no instruction or check-policy change beyond the new contrast check).
   job: job-20261227T163327.686Z-26
+- date: 2026-12-27T17:21:03.933679+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2094` is in `main`.\n\n- Rebased `agent/DEV-2094` onto `main` (`ef1c6e7a5441`): `42746ceba850`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 27 min on `42746ceba850`: https://github.com/localtaskrepo/lotar/actions/runs/52140821422\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52140821422 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2595478Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2595651Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2595925Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2596342Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2596662Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2596817Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2596978Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2597245Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2597467Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2597654Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2597917Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2598279Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2598549Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2598705Z   }\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2598872Z ]\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.2598967Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.3713517Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 7844^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.3716417Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:52.3717175Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 7843^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:53.7850163Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 1059^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:53.7851202Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:53.7852189Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 944^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:53.7853345Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 1057^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9727695Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.board-agent-filter.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 1843^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9728388Z    ^[[32m✓^[[39m UI board agent filter (DEV-1292) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9728928Z      ^[[33m^[[2m✓^[[22m^[[39m shows only the task with a job and drops it when the job ends^[[33m 1841^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9797149Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9797657Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9797988Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9801430Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.done-states.smoke.spec.ts^[[2m > ^[[22mDEV-21 done-state policy (actual backend)^[[2m > ^[[22muses project completion policy for Board badges without persisting visibility defaults\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9806127Z ^[[31m^[[1mAssertionError^[[22m: expected +0 to be 1 // Object.is equality^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9806391Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9806540Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9806871Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9806991Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9807093Z ^[[32m- 1^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9807288Z ^[[31m+ 0^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9807388Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9807681Z ^[[36m ^[[2m❯^[[22m tests/ui.done-states.smoke.spec.ts:^[[2m312:69^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9863214Z     ^[[90m310|^[[39m                 expect(await card('Alpha shipped finished').locator('.…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9864447Z     ^[[90m311|^[[39m                 expect(await card('Alpha due today').locator('.is-over…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9865347Z     ^[[90m312|^[[39m                 expect(await card('Alpha closed finished').count()).to…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9866220Z     ^[[90m   |^[[39m                                                                     ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9867052Z     ^[[90m313|^[[39m                 expect(await card('Alpha shipped finished').count()).t…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9867860Z     ^[[90m314|^[[39m                 expect(await page.evaluate(() => localStorage.getItem(…\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9869041Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m120:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9869693Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m100:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9870423Z ^[[90m ^[[2m❯^[[22m tests/ui.done-states.smoke.spec.ts:^[[2m305:13^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9871312Z ^[[90m ^[[2m❯^[[22m withDoneStatesFixture tests/ui.done-states.smoke.spec.ts:^[[2m102:13^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9872156Z ^[[90m ^[[2m❯^[[22m tests/ui.done-states.smoke.spec.ts:^[[2m304:9^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9872477Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9872761Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9873010Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9873039Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9878029Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m155 passed^[[39m^[[22m^[[90m (156)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9885664Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m504 passed^[[39m^[[22m^[[90m (505)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9886353Z ^[[2m   Start at ^[[22m 17:03:19\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9887073Z ^[[2m   Duration ^[[22m 276.93s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:55.9897652Z \nSmoke Tests\tRun smoke suite\t2026-12-27T17:07:56.0505086Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2094` onto `main` (`9e842a2244e2`): `bcb05958b2d6`\n- The CI run passed on `42746ceba850`, and the rebase onto `main` was clean: `bcb05958b2d6` landed without a new run\n- Fast-forwarded `main` to `bcb05958b2d6`\n- Amended the pending `.tasks` changes into the merged commit: `5d48d22ef45a`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 5d48d22ef
+      what: DEV-2094 Red text on red-tinted chips is 4.1 to 4.3:1 in the paper red (light) and retro (dark) themes, below 4.5:1
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140821422, on `42746ceba850` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140821422, on `42746ceba850` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140821422, on `42746ceba850` before a clean rebase'
+- date: 2026-12-27T17:25:48.220417+00:00
+  author: automation
+  text: DEV-2094 is on main (`@localtaskrepo/lotar` at `5d48d22ef`, `step lotar` at `5d48d22ef`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5d48d22ef45ab677fa4f1d2d51e043dca29fc756
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac79d5bb696c65d6a4a319b5e91611186897dff4747750e13753d0d84cb58e202
 - attachment: board-after-dark-1440.39acc1ff927327fb49d7685ff78e42d6.png
@@ -143,6 +170,8 @@ references:
 - attachment: sync-before-light-1920.22fb2d87ef04326528b53e43d8d1ef7b.png
 - attachment: sync-before-light-390.a939c0a28bc427a4a8e658028d95383b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9750ebf11ecc4c6ddc61067afc4c78a32f6f41105d43ba6c25e1f24a75fd0f54
+releases:
+- 34
 description: |-
   After DEV-2088, red text uses `--color-danger-strong` and reaches 4.5:1 on `--color-bg` and `--color-surface` in every theme. Red text on a red-tinted chip background (a `color-mix` of `--color-danger` behind danger-strong text, for example `.scan-pill--failed`, sync pills in `view/components/sync/sync-pills.css`) is still about 4.1 to 4.3:1 in two optional themes: paper red (light) and retro (dark). The DEV-2088 fix agent measured this and left it out of scope.
 
@@ -154,7 +183,6 @@ tags:
 - ui
 - a11y
 - spare
-- job-paused
 history:
 - at: 2026-12-27T14:55:58.182555+00:00
   actor: claude
@@ -252,4 +280,43 @@ history:
   - field: tags
     old: ui, a11y, spare
     new: ui, a11y, spare, job-paused
+- at: 2026-12-27T17:21:05.209433+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, a11y, spare, job-paused
+    new: ui, a11y, spare, live-pending
+- at: 2026-12-27T17:25:47.964021+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:25:48.442960+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:25:49.473092+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, a11y, spare, live-pending
+    new: ui, a11y, spare, live-closing
+- at: 2026-12-27T17:25:50.679935+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:25:52.561784+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:25:52.812074+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, a11y, spare, live-closing
+    new: ui, a11y, spare
 fix_provider: claude
