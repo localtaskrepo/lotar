@@ -135,7 +135,9 @@ pub(super) fn task_update_is_empty(update: &TaskUpdate) -> bool {
         && update.sprints.is_none()
 }
 
-pub(super) fn task_update_field_names(update: &TaskUpdate) -> Vec<String> {
+/// The fields the update changes. An empty assignee for a task that has none is
+/// no change: it only keeps the task unassigned.
+pub(super) fn task_update_field_names(update: &TaskUpdate, existing: Option<&TaskDTO>) -> Vec<String> {
     let mut fields = Vec::new();
     if update.title.is_some() {
         fields.push("title".to_string());
@@ -152,7 +154,8 @@ pub(super) fn task_update_field_names(update: &TaskUpdate) -> Vec<String> {
     if update.priority.is_some() {
         fields.push("priority".to_string());
     }
-    if update.assignee.is_some() {
+    let was_assigned = existing.is_some_and(|task| task.assignee.is_some());
+    if update.assignee.as_deref().is_some_and(|assignee| was_assigned || !assignee.is_empty()) {
         fields.push("assignee".to_string());
     }
     if update.reporter.is_some() {

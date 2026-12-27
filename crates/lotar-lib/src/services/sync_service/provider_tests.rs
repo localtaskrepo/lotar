@@ -1080,17 +1080,23 @@ mod empty_fields {
             .collect()
     }
 
-    fn pull(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> TaskDTO {
-        let mut recorder = recorder(SyncDirection::Pull, false);
-        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+    /// Pulls one task, or all issues without `id`; returns the report.
+    fn pull_report(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: Option<&str>, dry_run: bool) -> SyncReportRecorder {
+        let mut recorder = recorder(SyncDirection::Pull, dry_run);
+        let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
         perform_pull(
-            SyncTarget { resolver, remote, task_id: Some(id), dry_run: false },
+            SyncTarget { resolver, remote, task_id: id, dry_run },
             "TEST",
             None,
             &api.client(remote.provider),
             SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
         )
         .unwrap();
+        recorder
+    }
+
+    fn pull(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> TaskDTO {
+        pull_report(resolver, remote, api, Some(id), false);
         TaskService::get(&Storage::new(&resolver.path), id, None).unwrap()
     }
 
@@ -1317,6 +1323,135 @@ mod empty_fields {
             let id = task(&resolver, provider, true, TaskCreate::default());
             let api = MockApi::start(|request| if request.method == "GET" { (500, json!({"message": "down"})) } else { ok(json!({})) });
             assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({ title: "T" })], "{provider:?}");
+        }
+    }
+
+    /// Remote whose one issue has no text, people, labels or custom value, alone and in a list.
+    fn empty_issue_api(provider: SyncProvider) -> MockApi {
+        MockApi::start(move |request| {
+            let path = request.path.split('?').next().unwrap_or_default();
+            ok(match provider {
+                SyncProvider::Github => {
+                    let issue = json!({"number": 7, "title": "T", "body": null, "state": "closed", "labels": [], "assignees": [], "milestone": null});
+                    if path.ends_with("/issues") { json!([issue]) } else { issue }
+                }
+                SyncProvider::Jira => {
+                    let fields = json!({"summary": "T", "description": null, "labels": [], "assignee": null, "reporter": null, "customfield_1": null, "status": {"name": "closed"}});
+                    let issue = json!({"key": "ENG-7", "fields": fields});
+                    if path.contains("/search") { json!({"issues": [issue], "isLast": true}) } else { issue }
+                }
+            })
+        })
+    }
+
+    fn assignee_field(provider: SyncProvider) -> &'static str {
+        if provider == SyncProvider::Github { "assignees" } else { "assignee" }
+    }
+
+    /// Each local field a pull can clear, with the remote field it maps to.
+    fn clearable(provider: SyncProvider) -> Vec<(&'static str, &'static str)> {
+        // GitHub has no reporter field, so its assignees stand in.
+        let reporter = if provider == SyncProvider::Github { "assignees" } else { "reporter" };
+        vec![("assignee", assignee_field(provider)), ("reporter", reporter), ("description", description_field(provider)), ("tags", "labels")]
+    }
+
+    fn filled() -> TaskCreate {
+        let text = |value: &str| Some(value.to_string());
+        TaskCreate { assignee: text("bob"), reporter: text("ana"), description: text("Old text"), tags: vec!["ui".into()], ..Default::default() }
+    }
+
+    /// Whether the task has no value for the field.
+    fn is_unset(resolver: &TasksDirectoryResolver, id: &str, key: &str) -> bool {
+        let task = TaskService::get(&Storage::new(&resolver.path), id, None).unwrap();
+        local_value_for_field(&task, key).is_none_or(|value| value.is_empty())
+    }
+
+    /// Asserts a report of one entry: an update of `fields`, or a skip without any.
+    #[track_caller]
+    fn assert_report(report: &SyncReportRecorder, fields: &[&str], case: &str) {
+        let updated = usize::from(!fields.is_empty());
+        assert_eq!((report.summary.updated, report.summary.skipped, report.summary.failed), (updated, 1 - updated, 0), "{case}");
+        assert_eq!(report.entries.len(), 1, "{case}");
+        assert_eq!(report.entries[0].fields, fields, "{case}");
+        if fields.is_empty() {
+            assert_eq!(report.entries[0].message.as_deref(), Some("No changes to apply"), "{case}");
+        }
+    }
+
+    /// DEV-1989: the pull clears the field once; then both sides are empty and nothing changes.
+    #[test]
+    fn a_pull_with_clear_empties_a_field_once() {
+        for provider in PROVIDERS {
+            for (key, field) in clearable(provider) {
+                for one in [true, false] {
+                    let (_temp, resolver, remote) = mapped(provider, vec![(key, detail(field, Some(SyncWhenEmpty::Clear), &[]))]);
+                    let id = task(&resolver, provider, true, filled());
+                    let api = empty_issue_api(provider);
+                    let target = one.then_some(id.as_str());
+                    let case = format!("{provider:?} {key}, one task: {one}");
+
+                    assert_report(&pull_report(&resolver, &remote, &api, target, true), &[key], &case);
+                    assert!(!is_unset(&resolver, &id, key), "{case}: a dry run writes nothing");
+                    assert_report(&pull_report(&resolver, &remote, &api, target, false), &[key], &case);
+                    assert!(is_unset(&resolver, &id, key), "{case}");
+                    for dry_run in [true, false] {
+                        assert_report(&pull_report(&resolver, &remote, &api, target, dry_run), &[], &case);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_pull_without_clear_keeps_the_field() {
+        for provider in PROVIDERS {
+            for (key, field) in clearable(provider) {
+                for when_empty in [None, Some(SyncWhenEmpty::Skip)] {
+                    let (_temp, resolver, remote) = mapped(provider, vec![(key, detail(field, when_empty, &[]))]);
+                    let id = task(&resolver, provider, true, filled());
+                    for target in [Some(id.as_str()), None] {
+                        let case = format!("{provider:?} {key}");
+                        assert_report(&pull_report(&resolver, &remote, &empty_issue_api(provider), target, false), &[], &case);
+                        assert!(!is_unset(&resolver, &id, key), "{case}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A pulled status change must not assign the person who pulls: the issue has no assignee.
+    #[test]
+    fn a_pulled_status_leaves_the_task_unassigned_and_reports_only_the_status() {
+        for provider in PROVIDERS {
+            let status_field = if provider == SyncProvider::Github { "state" } else { "status" };
+            let status = SyncFieldMappingDetail { values: [("Done".to_string(), "closed".to_string())].into(), ..detail(status_field, None, &[]) };
+            let assignee = detail(assignee_field(provider), Some(SyncWhenEmpty::Clear), &[]);
+            for one in [true, false] {
+                let (_temp, resolver, remote) = mapped(provider, vec![("status", status.clone()), ("assignee", assignee.clone())]);
+                let config = "default.project: TEST\ndefault.reporter: ana\nauto.assign_on_status: true\n";
+                std::fs::write(crate::utils::paths::global_config_path(&resolver.path), config).unwrap();
+                let id = task(&resolver, provider, true, TaskCreate::default());
+                let case = format!("{provider:?}, one task: {one}");
+                for dry_run in [true, false] {
+                    let report = pull_report(&resolver, &remote, &empty_issue_api(provider), one.then_some(id.as_str()), dry_run);
+                    assert_report(&report, &["status"], &case);
+                }
+                assert!(is_unset(&resolver, &id, "assignee"), "{case}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_pull_with_clear_empties_a_custom_field_once() {
+        for (provider, field) in [(SyncProvider::Github, "milestone"), (SyncProvider::Jira, "customfield_1")] {
+            let (_temp, resolver, remote) = mapped(provider, vec![("area", detail(field, Some(SyncWhenEmpty::Clear), &[]))]);
+            let mut fields = crate::types::CustomFields::new();
+            fields.insert("area".into(), crate::types::custom_value_string("api"));
+            let id = task(&resolver, provider, true, TaskCreate { custom_fields: Some(fields), ..Default::default() });
+            let api = empty_issue_api(provider);
+            assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &["custom_fields"], "first");
+            assert!(is_unset(&resolver, &id, "area"), "{provider:?}");
+            assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], "second");
         }
     }
 }

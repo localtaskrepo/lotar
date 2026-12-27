@@ -205,7 +205,9 @@ pub(super) fn apply_mapping_for_pull(
     let empty = remote_value.as_ref().map(|v| v.is_empty()).unwrap_or(true);
     if empty {
         return match detail.when_empty {
-            Some(SyncWhenEmpty::Clear) => Some(clear_value_for_pull(local_key, &remote_value)),
+            // Empty text, also for a list such as GitHub's assignees: an empty list
+            // would leave a field with one value as it is.
+            Some(SyncWhenEmpty::Clear) => Some(FieldValue::String(String::new())),
             Some(SyncWhenEmpty::Skip) | None => None,
         };
     }
@@ -218,10 +220,6 @@ pub(super) fn apply_mapping_for_pull(
         }
     }
     Some(value)
-}
-
-pub(super) fn clear_value_for_pull(local_key: &str, remote_value: &Option<FieldValue>) -> FieldValue {
-    if local_key == "tags" || matches!(remote_value, Some(FieldValue::List(_))) { FieldValue::List(Vec::new()) } else { FieldValue::String(String::new()) }
 }
 
 pub(super) fn map_remote_value_for_pull(

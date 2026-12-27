@@ -1,15 +1,17 @@
 title: 'Web task panel saves every unset custom field as empty text: tabbing through one field changes the ticket, and so does creating one'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:36:56.303046+00:00
-modified: 2026-12-27T05:37:26.006521+00:00
+modified: 2026-12-27T05:41:36.739287+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1996
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5748c38de6890376e8ddf63d5d0b85303ac0ff5bcb7130d7d78b3c82a5776607
 description: |-
   The web task panel saves every configured custom field the ticket doesn't have as empty text. Clicking into a custom field and tabbing out, without typing, is enough to change the ticket file, its `modified` time and its history. Creating a ticket in the web UI does the same.
 
@@ -63,3 +65,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:41:34.946254+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:41:36.739287+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5748c38de6890376e8ddf63d5d0b85303ac0ff5bcb7130d7d78b3c82a5776607

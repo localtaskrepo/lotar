@@ -76,7 +76,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
             return Ok(());
         }
 
-        let update_fields = task_update_field_names(&update);
+        let update_fields = task_update_field_names(&update, Some(&existing));
         if dry_run {
             recorder.record(
                 SyncEntryStatus::Updated,
@@ -219,7 +219,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 );
                 continue;
             }
-            let update_fields = task_update_field_names(&update);
+            let update_fields = task_update_field_names(&update, existing.as_ref());
             if dry_run {
                 recorder.record(
                     SyncEntryStatus::Updated,
@@ -388,10 +388,12 @@ pub(super) fn build_task_update_from_issue(
     };
 
     if let Some(existing) = existing {
+        // A cleared field is empty text; a task without the field has none.
+        let same = |new: &Option<String>, old: &Option<String>| new.as_deref().unwrap_or_default() == old.as_deref().unwrap_or_default();
         if update.title.as_deref() == Some(existing.title.as_str()) {
             update.title = None;
         }
-        if update.description.as_deref() == existing.description.as_deref() {
+        if same(&update.description, &existing.description) {
             update.description = None;
         }
         if update.status.as_deref() == Some(existing.status.as_str()) {
@@ -403,10 +405,12 @@ pub(super) fn build_task_update_from_issue(
         if update.task_type.as_deref() == Some(existing.task_type.as_str()) {
             update.task_type = None;
         }
-        if update.assignee.as_deref() == existing.assignee.as_deref() {
+        // With a new status, an empty assignee stays in the update: without it,
+        // `auto.assign_on_status` would assign the task to whoever pulls.
+        if same(&update.assignee, &existing.assignee) && (update.status.is_none() || existing.assignee.is_some()) {
             update.assignee = None;
         }
-        if update.reporter.as_deref() == existing.reporter.as_deref() {
+        if same(&update.reporter, &existing.reporter) {
             update.reporter = None;
         }
         if let Some(tags) = update.tags.as_ref()
