@@ -241,6 +241,28 @@ describe('ConfigView branch alias handling', () => {
         wrapper.unmount()
     })
 
+    it('names each remove button after its section and branch token, or its row while the token is empty', async () => {
+        ;(api.inspectConfig as any).mockResolvedValue(createInspectResult())
+
+        const { wrapper } = await mountConfigView('/')
+        await flushPromises()
+        const vm = wrapper.vm as any
+        vm.form.branchTypeAliases.push({ key: ' ', value: '' })
+        await flushPromises()
+
+        const buttons = wrapper.findAll('.alias-row button')
+        const names = [
+            'Remove alias feat from Type aliases',
+            'Remove alias in row 2 from Type aliases',
+            'Remove alias wip from Status aliases',
+            'Remove alias hotfix from Priority aliases',
+        ]
+        expect(buttons.map((button) => button.attributes('aria-label'))).toEqual(names)
+        expect(buttons.map((button) => button.attributes('title'))).toEqual(names)
+
+        wrapper.unmount()
+    })
+
     it('keeps alias sections styled with expected layout values', async () => {
         ;(api.inspectConfig as any).mockResolvedValue(createInspectResult())
 

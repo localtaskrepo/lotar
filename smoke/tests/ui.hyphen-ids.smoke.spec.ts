@@ -108,7 +108,7 @@ describe('UI hyphenated task ids', () => {
                     const href = await attachmentLink.first().getAttribute('href');
                     expect(href).toContain('project=ABC-OPS');
 
-                    await panel.locator('button[aria-label="Remove attachment"]').click();
+                    await panel.locator('button[aria-label^="Remove attachment "]').click();
                     await attachmentLink.waitFor({ state: 'detached', timeout: 15_000 });
 
                     // Durable across reload: the edited title keeps the hyphenated id.

@@ -130,36 +130,8 @@
               variant="ghost"
               icon-only
               type="button"
-              :aria-label="
-                reference.link
-                  ? 'Remove link'
-                  : reference.attachment
-                    ? 'Remove attachment'
-                    : reference.file
-                      ? 'Remove repository file'
-                      : reference.github
-                        ? 'Remove GitHub reference'
-                        : reference.jira
-                          ? 'Remove Jira reference'
-                          : reference.code
-                            ? 'Remove code reference'
-                            : 'Remove reference'
-              "
-              :title="
-                reference.link
-                  ? 'Remove link'
-                  : reference.attachment
-                    ? 'Remove attachment'
-                    : reference.file
-                      ? 'Remove repository file'
-                      : reference.github
-                        ? 'Remove GitHub reference'
-                        : reference.jira
-                          ? 'Remove Jira reference'
-                          : reference.code
-                            ? 'Remove code reference'
-                            : 'Remove reference'
-              "
+              :aria-label="removeLabel(reference)"
+              :title="removeLabel(reference)"
               :disabled="!taskId || removingReferenceKey === referenceStableKey(reference)"
               @click.prevent.stop="removeReference(reference)"
             >
@@ -501,6 +473,17 @@ const fileProject = useFileProject()
 // and preview read that repository too (DEV-1148).
 function referenceLocation(reference: string) {
   return { ...parseFileLocation(reference), project: fileProject?.value }
+}
+
+/** Names the reference as its row shows it: a ticket can have several of a kind. */
+function removeLabel(reference: ReferenceEntry) {
+  if (reference.link) return `Remove link ${reference.link}`
+  if (reference.attachment) return `Remove attachment ${attachmentDisplayName(reference.attachment)}`
+  if (reference.file) return `Remove repository file ${reference.file}`
+  if (reference.github) return `Remove GitHub reference ${reference.github}`
+  if (reference.jira) return `Remove Jira reference ${reference.jira}`
+  if (reference.code) return `Remove code reference ${reference.code}`
+  return 'Remove reference'
 }
 
 function openReferenceFile(event: MouseEvent, reference: string) {

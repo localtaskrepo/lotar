@@ -161,7 +161,7 @@ describe.concurrent('Responsive sprint controls and standardized pagination (DEV
 
                         await page
                             .locator('[data-sprint-id="1"]')
-                            .getByRole('button', { name: 'Edit sprint', exact: true })
+                            .getByRole('button', { name: /^Edit Responsive sprint 1 / })
                             .click();
                         const edit = page.getByRole('dialog', { name: 'Edit sprint', exact: true });
                         await edit.waitFor({ state: 'visible' });

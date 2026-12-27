@@ -35,7 +35,10 @@ describe('DEV-1958 link references in the task panel', () => {
                     await expect(rows.nth(0).locator('a')).toHaveCount(0);
                     await expect(rows.nth(1).locator('a')).toHaveAttribute('href', WEB_LINK);
 
-                    await chips.nth(0).getByRole('button', { name: 'Remove link' }).click();
+                    await chips
+                        .nth(0)
+                        .getByRole('button', { name: /^Remove link java\s?script:alert\(1\)$/ })
+                        .click();
                     await expect(chips).toHaveCount(1);
                     await expect(rows).toHaveCount(1);
                     await expect(chips.locator('a')).toHaveAttribute('href', WEB_LINK);

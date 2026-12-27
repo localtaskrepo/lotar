@@ -107,7 +107,7 @@ describe.concurrent('UI hover cards for totals (DEV-1609)', () => {
                         expect(requests).toEqual([]);
 
                         await page.goto(`${server.url}/sprints?project=HOV`);
-                        const sprint = page.getByRole('button', { name: /: 4 tasks, count per status$/ });
+                        const sprint = page.getByRole('button', { name: '4 tasks in Sprint One, count per status' });
                         await expectParts(page, sprint, [/^Todo\s*2$/, /^Doing\s*1$/, /^Done\s*1$/, /^Total\s*4$/]);
 
                         await page.goto(`${server.url}/insights?project=HOV`);

@@ -415,4 +415,44 @@ describe('SprintsList sprint window', () => {
 
         wrapper.unmount()
     })
+
+    it("names every sprint's header buttons after the sprint (DEV-2064)", async () => {
+        localStorage.setItem('lotar.sprints.window.v2', 'all')
+        sprintsState.sprintsRef!.value = [
+            makeSprint(1, { display_name: 'Alpha', actual_start: '2026-01-01T00:00:00Z' }),
+            makeSprint(2, { display_name: 'Beta', state: 'pending' }),
+            makeSprint(3, { display_name: 'Gamma', state: 'complete', actual_end: new Date().toISOString() }),
+        ]
+        setSprintTasks([makeTask(1, { sprints: [1] }), makeTask(2, { sprints: [1], status: 'done' })])
+
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+
+        const names = (id: number) =>
+            wrapper
+                .findAll(`[data-sprint-id="${id}"] .group-header button`)
+                .map((button) => button.attributes('aria-label') ?? button.text())
+        const shared = (name: string) => [
+            `Insights for ${name}`,
+            `Edit ${name}`,
+            `Delete ${name}`,
+            `Manual order for ${name}`,
+            `Add task to ${name}`,
+            `Collapse ${name}`,
+        ]
+        expect(names(1)).toHaveLength(8)
+        expect(new Set(names(1))).toEqual(
+            new Set([...shared('Alpha'), 'Complete Alpha', '2 tasks in Alpha, count per status']),
+        )
+        expect(names(2)).toHaveLength(7)
+        expect(new Set(names(2))).toEqual(new Set([...shared('Beta'), 'Start Beta']))
+        expect(names(3)).toHaveLength(7)
+        expect(new Set(names(3))).toEqual(new Set([...shared('Gamma'), 'Reopen Gamma']))
+        for (const button of wrapper.findAll('.sprint-group:not(.backlog-group) .group-actions button')) {
+            const label = button.attributes('aria-label')
+            if (label) expect(label.startsWith(button.text())).toBe(true)
+        }
+
+        wrapper.unmount()
+    })
 })

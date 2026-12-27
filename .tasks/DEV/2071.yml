@@ -1,11 +1,11 @@
 title: hung_ssh_and_t3_calls_end_at_their_limit fails in local test:agent runs despite the serial wall-clock group
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-light'
+assignee: '@merge'
 created: 2026-12-27T12:19:03.470634+00:00
-modified: 2026-12-27T12:45:28.708906+00:00
+modified: 2026-12-27T13:20:54.639622+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -40,8 +40,19 @@ comments:
       reason: fix jobs run targeted checks only (DEV-797)
     next: 'After the merge: one full local npm run test:agent on this Mac, then tick Done when'
   job: job-20261227T121936.305Z-39
+- date: 2026-12-27T13:20:51.292968+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `1001f42d2`: test-only changes in `crates/lotar-agent-t3/src/host.rs` and `crates/lotar-lib/tests/dev1614_busy_lock_cli_test.rs`; no stray files.
+    - The ssh calls keep their 300 ms limit; only the last step (hung `t3`) gets 5 s, and the whole test must still end within 20 s, so a hang is caught.
+    - Reran `cargo nextest run -p lotar-agent-t3 -E 'test(/hung_ssh/)'`: passed in 5.8 s.
+    - The ticket stays open for a full local `test:agent` run (tag `continues`).
+  job: job-20261227T132031.013Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d808b183980d62fc1d21f98428bc24195d7ce1b7683ab837d0d97c88fcac830
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A196694ebbab54d2a77f2c7a58bffdb7aea1ab595891d980db92f2a2be3a9b365
 description: |-
   `host::tests::hung_ssh_and_t3_calls_end_at_their_limit` (`crates/lotar-agent-t3/src/host.rs:255`) failed in both local `npm run -s test:agent` runs of the DEV-2055 merge (`.tasks/@agent-logs/job-20261227T112949.023Z-18.check-1.log`, `check-2.log`): `Down("dyson doesn't answer over ssh: nothing within 300 ms, so ssh was stopped")`. It already sits in the serial `wall-clock` group (`.config/nextest.toml:114`), so its 300 ms budget is too tight for this machine even serially. It passed on GitHub Actions (run 52105692364). The change is UI-only, so it didn't cause this.
 
@@ -97,4 +108,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light'
+- at: 2026-12-27T13:20:36.452738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A196694ebbab54d2a77f2c7a58bffdb7aea1ab595891d980db92f2a2be3a9b365
+- at: 2026-12-27T13:20:54.342215+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare, small-diff, continues
+    new: backend, agent, spare, small-diff, continues, review-passed
+- at: 2026-12-27T13:20:54.639622+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, spare, small-diff, continues, review-passed
+    new: backend, agent, spare, small-diff, continues
 fix_provider: claude

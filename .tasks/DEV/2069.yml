@@ -1,18 +1,21 @@
 title: 'Recent activity on a hub shows only the server''s own repo: /api/activity/feed and /series skip the other served folders'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T12:14:22.344044+00:00
-modified: 2026-12-27T13:17:18.278846+00:00
+modified: 2026-12-27T13:20:58.905223+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2075
   related:
   - DEV-1574
   - DEV-1338
   - DEV-2066
   - DEV-2058
+  - DEV-2075
 comments:
 - date: 2026-12-27T12:44:03.665810+00:00
   author: claude
@@ -60,6 +63,18 @@ comments:
       reason: needs the release
     next: Review 0a276cade, then merge; time the feed on the live server after the release
   job: job-20261227T121439.436Z-35
+- date: 2026-12-27T13:20:44.208528+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `0a276cade` (only commit on `main..HEAD`), the ticket's Done when and the fix comment, `routes/hub.rs` (`unscoped`, `roots`, `record_folders`), `GitHistory::resolve_project_pathspec`, `useActivity.ts`, and main's recent commits to the touched files. It merges cleanly onto `main` (`9e3fd68c2`).
+    - **Done when:** every point is covered. Feed: merged and newest first, with `limit` applied to the merged list. Series: equal keys share one row, and a commit counts once per `(sha, key)`. With `project` or one folder: same path as before. Same git repo: no change listed twice. Drawer: smoke spec. Docs: `api-quick-reference.md`, `openapi.json`. Timing: measured before and after on a copy of the standards hub, and the live server before only. I accept the copy as the measurement.
+    - **Failing test first:** with main's `routes/activity.rs` and `git_history/{activity,mod}.rs` swapped in, all 3 `dev2069_hub_activity_test` tests fail. With the branch's versions put back, they pass.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev2069_/) | test(/activity/) | test(/^cli_serve_features_test::/)'`: 67 passed. `npm run lint`: passed. `npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.hub-activity.smoke.spec.ts`: passed on this build. I didn't rerun `test:changed`.
+    - **UI:** no page, component or style changed, so no screenshots needed.
+    - **Minor, filed:** [DEV-2075](https://lotar.pyxzl.net/task/DEV-2075). An empty `?project=` on a hub still reads only the server's own folder (`routes/activity.rs` `read_folders` uses `contains_key`), while `record_folders` treats it as unset. The UI never sends it. DEV-2075 depends on DEV-2069.
+  job: job-20261227T131714.331Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16419a1370f75931fdb0c06bd2a418c896af5e0732321942b63bb1fccac628f
@@ -147,4 +162,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16419a1370f75931fdb0c06bd2a418c896af5e0732321942b63bb1fccac628f
+- at: 2026-12-27T13:20:34.059245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2075"]}'
+- at: 2026-12-27T13:20:43.919946+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2075"]}'
+- at: 2026-12-27T13:20:58.574911+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: hub, spare
+    new: hub, spare, review-passed
+- at: 2026-12-27T13:20:58.905223+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: hub, spare, review-passed
+    new: hub, spare
 fix_provider: claude

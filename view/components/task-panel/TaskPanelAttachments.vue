@@ -151,8 +151,8 @@
             icon-only
             type="button"
             class="task-panel__gallery-action"
-            aria-label="Use as cover"
-            title="Use as card cover"
+            :aria-label="`Use ${attachmentDisplayName(entry.attachment || '')} as cover`"
+            :title="`Use ${attachmentDisplayName(entry.attachment || '')} as card cover`"
             @click.prevent.stop="useAsCover(entry.attachment || '')"
           >
             <IconGlyph name="star" />
@@ -162,8 +162,8 @@
             icon-only
             type="button"
             class="task-panel__attachment-remove task-panel__gallery-action"
-            aria-label="Remove attachment"
-            title="Remove attachment"
+            :aria-label="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
+            :title="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
             :disabled="attachmentsUploading || removingAttachmentPath === (entry.attachment || '')"
             @click.prevent.stop="deferredRemoval.remove(entry.attachment || '')"
           >
@@ -208,8 +208,8 @@
             icon-only
             type="button"
             class="task-panel__attachment-remove"
-            aria-label="Remove attachment"
-            title="Remove attachment"
+            :aria-label="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
+            :title="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
             :disabled="attachmentsUploading || removingAttachmentPath === (entry.attachment || '')"
             @click.prevent.stop="deferredRemoval.remove(entry.attachment || '')"
           >
@@ -249,8 +249,8 @@
               icon-only
               type="button"
               class="task-panel__attachment-remove"
-              aria-label="Remove link"
-              title="Remove link"
+              :aria-label="`Remove link ${linkDisplayName(entry.link || '')}`"
+              :title="`Remove link ${linkDisplayName(entry.link || '')}`"
               :disabled="attachmentsUploading || addingLinkReferences || removingLinkUrl === (entry.link || '').trim()"
               @click.prevent.stop="removeLinkReference(entry.link || '')"
             >

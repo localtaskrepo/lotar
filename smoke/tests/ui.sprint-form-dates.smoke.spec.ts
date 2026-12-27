@@ -49,7 +49,7 @@ describe.concurrent('UI sprint form dates (DEV-1590)', () => {
 
                     await page
                         .locator('[data-sprint-id="1"]')
-                        .getByRole('button', { name: 'Edit sprint', exact: true })
+                        .getByRole('button', { name: 'Edit Old sprint', exact: true })
                         .click();
                     const edit = page.getByRole('dialog', { name: 'Edit sprint', exact: true });
                     await edit.getByPlaceholder('Sprint name').fill('Renamed sprint');

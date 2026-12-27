@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T13:02:38.858913+00:00
+modified: 2026-12-27T13:20:30.288234+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -123,6 +123,33 @@ comments:
     - Reran: `worktree.ts create` (ok), `npm run lint` (passed), targeted nextest with 213 tests passing (dev2063, select, backlog, archive, release, automation_run…), doc/link tests with 116 passing, `npm run test:changed` with 4 passing. Full suites are left for the merge.
     - No minor findings. REST and MCP stay with DEV-2068. Worktree is clean.
   job: job-20261227T125839.782Z-6
+- date: 2026-12-27T13:20:29.035080+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2063` is in `main`.
+
+    - Rebased `agent/DEV-2063` onto `main` (`7f99b0364d44`): `73c44471c43e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `73c44471c43e`: https://github.com/localtaskrepo/lotar/actions/runs/52112391092
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2063` onto `main` (`9e3fd68c2e3a`): `08888ea6b55e`
+    - The CI run passed on `73c44471c43e`, and the rebase onto `main` was clean: `08888ea6b55e` landed without a new run
+    - Fast-forwarded `main` to `08888ea6b55e`
+    - Amended the pending `.tasks` changes into the merged commit: `6ebe318534ad`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6ebe31853
+      what: 'DEV-2063 lotar task edit --select ''-asignee:bob'' changes every ticket, bob''s too: a misspelled excluded filter in --select leaves nothing out, without a message'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112391092, on `73c44471c43e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112391092, on `73c44471c43e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112391092, on `73c44471c43e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0106892c35779afd524c56df102f956a27ab7b161eb8b28bb7579e49343f9b2
@@ -158,8 +185,7 @@ description: |-
   - [x] `docs/help/list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` say it where they describe `--select`.
 tags:
 - spare
-- review-returned
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T11:43:20.278784+00:00
   actor: claude
@@ -301,4 +327,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2072"]}'
+- at: 2026-12-27T13:20:30.288234+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, job-paused
+    new: spare, live-pending
 fix_provider: claude

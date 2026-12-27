@@ -191,7 +191,7 @@ describe.concurrent('DEV-92 soft deletion (actual backend/browser)', () => {
                     });
                     expect(rejectedEdit.status).toBeGreaterThanOrEqual(400);
                     expect(rejectedEdit.status).toBeLessThan(500);
-                    expect(await panel.locator('button[aria-label="Remove attachment"]').count()).toBe(0);
+                    expect(await panel.locator('button[aria-label^="Remove attachment "]').count()).toBe(0);
                     await restore.click();
                     await expect
                         .poll(

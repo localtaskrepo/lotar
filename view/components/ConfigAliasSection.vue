@@ -49,8 +49,8 @@
           icon-only
           variant="ghost"
           type="button"
-          aria-label="Remove alias"
-          title="Remove alias"
+          :aria-label="removeLabel(entry, index)"
+          :title="removeLabel(entry, index)"
           @click="$emit('remove', index)"
         >
           <IconGlyph name="close" />
@@ -122,6 +122,10 @@ function optionsFor(current: string) {
   return current && !options.some((option) => option.toLowerCase() === current.toLowerCase())
     ? [current, ...options]
     : options
+}
+
+function removeLabel(entry: AliasEntry, index: number) {
+  return `Remove alias ${entry.key.trim() || `in row ${index + 1}`} from ${title.value}`
 }
 
 function onFieldBlur() {

@@ -30,7 +30,7 @@
         />
       </div>
       <span v-if="!tasksError" class="group-count">
-        <UiHoverButton v-if="statusRows" :label="`${sprint.display_name}: ${total} tasks, count per status`">
+        <UiHoverButton v-if="statusRows" :label="`${total} tasks in ${sprint.display_name}, count per status`">
           {{ total }} tasks
           <template #card><UiBreakdown :rows="statusRows" /></template>
         </UiHoverButton>
@@ -44,6 +44,7 @@
           :aria-pressed="isSprintManual(sprint.id)"
           :disabled="busy"
           data-testid="sprint-manual-order"
+          :aria-label="`Manual order for ${sprint.display_name}`"
           :title="
             isSprintManual(sprint.id)
               ? 'Use field sorting'
@@ -71,6 +72,7 @@
           v-if="canStartSprint(sprint)"
           class="small"
           type="button"
+          :aria-label="`Start ${sprint.display_name}`"
           :disabled="isLifecycleBusy(sprint.id)"
           @click="startSprint(sprint)"
         >
@@ -80,6 +82,7 @@
           v-if="canCompleteSprint(sprint)"
           class="small"
           type="button"
+          :aria-label="`Complete ${sprint.display_name}`"
           :disabled="isLifecycleBusy(sprint.id)"
           @click="completeSprint(sprint)"
         >
@@ -89,21 +92,35 @@
           v-if="canReopenSprint(sprint)"
           class="small"
           type="button"
+          :aria-label="`Reopen ${sprint.display_name}`"
           :disabled="isLifecycleBusy(sprint.id)"
           @click="reopenSprint(sprint)"
         >
           Reopen
         </UiButton>
-        <UiButton class="small" type="button" @click="emit('insights')"> Insights </UiButton>
-        <UiButton icon-only type="button" aria-label="Edit sprint" title="Edit sprint" @click="emit('edit')">
+        <UiButton
+          class="small"
+          type="button"
+          :aria-label="`Insights for ${sprint.display_name}`"
+          @click="emit('insights')"
+        >
+          Insights
+        </UiButton>
+        <UiButton
+          icon-only
+          type="button"
+          :aria-label="`Edit ${sprint.display_name}`"
+          :title="`Edit ${sprint.display_name}`"
+          @click="emit('edit')"
+        >
           <IconGlyph name="edit" />
         </UiButton>
         <UiButton
           class="sprint-delete-button"
           icon-only
           type="button"
-          aria-label="Delete sprint"
-          title="Delete sprint"
+          :aria-label="`Delete ${sprint.display_name}`"
+          :title="`Delete ${sprint.display_name}`"
           data-testid="sprint-delete"
           :disabled="deleteDisabled"
           @click="emit('delete')"

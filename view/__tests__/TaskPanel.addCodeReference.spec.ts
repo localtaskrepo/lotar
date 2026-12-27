@@ -432,7 +432,7 @@ describe('TaskPanel add code reference dialog', () => {
             .find((item) => item.text().includes('src/lib.rs#10-12'))
         expect(referenceItem).toBeTruthy()
 
-        const removeButton = referenceItem!.find('button[aria-label="Remove code reference"]')
+        const removeButton = referenceItem!.find('button[aria-label^="Remove code reference "]')
         expect(removeButton.exists()).toBe(true)
         await removeButton.trigger('click')
         await flushPromises()

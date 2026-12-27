@@ -262,7 +262,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     expect(typeof uploadCall?.body?.content_base64).toBe('string');
 
                     await page.clock.install();
-                    await panel.locator('.task-panel__attachments button[aria-label="Remove attachment"]').click();
+                    await panel.locator('.task-panel__attachments button[aria-label^="Remove attachment "]').click();
                     await chip.waitFor({ state: 'detached', timeout: 15_000 });
                     await page.clock.fastForward(UNDO_WINDOW_MS);
                     await expect.poll(() => fs.pathExists(blobPath), { timeout: 15_000 }).toBe(false);
@@ -313,7 +313,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
 
                     const fileRow = page
                         .locator('.task-panel__reference-item')
-                        .filter({ has: page.locator('button[aria-label="Remove repository file"]') });
+                        .filter({ has: page.locator('button[aria-label^="Remove repository file "]') });
                     await fileRow.waitFor({ timeout: 15_000 });
                     await expect(fileRow).toContainText(repoFile);
                     await expectViewerLink(page, fileRow, repoFile);
@@ -339,7 +339,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     expect(snippetQuery.get('after')).toBe('6');
 
                     await page.mouse.move(0, 0);
-                    await fileRow.locator('button[aria-label="Remove repository file"]').click();
+                    await fileRow.locator('button[aria-label^="Remove repository file "]').click();
                     await fileRow.waitFor({ state: 'detached', timeout: 15_000 });
 
                     const removeCall = apiCalls.find((call) => call.path === '/api/tasks/references/file/remove');
@@ -406,7 +406,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
 
                     const attachmentRow = page
                         .locator('.task-panel__reference-item')
-                        .filter({ has: page.locator('button[aria-label="Remove attachment"]') });
+                        .filter({ has: page.locator('button[aria-label^="Remove attachment "]') });
                     await expect(attachmentRow).toHaveCount(1);
                     await expect(attachmentRow.locator('a.task-panel__reference-link')).toHaveCount(1);
                     expect((await attachmentRow.locator('a').first().getAttribute('href')) ?? '').toContain(
@@ -415,7 +415,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
 
                     const fileRow = page
                         .locator('.task-panel__reference-item')
-                        .filter({ has: page.locator('button[aria-label="Remove repository file"]') });
+                        .filter({ has: page.locator('button[aria-label^="Remove repository file "]') });
                     await expect(fileRow).toHaveCount(1);
                     await expectViewerLink(page, fileRow, repoFile);
                     await expect(fileRow).toContainText(repoFile);
@@ -437,7 +437,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                         .poll(() => workspace.readTaskYaml(task.id), { timeout: 15_000 })
                         .toContain(`file: ${repoFile}`);
 
-                    await fileRow.locator('button[aria-label="Remove repository file"]').click();
+                    await fileRow.locator('button[aria-label^="Remove repository file "]').click();
                     await fileRow.waitFor({ state: 'detached', timeout: 15_000 });
                     await expect(chipNames).toHaveCount(1);
                     expect(await fs.pathExists(blobPath)).toBe(true);
@@ -445,7 +445,7 @@ describe.concurrent('UI reference kinds (DEV-61)', () => {
                     expect(fileRemoveCall?.body).toMatchObject({ id: task.id, path: repoFile });
 
                     await page.clock.install();
-                    await panel.locator('.task-panel__attachments button[aria-label="Remove attachment"]').click();
+                    await panel.locator('.task-panel__attachments button[aria-label^="Remove attachment "]').click();
                     await expect(chipNames).toHaveCount(0);
                     await page.clock.fastForward(UNDO_WINDOW_MS);
                     await expect.poll(() => fs.pathExists(blobPath), { timeout: 15_000 }).toBe(false);

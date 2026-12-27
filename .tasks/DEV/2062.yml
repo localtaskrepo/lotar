@@ -1,17 +1,17 @@
 title: 'Task panel: use an element that supports the dialog role'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-27T11:29:26.276999+00:00
-modified: 2026-12-27T13:17:13.613553+00:00
+modified: 2026-12-27T13:20:55.025296+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2055
   - DEV-2061
   - DEV-2067
+  - DEV-1523
 comments:
 - date: 2026-12-27T11:53:15.695780+00:00
   author: claude
@@ -108,6 +108,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112318008, on `72667b00aa52` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-27T13:20:50.979184+00:00
+  author: automation
+  text: DEV-2062 is on main (`@localtaskrepo/lotar` at `9e3fd68c2`, `step lotar` at `6ebe31853`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9e3fd68c2e3a36f689d8859b6c6c75cc5a018e72
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d58dad8ed25ed25efb6f2bd324bc47c3db3d5ad4fe5a5572118e064972dee9c
 - attachment: panel-after-dark-1440.fbec85282e4f808505f59f366ebbe51f.png
@@ -135,6 +145,8 @@ references:
 - attachment: panel-large-before-light-1920.2240b3de53e4208cb19644442a56dff1.png
 - attachment: panel-large-before-light-390.29c55de30d7cf653d5eab7555d8e08a9.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A482472c70595f934002024f38ab8f2ce4c94e9483e4f8149fe3df67127e719e3
+releases:
+- 34
 description: |-
   Lighthouse agentic-browsing flags the aside with role="dialog" in view/components/TaskPanel.vue:10-14. Open an existing task in the panel and check agent-accessibility-tree. This markup is unchanged from main. Found reviewing DEV-2055.
 
@@ -147,7 +159,6 @@ tags:
 - ui
 - health
 - spare
-- live-pending
 custom_fields:
   finding: accessibility:task-panel-dialog-role
 history:
@@ -242,4 +253,37 @@ history:
   - field: tags
     old: ui, health, spare
     new: ui, health, spare, live-pending
+- at: 2026-12-27T13:20:50.730338+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T13:20:51.194004+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T13:20:51.642923+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-27T13:20:52.773107+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T13:20:54.742521+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T13:20:55.025296+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
+    new: ui, health, spare
 fix_provider: claude

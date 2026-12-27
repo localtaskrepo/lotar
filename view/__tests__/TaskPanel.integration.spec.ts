@@ -827,7 +827,7 @@ describe('TaskPanel references manual link add', () => {
             )
         expect(referenceItem).toBeTruthy()
 
-        const removeButton = referenceItem!.find('button[aria-label="Remove link"]')
+        const removeButton = referenceItem!.find('button[aria-label^="Remove link "]')
         expect(removeButton.exists()).toBe(true)
         await removeButton.trigger('click')
         await flushPromises()

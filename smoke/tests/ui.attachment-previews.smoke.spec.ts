@@ -179,7 +179,7 @@ describe('UI attachment previews (DEV-204)', () => {
 
                     // Make the second image the cover; the order is saved.
                     await tiles.nth(1).hover();
-                    await tiles.nth(1).getByRole('button', { name: 'Use as cover' }).click();
+                    await tiles.nth(1).getByRole('button', { name: 'Use second.png as cover', exact: true }).click();
                     await expect(page.locator('.task-panel__gallery-name').first()).toHaveText('second.png');
                     await expect
                         .poll(async () => {
@@ -205,7 +205,7 @@ describe('UI attachment previews (DEV-204)', () => {
 
                     // Removal waits for Undo.
                     const chip = page.locator('.task-panel__attachment-chip', { hasText: 'notes.txt' });
-                    await chip.getByRole('button', { name: 'Remove attachment' }).click();
+                    await chip.getByRole('button', { name: 'Remove attachment notes.txt', exact: true }).click();
                     await expect(chip).toHaveCount(0);
                     await page.getByRole('button', { name: 'Undo' }).click();
                     await expect(chip).toHaveCount(1);

@@ -129,9 +129,7 @@ describe.concurrent('UI durable central task order (DEV-109)', () => {
                         expect(await tooltip.textContent()).toBe(message);
                         await expect.poll(() => ids(group)).toEqual(before);
                         expect(
-                            await group
-                                .getByRole('button', { name: 'Manual order', exact: true })
-                                .getAttribute('aria-pressed'),
+                            await group.getByRole('button', { name: /^Manual order/ }).getAttribute('aria-pressed'),
                         ).toBe('false');
                         expect(await workspace.read('.tasks/@sprints/backlog.yml')).toBe(backlogYaml);
                         expect(await workspace.read('.tasks/@sprints/1.yml')).toBe(sprintYaml);

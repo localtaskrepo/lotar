@@ -1,0 +1,40 @@
+title: 'Activity feed on a hub: an empty ?project= reads only the server''s own folder'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T13:20:33.583801+00:00
+modified: 2026-12-27T13:20:43.920154+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2069
+  related:
+  - DEV-2069
+description: |-
+  On a hub, `GET /api/activity/feed?project=` and `/api/activity/series?group=author&project=` (an empty `project`) answer for the server's own folder only. A request without `project` covers every served folder (DEV-2069).
+
+  ## Cause
+
+  - `crates/lotar-lib/src/routes/activity.rs` `read_folders`: `req.query.contains_key("project")` counts an empty `project` as scoped.
+  - `routes/hub.rs` `record_folders` (sprints, releases) and `GitHistory::resolve_project_pathspec` treat an empty or blank `project` as unset.
+  - The web UI never sends an empty `project`, so only hand-written API calls reach it.
+
+  ## Done when
+
+  - A failing test first: a hub with two repos asked with `project=` (empty) and `project=%20`.
+  - Both routes then answer as without `project`: every served folder.
+  - A non-empty `project` and a one-folder server answer as now.
+tags:
+- hub
+history:
+- at: 2026-12-27T13:20:35.039328+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T13:20:43.920154+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2069"]}'

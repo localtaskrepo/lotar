@@ -299,7 +299,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
 
         // Managed attachment: link into the attachments store; the display
         // name strips the content hash so it shares the repo file's basename.
-        const attachmentRow = items.find((item) => item.find('button[aria-label="Remove attachment"]').exists())
+        const attachmentRow = items.find((item) => item.find('button[aria-label^="Remove attachment "]').exists())
         expect(attachmentRow).toBeTruthy()
         const attachmentHref = attachmentRow!.find('a.task-panel__reference-link').attributes('href') ?? ''
         expect(attachmentHref).toContain('/api/attachments/h/0123456789abcdef0123456789abcdef/')
@@ -307,13 +307,27 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         expect(attachmentRow!.find('.task-panel__reference-kind').attributes('title')).toBe('Attachment reference')
 
         // Repository file: never an attachment href; it opens in the file viewer (DEV-549).
-        const fileRow = items.find((item) => item.find('button[aria-label="Remove repository file"]').exists())
+        const fileRow = items.find((item) => item.find('button[aria-label^="Remove repository file "]').exists())
         expect(fileRow).toBeTruthy()
         const fileHref = fileRow!.find('a.task-panel__reference-link').attributes('href') ?? ''
         expect(fileHref).not.toContain('/api/attachments/')
         expect(fileHref).toContain('file=docs%2Fnotes.txt')
         expect(fileRow!.text()).toContain('docs/notes.txt')
         expect(fileRow!.find('.task-panel__reference-kind').attributes('title')).toBe('Repository file reference')
+
+        expect(
+            wrapper.findAll('.task-panel__reference-remove').map((button) => button.attributes('aria-label')),
+        ).toEqual(
+            expect.arrayContaining([
+                'Remove attachment notes.txt',
+                'Remove repository file docs/notes.txt',
+                'Remove link https://example.com/spec',
+                'Remove code reference src/lib.rs#10-12',
+            ]),
+        )
+        expect(
+            wrapper.find('.task-panel__attachments button[aria-label="Remove link example.com/spec"]').exists(),
+        ).toBe(true)
 
         // Links and code refs keep their existing rendering.
         const linkRow = items.find((item) =>
@@ -347,12 +361,12 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         expect(rows()[0]!.find('.task-panel__reference-text').element.textContent).toContain(script)
         expect(rows()[1]!.find('a').attributes('href')).toBe(mail)
 
-        await chips()[0]!.find('button[aria-label="Remove link"]').trigger('click')
+        await chips()[0]!.find('button[aria-label^="Remove link "]').trigger('click')
         await flushPromises()
         expect(apiFixtures.removeTaskLinkReferenceMock).toHaveBeenLastCalledWith({ id: 'TP-1', url: script })
         expect(chips()).toHaveLength(1)
 
-        await rows()[0]!.find('button[aria-label="Remove link"]').trigger('click')
+        await rows()[0]!.find('button[aria-label^="Remove link "]').trigger('click')
         await flushPromises()
         expect(apiFixtures.removeTaskLinkReferenceMock).toHaveBeenLastCalledWith({ id: 'TP-1', url: mail })
         expect(rows()).toHaveLength(0)
@@ -381,8 +395,8 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
 
         const attachmentRow = wrapper
             .findAll('.task-panel__reference-item')
-            .find((item) => item.find('button[aria-label="Remove attachment"]').exists())
-        await attachmentRow!.find('button[aria-label="Remove attachment"]').trigger('click')
+            .find((item) => item.find('button[aria-label^="Remove attachment "]').exists())
+        await attachmentRow!.find('button[aria-label^="Remove attachment "]').trigger('click')
         await flushPromises()
 
         expect(apiFixtures.removeTaskAttachmentMock).toHaveBeenCalledWith({
@@ -393,9 +407,9 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
 
         const fileRow = wrapper
             .findAll('.task-panel__reference-item')
-            .find((item) => item.find('button[aria-label="Remove repository file"]').exists())
+            .find((item) => item.find('button[aria-label^="Remove repository file "]').exists())
         expect(fileRow).toBeTruthy()
-        await fileRow!.find('button[aria-label="Remove repository file"]').trigger('click')
+        await fileRow!.find('button[aria-label^="Remove repository file "]').trigger('click')
         await flushPromises()
 
         expect(apiFixtures.removeTaskFileReferenceMock).toHaveBeenCalledWith({
@@ -413,7 +427,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
 
         const fileRow = wrapper
             .findAll('.task-panel__reference-item')
-            .find((item) => item.find('button[aria-label="Remove repository file"]').exists())
+            .find((item) => item.find('button[aria-label^="Remove repository file "]').exists())
         await fileRow!.trigger('mouseenter')
         await flushPromises()
 
@@ -430,7 +444,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         // Attachment rows never request a repository snippet.
         const attachmentRow = wrapper
             .findAll('.task-panel__reference-item')
-            .find((item) => item.find('button[aria-label="Remove attachment"]').exists())
+            .find((item) => item.find('button[aria-label^="Remove attachment "]').exists())
         await attachmentRow!.trigger('mouseenter')
         await flushPromises()
         expect(apiFixtures.referenceSnippetMock).toHaveBeenCalledTimes(2)
@@ -477,8 +491,8 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
             let rows = wrapper.findAll('.task-panel__reference-item')
             expect(rows.length).toBe(2)
 
-            const fileRow = rows.find((row) => row.find('button[aria-label="Remove repository file"]').exists())
-            const attachmentRow = rows.find((row) => row.find('button[aria-label="Remove attachment"]').exists())
+            const fileRow = rows.find((row) => row.find('button[aria-label^="Remove repository file "]').exists())
+            const attachmentRow = rows.find((row) => row.find('button[aria-label^="Remove attachment "]').exists())
             expect(fileRow).toBeTruthy()
             expect(attachmentRow).toBeTruthy()
             expect(fileRow!.find('a.task-panel__reference-link').attributes('href')).not.toContain('/api/attachments/')
@@ -495,20 +509,20 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
             await nextTick()
             rows = wrapper.findAll('.task-panel__reference-item')
             expect(rows.length).toBe(2)
-            expect(rows.filter((row) => row.find('button[aria-label="Remove attachment"]').exists()).length).toBe(1)
-            expect(rows.filter((row) => row.find('button[aria-label="Remove repository file"]').exists()).length).toBe(
-                1,
-            )
+            expect(rows.filter((row) => row.find('button[aria-label^="Remove attachment "]').exists()).length).toBe(1)
+            expect(
+                rows.filter((row) => row.find('button[aria-label^="Remove repository file "]').exists()).length,
+            ).toBe(1)
 
             // Remove the managed attachment first: the repository-file row must
             // survive while the attachment row leaves the DOM.
-            await attachmentRow!.find('button[aria-label="Remove attachment"]').trigger('click')
+            await attachmentRow!.find('button[aria-label^="Remove attachment "]').trigger('click')
             await flushPromises()
             expect(apiFixtures.removeTaskAttachmentMock).toHaveBeenCalledWith({ id: 'TP-1', stored_path: sameName })
             rows = wrapper.findAll('.task-panel__reference-item')
             expect(rows.length).toBe(1)
-            expect(rows[0]!.find('button[aria-label="Remove repository file"]').exists()).toBe(true)
-            expect(rows[0]!.find('button[aria-label="Remove attachment"]').exists()).toBe(false)
+            expect(rows[0]!.find('button[aria-label^="Remove repository file "]').exists()).toBe(true)
+            expect(rows[0]!.find('button[aria-label^="Remove attachment "]').exists()).toBe(false)
             expect(rows[0]!.text()).toContain(sameName)
             // The surviving row must be the original repository-file DOM node,
             // not the attachment row's node patched in place: raw-value keys
@@ -516,7 +530,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
             expect(rows[0]!.element).toBe(fileRowElement)
 
             // Then remove the repository file reference; the list empties.
-            await rows[0]!.find('button[aria-label="Remove repository file"]').trigger('click')
+            await rows[0]!.find('button[aria-label^="Remove repository file "]').trigger('click')
             await flushPromises()
             expect(apiFixtures.removeTaskFileReferenceMock).toHaveBeenCalledWith({ id: 'TP-1', path: sameName })
             expect(wrapper.findAll('.task-panel__reference-item').length).toBe(0)

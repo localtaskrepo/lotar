@@ -372,12 +372,18 @@ describe.concurrent('UI sprints smoke scenarios', () => {
                     await page.click('a[href="/sprints"]');
                     await page.waitForSelector('text=Sprints', { timeout: 15_000 });
 
-                    for (const sprintId of ['1', '2', '3']) {
+                    for (const [sprintId, label] of [
+                        ['1', 'Complete Alpha'],
+                        ['2', 'Complete Beta'],
+                        ['3', 'Complete Gamma'],
+                    ] as const) {
                         const group = page.locator(`[data-sprint-id="${sprintId}"]`);
                         await group.waitFor({ timeout: 15_000 });
-                        await group.getByRole('button', { name: 'Start', exact: true }).click();
-                        await group.getByRole('button', { name: 'Complete', exact: true }).waitFor({ timeout: 15_000 });
-                        await group.getByRole('button', { name: 'Complete', exact: true }).click();
+                        await group.getByRole('button', { name: `Start ${label}`, exact: true }).click();
+                        await group
+                            .getByRole('button', { name: `Complete ${label}`, exact: true })
+                            .waitFor({ timeout: 15_000 });
+                        await group.getByRole('button', { name: `Complete ${label}`, exact: true }).click();
                         await group.waitFor({ state: 'detached', timeout: 15_000 });
                     }
 

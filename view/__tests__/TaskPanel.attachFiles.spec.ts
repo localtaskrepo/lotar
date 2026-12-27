@@ -358,7 +358,7 @@ describe('working with attached files', () => {
         expect(items[0]!.find('.task-panel__cover-badge').exists()).toBe(true)
         expect(items[0]!.find('a').attributes('title')).toBe('one.png · 640×480 · 2.0 KB')
 
-        await items[1]!.find('button[aria-label="Use as cover"]').trigger('click')
+        await items[1]!.find('button[aria-label="Use two.png as cover"]').trigger('click')
         await drains()
         expect(extraMocks.reorderTaskAttachments).toHaveBeenCalledWith({ id: 'TP-1', attachments: [TWO, DOC, ONE] })
         expect(wrapper.findAll('.task-panel__gallery-name').map((name) => name.text())).toEqual(['two.png', 'one.png'])
@@ -374,11 +374,17 @@ describe('working with attached files', () => {
         expect(wrapper.find('.attachment-viewer__count').text()).toBe('2 / 3')
     })
 
+    it('names each remove button after its file', async () => {
+        const wrapper = await mountWithFiles()
+        const names = wrapper.findAll('.task-panel__attachment-remove').map((button) => button.attributes('aria-label'))
+        expect(names).toEqual(['Remove attachment one.png', 'Remove attachment two.png', 'Remove attachment spec.pdf'])
+    })
+
     it('hides a removed file at once, offers Undo, and sends the removal when the panel closes', async () => {
         const wrapper = await mountWithFiles()
         await wrapper
             .findAll('.task-panel__gallery-item')[0]!
-            .find('button[aria-label="Remove attachment"]')
+            .find('button[aria-label^="Remove attachment "]')
             .trigger('click')
         expect(wrapper.findAll('.task-panel__gallery-item')).toHaveLength(1)
         expect(extraMocks.removeTaskAttachment).not.toHaveBeenCalled()
@@ -397,7 +403,7 @@ describe('working with attached files', () => {
 
         await wrapper
             .findAll('.task-panel__gallery-item')[0]!
-            .find('button[aria-label="Remove attachment"]')
+            .find('button[aria-label^="Remove attachment "]')
             .trigger('click')
         await wrapper.setProps({ open: false })
         await drains()
