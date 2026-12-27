@@ -119,7 +119,7 @@ Sprints are stored separately from project task files so lifecycle data stays ca
 
 - Sprint identifiers come from the filename (`<number>.yml`) and are not duplicated inside the YAML body.
 - Writers produce deterministic key ordering and drop empty values to keep Git diffs clean.
-- **Superseded task-owned membership model:** "Sprint files never embed task identifiers. Tasks own a `sprints: []` array." Current sprint files contain `tasks: [{id, order?}]`, which are authoritative for membership/order; task DTO `sprints`/`sprint_order` are derived, and legacy task YAML memberships remain readable rather than authoritative. DEV-55 coordinates participating updates and recovery under ordered locks; see [current sprint storage](./help/task-model.md#sprints--ordering) and [transactions](../crates/lotar-core/src/storage/transaction.rs). CLI helpers retain their documented single-membership/force rules.
+- **Superseded task-owned membership model:** "Sprint files never embed task identifiers. Tasks own a `sprints: []` array." Current sprint files contain `tasks: [{id, order?}]`, which are authoritative for membership/order; task DTO `sprints`/`sprint_order` are derived, and legacy task YAML memberships remain readable rather than authoritative. DEV-55 coordinates participating updates and recovery under ordered locks; see [current sprint storage](./help/task-model.md#sprints--ordering) and [transactions](../crates/lotar-core/src/storage/transaction.rs). CLI helpers retain their documented membership and `--force` rules.
 
 ### YAML Structure
 

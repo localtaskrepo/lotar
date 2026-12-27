@@ -354,7 +354,7 @@ pub struct SprintAddArgs {
     /// Permit adding tasks to a sprint that is already closed.
     #[arg(long)]
     pub allow_closed: bool,
-    /// Replace existing sprint membership instead of erroring when a task already belongs to another sprint.
+    /// Move the tasks: take them out of their other sprints and name those. Without it, they stay in their other sprints too.
     #[arg(long)]
     pub force: bool,
     /// Automatically remove dangling sprint references before assigning

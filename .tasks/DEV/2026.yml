@@ -1,12 +1,63 @@
 title: 'Spare pass (2026-12-25T07, round 55): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T07:42:40.297042+00:00
-modified: 2026-12-27T07:42:41.757096+00:00
+modified: 2026-12-27T08:09:54.537032+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2028
+  - DEV-2029
+  - DEV-2030
+  - DEV-1423
+comments:
+- date: 2026-12-27T08:09:54.290985+00:00
+  author: claude
+  text: |-
+    Three config bugs filed, the main one about misspelled settings that no check reports; the security checks are clean. No code changed.
+
+    - **DEV-2028 (Medium):** a misspelled key in `config.yml` (such as `auto.identitiy`) passes `lotar config validate` and `lotar verify --strict`, and the setting has no effect.
+    - **DEV-2029 (Low):** with `LOTAR_PROJECT` set but empty, `lotar add` creates a new project `PROJ` and files the ticket there, not in the default project.
+    - **DEV-2030 (Low):** a YAML mistake in `config.yml` stops commands with `Invalid config YAML`, without the line and mostly without the file.
+    - **How tested:** the installed `0.18.0-next.57` in scratch projects: config commands, `LOTAR_*` variables, `whoami`, completions, `verify`, task history and wrong values for `add` and `list`.
+
+    Looked at, not filed:
+    - **`lotar config show --project BETA --explain`** marks the default project as `(project)`, though the global file sets it. Minor.
+    - **`repos.ts`:** the same three lines as last round: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, REST and MCP calls, sync, agent jobs, newer dependency versions, measured test coverage, a full comparison of docs and code. The skills `security`, `major-upgrades` and `doc-drift` were not run; `deslop` needs a code diff.
+
+    Filed: DEV-2028, DEV-2029, DEV-2030
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: the 3 known lines named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2028, DEV-2029 and DEV-2030 wait for the planner
+  job: job-20261227T080549.984Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77886fa9bad4823874e38c9604e0d6dcd8acd13d6f44a07ff4c7b92759aa29f0
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +89,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T08:06:02.393886+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:06:03.785704+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77886fa9bad4823874e38c9604e0d6dcd8acd13d6f44a07ff4c7b92759aa29f0
+- at: 2026-12-27T08:09:43.017417+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2028"]}'
+- at: 2026-12-27T08:09:44.215732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2029"]}'
+- at: 2026-12-27T08:09:45.259804+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2030"]}'
+- at: 2026-12-27T08:09:54.537032+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'

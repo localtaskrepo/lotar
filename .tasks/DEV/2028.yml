@@ -1,0 +1,78 @@
+title: A misspelled key in config.yml passes config validate and verify --strict, and the setting silently has no effect
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-27T08:09:42.629764+00:00
+modified: 2026-12-27T08:09:44.383949+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2026
+  - DEV-1586
+  - DEV-1884
+  - DEV-993
+description: |-
+  A misspelled key in `.tasks/config.yml` or `.tasks/<PREFIX>/config.yml` is ignored, and no check says so. The setting silently has no effect. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
+
+  ## Found
+
+  In a scratch project, a global config with these mistakes passed `lotar verify --strict` (0 warnings) and `lotar config validate` ("Global configuration is valid"):
+
+  ```yaml
+  auto:
+    identitiy: false
+  agent:
+    worktree:
+      enabledd: true
+    memory_gate:
+      max_swap: 5
+  scan:
+    signal_word: [X]
+  server:
+    prot: 9000
+  strict_member: true
+  issue:
+    statuses: [Open, Doing, Done]   # the key is issue.states
+  ```
+
+  - `lotar add` then created a ticket with status `Todo`, not `Open`.
+  - In a project config, a misspelled key in an agent profile (`modle: opus`) passed `config validate --project` too. So did `server.port`, which a project config can't set.
+  - `lotar config normalize --write` deletes the unknown keys. The docs say it drops them, but neither the preview nor the write names them.
+  - `docs/help/config-reference.md` (Validation) says unknown keys are "ignored or flagged during validation (see `lotar config validate`)". They are never flagged.
+
+  Automation rules already report such keys (DEV-993, DEV-1586, DEV-1884).
+
+  ## Where
+
+  `parse_config` in `crates/lotar-core/src/config/normalization.rs` reads known fields only. The known names are in `crates/lotar-core/src/config/fields.rs`; the `agent:` section has its types in `crates/lotar-agent/src/agent_config/`.
+
+  ## Fix
+
+  Warn, don't refuse: a config written for a newer lotar must still load, and user files stay backwards-compatible.
+
+  ## Done when
+
+  - [ ] Failing tests first: one unknown key at the top level, one nested, one in the `agent:` section and one in an agent profile.
+  - [ ] `lotar config validate` (global and `--project`) prints one warning per unknown key, with its full path (`auto.identitiy`) and the nearest known key when one is close. The exit code stays 0.
+  - [ ] `lotar verify` reports the same as warnings, naming the project or `global`; with `--strict` they block, as other warnings do.
+  - [ ] A key that is known but can't be set in a project config (such as `server.port`) gets a warning that says it is global only.
+  - [ ] Keys the user names freely give no warning: agent profiles, remotes, custom fields, tag properties, branch aliases and similar maps.
+  - [ ] Every documented key, alias, flat name and dotted form gives no warning. lotar's own `.tasks/config.yml` and `.tasks/DEV/config.yml` validate; a key they turn out to misspell is named in the hand-off.
+  - [ ] `lotar config normalize` names the unknown keys it would drop, and with `--write` the ones it dropped.
+  - [ ] Other commands (`list`, `add`, `serve`) behave as before and print no new warning.
+  - [ ] No warning prints a value, only the key: a config may hold credentials.
+  - [ ] `docs/help/config-reference.md`, `config.md` and `verify.md` say what happens.
+tags:
+- config
+history:
+- at: 2026-12-27T08:09:43.367677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1586","DEV-1884","DEV-993"]}'
+- at: 2026-12-27T08:09:44.383949+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

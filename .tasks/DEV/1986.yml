@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T08:04:50.827566+00:00
+modified: 2026-12-27T08:05:49.213370+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -195,6 +195,30 @@ comments:
     `if skip_automation { return Ok(Self::with_current_links(storage, dto)); }`
 
     The rest merges without a conflict.
+- date: 2026-12-27T08:05:48.019464+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1986` is in `main`.
+
+    - Rebased `agent/DEV-1986` onto `main` (`d13425e5131d`): `363dc6fab384`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `363dc6fab384`: https://github.com/localtaskrepo/lotar/actions/runs/52077572171
+    - Fast-forwarded `main` to `363dc6fab384`
+    - Amended the pending `.tasks` changes into the merged commit: `d23cfa8d7a39`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d23cfa8d7
+      what: DEV-1986 lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077572171'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077572171'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077572171'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
@@ -238,6 +262,7 @@ description: |-
   - [x] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T04:46:59.980406+00:00
   actor: claude
@@ -484,4 +509,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2014"]}'
+- at: 2026-12-27T08:05:49.213370+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

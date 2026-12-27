@@ -1019,7 +1019,7 @@ fn global_project_flag_does_not_select_every_task() {
 }
 
 #[test]
-fn sprint_add_requires_force_for_existing_membership() {
+fn sprint_add_keeps_other_sprints_and_force_moves() {
     let fixtures = common::TestFixtures::new();
 
     let mut storage = Storage::new(&fixtures.tasks_root.clone());

@@ -6,7 +6,7 @@ use lotar::storage::manager::Storage;
 use lotar::storage::sprint::{Sprint, SprintPlan};
 
 #[test]
-fn sprint_assignment_requires_force_to_replace_membership() {
+fn sprint_assignment_keeps_other_sprints_and_force_replaces_them() {
     let temp_dir = tempfile::tempdir().unwrap();
     let tasks_dir = temp_dir.path().join(".tasks");
     crate::common::write_minimal_config(&tasks_dir, "TEST", "issue.tags: [\"*\"]");

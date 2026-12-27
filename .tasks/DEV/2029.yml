@@ -1,0 +1,44 @@
+title: An empty LOTAR_PROJECT makes lotar add file tickets in a new project PROJ instead of the default project
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T08:09:43.881512+00:00
+modified: 2026-12-27T08:09:45.036194+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2026
+description: |-
+  A `LOTAR_PROJECT` that is set but empty (common in CI, `.env` files and scripts) replaces the configured default project. `lotar add` then files the ticket in a new project named `PROJ`. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
+
+  ## Found
+
+  Scratch workspace with projects `ALPH` and `BETA`, and `default.project: ALPH`:
+
+  - `LOTAR_PROJECT= lotar add "x"` creates project `PROJ` and ticket `PROJ-1`, exit 0, without a warning. The same happens with `LOTAR_PROJECT="  "` and `LOTAR_DEFAULT_PROJECT=`.
+  - `LOTAR_PROJECT= lotar config show --explain` prints `project: PROJ # (env)`.
+  - `lotar --config default.project= add "x"` and `lotar add "x" --project " "` also file in `PROJ`.
+  - For comparison: `lotar add "x" --project=` is refused with `Project name cannot be empty`, and `default.project: ""` in the config file counts as not set.
+
+  ## Cause (from the code)
+
+  `apply_env_overrides` in `crates/lotar-core/src/config/env_overrides.rs` applies the empty value, and it becomes the prefix `PROJ`. `env_project_name` in the same file and `choose_project` in `crates/lotar-lib/src/cli/handlers/mod.rs` already treat a blank value as not set.
+
+  ## Done when
+
+  - [ ] Failing tests first.
+  - [ ] An empty or blank `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT` counts as not set, without a warning: the next layer's `default.project` applies, for `add`, `list`, `stats`, `changelog`, `config show` and MCP `task_create`.
+  - [ ] With `LOTAR_PROJECT` blank and `LOTAR_DEFAULT_PROJECT=BETA`, `BETA` applies.
+  - [ ] `config show --explain` credits the layer the value comes from, not `env`.
+  - [ ] `--project " "` and `--config default.project=` (empty or blank) are refused with `Project name cannot be empty`, exit 1, and create nothing.
+  - [ ] A non-empty name works as before, also one that starts a new project.
+  - [ ] `docs/help/environment.md` says that a blank project variable counts as not set. It now says only an empty true/false variable is ignored, with a warning.
+tags:
+- cli
+history:
+- at: 2026-12-27T08:09:45.036194+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

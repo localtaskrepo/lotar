@@ -1,0 +1,45 @@
+title: A YAML mistake in config.yml stops every command with 'Invalid config YAML', without the line and mostly without the file
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T08:09:44.851131+00:00
+modified: 2026-12-27T08:09:46.092635+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2026
+description: |-
+  When a `config.yml` has a YAML mistake, every command stops with `Invalid config YAML`. The message gives no line, and most commands don't name the file either. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
+
+  ## Found
+
+  With one wrongly indented line, or the key `default:` twice, in `.tasks/config.yml`:
+
+  - `lotar list`: `Failed to resolve project context: Failed to determine default project: Parse Error: Invalid config YAML`. No file, no line.
+  - `lotar config validate`: `Failed to parse global config: Parse Error: Invalid config YAML`. No file path, no line.
+  - `lotar verify` names the file, but no line.
+  - In a project config, `lotar list` names the project, but neither file nor line.
+
+  A broken ticket file does get both: `Skipping unreadable task file .../1.yml (... at line 1 column 8)`.
+
+  ## Cause
+
+  `parse_config` in `crates/lotar-core/src/config/normalization.rs` drops the YAML error (`map_err(|_| ...)`). A comment there says why the parser's text stays hidden: it may hold credential values. The position is safe to print.
+
+  ## Done when
+
+  - [ ] Failing tests first: wrong indentation and a duplicate key, each in the global and in a project config.
+  - [ ] The error names the file's path, and the line and column when the parser gives a position. This holds for `list`, `add`, `config validate`, `config normalize` and `verify`, in text and with `--format json`.
+  - [ ] A YAML error in the home config (`~/.lotar`) names that file.
+  - [ ] The parser's own message and the file's content stay out of the output. A test with a secret-looking value on the broken line proves it.
+  - [ ] `Invalid type for config field '<path>'` keeps its text and also names the file.
+  - [ ] The path appears once per message; exit codes stay the same.
+tags:
+- config
+history:
+- at: 2026-12-27T08:09:46.092635+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
