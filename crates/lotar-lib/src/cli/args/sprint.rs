@@ -49,7 +49,7 @@ pub enum SprintAction {
     Normalize(SprintNormalizeArgs),
     /// Attach tasks to a sprint
     Add(SprintAddArgs),
-    /// Move tasks to a sprint, replacing existing sprint memberships
+    /// Move tasks to a sprint, out of their other open sprints
     Move(SprintMoveArgs),
     /// Detach tasks from a sprint
     Remove(SprintRemoveArgs),
@@ -353,10 +353,10 @@ pub struct SprintAddArgs {
     /// Explicit sprint reference (number, `#N`, active, next, previous). When omitted, the command defaults to the active sprint.
     #[arg(long = "sprint")]
     pub sprint: Option<String>,
-    /// Permit adding tasks to a sprint that is already closed.
+    /// Permit adding tasks to a sprint that is already closed; with --force, also take them out of closed sprints.
     #[arg(long)]
     pub allow_closed: bool,
-    /// Move the tasks: take them out of their other sprints and name those. Without it, they stay in their other sprints too.
+    /// Move the tasks: take them out of their other open sprints and name those. Without it, they stay in their other sprints too.
     #[arg(long)]
     pub force: bool,
     /// Automatically remove dangling sprint references before assigning
@@ -376,7 +376,7 @@ pub struct SprintMoveArgs {
     /// Explicit sprint reference (number, `#N`, active, next, previous). When omitted, the command defaults to the active sprint.
     #[arg(long = "sprint")]
     pub sprint: Option<String>,
-    /// Permit moving tasks into a sprint that is already closed.
+    /// Permit moving tasks into a sprint that is already closed, and take them out of closed sprints too.
     #[arg(long)]
     pub allow_closed: bool,
     /// Automatically remove dangling sprint references before moving

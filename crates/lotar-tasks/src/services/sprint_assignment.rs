@@ -92,6 +92,9 @@ fn ensure_task_assignable(storage: &Storage, task_id: &str) -> LoTaRResult<()> {
 /// Assign tasks to a sprint. The caller-provided records are refreshed under
 /// the coordinated sprints lock and written back with the post-transaction
 /// state, so membership changes land as one atomic batch (DEV-55).
+///
+/// `force_single` takes the tasks out of their other sprints. Closed ones keep
+/// them, and so their reports, unless `allow_closed` is set (DEV-2182).
 pub fn assign_tasks(
     storage: &mut Storage,
     records: &mut Vec<SprintRecord>,
@@ -162,6 +165,9 @@ fn apply_assignment(
 
     let mut sprint_map: BTreeMap<u32, Sprint> = records.iter().map(|record| (record.id, record.sprint.clone())).collect();
 
+    let kept_sprints: HashSet<u32> =
+        if allow_closed { HashSet::new() } else { records.iter().filter(|record| is_closed(record)).map(|record| record.id).collect() };
+
     let mut changed_sprints: HashSet<u32> = HashSet::new();
     let moves_root = storage.root_path.clone();
     let moves = crate::storage::moves::MoveResolver::new(&moves_root);
@@ -188,7 +194,7 @@ fn apply_assignment(
 
                 if force_single {
                     for other_id in current_membership.iter().copied() {
-                        if other_id == sprint_id {
+                        if other_id == sprint_id || kept_sprints.contains(&other_id) {
                             continue;
                         }
                         if let Some(sprint) = sprint_map.get_mut(&other_id)
@@ -516,9 +522,12 @@ fn resolve_default_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
     single_active_sprint(records).map_err(|reason| format!("{reason} Pass the sprint with --sprint <id>.").into())
 }
 
+fn is_closed(record: &SprintRecord) -> bool {
+    matches!(sprint_status::derive_status(&record.sprint, Timestamp::now()).state, SprintLifecycleState::Complete)
+}
+
 pub fn ensure_sprint_is_open(record: &SprintRecord) -> LoTaRResult<()> {
-    let lifecycle = sprint_status::derive_status(&record.sprint, Timestamp::now());
-    if matches!(lifecycle.state, SprintLifecycleState::Complete) {
+    if is_closed(record) {
         return Err(format!("Sprint #{} ({}) is closed. Pass --allow-closed to override.", record.id, sprint_display_name(record)).into());
     }
     Ok(())

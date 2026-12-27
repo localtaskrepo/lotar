@@ -124,6 +124,58 @@ describe.concurrent('UI sprints smoke scenarios', () => {
         }
     });
 
+    it('keeps a task in its closed sprint when a drag or the sprint dialog moves it (DEV-2182)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            for (const label of ['Closed Alpha', 'Open Beta', 'Open Gamma']) {
+                await workspace.runLotar(['sprint', 'create', '--label', label]);
+            }
+            const task = await workspace.addTask('Carried over', { args: ['--project', 'WEB'] });
+            await workspace.runLotar(['sprint', 'add', task.id, '--sprint', '1']);
+            await workspace.runLotar(['sprint', 'start', '1']);
+            await workspace.runLotar(['sprint', 'close', '1']);
+            await workspace.runLotar(['sprint', 'add', task.id, '--sprint', '2']);
+            const memberships = () =>
+                Promise.all(
+                    ['1', '2', '3'].map(async (id) => (await readSprintMembership(workspace, id)).includes(task.id)),
+                );
+
+            const server = await startLotarServer(workspace);
+
+            try {
+                await withPage(`${server.url}/sprints`, async (page) => {
+                    const row = (sprint: number) =>
+                        `[data-sprint-id="${sprint}"] tr.task-row[data-task-id="${task.id}"]`;
+                    // The page leaves out closed sprints by default.
+                    await page.evaluate(() => localStorage.setItem('lotar.sprints.window.v2', 'all'));
+                    await page.reload();
+                    await page.waitForSelector(row(1), { timeout: 15_000 });
+                    await page.waitForSelector(row(2), { timeout: 15_000 });
+
+                    await html5DragAndDrop(page, row(2), '[data-sprint-id="3"]');
+                    await page.waitForSelector(row(3), { timeout: 10_000 });
+                    await page.waitForSelector(row(2), { state: 'detached', timeout: 10_000 });
+                    expect(await page.locator(row(1)).count()).toBe(1);
+                    expect(await memberships()).toEqual([true, false, true]);
+
+                    await page.goto(server.url);
+                    await page.locator('tr', { hasText: 'Carried over' }).getByLabel('Row actions').click();
+                    await page.getByText('Add to sprint…').click();
+                    const dialog = page.getByTestId('sprint-assign-dialog');
+                    await dialog.locator('select').selectOption('2');
+                    await dialog.getByRole('button', { name: 'Assign to sprint' }).click();
+                    await dialog.waitFor({ state: 'hidden' });
+                    expect(await memberships()).toEqual([true, true, false]);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('reorders sprint table columns via drag and drop', async () => {
         const workspace = await SmokeWorkspace.create();
 

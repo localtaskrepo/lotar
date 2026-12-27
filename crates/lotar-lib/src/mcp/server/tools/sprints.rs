@@ -159,7 +159,7 @@ pub(super) fn make_sprint_add_tool() -> Value {
                 "cleanup_missing": {"type": ["boolean", "null"]},
                 "force_single": {
                     "type": ["boolean", "null"],
-                    "description": "Replace existing sprint memberships instead of adding."
+                    "description": "Move the tasks: take them out of their other open sprints instead of only adding. Closed sprints keep them unless allow_closed=true."
                 },
                 "force": {
                     "type": ["boolean", "null"],

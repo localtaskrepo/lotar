@@ -374,6 +374,31 @@ describe('SprintsList no-op drop guards (DEV-102)', () => {
         expect(api.sprintAdd.mock.calls[0]![0]).toMatchObject({ sprint: 1, force_single: true })
         wrapper.unmount()
     })
+
+    it('in Manual mode, move-dropping a task onto its open sprint sends nothing when only closed sprints hold it too (DEV-2182)', async () => {
+        sprintsStore.sprints.value = [
+            { id: 1, display_name: 'Alpha', state: 'active', created: '2026-01-01T00:00:00Z' },
+            { id: 2, display_name: 'Beta', state: 'complete', created: '2026-01-02T00:00:00Z' },
+        ]
+        api.listTasks.mockResolvedValue({
+            status: 'ok',
+            count: 1,
+            total: 1,
+            limit: 1000,
+            offset: 0,
+            tasks: [makeTask('PRJ-001', [1, 2])],
+        })
+        const wrapper = await mountSettled()
+
+        await wrapper.find('[data-sprint-id="1"] [data-testid="sprint-manual-order"]').trigger('click')
+        await wrapper.find('[data-sprint-id="1"] tr.task-row[data-task-id="PRJ-001"]').trigger('dragstart')
+        await wrapper.find('[data-sprint-id="1"]').trigger('drop')
+        await flushPromises()
+
+        expect(api.sprintAdd).not.toHaveBeenCalled()
+        expect(api.sprintRemove).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
 })
 
 describe('SprintsList agent cost (DEV-1297)', () => {
