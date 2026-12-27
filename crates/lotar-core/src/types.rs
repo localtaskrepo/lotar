@@ -409,26 +409,32 @@ pub struct QuestionOption {
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
+/// A key without a value (`null`, `~` or nothing) reads as the empty value,
+/// so it clears the field; a key left out stays `None` (DEV-2049).
+fn null_as_empty<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default>(deserializer: D) -> Result<Option<T>, D::Error> {
+    Option::deserialize(deserializer).map(|value| Some(value.unwrap_or_default()))
+}
+
 /// The ticket fields an answer may set: a subset of automation `set:`.
 /// Keys this version does not know land in `extra`; asking refuses them.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 pub struct OptionSet {
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub status: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub assignee: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub reporter: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub priority: Option<String>,
-    #[serde(rename = "type", skip_serializing_if = "Option::is_none", default)]
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub task_type: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub due_date: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub effort: Option<String>,
     /// Replaces the ticket's tags, as `set: tags` does.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "null_as_empty")]
     pub tags: Option<Vec<String>>,
     #[serde(flatten, default)]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,

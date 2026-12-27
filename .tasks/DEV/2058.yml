@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T12:35:28.903694+00:00
+modified: 2026-12-27T12:51:12.430996+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -101,9 +101,18 @@ comments:
       reason: the merge runs them
     next: Review ee20db731
   job: job-20261227T121237.905Z-31
+- date: 2026-12-27T12:44:04.550173+00:00
+  author: claude
+  text: |-
+    Small conflict with DEV-2069 (`0a276cade`) in `crates/lotar-lib/src/routes/activity.rs`, for whichever lands second.
+
+    - Keep `register_read(...)` with its parameter list from here.
+    - Drop the `resolve_repo_tasks_paths()` line below it in `/api/activity/series`: DEV-2069 reads the folders in `read_folders`.
+    - `docs/openapi.json` and `docs/help/api-quick-reference.md` merge cleanly.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15326d4beff9ec5f4d81d76177f8908930c4ea5f2379837eea17e1be312b3eee
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17173d22222be42d1da181df90c65657bea524c65b3217334e30c2c7a38f1a50
 description: |-
   Several REST read endpoints ignore a query parameter they don't know. A misspelled `project` then returns every project's data with a 200. Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch workspace with projects AB and CD:
 
@@ -232,4 +241,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T12:51:12.430996+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17173d22222be42d1da181df90c65657bea524c65b3217334e30c2c7a38f1a50
 fix_provider: claude

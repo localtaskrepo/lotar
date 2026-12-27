@@ -1,11 +1,11 @@
 title: 'Recent activity on a hub shows only the server''s own repo: /api/activity/feed and /series skip the other served folders'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T12:14:22.344044+00:00
-modified: 2026-12-27T12:35:17.421529+00:00
+modified: 2026-12-27T12:44:16.523046+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +13,53 @@ relationships:
   - DEV-1338
   - DEV-2066
   - DEV-2058
+comments:
+- date: 2026-12-27T12:44:03.665810+00:00
+  author: claude
+  text: |-
+    On a hub, "Recent activity" now lists changes from every served repo, not only the server's own.
+
+    - **Feed:** without `project`, the newest changes of all served folders, with `limit` applied to the merged list.
+    - **Series:** one row per author, day, week or project over all folders. A commit that changed two folders of one git repo counts once.
+    - **Unchanged:** requests with `project` (same answer for `QIS` before and after) and servers with one folder.
+    - **My choice:** a served folder outside git is left out. The answer is a 400 only when no folder is in git. The API docs say so.
+    - **Tests:** `dev2069_hub_activity_test.rs` (3 tests) failed before the fix. The new browser test `ui.hub-activity.smoke.spec.ts` fails on the installed lotar and passes on this build.
+    - No screenshots: no page, component or style changed.
+
+    **Time without `project`** (median of 7, copy of the standards hub: 15 folders, load about 10):
+
+    - `limit=50`: 181 ms before, 284 ms after
+    - `limit=200` (the drawer): 373 ms before, 557 ms after
+    - `limit=1000`: 943 ms before, 1526 ms after
+    - `series?group=author`: 64 ms before, 99 ms after
+    - Live server before the change (5 requests): `limit=50` 275-551 ms, `limit=200` 425-1952 ms
+
+    In that copy, 7 of the 15 folders have tickets outside git; their history came from the ticket files.
+
+    **Overlap:** none with `main`. DEV-2058 (`ee20db731`) changes the line next to mine in `routes/activity.rs`, a small conflict for whichever lands second.
+  report:
+    commits:
+    - hash: 0a276cade
+      what: unscoped activity feed and series cover every served folder
+    checks:
+    - command: cargo clippy --all-targets --all-features
+      result: passed
+    - command: npm run lint (its other parts, run separately)
+      result: passed
+    - command: 'cargo nextest: dev2069 and the activity, stats, openapi and serve tests (176)'
+      result: passed
+    - command: npm run test:changed -- --no-build (after build:smoke)
+      result: passed
+    - command: smoke ui.hub-activity, ui.hub, ui.keyboard-access
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: timing on the live standards server after the change
+      result: not_run
+      reason: needs the release
+    next: Review 0a276cade, then merge; time the feed on the live server after the release
+  job: job-20261227T121439.436Z-35
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
 description: |-
@@ -85,3 +132,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2058"]}'
+- at: 2026-12-27T12:44:16.523046+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

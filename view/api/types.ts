@@ -1456,16 +1456,17 @@ export interface QuestionOption {
     set?: QuestionOptionSet
 }
 
+/** Null or an empty value clears a field that may be null; the stored question has the empty value. */
 export interface QuestionOptionSet {
     status?: string
-    assignee?: string
-    reporter?: string
+    assignee?: string | null
+    reporter?: string | null
     priority?: string
     type?: string
-    due_date?: string
-    effort?: string
+    due_date?: string | null
+    effort?: string | null
     /** Replaces the task's tags. */
-    tags?: string[]
+    tags?: string[] | null
 }
 
 export interface CommentAnswer {

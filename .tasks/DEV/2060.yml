@@ -1,15 +1,16 @@
 title: GitHub push leaves a new issue open when Done maps to Closed instead of closed
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-27T11:27:15.894517+00:00
-modified: 2026-12-27T12:14:13.070272+00:00
+modified: 2026-12-27T12:54:26.530292+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2052
+  - DEV-1523
+  - DEV-2050
 comments:
 - date: 2026-12-27T11:47:06.031219+00:00
   author: claude
@@ -65,9 +66,48 @@ comments:
       reason: merge only
     next: Merge DEV-2060
   job: job-20261227T114715.468Z-21
+- date: 2026-12-27T12:43:40.185847+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2060` is in `main`.
+
+    - Rebased `agent/DEV-2060` onto `main` (`1137b4f9904b`): `158703715544`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `158703715544`: https://github.com/localtaskrepo/lotar/actions/runs/52108334551
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2060` onto `main` (`eda310726775`): `6173c39b4cf2`
+    - The CI run passed on `158703715544`, and the rebase onto `main` was clean: `6173c39b4cf2` landed without a new run
+    - Fast-forwarded `main` to `6173c39b4cf2`
+    - Amended the pending `.tasks` changes into the merged commit: `5468750a7d0b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5468750a7
+      what: DEV-2060 GitHub push leaves a new issue open when Done maps to Closed instead of closed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52108334551, on `158703715544` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52108334551, on `158703715544` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52108334551, on `158703715544` before a clean rebase'
+- date: 2026-12-27T12:46:08.231367+00:00
+  author: automation
+  text: DEV-2060 is on main (`@localtaskrepo/lotar` at `5468750a7`, `step lotar` at `5468750a7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5468750a7d0bbd071aa38c7dd78cff0ae4af45f3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb9e30239760d4284c0dc71b212dbda606fb0cf610892f618ec69b35c57cde9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9e309cd481e8ca93e9b8902bfa9166b3d0b7fd665f0ae61c2911c9680155eab
+releases:
+- 34
 description: |-
   Found by reading the push path on main while reviewing DEV-2052. That ticket explicitly leaves push unchanged and accepts either letter case.
 
@@ -146,4 +186,48 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-27T12:43:41.839398+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-27T12:46:07.635207+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T12:46:08.540683+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T12:46:09.300672+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-27T12:46:10.534279+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T12:46:14.019313+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T12:46:15.027675+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
+- at: 2026-12-27T12:54:26.530292+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2050"]}'
 fix_provider: claude

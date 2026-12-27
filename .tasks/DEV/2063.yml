@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T12:26:13.679615+00:00
+modified: 2026-12-27T12:50:57.004519+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -79,6 +79,36 @@ comments:
       reason: merge only
     next: Guard the actual automation selection before running rules and test the empty-to-nonempty case.
   job: job-20261227T120937.189Z-29
+- date: 2026-12-27T12:50:48.901850+00:00
+  author: claude
+  text: |-
+    Review finding fixed: `automation run` now checks the same tickets its rules run on.
+
+    - **Finding (valid):** the check and the run each selected tickets, so one that matched in between was changed without the refusal.
+    - **Fix:** there is one selection. `AutomationService::run_manual_checked` hands the selected tickets to the check before the first action; an error there stops the run. An empty selection stays empty and still gets the hint. `run_manual` keeps its behaviour for REST.
+    - **Test:** `automation_run_checks_the_tickets_the_rules_run_on` makes bob's ticket match during the check. With a second selection put back in, the rule ran on that ticket and the test failed; it passes with the fix.
+    - **Other commands** with `--select` already select once and act on that list.
+    - **Branch:** rebased onto main. DEV-2057 has landed, so its copy is gone and the branch holds one commit.
+    - **Overlap:** trial merges with main and `agent/DEV-2065` have no conflict.
+  report:
+    commits:
+    - hash: d4c2363c9
+      what: the DEV-2063 change with the review fix (replaces 95d083624)
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run separately
+    - command: nextest, related tests
+      result: passed
+      reason: 642 tests (dev2063 with 7, automation, sprint, release, archive, docs)
+    - command: npm run test:changed
+      result: passed
+      reason: the doc link spec; no smoke spec reaches the change
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review d4c2363c9
+  job: job-20261227T122614.251Z-41
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0106892c35779afd524c56df102f956a27ab7b161eb8b28bb7579e49343f9b2
@@ -200,4 +230,19 @@ history:
   - field: tags
     old: spare, review-blocked
     new: spare, review-returned
+- at: 2026-12-27T12:44:38.148214+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-27T12:50:57.004519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

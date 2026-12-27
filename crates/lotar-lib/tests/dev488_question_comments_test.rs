@@ -283,3 +283,73 @@ fn option_tags_outside_the_project_are_refused_when_asked_and_answered() {
     lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", "a"]);
     assert!(!lotar(dir, "claude").stdout_ok(&["show", id]).contains("Tags:"), "the tags are cleared");
 }
+
+/// DEV-2049: null in an option's `set` clears the field, as an empty value does.
+#[test]
+fn an_option_clears_the_fields_it_sets_to_null() {
+    let _fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let sets = [
+        json!({"assignee": null, "due_date": null, "effort": null, "tags": null, "priority": "High"}),
+        json!({"assignee": "", "due_date": "", "effort": "", "tags": [], "priority": "High"}),
+    ];
+    for set in sets {
+        let (status, task) = post(
+            &api,
+            "/api/tasks/add",
+            &json!({"project": "QA", "title": "Let go", "assignee": "alice", "reporter": "bob", "due_date": "2030-01-02", "effort": "2h", "tags": ["seed"]}),
+        );
+        assert!(status < 300, "{task}");
+        let id = task["data"]["id"].as_str().unwrap().to_string();
+        let options = json!([
+            {"key": "free", "label": "Free it", "set": set},
+            {"key": "raise", "label": "Raise it", "set": {"priority": "High"}},
+            {"key": "orphan", "label": "Drop the reporter", "set": {"reporter": null}}
+        ]);
+        let ask = |text: &str| json!({"id": id, "text": text, "question": {"options": options}});
+        let answer = |key: &str| {
+            let (status, answered) = post(&api, "/api/tasks/comment", &json!({"id": id, "answer": {"choice": key}}));
+            assert_eq!(status, 200, "{answered}");
+            answered["data"].clone()
+        };
+
+        let (status, asked) = post(&api, "/api/tasks/comment", &ask("One?"));
+        assert_eq!(status, 200, "{asked}");
+        assert_eq!(asked["data"]["comments"][0]["question"]["options"][0]["set"]["assignee"], "", "{asked}");
+        let kept = answer("raise");
+        assert_eq!((&kept["assignee"], &kept["reporter"], &kept["tags"]), (&json!("alice"), &json!("bob"), &json!(["seed"])), "a key left out: {kept}");
+        assert_eq!((&kept["priority"], &kept["effort"]), (&json!("High"), &task["data"]["effort"]), "{kept}");
+
+        assert_eq!(post(&api, "/api/tasks/comment", &ask("Two?")).0, 200);
+        let cleared = answer("free");
+        assert!(["assignee", "due_date", "effort"].iter().all(|field| cleared[field].is_null()), "{cleared}");
+        assert!(cleared["tags"].as_array().is_none_or(Vec::is_empty), "{cleared}");
+        assert_eq!(cleared["reporter"], "bob", "{cleared}");
+
+        assert_eq!(post(&api, "/api/tasks/comment", &ask("Three?")).0, 200);
+        let orphan = answer("orphan");
+        assert!(orphan["reporter"].is_null(), "{orphan}");
+    }
+}
+
+/// DEV-2049: every ticket has a status, priority and type, so asking refuses
+/// null for them, with the message an empty value gets.
+#[test]
+fn an_option_cannot_empty_a_required_field() {
+    let _fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let (_, task) = post(&api, "/api/tasks/add", &json!({"project": "QA", "title": "Keep"}));
+    let id = task["data"]["id"].as_str().unwrap().to_string();
+    for field in ["status", "priority", "type"] {
+        let ask = |value: Value| {
+            let set = Value::Object([(field.to_string(), value)].into_iter().collect());
+            post(&api, "/api/tasks/comment", &json!({"id": id, "text": "Q?", "question": {"options": [{"key": "a", "label": "A", "set": set}]}}))
+        };
+        let (status, refused) = ask(Value::Null);
+        assert_eq!(status, 400, "{field}: {refused}");
+        assert!(refused.to_string().contains("option 'a'"), "{field}: {refused}");
+        assert_eq!(refused, ask(json!("")).1, "{field}");
+    }
+}

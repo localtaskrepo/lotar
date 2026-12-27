@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T11:43:21.906596+00:00
-modified: 2026-12-27T12:20:57.905641+00:00
+modified: 2026-12-27T12:53:34.565876+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -92,6 +92,7 @@ description: |-
   - [x] A test that fails before the fix compares the dry run's IDs with the real move's for three tickets, one of them refused.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T11:43:23.579778+00:00
   actor: claude
@@ -162,4 +163,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T12:53:34.565876+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

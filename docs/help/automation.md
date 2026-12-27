@@ -456,6 +456,8 @@ automation:
               recommended: keep
 ```
 
+An option's `set` clears a field with an empty value or `null` (`set: { assignee: null }`), as `--set` does in [`lotar comment`](./comment.md#questions-and-answers); an empty `status`, `priority` or `type` is refused.
+
 Saving the rules (web UI, REST) and `lotar config validate` refuse a question without options, a key that isn't letters, digits, `-` or `_`, a key used twice (case doesn't matter), an option without a label, a `recommended` that is no option, a `set` field an answer can't set, an unknown status, priority or type in `set`, an empty `text`, and unknown fields in `question`; the message names the rule and the event (`Rule 'Ask about stale work' (manual): comment question: option key 'a' is used twice`). A rule file edited by hand with such a question fails that action when it runs: no comment is written and the error is reported like that of other failed actions. The web rule builder shows a rule with a question, or any `comment` written as a map, as YAML-only, so it is edited in the YAML view. `lotar automation simulate` lists the question with its options (`Ask: ...`).
 
 ### Agent run settings

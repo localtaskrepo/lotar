@@ -7440,17 +7440,17 @@
       },
       "QuestionOptionSet": {
         "type": "object",
-        "description": "Fields choosing the option sets, as an automation `set:`. Other fields are refused when asking.",
+        "description": "Fields choosing the option sets, as an automation `set:`. In a request, null does what an empty value does: it clears `assignee`, `reporter`, `due_date`, `effort` or `tags`, and is refused (400) for `status`, `priority` and `type`. The stored question has the empty value. Other fields are refused when asking.",
         "properties": {
           "status": {
             "type": "string"
           },
           "assignee": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "A username, an email address, @me, @<agent profile>, or a name lotar already knows, as for the task's own field. Anything else is refused (400) when the question is asked."
           },
           "reporter": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "A username, an email address, @me, @<agent profile>, or a name lotar already knows, as for the task's own field. Anything else is refused (400) when the question is asked."
           },
           "priority": {
@@ -7460,14 +7460,14 @@
             "type": "string"
           },
           "due_date": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "A date (2026-12-24), a date with a time (2026-12-24T18:00:00+01:00, or 2026-12-24 18:00 in local time), or a relative date saved as the date it means (tomorrow, +3d, in 2 weeks, next monday, +1bd). Anything else is refused (400) when the question is asked. A relative date counts from the day of the answer."
           },
           "effort": {
-            "type": "string"
+            "type": ["string", "null"]
           },
           "tags": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "string"
             },

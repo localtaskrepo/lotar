@@ -25,16 +25,16 @@ pub(super) fn make_task_comment_add_tool(_enum_hints: Option<&EnumHints>) -> Val
                                     "label": {"type": "string"},
                                     "set": {
                                         "type": ["object", "null"],
-                                        "description": "Fields choosing this option sets, as an automation `set:`.",
+                                        "description": "Fields choosing this option sets, as an automation `set:`. null or an empty value clears assignee, reporter, due_date, effort and tags; status, priority and type can't be cleared.",
                                         "properties": {
                                             "status": {"type": "string"},
-                                            "assignee": {"type": "string", "description": super::tasks::PERSON_VALUES},
-                                            "reporter": {"type": "string", "description": super::tasks::PERSON_VALUES},
+                                            "assignee": {"type": ["string", "null"], "description": super::tasks::PERSON_VALUES},
+                                            "reporter": {"type": ["string", "null"], "description": super::tasks::PERSON_VALUES},
                                             "priority": {"type": "string"},
                                             "type": {"type": "string"},
-                                            "due_date": {"type": "string", "description": format!("{} A relative date counts from the day of the answer.", super::tasks::DUE_DATE_VALUES)},
-                                            "effort": {"type": "string"},
-                                            "tags": {"type": "array", "items": {"type": "string"}}
+                                            "due_date": {"type": ["string", "null"], "description": format!("{} A relative date counts from the day of the answer.", super::tasks::DUE_DATE_VALUES)},
+                                            "effort": {"type": ["string", "null"]},
+                                            "tags": {"type": ["array", "null"], "items": {"type": "string"}}
                                         },
                                         "additionalProperties": false
                                     }

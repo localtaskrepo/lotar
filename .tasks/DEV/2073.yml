@@ -1,15 +1,55 @@
 title: lotar task diff and task at fail, and history-by-field and time-in-status show nothing, when the ticket's path has a non-English letter (Bücher/)
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T12:40:58.079661+00:00
-modified: 2026-12-27T12:41:48.353422+00:00
+modified: 2026-12-27T12:49:05.182254+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2070
+comments:
+- date: 2026-12-27T12:48:54.372433+00:00
+  author: claude
+  text: |-
+    Fixed: `task diff`, `task at`, `history-by-field` and `time-in-status` now give the same results in `Bücher/` and in project `ÉTÉ` as in an English-only path.
+
+    - **Cause:** as the ticket says, one `git log` call (`list_commits_for_file` in `git_history/commits.rs`) got the path back escaped. All four commands use it, and so do the web history, `task timeline` and `stats effort`.
+    - **Moved or archived tickets:** the tests archive the ticket and still read its earlier versions. A ticket moved from another project is read by the same function; I didn't test that case with such a path.
+    - **Tests:** one for the folder and one for the prefix. Both failed with the ticket's `git show failed` error before the fix.
+
+    **Other git calls that read paths line by line**
+
+    - Fixed, `lockfile_changed` in `merge.rs`: a changed `package-lock.json` in a folder such as `Bücher/` wasn't recognised, so lotar's merge skipped the install. It has a test that failed before.
+    - Fixed, the rebase conflict list in `merge.rs`: the hand-off named `"\303\234bersicht.md"` instead of `Übersicht.md`. It has a test that failed before.
+    - Left, the path is only shown in a message, still escaped: `git status` in `merge.rs` (uncommitted or pending changes) and in `check_worktree_clean` in `worktree.rs`.
+    - Fine, only checked for being empty: `ls-files` in `activity.rs`, `mentions.rs` and `worktree.rs`; `git status` in `finalize.rs`, `left_changes.rs`, `orphans.rs`, `hosted.rs` and `lotar-agent-t3/src/lib.rs`.
+    - Fine, for other reasons: `run_git_log` already sets the option, `ls-tree` in `landing.rs` reads only the file mode, and `git worktree list` doesn't escape paths.
+
+    **Still open:** a path with a `"`, a backslash or a tab is escaped even with this option, here and in `run_git_log`. That is outside this ticket.
+
+    No overlap with `main` in the changed files.
+  report:
+    commits:
+    - hash: f5e6bcb12
+      what: the fix and its tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (history, stats_git, merge and new tests, 203)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T124134.520Z-49
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c
 description: |-
@@ -27,10 +67,10 @@ description: |-
   `list_commits_for_file` in `crates/lotar-lib/src/services/git_history/commits.rs` runs `git log --follow --name-status` without `-c core.quotepath=off`, so git returns the path quoted and escaped, and that text is then used as the path. `run_git_log` in `git_history/mod.rs` already sets the option. That the two empty answers have the same cause is likely, but not traced.
 
   ## Done when
-  - [ ] The four commands above give the same results in `Bücher/` and in project `ÉTÉ` as in an English-only path.
-  - [ ] A ticket that was moved or archived keeps its earlier history there too.
-  - [ ] Tests that fail before the fix cover the folder case and the prefix case.
-  - [ ] The other git calls that read paths line by line (without `-z`) were checked for the same mistake; the hand-off comment lists them.
+  - [x] The four commands above give the same results in `Bücher/` and in project `ÉTÉ` as in an English-only path.
+  - [x] A ticket that was moved or archived keeps its earlier history there too.
+  - [x] Tests that fail before the fix cover the folder case and the prefix case.
+  - [x] The other git calls that read paths line by line (without `-z`) were checked for the same mistake; the hand-off comment lists them.
 tags:
 - spare
 history:
@@ -61,3 +101,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c
+- at: 2026-12-27T12:48:52.998253+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T12:48:53.331301+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T12:48:53.721344+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T12:48:54.122673+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T12:49:05.182254+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

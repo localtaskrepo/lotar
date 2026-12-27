@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-27T11:29:25.319010+00:00
-modified: 2026-12-27T12:33:06.648820+00:00
+modified: 2026-12-27T12:53:37.091242+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -128,6 +128,7 @@ tags:
 - ui
 - health
 - spare
+- job-paused
 custom_fields:
   finding: accessibility:task-panel-summary-selects
 history:
@@ -264,4 +265,10 @@ history:
   - field: tags
     old: ui, health, spare, review-passed
     new: ui, health, spare
+- at: 2026-12-27T12:53:37.091242+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, job-paused
 fix_provider: claude

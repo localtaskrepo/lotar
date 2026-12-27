@@ -101,3 +101,30 @@ fn config_validate_names_the_rule_of_an_invalid_question() {
     assert!(!out.status.success(), "{shown}");
     assert!(shown.contains("Rule 'Bad question' (commented): comment question:"), "{shown}");
 }
+
+/// DEV-2049: null in the `set` of a rule's question clears the field.
+#[test]
+fn a_rules_question_keeps_a_null_as_a_clear() {
+    let rules = |set: &str| {
+        format!(
+            "automation:\n  rules:\n    - name: Ask\n      on:\n        manual:\n          comment:\n            text: Who?\n            question:\n              options:\n                - {{ key: free, label: Free it, set: {{ {set} }} }}\n"
+        )
+    };
+    let tf = workspace(&rules("assignee: null, tags: ~, priority: High"));
+    let dir = tf.get_temp_path();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Held", "--assignee", "alice", "--tag", "seed"])).unwrap();
+    let id = created["task"]["id"].as_str().unwrap().to_string();
+    lotar(dir).stdout_ok(&["automation", "run", "Ask"]);
+    lotar(dir).stdout_ok(&["comment", &id, "--answer", "free"]);
+    let task: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", &id])).unwrap();
+    let task = task.get("task").unwrap_or(&task);
+    assert!(task["assignee"].is_null(), "{task}");
+    assert!(task["tags"].as_array().is_none_or(Vec::is_empty), "{task}");
+    assert_eq!(task["priority"], "High", "{task}");
+
+    let tf = workspace(&rules("priority: null"));
+    let out = lotar(tf.get_temp_path()).output_of(&["config", "validate"]);
+    let shown = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(!out.status.success(), "{shown}");
+    assert!(shown.contains("Rule 'Ask' (manual): comment question: option 'free'"), "{shown}");
+}

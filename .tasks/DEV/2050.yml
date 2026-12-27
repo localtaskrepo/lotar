@@ -1,17 +1,23 @@
 title: 'Automations page: every rule''s Edit, Move and Delete buttons have the same name for screen readers and agents'
-status: Merging
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-27T09:44:52.676371+00:00
-modified: 2026-12-27T11:43:21.158887+00:00
+modified: 2026-12-27T12:54:45.619213+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2047
   - DEV-2051
   - DEV-2064
+  - DEV-1992
+  - DEV-2042
+  - DEV-2053
+  - DEV-2055
+  - DEV-2057
+  - DEV-2060
 comments:
 - date: 2026-12-27T09:51:26.627916+00:00
   author: claude
@@ -114,6 +120,35 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52096467482'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T12:54:26.241852+00:00
+  author: claude
+  text: |-
+    Not landed: CI passed 6 times, but each time another merge reached `main` first
+
+    - Conflicts with DEV-2047 resolved: its `CLEARS_PLACEHOLDER` placeholders kept with this ticket's row labels, both tests kept, its selector changed to `Field to set in action 1` (as the fix comment said). `AutomationRulesEditor.spec.ts`: 16 passed locally
+    - CI passed (lint, UI unit, Rust, smoke) on `8aafa223a` [run](https://github.com/localtaskrepo/lotar/actions/runs/52098373122), `f38e91e42`, `776bcfecc` [run](https://github.com/localtaskrepo/lotar/actions/runs/52103856875), `3371804e6` [run](https://github.com/localtaskrepo/lotar/actions/runs/52105707740), `7e70f92a1` [run](https://github.com/localtaskrepo/lotar/actions/runs/52107738766), `c73a6bc62` [run](https://github.com/localtaskrepo/lotar/actions/runs/52109543861)
+    - Each time, `git merge --ff-only` was refused: DEV-2042, DEV-2051, DEV-2053, DEV-1992, DEV-2055, DEV-2057 and DEV-2060 landed during the ~20-minute runs, and none of them touch this ticket's files
+    - `agent/DEV-2050` is now `8f3146a3a`, rebased cleanly on `5468750a7`, with no CI run yet
+  job: job-20261227T104131.640Z-17
+- date: 2026-12-27T12:54:27.105168+00:00
+  author: claude
+  text: |-
+    CI passed 6 times, but main moved on each time before the fast-forward. The last rebase was clean and touches no shared files. How should this land?
+
+    Options:
+    - ff: Fast-forward 8f3146a3a now (last pass: c73a6bc62) (recommended)
+    - retry: Rebase, run CI again and retry
+    - queue: Land it when merges are quieter
+  question:
+    options:
+    - key: ff
+      label: 'Fast-forward 8f3146a3a now (last pass: c73a6bc62)'
+    - key: retry
+      label: Rebase, run CI again and retry
+    - key: queue
+      label: Land it when merges are quieter
+    recommended: ff
+  job: job-20261227T104131.640Z-17
 references:
 - file: view/components/automation/AutomationRuleActions.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
@@ -156,6 +191,7 @@ description: |-
 tags:
 - ui
 - spare
+- triage-start
 history:
 - at: 2026-12-27T09:44:53.042036+00:00
   actor: claude
@@ -372,4 +408,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2064"]}'
+- at: 2026-12-27T12:54:26.528644+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1992","DEV-2042","DEV-2053","DEV-2055","DEV-2057","DEV-2060"]}'
+- at: 2026-12-27T12:54:44.174374+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T12:54:44.620045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-27T12:54:44.913509+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare
+- at: 2026-12-27T12:54:45.619213+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, triage-start
 fix_provider: claude

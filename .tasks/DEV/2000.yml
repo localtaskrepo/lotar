@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T12:26:59.757407+00:00
+modified: 2026-12-27T12:45:47.724021+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -82,6 +82,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8afb901f164d9c0e8e80e42dab51bb258c430c75be353c85978c759f8e95fa9c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62ae97d9367417069bc6a9b6278b306b382b1c5b146e879a7ca67b1b817e9cfa
 description: |-
   Since 2026-12-20 every agent job on this Mac runs through T3 Code (1,632 jobs up to 2026-12-27), and none has token counts or a cost. `lotar agent usage`, Insights → Agents and a ticket's `agent_cost` have been empty since then.
 
@@ -239,4 +240,9 @@ history:
   - field: tags
     old: agents, spare, waits
     new: agents, spare
+- at: 2026-12-27T12:45:47.724021+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62ae97d9367417069bc6a9b6278b306b382b1c5b146e879a7ca67b1b817e9cfa
 fix_provider: claude
