@@ -15,6 +15,7 @@ use std::path::Path;
 use super::ConfigHandler;
 use super::validate::render_finding;
 use crate::config::manager::ConfigManager;
+use crate::config::resolution::default_priority_is_set;
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
 use crate::config::validation::ConfigValidator;
 use crate::config::validation::errors::ValidationResult;
@@ -195,7 +196,7 @@ fn init_global(
         builder::apply_agent_template_global(&mut cfg, template, overrides);
     }
     let resolved = crate::config::resolution::preview_base_resolved(&cfg);
-    check_global_config(tasks_root, &cfg, &resolved, renderer)?;
+    check_global_config(tasks_root, &cfg, &resolved, overrides.default_priority.is_some(), renderer)?;
 
     let writes_automation = if args.dry_run {
         let mut plan = InitPlan::default();
@@ -231,10 +232,11 @@ fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, fo
 }
 
 /// Shows what `lotar config validate --global` would find in the global config, and fails on errors.
-fn check_global_config(tasks_root: &Path, cfg: &GlobalConfig, resolved: &ResolvedConfig, renderer: &OutputRenderer) -> LoTaRResult<()> {
+/// `sets_priority`: this run names the default priority.
+fn check_global_config(tasks_root: &Path, cfg: &GlobalConfig, resolved: &ResolvedConfig, sets_priority: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let validator = ConfigValidator::new(tasks_root);
     let mut result = validator.validate_global_config(cfg);
-    result.merge(validator.validate_resolved_config(resolved));
+    result.merge(validator.validate_resolved_config(resolved, || sets_priority || default_priority_is_set(tasks_root, None)));
     report_validation(&result, "global", renderer)
 }
 

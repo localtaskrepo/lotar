@@ -1,4 +1,5 @@
 use super::ConfigHandler;
+use crate::config::resolution::default_priority_is_set;
 use crate::config::validation::errors::ValidationError;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::errors::LoTaRResult;
@@ -108,7 +109,7 @@ impl ConfigHandler {
             let result = validator.validate_global_config(&global_config);
             let mut result = result;
             if let Some(resolved) = resolved_base.as_ref() {
-                result.merge(validator.validate_resolved_config(resolved));
+                result.merge(validator.validate_resolved_config(resolved, || default_priority_is_set(&resolver.path, None)));
                 hints.extend(wont_do_hint(resolved, &ValidationScope::Global));
                 hints.extend(bug_types_hint(resolved, &ValidationScope::Global));
             }
@@ -144,7 +145,10 @@ impl ConfigHandler {
                             if let Some(base_resolved) = resolved_base.as_ref() {
                                 match crate::config::resolution::get_project_config(base_resolved, &project_name, &resolver.path) {
                                     Ok(project_resolved) => {
-                                        combined_result.merge(validator.validate_resolved_config(&project_resolved));
+                                        combined_result.merge(
+                                            validator
+                                                .validate_resolved_config(&project_resolved, || default_priority_is_set(&resolver.path, Some(&project_name))),
+                                        );
                                         let scope = ValidationScope::Project(project_name.clone());
                                         hints.extend(wont_do_hint(&project_resolved, &scope));
                                         hints.extend(bug_types_hint(&project_resolved, &scope));

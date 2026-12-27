@@ -1,6 +1,8 @@
+use crate::config::resolution::LayerKeys;
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig, StringConfigField, SyncAuthProfile, SyncProvider, SyncRemoteConfig};
 use crate::config::validation::conflicts::PrefixConflictDetector;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
+use crate::types::Priority;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -251,7 +253,8 @@ impl ConfigValidator {
             );
         }
 
-        if !config.issue_priorities.values.iter().any(|priority| priority.eq_ignore_case(config.default_priority.as_str())) {
+        let default_is_set = || LayerKeys::from_file(&crate::utils::paths::global_config_path(&self.tasks_dir)).has("default_priority");
+        if Self::lacks_configured_default(&config.issue_priorities.values, &config.default_priority, default_is_set) {
             result.add_error(
                 ValidationError::warning(
                     Some("default_priority".to_string()),
@@ -332,7 +335,17 @@ impl ConfigValidator {
         }
     }
 
-    pub fn validate_resolved_config(&self, config: &ResolvedConfig) -> ValidationResult {
+    /// Whether `priorities` lacks a default some config sets. The built-in
+    /// default is nobody's mistake (DEV-1981): `is_set` tells it from the same
+    /// value in a config.
+    fn lacks_configured_default(priorities: &[Priority], default: &Priority, is_set: impl FnOnce() -> bool) -> bool {
+        !priorities.iter().any(|priority| priority.eq_ignore_case(default.as_str())) && (*default != GlobalConfig::default().default_priority || is_set())
+    }
+
+    /// `default_priority_is_set` tells whether a config sets `default.priority`,
+    /// as [`crate::config::resolution::default_priority_is_set`] does for the
+    /// saved ones; asked only when the answer matters.
+    pub fn validate_resolved_config(&self, config: &ResolvedConfig, default_priority_is_set: impl FnOnce() -> bool) -> ValidationResult {
         let mut result = ValidationResult::new();
 
         // This validates the final resolved configuration for consistency
@@ -358,7 +371,7 @@ impl ConfigValidator {
         }
 
         if !config.issue_priorities.values.is_empty()
-            && !config.issue_priorities.values.iter().any(|priority| priority.eq_ignore_case(config.default_priority.as_str()))
+            && Self::lacks_configured_default(&config.issue_priorities.values, &config.default_priority, default_priority_is_set)
         {
             result.add_error(
                 ValidationError::warning(Some("default_priority".to_string()), "Resolved default priority not found in resolved issue priorities".to_string())

@@ -1,0 +1,35 @@
+title: 'Jira custom fields with paragraph text don''t sync: a push sends plain text where Jira wants its document format, a pull skips the value'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T05:18:20.472095+00:00
+modified: 2026-12-27T05:18:24.250033+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1988
+description: |-
+  A Jira custom field with paragraph text (kind `textarea`) doesn't sync. Found while working on DEV-1988, by reading the code and Jira's docs; not tried on a real Jira site.
+
+  - Push sends plain text. Jira's [edit issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-put) docs say `description`, `environment` and `textarea` custom fields take Atlassian Document Format (ADF), so Jira may refuse the whole update.
+  - Pull gets ADF back, which `read_jira_value` in `remote_fields.rs` can't read: since DEV-1988 it keeps the local value and warns.
+
+  `description` already converts both ways (`jira_text_to_adf`, `jira_adf_to_text`). `JiraFieldKind::from_schema` in `jira.rs` sees the kind: `schema.custom` ends with `:textarea`, or `schema.system` is `environment`.
+
+  ## Done when
+
+  - [ ] A push sends a `textarea` custom field and `environment` as ADF; a single-line text field still gets a plain string.
+  - [ ] A pull reads them as the same Markdown-style text as `description`.
+  - [ ] A pull, then a push without changes, reports "No changes to push".
+  - [ ] `when_empty: clear` empties the other side; without it an empty side leaves the other alone.
+  - [ ] Tests in `provider_tests.rs`, mod `jira_field_kinds`, cover push, pull and clear, and fail before the fix.
+  - [ ] `docs/help/sync.md`, "Kinds of Jira field", lists paragraph text and drops the advice not to map it.
+tags:
+- sync
+history:
+- at: 2026-12-27T05:18:24.250033+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt

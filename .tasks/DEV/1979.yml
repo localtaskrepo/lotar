@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:26:21.261502+00:00
-modified: 2026-12-27T04:53:25.138079+00:00
+modified: 2026-12-27T05:17:28.294878+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -50,6 +50,33 @@ comments:
     - `rustfmt --check` and `prettier --check` on the changed files pass. No other "pass --force" text left for these warnings; no stray files.
     - No findings; no tickets filed.
   job: job-20261227T043533.452Z-36
+- date: 2026-12-27T05:17:26.832749+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1979` is in `main`.
+
+    - Rebased `agent/DEV-1979` onto `main` (`3e5b41cd70b5`): `fb8a3dd4f417`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `fb8a3dd4f417`: https://github.com/localtaskrepo/lotar/actions/runs/52059403292
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1979` onto `main` (`b9636bc75265`): `24dc4755c111`
+    - The CI run passed on `fb8a3dd4f417`, and the rebase onto `main` was clean: `24dc4755c111` landed without a new run
+    - Fast-forwarded `main` to `24dc4755c111`
+    - Amended the pending `.tasks` changes into the merged commit: `b8953b4d09e3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b8953b4d0
+      what: DEV-1979 lotar sprint start warns 'pass --force to proceed' after it already started the sprint, and --force doesn't stop the overlap warning
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059403292, on `fb8a3dd4f417` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059403292, on `fb8a3dd4f417` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059403292, on `fb8a3dd4f417` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3e94718c6f9a4a77ddfd9e3dfb7fbd9427cc8005db69a02286a8a2ef3e6773a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30ca64be8ad3babb9366bd7c9002eadcfa3a416c7184904feb03af15b2df972d
@@ -85,7 +112,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T04:26:27.633183+00:00
   actor: claude
@@ -177,4 +204,10 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T05:17:28.294878+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude

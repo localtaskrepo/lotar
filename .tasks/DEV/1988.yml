@@ -5,11 +5,47 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:01:15.510201+00:00
-modified: 2026-12-27T05:11:55.128168+00:00
+modified: 2026-12-27T05:19:34.605243+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
+  - DEV-1993
+  - DEV-1989
+  - DEV-1990
+comments:
+- date: 2026-12-27T05:19:33.350661+00:00
+  author: claude
+  text: |-
+    Jira select, multi-select, number and components fields now sync in both directions.
+
+    - **Pull:** reads the option's or component's name. A value it can't read (a user, a two-level cascading select) stays as it is in the task, with one warning per field and run, also with `when_empty: clear`.
+    - **Push:** asks Jira once per run which kind each field is (`GET /rest/api/3/field`) and sends that format. An unknown kind or a value that doesn't fit (`abc` for a number) is left out with a warning; the other fields still go.
+    - **Numbers:** `5` and `5.0` are the same; the task keeps its own spelling. A new pulled number is stored as `5`, no longer `5.0`, so a `values` entry written as `"3.0"` must become `"3"`.
+    - **Components** need no lookup: they are always sent by name.
+    - **Also new:** `add` works for multi-select, custom label lists and components. Custom label lists are sent as a list. Dates and epic links are still sent as text.
+    - **Tests:** 11 in `provider_tests.rs`, mod `jira_field_kinds`; 10 failed before the fix. Two older tests now also answer the field list request.
+    - **Follow-up:** custom fields with paragraph text still don't sync, filed as DEV-1993. `docs/help/sync.md` says not to map them for push.
+    - **Overlap:** nothing on `main` conflicts. DEV-1989 and DEV-1990 change other functions in the same files; whoever lands second rebases.
+  report:
+    commits:
+    - hash: 7a72d348f
+      what: Jira select, multi-select, number and components fields sync both ways
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run -E 'test(sync) or test(doc)' (170 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: real Jira site
+      result: not_run
+      reason: only the fake server in provider_tests.rs
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T050134.922Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4355318c1b2fa7b161e77c2ddf6426b254b2e85b924c1844237eb4bb8c6e0b36
 description: |-
@@ -39,16 +75,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A pull reads a select field's `value`, each `value` of a multi-select, and each component's `name`.
-  - [ ] A pull never clears a local value while the Jira field has one. A kind of field it can't read (an object without `value` or `name`) is left alone, with a warning that names the field, also with `when_empty: clear`.
-  - [ ] An empty Jira field still clears the local value with `when_empty: clear`, and is still left alone without it.
-  - [ ] A push sends select, multi-select, number and components fields in the documented format. The format comes from what Jira says about the field, not from what the local value looks like: a text field that holds `3` still gets the text `"3"`.
-  - [ ] When the field's kind can't be found out, or the local value doesn't fit it (`abc` for a number), the push leaves that field out with a warning and still sends the others.
-  - [ ] A second push without changes reports "No changes to push" for each of these kinds; `5` and `5.0` count as the same number.
-  - [ ] `values` translates select, multi-select and component names in both directions.
-  - [ ] Text custom fields, labels and versions work as before.
-  - [ ] Tests against the fake server in `provider_tests.rs` cover each kind for pull, push, clear and an unknown kind; the first ones fail before the fix.
-  - [ ] `docs/help/sync.md` lists the supported kinds of Jira field.
+  - [x] A pull reads a select field's `value`, each `value` of a multi-select, and each component's `name`.
+  - [x] A pull never clears a local value while the Jira field has one. A kind of field it can't read (an object without `value` or `name`) is left alone, with a warning that names the field, also with `when_empty: clear`.
+  - [x] An empty Jira field still clears the local value with `when_empty: clear`, and is still left alone without it.
+  - [x] A push sends select, multi-select, number and components fields in the documented format. The format comes from what Jira says about the field, not from what the local value looks like: a text field that holds `3` still gets the text `"3"`.
+  - [x] When the field's kind can't be found out, or the local value doesn't fit it (`abc` for a number), the push leaves that field out with a warning and still sends the others.
+  - [x] A second push without changes reports "No changes to push" for each of these kinds; `5` and `5.0` count as the same number.
+  - [x] `values` translates select, multi-select and component names in both directions.
+  - [x] Text custom fields, labels and versions work as before.
+  - [x] Tests against the fake server in `provider_tests.rs` cover each kind for pull, push, clear and an unknown kind; the first ones fail before the fix.
+  - [x] `docs/help/sync.md` lists the supported kinds of Jira field.
 tags:
 - sync
 - spare
@@ -80,3 +116,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4355318c1b2fa7b161e77c2ddf6426b254b2e85b924c1844237eb4bb8c6e0b36
+- at: 2026-12-27T05:18:21.606086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1993"]}'
+- at: 2026-12-27T05:19:15.734108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1989"]}'
+- at: 2026-12-27T05:19:32.921181+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2026-12-27T05:19:34.605243+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1990"]}'

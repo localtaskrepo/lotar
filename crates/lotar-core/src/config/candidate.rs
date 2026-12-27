@@ -113,6 +113,8 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
 
     match scope {
         ConfigScope::Global => {
+            // A request for the default sets it, also to the built-in value.
+            let default_is_set = || canonical.iter().any(|(field, _)| field == "default_priority") || resolution::default_priority_is_set(tasks_dir, None);
             let mut candidate = global_base.clone();
             for (field, value) in &canonical {
                 apply_field_to_global_config(&mut candidate, field, value)?;
@@ -127,12 +129,12 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
             let before_resolved = resolution::preview_base_resolved(&global_base);
             let after_resolved = resolution::preview_base_resolved(&candidate);
             block_newly_introduced_errors(
-                &validator.validate_resolved_config(&before_resolved),
-                &validator.validate_resolved_config(&after_resolved),
+                &validator.validate_resolved_config(&before_resolved, default_is_set),
+                &validator.validate_resolved_config(&after_resolved, default_is_set),
                 "resolved global",
             )?;
             validation.merge(validator.validate_global_config(&candidate));
-            validation.merge(validator.validate_resolved_config(&after_resolved));
+            validation.merge(validator.validate_resolved_config(&after_resolved, default_is_set));
 
             let changed: Vec<&str> = canonical.iter().map(|(field, _)| field.as_str()).filter(|field| is_resolved_relevant(field)).collect();
             if !changed.is_empty() {
@@ -150,8 +152,8 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
                     let before = resolution::preview_project_resolved(&global_base, &project_cfg);
                     let after = resolution::preview_project_resolved(&candidate, &project_cfg);
                     block_newly_introduced_errors(
-                        &validator.validate_resolved_config(&before),
-                        &validator.validate_resolved_config(&after),
+                        &validator.validate_resolved_config(&before, default_is_set),
+                        &validator.validate_resolved_config(&after, default_is_set),
                         &format!("resolved project '{}'", prefix),
                     )?;
                     collect_task_conflicts(&before, &after, &affected, &dir, &prefix, &mut conflicts)?;
@@ -200,15 +202,17 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
                 &format!("project '{}'", prefix),
             )?;
 
+            // The candidate's own value, as the saved one may be cleared here.
+            let default_is_set = || candidate.default_priority.is_some() || resolution::default_priority_is_set(tasks_dir, None);
             let before = resolution::preview_project_resolved(&global_base, &project_base);
             let after = resolution::preview_project_resolved(&global_base, &candidate);
             block_newly_introduced_errors(
-                &validator.validate_resolved_config(&before),
-                &validator.validate_resolved_config(&after),
+                &validator.validate_resolved_config(&before, default_is_set),
+                &validator.validate_resolved_config(&after, default_is_set),
                 &format!("resolved project '{}'", prefix),
             )?;
             validation.merge(validator.validate_project_config(&candidate));
-            validation.merge(validator.validate_resolved_config(&after));
+            validation.merge(validator.validate_resolved_config(&after, default_is_set));
 
             let changed: Vec<&str> = canonical.iter().map(|(field, _)| field.as_str()).filter(|field| is_resolved_relevant(field)).collect();
             if !changed.is_empty() {

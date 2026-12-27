@@ -1,15 +1,19 @@
 title: lotar pull searches Jira without quotes around the project key, which Jira requires for reserved words such as DATE or USER
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:01:20.057078+00:00
-modified: 2026-12-27T05:01:38.197489+00:00
+modified: 2026-12-27T05:19:34.605644+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
+  - DEV-1989
+  - DEV-1988
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A486ce5aa3a61e5c437f7db6c0ab42ba0acae47b4f8af94fc035ca6dd7ae12583
 description: |-
   For a Jira remote without a `filter`, `lotar pull` and `lotar sync check` search with `project = <key>`, without quotes. Jira reserves about 200 words in searches and asks for quotes around them, and its key rules don't exclude them: `DATE`, `ORDER`, `USER` or `IN`. Found in DEV-1987 by reading the code; a fake local server received `project = DATE` from `0.18.0-next.54`.
 
@@ -46,3 +50,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:17:56.280572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:17:57.938027+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A486ce5aa3a61e5c437f7db6c0ab42ba0acae47b4f8af94fc035ca6dd7ae12583
+- at: 2026-12-27T05:19:15.734439+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1989"]}'
+- at: 2026-12-27T05:19:34.605644+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1988"]}'

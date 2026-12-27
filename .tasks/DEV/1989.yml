@@ -1,15 +1,50 @@
 title: 'lotar pull with when_empty: clear keeps a GitHub assignee that was removed, and reports an update on every run when both sides are empty'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T05:01:17.584660+00:00
-modified: 2026-12-27T05:14:32.286218+00:00
+modified: 2026-12-27T05:19:28.777969+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
+  - DEV-1988
+  - DEV-1990
+comments:
+- date: 2026-12-27T05:19:14.369983+00:00
+  author: claude
+  text: |-
+    A pull with `when_empty: clear` now removes a GitHub assignee, and says `Skipped` when both sides are empty.
+
+    - `mapping.rs`: a cleared field is always empty text, also when the remote field is a list (`assignees`).
+    - `pull.rs`: empty text equals a missing `assignee`, `reporter` or `description`.
+    - Found on the way: a pulled status change must not make `auto.assign_on_status` assign the ticket to whoever pulls. With `clear`, GitHub did that before; Jira didn't, but listed `assignee` in the report. Both now stay unassigned and report only `status`.
+    - New tests in `provider_tests.rs` (`empty_fields`): GitHub and Jira, one ticket and all issues, real and dry run. The two on `clear` failed for each provider without the fix. The `skip` and custom field tests passed before too: that behaviour is unchanged.
+    - Help pages already describe this behaviour, so no docs changed.
+    - Overlap: DEV-1988 is changing the same folder (its agent is told); DEV-1990 only touches `jira.rs` and docs. No conflict with `main`.
+  report:
+    commits:
+    - hash: 93cfc0db4
+      what: pull clears list-mapped people fields; empty on both sides is no change
+    checks:
+    - command: npm run lint (each part)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+      reason: 142 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: pull with the built lotar binary
+      result: not_run
+      reason: tests drive the pull code against a local mock server
+    next: Review
+  job: job-20261227T050136.755Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A071589069d4f7327d524849bc640182b52c1375679a1f1460445d6f8572aa6ec
 description: |-
@@ -27,12 +62,12 @@ description: |-
 
   ## Done when
 
-  - [ ] With `when_empty: clear`, a GitHub issue without assignees clears the ticket's assignee, in a pull of all issues and in one with `--task`.
-  - [ ] With `skip` or no `when_empty`, the assignee stays, as today.
-  - [ ] When both sides are empty, `assignee`, `reporter` and `description` count as unchanged: the pull says `Skipped` with "No changes to apply", also with `--dry-run`.
-  - [ ] When the ticket has a value and the remote is empty, the pull still clears it, counts one update and names the field; the next pull says `Skipped`.
-  - [ ] Tags and custom fields with `clear` work as before.
-  - [ ] Tests for GitHub and Jira cover these cases and fail before the fix.
+  - [x] With `when_empty: clear`, a GitHub issue without assignees clears the ticket's assignee, in a pull of all issues and in one with `--task`.
+  - [x] With `skip` or no `when_empty`, the assignee stays, as today.
+  - [x] When both sides are empty, `assignee`, `reporter` and `description` count as unchanged: the pull says `Skipped` with "No changes to apply", also with `--dry-run`.
+  - [x] When the ticket has a value and the remote is empty, the pull still clears it, counts one update and names the field; the next pull says `Skipped`.
+  - [x] Tags and custom fields with `clear` work as before.
+  - [x] Tests for GitHub and Jira cover these cases and fail before the fix.
 tags:
 - sync
 - spare
@@ -64,3 +99,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A071589069d4f7327d524849bc640182b52c1375679a1f1460445d6f8572aa6ec
+- at: 2026-12-27T05:19:11.710374+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:19:12.537429+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:19:13.177280+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:19:13.477091+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:19:13.738302+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:19:14.073127+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:19:15.734261+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1988","DEV-1990"]}'
+- at: 2026-12-27T05:19:28.777969+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

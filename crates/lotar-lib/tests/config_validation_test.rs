@@ -276,6 +276,8 @@ fn test_global_config_validation_empty_lists_error() {
 #[test]
 fn test_global_config_validation_invalid_defaults() {
     let temp_dir = TempDir::new().unwrap();
+    // Without the key, `Medium` is the built-in default and no finding (DEV-1981).
+    std::fs::write(temp_dir.path().join("config.yml"), "default.priority: Medium\n").unwrap();
     let validator = ConfigValidator::new(temp_dir.path());
 
     let config = GlobalConfig {
@@ -562,7 +564,7 @@ fn test_resolved_config_rejects_default_tags_outside_allowed_list() {
     let mut resolved = ResolvedConfig::from_global(global);
     resolved.default_tags = vec!["ops".to_string()];
 
-    let result = validator.validate_resolved_config(&resolved);
+    let result = validator.validate_resolved_config(&resolved, || true);
     assert!(result.has_errors());
     assert!(result.errors.iter().any(|err| { err.message.contains("default_tags contains values not present") }));
 }
@@ -604,7 +606,7 @@ fn test_resolved_config_requires_members_when_strict() {
     resolved.strict_members = true;
     resolved.members.clear();
 
-    let result = validator.validate_resolved_config(&resolved);
+    let result = validator.validate_resolved_config(&resolved, || true);
     assert!(result.has_errors());
     assert!(result.errors.iter().any(|err| { err.message.contains("strict_members is enabled but no members remain") }));
 }
@@ -634,7 +636,7 @@ fn test_resolved_config_alias_targets_must_exist() {
     resolved.issue_types = ConfigurableField { values: vec![TaskType::from("Feature")] };
     resolved.branch_type_aliases.insert("chore".to_string(), TaskType::from("Chore"));
 
-    let result = validator.validate_resolved_config(&resolved);
+    let result = validator.validate_resolved_config(&resolved, || true);
     assert!(result.has_errors());
     assert!(result.errors.iter().any(|err| err.message.contains("Alias 'chore' maps to 'Chore'")));
 }

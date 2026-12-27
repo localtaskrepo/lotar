@@ -9,6 +9,7 @@
 //! the repository and runs the same checks there, so a partially staged file
 //! is judged by what the commit will hold.
 
+use crate::config::resolution::default_priority_is_set;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::storage::TaskId;
@@ -148,7 +149,7 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     }
     let resolved = match crate::config::resolution::load_and_merge_configs(Some(tasks_dir)) {
         Ok(resolved) => {
-            add(&mut findings, "global", validator.validate_resolved_config(&resolved));
+            add(&mut findings, "global", validator.validate_resolved_config(&resolved, || default_priority_is_set(tasks_dir, None)));
             Some(resolved)
         }
         Err(e) => {
@@ -181,7 +182,9 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         }
         if let Some(resolved) = resolved.as_ref() {
             match crate::config::resolution::get_project_config(resolved, &project, tasks_dir) {
-                Ok(project_resolved) => add(&mut findings, &project, validator.validate_resolved_config(&project_resolved)),
+                Ok(project_resolved) => {
+                    add(&mut findings, &project, validator.validate_resolved_config(&project_resolved, || default_priority_is_set(tasks_dir, Some(&project))))
+                }
                 Err(e) => findings.push(error(&project, "unresolvable", format!("Cannot resolve the project configuration: {e}"))),
             }
         }
