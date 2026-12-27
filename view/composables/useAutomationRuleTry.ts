@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { AutomationSimulateResponse, TaskDTO } from '../api/types'
 import type { AutomationEventKey, AutomationRecord } from '../utils/automationRules'
@@ -16,12 +16,23 @@ export function useAutomationRuleTry(options: { project: () => string; rule: () 
     const tryError = ref('')
     const tryResult = ref<AutomationSimulateResponse | null>(null)
 
-    /** Starts over for a newly loaded rule; the picked task stays. */
-    function resetTry(event: AutomationEventKey | '') {
-        tryEvent.value = event
+    // Only the latest try counts; the answer of an abandoned one can arrive later.
+    let tryRequest = 0
+    function dropTry() {
+        tryRequest += 1
+        trying.value = false
         tryResult.value = null
         tryError.value = ''
     }
+
+    /** Starts over for a newly loaded rule; the picked task stays. */
+    function resetTry(event: AutomationEventKey | '') {
+        tryEvent.value = event
+        dropTry()
+    }
+
+    // The result belongs to one ticket, event and rule. Sync, so no answer slips in between a change and the drop.
+    watch([() => previewQuery.value.trim(), tryEvent, () => JSON.stringify(options.rule())], dropTry, { flush: 'sync' })
 
     let searchTimer: ReturnType<typeof setTimeout> | null = null
     // Only the answer for the current text counts; an earlier one can arrive later.
@@ -62,21 +73,22 @@ export function useAutomationRuleTry(options: { project: () => string; rule: () 
     }
 
     async function tryRule() {
-        if (!tryEvent.value || !previewQuery.value.trim()) return
+        const ticket = previewQuery.value.trim()
+        const event = tryEvent.value
+        if (!event || !ticket) return
+        dropTry()
+        const request = tryRequest
         trying.value = true
-        tryError.value = ''
-        tryResult.value = null
         try {
             await loadPreviewTask()
-            tryResult.value = await api.simulateAutomation({
-                ticket_id: previewQuery.value.trim(),
-                event: tryEvent.value,
-                rule: options.rule(),
-            })
+            if (request !== tryRequest) return
+            const result = await api.simulateAutomation({ ticket_id: ticket, event, rule: options.rule() })
+            if (request === tryRequest) tryResult.value = result
         } catch (error) {
-            tryError.value = (error as Error | undefined)?.message || 'Could not try the rule'
+            if (request === tryRequest)
+                tryError.value = (error as Error | undefined)?.message || 'Could not try the rule'
         } finally {
-            trying.value = false
+            if (request === tryRequest) trying.value = false
         }
     }
 

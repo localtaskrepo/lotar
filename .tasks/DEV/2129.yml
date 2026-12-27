@@ -1,0 +1,94 @@
+title: 'lotar scan finds no TODO in .kt, .ex, .pl and other files: its list has language names instead of extensions'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T17:49:59.275946+00:00
+modified: 2026-12-27T17:56:47.315081+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2127
+  - DEV-2128
+comments:
+- date: 2026-12-27T17:56:47.315081+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2128 (commit `882142607` on `agent/DEV-2128`, not merged yet)
+
+    - It adds `starts_comment` in `crates/lotar-core/src/scanner.rs`, which already covers Perl `$#`, Lisp `\;` and Erlang `$%`.
+    - It matches on the language name (`perl`, `clojure`), so the new extensions get these rules through `scan_language`.
+    - It adds a list to `docs/help/scan.md` under "Signal words & supported files".
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
+description: |-
+  `docs/help/scan.md` lists Kotlin as covered "out of the box", but `lotar scan` finds nothing in a `.kt` file and doesn't say that it skipped it. The scanner's list holds the language's name (`kotlin`) where the file extension belongs, so only a file called `x.kotlin` is read. Ten other languages have the same mistake.
+
+  Found in spare pass DEV-2127, reproduced with the installed `0.18.0-next.64`: one file per extension, each with one TODO comment, then `lotar scan --dry-run`.
+
+  ## What is missed
+
+  `FILE_TYPES` in `crates/lotar-core/src/scanner.rs`:
+
+  | Entry | Extensions that find nothing today |
+  | --- | --- |
+  | `kotlin` | `.kt`, `.kts` |
+  | `perl` | `.pl`, `.pm` |
+  | `elixir` | `.ex`, `.exs` |
+  | `erlang` | `.erl` |
+  | `clojure` | `.clj`, `.cljs` |
+  | `fsharp` | `.fs` |
+  | `scheme`, `racket` | `.scm`, `.rkt` |
+
+  `commonlisp` (`.lisp`), `pascal` (`.pas`) and `matlab` (`.m`) are names too. `.m` is also Objective-C, which has other comments, so it stays out. Pascal is listed with `--`, which is not its comment token (`//`).
+
+  ## Done when
+
+  - [ ] A failing test first: a TODO comment in a file of each extension in the table, plus `.lisp` and `.pas` (with `//`), is found.
+  - [ ] `scan_language` maps these extensions to their language, as it does for `.mjs`, so the rules that name a language keep working: nested `/* */` in Kotlin, and quotes, `/` and `%` in Perl.
+  - [ ] Every language that lists block comments today (`block_tokens_for`) also finds them under its real extension, such as `/* TODO: x */` in `.kt`.
+  - [ ] `--include kt` and `--exclude kt` work with the extension as written. The names that work today (`x.kotlin`) still do.
+  - [ ] A TODO inside a string of a `.kt`, `.ex` or `.pl` file gives no finding. What scan can't read is reported as read only in part.
+  - [ ] `docs/help/scan.md` names the supported extensions, `.m` as not supported.
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-27T17:50:00.538891+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T17:50:15.779749+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:50:18.256379+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-27T17:50:18.759417+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T17:52:53.132939+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T17:52:54.663425+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
+- at: 2026-12-27T17:56:46.802718+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2128"]}'

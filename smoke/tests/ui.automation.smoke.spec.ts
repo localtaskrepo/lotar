@@ -313,6 +313,9 @@ describe.concurrent('UI Automation page smoke tests', () => {
                     expect(await dialog.getByTestId('automation-comment-preview').textContent()).toContain(
                         `On ${task.id}: Shipped Try target`,
                     );
+                    // DEV-2115: the result goes when what was tried changes.
+                    await dialog.getByTestId('automation-try-task').fill(`${task.id}0`);
+                    await result.waitFor({ state: 'detached' });
 
                     await dialog.getByTestId('automation-rule-save').click();
                     await dialog.waitFor({ state: 'detached' });

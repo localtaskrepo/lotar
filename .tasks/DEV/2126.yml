@@ -1,11 +1,11 @@
 title: 'lotar pull changes a tag to another one that maps to the same label: server becomes backend'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T17:38:11.810136+00:00
-modified: 2026-12-27T17:46:18.924502+00:00
+modified: 2026-12-27T17:51:27.632820+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -43,8 +43,21 @@ comments:
       reason: tests use a mock API
     next: Review
   job: job-20261227T173841.802Z-3
+- date: 2026-12-27T17:51:16.171963+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `0c5b37c92` (the only commit on `main..HEAD`, no newer rework branch), the ticket and fix comment, DEV-2124/2125, and recent main commits to `mapping.rs`, `pull.rs` and `fields.rs`. Nothing on main changes what the fix relies on.
+    - **Done when:** every box is covered. `map_remote_value_for_pull` keeps all the ticket's items that map to the remote value, compared in any case (`lookup_mapping_value`, `eq_ignore_ascii_case`). With none of them, or on a new ticket, the first candidate comes in, as before. Unmapped labels pass through unchanged. A label that is gone drops every value that maps to it. The order-only no-op is covered for tags (`same_items`) and custom fields (`same_custom_items`), and the docs sentence now covers lists.
+    - **Failing first:** I put back the old `mapping.rs`, `pull.rs` and `fields.rs` from `HEAD~1`, and both new tests failed (`provider_tests.rs:1375`, `:2018`). After I restored the fix they passed, and the worktree is clean.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/sync/)'`: 176 of 176 passed. `npm run lint` passed. I didn't run `npm run test:changed`, because the commit touches no UI. Full suites and a real GitHub or Jira pull didn't run either.
+    - **Setup:** `worktree.ts create` ran and printed nothing.
+    - **Findings:** none blocking and none filed. No stray files, and the commit has no `.tasks` changes. I made no UI review because there are no UI changes.
+  job: job-20261227T174619.183Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6242562a34b8ddc7917342b6d75819d716782159d7004b902015b07ec77f1019
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbd41d3f7aceb18d2f7c46f7bb490ae569b301d1ae1dc3c78408f78133928f5c
 description: |-
   When two tags map to one label, a pull replaces the ticket's tag with the alphabetically first of the two, although nothing changed on the remote. `docs/help/sync.md` says: "When several local values map to the same remote value, a pull keeps the task's current value." Status, type and priority do that; lists don't.
 
@@ -157,4 +170,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T17:48:32.997988+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbd41d3f7aceb18d2f7c46f7bb490ae569b301d1ae1dc3c78408f78133928f5c
+- at: 2026-12-27T17:51:27.129168+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-27T17:51:27.632820+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
 fix_provider: claude

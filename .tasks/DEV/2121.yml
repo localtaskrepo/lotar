@@ -1,11 +1,11 @@
 title: 'Sync page: the "SOME FAILED" report pill wraps onto two lines in the paper theme at 1440 px'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T16:38:12.801675+00:00
-modified: 2026-12-27T17:47:50.387889+00:00
+modified: 2026-12-27T17:53:18.379544+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -50,6 +50,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261227T165708.575Z-1
+- date: 2026-12-27T17:49:30.458981+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `dc9f42009` (only commit on `main..HEAD`; no newer ticket-branch commits), the ticket, its fix comment, DEV-2094, AGENTS.md, recent main commits to `SyncReportsCard.vue` and `sync-pills.css` (nothing that conflicts).
+    - **Done when met:** `.pill` gets `white-space: nowrap` and `.report-item__chips` wraps, so the row wraps, not the pill text. Long project/folder chips are cut off with "…" and their full text is in the tooltip. That is a small addition, and it is needed so nowrap pills can't push past the card.
+    - **Shared style:** `sync-pills.css` is also used by `SyncRemotesCard.vue` and `SyncReportDetail.vue`, whose pills have short fixed labels ("inherited", run status, "Dry run"), so nowrap is safe there.
+    - **Test:** `smoke/tests/ui.sync-report-pills.smoke.spec.ts` checks all themes at 1920/1440/390. The "before" screenshot shows the two-line pill this spec flags. I didn't rerun it against the old code myself.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` ok; `npm run lint:frontend && npm run lint:js && npm run fmt:js:check` passed; `npm run test:smoke:agent -- smoke/tests/ui.sync-report-pills.smoke.spec.ts` passed. Not rerun: the Rust parts of lint and `test:changed` (no Rust changed); the full suites run at the merge.
+    - **Screenshots:** the fix agent's 12 before/after shots are on the ticket, and 1440 light shows the fix. My own after shots (paper light/dark and retro, at 1920/1440/390) show every status pill on one line, with the long project chip cut off with "…" inside the card.
+    - **Findings:** none.
+  job: job-20261227T173947.736Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09fd820830deeb3b294c5e4516a4ba37d88c97a6b7449a40887f22c3bbadde64
 - attachment: sync-before-dark-1440.048f3e6c95ef814023ddb1ee58ec5922.png
@@ -74,6 +87,7 @@ description: |-
 tags:
 - ui
 - spare
+- job-paused
 history:
 - at: 2026-12-27T16:38:22.501037+00:00
   actor: claude
@@ -187,4 +201,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8052997ae44f462414b6c635b99ad8a663ec639b543d70da9db3c7d3571ab42
+- at: 2026-12-27T17:49:40.008915+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T17:49:40.259717+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-27T17:53:18.379544+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, job-paused
 fix_provider: claude

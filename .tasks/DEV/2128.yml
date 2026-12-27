@@ -1,0 +1,172 @@
+title: 'lotar scan reads a # inside a word as a comment: it writes ticket IDs into shell code and URLs, and misses the real comment on that line'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T17:49:58.116792+00:00
+modified: 2026-12-27T17:56:58.898068+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2127
+  - DEV-2129
+comments:
+- date: 2026-12-27T17:56:45.741443+00:00
+  author: claude
+  text: |-
+    `lotar scan` no longer writes ticket IDs into shell code, URLs or YAML values, and it finds the real comment on those lines.
+
+    - **Your example files:** only `TODO: real one` and `TODO: real yaml` get tickets, nothing else changes, and a second scan creates nothing. The CLI scan, the REST scan and `lotar verify` agree. The new tests failed before the fix.
+    - **Rules:** shell, YAML, PowerShell, INI, TeX and Perl as listed under "Done when". Python, Ruby and TOML are unchanged. All in `docs/help/scan.md`.
+    - **Stricter than the ticket for shell:** `#` after `)` counts only when the bracket closes a group, as in `(cd a)#x`. In `$(base)#todo` the word goes on, so an ID there would change the code. The same holds for an escaped space (`a\ #todo`) and inside an open `${a%% #*}`.
+    - **Same bug, also fixed:** `\;` in Lisp languages and `$%` in Erlang.
+    - **Price:** a few real comments glued to code are now missed, such as `foo()#TODO` in shell.
+    - **Overlap:** DEV-2129 changes `scanner.rs` and `scan.md` too, for other languages. We agreed who does what; whoever lands second rebases. No conflict with `main`.
+  report:
+    commits:
+    - hash: '882142607'
+      what: scan starts a comment only where the language allows it
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: all scan and verify tests (197)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T175016.806Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4921fbff4f39d65bffd0557d2c9e4763f194ace3bb6bd5cbf81da28c59a28de
+description: |-
+  In shell and YAML files, `lotar scan` takes every `#` for the start of a comment, also in the middle of a word. It then creates tickets from code and writes their IDs into it. The real comment later on such a line is missed, and scan doesn't say so.
+
+  Found in spare pass DEV-2127, reproduced with the installed `0.18.0-next.64` in a scratch project.
+
+  ## Reproduce
+
+  `s/a.sh`:
+
+  ```sh
+  name=${1#todo }
+  open http://x/page#todo
+  n=$# # TODO: real one
+  ```
+
+  `s/b.yml`:
+
+  ```yaml
+  url: http://a/#todo
+  link: http://a/b#c # TODO: real yaml
+  ```
+
+  `lotar scan s` writes:
+
+  - `name=${1#todo (AB-1) }`: the script now behaves differently. With `todo x` as its argument, `name` was `x` and is now `todo x`.
+  - `open http://x/page#todo (AB-2)`: broken shell syntax.
+  - `url: http://a/#todo (AB-3)`: another address.
+
+  Neither `TODO: real one` nor `TODO: real yaml` gets a ticket, and neither file is listed as read only in part.
+
+  ## Cause
+
+  `CommentLexer::read` in `crates/lotar-core/src/scanner.rs` starts a comment wherever the language's token stands outside a string. It doesn't look at the character before it. In shell and YAML a `#` starts a comment only at the start of a word.
+
+  ## Done when
+
+  - [x] A failing test first, with the two files above.
+  - [x] Shell (`sh`, `bash` and what `scan_language` maps to `sh`, such as `zsh`, Makefile and Dockerfile): `#` starts a comment only at the line's start, after whitespace, or after `;`, `&`, `|`, `(` or `)`. So `$#`, `${#a}`, `${a#b}`, `${a##b}` and `http://x/#y` hold no comment. For a Makefile this means `a#b` is not read as a comment, although make does: missing one is better than changing code.
+  - [x] YAML: `#` starts a comment only at the line's start or after whitespace.
+  - [x] The other languages with the same problem follow their own rule: Perl `$#a`, PowerShell `a#b`, TeX `\%` and INI `p=a;b` start no comment (a `;` in INI only at the start of the line or after whitespace). Python, Ruby and TOML stay as they are (`x = 1#TODO: y` is a comment there).
+  - [x] The real comments on the example lines get their tickets, and `lotar scan` changes no line of the examples outside a comment. A second scan creates nothing.
+  - [x] `lotar verify` and the REST scan give the same findings, as they share the scanner.
+  - [x] `docs/help/scan.md` states the rule under "Signal words & supported files".
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-27T17:49:59.379990+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T17:50:15.495175+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:50:16.077289+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-27T17:50:16.422320+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T17:51:55.530007+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T17:51:57.083124+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4921fbff4f39d65bffd0557d2c9e4763f194ace3bb6bd5cbf81da28c59a28de
+- at: 2026-12-27T17:56:43.899801+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:44.233646+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:44.476819+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:44.750753+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:45.062102+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:45.343311+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:45.604191+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:56:46.802500+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2129"]}'
+- at: 2026-12-27T17:56:58.898068+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
