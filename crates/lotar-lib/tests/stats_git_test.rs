@@ -546,4 +546,100 @@ mod git_required {
         let keys: Vec<String> = items.iter().map(|i| i["key"].as_str().unwrap().to_string()).collect();
         assert!(keys.contains(&"TEST".to_string()));
     }
+
+    /// Ties at every limit: one commit adds twelve AL tickets and one ticket in
+    /// each of six other projects, then authors commit once each in one second.
+    fn workspace_with_ties() -> tempfile::TempDir {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        let ticket = |rel: &str, title: &str| write_file(root, rel, &format!("title: {title}\nstatus: Todo\npriority: Medium\n"));
+        for number in 1..=12 {
+            ticket(&format!(".tasks/AL/{number}.yml"), "New");
+        }
+        for project in ["GO", "BE", "FA", "CD", "EF", "DE"] {
+            ticket(&format!(".tasks/{project}/1.yml"), "New");
+        }
+        add_and_commit(root, ".tasks", ("Zoe", "zoe@example.com"), "2025-08-01T10:00:00Z", "add all");
+        for (name, email) in [("Eli", "eli@x"), ("Ann", "c@x"), ("Cid", "cid@x"), ("Ann", "a@x"), ("Dee", "dee@x"), ("Bea", "bea@x"), ("Ann", "b@x")] {
+            write_file(root, ".tasks/AL/config.yml", &format!("project_name: {name} {email}\n"));
+            add_and_commit(root, ".tasks", (name, email), "2025-08-02T10:00:00Z", "configure");
+        }
+        // One ticket ahead of the tie, by date and by count.
+        ticket(".tasks/AL/12.yml", "Edited");
+        add_and_commit(root, ".tasks", ("Zoe", "zoe@example.com"), "2025-08-03T10:00:00Z", "edit 12");
+        temp
+    }
+
+    /// `lotar stats <args>` lists exactly `expected`, by the JSON `fields`
+    /// joined with a space, and the same rows as text.
+    fn assert_stats_rows(root: &std::path::Path, args: &[&str], fields: &[&str], expected: &[&str]) {
+        let limit = expected.len().to_string();
+        let run = |format: &str| {
+            let out = crate::common::lotar_cmd()
+                .unwrap()
+                .current_dir(root)
+                .args(["--format", format, "stats"])
+                .args(args)
+                .args(["--since", "2025-07-31T00:00:00Z", "--until", "2025-08-04T00:00:00Z", "--limit", &limit])
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{args:?}: {out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let json: Value = serde_json::from_str(&run("json")).unwrap();
+        let rows: Vec<String> =
+            json["items"].as_array().unwrap().iter().map(|row| fields.iter().map(|field| row[field].as_str().unwrap()).collect::<Vec<_>>().join(" ")).collect();
+        assert_eq!(rows, expected, "{args:?}");
+        let text = run("text");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), expected.len(), "{args:?}: {text}");
+        for (line, row) in lines.iter().zip(expected) {
+            assert!(row.split(' ').all(|part| line.contains(part)), "{args:?}: {row} in {line}");
+        }
+    }
+
+    fn assert_ticket_ties(command: &str) {
+        let temp = workspace_with_ties();
+        let first = ["AL-12", "AL-1", "AL-2", "AL-3", "AL-4", "AL-5", "AL-6", "AL-7", "AL-8", "AL-9", "AL-10"];
+        for scope in [&["--global"][..], &["--project", "AL"]] {
+            assert_stats_rows(temp.path(), &[&[command], scope].concat(), &["id"], &first);
+        }
+        let across = [&first[..], &["AL-11", "BE-1", "CD-1", "DE-1"]].concat();
+        assert_stats_rows(temp.path(), &[command, "--global"], &["id"], &across);
+    }
+
+    #[test]
+    fn stats_changed_orders_ties_by_ticket_id_before_the_limit() {
+        assert_ticket_ties("changed");
+    }
+
+    #[test]
+    fn stats_churn_orders_ties_by_ticket_id_before_the_limit() {
+        assert_ticket_ties("churn");
+    }
+
+    #[test]
+    fn stats_authors_orders_ties_by_name_then_email_before_the_limit() {
+        let temp = workspace_with_ties();
+        for scope in [&["--global"][..], &["--project", "AL"]] {
+            let authors = ["Zoe zoe@example.com", "Ann a@x", "Ann b@x", "Ann c@x", "Bea bea@x", "Cid cid@x"];
+            assert_stats_rows(temp.path(), &[&["authors"], scope].concat(), &["author", "email"], &authors);
+        }
+    }
+
+    #[test]
+    fn stats_activity_by_author_orders_ties_by_name_before_the_limit() {
+        let temp = workspace_with_ties();
+        for scope in [&["--global"][..], &["--project", "AL"]] {
+            assert_stats_rows(temp.path(), &[&["activity", "--group-by", "author"], scope].concat(), &["key"], &["Ann", "Zoe", "Bea", "Cid", "Dee"]);
+        }
+    }
+
+    #[test]
+    fn stats_activity_by_project_orders_ties_by_name_before_the_limit() {
+        let temp = workspace_with_ties();
+        assert_stats_rows(temp.path(), &["activity", "--group-by", "project", "--global"], &["key"], &["AL", "BE", "CD", "DE", "EF"]);
+    }
 }

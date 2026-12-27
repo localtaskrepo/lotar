@@ -595,7 +595,8 @@ impl GitHistory {
         best_time.map(|(commit, _)| commit)
     }
 
-    /// List changed task files within a time window under the tasks directory, grouped by ticket.
+    /// List changed task files within a time window under the tasks directory, grouped by ticket,
+    /// newest change first and equal times by ticket ID.
     /// - repo_root: path to the git repository root
     /// - tasks_rel: path to the tasks directory relative to repo_root (e.g., ".tasks")
     /// - since/until: time window in UTC
@@ -684,7 +685,7 @@ impl GitHistory {
         }
 
         let mut items: Vec<ChangedTaskSummary> = summaries.into_values().collect();
-        items.sort_by_key(|item| std::cmp::Reverse(item.last_date));
+        items.sort_by(|a, b| b.last_date.cmp(&a.last_date).then_with(|| crate::storage::compare_task_ids(&a.id, &b.id)));
         Ok(items)
     }
 
@@ -721,7 +722,7 @@ impl GitHistory {
         }
 
         let mut items: Vec<AuthorActivity> = map.into_values().collect();
-        items.sort_by(|a, b| b.commits.cmp(&a.commits).then(b.last_date.cmp(&a.last_date)));
+        items.sort_by(|a, b| b.commits.cmp(&a.commits).then(b.last_date.cmp(&a.last_date)).then_with(|| (&a.author, &a.email).cmp(&(&b.author, &b.email))));
         Ok(items)
     }
 
@@ -837,7 +838,7 @@ impl GitHistory {
         }
 
         let mut items: Vec<ActivityItem> = map.into_values().collect();
-        items.sort_by(|a, b| b.count.cmp(&a.count).then(b.last_date.cmp(&a.last_date)));
+        items.sort_by(|a, b| b.count.cmp(&a.count).then(b.last_date.cmp(&a.last_date)).then_with(|| a.key.cmp(&b.key)));
         Ok(items)
     }
 }

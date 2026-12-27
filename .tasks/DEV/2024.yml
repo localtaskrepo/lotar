@@ -1,15 +1,15 @@
 title: 'Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T10:36:01.996746+00:00
+modified: 2026-12-27T10:41:15.693340+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2023
+  - DEV-1523
 comments:
 - date: 2026-12-27T07:54:20.845755+00:00
   author: claude
@@ -176,12 +176,24 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091112876, on `02743acc5ee2` before a clean rebase'
+- date: 2026-12-27T10:41:11.557491+00:00
+  author: automation
+  text: DEV-2024 is on main (`@localtaskrepo/lotar` at `2157d8eae`, `step lotar` at `1f4227df1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2157d8eaea05efba67256960794baa142fc3cce5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159bdc1b96535ef5ead1eaaf2650286adb3e53a89772d1105e8460db72fa401d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A459bb009518729cdd86ccf60d717ad0a85601922b4673e6782c76a8fcb3db9ad
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9804215a5eb30ee2cdbe78cb30435b342c08da5358ea615e15f255d9f15efe71
+releases:
+- 34
 description: |-
   The web UI hangs in the sixth tab of one browser when `lotar serve` is opened directly (`http://127.0.0.1:<port>`). Each tab keeps its own event stream (`/api/events`) open. Browsers allow six connections per host over HTTP/1.1, so five streams leave one and the sixth takes the last: every other request then waits.
 
@@ -206,7 +218,6 @@ description: |-
   - [x] `docs/help/sse.md` or `docs/help/serve.md` says how tabs share the stream, if that is something a user can notice.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-27T07:42:05.794572+00:00
   actor: claude
@@ -359,4 +370,37 @@ history:
   - field: tags
     old: spare, live-pending, review-passed
     new: spare, live-pending
+- at: 2026-12-27T10:41:11.278954+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T10:41:11.764567+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T10:41:12.165257+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T10:41:13.709223+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T10:41:15.449817+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T10:41:15.693340+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

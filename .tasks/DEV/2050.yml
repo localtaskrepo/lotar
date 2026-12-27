@@ -1,11 +1,11 @@
 title: 'Automations page: every rule''s Edit, Move and Delete buttons have the same name for screen readers and agents'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T09:44:52.676371+00:00
-modified: 2026-12-27T10:36:08.227551+00:00
+modified: 2026-12-27T10:41:30.656923+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -67,6 +67,31 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T102418.051Z-11
+- date: 2026-12-27T10:41:04.487441+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `1f18e200d` on `agent/DEV-2050` against all "Done when" items, `AGENTS.md`, `ui-review`, recent `main` history on the 7 touched files, and overlap notes with `DEV-2047`.
+    - Verified `AutomationRulesEditor.vue`, `AutomationRuleActions.vue`, `AutomationRuleConditions.vue`, `AutomationTemplateField.vue`, and `automationText.ts`: every rule-list control names its rule (adding `(rule N)` when names collide), and every condition/action row control in the dialog is uniquely named by position and renumbers when a row is removed.
+    - Read all attached before/after screenshots (2 views, light/dark, 1920/1440/390 px) and captured and read fresh after screenshots from a live `lotar serve` instance (`scrollWidth` 390 at 390 px in both themes; no visual regressions).
+    - Ran `agent-browser snapshot -i` on `/automations` and the open Edit rule dialog: every interactive control has a unique, clear accessible name.
+    - No blocking or minor findings.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/[Aa]utomation*.spec.ts
+      result: passed
+      reason: (4 files, 46 tests)
+    - command: npm run test:changed
+      result: passed
+      reason: (10 UI unit specs, 18 smoke specs / 50 tests)
+    - command: agent-browser snapshot -i on /automations and rule dialog
+      result: passed
+  job: job-20261227T103604.159Z-15
 references:
 - file: view/components/automation/AutomationRuleActions.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
@@ -291,4 +316,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9958c1fb159c78881d9c1e5bf34c85629d5d7bbddf817beeccd4e7ae11994f8
+- at: 2026-12-27T10:41:04.943461+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T10:41:30.656923+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

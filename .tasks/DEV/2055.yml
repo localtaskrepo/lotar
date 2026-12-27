@@ -1,0 +1,41 @@
+title: 'Web UI: the tooltip of a question option that clears a field ends in nothing (sets assignee: )'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T10:43:20.783611+00:00
+modified: 2026-12-27T10:43:43.893013+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2049
+description: |-
+  An option that clears a field, such as `set: { assignee: '' }`, shows the tooltip `Free it (sets assignee: )`. It doesn't say that the field is cleared.
+
+  Cause: `optionTitle` in `view/components/QuestionPrompt.vue` prints each value as it is, also an empty one. Found by reading the code in DEV-2049; not seen in a browser.
+
+  ## Done when
+
+  - [ ] A failing unit test first: an option with an empty `assignee` and `tags: []`.
+  - [ ] The tooltip says `clears assignee` for an empty value; other values still read `sets status: Done`.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-27T10:43:22.313515+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T10:43:43.712657+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-27T10:43:43.893013+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

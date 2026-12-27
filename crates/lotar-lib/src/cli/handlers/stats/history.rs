@@ -87,8 +87,8 @@ pub(crate) fn run_churn(
     header.insert("project".into(), serde_json::json!(scope_project));
 
     let mut items = crate::services::git_history::GitHistory::list_changed_tasks(repo_root, tasks_rel, since_dt, until_dt, author, scope_project.as_deref())?;
-    // Sort by commits desc (churn)
-    items.sort_by(|a, b| b.commits.cmp(&a.commits).then(b.last_date.cmp(&a.last_date)));
+    // Most commits first; the stable sort keeps equal counts newest first, then by ID.
+    items.sort_by_key(|item| std::cmp::Reverse(item.commits));
     // Only tickets matching `--filter` (DEV-238).
     let keep = super::common::filter_ids(scope_project.as_deref(), resolver, filter)?;
     let limited: Vec<_> = items.into_iter().filter(|i| keep.as_ref().is_none_or(|ids| ids.contains(&i.id))).take(limit).collect();

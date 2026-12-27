@@ -1,17 +1,49 @@
 title: A question option that sets assignee, due_date or tags to null leaves the field as it is, without a message
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T09:44:51.614647+00:00
-modified: 2026-12-27T09:45:16.410547+00:00
+modified: 2026-12-27T10:43:39.662230+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2047
+  - DEV-2055
+comments:
+- date: 2026-12-27T10:43:23.332652+00:00
+  author: claude
+  text: |-
+    Null in a question option's `set` now clears the field, as an empty value does.
+
+    - **Clears:** `assignee`, `reporter`, `due_date`, `effort` and `tags`. The fix is in `OptionSet`, `crates/lotar-core/src/types.rs`, so it covers rules, REST and MCP.
+    - **Refused:** null for `status`, `priority` or `type`, with the same error as an empty value. `lotar config validate` now fails such a rule and names the option.
+    - **Unchanged:** a key left out changes nothing. lotar never saved a null in a question, so stored questions read as before; one written by hand into a ticket file now clears the field.
+    - **Tests:** three new ones in `dev488_question_comments_test.rs` and `dev852_rule_question_comment_test.rs`; they failed before the fix.
+    - **Docs:** `docs/help/comment.md`, `docs/help/automation.md`, `docs/openapi.json`, `view/api/types.ts` and the MCP tool's schema say which fields take null.
+    - **Overlap:** none with `main`; merges cleanly with DEV-2047 (`7339bd06e`, not on `main` yet). That branch has a private `null_as_empty` of its own in `lotar-agent`, so both exist once it lands.
+    - **Found:** the web UI's tooltip for such an option reads `sets assignee: ` with nothing after it. Filed as its own ticket, related to this one.
+  report:
+    commits:
+    - hash: 4a33bb6a5
+      what: null in a question option's set does what an empty value does
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^(dev488|dev852|dev949)/) or test(/question|openapi|mcp/)'
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review 4a33bb6a5
+  job: job-20261227T103926.433Z-16
 references:
 - file: crates/lotar-core/src/types.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf338beb5405b1c6ecfee6bee22058379c76076e077ffa738d83b83c90f4e8d4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2706663bfa9c9dd719b4da6fe427cc11a0c9a5d04da22577084abb514c183635
 description: |-
   An option of a question can set ticket fields when it is chosen. With `set: { assignee: null, priority: High }` lotar saves the question with only `priority: High`: choosing the option leaves the assignee as it is, without a message. `assignee: ''` is kept.
 
@@ -23,11 +55,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: a question option with `assignee: null`.
-  - [ ] `assignee`, `reporter`, `due_date`, `effort` and `tags` with null in an option's `set` do the same as the empty value.
-  - [ ] `status`, `priority` and `type` with null are refused or reported as an empty value is.
-  - [ ] A key left out still changes nothing, and questions already saved in tickets still load.
-  - [ ] The help page on questions says how an option clears a field.
+  - [x] A failing test first: a question option with `assignee: null`.
+  - [x] `assignee`, `reporter`, `due_date`, `effort` and `tags` with null in an option's `set` do the same as the empty value.
+  - [x] `status`, `priority` and `type` with null are refused or reported as an empty value is.
+  - [x] A key left out still changes nothing, and questions already saved in tickets still load.
+  - [x] The help page on questions says how an option clears a field.
 tags:
 - agent
 - spare
@@ -58,3 +90,59 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T10:39:37.365126+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T10:39:38.839575+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf338beb5405b1c6ecfee6bee22058379c76076e077ffa738d83b83c90f4e8d4
+- at: 2026-12-27T10:43:21.301750+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2055"]}'
+- at: 2026-12-27T10:43:22.112255+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T10:43:22.401201+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T10:43:22.670594+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T10:43:22.894492+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T10:43:23.153679+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T10:43:33.740368+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T10:43:39.662230+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2706663bfa9c9dd719b4da6fe427cc11a0c9a5d04da22577084abb514c183635
+fix_provider: claude

@@ -22,6 +22,7 @@ Global flags available on all subcommands:
 - A day as `--until` (`2025-08-12`, `today`, `yesterday`, `3 days ago`, a weekday name) counts in full, in your time zone: `--since 2025-08-12 --until 2025-08-12` is that one day. An `--until` with a clock time (`2025-08-12 14:00`, RFC3339) ends exactly then. A local time that a clock change skips or repeats is read as for [due dates](due-date.md#supported-date-formats).
 - `--threshold` (`stale` and `due --overdue`) is an age, not a date: whole days or weeks as `Nd` or `Nw` (`7d`, `2w`), or `0`. Anything else is an error.
 - `--limit N` (every command that has it) takes 1 or more; `--limit 0` is an error with exit code 1.
+- `changed`, `churn`, `authors` and `activity` settle the order before `--limit` cuts, so the same history gives the same rows every time. `changed` lists the newest change first; the other three the most commits first, then the newest. Tickets still equal go by ID (`AL-2` before `AL-10`), authors by name and then email, and `activity` groups by the name shown.
 
 ## Subcommands
 
