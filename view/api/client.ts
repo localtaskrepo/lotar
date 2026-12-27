@@ -750,7 +750,8 @@ export const api = {
         return post(...recordPost('/api/releases/add', payload, 'release', payload.tasks))
     },
     releaseMove(payload: ReleaseAssignmentRequest): Promise<ReleaseAssignmentResponse> {
-        return post(...recordPost('/api/releases/move', payload, 'release', payload.tasks))
+        const from = typeof payload.from === 'number' ? recordId(payload.from) : payload.from
+        return post(...recordPost('/api/releases/move', { ...payload, from }, 'release', payload.tasks))
     },
     releaseRemove(payload: ReleaseAssignmentRequest): Promise<ReleaseAssignmentResponse> {
         return post(...recordPost('/api/releases/remove', payload, 'release', payload.tasks))

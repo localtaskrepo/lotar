@@ -193,10 +193,10 @@ fn assign(args: &ReleaseAssignArgs, project: Option<&str>, action: ReleaseAssign
     tasks.sort();
     tasks.dedup();
     crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, args.select.is_active())?;
-    let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
+    let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), from: None, tasks: tasks.clone(), query: None };
     let path = format!("/api/releases/{}", action.as_str());
     let outcome: ReleaseAssignmentResponse = write(root, renderer, &path, &body, || {
-        ReleaseService::assign(&mut storage, reference, &tasks, action).map(|outcome| ReleaseAssignmentResponse {
+        ReleaseService::assign(&mut storage, reference, None, &tasks, action).map(|outcome| ReleaseAssignmentResponse {
             status: "ok".to_string(),
             action: action.as_str().to_string(),
             release_id: outcome.record.id,

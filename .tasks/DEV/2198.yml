@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: antigravity
+assignee: '@fix'
 created: 2026-12-27T23:29:42.825077+00:00
-modified: 2026-12-27T23:29:51.480138+00:00
+modified: 2026-12-28T00:23:40.747826+00:00
 effort: 1.66pt
 relationships:
   depends_on:
@@ -23,6 +24,8 @@ description: |-
 
   - [ ] Both tests in `crates/lotar-lib/tests/dev1171_task_writes_through_instance_test.rs` live inside `mod git_required` while keeping their `crate::common::require_git()` calls
   - [ ] `cargo nextest list --profile gitless -p lotar-lib -E 'test(/^dev1171_/)'` omits both tests, and `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev1171_/)'` passes
+tags:
+- spare
 history:
 - at: 2026-12-27T23:29:44.891335+00:00
   actor: claude
@@ -34,3 +37,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2195"]}'
+- at: 2026-12-28T00:23:40.189444+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T00:23:40.747826+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

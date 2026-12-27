@@ -409,10 +409,16 @@ impl ReleaseService {
     }
 
     /// Add tickets to a release, move them into it (leaving their other
-    /// releases), or remove them from it. A ticket that can't be changed
+    /// releases, or only `from` when it is given), or remove them from it. A ticket that can't be changed
     /// stops the call before it changes any; a write that fails later is a
     /// [`LoTaRError::PartlyChanged`] when tickets were changed before it.
-    pub fn assign(storage: &mut Storage, reference: &str, tasks: &[String], action: ReleaseAssignmentAction) -> LoTaRResult<ReleaseAssignmentOutcome> {
+    pub fn assign(
+        storage: &mut Storage,
+        reference: &str,
+        from: Option<&str>,
+        tasks: &[String],
+        action: ReleaseAssignmentAction,
+    ) -> LoTaRResult<ReleaseAssignmentOutcome> {
         // Callers show a ValidationError's bare text here: a refused lookup or
         // update keeps its "Validation error: ".
         let in_full = |error| match error {
@@ -420,12 +426,20 @@ impl ReleaseService {
             error => error,
         };
         crate::services::sprint_assignment::ensure_tasks_chosen(tasks, false).map_err(LoTaRError::ValidationError)?;
+        if from.is_some() && action != ReleaseAssignmentAction::Move {
+            return Err(LoTaRError::ValidationError(format!("`from` is only for move, not {}", action.as_str())));
+        }
         let record = Self::resolve(&storage.root_path, reference).map_err(in_full)?;
+        let from = from.map(|from| Self::resolve(&storage.root_path, from)).transpose().map_err(in_full)?;
         // The ticket's releases after the action; `None` when it stays as it is.
         let wanted = |storage: &Storage, task_id: &str| -> LoTaRResult<Option<Vec<u32>>> {
             let task = TaskService::get_without_progress(storage, task_id, None)?;
-            let releases = match action {
-                ReleaseAssignmentAction::Move => vec![record.id],
+            let releases = match (action, &from) {
+                (ReleaseAssignmentAction::Move, None) => vec![record.id],
+                (ReleaseAssignmentAction::Move, Some(from)) => {
+                    let kept = Self::with_release(&storage.root_path, &task.releases, from.id, false);
+                    Self::with_release(&storage.root_path, &kept, record.id, true)
+                }
                 _ => Self::with_release(&storage.root_path, &task.releases, record.id, action == ReleaseAssignmentAction::Add),
             };
             Ok((releases != task.releases).then_some(releases))

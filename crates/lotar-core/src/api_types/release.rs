@@ -153,6 +153,9 @@ pub struct ReleaseDeleteResponse {
 #[serde(deny_unknown_fields)]
 pub struct ReleaseAssignmentRequest {
     pub release: ReleaseSelector,
+    /// Only for a move: the one release the tickets leave. Without it they leave all their other releases.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub from: Option<ReleaseSelector>,
     #[serde(default)]
     pub tasks: Vec<String>,
     /// Also act on the tasks this search selects, in the web search syntax.

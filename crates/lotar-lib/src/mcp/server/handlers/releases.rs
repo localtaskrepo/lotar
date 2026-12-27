@@ -202,9 +202,9 @@ fn assign(req: JsonRpcRequest, action: ReleaseAssignmentAction) -> JsonRpcRespon
     if let Err(message) = crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, query.is_some()) {
         return domain_error(req.id, &LoTaRError::ValidationError(message));
     }
-    let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
+    let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), from: None, tasks: tasks.clone(), query: None };
     let result: LoTaRResult<ReleaseAssignmentResponse> = write(&resolver.path, &format!("/api/releases/{}", action.as_str()), &body, || {
-        ReleaseService::assign(&mut storage, &reference, &tasks, action).map(|outcome| ReleaseAssignmentResponse {
+        ReleaseService::assign(&mut storage, &reference, None, &tasks, action).map(|outcome| ReleaseAssignmentResponse {
             status: "ok".to_string(),
             action: action.as_str().to_string(),
             release_id: outcome.record.id,

@@ -90,16 +90,16 @@ fn membership_is_not_exclusive_and_move_replaces_it() {
     let patch = create_release(&ws.tasks_dir, "0.15.1");
     let minor = create_release(&ws.tasks_dir, "0.16.0");
 
-    ReleaseService::assign(&mut storage, "0.15.1", std::slice::from_ref(&task), ReleaseAssignmentAction::Add).unwrap();
-    ReleaseService::assign(&mut storage, "#2", std::slice::from_ref(&task), ReleaseAssignmentAction::Add).unwrap();
+    ReleaseService::assign(&mut storage, "0.15.1", None, std::slice::from_ref(&task), ReleaseAssignmentAction::Add).unwrap();
+    ReleaseService::assign(&mut storage, "#2", None, std::slice::from_ref(&task), ReleaseAssignmentAction::Add).unwrap();
     assert_eq!(task_releases(&ws.tasks_dir, &task), vec![patch, minor]);
 
-    let again = ReleaseService::assign(&mut storage, "0.16.0", std::slice::from_ref(&task), ReleaseAssignmentAction::Add).unwrap();
+    let again = ReleaseService::assign(&mut storage, "0.16.0", None, std::slice::from_ref(&task), ReleaseAssignmentAction::Add).unwrap();
     assert_eq!((again.modified.len(), again.unchanged.len()), (0, 1));
 
-    ReleaseService::assign(&mut storage, "0.16.0", std::slice::from_ref(&task), ReleaseAssignmentAction::Move).unwrap();
+    ReleaseService::assign(&mut storage, "0.16.0", None, std::slice::from_ref(&task), ReleaseAssignmentAction::Move).unwrap();
     assert_eq!(task_releases(&ws.tasks_dir, &task), vec![minor]);
-    ReleaseService::assign(&mut storage, "0.16.0", std::slice::from_ref(&task), ReleaseAssignmentAction::Remove).unwrap();
+    ReleaseService::assign(&mut storage, "0.16.0", None, std::slice::from_ref(&task), ReleaseAssignmentAction::Remove).unwrap();
     assert!(task_releases(&ws.tasks_dir, &task).is_empty());
 
     let history = TaskService::get(&storage, &task, None).unwrap().history;
@@ -233,7 +233,7 @@ fn every_surface_counts_and_lists_archived_tickets() {
     check("MCP", &tool_result(1, "release_list", &json!({})), &tool_result(1, "release_get", &json!({"release": 1})));
 
     // Changing an archived ticket's releases still needs force.
-    let error = ReleaseService::assign(&mut storage, "1.0.0", &["REL-3".to_string()], ReleaseAssignmentAction::Remove).unwrap_err();
+    let error = ReleaseService::assign(&mut storage, "1.0.0", None, &["REL-3".to_string()], ReleaseAssignmentAction::Remove).unwrap_err();
     assert!(error.to_string().contains("archived"), "{error}");
 }
 
@@ -293,13 +293,13 @@ fn add_and_remove_drop_the_id_of_a_release_that_is_gone() {
     set_releases(&mut storage, &tasks[3], &[2, 3]);
     std::fs::remove_file(ws.tasks_dir.join("@releases/2.yml")).unwrap();
 
-    ReleaseService::assign(&mut storage, "1.0.0", &tasks[..1], ReleaseAssignmentAction::Add).unwrap();
+    ReleaseService::assign(&mut storage, "1.0.0", None, &tasks[..1], ReleaseAssignmentAction::Add).unwrap();
     assert_eq!(task_releases(&ws.tasks_dir, &tasks[0]), [1]);
-    ReleaseService::assign(&mut storage, "1.0.0", &tasks[1..2], ReleaseAssignmentAction::Remove).unwrap();
+    ReleaseService::assign(&mut storage, "1.0.0", None, &tasks[1..2], ReleaseAssignmentAction::Remove).unwrap();
     assert_eq!(task_releases(&ws.tasks_dir, &tasks[1]), [3]);
 
     // A named release that doesn't exist is an error.
-    let error = ReleaseService::assign(&mut storage, "#2", &tasks[..1], ReleaseAssignmentAction::Add).unwrap_err();
+    let error = ReleaseService::assign(&mut storage, "#2", None, &tasks[..1], ReleaseAssignmentAction::Add).unwrap_err();
     assert!(error.to_string().contains("Release not found: #2"), "{error}");
     let update = TaskUpdate { releases: Some(vec![1, 2]), ..TaskUpdate::default() };
     assert!(TaskService::update(&mut storage, &tasks[0], update).unwrap_err().to_string().contains("#2"));
@@ -534,6 +534,74 @@ fn rest_creates_fills_releases_and_marks_them_released() {
     let (status, body) = rest("POST", "/api/releases/delete", &[], json!({"release": 1}));
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["data"]["removed_from"].as_array().unwrap().len(), 2);
+}
+
+/// DEV-2200: `from` names the one release a move takes the ticket out of.
+#[test]
+fn rest_move_with_from_leaves_only_that_release() {
+    let ws = workspace();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    let mut storage = Storage::new(&ws.tasks_dir);
+    let shipped = create_release(&ws.tasks_dir, "1.0.0");
+    let source = create_release(&ws.tasks_dir, "1.1.0");
+    let target = create_release(&ws.tasks_dir, "1.2.0");
+    ReleaseService::mark_released(&ws.tasks_dir, shipped, None).unwrap();
+    let task = create_task(&mut storage, "In two releases");
+    let already = create_task(&mut storage, "In source and target");
+    let elsewhere = create_task(&mut storage, "Not in the source");
+    set_releases(&mut storage, &task, &[shipped, source]);
+    set_releases(&mut storage, &already, &[source, target]);
+    set_releases(&mut storage, &elsewhere, &[shipped]);
+    let history = |id: &str| TaskService::get(&Storage::new(&ws.tasks_dir), id, None).unwrap().history.len();
+    let all = [&task, &already, &elsewhere];
+    let releases = || all.map(|id| task_releases(&ws.tasks_dir, id));
+    let (releases_before, history_before) = (releases(), all.map(|id| history(id)));
+
+    // An unknown `from`, or one on add and remove, changes no ticket.
+    let (status, body) = rest("POST", "/api/releases/move", &[], json!({"release": target, "from": 9, "tasks": all}));
+    assert_eq!((status, &body["error"]["details"]), (404, &json!({"reason": "release_not_found", "release": 9})), "{body}");
+    let (status, body) = rest("POST", "/api/releases/move", &[], json!({"release": target, "from": "9.9", "tasks": all}));
+    assert_eq!(status, 400, "{body}");
+    for path in ["/api/releases/add", "/api/releases/remove"] {
+        let (status, body) = rest("POST", path, &[], json!({"release": target, "from": source, "tasks": all}));
+        assert_eq!(status, 400, "{path} {body}");
+    }
+    assert_eq!((releases(), all.map(|id| history(id))), (releases_before, history_before));
+
+    let (status, body) = rest("POST", "/api/releases/move", &[], json!({"release": "1.2.0", "from": "1.1.0", "tasks": all}));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["data"]["modified"], json!(all));
+    assert_eq!(releases(), [vec![shipped, target], vec![target], vec![shipped, target]]);
+    assert_eq!(all.map(|id| history(id)), history_before.map(|count| count + 1));
+
+    // A released source is left too, and moving again changes nothing.
+    let (_, body) = rest("POST", "/api/releases/move", &[], json!({"release": target, "from": shipped, "tasks": [task]}));
+    assert_eq!(body["data"]["modified"], json!([task]), "{body}");
+    assert_eq!(task_releases(&ws.tasks_dir, &task), [target]);
+    let (_, body) = rest("POST", "/api/releases/move", &[], json!({"release": target, "from": target, "tasks": [task]}));
+    assert_eq!(body["data"]["unchanged"], json!([task]), "{body}");
+    assert_eq!(task_releases(&ws.tasks_dir, &task), [target]);
+}
+
+#[test]
+fn a_move_without_from_replaces_every_release_on_each_surface() {
+    let ws = workspace();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    let mut storage = Storage::new(&ws.tasks_dir);
+    for version in ["1.0.0", "1.1.0", "1.2.0"] {
+        create_release(&ws.tasks_dir, version);
+    }
+    let task = create_task(&mut storage, "In two releases");
+    let moves: [&dyn Fn(); 3] = [
+        &|| assert_eq!(rest("POST", "/api/releases/move", &[], json!({"release": 3, "tasks": [task]})).0, 200),
+        &|| drop(cli(&ws, &["release", "move", "1.2.0", &task])),
+        &|| drop(tool_result(1, "release_move", &json!({"release": 3, "tasks": [task]}))),
+    ];
+    for run in moves {
+        set_releases(&mut storage, &task, &[1, 2]);
+        run();
+        assert_eq!(task_releases(&ws.tasks_dir, &task), [3]);
+    }
 }
 
 // Releasing again (DEV-1722)

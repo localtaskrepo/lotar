@@ -2873,7 +2873,7 @@
     "/api/releases/move": {
       "post": {
         "summary": "Move tickets to a release",
-        "description": "Like add, but replaces each ticket's other releases with this one. An unknown or soft-deleted ticket, or an archived one without force_archived=true, is refused and no ticket is changed. When saving a ticket fails after that check, `details` is `partly_changed` and names the tickets already changed.",
+        "description": "Like add, but replaces each ticket's other releases with this one. With `from`, a ticket leaves only that release and keeps the others; one that isn't in it only joins. An unknown `from` is refused and no ticket is changed. An unknown or soft-deleted ticket, or an archived one without force_archived=true, is refused and no ticket is changed. When saving a ticket fails after that check, `details` is `partly_changed` and names the tickets already changed.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
@@ -8309,6 +8309,19 @@
               }
             ],
             "description": "Release id, or '#id', version or label."
+          },
+          "from": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Only for /api/releases/move: the one release the tickets leave, named like `release`. Without it they leave all their other releases. /api/releases/add and /api/releases/remove refuse it with 400."
           },
           "tasks": {
             "type": "array",

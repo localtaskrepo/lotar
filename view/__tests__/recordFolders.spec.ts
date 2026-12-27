@@ -82,6 +82,16 @@ describe('records of several folders (DEV-1575)', () => {
         expect((await api.sprintSummary(served.id)).sprint.id).toBe(served.id)
         expect(lastRequest().query).toEqual({ sprint: '1', folder: SERVED })
 
+        // A release move names both releases by the folder's own IDs (DEV-2200).
+        const from = taskRecordKey('SECOND-3', 2)
+        answer({ modified: ['SECOND-3'] })
+        await api.releaseMove({ release: served.id, from, tasks: ['SECOND-3'] })
+        expect(lastRequest()).toEqual({
+            path: '/api/releases/move',
+            query: { folder: SERVED },
+            body: { release: 1, from: 2, tasks: ['SECOND-3'] },
+        })
+
         // Without a sprint, the ticket's folder has the order.
         answer({ tasks: [] })
         await api.reorderTasks({ task: 'SECOND-3', before: 'SECOND-1' })

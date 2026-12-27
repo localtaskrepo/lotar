@@ -260,7 +260,7 @@ describe('ReleasesList', () => {
         expect(api.releaseAdd).toHaveBeenCalledWith({ release: 2, tasks: ['A-9'] })
 
         await drag(wrapper, 'A-2', 1, 2)
-        expect(api.releaseMove).toHaveBeenCalledWith({ release: 2, tasks: ['A-2'] })
+        expect(api.releaseMove).toHaveBeenCalledWith({ release: 2, from: 1, tasks: ['A-2'] })
 
         await drag(wrapper, 'A-3', 1, 'backlog')
         expect(api.releaseRemove).toHaveBeenCalledWith({ release: 1, tasks: ['A-3'] })
@@ -298,7 +298,33 @@ describe('ReleasesList', () => {
         await wrapper.get('[data-testid="release-bulk-target"]').setValue('2')
         await wrapper.get('[data-testid="release-bulk-move"]').trigger('click')
         await flushPromises()
-        expect(api.releaseMove).toHaveBeenCalledWith({ release: 2, tasks: ['A-3'] })
+        expect(api.releaseMove).toHaveBeenCalledWith({ release: 2, from: 1, tasks: ['A-3'] })
+    })
+
+    it('takes tickets moved in bulk out of only the releases they were selected in (DEV-2200)', async () => {
+        const shared = task('A-2', [1, 3])
+        vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
+            status: 'ok',
+            release: RELEASES.find((entry) => entry.id === id)!,
+            tasks: id === 1 ? [shared, task('A-3', [1])] : id === 3 ? [shared] : [],
+            history: [],
+        }))
+        vi.mocked(api.releaseAdd).mockResolvedValue(assignment('add', 2, ['A-9']))
+        vi.mocked(api.releaseMove).mockImplementation(async ({ tasks }) => assignment('move', 2, tasks))
+        const wrapper = await mountPage()
+
+        await groupOf(wrapper, 1).get('input[aria-label="Select A-2"]').setValue(true)
+        await groupOf(wrapper, 1).get('input[aria-label="Select A-3"]').setValue(true)
+        await groupOf(wrapper, 3).get('input[aria-label="Select A-2"]').setValue(true)
+        await groupOf(wrapper, 'backlog').get('input[aria-label="Select A-9"]').setValue(true)
+        await wrapper.get('[data-testid="release-bulk-target"]').setValue('2')
+        await wrapper.get('[data-testid="release-bulk-move"]').trigger('click')
+        await flushPromises()
+        expect(vi.mocked(api.releaseMove).mock.calls).toEqual([
+            [{ release: 2, from: 1, tasks: ['A-2', 'A-3'] }],
+            [{ release: 2, from: 3, tasks: ['A-2'] }],
+        ])
+        expect(vi.mocked(api.releaseAdd).mock.calls).toEqual([[{ release: 2, tasks: ['A-9'] }]])
     })
 
     it('shows archived tickets, counted and marked, but not to drag or select (DEV-1902)', async () => {
@@ -589,7 +615,7 @@ describe('ReleasesList', () => {
         await target.setValue('3')
         await wrapper.get('[data-testid="release-bulk-move"]').trigger('click')
         await flushPromises()
-        expect(api.releaseMove).toHaveBeenCalledWith({ release: 3, tasks: ['B-2'] })
+        expect(api.releaseMove).toHaveBeenCalledWith({ release: 3, from: 1, tasks: ['B-2'] })
     })
 
     it('reloads on a release_changed event', async () => {

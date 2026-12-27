@@ -308,4 +308,68 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
             await workspace.dispose();
         }
     });
+
+    it('takes a moved ticket out of only the release it was picked in (DEV-2200)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            const add = (title: string) => workspace.addTask(title, { args: ['--project', 'WEB'] });
+            const dragged = await add('Dragged fix');
+            const already = await add('Already in the target');
+            const picked = await add('Picked in one release');
+            const both = await add('Picked in both releases');
+            const waiting = await add('Picked in the backlog');
+            await workspace.runLotar(['release', 'create', '1.0.0', '--released-at', '2026-10-01']);
+            await workspace.runLotar(['release', 'create', '1.1.0']);
+            await workspace.runLotar(['release', 'create', '1.2.0']);
+            await workspace.runLotar(['release', 'add', '1.0.0', dragged.id, picked.id, both.id]);
+            await workspace.runLotar(['release', 'add', '1.1.0', dragged.id, already.id, picked.id, both.id]);
+            await workspace.runLotar(['release', 'add', '1.2.0', already.id]);
+            const server = await startLotarServer(workspace);
+            const releasesOf = async (id: string) => {
+                const response = await fetch(`${server.url}/api/tasks/get?id=${encodeURIComponent(id)}`);
+                return ((await response.json()) as Envelope<{ releases: number[] }>).data.releases;
+            };
+
+            try {
+                await withPage(server.url, async (page) => {
+                    const row = (release: number | 'backlog', id: string) =>
+                        `[data-release-id="${release}"] tr[data-task-id="${id}"]`;
+                    await page.goto(`${server.url}/releases`);
+                    await page.waitForSelector(row(2, dragged.id), { timeout: 15_000 });
+
+                    // The shipped release keeps the ticket.
+                    await html5DragAndDrop(page, row(2, dragged.id), '[data-release-id="3"]');
+                    await page.waitForSelector(row(3, dragged.id), { timeout: 10_000 });
+                    expect(await releasesOf(dragged.id)).toEqual([1, 3]);
+                    expect(await page.locator(row(1, dragged.id)).count()).toBe(1);
+                    expect(await page.locator(row(2, dragged.id)).count()).toBe(0);
+
+                    // A ticket the target already has leaves the source and is listed once.
+                    await html5DragAndDrop(page, row(2, already.id), '[data-release-id="3"]');
+                    await page.waitForSelector(row(2, already.id), { state: 'detached', timeout: 10_000 });
+                    expect(await releasesOf(already.id)).toEqual([3]);
+                    expect(await page.locator(row(3, already.id)).count()).toBe(1);
+
+                    // The bulk move leaves the releases each ticket was selected in.
+                    await page.click('[data-release-id="1"] button[aria-label="Expand 1.0.0"]');
+                    await page.check(`[data-release-id="2"] input[aria-label="Select ${picked.id}"]`);
+                    await page.check(`[data-release-id="1"] input[aria-label="Select ${both.id}"]`);
+                    await page.check(`[data-release-id="2"] input[aria-label="Select ${both.id}"]`);
+                    await page.check(`[data-release-id="backlog"] input[aria-label="Select ${waiting.id}"]`);
+                    await page.selectOption('[data-testid="release-bulk-target"]', '3');
+                    await page.click('[data-testid="release-bulk-move"]');
+                    await page.waitForSelector('text=Moved 3 tickets to 1.2.0', { timeout: 10_000 });
+                    await page.waitForSelector(row(3, waiting.id), { timeout: 10_000 });
+                    expect(await releasesOf(picked.id)).toEqual([1, 3]);
+                    expect(await releasesOf(both.id)).toEqual([3]);
+                    expect(await releasesOf(waiting.id)).toEqual([3]);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

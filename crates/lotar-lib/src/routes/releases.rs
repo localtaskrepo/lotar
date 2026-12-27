@@ -212,7 +212,8 @@ fn assign(req: &HttpRequest, action: ReleaseAssignmentAction) -> HttpResponse {
     if let Err(message) = crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, selecting) {
         return map_lotar_error(LoTaRError::ValidationError(message));
     }
-    match ReleaseService::assign(&mut storage, &body.release.as_reference(), &tasks, action) {
+    let from = body.from.as_ref().map(|from| from.as_reference());
+    match ReleaseService::assign(&mut storage, &body.release.as_reference(), from.as_deref(), &tasks, action) {
         Ok(outcome) => {
             let payload = ReleaseAssignmentResponse {
                 status: "ok".to_string(),

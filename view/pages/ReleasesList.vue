@@ -775,16 +775,27 @@ function releaseName(id: number): string {
   return releases.value.find((release) => release.id === id)?.display_name ?? `#${recordId(id)}`
 }
 
-async function assign(action: 'add' | 'move' | 'remove', release: number, tasks: string[]): Promise<boolean> {
+type AssignAction = 'add' | 'move' | 'remove'
+
+async function assign(action: AssignAction, release: number, tasks: string[]): Promise<boolean> {
   if (!tasks.length) return false
   const payload = { release, tasks }
-  const response =
-    action === 'add'
-      ? await api.releaseAdd(payload)
-      : action === 'move'
-        ? await api.releaseMove(payload)
-        : await api.releaseRemove(payload)
-  const count = response.modified.length
+  const response = action === 'add' ? await api.releaseAdd(payload) : await api.releaseRemove(payload)
+  return announce(action, release, response.modified.length)
+}
+
+/** Moves each group of tickets out of the release it was picked in; tickets from the backlog only join. */
+async function moveFrom(bySource: Map<number | null, string[]>, release: number): Promise<boolean> {
+  const modified = new Set<string>()
+  for (const [from, tasks] of bySource) {
+    const response =
+      from === null ? await api.releaseAdd({ release, tasks }) : await api.releaseMove({ release, from, tasks })
+    for (const task of response.modified) modified.add(task)
+  }
+  return announce('move', release, modified.size)
+}
+
+function announce(action: AssignAction, release: number, count: number): boolean {
   const noun = `${count} ticket${count === 1 ? '' : 's'}`
   const name = releaseName(release)
   if (!count) showToast(action === 'remove' ? 'Nothing to remove' : `Already in ${name}`)
@@ -815,6 +826,15 @@ function selectedTaskIds(): string[] {
   return [...new Set([...selection.value.values()].map((entry) => entry.task))]
 }
 
+/** The selected tickets by the section they were selected in; null is the backlog. */
+function selectedBySource(): Map<number | null, string[]> {
+  const bySource = new Map<number | null, string[]>()
+  for (const { task, source } of selection.value.values()) {
+    bySource.set(source, [...(bySource.get(source) ?? []), task])
+  }
+  return bySource
+}
+
 function bulkAdd() {
   const target = Number(bulkTarget.value)
   void runAssignment(async () => [await assign('add', target, selectedTaskIds())])
@@ -822,18 +842,17 @@ function bulkAdd() {
 
 function bulkMove() {
   const target = Number(bulkTarget.value)
-  void runAssignment(async () => [await assign('move', target, selectedTaskIds())])
+  const bySource = selectedBySource()
+  void runAssignment(async () => [await moveFrom(bySource, target)])
 }
 
 function bulkRemove() {
-  const bySource = new Map<number, string[]>()
-  for (const entry of selection.value.values()) {
-    if (entry.source === null) continue
-    bySource.set(entry.source, [...(bySource.get(entry.source) ?? []), entry.task])
-  }
+  const bySource = selectedBySource()
   void runAssignment(async () => {
     const changed: boolean[] = []
-    for (const [release, tasks] of bySource) changed.push(await assign('remove', release, tasks))
+    for (const [release, tasks] of bySource) {
+      if (release !== null) changed.push(await assign('remove', release, tasks))
+    }
     return changed
   })
 }
@@ -896,7 +915,7 @@ function onDrop(section: Section) {
   } else if (drag.source === null) {
     void runAssignment(async () => [await assign('add', section, [drag.task])])
   } else {
-    void runAssignment(async () => [await assign('move', section, [drag.task])])
+    void runAssignment(async () => [await moveFrom(new Map([[drag.source, [drag.task]]]), section)])
   }
 }
 

@@ -1191,6 +1191,8 @@ export interface ReleaseDeleteResponse {
 
 export interface ReleaseAssignmentRequest {
     release: ReleaseSelector
+    /** Only for a move: the one release the tickets leave. Without it they leave all their other releases. */
+    from?: ReleaseSelector
     tasks: string[]
     /** Also act on the tasks this search selects, in the web search syntax. */
     query?: string

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:29:56.682594+00:00
-modified: 2026-12-28T00:04:45.912411+00:00
+modified: 2026-12-28T00:26:01.787782+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -88,6 +88,33 @@ comments:
       result: passed
       reason: 13/13
   job: job-20261228T000015.922Z-7
+- date: 2026-12-28T00:25:58.585537+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2180` is in `main`.
+
+    - Rebase onto `main` changed nothing (`afc22d9dabd4`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `afc22d9dabd4`: https://github.com/localtaskrepo/lotar/actions/runs/52192687256
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2180` onto `main` (`c161ed22386b`): `ba958ffde3c9`
+    - The CI run passed on `afc22d9dabd4`, and the rebase onto `main` was clean: `ba958ffde3c9` landed without a new run
+    - Fast-forwarded `main` to `ba958ffde3c9`
+    - Amended the pending `.tasks` changes into the merged commit: `a5847a81ce7d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a5847a81c
+      what: 'DEV-2180 Web ticket panel: the Relationships, Timeline, Commits and References tabs can''t be opened on an archived or deleted ticket'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192687256, on `afc22d9dabd4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192687256, on `afc22d9dabd4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192687256, on `afc22d9dabd4` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac74c63dfe8d3933ec1ef6734ff539db86f55bec48fc8738abe94c77bf2ab99
 - attachment: panel-archived-fields-after-dark-1440.fc7c450f837efcdbd837bdf1fa01407a.png
@@ -232,6 +259,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T22:29:58.078895+00:00
   actor: claude
@@ -383,4 +411,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-28T00:26:01.787782+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude
