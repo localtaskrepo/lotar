@@ -214,11 +214,14 @@ pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
         Ok(dto) => dto,
         Err(msg) => return err(req.id, -32602, &msg, None),
     };
-    let project = TaskService::resolve_create_project(&resolver.path, dto.project.take());
+    let typed_project = dto.project.is_some();
+    let project = match dto.project.as_deref() {
+        Some(name) => crate::utils::project::resolve_project_input(name.trim(), &resolver.path),
+        None => dto.project.insert(TaskService::resolve_create_project(&resolver.path, None)).clone(),
+    };
     let enum_hints = enum_hints_for_project(&resolver.path, Some(&project));
-    dto.project = Some(project);
     let text = |key: &str| req.params.get(key).and_then(|v| v.as_str()).map(str::to_string);
-    let options = crate::services::finding_service::AddOptions { finding: text("finding"), bundle: text("bundle"), project_name: None };
+    let options = crate::services::finding_service::AddOptions { finding: text("finding"), bundle: text("bundle"), project_name: None, typed_project };
     let requested = dto.clone();
     let enums = RequestedEnums::of_create(&requested);
 

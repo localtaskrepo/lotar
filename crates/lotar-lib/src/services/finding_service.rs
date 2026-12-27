@@ -62,6 +62,10 @@ pub struct AddOptions {
     pub bundle: Option<String>,
     /// The project's human-readable name, recorded when the add starts the project.
     pub project_name: Option<String>,
+    /// The request's project is as the user typed it, a prefix in any letter
+    /// case or a project name, and is looked up as `lotar add -p` does
+    /// (DEV-1940). Else it is the prefix to use.
+    pub typed_project: bool,
 }
 
 /// What [`FindingService::add`] did.
@@ -289,7 +293,14 @@ impl FindingService {
     /// finding key reported once, with a bundle joined to today's bundle
     /// ticket, and naming the open tickets with a similar title.
     pub fn add(storage: &mut Storage, mut req: TaskCreate, options: AddOptions) -> LoTaRResult<Added> {
-        let AddOptions { finding, bundle, project_name } = options;
+        let AddOptions { finding, bundle, mut project_name, typed_project } = options;
+        if typed_project && let Some(name) = req.project.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
+            let prefix = crate::utils::project::resolve_project_input(name, &storage.root_path);
+            if crate::utils::project::records_project_name(name, &prefix, &storage.root_path) {
+                project_name = Some(name.to_string());
+            }
+            req.project = Some(prefix);
+        }
         // A bundle also puts it in a heading and in the fix job's message.
         req.title = crate::storage::task::single_line_title(req.title);
         let bundle = bundle.as_deref().map(Self::validate_bundle).transpose()?;

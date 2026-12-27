@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-26T07:31:59.205407+00:00
-modified: 2026-12-26T14:04:46.340387+00:00
+modified: 2026-12-27T02:31:58.453461+00:00
 effort: 2.24pt
 relationships:
   blocks:
@@ -185,6 +185,9 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-27T02:31:58.453461+00:00
+  author: claude
+  text: 'Owner 2026-12-26 (picker in T3 thread "T3 Code crash status", 9be92344-a722-4b6b-a873-4fd17f933ff4): "File the DEV ticket (Recommended)", for the question whether a provider or network error (ENOTFOUND) should pause the queue instead of counting as a failed attempt. Same picker: "Re-queue all (Recommended)" for the about 60 tickets parked as stuck during the 12-25 network outage. Recorded by the chief of staff.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1349b5c72f346eaed392452543cd80d148a8865b4d14700d1b0659e965e82af9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5acfbe110881d76eb9865ea430787964e729bb9ab7db9b6f6a42b176d99e6397

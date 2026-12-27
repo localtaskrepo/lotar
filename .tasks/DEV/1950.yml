@@ -1,0 +1,110 @@
+title: lotar list parent:ab-1 finds no children where parent:AB-1 does, and MCP task_list refuses the documented parent parameter
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T02:26:05.221027+00:00
+modified: 2026-12-27T02:33:31.532031+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1949
+comments:
+- date: 2026-12-27T02:33:18.995462+00:00
+  author: claude
+  text: |-
+    `parent:ab-1` now finds the same children as `parent:AB-1`, and MCP `task_list` accepts `parent`.
+
+    - **Filter:** `apply_parent_filter` ignores the letter case of the project prefix, also when only the parent lists the child. `-parent:` and the dependency graph use the same filter. `aliases_match` is unchanged.
+    - **Two projects that differ only in case** (`ab` and `AB`): `parent:ab-1` finds the children of both, as `id:` matches both.
+    - **MCP:** `parent` takes one ID, a comma list or an array.
+    - **Docs:** `list.md`, `mcp-tools.md` and `openapi.json`. I also added `parent` to `/api/tasks/export` in `openapi.json`: it worked already but was not listed.
+    - **Test:** a new case in `dev230_shared_task_query_test.rs` compares CLI, REST list, export and MCP. It failed first on the MCP parameter, then on lowercase `qp-1`; it also covers exclusion and unknown IDs.
+    - **Overlap:** none with `main`; no running thread works on these files.
+  report:
+    commits:
+    - hash: 1e4b204a1
+      what: parent filter in any letter case, MCP parent parameter
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (517 targeted tests: task query, epics, MCP, relationships, graph, identity)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T022705.124Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9d2d7ad963baa9effa27393c398b622ba18171ca904243db3bbb14944a466b2
+description: |-
+  The search filter `parent:` only finds a ticket's children when the ID is typed in its exact letter case. In lowercase it finds nothing and gives no hint, and `-parent:` leaves the children in. `id:` ignores letter case, so the two filters disagree.
+
+  **Reproduced** on `0.18.0-next.51`, scratch project AB where AB-3 has the parent AB-1:
+
+  - `lotar list parent:AB-1` lists AB-3; `lotar list parent:ab-1` says "No tasks found" and exits 0.
+  - `lotar list -parent:ab-1` still lists AB-3; `-parent:AB-1` leaves it out.
+  - REST `GET /api/tasks/list?parent=ab-1` returns `total: 0`.
+  - `lotar list id:ab-3` finds AB-3.
+
+  **Also:** the filter table in `docs/help/list.md` names `parent` as the REST and MCP parameter, but MCP `task_list {"parent":"AB-1"}` is refused with `unknown property 'parent' is not allowed`. In MCP only `query: "parent:AB-1"` works.
+
+  **Where:** `apply_parent_filter` in `crates/lotar-tasks/src/services/task_list.rs`. It compares with `aliases_match` and loads the parent's own `children` list by the ID as typed; both need the exact case. `aliases_match` has other callers, so don't loosen it for all of them. MCP's fields are in `crates/lotar-lib/src/mcp/server/tools/tasks.rs` and `handlers/tasks.rs`.
+
+  ## Done when
+
+  - [x] `parent:ab-1` finds the same tickets as `parent:AB-1`, also those that only the parent lists in its `children`.
+  - [x] `-parent:ab-1` leaves out the same tickets as `-parent:AB-1`.
+  - [x] `lotar list`, REST (`parent=` and `query=`) and MCP (`query`) agree on this.
+  - [x] MCP `task_list` accepts `parent` (one ID, a comma list or an array) with the same result as `query: "parent:..."`, and `docs/help/mcp-tools.md` lists it.
+  - [x] An ID that names no task still finds nothing, as `dev1061_epic_progress_test.rs` expects.
+  - [x] Tests that fail before the fix cover the lowercase filter, its exclusion and the MCP parameter.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T02:26:13.844656+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T02:27:04.548119+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T02:27:04.802554+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T02:27:54.125502+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:27:56.855337+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9d2d7ad963baa9effa27393c398b622ba18171ca904243db3bbb14944a466b2
+- at: 2026-12-27T02:33:18.543081+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T02:33:31.532031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

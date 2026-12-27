@@ -18,7 +18,10 @@ pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
     let mut properties = JsonMap::new();
     properties.insert("title".into(), json!({"type": "string"}));
     properties.insert("description".into(), json!({"type": ["string", "null"]}));
-    properties.insert("project".into(), json!({"type": ["string", "null"]}));
+    properties.insert(
+        "project".into(),
+        json!({"type": ["string", "null"], "description": "A project's prefix, in any letter case, or its name. A name no project has starts a new project."}),
+    );
     properties.insert(
         "status".into(),
         json!({

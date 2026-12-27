@@ -450,10 +450,9 @@ impl AddHandler {
         // A new project, or one found by its full name without having it
         // configured, records its human-readable name; any other goes to the
         // running instance, if any (DEV-1171).
-        let records_name = |name: &String| {
-            !project_folder_exists(&write_root, &project_for_storage) || crate::utils::project::needs_project_name(name, &project_for_storage, &write_root)
-        };
-        let options = AddOptions { finding: finding_key.clone(), bundle, project_name: original_project_name.clone().filter(records_name) };
+        let records_name = |name: &String| crate::utils::project::records_project_name(name, &project_for_storage, &write_root);
+        let project_name = original_project_name.clone().filter(records_name);
+        let options = AddOptions { finding: finding_key.clone(), bundle, project_name, typed_project: false };
 
         // Created only now: opening storage bootstraps the workspace config,
         // which a dry run must not do.

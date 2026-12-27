@@ -1,17 +1,18 @@
 title: 'Dependency graph sorts version fields as numbers and text: 1.10 before 1.9'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T00:33:16.897496+00:00
-modified: 2026-12-27T02:21:25.518556+00:00
+modified: 2026-12-27T02:28:33.205392+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1931
   - DEV-1938
   - DEV-1944
+  - DEV-1948
+  - DEV-1523
 comments:
 - date: 2026-12-27T00:52:33.773905+00:00
   author: claude
@@ -124,6 +125,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041091045, on `8db26617e8ae` before a clean rebase'
+- date: 2026-12-27T02:28:09.289803+00:00
+  author: automation
+  text: DEV-1936 is on main (`@localtaskrepo/lotar` at `f79c330e2`, `step lotar` at `25f466747`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f79c330e2b3a9b8e92ba76bbfbc00e31fc35ad5d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: view/components/DependencyGraph.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A593061664dcad88aa170a98d0d7ce42d2f4597a1233e9b47760be7d09c5675aa
@@ -152,6 +163,8 @@ references:
 - attachment: dependencies-diagram-before-light-1920.489656e31b04334a8cda2498087d981a.png
 - attachment: dependencies-diagram-before-light-390.2454d996ae80384844e11a3290b28aa2.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8357feeeb93ca7118557dd0d958c0cbd44c6e26d9b2c7529e23aae8350246a92
+releases:
+- 34
 description: |-
   The dependency graph sorts a `type: version` field as ordinary values, so its cards can come in another order than the Tasks page. Found from the code during DEV-1931; not reproduced in a browser.
 
@@ -167,7 +180,6 @@ tags:
 - web-ui
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T00:33:18.566141+00:00
   actor: claude
@@ -279,4 +291,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1944"]}'
+- at: 2026-12-27T02:26:49.003518+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1948"]}'
+- at: 2026-12-27T02:28:06.822643+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T02:28:11.328754+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T02:28:14.917530+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-pending
+    new: web-ui, spare, ui, live-closing
+- at: 2026-12-27T02:28:18.621696+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T02:28:31.246633+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T02:28:33.205392+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-closing
+    new: web-ui, spare, ui
 fix_provider: claude

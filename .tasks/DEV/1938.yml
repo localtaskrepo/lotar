@@ -1,11 +1,10 @@
 title: 'Dependencies page: Sort by is blank when the URL sorts by a custom field'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T00:52:31.913973+00:00
-modified: 2026-12-27T02:17:24.855108+00:00
+modified: 2026-12-27T02:29:24.946331+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1936
   - DEV-1942
+  - DEV-1523
 comments:
 - date: 2026-12-27T01:05:23.104498+00:00
   author: claude
@@ -107,6 +107,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041013276, on `a9ab80819692` before a clean rebase'
+- date: 2026-12-27T02:28:49.313441+00:00
+  author: automation
+  text: DEV-1938 is on main (`@localtaskrepo/lotar` at `e2fb1c21b`, `step lotar` at `25f466747`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e2fb1c21b07a3160430e9246f7bb841754362535
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A610d24284b3c1316f71faf247db2cd2fecbf1c2e40443373cfb46ebdbcd6bcb0
 - attachment: dependencies-after-dark-1440.bc987b5d016c86612723f82fea0029fe.png
@@ -122,6 +132,8 @@ references:
 - attachment: dependencies-before-light-1920.5b51d26b4108f05d38d9485bc40a3c8f.png
 - attachment: dependencies-before-light-390.af29aab9ab35dfac8d2f9fc48eda69c4.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47b4ba8c0502e9a5519fb965e55d47a1e71a75f9a1b5042f995e4c24f527705a
+releases:
+- 34
 description: |-
   Seen in the browser during DEV-1936: `/dependencies?sort_by=field:affects&order=asc` sorts the graph by the field, but the "Sort by" box shows nothing. Its options in `view/pages/Dependencies.vue` are a fixed list (ID, Title, Priority, Status, Due date, Created, Updated), so a custom field sort works only from the URL or a saved filter.
 
@@ -141,7 +153,6 @@ tags:
 - web-ui
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T00:52:34.128230+00:00
   actor: claude
@@ -319,4 +330,37 @@ history:
   - field: tags
     old: web-ui, spare, ui, job-paused
     new: web-ui, spare, ui, live-pending
+- at: 2026-12-27T02:28:46.903365+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T02:28:50.963582+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T02:28:53.050001+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-pending
+    new: web-ui, spare, ui, live-closing
+- at: 2026-12-27T02:28:57.208288+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T02:29:17.706986+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T02:29:24.946331+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-closing
+    new: web-ui, spare, ui
 fix_provider: claude

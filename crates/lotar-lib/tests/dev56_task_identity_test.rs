@@ -78,6 +78,13 @@ fn rest_create(api: &ApiServer, project: &str, title: &str) -> String {
     body_of(&resp)["data"]["id"].as_str().unwrap().to_string()
 }
 
+/// `ABC-OPS` as a prefix has to be given explicitly: a create that names a new
+/// project generates its prefix, `AO` (DEV-1940).
+fn start_abc_ops(api: &ApiServer) {
+    let resp = api.handle_request(&mk_req("POST", "/api/projects/create", &[], json!({"name": "Operations", "prefix": "ABC-OPS"})));
+    assert!(resp.status < 300, "create project: {}", String::from_utf8_lossy(&resp.body));
+}
+
 fn rest_get(api: &ApiServer, id: &str) -> lotar::api_server::HttpResponse {
     api.handle_request(&mk_req("GET", "/api/tasks/get", &[("id", id)], json!({})))
 }
@@ -160,6 +167,7 @@ fn hyphenated_prefix_crud_comment_and_status_roundtrip() {
     let fx = isolated_workspace();
     let api = server();
 
+    start_abc_ops(&api);
     let id = rest_create(&api, "ABC-OPS", "Hyphenated identity");
     assert_eq!(id, "ABC-OPS-1", "first task numbered under ABC-OPS");
     assert!(fx.tasks_dir.join("ABC-OPS").join("1.yml").exists(), "file stored under the hyphenated project folder");
@@ -193,8 +201,10 @@ fn hyphenated_prefix_reference_and_sprint_boundaries() {
     let _fx = isolated_workspace();
     let api = server();
 
+    start_abc_ops(&api);
     let id = rest_create(&api, "ABC-OPS", "Refs and sprints");
     let id2 = rest_create(&api, "ABC-OPS", "Second task");
+    assert_eq!([id.as_str(), id2.as_str()], ["ABC-OPS-1", "ABC-OPS-2"]);
 
     // Link reference attach via REST.
     let resp = api.handle_request(&mk_req("POST", "/api/tasks/references/link/add", &[], json!({"id": id, "url": "https://example.com/ops"})));
@@ -229,7 +239,9 @@ fn hyphenated_prefix_reference_and_sprint_boundaries() {
 fn mcp_get_and_comment_support_hyphenated_ids() {
     let fx = isolated_workspace();
     let api = server();
+    start_abc_ops(&api);
     let id = rest_create(&api, "ABC-OPS", "MCP boundary");
+    assert_eq!(id, "ABC-OPS-1");
 
     let resp = mcall("task_get", json!({"id": id}));
     assert!(resp.get("error").is_none(), "task_get: {resp}");

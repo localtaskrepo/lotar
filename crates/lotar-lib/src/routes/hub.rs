@@ -100,7 +100,8 @@ impl Hub {
     }
 
     fn project_index(&self, projects: &BTreeMap<String, usize>, name: &str) -> Option<usize> {
-        if let Some(index) = projects.get(&name.trim().to_ascii_uppercase()) {
+        let name = name.trim();
+        if let Some(index) = projects.get(&name.to_ascii_uppercase()) {
             return Some(*index);
         }
         self.folders.iter().enumerate().find_map(|(index, folder)| {
@@ -136,8 +137,12 @@ impl Hub {
         // a folder, names the folder too; other writes, a project-scoped
         // repair included, keep their routing (DEV-1425, DEV-1426).
         // Reads of sprints, releases and sync reports take it as well (DEV-1575).
+        // A new ticket whose project no folder holds starts it there (DEV-1940).
         let own_only = path.starts_with("/api/sprints/") || path.starts_with("/api/releases/");
-        let by_folder = own_only || (read && path.starts_with("/api/sync/reports/")) || (path == "/api/relationships/repair" && project.is_none());
+        let by_folder = own_only
+            || (read && path.starts_with("/api/sync/reports/"))
+            || (path == "/api/relationships/repair" && project.is_none())
+            || path == "/api/tasks/add";
         let folder = match query("folder").filter(|_| by_folder) {
             Some(folder) => {
                 let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());

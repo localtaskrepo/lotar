@@ -543,6 +543,7 @@ export interface ActivityFeedItem {
 
 export interface TaskCreate {
     title: string
+    /** The project's prefix in any letter case, or its name. */
     project?: string
     /**
      * Initial status; validated against the target project's issue_states and

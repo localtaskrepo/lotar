@@ -1,11 +1,10 @@
 title: lotar task relationships remove with a mistyped ticket ID exits 0 and doesn't say the ticket is unknown
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T01:41:26.037634+00:00
-modified: 2026-12-27T02:21:28.389056+00:00
+modified: 2026-12-27T02:27:59.456543+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1940
   - DEV-1943
   - DEV-1936
+  - DEV-1523
 comments:
 - date: 2026-12-27T01:45:18.280494+00:00
   author: codex
@@ -114,9 +114,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041393812, on `f7795b3072b9` before a clean rebase'
+- date: 2026-12-27T02:27:49.386643+00:00
+  author: automation
+  text: DEV-1944 is on main (`@localtaskrepo/lotar` at `adedea90d`, `step lotar` at `25f466747`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: adedea90dfa7dab9a41a5c06d268c0a5fc59c04e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bb15b9ef466b02991d6808ec042159be584bfc95b94331de79f32941f02c51e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A805e873e2200971c0943cd7ec60349c632482eb172158c1faa5f635ec1cbc84e
+releases:
+- 34
 description: |-
   Removing a link with a wrong ticket ID looks like a success: the real link stays, and nothing names the mistake. Found in the spare pass DEV-1941.
 
@@ -139,7 +151,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T01:41:28.271995+00:00
   actor: claude
@@ -221,4 +232,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-27T02:27:46.643793+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T02:27:50.041615+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T02:27:52.024808+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T02:27:54.373569+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T02:27:58.866681+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T02:27:59.456543+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: codex

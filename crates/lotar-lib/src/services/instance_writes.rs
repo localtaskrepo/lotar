@@ -50,6 +50,8 @@ struct UpdateAnswer {
 pub struct Instance {
     url: String,
     actor: Option<String>,
+    /// Sent with [`crate::api_server::PROJECT_PREFIX_HEADER`].
+    project_is_prefix: bool,
 }
 
 /// The running instance that serves `tasks_dir` and accepts a connection
@@ -70,7 +72,7 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
             note(&format!("The instance at {url} does not answer; writing the task files directly"));
         }
     }
-    reachable.then(|| Instance { url, actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project) })
+    reachable.then(|| Instance { url, actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project), project_is_prefix: false })
 }
 
 /// Whether a running instance serves `tasks_dir`. A paused job's retry may
@@ -113,6 +115,9 @@ impl Instance {
         let mut request = agent.post(format!("{}{path}", self.url));
         if let Some(actor) = &self.actor {
             request = request.header(crate::api_server::CALLER_HEADER, actor);
+        }
+        if self.project_is_prefix {
+            request = request.header(crate::api_server::PROJECT_PREFIX_HEADER, "1");
         }
         // `--force-archived` and MCP `force_archived` hold in the instance too (DEV-1669).
         if crate::storage::operations::archived_writes_allowed() {
@@ -273,7 +278,7 @@ fn with_project(path: &str, project: Option<&str>) -> String {
 
 /// `?folder=<tasks_dir>`: a hub sends an unscoped relationship repair and
 /// sprint and release changes to the served folder at `tasks_dir`, not to
-/// its own (DEV-1425, DEV-1460).
+/// its own (DEV-1425, DEV-1460), as it does a create that starts a project (DEV-1940).
 pub(crate) fn with_folder(path: &str, tasks_dir: &Path) -> String {
     let folder = tasks_dir.canonicalize().unwrap_or_else(|_| tasks_dir.to_path_buf());
     let encoded: String = folder
@@ -293,19 +298,19 @@ pub(crate) fn with_folder(path: &str, tasks_dir: &Path) -> String {
 /// folder suggest, are the ones the service here would pick, from this
 /// process's configuration, identity and checkout, not the instance's: the
 /// instance infers nothing for a forwarded write (DEV-1171).
-fn create_body(root: &Path, request: &TaskCreate) -> LoTaRResult<serde_json::Value> {
+/// `project` is the prefix the request's project has here.
+fn create_body(root: &Path, request: &TaskCreate, project: &str) -> LoTaRResult<serde_json::Value> {
     use crate::utils::task_intel;
     let mut request = request.clone();
-    let project = TaskService::resolve_create_project(root, request.project.clone());
-    let config = TaskService::resolve_config_for_mutation(root, &project)?;
+    let config = TaskService::resolve_config_for_mutation(root, project)?;
     if request.reporter.as_deref().is_none_or(|reporter| reporter.trim().is_empty()) && config.auto_set_reporter {
         request.reporter = config
             .default_reporter
             .as_deref()
             .map(str::trim)
             .filter(|reporter| !reporter.is_empty())
-            .and_then(|reporter| crate::utils::identity::resolve_me_alias_for_project(reporter, Some(root), Some(&project)))
-            .or_else(|| crate::utils::identity::resolve_current_user_for_project(Some(root), Some(&project)));
+            .and_then(|reporter| crate::utils::identity::resolve_me_alias_for_project(reporter, Some(root), Some(project)))
+            .or_else(|| crate::utils::identity::resolve_current_user_for_project(Some(root), Some(project)));
     }
     if request.priority.is_none() {
         request.priority = task_intel::infer_priority_from_branch(&config).map(|priority| priority.as_str().to_string());
@@ -338,20 +343,35 @@ fn create_body(root: &Path, request: &TaskCreate) -> LoTaRResult<serde_json::Val
 
 /// [`FindingService::add`], through the running instance when one serves
 /// the folder. An add that names its project starts it here: the REST API
-/// takes no project name.
-pub fn add(storage: &mut Storage, request: TaskCreate, options: AddOptions, note: &dyn Fn(&str)) -> LoTaRResult<Added> {
-    let instance = options.project_name.is_none().then(|| instance_for(&storage.root_path, request.project.as_deref(), note)).flatten();
-    let Some(instance) = instance else {
+/// takes no project name. A typed project this folder doesn't have goes to
+/// the instance as typed, since a hub may hold it in another folder; one that
+/// no folder has starts in this one (DEV-1940).
+pub fn add(storage: &mut Storage, mut request: TaskCreate, mut options: AddOptions, note: &dyn Fn(&str)) -> LoTaRResult<Added> {
+    use crate::utils::project::{find_project, resolve_project_input};
+    let root = storage.root_path.clone();
+    if options.typed_project
+        && let Some(prefix) = request.project.as_deref().and_then(|name| find_project(name.trim(), &root))
+    {
+        request.project = Some(prefix);
+        options.typed_project = false;
+    }
+    let project = match request.project.as_deref() {
+        Some(name) if options.typed_project => resolve_project_input(name.trim(), &root),
+        _ => TaskService::resolve_create_project(&root, request.project.clone()),
+    };
+    let instance = options.project_name.is_none().then(|| instance_for(&root, Some(&project), note)).flatten();
+    let Some(mut instance) = instance else {
         return FindingService::add(storage, request, options);
     };
-    let mut body = create_body(&storage.root_path, &request)?;
+    instance.project_is_prefix = !options.typed_project;
+    let mut body = create_body(&root, &request, &project)?;
     if let Some(key) = &options.finding {
         body["finding"] = key.as_str().into();
     }
     if let Some(bundle) = &options.bundle {
         body["bundle"] = bundle.as_str().into();
     }
-    let mut answer = instance.post("/api/tasks/add", &body)?;
+    let mut answer = instance.post(&with_folder("/api/tasks/add", &root), &body)?;
     let finding = serde_json::from_value(answer["finding"].take()).map_err(json_error)?;
     let similar = serde_json::from_value::<Option<_>>(answer["similar"].take()).map_err(json_error)?.unwrap_or_default();
     Ok(Added { task: data(answer)?, finding, similar })

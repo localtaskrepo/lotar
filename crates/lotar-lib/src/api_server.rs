@@ -4,6 +4,11 @@ use std::collections::HashMap;
 /// sends to the running instance (DEV-1030); headers arrive lowercased.
 pub const CALLER_HEADER: &str = "x-lotar-actor";
 
+/// The request header of a forwarded create whose `project` is the prefix the
+/// sender chose, such as its default project's: the instance uses it as it is
+/// instead of looking it up as a name (DEV-1940).
+pub const PROJECT_PREFIX_HEADER: &str = "x-lotar-project-prefix";
+
 /// The request header that carries one of the sender's agent-job variables
 /// ([`crate::job_env::JOB_VARS`]), so the instance knows a write is
 /// part of a job's lifecycle (DEV-1030): `LOTAR_AGENT_JOB_ID` travels as

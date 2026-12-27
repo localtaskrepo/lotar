@@ -24,7 +24,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         // Report once (DEV-317): with `finding` an existing ticket for the
         // problem is returned instead of a new one.
         let reported = finding.is_some();
-        let options = crate::services::finding_service::AddOptions { finding, bundle, project_name: None };
+        let typed_project = !req.headers.contains_key(crate::api_server::PROJECT_PREFIX_HEADER);
+        let options = crate::services::finding_service::AddOptions { finding, bundle, project_name: None, typed_project };
         match crate::services::finding_service::FindingService::add(&mut storage, req_create, options) {
             Ok(added) => {
                 if added.created() {

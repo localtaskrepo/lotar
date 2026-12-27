@@ -143,7 +143,16 @@
             "schema": {
               "type": "string"
             },
-            "description": "Project prefix for the new task (e.g., TEST)"
+            "description": "Project for the new task when the body has none: its prefix in any letter case (e.g., TEST) or its name. A name no project has starts a new project."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "On a hub: the .tasks path of the served folder to create the task in, for a project no served folder has yet."
           }
         ],
         "requestBody": {
@@ -6120,7 +6129,8 @@
             "description": "Required; blank titles are rejected."
           },
           "project": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "The project's prefix in any letter case, or its name. A name no project has starts a new project."
           },
           "status": {
             "type": ["string", "null"],

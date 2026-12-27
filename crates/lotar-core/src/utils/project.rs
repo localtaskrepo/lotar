@@ -322,6 +322,12 @@ pub fn needs_project_name(name: &str, prefix: &str, tasks_dir: &std::path::Path)
         && resolve_project_input(name, tasks_dir) == prefix
 }
 
+/// Whether a create in `prefix` records `name`, as the user typed it, in the
+/// project's config: the create starts the project, or [`needs_project_name`].
+pub fn records_project_name(name: &str, prefix: &str, tasks_dir: &std::path::Path) -> bool {
+    project_folder(prefix, tasks_dir).is_none() || needs_project_name(name, prefix, tasks_dir)
+}
+
 /// Format a human-friendly project label given a prefix and optional display name.
 ///
 /// Rules mirror the web helpers:

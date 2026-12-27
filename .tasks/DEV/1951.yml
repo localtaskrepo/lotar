@@ -1,0 +1,202 @@
+title: 'Sync page: the end date of Report range has no label for screen readers'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-27T02:26:12.245068+00:00
+modified: 2026-12-27T02:33:19.167596+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1949
+comments:
+- date: 2026-12-27T02:33:03.886325+00:00
+  author: claude
+  text: |-
+    Both date fields of "Report range" now have their own name for screen readers: "Report range start" and "Report range end".
+
+    - **Change:** an `aria-label` on each field in `view/components/sync/SyncReportsCard.vue`; nothing visible changed.
+    - **Browser check** (Chromium): the fields were named "Report range to" and nothing; now they have the two names above. Clicking "Report range" focuses the start field at 1920, 1440 and 390 px.
+    - **Look:** before and after screenshots are byte-identical in all six pairs (light and dark; 1920, 1440, 390 px), with no sideways scrolling. They show the page without reports.
+    - **Test:** the new case in `view/__tests__/SyncHub.spec.ts` failed before the fix and passes now.
+    - **Overlap with main:** none.
+
+    **Screenshots**
+
+    - [sync-after-dark-1440](attachment:sync-after-dark-1440.e0ea5d753fa52c72cc40f6bb83d337b6.png)
+    - [sync-after-dark-1920](attachment:sync-after-dark-1920.140aeed3e6403964a38dfb5c5b2f33fc.png)
+    - [sync-after-dark-390](attachment:sync-after-dark-390.7705657daadd760d3373c593690fa8a8.png)
+    - [sync-after-light-1440](attachment:sync-after-light-1440.09c6f442beca3f37dff722b4763193cd.png)
+    - [sync-after-light-1920](attachment:sync-after-light-1920.821fc75319ecd4f8949be4c8384388cf.png)
+    - [sync-after-light-390](attachment:sync-after-light-390.255fb9752668a13e858137d681d3e06b.png)
+    - [sync-before-dark-1440](attachment:sync-before-dark-1440.e0ea5d753fa52c72cc40f6bb83d337b6.png)
+    - [sync-before-dark-1920](attachment:sync-before-dark-1920.140aeed3e6403964a38dfb5c5b2f33fc.png)
+    - [sync-before-dark-390](attachment:sync-before-dark-390.7705657daadd760d3373c593690fa8a8.png)
+    - [sync-before-light-1440](attachment:sync-before-light-1440.09c6f442beca3f37dff722b4763193cd.png)
+    - [sync-before-light-1920](attachment:sync-before-light-1920.821fc75319ecd4f8949be4c8384388cf.png)
+    - [sync-before-light-390](attachment:sync-before-light-390.255fb9752668a13e858137d681d3e06b.png)
+  report:
+    commits:
+    - hash: f47c9180f
+      what: names for the start and end field, with a unit test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: vitest SyncHub.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T022709.113Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ed8f62b98900b58d2b93dbdb0673e5aac5880efa2c79c63e3e53e0adaff7b06
+- attachment: sync-after-dark-1440.e0ea5d753fa52c72cc40f6bb83d337b6.png
+- attachment: sync-after-dark-1920.140aeed3e6403964a38dfb5c5b2f33fc.png
+- attachment: sync-after-dark-390.7705657daadd760d3373c593690fa8a8.png
+- attachment: sync-after-light-1440.09c6f442beca3f37dff722b4763193cd.png
+- attachment: sync-after-light-1920.821fc75319ecd4f8949be4c8384388cf.png
+- attachment: sync-after-light-390.255fb9752668a13e858137d681d3e06b.png
+- attachment: sync-before-dark-1440.e0ea5d753fa52c72cc40f6bb83d337b6.png
+- attachment: sync-before-dark-1920.140aeed3e6403964a38dfb5c5b2f33fc.png
+- attachment: sync-before-dark-390.7705657daadd760d3373c593690fa8a8.png
+- attachment: sync-before-light-1440.09c6f442beca3f37dff722b4763193cd.png
+- attachment: sync-before-light-1920.821fc75319ecd4f8949be4c8384388cf.png
+- attachment: sync-before-light-390.255fb9752668a13e858137d681d3e06b.png
+description: |-
+  On the Sync page, the end date of "Report range" has no name of its own. A screen reader announces a date field without saying what it is for.
+
+  **Found** on `0.18.0-next.51` with a check of `/sync` in Chromium at 390 and 1440 px: the second `datetime-local` field has no label, `aria-label`, title or placeholder.
+
+  **Where:** `view/components/sync/SyncReportsCard.vue`, lines 12 to 19. One `<label>` wraps both fields, and a label names only the first field in it. The first is therefore called "Report range to", which doesn't say it is the start.
+
+  ## Done when
+
+  - [x] The two fields have different accessible names that say start and end, such as "Report range start" and "Report range end".
+  - [x] Clicking the visible text "Report range" still focuses the start field.
+  - [x] The card looks the same as before at 1920, 1440 and 390 px.
+  - [x] A unit test that fails before the fix finds each field by its name.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T02:26:15.508420+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T02:27:08.323350+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T02:27:08.696446+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T02:28:11.912780+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:28:17.588366+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ed8f62b98900b58d2b93dbdb0673e5aac5880efa2c79c63e3e53e0adaff7b06
+- at: 2026-12-27T02:32:41.254296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1440.e0ea5d753fa52c72cc40f6bb83d337b6.png
+- at: 2026-12-27T02:32:41.382588+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1920.140aeed3e6403964a38dfb5c5b2f33fc.png
+- at: 2026-12-27T02:32:41.508136+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-390.7705657daadd760d3373c593690fa8a8.png
+- at: 2026-12-27T02:32:41.659850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1440.09c6f442beca3f37dff722b4763193cd.png
+- at: 2026-12-27T02:32:41.802784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1920.821fc75319ecd4f8949be4c8384388cf.png
+- at: 2026-12-27T02:32:41.936015+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-390.255fb9752668a13e858137d681d3e06b.png
+- at: 2026-12-27T02:32:42.093015+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1440.e0ea5d753fa52c72cc40f6bb83d337b6.png
+- at: 2026-12-27T02:32:42.238866+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1920.140aeed3e6403964a38dfb5c5b2f33fc.png
+- at: 2026-12-27T02:32:42.366850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-390.7705657daadd760d3373c593690fa8a8.png
+- at: 2026-12-27T02:32:42.519605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1440.09c6f442beca3f37dff722b4763193cd.png
+- at: 2026-12-27T02:32:42.649912+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1920.821fc75319ecd4f8949be4c8384388cf.png
+- at: 2026-12-27T02:32:42.774207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-390.255fb9752668a13e858137d681d3e06b.png
+- at: 2026-12-27T02:32:45.300402+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:32:52.552882+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:32:56.696378+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:32:57.213346+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:33:19.167596+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

@@ -208,6 +208,7 @@ pub struct TaskOrderResponse {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TaskCreate {
     pub title: String,
+    /// REST and MCP take a prefix in any letter case or a project name; the service takes the prefix.
     pub project: Option<String>,
     /// Initial status; validated against the target project's config. When
     /// omitted, branch inference or the project default applies atomically.

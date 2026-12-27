@@ -1,17 +1,72 @@
 title: lotar scan gives a ticket from a BUG or Chore comment the default type Feature
-status: InProgress
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T01:54:41.167198+00:00
-modified: 2026-12-27T02:19:09.938067+00:00
+modified: 2026-12-27T02:30:40.017646+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1946
+  - DEV-1936
+  - DEV-1947
+comments:
+- date: 2026-12-27T02:26:48.317493+00:00
+  author: claude
+  text: |-
+    **`// BUG: x` now creates a Bug and `// chore: x` a Chore, from the CLI and from the Scan page.**
+
+    - **Rule:** a signal word that is one of the project's issue types gives the type, in any letter case, spelled as in the config. `[type=...]` wins. Any other word gets the default type, as before.
+    - **Where:** one shared place, `FindingCheck::attributes` in `scan_service.rs`, which both scans already use. `Scanner::signal_word` is new and tells which word matched.
+    - **Tests:** `dev1948_scan_type_from_word_test.rs` runs every case through both scans: default and own type names, `[type=...]`, `scan.enable_ticket_words: false`, and a comment that already has a key. The three tests for the new behaviour failed before the change.
+    - **Docs:** `docs/help/scan.md` says which type a ticket gets.
+    - **Not changed:** a dry run doesn't show the type, and existing tickets keep theirs.
+    - **Overlap:** none with `main` or the running DEV-1947. The branch started on an older copy of DEV-1936 (`5b70899e5`); I compared it with `f79c330e2` in `main` (same code) and rebased without it.
+  report:
+    commits:
+    - hash: 17c422d08
+      what: scan takes the ticket type from a signal word that is an issue type
+    dropped:
+    - hash: 5b70899e5
+      what: older copy of DEV-1936, already in main as f79c330e2
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (217 scan, relocation, mention and help tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 UI unit spec, no smoke spec reached
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: left to the merge
+    next: Review on another model, then merge
+  job: job-20261227T015903.887Z-6
+- date: 2026-12-27T02:30:05.456966+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `17c422d08` on `agent/DEV-1948` (`crates/lotar-core/src/scanner.rs`, `crates/lotar-lib/src/services/scan_service.rs`, `crates/lotar-lib/tests/dev1948_scan_type_from_word_test.rs`, `docs/help/scan.md`), along with `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `crates/lotar-core/src/utils/scan.rs`, related tickets (`DEV-1946`, `DEV-1936`, `DEV-1947`, `DEV-287`), and recent `main` history on the touched files.
+    - **Done when:** every requirement holds. Both CLI and REST scans share `FindingCheck::attributes` in `scan_service.rs`; `Scanner::signal_word` reuses `match_signal_in_body(comment_body(comment))`; issue type names are matched case-insensitively (Unicode-aware) against `config.issue_types.values` and stored in the config's spelling; `[type=...]` wins and invalid values still fail the line; keyed comments skip attribute creation; `docs/help/scan.md` documents the rule.
+    - **Checks:** `worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/scan|relocat|mention|help|dev1948/)'` (214 tests including all 5 in `dev1948_scan_type_from_word_test`), `npm run lint`, and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 tests) all passed.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|relocat|mention|help|dev1948/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261227T022701.546Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34e41f565e157bb0def1f2184255655e9c76199af04a29388bdb989f00c8988c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d79f4fcd7a584261732713239ed59c91a22cfbd584904cec22b6780f505a690
 description: |-
   `lotar scan` treats the project's issue types as signal words, but the ticket it creates gets the default type. `// BUG: crashes on empty input` becomes a Feature, so it is missing from `type:Bug`, `has:bug` and the bug figures in Insights until someone corrects it.
 
@@ -32,14 +87,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A comment whose signal word is one of the project's issue types, in any letter case, creates a ticket of that type, spelled as in the config: `// BUG: x` gives Bug, `// chore: x` gives Chore. The names come from the project's config, never from the code.
-  - [ ] `[type=...]` in the comment wins over the signal word. An invalid value still fails that line, as now.
-  - [ ] Any other word gets the default type, as now: `TODO`, `FIXME`, `HACK`, `NOTE`, custom `scan.signal_words`, and `BUG` in a project without such a type.
-  - [ ] With `scan.enable_ticket_words: false`, a word that still matches because it is a signal word (`BUG`) follows the same rule.
-  - [ ] Comments that already carry a ticket ID change no ticket's type.
-  - [ ] CLI scan and REST scan (the Scan page) give the same result.
-  - [ ] Tests that fail before the change cover both, `[type=...]` winning, and a project with its own type names.
-  - [ ] `docs/help/scan.md` says which type a ticket gets.
+  - [x] A comment whose signal word is one of the project's issue types, in any letter case, creates a ticket of that type, spelled as in the config: `// BUG: x` gives Bug, `// chore: x` gives Chore. The names come from the project's config, never from the code.
+  - [x] `[type=...]` in the comment wins over the signal word. An invalid value still fails that line, as now.
+  - [x] Any other word gets the default type, as now: `TODO`, `FIXME`, `HACK`, `NOTE`, custom `scan.signal_words`, and `BUG` in a project without such a type.
+  - [x] With `scan.enable_ticket_words: false`, a word that still matches because it is a signal word (`BUG`) follows the same rule.
+  - [x] Comments that already carry a ticket ID change no ticket's type.
+  - [x] CLI scan and REST scan (the Scan page) give the same result.
+  - [x] Tests that fail before the change cover both, `[type=...]` winning, and a project with its own type names.
+  - [x] `docs/help/scan.md` says which type a ticket gets.
 tags:
 - spare
 history:
@@ -70,3 +125,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34e41f565e157bb0def1f2184255655e9c76199af04a29388bdb989f00c8988c
+- at: 2026-12-27T02:26:47.981846+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-27T02:26:49.004147+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1936","DEV-1947"]}'
+- at: 2026-12-27T02:27:01.040910+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T02:27:50.123526+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d79f4fcd7a584261732713239ed59c91a22cfbd584904cec22b6780f505a690
+- at: 2026-12-27T02:30:07.625258+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T02:30:40.017646+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

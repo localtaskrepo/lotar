@@ -1,16 +1,19 @@
 title: 'Dependencies page: Sort by shows blank for malformed sort_by=custom: with empty field name'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: antigravity
+assignee: '@fix'
 created: 2026-12-27T01:41:12.586675+00:00
-modified: 2026-12-27T01:41:31.041411+00:00
+modified: 2026-12-27T02:36:04.500686+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-1938
   related:
   - DEV-1938
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac824ff5de7aeea60a03f73b475001e9bb7fef40c9b36656b5eff2ce2f7c5e513
 description: |-
   In `view/pages/Dependencies.vue`, `sortOptions` checks `if (active.startsWith('custom:')) fields.add(active.slice('custom:'.length))`. When the URL has a malformed `sort_by=custom:` (or `sort_by=custom:   `), `normalizeSortBy` returns `null`, `activeSort` keeps `'custom:'`, and `sortOptions` adds an empty field name `''` to `fieldLabels`, producing a blank `<option>` label instead of showing `'custom:'` as written.
 
@@ -21,6 +24,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- spare
 history:
 - at: 2026-12-27T01:41:15.328530+00:00
   actor: claude
@@ -32,3 +36,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1938"]}'
+- at: 2026-12-27T02:31:17.704846+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, spare
+- at: 2026-12-27T02:31:20.118026+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T02:36:02.894225+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:36:04.500686+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac824ff5de7aeea60a03f73b475001e9bb7fef40c9b36656b5eff2ce2f7c5e513
