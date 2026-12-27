@@ -3,10 +3,11 @@ import {
     type AutomationRecord,
     buildAutomationRuleFromDraft,
     buildAutomationYamlDocument,
+    createSetFieldDraft,
     getEditableRuleState,
     parseAutomationYamlDocument,
 } from '../utils/automationRules'
-import { describeAutomationRule, templateVariables } from '../utils/automationText'
+import { describeActionSteps, describeAutomationRule, templateVariables } from '../utils/automationText'
 
 function roundTrip(rule: AutomationRecord) {
     const state = getEditableRuleState(rule)
@@ -250,5 +251,50 @@ describe('automation yaml documents', () => {
         const broken = parseAutomationYamlDocument('automation: [unclosed')
         expect(broken.rules).toEqual([])
         expect(broken.parseError).toBeTruthy()
+    })
+
+    it('keeps a set value that clears its field (DEV-2047)', () => {
+        const yaml = `automation:
+  rules:
+    - name: Reset
+      on:
+        updated:
+          set: { assignee: null, reporter: ~, due_date: , effort: '', description: null, tags: [], priority: null, custom_fields: { team: null } }
+`
+        const rule = parseAutomationYamlDocument(yaml).rules[0]!
+        const cleared = {
+            assignee: null,
+            reporter: null,
+            due_date: null,
+            effort: '',
+            description: null,
+            tags: [],
+            custom_fields: { team: null },
+        }
+        // Another rule was edited: this one is saved as it was read.
+        expect(parseAutomationYamlDocument(buildAutomationYamlDocument([rule])).rules[0]).toEqual({
+            name: 'Reset',
+            on: { updated: { set: cleared } },
+        })
+        // This rule was edited in the form.
+        const { state, rebuilt } = roundTrip(rule)
+        expect(state.unsupportedReasons).toEqual([])
+        expect(rebuilt.on).toEqual({ updated: { set: { ...cleared, effort: null, tags: null } } })
+        expect(describeActionSteps((rule.on as AutomationRecord).updated)).toEqual([
+            'clear assignee',
+            'clear reporter',
+            'clear due date',
+            'clear effort',
+            'clear description',
+            'clear tags',
+            'clear team',
+        ])
+    })
+
+    it('adds no clear for a field left without a value (DEV-2047)', () => {
+        const { draft } = getEditableRuleState({ name: 'New', on: { updated: { set: { status: 'Done' } } } })
+        const action = draft.eventActions.find((entry) => entry.event === 'updated')!
+        action.setFields.push({ ...createSetFieldDraft(), field: 'assignee' })
+        expect(buildAutomationRuleFromDraft(draft).on).toEqual({ updated: { set: { status: 'Done' } } })
     })
 })

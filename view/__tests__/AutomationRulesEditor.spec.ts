@@ -227,6 +227,25 @@ describe('AutomationRuleDialog (DEV-241)', () => {
         wrapper.unmount()
     })
 
+    it('shows an action that clears a field and drops it once another field is picked (DEV-2047)', async () => {
+        const modelValue =
+            "automation:\n  rules:\n    - name: Reset\n      on:\n        updated:\n          set: { due_date: '', assignee: '' }\n"
+        const wrapper = mount(AutomationRulesEditor, { props: { modelValue }, attachTo: document.body })
+        await flushPromises()
+        await byTestId(wrapper, 'automation-edit-0').trigger('click')
+        await flushPromises()
+        expect(byTestId(wrapper, 'automation-set-due_date').attributes('placeholder')).toBe('Empty: clears the field')
+        expect(byTestId(wrapper, 'automation-set-assignee').text()).toContain('Empty: clears the field')
+
+        await wrapper.find('select[aria-label="Field to set"]').setValue('effort')
+        expect(byTestId(wrapper, 'automation-set-effort').attributes('placeholder')).toBe('e.g. 3d, 5h, 2pt')
+        await byTestId(wrapper, 'automation-rule-save').trigger('click')
+        expect(parseAutomationYamlDocument(lastYaml(wrapper)).rules[0]!.on).toEqual({
+            updated: { set: { assignee: null } },
+        })
+        wrapper.unmount()
+    })
+
     it('offers placeholders for the chosen triggers and previews them on a task', async () => {
         api.getTask.mockResolvedValue({ id: 'DEV-7', title: 'Fix login', tags: [], status: 'Todo' })
         api.simulateAutomation.mockResolvedValue({

@@ -833,6 +833,41 @@ fn command_runner_failure_fires_job_failed() {
     assert!(refreshed.tags.iter().any(|t| t == "cmd-error"));
 }
 
+/// DEV-2047: a job rule clears the fields it sets to null.
+#[cfg(unix)]
+#[test]
+fn a_job_rule_clears_a_null_field() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = TestFixtures::new();
+    let script = write_stub_agent_script(fixtures.get_temp_path(), "clear.sh", "#!/bin/sh\nexit 1\n");
+    fixtures.create_config_in_dir(&fixtures.tasks_root, &format!("agents:\n  clear:\n    runner: command\n    command: \"{}\"\n", script.to_string_lossy()));
+    let rules = "automation:\n  rules:\n    - name: Let go\n      on:\n        job_failed:\n          set: { assignee: null, tags: ~, priority: null }\n";
+    AutomationService::set(&fixtures.tasks_root, None, rules).expect("set automation");
+
+    let mut storage = fixtures.create_storage();
+    let created = TaskService::create(
+        &mut storage,
+        TaskCreate { title: "Let go".to_string(), project: Some("CLR".to_string()), tags: vec!["seed".to_string()], ..Default::default() },
+    )
+    .expect("create task");
+    TaskService::update(&mut storage, &created.id, TaskUpdate { assignee: Some("@clear".to_string()), ..Default::default() }).expect("update assignee");
+    let job = job_for_ticket(&created.id);
+    assert!(wait_for_job_status(&job.id, "failed", 3000), "job did not fail in time");
+
+    // The comment on the skipped priority is the rule's last step.
+    let start = Instant::now();
+    let task = loop {
+        let task = TaskService::get(&storage, &created.id, None).expect("get task");
+        if task.comments.iter().any(|comment| comment.text.contains("'Let go' didn't set priority ''")) {
+            break task;
+        }
+        assert!(start.elapsed() < Duration::from_millis(WAIT_FLOOR_MS), "rule did not run: {task:?}");
+        sleep(Duration::from_millis(50));
+    };
+    assert_eq!((task.assignee, task.tags, task.priority), (None, vec![], created.priority));
+}
+
 /// DEV-617: a `job: { error: ... }` condition sees why a job failed, so
 /// rules can treat one kind of failure apart from the others. (A usage limit
 /// no longer fails the job: it pauses, DEV-584.)

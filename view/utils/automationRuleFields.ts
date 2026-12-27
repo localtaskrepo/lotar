@@ -17,7 +17,7 @@ export function usesPersonPicker(field: string, operator?: string) {
 
 export function actionHasContent(action: AutomationEventActionDraft) {
     return Boolean(
-        action.setFields.some((row) => row.value.trim()) ||
+        action.setFields.some((row) => row.value.trim() || row.clears) ||
         action.addFields.some((row) => row.value.trim()) ||
         action.removeFields.some((row) => row.value.trim()) ||
         action.comment.trim() ||

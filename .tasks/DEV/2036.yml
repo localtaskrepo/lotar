@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:25:50.432246+00:00
-modified: 2026-12-27T10:26:07.360832+00:00
+modified: 2026-12-27T10:50:43.928832+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -64,6 +64,33 @@ comments:
       reason: merge runs the full suites
     next: Merge agent/DEV-2036 into main
   job: job-20261227T102258.797Z-10
+- date: 2026-12-27T10:50:42.680451+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2036` is in `main`.
+
+    - Rebased `agent/DEV-2036` onto `main` (`9469871231c1`): `8b2af5783845`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `8b2af5783845`: https://github.com/localtaskrepo/lotar/actions/runs/52094733068
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2036` onto `main` (`9d09f28a0d38`): `18b651eb2da3`
+    - The CI run passed on `8b2af5783845`, and the rebase onto `main` was clean: `18b651eb2da3` landed without a new run
+    - Fast-forwarded `main` to `18b651eb2da3`
+    - Amended the pending `.tasks` changes into the merged commit: `fd3d5e9f91b9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: fd3d5e9f9
+      what: DEV-2036 lotar config show prints default.strict-members, a key the config file doesn't read
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52094733068, on `8b2af5783845` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52094733068, on `8b2af5783845` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52094733068, on `8b2af5783845` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aef412140982ae1783050356fb76ed6a78d75c4bba1ce1d3a7b3b4001ccfef2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4955adf0eee4cc97aa63357a3244a6b602679c7b7663e329b8596121a898adc
@@ -80,6 +107,7 @@ description: |-
 tags:
 - config
 - spare
+- live-pending
 history:
 - at: 2026-12-27T08:25:52.301832+00:00
   actor: claude
@@ -155,4 +183,10 @@ history:
   - field: tags
     old: config, spare, review-passed
     new: config, spare
+- at: 2026-12-27T10:50:43.928832+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, live-pending
 fix_provider: claude

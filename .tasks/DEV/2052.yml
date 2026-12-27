@@ -1,16 +1,18 @@
 title: A mistake inside a sync remote's mapping passes config validate and sync check, and the field silently never syncs
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T09:56:04.078951+00:00
-modified: 2026-12-27T09:56:34.721110+00:00
+modified: 2026-12-27T10:53:07.902125+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2048
   - DEV-2028
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8700eda2f7b7353a87cdce412f7c57e74274ed4a5c97cc3db8e3999facd93813
 description: |-
   A misspelled field name, status or GitHub state inside `remotes.<name>.mapping` is accepted everywhere. The push reports success, but leaves that field out. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
 
@@ -65,3 +67,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T10:53:03.899769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T10:53:07.902125+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8700eda2f7b7353a87cdce412f7c57e74274ed4a5c97cc3db8e3999facd93813

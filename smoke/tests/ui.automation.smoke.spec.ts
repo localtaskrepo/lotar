@@ -340,6 +340,43 @@ describe.concurrent('UI Automation page smoke tests', () => {
         }
     });
 
+    it('keeps a rule that clears fields when it is edited (DEV-2047)', async ({ expect }) => {
+        const rules =
+            'automation:\n  rules:\n    - name: Reset\n      on:\n        updated:\n          set:\n            assignee: null\n            due_date: ~\n            tags:\n';
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': BASE_CONFIG, '.tasks/automation.yml': rules },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/automations`, async (page) => {
+                    const summary = page.getByTestId('automation-rule-0');
+                    await summary.waitFor({ timeout: 15_000 });
+                    expect((await summary.textContent())?.replace(/\s+/g, ' ')).toContain(
+                        'then clear assignee, clear due date, clear tags',
+                    );
+                    await page.getByTestId('automation-edit-0').click();
+                    const dialog = page.getByTestId('automation-rule-dialog');
+                    await dialog.getByTestId('automation-rule-name').fill('Reset ticket');
+                    await dialog.getByTestId('automation-rule-save').click();
+                    await dialog.waitFor({ state: 'detached' });
+                    const saved = page.waitForResponse('**/api/automation/set');
+                    await page.getByRole('button', { name: 'Save rules', exact: true }).click();
+                    expect((await saved).ok()).toBe(true);
+                });
+                const text = await workspace.read('.tasks/automation.yml');
+                expect(text).toContain('name: Reset ticket');
+                // A saved rule keeps its own notation for what didn't change.
+                expect(text).toMatch(/set:\n\s+assignee: null\n\s+due_date: ~\n\s+tags:\s*\n/);
+                expect(text).not.toContain('effort');
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('runs a manual rule now, and a switched-off rule cannot run (DEV-241)', async ({ expect }) => {
         const rules = `automation:
   rules:

@@ -81,6 +81,8 @@ export interface AutomationSetFieldDraft {
     field: string
     customFieldKey: string
     value: string
+    /** The rule clears this field, so an empty value is kept on save (DEV-2047). */
+    clears?: boolean
 }
 
 export interface AutomationListFieldDraft {
@@ -283,6 +285,17 @@ const SUPPORTED_SET_FIELDS = new Set([
     'tags',
     'labels',
     'custom_fields',
+])
+/** Fields a rule clears with an empty value; a task can't be without the others. */
+export const CLEARABLE_SET_FIELDS = new Set([
+    'assignee',
+    'reporter',
+    'due_date',
+    'effort',
+    'description',
+    'tags',
+    'label',
+    'labels',
 ])
 const SUPPORTED_LIST_FIELDS = new Set(['tags', 'labels', 'sprint', 'release', 'depends_on', 'blocks', 'related'])
 
@@ -771,6 +784,7 @@ function extractEventActionDraft(event: AutomationEventKey, action: unknown): Au
                         field: 'custom_field',
                         customFieldKey: customKey,
                         value: customValue == null ? '' : displayText(customValue),
+                        clears: isEmptySetValue(customValue),
                     })
                 }
                 continue
@@ -782,6 +796,7 @@ function extractEventActionDraft(event: AutomationEventKey, action: unknown): Au
                 field: key === 'type' ? 'type' : key,
                 customFieldKey: '',
                 value: formatValue(value),
+                clears: CLEARABLE_SET_FIELDS.has(key) && isEmptySetValue(value),
             })
         }
     }
@@ -967,14 +982,14 @@ function buildActionFromDraft(actionDraft: AutomationEventActionDraft): Automati
 
     actionDraft.setFields.forEach((entry) => {
         const value = entry.value.trim()
-        if (!value) return
+        if (!value && !entry.clears) return
         if (entry.scope === 'custom_field') {
             const key = entry.customFieldKey.trim()
             if (!key) return
-            customFields[key] = parseYamlScalar(value)
+            customFields[key] = value ? parseYamlScalar(value) : null
             return
         }
-        set[entry.field === 'type' ? 'type' : entry.field] = parseSetValue(entry.field, value)
+        set[entry.field] = value ? parseSetValue(entry.field, value) : null
     })
 
     if (Object.keys(customFields).length) {
@@ -1179,6 +1194,23 @@ function compactAutomationRecord(value: AutomationRecord): AutomationRecord {
         : {}
 }
 
+/** Whether a `set` value clears its field: null, an empty text or an empty list. */
+export function isEmptySetValue(value: unknown): boolean {
+    return value == null || value === '' || (Array.isArray(value) && value.length === 0)
+}
+
+/** An action's `set` keeps the empty values that clear a field (DEV-2047). */
+function compactSet(set: AutomationRecord): AutomationRecord | undefined {
+    const record: AutomationRecord = {}
+    for (const [key, entry] of Object.entries(set)) {
+        const clears = CLEARABLE_SET_FIELDS.has(key) && isEmptySetValue(entry)
+        const customFields = key === 'custom_fields' && isRecord(entry) && Object.keys(entry).length > 0
+        const kept = clears || customFields ? entry : compactAutomationValue(entry)
+        if (kept !== undefined) record[key] = kept
+    }
+    return Object.keys(record).length ? record : undefined
+}
+
 function compactAutomationValue(value: unknown): unknown {
     if (value == null) {
         return undefined
@@ -1195,7 +1227,7 @@ function compactAutomationValue(value: unknown): unknown {
 
     const record: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-        const compacted = compactAutomationValue(entry)
+        const compacted = key === 'set' && isRecord(entry) ? compactSet(entry) : compactAutomationValue(entry)
         if (compacted === undefined) {
             continue
         }

@@ -723,30 +723,41 @@ impl<'de> Deserialize<'de> for AutomationRunAction {
     }
 }
 
+/// A key without a value (`null`, `~` or nothing) reads as the empty value,
+/// so it clears the field; a key left out stays `None` (DEV-2047).
+fn null_as_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Option::deserialize(deserializer).map(|value| Some(value.unwrap_or_default()))
+}
+
+/// [`null_as_empty`] for tags.
+fn null_as_no_tags<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<StringOrVec>, D::Error> {
+    Option::deserialize(deserializer).map(|value| Some(value.unwrap_or_else(|| StringOrVec::List(Vec::new()))))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AutomationActionSet {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub assignee: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub reporter: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub priority: Option<String>,
-    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", rename = "type", skip_serializing_if = "Option::is_none")]
     pub task_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_empty", skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_no_tags", skip_serializing_if = "Option::is_none")]
     pub tags: Option<StringOrVec>,
-    #[serde(default, alias = "label", alias = "labels", skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "null_as_no_tags", alias = "label", alias = "labels", skip_serializing_if = "Option::is_none")]
     pub labels: Option<StringOrVec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_fields: Option<BTreeMap<String, serde_yaml_ng::Value>>,

@@ -1,5 +1,11 @@
 import type { TaskDTO } from '../api/types'
-import { EVENT_ALIAS_TO_KEY, type AutomationEventKey, type AutomationRecord } from './automationRules'
+import {
+    CLEARABLE_SET_FIELDS,
+    EVENT_ALIAS_TO_KEY,
+    isEmptySetValue,
+    type AutomationEventKey,
+    type AutomationRecord,
+} from './automationRules'
 import { displayText } from './text'
 
 /**
@@ -178,11 +184,14 @@ export function describeActionSteps(action: unknown): string[] {
     const steps: string[] = []
     if (record.set && typeof record.set === 'object') {
         for (const [key, value] of Object.entries(record.set as AutomationRecord)) {
-            if (value == null) continue
-            if (key === 'custom_fields' && typeof value === 'object') {
+            if (key === 'custom_fields' && value && typeof value === 'object') {
                 for (const [field, fieldValue] of Object.entries(value as AutomationRecord)) {
-                    steps.push(`set ${field} to ${String(fieldValue)}`)
+                    steps.push(isEmptySetValue(fieldValue) ? `clear ${field}` : `set ${field} to ${String(fieldValue)}`)
                 }
+                continue
+            }
+            if (isEmptySetValue(value)) {
+                if (CLEARABLE_SET_FIELDS.has(key)) steps.push(`clear ${FIELD_NAMES[key] ?? key}`)
                 continue
             }
             if (key === 'tags' || key === 'labels') {

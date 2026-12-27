@@ -1444,6 +1444,11 @@ pub struct SimulatedAction {
     pub description: String,
 }
 
+/// The preview's line for a field an empty value clears.
+fn set_or_clear(label: &str, value: &str) -> String {
+    if value.trim().is_empty() { format!("Clear {label}") } else { format!("Set {label} to '{value}'") }
+}
+
 /// Describe what an automation action would do
 fn describe_action(
     action: &AutomationAction,
@@ -1458,18 +1463,15 @@ fn describe_action(
     }
 
     if let Some(set) = action.set.as_ref() {
-        let expand = |preview: &mut PreviewContext, value: &String| preview.expand(value);
-        if let Some(value) = set.status.as_ref() {
-            push(&mut actions, "set_status", format!("Set status to '{}'", expand(preview, value)));
-        }
-        if let Some(value) = set.priority.as_ref() {
-            push(&mut actions, "set_priority", format!("Set priority to '{}'", expand(preview, value)));
-        }
-        if let Some(value) = set.task_type.as_ref() {
-            push(&mut actions, "set_type", format!("Set type to '{}'", expand(preview, value)));
+        // An empty value clears its field; one every ticket has stays as it is.
+        for (value, action, label) in [(&set.status, "set_status", "status"), (&set.priority, "set_priority", "priority"), (&set.task_type, "set_type", "type")]
+        {
+            if let Some(value) = value.as_ref().map(|value| preview.expand(value)).filter(|value| !value.trim().is_empty()) {
+                push(&mut actions, action, format!("Set {label} to '{value}'"));
+            }
         }
         if let Some(value) = set.assignee.as_ref() {
-            let value = expand(preview, value);
+            let value = preview.expand(value);
             let resolved = if value == "@me" {
                 "current user".to_string()
             } else if value == "@reporter" {
@@ -1477,34 +1479,31 @@ fn describe_action(
             } else if value.starts_with('@') && config.is_agent(&value[1..]) {
                 format!("agent '{}'", &value[1..])
             } else {
-                value.clone()
+                value
             };
-            push(&mut actions, "set_assignee", format!("Set assignee to {}", resolved));
+            let description = if resolved.trim().is_empty() { "Clear assignee".to_string() } else { format!("Set assignee to {resolved}") };
+            push(&mut actions, "set_assignee", description);
         }
-        if let Some(value) = set.reporter.as_ref() {
-            push(&mut actions, "set_reporter", format!("Set reporter to '{}'", expand(preview, value)));
+        if let Some(value) = set.title.as_ref().map(|value| preview.expand(value)).filter(|value| !value.trim().is_empty()) {
+            push(&mut actions, "set_title", format!("Set title to '{value}'"));
         }
-        if let Some(value) = set.title.as_ref() {
-            push(&mut actions, "set_title", format!("Set title to '{}'", expand(preview, value)));
+        for (value, action, label) in [
+            (&set.reporter, "set_reporter", "reporter"),
+            (&set.description, "set_description", "description"),
+            (&set.due_date, "set_due_date", "due date"),
+            (&set.effort, "set_effort", "effort"),
+        ] {
+            if let Some(value) = value.as_ref().map(|value| preview.expand(value)) {
+                push(&mut actions, action, set_or_clear(label, &value));
+            }
         }
-        if let Some(value) = set.description.as_ref() {
-            push(&mut actions, "set_description", format!("Set description to '{}'", expand(preview, value)));
-        }
-        if let Some(value) = set.due_date.as_ref() {
-            push(&mut actions, "set_due_date", format!("Set due date to '{}'", expand(preview, value)));
-        }
-        if let Some(value) = set.effort.as_ref() {
-            push(&mut actions, "set_effort", format!("Set effort to '{}'", expand(preview, value)));
-        }
-        if let Some(values) = set.tags.as_ref().or(set.labels.as_ref()).map(StringOrVec::as_vec) {
-            push(&mut actions, "set_tags", format!("Set tags: {}", values.join(", ")));
+        if let Some(values) = set.tags.as_ref().or(set.labels.as_ref()).map(|values| normalize_tags(values.as_vec())) {
+            let description = if values.is_empty() { "Clear tags".to_string() } else { format!("Set tags: {}", values.join(", ")) };
+            push(&mut actions, "set_tags", description);
         }
         if let Some(map) = set.custom_fields.as_ref() {
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            for key in keys {
-                let shown = crate::types::custom_value_to_string(&map[key]);
-                push(&mut actions, "set_custom_field", format!("Set custom field '{}' to '{}'", key, shown));
+            for (key, value) in map {
+                push(&mut actions, "set_custom_field", set_or_clear(&format!("custom field '{key}'"), &crate::types::custom_value_to_string(value)));
             }
         }
     }
@@ -1706,6 +1705,10 @@ fn simulate_action(
                 }
                 continue;
             }
+            if field.is_empty_required(value) {
+                preview.warn(format!("The {} can't be empty: the rule would skip it", field.label()));
+                continue;
+            }
             let problem = if *field == CheckedField::DueDate { "Unreadable" } else { "Unknown" };
             preview.warn(format!("{problem} {} '{}' would be skipped", field.label(), value));
         }
@@ -1735,13 +1738,13 @@ fn simulate_action(
                 preview.warn(format!("Assignee '{}' is chosen when the rule runs; the preview shows the token", value.trim()));
                 simulated.assignee = Some(value.trim().to_string());
             } else if let Some(resolved) = resolve_assignee_value(value, event_task, config, storage) {
-                simulated.assignee = Some(resolved);
+                simulated.assignee = (!resolved.is_empty()).then_some(resolved);
             }
         }
         if let Some(value) = plan.reporter.as_deref()
             && let Some(resolved) = resolve_reporter_value(value, event_task, storage.root_path.as_path())
         {
-            simulated.reporter = Some(resolved);
+            simulated.reporter = (!resolved.is_empty()).then_some(resolved);
         }
         // `tags` wins over the `labels` alias, as on apply.
         if let Some(values) = plan.tags.or(plan.labels) {
@@ -3549,6 +3552,7 @@ pub(crate) enum CheckedField {
     Status,
     Priority,
     Type,
+    Title,
     Effort,
     DueDate,
     Assignee,
@@ -3561,6 +3565,7 @@ impl CheckedField {
             Self::Status => "status",
             Self::Priority => "priority",
             Self::Type => "type",
+            Self::Title => "title",
             Self::Effort => "effort",
             Self::DueDate => "due_date",
             Self::Assignee => "assignee",
@@ -3574,10 +3579,19 @@ impl CheckedField {
         matches!(self, Self::Effort | Self::DueDate | Self::Assignee | Self::Reporter) && value.contains("${{")
     }
 
+    /// An empty value for a field every ticket has (DEV-2047).
+    pub(crate) fn is_empty_required(self, value: &str) -> bool {
+        matches!(self, Self::Status | Self::Priority | Self::Type | Self::Title) && value.trim().is_empty()
+    }
+
     /// Why a value was skipped, for the ticket's comment.
     fn refusal(self, value: &str) -> String {
         let person_refusal = |label, value| validation::check_names_someone(label, value).and_then(|()| validation::check_person_format(label, value)).err();
+        if self.is_empty_required(value) {
+            return format!("every ticket has a {}, so a rule can't clear it.", self.label());
+        }
         match self {
+            Self::Title => String::new(),
             Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule.".to_string(),
             Self::Effort => "it is not a valid effort such as 2h or 5pt.".to_string(),
             Self::DueDate => validation::normalize_due_date(value).err().unwrap_or_default(),
@@ -3641,7 +3655,14 @@ impl<'a> SetPlan<'a> {
                 Err(_) => plan.rejected.push((CheckedField::Type, value)),
             }
         }
-        plan.title = set.title.as_deref().map(&mut expand).map(crate::storage::task::single_line_title);
+        if let Some(value) = set.title.as_deref() {
+            let value = crate::storage::task::single_line_title(expand(value));
+            if value.trim().is_empty() {
+                plan.rejected.push((CheckedField::Title, value));
+            } else {
+                plan.title = Some(value);
+            }
+        }
         plan.description = set.description.as_deref().map(&mut expand);
         if let Some(value) = set.due_date.as_deref() {
             let value = expand(value);

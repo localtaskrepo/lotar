@@ -216,6 +216,14 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
             if field.is_left_to_run(&value) {
                 continue;
             }
+            if field.is_empty_required(&value) {
+                let key = field.label();
+                result.add_error(ValidationError::warning(
+                    Some("automation".to_string()),
+                    format!("Rule '{rule}' ({event}): set.{key} is empty. Every ticket has a {key}, so the rule skips it."),
+                ));
+                continue;
+            }
             let problem = if field == CheckedField::DueDate { "unreadable" } else { "unknown" };
             result
                 .add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets {problem} {} '{value}'.", field.label())));

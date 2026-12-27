@@ -37,6 +37,7 @@
           v-if="isTextField(row)"
           v-model="row.value"
           :label="`Value for ${row.field}`"
+          :placeholder="row.clears ? CLEARS_PLACEHOLDER : undefined"
           :variables="variables"
           :multiline="row.field === 'description'"
           :preview-task="previewTask"
@@ -46,7 +47,7 @@
           v-else-if="usesPersonPicker(row.field)"
           v-model="row.value"
           class="rule-dialog__value-input"
-          placeholder="Choose a person or agent"
+          :placeholder="row.clears ? CLEARS_PLACEHOLDER : 'Choose a person or agent'"
           :aria-label="`Value for ${row.field}`"
           :people="people"
           :profiles="assigneeProfiles"
@@ -59,7 +60,7 @@
           v-model="row.value"
           class="input rule-dialog__value-input"
           :list="valueListFor(row.field)"
-          :placeholder="setPlaceholder(row.field)"
+          :placeholder="row.clears ? CLEARS_PLACEHOLDER : setPlaceholder(row.field)"
           :aria-label="`Value for ${row.field}`"
           :data-testid="`automation-set-${row.field}`"
         />
@@ -313,6 +314,9 @@ const SET_SPECIALS = [
   { value: '@random', description: 'a random member' },
 ]
 
+/** Shown in the empty value of an action that clears its field. */
+const CLEARS_PLACEHOLDER = 'Empty: clears the field'
+
 function isTextField(row: AutomationSetFieldDraft) {
   return row.scope === 'custom_field' || row.field === 'title' || row.field === 'description'
 }
@@ -332,6 +336,7 @@ function listPlaceholder(field: string) {
 }
 
 function setSetField(row: AutomationSetFieldDraft, value: string) {
+  row.clears = false
   if (value === 'custom_field') {
     row.scope = 'custom_field'
     row.field = 'custom_field'

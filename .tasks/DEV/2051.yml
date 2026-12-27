@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T09:44:53.543227+00:00
-modified: 2026-12-27T10:50:23.192637+00:00
+modified: 2026-12-27T10:53:55.516627+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -70,6 +70,9 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T105014.312Z-21
+- date: 2026-12-27T10:53:55.516627+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1d91a26295f69903a97233e16f40c3c66e60671c63bdd1627eac3ced745c0c2 of the job job-20261227T105019.168Z-22 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T105355.501Z-2: DEV-2051 goes back to @review, and the job''s end rules run when the thread''s run ends.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbb1723afb4359aa587c65669f2b44436b0fab36074f74476819f36260ac8139
 - attachment: automation-rule-dialog-after-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png
@@ -109,6 +112,7 @@ description: |-
 tags:
 - ui
 - spare
+- job-paused
 history:
 - at: 2026-12-27T09:44:53.866147+00:00
   actor: claude
@@ -292,4 +296,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1d91a26295f69903a97233e16f40c3c66e60671c63bdd1627eac3ced745c0c2
+- at: 2026-12-27T10:52:37.073742+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, job-paused
 fix_provider: claude
