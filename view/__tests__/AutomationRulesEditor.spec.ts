@@ -62,6 +62,19 @@ function byTestId(wrapper: ReturnType<typeof mount>, id: string) {
     return wrapper.find(`[data-testid="${id}"]`)
 }
 
+/** What a screen reader calls each control: its aria-label, else its label's or its own text, else its title. */
+function controlNames(scope: Pick<ReturnType<typeof mount>, 'findAll'>) {
+    return scope.findAll('button, input, select, textarea').map((control) => {
+        const text =
+            control.element.tagName === 'BUTTON' ? control.text() : control.element.closest('label')?.textContent
+        return control.attributes('aria-label') ?? (text?.trim() || control.attributes('title') || '')
+    })
+}
+
+function repeated(names: string[]) {
+    return names.filter((name, index) => !name || names.indexOf(name) !== index)
+}
+
 describe('AutomationRulesEditor rule list (DEV-241)', () => {
     beforeEach(() => {
         vi.clearAllMocks()
@@ -84,17 +97,45 @@ describe('AutomationRulesEditor rule list (DEV-241)', () => {
     })
 
     it.each([
-        ['Move down', 0, ['Agent lifecycle', 'First', 'Archive finished work']],
-        ['Move up', 1, ['Agent lifecycle', 'First', 'Archive finished work']],
-        ['Duplicate', 0, ['First', 'First (copy)', 'Agent lifecycle', 'Archive finished work']],
-        ['Delete', 0, ['Agent lifecycle', 'Archive finished work']],
+        ['Move down First', 0, ['Agent lifecycle', 'First', 'Archive finished work']],
+        ['Move up Agent lifecycle', 1, ['Agent lifecycle', 'First', 'Archive finished work']],
+        ['Duplicate First', 0, ['First', 'First (copy)', 'Agent lifecycle', 'Archive finished work']],
+        ['Delete First', 0, ['Agent lifecycle', 'Archive finished work']],
     ] as const)('%s on rule %i keeps max_iterations', async (label, index, expected) => {
         const wrapper = mount(AutomationRulesEditor, { props: { modelValue: RULES } })
         await flushPromises()
-        await byTestId(wrapper, `automation-rule-${index}`).find(`button[aria-label="${label}"]`).trigger('click')
+        expect(byTestId(wrapper, `automation-rule-${index}`).find(`button[aria-label="${label}"]`).exists()).toBe(true)
+        await wrapper.find(`button[aria-label="${label}"]`).trigger('click')
         const parsed = parseAutomationYamlDocument(lastYaml(wrapper))
         expect(parsed.maxIterations).toBe('5')
         expect(parsed.rules.map((rule) => rule.name)).toEqual(expected)
+        wrapper.unmount()
+    })
+
+    it('names the rule in each of its controls, also when two rules share a name (DEV-2050)', async () => {
+        const modelValue = `automation:
+  rules:
+    - name: Tag bugs
+      on: { created: { add: { tags: [bug] } } }
+    - name: Nightly
+      on: { manual: { archive: true } }
+    - name: Nightly
+      on: { manual: { archive: true } }
+`
+        const wrapper = mount(AutomationRulesEditor, { props: { modelValue } })
+        await flushPromises()
+        const names = [0, 1, 2].map((index) => controlNames(byTestId(wrapper, `automation-rule-${index}`)))
+        expect(names[0]).toEqual([
+            'Tag bugs is on',
+            'Edit Tag bugs',
+            'Move up Tag bugs',
+            'Move down Tag bugs',
+            'Duplicate Tag bugs',
+            'Delete Tag bugs',
+        ])
+        expect(names[1]).toContain('Run now: Nightly (rule 2)')
+        expect(names[2]).toContain('Edit Nightly (rule 3)')
+        expect(repeated(names.flat())).toEqual([])
         wrapper.unmount()
     })
 
@@ -237,12 +278,67 @@ describe('AutomationRuleDialog (DEV-241)', () => {
         expect(byTestId(wrapper, 'automation-set-due_date').attributes('placeholder')).toBe('Empty: clears the field')
         expect(byTestId(wrapper, 'automation-set-assignee').text()).toContain('Empty: clears the field')
 
-        await wrapper.find('select[aria-label="Field to set"]').setValue('effort')
+        await wrapper.find('select[aria-label="Field to set in action 1"]').setValue('effort')
         expect(byTestId(wrapper, 'automation-set-effort').attributes('placeholder')).toBe('e.g. 3d, 5h, 2pt')
         await byTestId(wrapper, 'automation-rule-save').trigger('click')
         expect(parseAutomationYamlDocument(lastYaml(wrapper)).rules[0]!.on).toEqual({
             updated: { set: { assignee: null } },
         })
+        wrapper.unmount()
+    })
+
+    it('names each condition and action control by its row (DEV-2050)', async () => {
+        const modelValue = `automation:
+  rules:
+    - name: Busy
+      when:
+        all:
+          - status: Todo
+          - priority: High
+          - changes: { assignee: { from: priya, to: "@claude" } }
+      on:
+        updated:
+          set: { priority: High, due_date: +3d, custom_fields: { team: core, area: ui } }
+          add: { tags: [a] }
+          remove: { tags: [b] }
+          comment: Hello
+          run: ./notify.sh
+          agent: { model: haiku }
+          archive: true
+        created:
+          set: { priority: Low }
+          add: { tags: [c] }
+          comment: Hi
+          run: { command: lotar, args: [list] }
+          agent: { model: haiku }
+          archive: true
+`
+        const wrapper = mount(AutomationRulesEditor, { props: { modelValue }, attachTo: document.body })
+        await flushPromises()
+        await byTestId(wrapper, 'automation-edit-0').trigger('click')
+        await flushPromises()
+        const names = controlNames(byTestId(wrapper, 'automation-rule-dialog'))
+        expect(repeated(names)).toEqual([])
+        expect(names).toEqual(
+            expect.arrayContaining([
+                'Field in condition 1',
+                'Value in condition 2',
+                'Remove condition 2: priority',
+                'Remove condition 3: assignee changes',
+            ]),
+        )
+        const actionRows = wrapper.findAll('[data-testid="automation-action"]')
+        expect(actionRows.length).toBe(16)
+        actionRows.forEach((row, index) => {
+            for (const name of controlNames(row)) expect(name).toMatch(new RegExp(`action ${index + 1}(:|$)`))
+        })
+
+        // Rows are renumbered when one goes.
+        const removeButtons = () => controlNames(wrapper).filter((name) => name.startsWith('Remove action'))
+        const before = removeButtons()
+        await wrapper.find('button[aria-label^="Remove action 1:"]').trigger('click')
+        expect(removeButtons()).toHaveLength(before.length - 1)
+        expect(removeButtons()[0]).toMatch(/^Remove action 1: /)
         wrapper.unmount()
     })
 

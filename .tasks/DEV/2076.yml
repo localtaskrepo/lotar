@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T13:29:52.862620+00:00
-modified: 2026-12-27T13:49:13.945605+00:00
+modified: 2026-12-27T13:58:50.426699+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -64,6 +64,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T133017.223Z-3
+- date: 2026-12-27T13:58:43.529042+00:00
+  author: automation
+  text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
+  job: job-20261227T135840.286Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d3b793801c9cf0ad2cafcdd183325ade4f774e32296bfd01792e27996ac72f
 - attachment: releases-after-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png
@@ -126,6 +130,7 @@ references:
 - attachment: task-relationships-before-light-1440.38daacae09f6c55498e7596e746f6027.png
 - attachment: task-relationships-before-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png
 - attachment: task-relationships-before-light-390.5c3ca5a18b908eb7b45108c4becd637d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d13497982cc1af2ef4a671c7bea88c29852b57ad3c7964cff974f5f468f3d1
 description: |-
   Several lists repeat buttons whose names don't say which row they act on. Someone using a screen reader, or an agent reading the page, hears "Pull, Push, Check, Edit" once per remote and can't tell them apart. DEV-2064 fixed this on the Sprints page, DEV-2050 covers the Automations page; these places are left:
 
@@ -231,4 +236,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T13:58:44.950638+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T13:58:50.426699+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d13497982cc1af2ef4a671c7bea88c29852b57ad3c7964cff974f5f468f3d1
 fix_provider: claude

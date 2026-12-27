@@ -83,7 +83,7 @@
                 type="checkbox"
                 :checked="entry.description.enabled"
                 :disabled="!editable"
-                :aria-label="`${entry.description.name} is ${entry.description.enabled ? 'on' : 'off'}`"
+                :aria-label="`${entry.label} is ${entry.description.enabled ? 'on' : 'off'}`"
                 :data-testid="`automation-rule-toggle-${index}`"
                 @change="setEnabled(index, ($event.target as HTMLInputElement).checked)"
               />
@@ -93,6 +93,7 @@
               v-if="entry.description.manual"
               type="button"
               :disabled="!entry.description.enabled || dirty"
+              :aria-label="`Run now: ${entry.label}`"
               :title="dirty ? 'Save rules before running them' : 'Preview, then run this rule now'"
               :data-testid="`automation-run-${index}`"
               @click="openRunDialog(entry.description.name)"
@@ -104,6 +105,7 @@
               variant="ghost"
               type="button"
               :disabled="!editable || !!entry.unsupportedReasons.length"
+              :aria-label="`Edit ${entry.label}`"
               :data-testid="`automation-edit-${index}`"
               @click="openEditDialog(index)"
             >
@@ -115,7 +117,7 @@
               icon-only
               type="button"
               :disabled="!editable || index === 0"
-              aria-label="Move up"
+              :aria-label="`Move up ${entry.label}`"
               title="Move up"
               @click="moveRule(index, -1)"
             >
@@ -126,7 +128,7 @@
               icon-only
               type="button"
               :disabled="!editable || index === builderRules.length - 1"
-              aria-label="Move down"
+              :aria-label="`Move down ${entry.label}`"
               title="Move down"
               @click="moveRule(index, 1)"
             >
@@ -137,7 +139,7 @@
               icon-only
               type="button"
               :disabled="!editable"
-              aria-label="Duplicate"
+              :aria-label="`Duplicate ${entry.label}`"
               title="Duplicate"
               @click="duplicateRule(index)"
             >
@@ -148,7 +150,7 @@
               icon-only
               type="button"
               :disabled="!editable"
-              aria-label="Delete"
+              :aria-label="`Delete ${entry.label}`"
               title="Delete"
               @click="deleteRule(index)"
             >
@@ -340,14 +342,25 @@ const parsedDocument = computed(() => parseAutomationYamlDocument(props.modelVal
 const hasParseError = computed(() => Boolean(parsedDocument.value.parseError))
 const maxIterationsInput = computed(() => parsedDocument.value.maxIterations)
 
-const builderRules = computed(() =>
-  parsedDocument.value.rules.map((rule, index) => ({
-    id: `${index}-${typeof rule.name === 'string' ? rule.name : 'rule'}`,
+const builderRules = computed(() => {
+  const described = parsedDocument.value.rules.map((rule, index) => ({
     rule,
     description: describeAutomationRule(rule, index),
-    unsupportedReasons: getEditableRuleState(rule).unsupportedReasons,
-  })),
-)
+  }))
+  const names = described.map((entry) => entry.description.name)
+  return described.map(({ rule, description }, index) => {
+    const { name } = description
+    const shared = names.indexOf(name) !== names.lastIndexOf(name)
+    return {
+      id: `${index}-${typeof rule.name === 'string' ? rule.name : 'rule'}`,
+      rule,
+      description,
+      /** What the rule's controls call it: its name, with its position when another rule has the same one. */
+      label: shared ? `${name} (rule ${index + 1})` : name,
+      unsupportedReasons: getEditableRuleState(rule).unsupportedReasons,
+    }
+  })
+})
 
 const dialogOpen = ref(false)
 const runTitleId = `automation-run-title-${useId()}`

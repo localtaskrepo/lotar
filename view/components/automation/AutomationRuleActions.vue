@@ -17,7 +17,7 @@
         <select
           class="input rule-dialog__field-select"
           :value="row.scope === 'custom_field' ? 'custom_field' : row.field"
-          aria-label="Field to set"
+          :aria-label="`Field to set in ${rowName(row.id)}`"
           @change="setSetField(row, ($event.target as HTMLSelectElement).value)"
         >
           <option v-for="option in setFields" :key="option.value" :value="option.value">
@@ -30,13 +30,13 @@
           class="input rule-dialog__key-input"
           placeholder="Field name"
           list="automation-custom-fields"
-          aria-label="Custom field name"
+          :aria-label="`Custom field name in ${rowName(row.id)}`"
         />
         <span class="rule-dialog__word">to</span>
         <AutomationTemplateField
           v-if="isTextField(row)"
           v-model="row.value"
-          :label="`Value for ${row.field}`"
+          :label="`Value for ${setFieldText(row)} in ${rowName(row.id)}`"
           :placeholder="row.clears ? CLEARS_PLACEHOLDER : undefined"
           :variables="variables"
           :multiline="row.field === 'description'"
@@ -48,7 +48,7 @@
           v-model="row.value"
           class="rule-dialog__value-input"
           :placeholder="row.clears ? CLEARS_PLACEHOLDER : 'Choose a person or agent'"
-          :aria-label="`Value for ${row.field}`"
+          :aria-label="`Value for ${setFieldText(row)} in ${rowName(row.id)}`"
           :people="people"
           :profiles="assigneeProfiles"
           :specials="SET_SPECIALS"
@@ -61,10 +61,16 @@
           class="input rule-dialog__value-input"
           :list="valueListFor(row.field)"
           :placeholder="row.clears ? CLEARS_PLACEHOLDER : setPlaceholder(row.field)"
-          :aria-label="`Value for ${row.field}`"
+          :aria-label="`Value for ${setFieldText(row)} in ${rowName(row.id)}`"
           :data-testid="`automation-set-${row.field}`"
         />
-        <button type="button" class="rule-dialog__remove" title="Remove action" @click="removeSet(action, row.id)">
+        <button
+          type="button"
+          class="rule-dialog__remove"
+          title="Remove action"
+          :aria-label="`Remove ${rowName(row.id)}: set ${setFieldText(row)}`"
+          @click="removeSet(action, row.id)"
+        >
           <IconGlyph name="close" />
         </button>
       </div>
@@ -78,7 +84,11 @@
           data-testid="automation-action"
         >
           <span class="rule-dialog__word">{{ kind === 'add' ? 'Add' : 'Remove' }}</span>
-          <select v-model="row.field" class="input rule-dialog__field-select" :aria-label="`${kind} what`">
+          <select
+            v-model="row.field"
+            class="input rule-dialog__field-select"
+            :aria-label="`What to ${kind} in ${rowName(row.id)}`"
+          >
             <option v-for="option in listFields" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
@@ -88,13 +98,14 @@
             class="input rule-dialog__value-input"
             :list="row.field === 'tags' || row.field === 'labels' ? 'automation-tag-values' : undefined"
             :placeholder="listPlaceholder(row.field)"
-            :aria-label="`Values to ${kind}`"
+            :aria-label="`Values to ${kind} in ${rowName(row.id)}`"
             :data-testid="`automation-${kind}-${row.field}`"
           />
           <button
             type="button"
             class="rule-dialog__remove"
             title="Remove action"
+            :aria-label="`Remove ${rowName(row.id)}: ${kind} ${fieldText(row.field)}`"
             @click="removeList(action, kind, row.id)"
           >
             <IconGlyph name="close" />
@@ -111,14 +122,20 @@
         <span class="rule-dialog__word">Comment</span>
         <AutomationTemplateField
           v-model="action.comment"
-          label="Comment"
+          :label="`Comment in ${extraName(action, 'comment')}`"
           :variables="variables"
           multiline
           placeholder="e.g. Ready for review: ${{ticket.title}}"
           :preview-task="previewTask"
           testid="automation-comment"
         />
-        <button type="button" class="rule-dialog__remove" title="Remove action" @click="clearExtra(action, 'comment')">
+        <button
+          type="button"
+          class="rule-dialog__remove"
+          title="Remove action"
+          :aria-label="`Remove ${extraName(action, 'comment')}: comment`"
+          @click="clearExtra(action, 'comment')"
+        >
           <IconGlyph name="close" />
         </button>
       </div>
@@ -130,25 +147,30 @@
           <AutomationTemplateField
             v-if="action.runMode !== 'command'"
             v-model="action.runShell"
-            label="Shell command"
+            :label="`Shell command in ${extraName(action, 'run')}`"
             :variables="variables"
             placeholder="e.g. ./scripts/notify.sh ${{ticket.id}}"
             :preview-task="previewTask"
             testid="automation-run-shell"
           />
           <template v-else>
-            <input v-model="action.runCommand" class="input" placeholder="Program, e.g. lotar" aria-label="Program" />
+            <input
+              v-model="action.runCommand"
+              class="input"
+              placeholder="Program, e.g. lotar"
+              :aria-label="`Program in ${extraName(action, 'run')}`"
+            />
             <input
               v-model="action.runArgs"
               class="input"
               placeholder="Arguments, comma separated"
-              aria-label="Arguments"
+              :aria-label="`Arguments in ${extraName(action, 'run')}`"
             />
             <input
               v-model="action.runCwd"
               class="input"
               placeholder="Working folder (optional)"
-              aria-label="Working folder"
+              :aria-label="`Working folder in ${extraName(action, 'run')}`"
             />
           </template>
           <div class="rule-dialog__inline">
@@ -156,20 +178,39 @@
               <input
                 type="checkbox"
                 :checked="action.runMode === 'command'"
+                :aria-label="`Program and arguments instead of a shell line in ${extraName(action, 'run')}`"
                 @change="action.runMode = ($event.target as HTMLInputElement).checked ? 'command' : 'shell'"
               />
               Program and arguments instead of a shell line
             </label>
-            <label class="rule-dialog__check"> <input v-model="action.runWait" type="checkbox" /> Wait for it </label>
             <label class="rule-dialog__check">
-              <input v-model="action.runIgnoreFailure" type="checkbox" /> Ignore failures
+              <input
+                v-model="action.runWait"
+                type="checkbox"
+                :aria-label="`Wait for it in ${extraName(action, 'run')}`"
+              />
+              Wait for it
+            </label>
+            <label class="rule-dialog__check">
+              <input
+                v-model="action.runIgnoreFailure"
+                type="checkbox"
+                :aria-label="`Ignore failures in ${extraName(action, 'run')}`"
+              />
+              Ignore failures
             </label>
           </div>
           <p class="rule-dialog__hint">
             Runs on the machine where LoTaR handles the event. Placeholders are shell-escaped.
           </p>
         </div>
-        <button type="button" class="rule-dialog__remove" title="Remove action" @click="clearExtra(action, 'run')">
+        <button
+          type="button"
+          class="rule-dialog__remove"
+          title="Remove action"
+          :aria-label="`Remove ${extraName(action, 'run')}: run`"
+          @click="clearExtra(action, 'run')"
+        >
           <IconGlyph name="close" />
         </button>
       </div>
@@ -183,19 +224,19 @@
               v-model="action.agentModel"
               class="input"
               placeholder="Model (profile default)"
-              aria-label="Agent model"
+              :aria-label="`Agent model in ${extraName(action, 'agent')}`"
             />
             <input
               v-model="action.agentEffort"
               class="input"
               list="automation-agent-efforts"
               placeholder="Effort (profile default)"
-              aria-label="Agent effort"
+              :aria-label="`Agent effort in ${extraName(action, 'agent')}`"
             />
           </div>
           <AutomationTemplateField
             v-model="action.agentPrompt"
-            label="Agent prompt"
+            :label="`Agent prompt in ${extraName(action, 'agent')}`"
             :variables="variables"
             multiline
             placeholder="Prompt (default: work on the ticket)"
@@ -206,19 +247,35 @@
             Applies when this action assigns the task to an agent profile (set Assignee to an agent above).
           </p>
         </div>
-        <button type="button" class="rule-dialog__remove" title="Remove action" @click="clearExtra(action, 'agent')">
+        <button
+          type="button"
+          class="rule-dialog__remove"
+          title="Remove action"
+          :aria-label="`Remove ${extraName(action, 'agent')}: agent`"
+          @click="clearExtra(action, 'agent')"
+        >
           <IconGlyph name="close" />
         </button>
       </div>
 
       <!-- archive -->
       <div v-if="shows(action, 'archive')" class="rule-dialog__row" data-testid="automation-action">
-        <select v-model="action.archive" class="input rule-dialog__field-select" aria-label="Archive">
+        <select
+          v-model="action.archive"
+          class="input rule-dialog__field-select"
+          :aria-label="`Archive in ${extraName(action, 'archive')}`"
+        >
           <option value="archive">Archive the task</option>
           <option value="unarchive">Bring it back from the archive</option>
         </select>
         <span class="muted rule-dialog__hint">Runs after the other actions; archived tasks are read-only.</span>
-        <button type="button" class="rule-dialog__remove" title="Remove action" @click="clearExtra(action, 'archive')">
+        <button
+          type="button"
+          class="rule-dialog__remove"
+          title="Remove action"
+          :aria-label="`Remove ${extraName(action, 'archive')}: archive`"
+          @click="clearExtra(action, 'archive')"
+        >
           <IconGlyph name="close" />
         </button>
       </div>
@@ -226,7 +283,7 @@
       <div class="rule-dialog__add-row">
         <select
           class="input rule-dialog__add-select"
-          aria-label="Add an action"
+          :aria-label="`Add an action when ${triggerText(action.event)}`"
           :data-testid="`automation-add-action-${action.event}`"
           value=""
           @change="onAddActionSelect(action, $event)"
@@ -260,7 +317,7 @@ import {
   type AutomationRuleDraft,
   type AutomationSetFieldDraft,
 } from '../../utils/automationRules'
-import { templateVariables, triggerText } from '../../utils/automationText'
+import { fieldText, templateVariables, triggerText } from '../../utils/automationText'
 import { required } from '../../utils/lookup'
 import AssigneePicker from '../AssigneePicker.vue'
 import IconGlyph from '../IconGlyph.vue'
@@ -347,7 +404,8 @@ function setSetField(row: AutomationSetFieldDraft, value: string) {
   }
 }
 
-type Extra = 'comment' | 'run' | 'agent' | 'archive'
+const EXTRAS = ['comment', 'run', 'agent', 'archive'] as const
+type Extra = (typeof EXTRAS)[number]
 
 /** Which optional blocks show per trigger, from what a newly loaded rule already uses. */
 const extras = ref<Record<string, Set<Extra>>>({})
@@ -377,6 +435,30 @@ function extrasOf(action: AutomationEventActionDraft): Set<Extra> {
 
 function shows(action: AutomationEventActionDraft, extra: Extra) {
   return extrasOf(action).has(extra)
+}
+
+/** The rows in the order they show, over all triggers: their controls are named by this position. */
+const rowKeys = computed(() =>
+  activeActions.value.flatMap((action) => [
+    ...[...action.setFields, ...action.addFields, ...action.removeFields].map((row) => row.id),
+    ...EXTRAS.filter((extra) => shows(action, extra)).map((extra) => extraKey(action, extra)),
+  ]),
+)
+
+function extraKey(action: AutomationEventActionDraft, extra: Extra) {
+  return `${action.event}:${extra}`
+}
+
+function rowName(key: string) {
+  return `action ${rowKeys.value.indexOf(key) + 1}`
+}
+
+function extraName(action: AutomationEventActionDraft, extra: Extra) {
+  return rowName(extraKey(action, extra))
+}
+
+function setFieldText(row: AutomationSetFieldDraft) {
+  return row.scope === 'custom_field' ? row.customFieldKey || 'custom field' : fieldText(row.field)
 }
 
 function clearExtra(action: AutomationEventActionDraft, extra: Extra) {

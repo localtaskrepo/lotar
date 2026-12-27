@@ -285,6 +285,8 @@ describe.concurrent('UI Automation page smoke tests', () => {
                     await dialog.getByTestId('automation-add-action-complete').selectOption('set:status');
                     const status = dialog.getByTestId('automation-set-status');
                     await status.fill('Done');
+                    // DEV-2050: a row's controls are named by their position, a rule's buttons by the rule.
+                    await dialog.getByRole('button', { name: 'Remove action 1: set status', exact: true }).waitFor();
                     // Configured statuses are offered as suggestions.
                     const listId = await status.getAttribute('list');
                     const options = await page
@@ -324,6 +326,7 @@ describe.concurrent('UI Automation page smoke tests', () => {
                     await page.waitForSelector('.rule-card', { timeout: 10_000 });
                     const summary = (await page.getByTestId('automation-rule-0').textContent()) ?? '';
                     expect(summary).toContain('Deploy complete');
+                    await page.getByRole('button', { name: 'Edit Deploy complete', exact: true }).waitFor();
                     expect(summary.replace(/\s+/g, ' ')).toContain(
                         'When an agent job finishes: then set status to Done, set assignee to @reporter, comment',
                     );

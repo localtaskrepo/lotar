@@ -33,6 +33,7 @@
         class="template-field__insert"
         :aria-expanded="menuOpen"
         aria-haspopup="listbox"
+        :aria-label="`Insert value into ${label}`"
         title="Insert a value from the task"
         :data-testid="testid ? `${testid}-insert` : undefined"
         @mousedown.prevent

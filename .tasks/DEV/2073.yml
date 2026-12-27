@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T12:40:58.079661+00:00
-modified: 2026-12-27T13:24:37.021942+00:00
+modified: 2026-12-27T13:58:54.633348+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2070
+  - DEV-2069
 comments:
 - date: 2026-12-27T12:48:54.372433+00:00
   author: claude
@@ -63,6 +64,23 @@ comments:
     - **Reran:** `cargo nextest` on `task_history_git_test`, `dev605_merge_without_agent_test` and the lockfile test: 102 passed. `npm run lint` passed. `npm run test:changed`: 76 passed. Setup: `worktree.ts create` passed. No UI changes.
     - **No findings, no tickets filed.**
   job: job-20261227T132152.895Z-18
+- date: 2026-12-27T13:58:53.202534+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2073` is in `main`.\n\n- Rebased `agent/DEV-2073` onto `main` (`aebd179e2f03`): `ea20a71d8881`\n- Waited 9 min after CI for the merge of DEV-2069 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `ea20a71d8881`: https://github.com/localtaskrepo/lotar/actions/runs/52115205709\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52115205709 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5294122Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5294285Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5294458Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5294636Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5294842Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5295029Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5295294Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5295666Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5295946Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5296111Z   }\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5296288Z ]\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.5296385Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.6569665Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 8022^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.6570780Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:47.6571650Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 8020^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:49.2539662Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 1238^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:49.2540361Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:49.2540998Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 963^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:49.2541999Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 1236^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4225940Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.board-agent-filter.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 1822^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4226725Z    ^[[32m✓^[[39m UI board agent filter (DEV-1292) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4227368Z      ^[[33m^[[2m✓^[[22m^[[39m shows only the task with a job and drops it when the job ends^[[33m 1820^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4307974Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4309223Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4309600Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4312640Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.backlog-order.smoke.spec.ts^[[2m > ^[[22mUI durable central task order (DEV-109)^[[2m > ^[[22mdrags before/after in backlog and sprint without changing task files\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4317651Z ^[[31m^[[1mTimeoutError^[[22m: locator.click: Timeout 30000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4318168Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4318683Z   - waiting for locator('[data-sprint-id=\"backlog\"]').getByRole('button', { name: 'Page 2', exact: true })\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4319462Z     - locator resolved to <button type=\"button\" data-v-ec939b8a=\"\" aria-label=\"Page 2\" class=\"btn ghost ui-pagination__page ui-pagination__page\">2</button>\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4320047Z   - attempting click action\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4320373Z     - waiting for element to be visible, enabled and stable\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4320671Z     - element is not enabled\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4320912Z   - retrying click action\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4321194Z     - waiting for element to be visible, enabled and stable\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4321504Z     - element is visible, enabled and stable\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4321789Z     - scrolling into view if needed\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4322019Z     - done scrolling\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4322232Z     - performing click action\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4322489Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4322890Z ^[[36m ^[[2m❯^[[22m tests/ui.backlog-order.smoke.spec.ts:^[[2m213:88^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4376814Z     ^[[90m211|^[[39m                     const projectOrder = order.filter((id) => id.start…\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4377607Z     ^[[90m212|^[[39m                     await expect.poll(() => ids(backlog)).toEqual(proj…\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4378347Z     ^[[90m213|^[[39m                     await backlog.getByRole('button', { name: 'Page 2'…\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4379672Z     ^[[90m   |^[[39m                                                                                        ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4380191Z     ^[[90m214|^[[39m                     await expect.poll(() => ids(backlog)).toEqual(proj…\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4380700Z     ^[[90m215|^[[39m                     await page.reload({ waitUntil: 'domcontentloaded' …\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4381175Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m120:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4381608Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m100:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4382108Z ^[[90m ^[[2m❯^[[22m tests/ui.backlog-order.smoke.spec.ts:^[[2m81:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4382421Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4382709Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4382880Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4388236Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4409263Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m149 passed^[[39m^[[22m^[[90m (150)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4410323Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m493 passed^[[39m^[[22m^[[90m (494)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4410992Z ^[[2m   Start at ^[[22m 13:34:04\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4412015Z ^[[2m   Duration ^[[22m 286.59s^[[2m (tests 88%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.4429507Z \nSmoke Tests\tRun smoke suite\t2026-12-27T13:38:51.5076981Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2073` onto `main` (`b67231597288`): `89837973229b`\n- The CI run passed on `ea20a71d8881`, and the rebase onto `main` was clean: `89837973229b` landed without a new run\n- Fast-forwarded `main` to `89837973229b`\n- Amended the pending `.tasks` changes into the merged commit: `2a90d23c5c23`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 2a90d23c5
+      what: DEV-2073 lotar task diff and task at fail, and history-by-field and time-in-status show nothing, when the ticket's path has a non-English letter (Bücher/)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52115205709, on `ea20a71d8881` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52115205709, on `ea20a71d8881` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52115205709, on `ea20a71d8881` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae91c21cdab097f666a6de7d63f9ac6498b836469619788ec9c6dc5dc6d45e3f8
@@ -87,6 +105,7 @@ description: |-
   - [x] The other git calls that read paths line by line (without `-z`) were checked for the same mistake; the hand-off comment lists them.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T12:41:01.167835+00:00
   actor: claude
@@ -167,4 +186,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T13:58:53.426933+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2069"]}'
+- at: 2026-12-27T13:58:54.633348+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

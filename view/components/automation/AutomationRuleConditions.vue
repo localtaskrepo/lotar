@@ -13,11 +13,16 @@
       >
     </h3>
 
-    <div v-for="row in draft.conditions" :key="row.id" class="rule-dialog__row" data-testid="automation-condition">
+    <div
+      v-for="(row, index) in draft.conditions"
+      :key="row.id"
+      class="rule-dialog__row"
+      data-testid="automation-condition"
+    >
       <select
         class="input rule-dialog__field-select"
         :value="conditionFieldValue(row)"
-        aria-label="Field"
+        :aria-label="`Field in condition ${index + 1}`"
         @change="setConditionField(row, ($event.target as HTMLSelectElement).value)"
       >
         <option v-for="option in conditionFields" :key="option.value" :value="option.value">
@@ -30,13 +35,13 @@
         class="input rule-dialog__key-input"
         :placeholder="row.scope === 'custom_field' ? 'Field name' : 'YAML field'"
         :list="row.scope === 'custom_field' ? 'automation-custom-fields' : undefined"
-        aria-label="Field name"
+        :aria-label="`Field name in condition ${index + 1}`"
         @input="row.scope === 'field' && (row.field = row.customFieldKey)"
       />
       <select
         class="input rule-dialog__op-select"
         :value="operatorValue(row)"
-        aria-label="Comparison"
+        :aria-label="`Comparison in condition ${index + 1}`"
         @change="setOperator(row, ($event.target as HTMLSelectElement).value)"
       >
         <option v-for="option in operatorsFor(row)" :key="option.value" :value="option.value">
@@ -47,7 +52,7 @@
         v-if="row.operator !== 'exists' && usesPersonPicker(row.field, row.operator)"
         v-model="row.value"
         class="rule-dialog__value-input"
-        aria-label="Value"
+        :aria-label="`Value in condition ${index + 1}`"
         placeholder="Choose a person or agent"
         :people="people"
         :profiles="assigneeProfiles"
@@ -61,16 +66,31 @@
         class="input rule-dialog__value-input"
         :list="valueListFor(row.field)"
         :placeholder="valuePlaceholder(row)"
-        aria-label="Value"
+        :aria-label="`Value in condition ${index + 1}`"
         data-testid="automation-condition-value"
       />
-      <button type="button" class="rule-dialog__remove" title="Remove condition" @click="removeCondition(row.id)">
+      <button
+        type="button"
+        class="rule-dialog__remove"
+        title="Remove condition"
+        :aria-label="`Remove condition ${index + 1}: ${conditionText(row)}`"
+        @click="removeCondition(row.id)"
+      >
         <IconGlyph name="close" />
       </button>
     </div>
 
-    <div v-for="row in draft.changeConditions" :key="row.id" class="rule-dialog__row" data-testid="automation-change">
-      <select v-model="row.field" class="input rule-dialog__field-select" aria-label="Field that changes">
+    <div
+      v-for="(row, index) in draft.changeConditions"
+      :key="row.id"
+      class="rule-dialog__row"
+      data-testid="automation-change"
+    >
+      <select
+        v-model="row.field"
+        class="input rule-dialog__field-select"
+        :aria-label="`Field that changes in condition ${changeNumber(index)}`"
+      >
         <option v-for="option in changeFields" :key="option.value" :value="option.value">
           {{ option.label }}
         </option>
@@ -80,7 +100,7 @@
         v-if="usesPersonPicker(row.field)"
         v-model="row.from"
         class="rule-dialog__value-input"
-        aria-label="From"
+        :aria-label="`From in condition ${changeNumber(index)}`"
         placeholder="anything"
         empty-label="anything"
         :people="people"
@@ -94,14 +114,14 @@
         class="input rule-dialog__value-input"
         :list="valueListFor(row.field)"
         placeholder="anything"
-        aria-label="From"
+        :aria-label="`From in condition ${changeNumber(index)}`"
       />
       <span class="rule-dialog__word">to</span>
       <AssigneePicker
         v-if="usesPersonPicker(row.field)"
         v-model="row.to"
         class="rule-dialog__value-input"
-        aria-label="To"
+        :aria-label="`To in condition ${changeNumber(index)}`"
         placeholder="anything"
         empty-label="anything"
         :people="people"
@@ -115,9 +135,15 @@
         class="input rule-dialog__value-input"
         :list="valueListFor(row.field)"
         placeholder="anything"
-        aria-label="To"
+        :aria-label="`To in condition ${changeNumber(index)}`"
       />
-      <button type="button" class="rule-dialog__remove" title="Remove condition" @click="removeChange(row.id)">
+      <button
+        type="button"
+        class="rule-dialog__remove"
+        title="Remove condition"
+        :aria-label="`Remove condition ${changeNumber(index)}: ${fieldText(row.field)} changes`"
+        @click="removeChange(row.id)"
+      >
         <IconGlyph name="close" />
       </button>
     </div>
@@ -150,6 +176,7 @@ import {
   type AutomationEventKey,
   type AutomationRuleDraft,
 } from '../../utils/automationRules'
+import { fieldText } from '../../utils/automationText'
 import AssigneePicker from '../AssigneePicker.vue'
 import IconGlyph from '../IconGlyph.vue'
 
@@ -160,6 +187,16 @@ defineProps<{
 }>()
 
 const draft = defineModel<AutomationRuleDraft>('draft', { required: true })
+
+/** The change rows are numbered on after the condition rows. */
+function changeNumber(index: number) {
+  return draft.value.conditions.length + index + 1
+}
+
+function conditionText(row: AutomationConditionDraft) {
+  const known = row.scope === 'field' && conditionFieldValue(row) !== 'other'
+  return known ? fieldText(row.field) : row.customFieldKey || 'other field'
+}
 
 const CHANGE_TRIGGERS = new Set<AutomationEventKey>([
   'updated',

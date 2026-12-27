@@ -68,6 +68,11 @@ const FIELD_NAMES: Record<string, string> = {
     'job.status': 'status set during the job',
 }
 
+/** A task field as the rule texts name it, e.g. "due date". */
+export function fieldText(field: string): string {
+    return FIELD_NAMES[field] ?? field
+}
+
 export function triggerText(event: AutomationEventKey): string {
     return TRIGGER_TEXT[event]
 }
@@ -85,9 +90,7 @@ function quote(text: string, max = 60): string {
 
 /** One condition (`field: value` or `field: { operator: value }`) in words. */
 export function describeCondition(field: string, condition: unknown): string {
-    const name = field.startsWith('custom_fields.')
-        ? field.slice('custom_fields.'.length)
-        : (FIELD_NAMES[field] ?? field)
+    const name = field.startsWith('custom_fields.') ? field.slice('custom_fields.'.length) : fieldText(field)
     if (typeof condition === 'string') return `${name} is ${condition}`
     if (Array.isArray(condition)) return `${name} is ${condition.join(' or ')}`
     if (!condition || typeof condition !== 'object') return `${name} ${String(condition)}`
@@ -148,7 +151,7 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
                     const changeRecord = (change ?? {}) as AutomationRecord
                     const from = changeRecord.from != null ? ` from ${asList(changeRecord.from).join(' or ')}` : ''
                     const to = changeRecord.to != null ? ` to ${asList(changeRecord.to).join(' or ')}` : ''
-                    items.push(`${FIELD_NAMES[field] ?? field} changes${from}${to}`)
+                    items.push(`${fieldText(field)} changes${from}${to}`)
                 }
                 continue
             }
