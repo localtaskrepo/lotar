@@ -1,11 +1,11 @@
 title: lotar stats and Insights count the tags infra and Infra as two, also custom field values, where lotar list finds both
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T22:42:55.189191+00:00
-modified: 2026-12-27T22:43:29.394073+00:00
+modified: 2026-12-27T22:47:47.483773+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-2158
   - DEV-1930
   - DEV-1759
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32631007ab85295979bd48cef82c2db6d3d6fa035c49b64543d91c96dd0a5257
 description: |-
   `lotar stats` splits a tag or a custom field value by letter case (`Infra`, `infra`, `INFRA`), where `lotar list tag:infra` finds all of them. DEV-1930 fixed this for status, priority and type, DEV-2158 for people. Found in the spare pass DEV-2183 with `0.18.0-next.68`, in a scratch repository.
 
@@ -72,3 +74,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:47:46.064559+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:47:47.483773+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32631007ab85295979bd48cef82c2db6d3d6fa035c49b64543d91c96dd0a5257

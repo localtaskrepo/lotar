@@ -1,19 +1,81 @@
 title: Moving a ticket to another sprint takes it out of completed sprints too, so their review and stats change
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T22:37:00.110639+00:00
-modified: 2026-12-27T22:37:47.480039+00:00
+modified: 2026-12-27T22:52:20.245820+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2181
+  - DEV-2172
+  - DEV-2173
+comments:
+- date: 2026-12-27T22:48:06.534516+00:00
+  author: claude
+  text: |-
+    **Fixed: moving a ticket to another sprint now leaves completed sprints as they were.** Commit `b5192a8e8`.
+
+    - **Change:** without `allow_closed`, a move removes the ticket only from open sprints. It is in the shared service (`crates/lotar-tasks/src/services/sprint_assignment.rs`), so CLI, REST, MCP and web agree. `replaced` names only sprints the ticket left.
+    - **With `allow_closed`:** closed memberships are replaced too, as before.
+    - **Web:** dropping a ticket on the open sprint it is already in, when only closed sprints hold it besides, does nothing (`view/composables/sprints/useSprintDragDrop.ts`).
+    - **Texts:** CLI help, MCP description, `docs/openapi.json`, `docs/help/sprints.md`, `docs/help/mcp-tools.md`.
+    - **Tests:** 4 new in `dev2182_move_keeps_closed_sprints_test.rs` (`sprint move`, `add --force`, REST, MCP); all failed before the fix. They also compare review, stats and velocity of the closed sprint. One new UI unit case, and one smoke case for the drag and the sprint dialog.
+    - **By hand:** after moving DEMO-2 on, `sprint review 1` said 2 total, 1 remaining with the old binary; now 3 total, 2 remaining.
+    - **Results after the rebase:** 514 Rust tests, 82 UI unit tests and 74 smoke tests passed.
+    - **Noticed, not changed:** the dialog checkbox reads "Allow assigning to closed sprints"; with it on, a move also takes the ticket out of closed sprints.
+    - **Overlap:** DEV-2172 (`ac738942d`) also edits `docs/help/sprints.md`; rebased onto it. DEV-2173 (`e2f2e2c1f`) landed later and merges cleanly.
+
+    **Screenshots:** Sprints page after dragging DEMO-2 from Current to Next sprint. Before, the closed sprint drops to 2 tasks; after, it keeps 3. The dialog looks the same, so it has no shots.
+
+    Before:
+    ![light 1920](attachment:sprints-before-light-1920.b7f746fd31053751540366544131fc4c.png) ![light 1440](attachment:sprints-before-light-1440.c2d66d9b5f7e8622da1abf2e2ecc1fe4.png) ![light 390](attachment:sprints-before-light-390.76db846f52af0c5001e1611f11dd310b.png)
+    ![dark 1920](attachment:sprints-before-dark-1920.e68e268c17fdf96502e4f594c18c5669.png) ![dark 1440](attachment:sprints-before-dark-1440.2d8ef19fc88ff9039dfa992db8120d61.png) ![dark 390](attachment:sprints-before-dark-390.a4111ba5cf765c3d066658295bb8bb08.png)
+
+    After:
+    ![light 1920](attachment:sprints-after-light-1920.e9661576f4df13f0c58779fbe12e2825.png) ![light 1440](attachment:sprints-after-light-1440.3c6b79768b15131b93c5b66f5158c437.png) ![light 390](attachment:sprints-after-light-390.baee53d796609b51800f38bebbac4275.png)
+    ![dark 1920](attachment:sprints-after-dark-1920.7fc232b50e80fd00a281895b07fc9993.png) ![dark 1440](attachment:sprints-after-dark-1440.a6184c374ba18358a659b09382ac52df.png) ![dark 390](attachment:sprints-after-dark-390.6833beb67a7e3117571a2a50f17503a4.png)
+  report:
+    commits:
+    - hash: b5192a8e8
+      what: a move keeps closed sprint memberships unless allow_closed is set
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sprint/) or test(/openapi/) or test(/help/) or test(/mcp/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites are left to the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite is left to the merge
+    next: Review b5192a8e8
+  job: job-20261227T223731.711Z-28
+- date: 2026-12-27T22:52:18.857969+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T224817.222Z-34
 references:
 - code: crates/lotar-tasks/src/services/sprint_assignment.rs#155-206
 - code: view/composables/sprints/useSprintDragDrop.ts#306-358
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7aaf00e2c02adbc0d9d7d11ca32398ea61ce2dfee8ef9b977d646757db5649a2
+- attachment: sprints-after-dark-1440.a6184c374ba18358a659b09382ac52df.png
+- attachment: sprints-after-dark-1920.7fc232b50e80fd00a281895b07fc9993.png
+- attachment: sprints-after-dark-390.6833beb67a7e3117571a2a50f17503a4.png
+- attachment: sprints-after-light-1440.3c6b79768b15131b93c5b66f5158c437.png
+- attachment: sprints-after-light-1920.e9661576f4df13f0c58779fbe12e2825.png
+- attachment: sprints-after-light-390.baee53d796609b51800f38bebbac4275.png
+- attachment: sprints-before-dark-1440.2d8ef19fc88ff9039dfa992db8120d61.png
+- attachment: sprints-before-dark-1920.e68e268c17fdf96502e4f594c18c5669.png
+- attachment: sprints-before-dark-390.a4111ba5cf765c3d066658295bb8bb08.png
+- attachment: sprints-before-light-1440.c2d66d9b5f7e8622da1abf2e2ecc1fe4.png
+- attachment: sprints-before-light-1920.b7f746fd31053751540366544131fc4c.png
+- attachment: sprints-before-light-390.76db846f52af0c5001e1611f11dd310b.png
 description: |-
   Moving an unfinished ticket from a completed sprint to the next one takes it out of the completed sprint, so that sprint's record changes without a warning. `docs/help/sprints.md` promises the opposite: "Closed sprints stay as they were".
 
@@ -28,12 +90,12 @@ description: |-
   Without `allow_closed`, a move keeps the ticket's memberships in closed sprints and removes only those in open ones. With `allow_closed` it replaces all of them, as now. Fix it in the shared service, so CLI, REST, MCP and web agree. An explicit `sprint remove` from a closed sprint stays as documented.
 
   ## Done when
-  - [ ] A failing test first: a ticket in a closed and an open sprint, moved to a third without `allow_closed`, stays in the closed sprint and leaves the open one
-  - [ ] `sprint review`, `stats` and `velocity` of the closed sprint are the same before and after that move
-  - [ ] `sprint move`, `sprint add --force`, REST and MCP `force_single` behave the same; the `replaced` entries name only sprints the ticket really left
-  - [ ] With `allow_closed` the closed membership is replaced too, covered by a test
-  - [ ] A web drag from one open sprint to another and the sprint dialog keep the closed membership, checked in a browser or smoke test
-  - [ ] `docs/help/sprints.md` says this for `add --force`, `move` and `--allow-closed`
+  - [x] A failing test first: a ticket in a closed and an open sprint, moved to a third without `allow_closed`, stays in the closed sprint and leaves the open one
+  - [x] `sprint review`, `stats` and `velocity` of the closed sprint are the same before and after that move
+  - [x] `sprint move`, `sprint add --force`, REST and MCP `force_single` behave the same; the `replaced` entries name only sprints the ticket really left
+  - [x] With `allow_closed` the closed membership is replaced too, covered by a test
+  - [x] A web drag from one open sprint to another and the sprint dialog keep the closed membership, checked in a browser or smoke test
+  - [x] `docs/help/sprints.md` says this for `add --force`, `move` and `--allow-closed`
 tags:
 - sprints
 - ui
@@ -76,3 +138,114 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7aaf00e2c02adbc0d9d7d11ca32398ea61ce2dfee8ef9b977d646757db5649a2
+- at: 2026-12-27T22:47:13.986193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.a6184c374ba18358a659b09382ac52df.png
+- at: 2026-12-27T22:47:14.141730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.7fc232b50e80fd00a281895b07fc9993.png
+- at: 2026-12-27T22:47:14.294768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.6833beb67a7e3117571a2a50f17503a4.png
+- at: 2026-12-27T22:47:14.452227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.3c6b79768b15131b93c5b66f5158c437.png
+- at: 2026-12-27T22:47:14.606041+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.e9661576f4df13f0c58779fbe12e2825.png
+- at: 2026-12-27T22:47:14.759977+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.baee53d796609b51800f38bebbac4275.png
+- at: 2026-12-27T22:47:14.915272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.2d8ef19fc88ff9039dfa992db8120d61.png
+- at: 2026-12-27T22:47:15.066445+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.e68e268c17fdf96502e4f594c18c5669.png
+- at: 2026-12-27T22:47:15.219287+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.a4111ba5cf765c3d066658295bb8bb08.png
+- at: 2026-12-27T22:47:15.372764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.c2d66d9b5f7e8622da1abf2e2ecc1fe4.png
+- at: 2026-12-27T22:47:15.530273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.b7f746fd31053751540366544131fc4c.png
+- at: 2026-12-27T22:47:15.684129+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.76db846f52af0c5001e1611f11dd310b.png
+- at: 2026-12-27T22:47:15.930721+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:47:16.182720+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:47:16.428371+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:47:16.685511+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:47:16.952546+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:47:17.178078+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:48:07.019304+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2172","DEV-2173"]}'
+- at: 2026-12-27T22:48:16.971814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T22:52:20.245820+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

@@ -20,14 +20,16 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     let projection_edges: Vec<_> =
         assertions.keys().filter(|edge| request.relationship_kinds.as_ref().is_none_or(|kinds| kinds.contains(&edge.2))).cloned().collect();
     let now = Timestamp::now();
-    let mut query: std::collections::HashMap<_, _> = request.filters.clone().into_iter().collect();
-    if let Some(project) = &request.project {
-        query.insert("project".into(), project.clone());
-    }
+    let query = request.filters.clone().into_iter().collect();
+    let mut input = crate::services::task_list::TaskQueryInput::from_params(&query).map_err(|e| invalid(e.to_string()))?;
+    // The request's project wins over one in the filters, a key or in the
+    // search syntax, which counts in every spelling (DEV-2169).
+    input.project = request.project.clone().or_else(|| named_scope(storage, input.project.take().filter(|project| !project.trim().is_empty())));
     // Like task-list, cross-project validation uses the selected base config;
     // explicit project validation/identity uses that project's actual root.
-    let query_root = query
-        .get("project")
+    let query_root = input
+        .project
+        .as_ref()
         .and_then(|project| {
             if inventory.sources.get(&inventory.local_root).is_some_and(|projects| projects.contains(project)) {
                 Some(&inventory.local_root)
@@ -39,9 +41,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     let query_config = crate::config::resolution::load_and_merge_configs(Some(query_root))
         .map_err(|error| invalid(format!("Relationship filter configuration unavailable: {error}")))?;
     let crate::services::task_list::TaskQuery { filter, field_filters: unknown, options, config: query_config, exclude, releases, parents, agent, waiting } =
-        crate::services::task_list::TaskQueryInput::from_params(&query)
-            .and_then(|input| input.resolve(&query_config, query_root))
-            .map_err(|e| invalid(e.to_string()))?;
+        input.resolve(&query_config, query_root).map_err(|e| invalid(e.to_string()))?;
     // Resolve typed identity against the strict project-scoped inventory, not
     // filtered/title matches: other predicates must not hide numeric ambiguity.
     let exact = if request.relationship_kinds.is_some() || request.include_isolated.is_some() {

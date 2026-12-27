@@ -1,16 +1,18 @@
 title: 'Web Sprints page: a late sprint with grace period 0h never turns red, as if it had no limit'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:05:28.113465+00:00
-modified: 2026-12-27T22:25:23.098669+00:00
+modified: 2026-12-27T22:51:51.614775+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2171
   - DEV-2172
+  - DEV-2182
+  - DEV-1523
+  - DEV-2185
 comments:
 - date: 2026-12-27T22:17:15.440153+00:00
   author: claude
@@ -81,6 +83,43 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261227T221920.794Z-14
+- date: 2026-12-27T22:47:18.560336+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2173` is in `main`.
+
+    - Rebased `agent/DEV-2173` onto `main` (`2c7e9e751d53`): `68a052dcc52a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `68a052dcc52a`: https://github.com/localtaskrepo/lotar/actions/runs/52181361076
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2173` onto `main` (`ac738942d0a9`): `81e644e34bfe`
+    - The CI run passed on `68a052dcc52a`, and the rebase onto `main` was clean: `81e644e34bfe` landed without a new run
+    - Fast-forwarded `main` to `81e644e34bfe`
+    - Amended the pending `.tasks` changes into the merged commit: `e2f2e2c1f666`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e2f2e2c1f
+      what: 'DEV-2173 Web Sprints page: a late sprint with grace period 0h never turns red, as if it had no limit'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52181361076, on `68a052dcc52a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52181361076, on `68a052dcc52a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52181361076, on `68a052dcc52a` before a clean rebase'
+- date: 2026-12-27T22:50:49.323564+00:00
+  author: automation
+  text: DEV-2173 is on main (`@localtaskrepo/lotar` at `e2f2e2c1f`, `step lotar` at `e2f2e2c1f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e2f2e2c1f6667c491c9e1b09c4095b4fdd8f9979
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4
 - attachment: sprints-after-dark-1440.e4ada9417cfdff3d4d2da2d3146f8d82.png
@@ -96,6 +135,8 @@ references:
 - attachment: sprints-before-light-1920.709da36dcd4ad721dae5a3c92cd39108.png
 - attachment: sprints-before-light-390.ded3fc305654dcd159f2d18af0268aaf.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A388cb71b489ff0b68085eb900a62be17493a27a71718182099009622e62c3602
+releases:
+- 34
 description: |-
   On the web Sprints page, a planned sprint that starts late turns from the warning colour to the danger colour once its grace period (`overdue_after`) has passed. With a grace period of `0h` it never does.
 
@@ -264,4 +305,53 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T22:47:20.175174+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T22:48:07.018940+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2182"]}'
+- at: 2026-12-27T22:50:49.062040+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T22:50:49.570421+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T22:50:50.092298+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T22:50:51.550545+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T22:50:53.423834+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T22:50:54.104436+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-27T22:51:51.614775+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2185"]}'
 fix_provider: claude

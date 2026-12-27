@@ -1,12 +1,58 @@
 title: 'Spare pass (2026-12-25T07, round 99): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T22:43:31.055605+00:00
-modified: 2026-12-27T22:43:32.362223+00:00
+modified: 2026-12-27T22:52:01.573762+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2186
+  - DEV-2187
+  - DEV-2173
+comments:
+- date: 2026-12-27T22:51:51.364186+00:00
+  author: claude
+  text: |-
+    Two small problems filed. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-2186** (Low): the help says tickets keep their reference to a deleted sprint until you clean up. In fact `lotar sprint delete` takes them out for good, and doesn't say how many. Reproduced on the command line with `0.18.0-next.68`.
+    - **DEV-2187** (Low): `lotar add` warns about the "Global default priority" when the project's own config sets it. Reproduced on the command line; the matching status warning is only read in the code.
+
+    Looked at, not filed:
+
+    - **Tried in scratch workspaces:** sprints, releases, manual order, relationships, search, moving tickets, due dates, effort and config settings. Nothing else worth a ticket.
+    - **Dependencies:** `npm outdated` still lists about 13 packages, left for the monthly pass. Rust crates weren't checked for newer versions.
+    - **CI on `main`:** QA, Coverage and CodeQL Advanced for `e2f2e2c1f` (DEV-2173) were still open when I last looked. QA and Coverage of the two commits before it were cancelled.
+
+    Not covered: the web UI in a browser, real sync, agent jobs, test coverage and `scorecard.ts`. I didn't do the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2186, DEV-2187
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md at its size limit and DEV-1423 past due, both known
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2186 and DEV-2187
+  job: job-20261227T224332.688Z-33
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21d84c018f29a1384324a35ec3def3abd4856fb8e15f055c23c94c09ebc2ef20
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +84,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:48:38.092988+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:48:39.589088+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21d84c018f29a1384324a35ec3def3abd4856fb8e15f055c23c94c09ebc2ef20
+- at: 2026-12-27T22:51:39.736806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2186"]}'
+- at: 2026-12-27T22:51:41.724093+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2187"]}'
+- at: 2026-12-27T22:51:51.615210+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2173"]}'
+- at: 2026-12-27T22:52:01.573762+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

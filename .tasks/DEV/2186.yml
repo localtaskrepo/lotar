@@ -1,0 +1,76 @@
+title: 'lotar sprint delete: the help says tickets keep their reference to the sprint, but the delete takes them out for good and doesn''t say how many'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:51:39.016854+00:00
+modified: 2026-12-27T22:52:42.430802+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2185
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22
+description: |-
+  Deleting a sprint takes its tickets out of it for good: the ticket list is in the sprint file (`.tasks/@sprints/<ID>.yml`), and that file is removed. The help page and `--help` say the opposite, so someone can delete a sprint expecting to still find its tickets by the lingering references. The command doesn't say how many tickets it takes out either. Found in spare pass DEV-2185.
+
+  ## Reproduce
+
+  With `0.18.0-next.68`, in an empty workspace:
+
+  ```bash
+  lotar add t --project APP
+  lotar sprint create --label S
+  lotar sprint add --sprint 1 APP-1
+  lotar sprint delete 1 --force   # ✅ Deleted S.
+  lotar list has:sprint           # No tasks found
+  lotar sprint cleanup-refs 1     # No tasks reference the specified sprint.
+  ```
+
+  ## Cause
+
+  - `docs/help/sprints.md` (`sprint delete`, and the `cleanup-refs` parts): "Deleting the file alone does **not** rewrite tasks; references linger until you run `--cleanup-missing`".
+  - `docs/help/task-model.md` has it right: the sprint files decide membership, and a ticket's own `sprints` field is a legacy one that is only still read. `docs/openapi.json` says "sprint membership is removed" too.
+  - `--cleanup-missing` and `cleanup-refs` only find that legacy field. Checked: `sprints: [9]` added by hand to a ticket file is reported and removed.
+  - The question before the delete (`operations/maintenance.rs`) names only the sprint.
+
+  ## Done when
+
+  - [ ] `docs/help/sprints.md` says that deleting a sprint removes its tickets' membership, that the tickets themselves stay unchanged, and that `--cleanup-missing` and `cleanup-refs` are for the legacy `sprints` field in ticket files.
+  - [ ] `lotar sprint delete --help` and the MCP `sprint_delete` description agree with that.
+  - [ ] The CLI question names the number of tickets in the sprint when there are any; the text answer after a delete does too, also with `--force`. A sprint without tickets reads as today.
+  - [ ] JSON, REST and MCP answers keep their shape, and `--cleanup-missing` and `cleanup-refs` work as before.
+  - [ ] A test covers the text answer for a sprint with and without tickets.
+tags:
+- cli
+- docs
+- spare
+history:
+- at: 2026-12-27T22:51:41.343163+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:52:10.499493+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, docs
+    new: cli, docs, spare
+- at: 2026-12-27T22:52:10.680088+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T22:52:41.223229+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:52:42.430802+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22

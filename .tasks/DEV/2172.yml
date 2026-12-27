@@ -4,13 +4,14 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-27T22:05:27.076680+00:00
-modified: 2026-12-27T22:45:53.724273+00:00
+modified: 2026-12-27T22:48:07.018608+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2171
   - DEV-2173
   - DEV-1523
+  - DEV-2182
 comments:
 - date: 2026-12-27T22:17:23.102469+00:00
   author: claude
@@ -255,4 +256,9 @@ history:
   - field: tags
     old: sprints, spare, live-closing
     new: sprints, spare
+- at: 2026-12-27T22:48:07.018608+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2182"]}'
 fix_provider: claude

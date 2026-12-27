@@ -1,5 +1,6 @@
 //! DEV-2166: relationship check, graph and repair over REST and MCP take a
 //! project's prefix in any letter case, or its name, and answer as for the prefix.
+//! DEV-2169: so does a project in the graph's filters, on the command line too.
 
 use crate::common;
 use common::env_mutex::EnvVarGuard;
@@ -168,4 +169,97 @@ fn an_unknown_project_is_an_error_and_changes_nothing() {
         }
     }
     assert_eq!(second(&ws, "DELT"), before);
+}
+
+/// The graph over REST and MCP, with `filters` as each takes them.
+fn filtered(ws: &Workspace, surface: Surface, project: Option<&str>, filters: &Value) -> Value {
+    let filters = if surface == Surface::Rest { json!(filters.to_string()) } else { filters.clone() };
+    let mut arguments = json!({"filters": filters});
+    if let Some(project) = project {
+        arguments["project"] = json!(project);
+    }
+    call(ws, surface, "graph", &arguments).unwrap()
+}
+
+/// A project as its own filter, and in the search syntax.
+fn project_filters(spelling: &str) -> [Value; 2] {
+    [json!({"project": spelling}), json!({"query": format!("project:\"{spelling}\"")})]
+}
+
+fn node_ids(graph: &Value) -> Vec<&str> {
+    graph["nodes"].as_array().unwrap().iter().map(|node| node["id"].as_str().unwrap()).collect()
+}
+
+#[test]
+fn a_project_in_the_filters_takes_every_spelling() {
+    let ws = workspace();
+    // A name that is another project's prefix: the prefix wins.
+    write_project(&ws.tasks, "AAA", Some("OTHR"));
+    // The nested workspace keeps `othr` apart from `OTHR` on every disk.
+    write_project(&ws.nested, "othr", None);
+    let cases: [(&str, &[&str]); 4] = [("DELT", &SPELLINGS), ("OTHR", &["OTHR"]), ("othr", &["othr"]), ("NEST", &["nest", "Nested One", "nested one"])];
+    for surface in SURFACES {
+        for (prefix, spellings) in cases {
+            let ids = [format!("{prefix}-1"), format!("{prefix}-2")];
+            let expected = filtered(&ws, surface, None, &json!({"project": prefix}));
+            assert_eq!(node_ids(&expected), ids, "{surface:?} {prefix}");
+            for filters in spellings.iter().flat_map(|spelling| project_filters(spelling)) {
+                assert_eq!(filtered(&ws, surface, None, &filters), expected, "{surface:?} {filters}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_project_in_the_filters_resolves_values_in_its_own_config() {
+    let ws = workspace();
+    std::fs::write(ws.nested.join("config.yml"), "issue:\n  states: [Todo, Done, Parked]\n").unwrap();
+    for surface in SURFACES {
+        for spelling in ["NEST", "nest", "Nested One"] {
+            for mut filters in project_filters(spelling) {
+                filters["status"] = json!("Parked");
+                assert_eq!(node_ids(&filtered(&ws, surface, None, &filters)), Vec::<&str>::new(), "{surface:?} {filters}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_unknown_project_in_the_filters_gives_an_empty_graph() {
+    let ws = workspace();
+    for surface in SURFACES {
+        // `Deltoid` would shorten to DELT.
+        for filters in ["ZZ", "Deltoid"].into_iter().flat_map(project_filters) {
+            assert_eq!(node_ids(&filtered(&ws, surface, None, &filters)), Vec::<&str>::new(), "{surface:?} {filters}");
+        }
+    }
+}
+
+#[test]
+fn the_project_parameter_wins_over_the_filters() {
+    let ws = workspace();
+    for surface in SURFACES {
+        for filters in ["OTHR", "othr", "ZZ"].into_iter().flat_map(project_filters) {
+            assert_eq!(node_ids(&filtered(&ws, surface, Some("delta"), &filters)), ["DELT-1", "DELT-2"], "{surface:?} {filters}");
+        }
+    }
+}
+
+#[test]
+fn the_command_line_filter_takes_every_spelling() {
+    let ws = workspace();
+    let graph = |arguments: &[&str]| -> Value {
+        let output = common::lotar_cmd()
+            .unwrap()
+            .args(["--tasks-dir", ws.tasks.to_str().unwrap(), "--format", "json", "task", "relationships", "graph"])
+            .args(arguments)
+            .output()
+            .unwrap();
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|error| panic!("{arguments:?}: {error} {output:?}"))
+    };
+    for spelling in SPELLINGS {
+        assert_eq!(node_ids(&graph(&["--filter", &format!("project:{spelling}")])), ["DELT-1", "DELT-2"], "{spelling}");
+    }
+    assert_eq!(node_ids(&graph(&["--filter", "project:ZZ"])), Vec::<&str>::new());
+    assert_eq!(node_ids(&graph(&["--project", "delt", "--filter", "project:OTHR"])), ["DELT-1", "DELT-2"]);
 }

@@ -1,0 +1,58 @@
+title: lotar add warns about the 'Global default priority' when the project's own config sets it
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:51:40.955396+00:00
+modified: 2026-12-27T22:52:14.335541+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2185
+description: |-
+  When a default value isn't in the project's list, `lotar add` warns, but the warning can name the wrong config file. The priority warning always says "Global default priority", also when the project's own config sets it. The status warning always says "Project default status"; by the code it does so for a global value too. People then look in the wrong file. Found in spare pass DEV-2185.
+
+  ## Reproduce
+
+  With `0.18.0-next.68`, in an empty workspace:
+
+  ```bash
+  lotar add x --project WEB
+  lotar config set default.priority P1 --project WEB   # saved in .tasks/WEB/config.yml
+  lotar add y --project WEB
+  # ⚠️  Warning: Global default priority 'P1' is not in project priority list [Low, Medium, High]. ...
+  ```
+
+  The status side was read in the code, not run.
+
+  ## Cause
+
+  `get_default_priority` and `get_default_status` in `crates/lotar-lib/src/cli/handlers/mod.rs` have the word fixed in the text.
+
+  ## Done when
+
+  - [ ] Both warnings are true wherever the value is set: the project's config, the global config, or another source such as the environment. Naming the key (`default.priority`, `default.status`) without "Global" or "Project" is enough.
+  - [ ] The value that is used, when the warning appears, and the exit code stay as they are.
+  - [ ] Tests cover a value set in the project and one set globally, for priority and status. `smart_defaults_focused_test.rs` checks the present text and is updated.
+tags:
+- cli
+- config
+- spare
+history:
+- at: 2026-12-27T22:51:42.864738+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:52:14.152635+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, config
+    new: cli, config, spare
+- at: 2026-12-27T22:52:14.335541+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
