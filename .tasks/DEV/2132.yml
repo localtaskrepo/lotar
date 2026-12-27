@@ -1,0 +1,49 @@
+title: 'lotar stats --since=-14d is refused: it is read as 14 days ahead, where --until=-14d means 14 days ago'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T18:01:46.516690+00:00
+modified: 2026-12-27T18:01:49.057045+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-2130
+  - DEV-2092
+description: |-
+  `lotar stats … --since=-14d` reads the offset as 14 days **ahead** and refuses it. `--until=-14d` means 14 days ago, and `docs/help/stats.md` uses that form for `--until`. The error shows a date the person never meant.
+
+  **Seen** with `0.18.0-next.65` in a scratch git repo on 2026-12-27:
+
+  - `lotar stats changed --since=-14d`: `--since (2027-01-10 00:00:00 -08:00) is later than --until (now, …)`
+  - the same with `--since="-14 days"`, and in `churn`, `authors`, `activity` and `time-in-status`
+  - `--since=-2w --until=-1w`: refused too
+  - `--since 14d`, `--since "14 days ago"`: work
+
+  ## Cause
+
+  `parse_since` in `crates/lotar-core/src/utils/time.rs`: `is_bare_offset` also accepts a number with a sign, so `-14d` is taken as "minus 14 days ago". `parse_until_date` avoids this by asking for a digit first.
+
+  ## Proposal
+
+  Read `--since=-14d` like `--since 14d`: the start of the day 14 days ago.
+
+  `--since=+14d` works today and also means 14 days ago, while `--until=+2w` points ahead. Leave `--since=+14d` as it is, so commands in use keep working.
+
+  ## Done when
+
+  - [ ] Failing tests come first: a unit test in `time.rs` and one CLI test.
+  - [ ] `--since=-14d`, `--since=-2w` and `--since="-14 days"` give the same window start as `14d`, `2w` and `14 days`, in every `lotar stats` command that takes `--since`.
+  - [ ] `--since=-30d --until=-14d` covers the same days as `--since 30d --until 14d`.
+  - [ ] `--since=-7d --until=-14d` is refused with the existing "is later than" message, exit 1.
+  - [ ] An offset too large to compute (`--since=-99999999999d`) gives the existing "out of range" error, not a crash.
+  - [ ] Unchanged: `14d`, `+14d`, `3 days ago`, dates, times, weekday names, and everything about `--until`.
+  - [ ] `docs/help/stats.md` says that a minus sign counts back for `--since` too.
+tags:
+- cli
+history:
+- at: 2026-12-27T18:01:49.057045+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

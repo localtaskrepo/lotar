@@ -1,0 +1,52 @@
+title: 'lotar verify --staged ignores .lotarignore and the tasks folder''s scope: with --strict it blocks commits over files lotar scan skips'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-27T18:01:44.483861+00:00
+modified: 2026-12-27T18:01:46.764265+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-2130
+  - DEV-138
+description: |-
+  `lotar verify --staged` reports TODO comments in files that `.lotarignore` excludes, and in files outside the folder that holds `.tasks`. `lotar scan` and `lotar verify` without `--staged` skip both. With `--strict` in a commit hook, this blocks a commit for a file nobody wants scanned.
+
+  **Seen** with `0.18.0-next.65` in scratch git repos:
+
+  | Staged file | `verify --strict` | `verify --staged --strict` |
+  | --- | --- | --- |
+  | `vendor/a.js`, root `.lotarignore` has `vendor/`, committed earlier | not listed | blocks |
+  | `src/gen/g.js`, `src/gen/.lotarignore` has `*.js`, committed earlier | not listed | blocks |
+  | `out/o.js` added with `git add -f`, `.gitignore` has `out/`, no `.lotarignore` | not listed | blocks |
+  | `other/a.js`, tasks in `pkg/.tasks` | not listed | blocks |
+
+  Each file held `// TODO: something` without a task key.
+
+  ## Cause
+
+  `staged_findings` in `crates/lotar-lib/src/services/verify_service.rs` copies only the staged source files that differ from `HEAD` to a temporary folder and scans that. An ignore file committed earlier isn't among them, so the scanner (`collect_candidate_files` in `crates/lotar-core/src/scanner.rs`) never sees it. The list of changed files also isn't limited to the folder that holds the tasks directory.
+
+  ## Proposal
+
+  Copy every ignore file of the index (`.lotarignore`, `.gitignore`, `.ignore`, at any depth) into the source snapshot, and scan only the part under the tasks directory's parent folder. The index's version of an ignore file counts, not the one on disk, as for every other file in this mode.
+
+  ## Done when
+
+  - [ ] Failing tests come first, in `crates/lotar-lib/tests/dev138_verify_test.rs`, one per row of the table.
+  - [ ] All four files are left out of `verify --staged`, with and without `--strict`, also as `partly_read` or `unread` findings.
+  - [ ] A staged TODO in a file that isn't ignored, inside that folder, is still reported, with the same `path:line` as today (relative to the repository root).
+  - [ ] An ignore file changed on disk but not staged has no effect on `--staged`; one staged in the same commit does.
+  - [ ] A root `.lotarignore` still switches off the `.gitignore` fallback, as `docs/help/scan.md` says. "Root" is the folder that holds the tasks directory, as in `lotar scan`.
+  - [ ] Git's own excludes (`.git/info/exclude`, the global excludes file): apply them as `lotar scan` does, or say in `docs/help/verify.md` that `--staged` doesn't.
+  - [ ] Still read-only: no change to the index, the working tree or the tasks.
+  - [ ] `docs/help/verify.md` says that `--staged` follows the ignore files and covers the same folder as the working tree run.
+tags:
+- cli
+history:
+- at: 2026-12-27T18:01:46.764265+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

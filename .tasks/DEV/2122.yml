@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T16:44:01.503186+00:00
-modified: 2026-12-27T17:43:47.791979+00:00
+modified: 2026-12-27T18:01:03.932732+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -86,6 +86,33 @@ comments:
     - **Not checked:** the other pages that show project names, which use the same shared list. The full suites run at merge.
     - No minor findings filed.
   job: job-20261227T173905.061Z-24
+- date: 2026-12-27T18:01:02.513296+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2122` is in `main`.
+
+    - Rebased `agent/DEV-2122` onto `main` (`8be5ca42cd26`): `048c9a0b4b0e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `048c9a0b4b0e`: https://github.com/localtaskrepo/lotar/actions/runs/52147039911
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2122` onto `main` (`b094d7652dc1`): `ba249ec6a503`
+    - The CI run passed on `048c9a0b4b0e`, and the rebase onto `main` was clean: `ba249ec6a503` landed without a new run
+    - Fast-forwarded `main` to `ba249ec6a503`
+    - Amended the pending `.tasks` changes into the merged commit: `03f3160ff29d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 03f3160ff
+      what: 'DEV-2122 Web UI: after one failed request, file names in text stay without links and projects show as prefixes until the page is reloaded'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147039911, on `048c9a0b4b0e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147039911, on `048c9a0b4b0e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147039911, on `048c9a0b4b0e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d
 - attachment: insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png
@@ -132,6 +159,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-27T16:44:02.747956+00:00
   actor: claude
@@ -216,4 +244,10 @@ history:
   - field: tags
     old: spare, ui, review-passed
     new: spare, ui
+- at: 2026-12-27T18:01:03.932732+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
 fix_provider: claude

@@ -129,8 +129,8 @@
               <li v-for="warning in settingsWarnings" :key="warning">{{ warning }}</li>
             </ul>
           </div>
-          <p v-if="configError" class="scan-error">{{ configError }}</p>
-          <div v-else-if="configLoading" class="scan-loading">
+          <p v-if="configError" class="scan-error" role="alert" data-testid="scan-config-error">{{ configError }}</p>
+          <div v-if="configLoading" class="scan-loading">
             <UiLoader size="sm">Loading…</UiLoader>
           </div>
           <div v-else class="scan-sidebar-fields" data-testid="scan-settings">
@@ -143,29 +143,32 @@
                 </option>
               </UiSelect>
             </label>
-            <label class="scan-field">
-              <span class="scan-field__label muted">Signal words</span>
-              <UiInput v-model="editSignalWords" placeholder="TODO, FIXME, HACK" />
-            </label>
-            <label class="scan-field">
-              <span class="scan-field__label muted">Ticket patterns (one per line)</span>
-              <textarea
-                v-model="editTicketPatterns"
-                class="input scan-field__patterns"
-                rows="2"
-                spellcheck="false"
-                data-testid="scan-ticket-patterns"
-                placeholder="[A-Z]+-\\d+"
-              ></textarea>
-            </label>
-            <div class="scan-field scan-field--checkbox">
-              <input id="scan-mentions" v-model="editEnableMentions" type="checkbox" />
-              <label for="scan-mentions">Mentions detection</label>
-            </div>
-            <div class="scan-field scan-field--checkbox">
-              <input id="scan-strip-config" v-model="editStripConfig" type="checkbox" />
-              <label for="scan-strip-config">Strip attributes (config default)</label>
-            </div>
+            <!-- A project whose settings can't be loaded keeps the picker, to switch away from it (DEV-2106). -->
+            <template v-if="!configError">
+              <label class="scan-field">
+                <span class="scan-field__label muted">Signal words</span>
+                <UiInput v-model="editSignalWords" placeholder="TODO, FIXME, HACK" />
+              </label>
+              <label class="scan-field">
+                <span class="scan-field__label muted">Ticket patterns (one per line)</span>
+                <textarea
+                  v-model="editTicketPatterns"
+                  class="input scan-field__patterns"
+                  rows="2"
+                  spellcheck="false"
+                  data-testid="scan-ticket-patterns"
+                  placeholder="[A-Z]+-\\d+"
+                ></textarea>
+              </label>
+              <div class="scan-field scan-field--checkbox">
+                <input id="scan-mentions" v-model="editEnableMentions" type="checkbox" />
+                <label for="scan-mentions">Mentions detection</label>
+              </div>
+              <div class="scan-field scan-field--checkbox">
+                <input id="scan-strip-config" v-model="editStripConfig" type="checkbox" />
+                <label for="scan-strip-config">Strip attributes (config default)</label>
+              </div>
+            </template>
           </div>
         </UiCard>
       </aside>
@@ -677,6 +680,8 @@ async function loadConfig() {
     configState.value = await api.inspectConfig(project.value || undefined)
     syncEditableFields()
   } catch (err: unknown) {
+    // Drop the scope loaded before: its unsaved edits must not be offered to Save for this one.
+    configState.value = null
     configError.value = errorMessage(err) || 'Failed to load scan config'
   } finally {
     configLoading.value = false

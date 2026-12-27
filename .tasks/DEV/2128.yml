@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T17:49:58.116792+00:00
-modified: 2026-12-27T17:58:29.831236+00:00
+modified: 2026-12-27T18:01:23.640186+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -48,6 +48,7 @@ comments:
     - DEV-2129 adds `character_len`, which reads past Erlang `$%` and Lisp `\;` as characters. Perl `$#a` stays with this ticket.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4921fbff4f39d65bffd0557d2c9e4763f194ace3bb6bd5cbf81da28c59a28de
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22a53244c72e8491a064e31247343c5b573d4c452756d8cccc5b91134dad0393
 description: |-
   In shell and YAML files, `lotar scan` takes every `#` for the start of a comment, also in the middle of a word. It then creates tickets from code and writes their IDs into it. The real comment later on such a line is missed, and scan doesn't say so.
 
@@ -176,4 +177,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T18:01:23.640186+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22a53244c72e8491a064e31247343c5b573d4c452756d8cccc5b91134dad0393
 fix_provider: claude

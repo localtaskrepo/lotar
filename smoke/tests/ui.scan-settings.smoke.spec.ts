@@ -53,4 +53,40 @@ describe('Scan page scanner settings', () => {
             await workspace.dispose();
         }
     });
+
+    it('keeps the project picker when the settings of a project cannot be loaded', async () => {
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/config.yml': 'default.project: SCAN\n',
+                '.tasks/SCAN/config.yml': 'project.name: Scan fixture\n',
+                '.tasks/BAD/config.yml': 'issue: [oops\n',
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/scan`, async (page) => {
+                    const picker = page.getByTestId('scan-settings').getByLabel('Project');
+                    const loadError = page.getByTestId('scan-config-error');
+                    const patterns = page.getByTestId('scan-ticket-patterns');
+                    await patterns.waitFor({ timeout: 15_000 });
+
+                    await picker.selectOption('BAD');
+                    await loadError.waitFor({ timeout: 10_000 });
+                    expect(await loadError.textContent()).toContain('Invalid config YAML');
+                    expect(await patterns.count()).toBe(0);
+                    expect(await picker.inputValue()).toBe('BAD');
+
+                    await picker.selectOption('SCAN');
+                    await patterns.waitFor({ timeout: 10_000 });
+                    expect(await loadError.count()).toBe(0);
+                    expect(await picker.inputValue()).toBe('SCAN');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

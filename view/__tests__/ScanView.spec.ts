@@ -517,6 +517,99 @@ describe('ScanView scanner settings save (DEV-264)', () => {
     })
 })
 
+describe('ScanView settings that fail to load (DEV-2106)', () => {
+    const LOAD_ERROR = 'Invalid config YAML at line 2 column 1'
+    let brokenLoads: boolean
+
+    beforeEach(() => {
+        forgetRecentProjects()
+        vi.clearAllMocks()
+        brokenLoads = true
+        ;(api.listProjects as any).mockResolvedValue({
+            projects: [
+                { prefix: 'DEMO', name: 'Demo' },
+                { prefix: 'BAD', name: 'Broken' },
+            ],
+            limit: 2,
+            offset: 0,
+            total: 2,
+        })
+        ;(api.inspectConfig as any).mockImplementation(async (project?: string) => {
+            if (project === 'BAD' && brokenLoads) throw new Error(LOAD_ERROR)
+            return baseConfigInspect()
+        })
+    })
+
+    async function mountScanView() {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/scan', component: ScanView }],
+        })
+        await router.push('/scan')
+        await router.isReady()
+        const wrapper = mount(ScanView, { global: { plugins: [router], stubs } })
+        await flushPromises()
+        return wrapper
+    }
+
+    type Wrapper = Awaited<ReturnType<typeof mountScanView>>
+
+    function projectPicker(wrapper: Wrapper) {
+        return wrapper.get('[data-testid="scan-settings"]').get('select')
+    }
+
+    async function pick(wrapper: Wrapper, project: string) {
+        await projectPicker(wrapper).setValue(project)
+        await flushPromises()
+    }
+
+    function saveButton(wrapper: Wrapper) {
+        return wrapper.findAll('button').find((btn) => btn.text() === 'Save')!
+    }
+
+    for (const target of ['', 'DEMO']) {
+        it(`keeps the project picker, so ${target || 'Global'} can be picked instead`, async () => {
+            const wrapper = await mountScanView()
+            await pick(wrapper, 'BAD')
+            expect(wrapper.text()).toContain(LOAD_ERROR)
+            expect((projectPicker(wrapper).element as HTMLSelectElement).value).toBe('BAD')
+
+            await pick(wrapper, target)
+            expect(api.inspectConfig).toHaveBeenLastCalledWith(target || undefined)
+            expect(wrapper.text()).not.toContain(LOAD_ERROR)
+            expect(wrapper.find('#scan-mentions').exists()).toBe(true)
+        })
+    }
+
+    it('offers no settings and no Save, even after an unsaved edit in the project before', async () => {
+        const wrapper = await mountScanView()
+        await wrapper.get('#scan-mentions').setValue(false)
+        expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+
+        await pick(wrapper, 'BAD')
+        const settings = wrapper.get('[data-testid="scan-settings"]')
+        expect(settings.findAll('input, textarea')).toHaveLength(0)
+        expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+        expect(saveButton(wrapper).attributes('aria-hidden')).toBe('true')
+        await saveButton(wrapper).trigger('click')
+        await flushPromises()
+        expect(api.setConfig).not.toHaveBeenCalled()
+    })
+
+    it('retries the picked project with Reload config', async () => {
+        const wrapper = await mountScanView()
+        await pick(wrapper, 'BAD')
+        brokenLoads = false
+        await wrapper.get('button[aria-label="Reload config"]').trigger('click')
+        await flushPromises()
+
+        expect(api.inspectConfig).toHaveBeenLastCalledWith('BAD')
+        expect(wrapper.text()).not.toContain(LOAD_ERROR)
+        expect((projectPicker(wrapper).element as HTMLSelectElement).value).toBe('BAD')
+        expect(wrapper.find('#scan-mentions').exists()).toBe(true)
+    })
+})
+
 describe('ScanView targeted apply (DEV-264)', () => {
     beforeEach(() => {
         // Each test mounts with its own project list (DEV-1359 reuses a list loaded in the last 2 s).

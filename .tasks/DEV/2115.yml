@@ -1,17 +1,17 @@
 title: 'Rule dialog, Try it: the result of an earlier try stays, or appears late, under another rule, ticket or event'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:25:10.332509+00:00
-modified: 2026-12-27T17:57:31.912659+00:00
+modified: 2026-12-27T18:01:05.733109+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2112
   - DEV-2103
   - DEV-2117
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:32:34.123019+00:00
   author: claude
@@ -78,6 +78,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52141251598, on `9b64d733fb0f` before a clean rebase'
+- date: 2026-12-27T18:00:58.875046+00:00
+  author: automation
+  text: DEV-2115 is on main (`@localtaskrepo/lotar` at `b094d7652`, `step lotar` at `03f3160ff`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b094d7652dc166e698476579c3722983af5babf1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A748172ec5e9e0a8c27029228c0c5cf1c7c8ea78f7eb93cf9b40dda4aec009065
 - attachment: rule-try-after-dark-1440.8ffada2cd5a80f1e29c9facc85a0ae80.png
@@ -93,6 +103,8 @@ references:
 - attachment: rule-try-before-light-1920.8bcc1626a5f43107150482a9d46c20fd.png
 - attachment: rule-try-before-light-390.d612b84f4ecf59895241921a087976f3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d01d6b2ffaee9f2f41071beec8b2470f8d60bcac8fc841745456064720a24c6
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-2112. "Try it" in the automation rule dialog shows what a rule would do to a ticket. It can show the answer for something other than what the dialog now holds. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -115,7 +127,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T16:25:12.551090+00:00
   actor: claude
@@ -203,4 +214,37 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, live-pending
+- at: 2026-12-27T18:00:58.146455+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T18:00:59.549955+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T18:01:00.474478+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T18:01:02.098682+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T18:01:05.070081+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T18:01:05.733109+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

@@ -5,8 +5,54 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T17:50:36.921581+00:00
-modified: 2026-12-27T17:58:56.116852+00:00
+modified: 2026-12-27T18:01:56.553591+00:00
 effort: 1.63pt
+relationships:
+  related:
+  - DEV-2131
+  - DEV-2132
+comments:
+- date: 2026-12-27T18:01:56.553591+00:00
+  author: claude
+  text: |-
+    Two CLI bugs filed, one of which can block commits; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2131** (Medium): `lotar verify --staged` reports TODOs in files that `.lotarignore` excludes, and in files outside the folder that holds `.tasks`. With `--strict` in a commit hook, that blocks the commit.
+    - **DEV-2132** (Low): `lotar stats --since=-14d` is read as 14 days ahead and refused, while `--until=-14d` means 14 days ago.
+    - **How tested:** both reproduced with the installed `0.18.0-next.65` in scratch git repos.
+
+    Looked at, not filed:
+    - **Code read:** dates, effort, versions, checkbox edits, code owners, identity, review comments and the file viewer. Nothing else worth a ticket.
+    - **Dependencies:** 12 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, REST, MCP, sync, hubs, agent jobs, test coverage. The skills `security`, `major-upgrades` and `doc-drift` aren't installed here; `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2131, DEV-2132
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known points, see comment
+    - command: CI on main
+      result: not_run
+      reason: runs for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2131 and DEV-2132 wait for the planner
+  job: job-20261227T175842.501Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4592f4b79630dc35ac38ddae3d8a978ffeeeb7176a5f9c9ab7ce4f9fc3652fa
 description: |-
@@ -51,3 +97,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4592f4b79630dc35ac38ddae3d8a978ffeeeb7176a5f9c9ab7ce4f9fc3652fa
+- at: 2026-12-27T18:01:45.338073+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2131"]}'
+- at: 2026-12-27T18:01:47.315810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2132"]}'

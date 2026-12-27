@@ -189,7 +189,8 @@ export const PAGES: readonly PageBudget[] = [
     {
         label: 'scan',
         path: `/scan?project=${TRACKED_PROJECT}`,
-        data: '[data-testid="scan-settings"]',
+        // The settings card keeps its Project picker when the load fails (DEV-2106), so the marker is a loaded field.
+        data: '[data-testid="scan-ticket-patterns"]',
         dataRequest: '/api/config/inspect',
         firstDataMs: 1_000,
         requests: 6,

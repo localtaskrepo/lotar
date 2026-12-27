@@ -1215,6 +1215,7 @@ html:has(.app-shell--topbar) {
 .scan-error {
 	color: var(--color-danger-strong);
 	font-size: var(--text-sm);
+	overflow-wrap: anywhere;
 }
 
 .scan-loading {
