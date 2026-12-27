@@ -193,7 +193,7 @@ Vue, Svelte and HTML files are read block by block:
 
 A block ends at its end tag, so one that scan can't read to its end (see below) doesn't hide the blocks after it. After markup it can't read, such as an apostrophe in text, scan goes on at the next `<script>` or `<style>` tag that starts a line.
 
-A comment is a finding when its text starts with a signal word, after doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
+A comment is a finding when its text starts with a signal word, after a repeated comment token (`;;`, `%%`, `##`), doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `;; TODO: x`, `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
 
 Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, JS/TS regexes, and Rust raw strings are not scan comments. Metadata and existing ticket IDs come only from the established comment segment.
 

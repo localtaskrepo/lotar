@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T19:26:50.434679+00:00
-modified: 2026-12-27T19:34:23.238871+00:00
+modified: 2026-12-27T21:09:16.974391+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -43,6 +43,7 @@ comments:
   job: job-20261227T192753.793Z-72
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A250e670b460a8a5d70d33863409401e63a79b8186e137c8d9e5118ee83e5222a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75ffc195bfae67ab62cc9f863a413afeb94186e171384f43d9c43ce589b7e38c
 description: |-
   A question that allows several answers (`--multiple`) loses tags: when two chosen options each set `tags`, only the last option's tags reach the ticket. The answer lists both options, and nothing warns.
 
@@ -141,4 +142,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T21:09:16.974391+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75ffc195bfae67ab62cc9f863a413afeb94186e171384f43d9c43ce589b7e38c
 fix_provider: claude

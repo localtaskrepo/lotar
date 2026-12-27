@@ -425,7 +425,8 @@ impl CommentLexer {
                 }
             });
             if let Some(token) = token {
-                ranges.push(index + token.len()..line.len());
+                // `;;`, `%%%` and `##` start a comment like the single token (DEV-2135).
+                ranges.push(line.len() - tail.trim_start_matches(token).len()..line.len());
                 break;
             }
             if rust && tail.starts_with('r') {
