@@ -291,6 +291,20 @@ fn relationship_singleton_replacement_is_guarded_and_updates_old_parent() {
 }
 
 #[test]
+fn remove_rejects_unknown_local_tasks_without_writing() {
+    let fixture = Fixture::new();
+    let before = fixture.bytes();
+    for (source, target) in [("TEST-99", "TEST-1"), ("TEST-1", "TEST-99")] {
+        let body = json!({"source": source, "target": target, "kind": "depends_on", "operation": "remove"});
+        let (status, response) = fixture.request("POST", "/api/relationships/mutate", &[], body);
+        assert_eq!(status, 400, "{response}");
+        assert_eq!(response["error"]["code"], "INVALID_ARGUMENT");
+        assert!(response.to_string().contains("TEST-99"), "{response}");
+        assert_eq!(fixture.bytes(), before);
+    }
+}
+
+#[test]
 fn relationship_explicit_removal_can_clear_a_missing_target_without_creating_it() {
     let fixture = Fixture::new();
     let mut storage = Storage { root_path: fixture.root.clone() };
@@ -358,6 +372,12 @@ fn relationship_mcp_tools_share_graph_and_mutation_contracts() {
         .unwrap()
     };
     let before = fixture.bytes();
+    for (source, target) in [("TEST-99", "TEST-1"), ("TEST-1", "TEST-99")] {
+        let response = call("relationship_mutate", json!({"source": source, "target": target, "kind": "related", "operation": "remove"}));
+        assert!(response.get("error").is_some() || response["result"]["isError"] == true, "{response}");
+        assert!(response.to_string().contains("TEST-99"), "{response}");
+        assert_eq!(fixture.bytes(), before);
+    }
     let invalid = call(
         "relationship_mutate",
         json!({

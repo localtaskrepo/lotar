@@ -489,8 +489,13 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
             return Err(invalid("from_kind is only valid for change_kind"));
         }
         if request.operation == RelationshipOperation::Remove {
-            after.remove(&e);
-            removals.push(e.clone());
+            if after.remove(&e) {
+                removals.push(e.clone());
+            } else {
+                // Only a stored link lets us detach a missing task.
+                inventory.active_local(&storage.root_path, &request.source)?;
+                inventory.active_local(&storage.root_path, &request.target)?;
+            }
         } else {
             // Before the hint to replace a parent, which would not help here.
             if e.0 == e.1 && !before.contains(&e) {

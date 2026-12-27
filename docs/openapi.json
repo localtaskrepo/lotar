@@ -73,7 +73,7 @@
     "/api/relationships/mutate": {
       "post": {
         "summary": "Atomically add, remove or change one relationship",
-        "description": "Applies one category operation relative to source and target, maintaining stored reciprocal assertions under coordinated multi-file exclusion. Removing an edge clears both assertions. Changing depends_on to blocks reverses dependency direction; change_kind requires from_kind. Occupied singular destinations require expected_current. Other relationship kinds and metadata remain untouched. New invalid targets, self-links, cycles and parent conflicts are rejected before publication.",
+        "description": "Applies one category operation relative to source and target, maintaining stored reciprocal assertions under coordinated multi-file exclusion. Removing an edge clears both assertions. A stored edge can be removed even if one task is missing. If no edge matches, two existing local tasks return changed: false. An unknown local ID returns 400 and the error names it. Removal does not require a <repo>:<ID> target to resolve. Changing depends_on to blocks reverses dependency direction; change_kind requires from_kind. Occupied singular destinations require expected_current. Other relationship kinds and metadata remain untouched. New invalid targets, self-links, cycles and parent conflicts are rejected before publication.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RelationshipMutationRequest" } } } },
         "responses": {
           "200": {

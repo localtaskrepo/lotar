@@ -271,6 +271,11 @@ archived task is written only on the focused task's side too: the archived task
 is read-only, so it doesn't list the link, and `check` doesn't report the
 missing side as an issue.
 
+`remove` can clear a stored link from either side even if one task is missing.
+If neither side lists that link, two existing local tasks give `changed: false`
+and exit 0. An unknown local ID makes the command name it and exit 1 without
+writing. A target in another repo (`<repo>:<ID>`) need not resolve for removal.
+
 Mentioning another ticket's ID in a description or comment (`see APP-9`) adds a
 Related link to it, unless the two are already linked in any way. Only newly
 written mentions count, so removing such a link by hand sticks, and links are

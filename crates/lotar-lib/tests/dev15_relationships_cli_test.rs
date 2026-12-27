@@ -266,6 +266,25 @@ fn numeric_mutations_preserve_reciprocals_and_guard_occupied_parent() {
 }
 
 #[test]
+fn remove_rejects_unknown_ids_but_accepts_an_absent_link() {
+    let workspace = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let root = workspace.path();
+    let first = create(root, "Dependent");
+    let second = create(root, "Prerequisite");
+    lotar(root).args(["task", "relationships", "add", &first, &second, "--kind", "depends-on"]).assert().success();
+    let before = snapshot(&root.join(".tasks"));
+    for (source, target, missing) in [("CLI-77", "CLI-2", "CLI-77"), ("CLI-1", "CLI-22", "CLI-22"), ("CLI-1", "cli-2", "cli-2")] {
+        let out = lotar(root).output_of(&["task", "relationships", "remove", source, target, "--kind", "depends-on"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains(missing), "{out:?}");
+    }
+    let out = lotar(root).output_of(&["--format", "json", "task", "relationships", "remove", &first, &second, "--kind", "blocks"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(json(&out)["changed"], false);
+    assert_eq!(snapshot(&root.join(".tasks")), before);
+}
+
+#[test]
 fn move_depends_on_to_blocks_reverses_both_assertions() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let workspace = tempfile::tempdir_in(sandbox.path()).unwrap();

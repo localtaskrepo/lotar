@@ -149,6 +149,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Kinds:** `depends_on`, `blocks`, `related`, `parent`, `children`, `fixes`, `duplicate_of`. These are categories relative to `source`, not the canonical graph edge kinds.
 - **Operations:** `add`, `remove`, or `change_kind`. A category change requires `from_kind`; changing Depends on to Blocks reverses the dependency. Occupied singular destinations require their expected current target before replacement.
 - **Behavior:** validates and updates all affected assertions together. Removing a logical edge removes its reciprocal too; unrelated categories remain untouched. Same-category moves and repeated additions are effective no-ops.
+- **Removal:** A stored link can be cleared even if one task is missing. If no link matches, two existing local tasks give `changed: false`. An unknown local ID causes an error naming it. A `<repo>:<ID>` target need not resolve.
 - **Response:** `changed`, `changed_tasks`, and `revision`.
 
 ### `relationship_repair`
