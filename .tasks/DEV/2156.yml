@@ -1,11 +1,11 @@
 title: 'Event stream, agent profiles and attachments take project only as the folder spells it: project=ab gets no events of AB'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T19:11:56.083924+00:00
-modified: 2026-12-27T21:43:18.149211+00:00
+modified: 2026-12-27T21:48:39.074257+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -76,6 +76,27 @@ comments:
       reason: passed there before it, the code did not change
     next: Review, then merge
   job: job-20261227T211247.419Z-1
+- date: 2026-12-27T21:48:20.295366+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff:** reviewed `e02ce0d21` on `agent/DEV-2156` (`sse.rs`, `routes/agents.rs`, `routes/attachments.rs`, `dev2156_project_letter_case_test.rs`, `web_api_integration_test.rs`, `docs/help/api-quick-reference.md`, `docs/help/sse.md`, `docs/openapi.json`) against DEV-2156, DEV-2150, DEV-2166 and recent `main` commits.
+    - **Behavior:** `project_folder` resolves `project=ab` to `AB` for SSE (all event kinds plus `ready=1` snapshot), `GET /api/agents/profiles`, and `attachments_root` (`get`, `h`, `info`). Exact spelling wins when both `ab` and `AB` exist; unknown projects keep today's fallback.
+    - **Checks:** ran `worktree.ts create`, `npm run lint`, targeted `cargo nextest` (24 tests for DEV-2156/DEV-2150/SSE/OpenAPI + 24 for attachments/agent profiles), and `npm run test:changed` (`docLinks.spec.ts` + `perf.budgets.smoke.spec.ts`); all passed, working tree clean.
+    - **Findings:** none. Ready to merge.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (dev2156, dev2150, sse, openapi, attachments, agent_profile)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Linux / case-sensitive disk
+      result: not_run
+      reason: macOS volume is case-insensitive; merge runs Linux CI
+  job: job-20261227T212152.239Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28dd63aef9771ec9bd40e92f0190716ffafb58001a1145fa66df8fa1ec36c49
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac900c11f151bb9c261e1e7cc3be309941ab81b471258cec2f5f728d52c27925e
@@ -201,4 +222,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa65887466591170cc6eea9f909d6071782a522870226c4c3057486de67826627
+- at: 2026-12-27T21:48:21.397814+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-27T21:48:39.074257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

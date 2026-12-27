@@ -1,11 +1,10 @@
 title: A second process exit while a kept job end replays can drop its end rules or outcome
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T11:06:57.984835+00:00
-modified: 2026-12-27T21:43:09.337126+00:00
+modified: 2026-12-27T21:50:36.584908+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-2045
   - DEV-1201
+  - DEV-1523
+  - DEV-2152
 comments:
 - date: 2026-12-27T11:28:14.541622+00:00
   author: claude
@@ -109,10 +110,22 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173976738, on `8cd9f071f7a6` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-27T21:46:19.755838+00:00
+  author: automation
+  text: DEV-2056 is on main (`@localtaskrepo/lotar` at `e45e0c874`, `step lotar` at `2a54170d0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e45e0c874702a225359ba3e52ec985dcb6e2db0e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f7aacf76bc823507a5b891afc036d1dc98aeac1c8a38b7ace1b05117959eced
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e716981fe9c6c9e821b312a0b3cf8df26c5b66fc49ac7aee53dab72be2f3c64
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18d4a9bf8cbd99e6ef6cb22269de9820dd1c0c1fe79d136e6a5c03a05f20d02
+releases:
+- 34
 description: |-
   Found while fixing DEV-2045 (by reading the code, not reproduced):
 
@@ -127,7 +140,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: serve:exit-during-kept-end-replay
 history:
@@ -237,4 +249,42 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-27T21:46:19.476752+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:46:19.993874+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:46:20.444490+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-27T21:46:21.607791+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:46:23.673986+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:46:23.926897+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-27T21:50:36.584908+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2152"]}'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar task diff --fields says 'No field-level changes' for a commit that archived or moved the ticket
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T19:17:35.290707+00:00
-modified: 2026-12-27T21:41:38.523627+00:00
+modified: 2026-12-27T21:45:10.643681+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -58,6 +58,17 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T213536.016Z-20
+- date: 2026-12-27T21:44:52.142351+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `baf54a507` on `agent/DEV-2159` against `DEV-2159` ("Done when"), `DEV-2137`, `DEV-2168`, and recent `main` history on the 6 touched files (no conflicting changes since `DEV-2137`).
+    - Shared helpers (`archive_change`, `moved_from_change`, `moved_to_change`, `FieldChange::moved_from`) in `crates/lotar-lib/src/services/task_field_diff.rs` keep `lotar changelog` behavior identical while powering `lotar task diff --fields` (`crates/lotar-lib/src/cli/handlers/task/history.rs`).
+    - Parent lookup via `GitHistory::task_path_at_commit` (`crates/lotar-lib/src/services/git_history/commits.rs`) and redirect following in `TaskVersion::read` cleanly handle short archived tickets, move-backs, and two-commit moves without inventing spurious diffs; `docs/help/history.md` matches.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint` (all 7 parts passed), `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed), and targeted `cargo nextest` across `changelog_integration_test`, `task_diff_*`, `task_history_git_test`, `dev183_move_test`, `dev1656_history_repository_test`, `git_history`, and `task_field_diff` (94 passed).
+    - No blocking or minor findings; no follow-up tickets filed.
+  job: job-20261227T214132.759Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9727c42bb03145a836a351b881bf4c19e462d82a849daee436a0c99bd4633ef1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaeeab560747bdbcdaa7b64d373bc78992952be35e8e67813acd7c0db6f5a842
@@ -189,4 +200,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18bfba4a25feb69657e317733cff77989b9bf0ccb457ccd955d603fe9920bdf9
+- at: 2026-12-27T21:44:52.410257+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T21:45:10.643681+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

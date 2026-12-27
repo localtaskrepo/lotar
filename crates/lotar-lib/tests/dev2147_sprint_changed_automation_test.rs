@@ -62,12 +62,16 @@ impl Workspace {
     }
 
     fn rest(&self, path: &str, body: &Value) -> Value {
+        self.rest_with(path, HashMap::new(), body)
+    }
+
+    fn rest_with(&self, path: &str, query: HashMap<String, String>, body: &Value) -> Value {
         let mut api = ApiServer::new();
         lotar::routes::initialize(&mut api);
         let response = api.handle_request(&HttpRequest {
             method: "POST".into(),
             path: path.into(),
-            query: HashMap::new(),
+            query,
             headers: HashMap::new(),
             body: serde_json::to_vec(body).unwrap(),
         });
@@ -78,11 +82,14 @@ impl Workspace {
 
     /// The comments the rules left on the ticket since the last call.
     fn fired(&self, id: &str) -> Vec<String> {
-        let storage = Storage::new(&self.tasks);
-        let texts = TaskService::get(&storage, id, None).unwrap().comments.into_iter().map(|comment| comment.text).collect();
-        let file = self.tasks.join(id.replace('-', "/")).with_extension("yml");
+        // Read from the file: the service hides a deleted ticket.
+        let mut file = self.tasks.join(id.replace('-', "/")).with_extension("yml");
+        if !file.exists() {
+            file = self.tasks.join(id.replace('-', "/@archive/")).with_extension("yml");
+        }
         let mut task: serde_yaml_ng::Mapping = serde_yaml_ng::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        task.remove("comments");
+        let comments = task.remove("comments").and_then(|comments| comments.as_sequence().cloned()).unwrap_or_default();
+        let texts = comments.iter().map(|comment| comment["text"].as_str().unwrap().to_string()).collect();
         std::fs::write(&file, serde_yaml_ng::to_string(&task).unwrap()).unwrap();
         texts
     }
@@ -211,11 +218,41 @@ fn reordering_creating_in_a_sprint_and_deleting_a_sprint_fire_no_sprint_changed(
 fn removing_deleted_and_archived_tickets_fires_nothing() {
     let ws = workspace(RULES);
     ws.rest("/api/sprints/add", &json!({"sprint": 1, "tasks": ["SC-1", "SC-2"]}));
+    ws.fired("SC-1");
+    ws.fired("SC-2");
     ws.cli(&["task", "delete", "SC-1", "--force"]);
     ws.cli(&["task", "archive", "SC-2"]);
     let answer = ws.rest("/api/sprints/remove", &json!({"sprint": 1, "tasks": ["SC-1", "SC-2"]}));
     assert_eq!(answer["data"]["modified"], json!(["SC-1", "SC-2"]));
     assert_eq!(answer.get("rule_changes"), None, "{answer}");
+    ws.assert_silent();
+}
+
+/// Forced sprint changes of an archived ticket run its rules like those of an
+/// active one (DEV-2157); a deleted ticket's never run.
+#[test]
+fn forced_changes_of_an_archived_ticket_fire_once() {
+    let ws = workspace(RULES);
+    ws.cli(&["sprint", "add", "--sprint", "1", "SC-1"]);
+    ws.fired("SC-1");
+    ws.cli(&["task", "delete", "SC-1", "--force"]);
+    ws.cli(&["task", "archive", "SC-2"]);
+
+    ws.cli(&["--force-archived", "sprint", "add", "--sprint", "1", "SC-2"]);
+    ws.assert_fired("SC-2", "", "1");
+    ws.cli(&["--force-archived", "sprint", "move", "--sprint", "2", "SC-2"]);
+    ws.assert_fired("SC-2", "1", "2");
+    ws.cli(&["--force-archived", "sprint", "remove", "--sprint", "2", "SC-2"]);
+    ws.assert_fired("SC-2", "2", "");
+
+    tool_result(1, "sprint_add", &json!({"sprint": 1, "tasks": ["SC-2"], "force_archived": true}));
+    ws.assert_fired("SC-2", "", "1");
+
+    let forced = HashMap::from([("force_archived".to_string(), "true".to_string())]);
+    let answer = ws.rest_with("/api/sprints/remove", forced, &json!({"sprint": 1, "tasks": ["SC-1", "SC-2"]}));
+    assert_eq!(answer["data"]["modified"], json!(["SC-1", "SC-2"]));
+    ws.assert_fired("SC-2", "1", "");
+    ws.assert_silent();
 }
 
 #[test]

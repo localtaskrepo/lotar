@@ -104,7 +104,7 @@ Mixed-project status breakdowns still group by label, but the row's `done` flag 
 
 `add` and `move` refuse a soft-deleted task (`lotar task restore` it first) and an archived one, which the global `--force-archived` flag lets through (REST `?force_archived=true`, MCP `force_archived: true`). The error names the task, and nothing is written when one of several tasks is refused. `remove` takes deleted and archived tasks too. Deleting or archiving a task keeps its sprint memberships, so a restored task is back in its sprint.
 
-Each task whose sprints `add`, `move` or `remove` changed runs its `updated` and `sprint_changed` [automation rules](./automation.md).
+Each task whose sprints `add`, `move` or `remove` changed runs its `updated` and `sprint_changed` [automation rules](./automation.md). For an archived task they run only when the change is forced with `--force-archived` (also for `remove`, which works without it), and for a deleted task they never run.
 
 Add, move, remove, and backlog share the `--cleanup-missing` flag so you can scrub dangling sprint IDs before the command runs; missing references are also reported when you choose not to clean them. Only `add` and `move` support `--allow-closed`, and only `add` exposes `--force` because `move` already replaces existing memberships. The REST API and MCP tools expose the same cleanup toggles and reassignment metadata (messages plus structured `replaced` entries) for automation.
 

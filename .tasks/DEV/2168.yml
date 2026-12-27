@@ -1,15 +1,17 @@
 title: lotar task history loses the commits before a short ticket was archived
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T21:41:16.066421+00:00
-modified: 2026-12-27T21:41:42.938451+00:00
+modified: 2026-12-27T21:51:16.384161+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2159
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab337dba3477df92e49e96227e6c4d78c8b246966ee910f6424e4076e67b0bc01
 description: |-
   `lotar task history <ID>` lists only the archiving commit of a short ticket: its earlier commits are gone. Found while fixing DEV-2159, in a scratch repository.
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:51:14.879342+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:51:16.384161+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab337dba3477df92e49e96227e6c4d78c8b246966ee910f6424e4076e67b0bc01

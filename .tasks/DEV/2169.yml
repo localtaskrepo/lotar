@@ -1,0 +1,57 @@
+title: Relationship graph filter project:delt gives an empty graph instead of DELT's
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T21:52:14.235160+00:00
+modified: 2026-12-27T21:52:45.559454+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2166
+description: |-
+  Found while fixing DEV-2166, which covers the `project` parameter, not the filters.
+
+  A project named inside the graph's filters counts only as its folder spells it. The ticket list takes any letter case and the name.
+
+  ## Reproduce
+
+  In a scratch workspace with `lotar add A -p Delta` (project `DELT`):
+
+  - `lotar task relationships graph --filter project:DELT`: 1 node
+  - `lotar task relationships graph --filter project:delt`: no nodes, no error (tried)
+  - `lotar list project:delt`: finds the ticket (tried)
+
+  REST `GET /api/relationships/graph?filters={"project":"delt"}` and MCP `relationship_graph` with `filters.project` use the same code (read, not tried).
+
+  ## Cause (read in the code)
+
+  `graph` in `crates/lotar-tasks/src/services/relationships/graph.rs` compares `filter.project` with `!=` and picks the config root by the typed name. `named_scope` in `check.rs` next to it (DEV-2166) gives the real prefix.
+
+  ## Done when
+
+  - [ ] A project in the graph's filters works as `delt`, `Delta` and `delta` like `DELT`: CLI `--filter project:`, REST and MCP `filters.project`.
+  - [ ] A project that doesn't exist answers as today.
+  - [ ] An explicit `project` parameter still wins over the one in the filters.
+  - [ ] Failing test first.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-27T21:52:15.446993+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T21:52:45.363432+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-27T21:52:45.559454+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

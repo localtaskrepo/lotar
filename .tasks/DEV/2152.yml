@@ -1,26 +1,59 @@
 title: Agent queue lists a job ahead of a machine-first entry as waiting for it in the same folder
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T19:03:54.260369+00:00
-modified: 2026-12-27T21:41:00.782688+00:00
+modified: 2026-12-27T21:50:48.055379+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2143
   related:
   - DEV-2143
+  - DEV-2056
+comments:
+- date: 2026-12-27T21:50:36.338950+00:00
+  author: claude
+  text: |-
+    The queue no longer says a job waits for a machine-first job that stands behind it in its own folder: it lists what the next pass starts.
+
+    - **Cause:** the listing (`entries_waits`) counted the folder's saved claims from the start; the worker (`dequeue_startable`) drops them and makes them again entry by entry.
+    - **Fix:** the listing now does the same on an in-memory copy, for the provider limit and the load supervisor's allowance. Nothing is saved, and the start order is unchanged.
+    - **Other folders:** their lower-ranked jobs still name B while B holds its claim.
+    - **Also fixed:** a saved claim no longer holds up jobs behind it in its folder once its own job waits for something else, such as a usage limit.
+    - **Tests:** two `dev2152_*` regressions compare the listing with the next pass for both limits; both failed before the fix.
+    - **Overlap:** `e45e0c874` (DEV-2056, on main) also edits `docs/help/agent.md`; `git merge-tree` finds no conflict.
+  report:
+    commits:
+    - hash: '263692737'
+      what: the queue listing counts a folder's claims in queue order; regressions; help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_queue_service|provider_gate|agent_job_service/)'
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/queue/) and not package(lotar-agent)'
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T211423.151Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17
 description: |-
   Found in DEV-2143 review. Mark B with --first --machine, then move A ahead with --first in the same folder. With the provider or allowance full, B claims a place. When capacity frees, entries_waits in crates/lotar-agent/src/services/agent_queue_service.rs counts B's saved claim against A. dequeue_startable drops the folder's claims before walking the queue, so A can start first. The displayed waits_for misstates the actual order.
 
   ## Done when
-  - [ ] A failing regression first compares the listed reason with the next dequeue for both limits.
-  - [ ] A does not show a wait for B behind it. Another folder's lower-ranked job still names B while B holds a claim.
-  - [ ] Preserve the order of manual moves and cross-folder precedence.
+  - [x] A failing regression first compares the listed reason with the next dequeue for both limits.
+  - [x] A does not show a wait for B behind it. Another folder's lower-ranked job still names B while B holds a claim.
+  - [x] Preserve the order of manual moves and cross-folder precedence.
 tags:
 - agent
 - spare
@@ -52,3 +85,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17
+- at: 2026-12-27T21:50:35.483377+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:50:35.794657+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:50:36.100572+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:50:36.585283+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2056"]}'
+- at: 2026-12-27T21:50:48.055379+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

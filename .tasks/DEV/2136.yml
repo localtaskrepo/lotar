@@ -1,11 +1,10 @@
 title: 'lotar scan stops reading a Perl file at its first hash (%h): % opens no string in Perl'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:06:20.996094+00:00
-modified: 2026-12-27T21:40:32.345375+00:00
+modified: 2026-12-27T21:46:30.057348+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2129
   - DEV-2134
   - DEV-2150
+  - DEV-1523
 comments:
 - date: 2026-12-27T21:15:11.865349+00:00
   author: claude
@@ -95,9 +95,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173260204, on `c99c3c0f1697` before a clean rebase'
+- date: 2026-12-27T21:46:25.405711+00:00
+  author: automation
+  text: DEV-2136 is on main (`@localtaskrepo/lotar` at `729b21fe9`, `step lotar` at `2a54170d0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 729b21fe93872b452b009d34d4c4d0dea6992f1c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78526782ce2469ddedafb64950143299a1d389dfcb40f305f36cf3a96a418c8e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac7728d2ac62ea45ad99862cd11128846a5aa990a966695150fdd03a98f07ba
+releases:
+- 34
 description: |-
   Found in the review of DEV-2129. Perl has no `%` quote operator (Ruby's `%w(...)` has no Perl equivalent): `%` is the hash sigil (`my %h`, `%$ref`) or modulo. The scanner still treats a `%` in Perl code as an ambiguous literal, shared with Ruby (`matches!(extension, "rb" | "perl") && tail.starts_with(['/', '%'])` in `crates/lotar-core/src/scanner.rs`). Almost every Perl file declares a hash, so scan reads it only up to that line and misses every TODO after it. It reports the file as read only in part, so the miss is visible, but nearly useless.
 
@@ -114,7 +126,6 @@ tags:
 - scan
 - lexer
 - spare
-- live-pending
 history:
 - at: 2026-12-27T18:06:25.162786+00:00
   actor: claude
@@ -201,4 +212,37 @@ history:
   - field: tags
     old: scan, lexer, spare
     new: scan, lexer, spare, live-pending
+- at: 2026-12-27T21:46:25.108266+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:46:25.682497+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:46:26.264109+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, lexer, spare, live-pending
+    new: scan, lexer, spare, live-closing
+- at: 2026-12-27T21:46:27.754707+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:46:29.775303+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:46:30.057348+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, lexer, spare, live-closing
+    new: scan, lexer, spare
 fix_provider: claude

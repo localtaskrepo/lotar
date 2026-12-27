@@ -1,17 +1,48 @@
 title: 'Relationship check, graph and repair over REST and MCP refuse a project in another letter case or by name: delt or Delta instead of DELT'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T21:33:19.902740+00:00
-modified: 2026-12-27T21:33:46.937285+00:00
+modified: 2026-12-27T21:52:33.065840+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2165
   - DEV-2156
   - DEV-2150
+  - DEV-2169
+comments:
+- date: 2026-12-27T21:52:23.625287+00:00
+  author: claude
+  text: |-
+    Relationship check, graph and repair now take `delt`, `Delta` and `delta` like `DELT`, over REST and MCP.
+
+    - **Fix:** the REST and MCP handlers look up the real prefix first (`named_scope` in `crates/lotar-tasks/src/services/relationships/check.rs`). The check itself is unchanged, so the command line behaves as before.
+    - **Which project wins:** exact prefix, then the prefix in another letter case, then the name. This also holds across workspaces nested next to this one.
+    - **Unknown project:** same error as before, nothing changes. `Deltoid` is refused too, although it would shorten to `DELT`.
+    - **Tests first:** `dev2166_relationship_project_spelling_test.rs`; 4 of its 5 tests failed before the fix, the fifth guards unknown projects.
+    - **Docs:** `mcp-tools.md`, `openapi.json`, the MCP tool descriptions and `api-quick-reference.md`. There it is a line of its own above "Graph and repair", because DEV-2156 (`e02ce0d21`) edits the `project` note. Both branches now merge without conflict.
+    - **Found:** `project:delt` inside the graph's *filters* still gives an empty graph; filed as DEV-2169.
+  report:
+    commits:
+    - hash: 29f87d1ab
+      what: fix, tests, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: dev2166, relationship, mcp, hub, openapi, help tests (527)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T213347.183Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0f7d80fa7fa00c0965e428c7b2159bb1ad7d1c03c895f9b49d4ad88070eab7e
 description: |-
   The relationship check, graph and repair take a project over REST and MCP only as its folder spells it. The command line and the other tools (`task_list`, `sprint_backlog`, `release_backlog`, `config_show`) also take another letter case or the project's name. An agent that passes `delt` gets "does not exist" for a project that exists. Found in spare pass DEV-2165.
 
@@ -34,13 +65,13 @@ description: |-
 
   ## Done when
 
-  - [ ] MCP `relationship_check`, `relationship_graph` and `relationship_repair` (preview and apply) answer for `delt`, `Delta` and `delta` as for `DELT`.
-  - [ ] REST `/api/relationships/check`, `/graph` and `/repair` do the same.
-  - [ ] If two projects differ only in letter case, the one spelled as typed is meant; a prefix wins over another project's name.
-  - [ ] An unknown project is still an error and changes nothing. `lotar task relationships` behaves as before.
-  - [ ] A project in a nested workspace next to this one is still found.
-  - [ ] Failing tests first, for REST and MCP.
-  - [ ] `docs/help/mcp-tools.md` (Relationship Tools), the `project` note in `docs/help/api-quick-reference.md` and `docs/openapi.json` say which spellings are accepted.
+  - [x] MCP `relationship_check`, `relationship_graph` and `relationship_repair` (preview and apply) answer for `delt`, `Delta` and `delta` as for `DELT`.
+  - [x] REST `/api/relationships/check`, `/graph` and `/repair` do the same.
+  - [x] If two projects differ only in letter case, the one spelled as typed is meant; a prefix wins over another project's name.
+  - [x] An unknown project is still an error and changes nothing. `lotar task relationships` behaves as before.
+  - [x] A project in a nested workspace next to this one is still found.
+  - [x] Failing tests first, for REST and MCP.
+  - [x] `docs/help/mcp-tools.md` (Relationship Tools), the `project` note in `docs/help/api-quick-reference.md` and `docs/openapi.json` say which spellings are accepted.
 tags:
 - backend
 - spare
@@ -61,3 +92,64 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:45:30.578496+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:45:33.967675+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0f7d80fa7fa00c0965e428c7b2159bb1ad7d1c03c895f9b49d4ad88070eab7e
+- at: 2026-12-27T21:52:14.638357+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2169"]}'
+- at: 2026-12-27T21:52:21.912324+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:22.234581+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:22.467654+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:22.704639+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:22.945999+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:23.183537+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:23.474244+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:52:33.065840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

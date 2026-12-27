@@ -1,0 +1,63 @@
+title: 'lotar push: an issue GitHub or Jira refuses, or a rate limit, blocks every later push and pull until a file is edited by hand'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-27T21:52:51.998577+00:00
+modified: 2026-12-27T21:52:53.230913+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2167
+  - DEV-1984
+description: |-
+  When GitHub or Jira refuses to create an issue during `lotar push`, lotar keeps an entry in `.tasks/.sync-pending.json` as if it couldn't tell whether the issue exists. Every later push and pull of the whole project then fails with "Indeterminate sync creation" until someone edits that file by hand. At a rate limit, the push also goes on sending creates and leaves one such entry for each remaining ticket.
+
+  Found in spare pass DEV-2167 with `lotar` `0.18.0-next.67` against a local fake GitHub server. The code on `main` at `2a54170d0` reads the same. Jira uses the same path, read in the code only.
+
+  ## Steps
+
+  **A refused issue**
+
+  1. A GitHub remote, a ticket whose create the server answers with HTTP 422 (`Validation Failed`), and a second, valid ticket.
+  2. `lotar push gh`: `Created: 1, Failed: 1`, with the 422 followed by the "Indeterminate" text.
+  3. `lotar push gh`, `lotar pull gh` and `lotar pull gh --dry-run` are now all refused.
+
+  **A rate limit**
+
+  1. Six new tickets. From the third create on, the server answers HTTP 403 with `retry-after: 60`.
+  2. `lotar push gh` sends all six creates. The message says "retry in 60 s. Nothing after this point was synced", yet it appears four times, once per ticket.
+  3. `.sync-pending.json` holds four entries to remove by hand before a project push or pull works again.
+
+  GitHub generally allows about 80 content-creating requests a minute and 500 an hour, and says that sending more while limited can get an integration banned ([rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)). So a first push of a larger project can run into this.
+
+  ## Cause
+
+  - `perform_push` in `crates/lotar-lib/src/services/sync_service/push.rs` keeps the journal entry on every error of `payload.create` and continues with the next ticket.
+  - `send_json_request` in `client.rs` knows the HTTP status, but returns every failure as `LoTaRError::ValidationError` text.
+
+  ## What the docs say
+
+  - `docs/help/sync.md`: the entry is for when sync "cannot tell whether the create worked (for example, the network dropped)".
+  - `docs/developers/sync.md`: a rate limit "stops the run with the time to retry". It also says "A create the remote server apparently rejected is treated conservatively too", so today's blocking is on purpose.
+  - DEV-1984 fixed the same problem for pull and left push out. That was an agent's scope choice.
+
+  Changing the conservative rule for clear refusals is an agent's proposal, not an owner decision.
+
+  ## Done when
+
+  - [ ] A create answered with HTTP 400, 401, 403, 404, 410, 422 or 429 leaves no entry in `.sync-pending.json`. The ticket counts as failed with the server's message, without the "Indeterminate" text, and the next push tries it again
+  - [ ] After such a refusal that is no rate limit, the push goes on with the other tickets, as today
+  - [ ] A rate limit (429, or a 403 that `send_json_request` already recognises as one) stops the push at that ticket: no further request is sent, the message appears once, and the tickets not reached get no entry. It wins over the rule above. The same holds when the limit is hit while updating or reading a linked issue
+  - [ ] Results and entries from before the limit are kept: created issues stay linked, the report is written, and the run exits 1 as `partial`
+  - [ ] Every other failure still keeps the entry and blocks, as today: 5xx, 408, any other status, a timeout, a dropped connection, a success answer without a readable issue number
+  - [ ] The code tells these apart by HTTP status, not by message text
+  - [ ] If removing the entry fails, the run stops and the entry stays, as on pull
+  - [ ] Tests for GitHub and Jira, failing first: a 422, a rate limit with several tickets, and a 500 that still blocks (`push_create_failure_leaves_indeterminate_pending_link` covers the 500 and stays)
+  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say the same as the code
+history:
+- at: 2026-12-27T21:52:53.230913+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
