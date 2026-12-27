@@ -216,9 +216,7 @@ fn automation_run_checks_the_tickets_the_rules_run_on() {
     let tmp = workspace();
     let tasks = tmp.path().join(".tasks");
     let run = |check: &mut dyn FnMut(usize) -> LoTaRResult<()>| {
-        AutomationService::run_manual_checked(&mut Storage::new(&tasks), &["Mark".to_string()], Some("status:Done -asignee:bob"), false, |found| {
-            check(found.len())
-        })
+        AutomationService::run_manual(&mut Storage::new(&tasks), &["Mark".to_string()], Some("status:Done -asignee:bob"), false, |found| check(found.len()))
     };
 
     let report = run(&mut |found| {

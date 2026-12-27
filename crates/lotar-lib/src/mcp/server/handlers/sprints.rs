@@ -431,7 +431,7 @@ fn membership_request(req: &JsonRpcRequest) -> Result<MembershipRequest, Box<Jso
     if let Some(search) = search {
         let base = resolution::load_and_merge_configs(Some(resolver.path.as_path()))
             .map_err(|e| Box::new(internal_error(id(), format!("Failed to load config: {e}"))))?;
-        let selected = crate::services::task_list::select_ids(&storage, &base, resolver.path.as_path(), search)
+        let selected = crate::services::filter_hints::select_ids(&storage, &base, &resolver, search)
             .map_err(|e| Box::new(super::tasks::query_error(id(), e, None, &resolver.path, &base)))?;
         tasks.extend(selected);
         tasks.sort();

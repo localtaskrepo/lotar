@@ -29,7 +29,7 @@ fn archive_cost(finished: u64) -> (u64, u64) {
     }
     let mut storage = Storage::new(&tasks);
     let before = (entries_read(), file_key_count());
-    let report = AutomationService::run_manual(&mut storage, &["Archive".to_string()], None, false).unwrap();
+    let report = AutomationService::run_manual(&mut storage, &["Archive".to_string()], None, false, |_| Ok(())).unwrap();
     let cost = (entries_read() - before.0, file_key_count() - before.1);
 
     assert!(report.entries.iter().all(|entry| entry.error.is_none()), "{:?}", report.entries);

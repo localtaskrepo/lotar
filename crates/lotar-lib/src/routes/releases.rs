@@ -205,7 +205,7 @@ fn assign(req: &HttpRequest, action: ReleaseAssignmentAction) -> HttpResponse {
     let body: ReleaseAssignmentRequest = try_response!(parse_body(req));
     let config = try_response!(load_merged_config(&resolver));
     let mut storage = Storage::new(&resolver.path);
-    let tasks = match ReleaseService::selected_tasks(&storage, &config, &body.tasks, body.query.as_deref()) {
+    let tasks = match crate::services::filter_hints::selected_tasks(&storage, &config, &resolver, &body.tasks, body.query.as_deref()) {
         Ok(tasks) => tasks,
         Err(error) => return bad_request(error.to_string()),
     };

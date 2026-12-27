@@ -1,33 +1,80 @@
 title: 'Activity feed on a hub: an empty ?project= reads only the server''s own folder'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T13:20:33.583801+00:00
-modified: 2026-12-27T14:07:15.456546+00:00
+modified: 2026-12-27T14:17:00.460889+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2069
   related:
   - DEV-2069
+  - DEV-2000
+  - DEV-2080
+  - DEV-2082
+comments:
+- date: 2026-12-27T14:12:56.720843+00:00
+  author: claude
+  text: |-
+    An empty or blank `?project=` on the activity routes now answers as if it was left out: on a hub, every served folder.
+
+    - **The cause was half different from the ticket:** `/api/activity/series` read only the server's own folder, but `/api/activity/feed` answered 400 `Unknown project: ''`. I corrected the description.
+    - **One-folder server:** its feed gave the same 400 for a blank `project` and now answers 200 with the whole feed. The ticket said "answers as now", assuming there was no error; I chose the same rule for both servers. Its other answers stay as they were.
+    - **Fix:** `sync.rs` had a helper that ignores a blank project. It is now `hub::named_project`, used by activity, sprints, releases and sync reports.
+    - **Test:** `dev2069_hub_activity_test.rs` asks both routes with `project=` and `project=%20`, on a hub and on one folder. It failed before the fix.
+    - **Overlap:** none. `main` is one commit ahead (`0bbbc9b7a`, DEV-2000) in other files, and a trial merge has no conflict. The only other running thread, DEV-2080, is about the sprints page.
+    - 35 changed lines, so it gets the full review, not the light one.
+  report:
+    commits:
+    - hash: 651805fe6
+      what: a blank project counts as none in the activity routes
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest: 10 activity, hub, sync and REST contract test files, 52 tests'
+      result: passed
+    - command: npm run test:changed (2 smoke specs, 9 tests)
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T140213.813Z-4
+- date: 2026-12-27T14:16:48.883600+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `651805fe6` (4 files, +25/−10), the ticket, its "Done when" and the fix comment, DEV-2069, and the last commits on `main` to `routes/activity.rs`, `hub.rs` and `sync.rs` (nothing there conflicts).
+    - **Fix:** `hub::named_project` (`crates/lotar-lib/src/routes/hub.rs:267`) treats an empty or blank `project` as none. It replaces `sync.rs`'s identical `report_project`, so sync reports behave as before. The activity feed, series, `read_folders` and `record_folders` all use it now.
+    - **Done when:** every box holds. The fix agent's choice that a one-folder server's feed answers 200 instead of 400 for a blank `project` is in the ticket's own Done when, so no new decision is needed.
+    - **Failing test first:** with `main`'s `routes/` put back, `dev2069_hub_activity_test` fails; with the fix it passes. The files are restored and the worktree is clean.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev2069_hub_activity_test::/) | test(/sync_report/) | test(/hub/)'` gives 81 passed. `cargo clippy --workspace --all-targets -- -D warnings` and `rustfmt --check` on the changed files both pass.
+    - **Not rerun:** `npm run test:changed` (no UI files changed). The full suites run at the merge.
+    - **Findings:** none, and no tickets filed. There are no stray files and no second branch.
+  job: job-20261227T141306.372Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A412cd78a8332a5826d7f4748eff2f6edd67ba5e601af2234ba42d7ec4f7af135
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acab584a523a0b7d17639e99c7adb193a8884c4ed7edac0b8156ea597ff62ea30
 description: |-
-  On a hub, `GET /api/activity/feed?project=` and `/api/activity/series?group=author&project=` (an empty `project`) answer for the server's own folder only. A request without `project` covers every served folder (DEV-2069).
+  With an empty or blank `project` (`?project=`, `?project=%20`), a hub's activity routes don't answer as they do without one: `/api/activity/series` covers the server's own folder only, `/api/activity/feed` answers 400. A request without `project` covers every served folder (DEV-2069).
 
   ## Cause
 
   - `crates/lotar-lib/src/routes/activity.rs` `read_folders`: `req.query.contains_key("project")` counts an empty `project` as scoped.
-  - `routes/hub.rs` `record_folders` (sprints, releases) and `GitHistory::resolve_project_pathspec` treat an empty or blank `project` as unset.
+  - `GitHistory::list_activity_feed` looks the blank name up as a project and answers 400 `Unknown project: ''`, also on a one-folder server (found 2026-12-27; this ticket first said the feed answers for the own folder).
+  - `routes/hub.rs` `record_folders` (sprints, releases) and `GitHistory::resolve_project_pathspec` (series) treat an empty or blank `project` as unset.
   - The web UI never sends an empty `project`, so only hand-written API calls reach it.
 
   ## Done when
 
-  - A failing test first: a hub with two repos asked with `project=` (empty) and `project=%20`.
-  - Both routes then answer as without `project`: every served folder.
-  - A non-empty `project` and a one-folder server answer as now.
+  - [x] A failing test first: a hub with two repos asked with `project=` (empty) and `project=%20`.
+  - [x] Both routes then answer as without `project`: every served folder.
+  - [x] A non-empty `project` answers as now, an unknown one with its 400.
+  - [x] A one-folder server answers as now, except that its feed takes a blank `project` as none (200) instead of the 400.
 tags:
 - hub
 - spare
@@ -64,3 +111,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A412cd78a8332a5826d7f4748eff2f6edd67ba5e601af2234ba42d7ec4f7af135
+- at: 2026-12-27T14:11:38.472774+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -5 lines
+- at: 2026-12-27T14:12:57.197492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2000","DEV-2080"]}'
+- at: 2026-12-27T14:13:05.989861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T14:13:27.272267+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2082"]}'
+- at: 2026-12-27T14:15:09.556460+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acab584a523a0b7d17639e99c7adb193a8884c4ed7edac0b8156ea597ff62ea30
+- at: 2026-12-27T14:16:49.666687+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: hub, spare
+    new: hub, spare, review-passed
+- at: 2026-12-27T14:17:00.460889+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: hub, spare, review-passed
+    new: hub, spare
+fix_provider: claude

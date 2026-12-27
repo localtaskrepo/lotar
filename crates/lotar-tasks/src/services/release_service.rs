@@ -495,23 +495,6 @@ impl ReleaseService {
         input
     }
 
-    /// The tickets named plus those a search selects, for add / move /
-    /// remove over REST and MCP.
-    pub fn selected_tasks(
-        storage: &Storage,
-        config: &crate::config::types::ResolvedConfig,
-        tasks: &[String],
-        query: Option<&str>,
-    ) -> Result<Vec<String>, crate::services::task_list::TaskQueryError> {
-        let mut selected = tasks.to_vec();
-        if let Some(search) = query.filter(|search| !search.trim().is_empty()) {
-            selected.extend(crate::services::task_list::select_ids(storage, config, &storage.root_path, search)?);
-        }
-        selected.sort();
-        selected.dedup();
-        Ok(selected)
-    }
-
     /// A release's list item and its tickets, their links under current IDs.
     pub fn detail(storage: &Storage, record: &ReleaseRecord) -> (ReleaseListItem, Vec<TaskDTO>) {
         let mut tasks = Self::tasks_in(storage, record.id);

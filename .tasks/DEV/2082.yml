@@ -1,18 +1,49 @@
 title: MCP task_get, task_timeline, task_delete, task_restore and task_archive refuse a bare ticket number with project, which their help offers
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T14:06:34.181228+00:00
-modified: 2026-12-27T14:08:31.984919+00:00
+modified: 2026-12-27T14:17:14.490628+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2081
   - DEV-1668
+  - DEV-2075
+comments:
+- date: 2026-12-27T14:13:26.896251+00:00
+  author: claude
+  text: |-
+    **The six MCP tools now accept a ticket number without its prefix, with or without `project`.**
+
+    - **Fix:** `task_get`, `task_timeline`, `task_delete`, `task_restore`, `task_archive` and `task_unarchive` look a number up with the shared `get_full_task_id`, in `crates/lotar-lib/src/mcp/server/handlers/tasks.rs`.
+    - **Errors:** a number that fits no ticket, or several with none in the default project, is refused and no file changes. The error names the matching IDs.
+    - **Also changed:** `project` in another letter case, or as the project's name, now works with a full ID too. `task_get {"id": "AB-1", "project": "ab"}` said "not found" before.
+    - **Unchanged:** a full ID with another project's `project` is still refused.
+    - **Test first:** `dev2082_mcp_bare_number_test.rs`, 5 tests over all six tools, failed before the fix. It includes deleted, archived and moved tickets.
+    - **Help:** `docs/help/mcp-tools.md` states the rule once, at the top of "Task Tools".
+    - **Overlap:** none with `main`. The other running ticket, DEV-2075, is about the activity feed, not these files.
+  report:
+    commits:
+    - hash: 3603cac20
+      what: six MCP tools accept a bare ticket number
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: dev2082 plus MCP, identity, move, archive and delete tests (344)'
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T140703.804Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3811fae8a76b7ec6f7751d23512e0fe4d7d03da15ae293fd4a0bacd3d04952f0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb415f20221118f29f985d43e4f789a86155ce9a9f32565a894b2280f5984c17
 description: |-
   Six MCP tools take `project` next to `id`, but refuse a bare number: `task_get {"id": "1", "project": "AB"}` answers `Invalid task ID: 1: expected PROJECT-NUMBER with a final numeric suffix`, although `AB-1` exists. `docs/help/mcp-tools.md` says `project` is there "to disambiguate numeric IDs".
 
@@ -25,12 +56,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first, covering the six tools with a bare number and `project`.
-  - [ ] The six tools resolve `id` with the shared lookup `get_full_task_id`; no second version of the rule. With `project`, a number means that project's ticket only. Without it: the default project's ticket, else the only ticket with that number.
-  - [ ] `project` works as a prefix in any letter case.
-  - [ ] A number that names no ticket, or several with none in the default project, returns an error and changes nothing.
-  - [ ] Full IDs, lowercase IDs and old IDs of moved tickets resolve as today. Deleted tickets still resolve in `task_restore` and in `task_get` with `include_deleted`, archived ones in `task_unarchive`.
-  - [ ] `docs/help/mcp-tools.md` states this rule once for the tools that take `project`.
+  - [x] A failing test first, covering the six tools with a bare number and `project`.
+  - [x] The six tools resolve `id` with the shared lookup `get_full_task_id`; no second version of the rule. With `project`, a number means that project's ticket only. Without it: the default project's ticket, else the only ticket with that number.
+  - [x] `project` works as a prefix in any letter case.
+  - [x] A number that names no ticket, or several with none in the default project, returns an error and changes nothing.
+  - [x] Full IDs, lowercase IDs and old IDs of moved tickets resolve as today. Deleted tickets still resolve in `task_restore` and in `task_get` with `include_deleted`, archived ones in `task_unarchive`.
+  - [x] `docs/help/mcp-tools.md` states this rule once for the tools that take `project`.
 
   Not part of this: tools without a `project` parameter for the lookup (`task_update`, the comment tools, `task_move`, whose `project` is the target) and REST.
 tags:
@@ -63,3 +94,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3811fae8a76b7ec6f7751d23512e0fe4d7d03da15ae293fd4a0bacd3d04952f0
+- at: 2026-12-27T14:13:26.632677+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T14:13:27.272675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2075"]}'
+- at: 2026-12-27T14:13:37.489539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T14:17:14.490628+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb415f20221118f29f985d43e4f789a86155ce9a9f32565a894b2280f5984c17
+fix_provider: claude

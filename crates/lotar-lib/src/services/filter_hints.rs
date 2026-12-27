@@ -1,12 +1,13 @@
 //! What `lotar list` and the MCP lists say about a misspelled filter in a
 //! query, so it doesn't look like a real "nothing found" (DEV-1644, DEV-1957,
-//! DEV-2057).
+//! DEV-2057), and its refusal where the query picks tickets to change
+//! (DEV-2063, DEV-2068).
 
 use crate::api_types::TaskDTO;
 use crate::cli::handlers::stats::common::scope_configs;
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::task_list::{self, TaskQuery, TaskQueryInput};
+use crate::services::task_list::{self, TaskQuery, TaskQueryError, TaskQueryInput};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
@@ -33,6 +34,57 @@ pub fn workspace_hints(
         Ok(tasks.into_iter().map(|(_, task)| task).collect())
     };
     filter_hints(text, nothing_found, &[&query.config], || scope_configs(scope, resolver), find, on_error)
+}
+
+/// An error when `text` excludes a word that looks like a misspelled filter,
+/// in the cases where `lotar list` warns although it found tickets: a change
+/// would reach the tickets meant to be left out (DEV-2063). `on_error` as for
+/// [`workspace_hints`]: a hint that can't be worked out refuses nothing.
+pub fn refuse_misspelled(text: &str, query: &TaskQuery, resolver: &TasksDirectoryResolver, on_error: impl FnOnce(&LoTaRError)) -> Result<(), String> {
+    let hints = workspace_hints(text, false, query, resolver, on_error);
+    if hints.is_empty() {
+        return Ok(());
+    }
+    Err(format!("{} No ticket was changed. To leave out tickets with that text, quote it after the minus: -\"key:value\".", hints.join(" ")))
+}
+
+/// IDs of the tickets the `query` of a REST or MCP call that changes tickets
+/// selects. Refuses one that leaves nothing out because of a misspelled
+/// filter (DEV-2068).
+pub fn select_ids(storage: &Storage, config: &ResolvedConfig, resolver: &TasksDirectoryResolver, text: &str) -> Result<Vec<String>, TaskQueryError> {
+    let query = task_list::search_query(config, &resolver.path, text)?;
+    let ids: Vec<String> = task_list::run(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
+    if !ids.is_empty() {
+        refuse_misspelled(text, &query, resolver, |_| {}).map_err(TaskQueryError::Invalid)?;
+    }
+    Ok(ids)
+}
+
+/// The query [`AutomationService::run_manual`] makes of `text`. `None` when it
+/// can't be resolved: the run fails with the reason.
+///
+/// [`AutomationService::run_manual`]: crate::services::automation_service::AutomationService::run_manual
+pub fn run_query(text: &str, resolver: &TasksDirectoryResolver) -> Option<TaskQuery> {
+    let config = crate::config::resolution::load_and_merge_configs(Some(&resolver.path)).ok()?;
+    task_list::search_query(&config, &resolver.path, text).ok()
+}
+
+/// The tickets `named` plus those `query` selects, for release add, move and
+/// remove over REST and MCP.
+pub fn selected_tasks(
+    storage: &Storage,
+    config: &ResolvedConfig,
+    resolver: &TasksDirectoryResolver,
+    named: &[String],
+    query: Option<&str>,
+) -> Result<Vec<String>, TaskQueryError> {
+    let mut selected = named.to_vec();
+    if let Some(text) = query.filter(|text| !text.trim().is_empty()) {
+        selected.extend(select_ids(storage, config, resolver, text)?);
+    }
+    selected.sort();
+    selected.dedup();
+    Ok(selected)
 }
 
 /// The hints for the query `text`: about every unknown filter after an empty

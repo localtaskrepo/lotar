@@ -195,7 +195,7 @@ fn assign(req: JsonRpcRequest, action: ReleaseAssignmentAction) -> JsonRpcRespon
     };
     let mut storage = Storage::new(&resolver.path);
     let query = string_param(&req.params, "query").filter(|query| !query.trim().is_empty());
-    let tasks = match ReleaseService::selected_tasks(&storage, &config, &named, query.as_deref()) {
+    let tasks = match crate::services::filter_hints::selected_tasks(&storage, &config, &resolver, &named, query.as_deref()) {
         Ok(tasks) => tasks,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };

@@ -2,9 +2,9 @@
 //! `--select` of commands that change tickets, and the backlogs (DEV-2063).
 
 use crate::config::types::ResolvedConfig;
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::filter_hints::workspace_hints;
+use crate::services::filter_hints;
 use crate::services::task_list::{self, TaskQuery, TaskQueryInput};
 use crate::storage::manager::Storage;
 use crate::workspace::TasksDirectoryResolver;
@@ -32,15 +32,9 @@ pub(crate) fn select_ids(
     Ok(ids)
 }
 
-/// An error when `text` excludes a word that looks like a misspelled filter,
-/// in the cases where `lotar list` warns although it found tickets: the
-/// change would reach the tickets meant to be left out.
+/// [`filter_hints::refuse_misspelled`], with a failure in the debug log.
 pub(crate) fn refuse_misspelled(text: &str, query: &TaskQuery, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let hints = hints(text, false, query, resolver, renderer);
-    if hints.is_empty() {
-        return Ok(());
-    }
-    Err(format!("{} No ticket was changed. To leave out tickets with that text, quote it after the minus: -\"key:value\".", hints.join(" ")).into())
+    Ok(filter_hints::refuse_misspelled(text, query, resolver, |err| log_failure(renderer, err))?)
 }
 
 /// Print the hints about misspelled filters in `text`, as `lotar list` does.
@@ -49,13 +43,11 @@ pub(crate) fn emit_hints(text: &str, nothing_found: bool, query: &TaskQuery, res
     if matches!(renderer.format, OutputFormat::Json) {
         return;
     }
-    for hint in hints(text, nothing_found, query, resolver, renderer) {
+    for hint in filter_hints::workspace_hints(text, nothing_found, query, resolver, |err| log_failure(renderer, err)) {
         renderer.emit_warning(hint);
     }
 }
 
-fn hints(text: &str, nothing_found: bool, query: &TaskQuery, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Vec<String> {
-    workspace_hints(text, nothing_found, query, resolver, |err| {
-        renderer.log_debug(format_args!("could not check the fields of the query: {err}"));
-    })
+fn log_failure(renderer: &OutputRenderer, err: &LoTaRError) {
+    renderer.log_debug(format_args!("could not check the fields of the query: {err}"));
 }

@@ -1,11 +1,12 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: Merging
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T13:53:16.863244+00:00
+modified: 2026-12-27T14:14:02.642415+00:00
+due_date: 2026-12-27T16:15:00+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -14,6 +15,8 @@ relationships:
   - DEV-1998
   - DEV-1999
   - DEV-2072
+  - DEV-1523
+  - DEV-2075
 comments:
 - date: 2026-12-27T05:53:53.402630+00:00
   author: claude
@@ -132,12 +135,67 @@ comments:
     - **Reran:** `npm run lint` passed. `cargo nextest run --cargo-profile dev` on the dev510 T3, turn_usage, agent_usage and dev503 cost tests: 34 of 34 passed. I didn't rebuild on the old pin to see the new test fail; the old t3 backend always reported empty usage, so its token assertions can't pass there.
     - **Minor findings:** none, no tickets filed.
   job: job-20261227T132644.849Z-2
+- date: 2026-12-27T14:09:26.158755+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2000` is in `main`.
+
+    - Rebase onto `main` changed nothing (`3339a64eb5dd`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `3339a64eb5dd`: https://github.com/localtaskrepo/lotar/actions/runs/52118307607
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2000` onto `main` (`266099585dd2`): `1dd3998fa0bc`
+    - The CI run passed on `3339a64eb5dd`, and the rebase onto `main` was clean: `1dd3998fa0bc` landed without a new run
+    - Fast-forwarded `main` to `1dd3998fa0bc`
+    - Amended the pending `.tasks` changes into the merged commit: `0bbbc9b7adf7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0bbbc9b7a
+      what: DEV-2000 Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52118307607, on `3339a64eb5dd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52118307607, on `3339a64eb5dd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52118307607, on `3339a64eb5dd` before a clean rebase'
+- date: 2026-12-27T14:12:13.427798+00:00
+  author: automation
+  text: 'DEV-2000 is on main (`@localtaskrepo/lotar` at `0bbbc9b7a`, `step lotar` at `0bbbc9b7a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 0bbbc9b7adf7c14ad9629838150319b01922493a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-27T14:13:49.145769+00:00
+  author: claude
+  text: |-
+    **Waits until 2026-12-27 16:15 UTC (08:15 here): only the live check on Codex is left, and Codex has no quota before then.**
+
+    - **Codex:** `t3 usage limits` shows the 5-hour limit 100% used, reset at 16:06 UTC (reading from 12:58 UTC).
+    - **Installed lotar:** `0.18.0-next.61` was installed before this change was merged (`0bbbc9b7a`), so T3 jobs still record no tokens. The check also needs a newer build installed.
+    - **Nothing changed in the code:** the work is on `main`; Claude and Antigravity already matched T3's numbers.
+  report:
+    checks:
+    - command: live job on Codex
+      result: not_run
+      reason: its 5-hour limit is used up until 2026-12-27 16:06 UTC
+    next: 'After 2026-12-27 16:15 UTC: check that the installed lotar contains 0bbbc9b7a, run one small Codex job through T3, compare its line in usage-history.jsonl with turnTokenUsage of its thread in T3''s database, tick the last box and close'
+  job: job-20261227T141312.365Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8afb901f164d9c0e8e80e42dab51bb258c430c75be353c85978c759f8e95fa9c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62ae97d9367417069bc6a9b6278b306b382b1c5b146e879a7ca67b1b817e9cfa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A931727fee2298c302c4b6adaa1292ed44d21c37ee3bd9c5f8e1bf847a224e419
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac73db1d034f53f131adf6f78d3a6a1328f28208ad35391e9ff10e4c075c3c043
+releases:
+- 34
 description: |-
   Since 2026-12-20 every agent job on this Mac runs through T3 Code (1,632 jobs up to 2026-12-27), and none has token counts or a cost. `lotar agent usage`, Insights → Agents and a ticket's `agent_cost` have been empty since then.
 
@@ -165,8 +223,7 @@ description: |-
 tags:
 - agents
 - spare
-- continues
-- job-paused
+- waits
 history:
 - at: 2026-12-27T05:47:00.504795+00:00
   actor: claude
@@ -353,4 +410,68 @@ history:
   - field: tags
     old: agents, spare, continues
     new: agents, spare, continues, job-paused
+- at: 2026-12-27T14:09:27.639642+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare, continues, job-paused
+    new: agents, spare, continues, live-pending
+- at: 2026-12-27T14:12:12.573441+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T14:12:14.373562+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T14:12:16.162686+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, continues, live-pending
+    new: agents, spare, continues, live-closing
+- at: 2026-12-27T14:12:16.989660+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, continues, live-closing
+    new: agents, spare, continues
+- at: 2026-12-27T14:12:18.820485+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: agents, spare, continues
+    new: agents, spare
+- at: 2026-12-27T14:12:57.196076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2075"]}'
+- at: 2026-12-27T14:13:23.486813+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac73db1d034f53f131adf6f78d3a6a1328f28208ad35391e9ff10e4c075c3c043
+- at: 2026-12-27T14:13:53.259609+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-27T16:15:00+00:00
+  - field: tags
+    old: agents, spare
+    new: agents, spare, waits
+- at: 2026-12-27T14:14:02.642415+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

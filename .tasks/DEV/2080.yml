@@ -3,14 +3,15 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T13:53:36.310130+00:00
-modified: 2026-12-27T14:08:33.308420+00:00
+modified: 2026-12-27T14:14:52.314021+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2077
   - DEV-2067
+  - DEV-2075
 comments:
 - date: 2026-12-27T14:08:18.125626+00:00
   author: claude
@@ -52,6 +53,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T135357.970Z-2
+- date: 2026-12-27T14:14:50.355930+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 5 views; the review starts (STD-1041)'
+  job: job-20261227T140833.626Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2836f8ec7525907036f2047a945204d43abd60affff0da17a9979c561a42044a
 - attachment: backlog-after-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png
@@ -405,4 +410,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T14:12:57.198314+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2075"]}'
+- at: 2026-12-27T14:14:52.314021+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

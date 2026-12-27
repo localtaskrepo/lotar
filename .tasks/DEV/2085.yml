@@ -1,0 +1,35 @@
+title: 'Sprint burndown: the Ideal line asks for a colour no theme defines and falls back to the text colour'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T14:13:44.222435+00:00
+modified: 2026-12-27T14:13:57.501778+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2079
+  related:
+  - DEV-2079
+description: |-
+  The burndown's dashed Ideal line asks for `--color-accent-soft` (`view/components/analytics/BurndownChart.vue`, `datasets`), which no stylesheet in `view/` defines. `resolveCssVar` then falls back to the body text colour, so the line is drawn white on dark and near-black on light instead of in a soft accent.
+
+  Found in the DEV-2079 review (seen in its screenshots and in a run of the branch).
+
+  ## Done when
+
+  - [ ] The Ideal line uses a colour that the themes define (an existing variable, or `--color-accent-soft` defined for every skin and palette), and it follows the theme like the rest of the chart.
+  - [ ] A test checks that the line's colour comes from a defined variable.
+tags:
+- ui
+history:
+- at: 2026-12-27T14:13:53.629772+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:13:57.501778+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2079"]}'

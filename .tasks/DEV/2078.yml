@@ -1,17 +1,19 @@
 title: 'Task panel: keyboard users can''t reach the Undo toast after removing an attachment'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T13:33:53.698756+00:00
-modified: 2026-12-27T14:08:29.519026+00:00
+modified: 2026-12-27T14:15:21.950706+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2067
   related:
   - DEV-2067
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e3947ad176b4fae46d3c41cefbe29d149bcdf7d30010c498a374599269b9d72
 description: |-
   Since DEV-2067 the task panel keeps keyboard focus inside itself. The only toast with a button, "Undo" after removing an attachment (`view/composables/task-panel/useDeferredAttachmentRemoval.ts:73`), shows while the panel is open, and a keyboard user can no longer reach it: Tab wraps inside the panel, and focus that lands on the toast is pulled back (`handleModalFocus` in `view/composables/useModalStack.ts`). A mouse click still works (`data-above-modals` keeps the toast host clickable).
 
@@ -20,6 +22,9 @@ description: |-
   ## Done when
 
   - [ ] A keyboard user can undo an attachment removal while the panel is open (for example a shortcut, the Undo control inside the panel, or Tab reaching `[data-above-modals]` controls), with a browser test that fails before the fix.
+
+  - [ ] Tab reaches toast buttons as part of the loop of the open panel or dialog: one Tab after a keyboard removal lands on "Undo", Tab goes on into the panel, Shift+Tab back.
+  - [ ] Undo, or the toast running out while its button has focus, puts focus back in the panel. Without a toast button, Tab stays in the panel as before.
 tags:
 - ui
 - accessibility
@@ -46,3 +51,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:14:26.499519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:14:31.037070+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e3947ad176b4fae46d3c41cefbe29d149bcdf7d30010c498a374599269b9d72
+- at: 2026-12-27T14:15:21.950706+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -0 lines

@@ -167,10 +167,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
         let body: SprintAssignmentRequest = try_response!(parse_body(req));
 
+        // Before the cleanup writes: a refused query changes nothing.
+        let tasks = try_response!(assignment_tasks(&body, &storage, &resolver));
         let integrity = try_response!(sprint_integrity_check(&mut storage, &mut records, body.cleanup_missing, None));
 
         let sprint_reference = body.sprint.as_ref().map(|selector| selector.as_reference());
-        let tasks = try_response!(assignment_tasks(&body, &storage, &resolver));
         let outcome = match sprint_assignment::remove_tasks(&mut storage, &mut records, &tasks, sprint_reference.as_deref()) {
             Ok(outcome) => outcome,
             Err(error) => return map_lotar_error(error),
@@ -474,7 +475,7 @@ fn assignment_tasks(
     let mut tasks = body.tasks.clone();
     if let Some(search) = body.query.as_deref().filter(|q| !q.trim().is_empty()) {
         let cfg = load_merged_config(resolver)?;
-        let selected = crate::services::task_list::select_ids(storage, &cfg, resolver.path.as_path(), search).map_err(|e| bad_request(e.to_string()))?;
+        let selected = crate::services::filter_hints::select_ids(storage, &cfg, resolver, search).map_err(|e| bad_request(e.to_string()))?;
         tasks.extend(selected.into_iter().filter(|id| super::hub::request_owns_task(id)));
         tasks.sort();
         tasks.dedup();

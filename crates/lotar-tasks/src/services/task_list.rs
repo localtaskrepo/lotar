@@ -835,17 +835,21 @@ fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: 
 }
 
 /// IDs of the tasks a search in the web syntax selects, for commands that
-/// act on a selection (sprint add/remove over REST and MCP, DEV-236).
+/// act on a selection (DEV-236).
 pub fn select_ids(storage: &Storage, base: &ResolvedConfig, tasks_root: &Path, search: &str) -> Result<Vec<String>, TaskQueryError> {
     Ok(select(storage, base, tasks_root, search)?.into_iter().map(|(id, _)| id).collect())
 }
 
 /// The tasks a search in the web syntax selects, read in one pass.
 pub fn select(storage: &Storage, base: &ResolvedConfig, tasks_root: &Path, search: &str) -> Result<Vec<(String, TaskDTO)>, TaskQueryError> {
+    Ok(run(storage, &search_query(base, tasks_root, search)?, Timestamp::now()))
+}
+
+/// The query a search in the web syntax stands for.
+pub fn search_query(base: &ResolvedConfig, tasks_root: &Path, search: &str) -> Result<TaskQuery, TaskQueryError> {
     let mut input = TaskQueryInput::default();
     input.add_search(&crate::utils::search_syntax::parse(search))?;
-    let query = input.resolve(base, tasks_root)?;
-    Ok(run(storage, &query, Timestamp::now()))
+    input.resolve(base, tasks_root)
 }
 
 /// Keep tasks whose field values loosely match every field filter. Version

@@ -191,11 +191,13 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 ### `sprint_add`
 - **Params:** `tasks` (string or array; may be omitted when `query` is given), `query` (also act on the tasks this search selects, in the web search-box syntax, e.g. `status:todo tag:ui`), optional `sprint` (reference like `#1`, numeric id, or keyword), optional `sprint_id` (numeric id), `allow_closed` (default `false`), `force_single`/`force` (advertised aliases, default `false`: a task stays in its other sprints too; `true` moves it out of them, and `replaced` names them), `cleanup_missing` (remove dangling references first), and `force_archived` (default `false`).
 - **Refused:** soft-deleted tasks, and archived ones without `force_archived: true`. Nothing is written when one of several tasks is refused.
+- **Misspelled filters:** a `query` that excludes a word that looks like a misspelled filter (`-asignee:bob`) would leave nothing out, so it is refused with `-32602` and the hint, also when `tasks` names tickets; nothing is written. The cases are those of [`--select`](list.md#filters-in-the-query). To leave out tickets with that text, quote it after the minus: `-"asignee:bob"`.
 - **Aliases:** `force_single: null` permits the `force` alias; a boolean `force_single` takes precedence, including explicit `false`.
 - **Response:** JSON with `status`, `action` (`created|updated|moved`), `sprint_id`, `sprint_label`, lists of `modified`, `unchanged`, `replaced`, `missing_sprints`, and optional `integrity` metrics. If reassignments occur, an additional text content item lists the human-readable warnings.
 
 ### `sprint_remove`
 - **Params:** Same forms as `sprint_add` (`tasks` scalar or array and/or `query`, optional `sprint` reference/numeric id, optional `sprint_id`, optional `cleanup_missing`).
+- **Misspelled filters:** a `query` that excludes one is refused, as in [`sprint_add`](#sprint_add).
 - **Response:** Mirrors `sprint_add` but describes removal results rather than assignments.
 
 ### `sprint_delete`
@@ -242,7 +244,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 ### `release_add` / `release_move` / `release_remove`
 - **Params:** `release`, `tasks` (ID or array), and/or `query` (web search syntax selecting more tasks), `force_archived`.
 - **Effect:** `add` keeps a task's other releases, `move` replaces them, `remove` takes this one off. Response `{ status, action, release_id, release_version, modified[], unchanged[] }`.
-- **Refused:** unknown and soft-deleted tasks, and archived ones without `force_archived: true`. No task is changed when one of several is refused.
+- **Refused:** unknown and soft-deleted tasks, and archived ones without `force_archived: true`. No task is changed when one of several is refused. A `query` that excludes a misspelled filter is refused with `-32602`, as in [`sprint_add`](#sprint_add).
 
 ### `release_backlog`
 - **Params:** `project`, `query`, `limit` (default 50, max 200), `cursor`.

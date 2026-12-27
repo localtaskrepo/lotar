@@ -1,12 +1,58 @@
 title: 'Spare pass (2026-12-25T07, round 67): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T14:07:05.438960+00:00
-modified: 2026-12-27T14:07:08.366541+00:00
+modified: 2026-12-27T14:14:22.149592+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2086
+  - DEV-1423
+comments:
+- date: 2026-12-27T14:14:08.556839+00:00
+  author: claude
+  text: |-
+    One small live-update bug filed; the npm, Rust and GitHub security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2086** (Low): creating, deleting or restoring a ticket through `lotar serve` sends a second "updated" event for the same change. The help says that doesn't happen. By the code, the Tasks page then marks a new ticket as "updated"; I didn't check that in a browser.
+    - **How tested:** the installed `0.18.0-next.61` in scratch projects: the event stream, 34 due dates, 13 effort values, git hooks, ticket types from 9 branch names, and the changelog, compared with the help pages.
+
+    Looked at, not filed:
+    - **Event stream:** `kinds=task_creatd` or `debounce_ms=abc` gets a 200 and no hint. Refusing an unknown kind could cut off a newer web page from an older server, so I left it.
+    - **Git hooks:** `lotar git hooks install` asks for `--force` when git already points to the same `.githooks` folder by its full path. Harmless.
+    - **Environment variables:** `LOTAR_AGY_BIN`, `LOTAR_DOCS_DIR` and `LOTAR_AGENT_WORKER_VERBOSE` are in the code but in no doc.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI in a browser, MCP, sync, hubs, agent jobs, test coverage and newer dependency versions. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2086
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: GitHub Dependabot and code scanning alerts
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: Coverage and CodeQL for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2086 waits for the planner
+  job: job-20261227T140708.922Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80caa2b298fa7703421f1b8e7bc9e5b9c15d0bedf17fffe8cfd6842fcfee3c2d
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +84,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:09:04.775588+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:09:07.399726+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80caa2b298fa7703421f1b8e7bc9e5b9c15d0bedf17fffe8cfd6842fcfee3c2d
+- at: 2026-12-27T14:13:56.157213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2086"]}'
+- at: 2026-12-27T14:14:09.538391+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-27T14:14:22.149592+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

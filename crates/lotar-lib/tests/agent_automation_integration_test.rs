@@ -3702,7 +3702,7 @@ echo '{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\
     assert_eq!(TaskService::get(&storage, &waiting.id, None).unwrap().status.to_string(), "Blocked");
 
     // The last one, closed by a rule from `lotar automation run`.
-    let report = AutomationService::run_manual(&mut storage, &["Ship it".to_string()], None, false).expect("run manual");
+    let report = AutomationService::run_manual(&mut storage, &["Ship it".to_string()], None, false, |_| Ok(())).expect("run manual");
     assert_eq!(report.entries.len(), 1, "{report:?}");
 
     let jobs = wait_for_completed_jobs(&waiting.id, 1, 10_000);
@@ -3961,7 +3961,7 @@ fn manual_rule_queues_a_job_for_the_agent_the_ticket_already_has() {
     .expect("assign without a job");
     assert!(AgentJobService::list_jobs().iter().all(|job| job.ticket_id != task.id), "no job before the run");
 
-    let report = AutomationService::run_manual(&mut storage, &["Triage again".to_string()], None, false).expect("run manual");
+    let report = AutomationService::run_manual(&mut storage, &["Triage again".to_string()], None, false, |_| Ok(())).expect("run manual");
     assert_eq!(report.entries.len(), 1, "{report:?}");
     assert!(report.entries[0].actions.iter().any(|action| action.action == "queue_agent"), "{report:?}");
 
@@ -4021,7 +4021,7 @@ fn unblocked_replay_says_no_job_for_the_agent_the_ticket_already_has() {
     )
     .expect("assign without a job");
 
-    let report = AutomationService::run_manual(&mut storage, &["Prerequisites done".to_string()], None, false).expect("run manual");
+    let report = AutomationService::run_manual(&mut storage, &["Prerequisites done".to_string()], None, false, |_| Ok(())).expect("run manual");
     assert_eq!(report.entries.len(), 1, "{report:?}");
     let actions = &report.entries[0].actions;
     assert!(actions.iter().all(|action| action.action != "queue_agent"), "{actions:?}");

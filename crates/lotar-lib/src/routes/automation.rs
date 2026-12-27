@@ -1,4 +1,5 @@
 use super::*;
+use crate::services::filter_hints;
 
 /// The project a request names; a blank name is none.
 fn named_project(project: Option<&str>) -> Option<&str> {
@@ -116,7 +117,13 @@ pub(super) fn register(api_server: &mut ApiServer) {
             }
         };
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match AutomationService::run_manual(&mut storage, &body.rules, body.query.as_deref(), body.dry_run) {
+        let search = body.query.as_deref().filter(|query| !query.trim().is_empty());
+        let query = search.and_then(|search| Some((search, filter_hints::run_query(search, &resolver)?)));
+        let check = |tasks: &[_]| match &query {
+            Some((search, query)) if !tasks.is_empty() => Ok(filter_hints::refuse_misspelled(search, query, &resolver, |_| {})?),
+            _ => Ok(()),
+        };
+        match AutomationService::run_manual(&mut storage, &body.rules, search, body.dry_run, check) {
             Ok(report) => {
                 let entries = report
                     .entries

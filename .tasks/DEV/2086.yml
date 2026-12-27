@@ -1,0 +1,65 @@
+title: 'Live events: creating or deleting a ticket through lotar serve sends a second task_updated for the same change'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T14:13:53.634801+00:00
+modified: 2026-12-27T14:14:48.560587+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2084
+  - DEV-1492
+description: |-
+  When a ticket is created or deleted through `lotar serve`, `/api/events` sends the change, then a second `task_updated` with only the ID. `docs/help/sse.md` says: "The watcher does not repeat changes this server already announced."
+
+  Seen with `0.18.0-next.61` in a scratch project (DEV-2084), with one request at a time and `debounce_ms=0`:
+
+  | Change over REST | Events sent |
+  | --- | --- |
+  | create | `task_created` with all fields, then `task_updated {"id":"AB-3"}` (each of 4 creates) |
+  | delete (soft) | `task_deleted`, then `task_updated {"id":"AB-2"}` (both deletes) |
+  | restore | `task_updated` with all fields, then `task_updated {"id":"AB-2"}` |
+  | comment | `task_updated {"id":"AB-1"}`, then `task_updated` with all fields (seen once) |
+  | title, status | one `task_updated`, as documented |
+
+  `lotar add` from the command line while the server runs does the same as a REST create.
+
+  Effect, read from the code and not checked in a browser: `handleTaskEvent` in `view/pages/TasksList.vue` marks a new ticket as "updated" instead of "created", and marks a deleted one as touched again. After a delete the web UI also asks for the ticket once more (`view/composables/useTaskStore.ts`). Other clients get two events for one change.
+
+  ## Cause
+
+  - `emit_watched_task` in `crates/lotar-lib/src/web_server/watch.rs` drops its own echo when the file's `modified` equals the announced one (`is_own_task_write` in `crates/lotar-core/src/api_events.rs`).
+  - A new ticket's file has no `modified`, while the announced ticket shows `created` there (`shown_modified` in `crates/lotar-tasks/src/services/task_service.rs`). The two never match. A restored ticket that was never edited has the same gap.
+  - `emit_task_deleted` records nothing, so a delete can't be recognised.
+  - Comment: probably the watcher reads the file before the event goes out. DEV-1492 fixed that for updates with `expect_own_task_write`; the comment path doesn't seem to call it. Confirm this first.
+
+  ## Done when
+
+  - [ ] Failing tests first: create, soft delete, hard delete, restore and comment over REST each send exactly one task event for the ticket.
+  - [ ] The echo check reads a file without `modified` as `created`, with the rule `shown_modified` already has, not a second version of it.
+  - [ ] A write is known as the server's own before its file changes, for each of these five changes, as DEV-1492 does for updates.
+  - [ ] A change by another process (an editor, `git pull`, a `lotar` command that doesn't go through the server) still sends its id-only event, also right after one of the server's own writes to the same ticket.
+  - [ ] A write that fails leaves no record that hides a later outside change.
+  - [ ] Moving a ticket to another project still sends `task_deleted` with `moved_to` and `task_created`, without an echo for either ID.
+  - [ ] `docs/help/sse.md` still matches what is sent.
+tags:
+- spare
+history:
+- at: 2026-12-27T14:14:00.553431+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:14:48.318189+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T14:14:48.560587+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

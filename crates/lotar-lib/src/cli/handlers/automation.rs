@@ -3,18 +3,10 @@ use crate::cli::handlers::selection::{emit_hints, refuse_misspelled};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::automation_service::{AutomationEvent, AutomationService};
-use crate::services::task_list::{TaskQuery, TaskQueryInput};
+use crate::services::filter_hints;
 use crate::workspace::TasksDirectoryResolver;
 
 pub struct AutomationHandler;
-
-/// `search` with the query [`AutomationService::run_manual`] makes of it.
-fn selection_query<'a>(search: &'a str, resolver: &TasksDirectoryResolver) -> Option<(&'a str, TaskQuery)> {
-    let config = crate::config::resolution::load_and_merge_configs(Some(&resolver.path)).ok()?;
-    let mut input = TaskQueryInput::default();
-    input.add_search(&crate::utils::search_syntax::parse(search)).ok()?;
-    Some((search, input.resolve(&config, &resolver.path).ok()?))
-}
 
 impl AutomationHandler {
     pub fn execute(action: AutomationAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
@@ -39,10 +31,10 @@ impl AutomationHandler {
         });
         let search = scoped.as_deref().or(args.select.as_deref()).filter(|search| !search.trim().is_empty());
         // A query that can't be resolved fails in the run, with its reason.
-        let query = search.and_then(|search| selection_query(search, resolver));
+        let query = search.and_then(|search| Some((search, filter_hints::run_query(search, resolver)?)));
         // Checked on the tickets the rules run on: a second selection could
         // find others.
-        let report = AutomationService::run_manual_checked(&mut storage, &args.rules, search, args.dry_run, |tasks| match &query {
+        let report = AutomationService::run_manual(&mut storage, &args.rules, search, args.dry_run, |tasks| match &query {
             Some((search, query)) if !tasks.is_empty() => refuse_misspelled(search, query, resolver, renderer),
             _ => Ok(()),
         })?;
