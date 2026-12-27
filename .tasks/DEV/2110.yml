@@ -1,16 +1,19 @@
 title: 'Release list: an older load that answers late replaces the newer list, or shows its error over it'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T16:13:12.194762+00:00
-modified: 2026-12-27T16:13:42.687382+00:00
+modified: 2026-12-27T16:21:18.276236+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2108
   - DEV-1359
+  - DEV-2113
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab259431228cd5bba8b3c921fde44e61c8d5ca2b66ba0dfc1f35e543a6add5f3d
 description: |-
   When two loads of the release list overlap, the one that answers last wins, even if it was asked first. The Releases page and every release menu then show the old list until the next change or reload. An older load that fails late also shows its error over a list that loaded fine. Found in spare pass DEV-2108 (2026-12-27).
 
@@ -58,3 +61,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T16:21:06.992607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:21:08.555288+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab259431228cd5bba8b3c921fde44e61c8d5ca2b66ba0dfc1f35e543a6add5f3d
+- at: 2026-12-27T16:21:18.276236+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2113"]}'

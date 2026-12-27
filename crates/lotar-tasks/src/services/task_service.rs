@@ -2686,6 +2686,7 @@ impl TaskService {
         let full_id = TaskId::parse(query).ok();
         let number = (!query.is_empty() && query.bytes().all(|b| b.is_ascii_digit())).then(|| query.parse::<u64>().ok()).flatten();
         let search = crate::utils::text_search::SearchQuery::parse(query);
+        let folded = query.to_lowercase();
         // Do not prefilter by substring: padded aliases must reach the ranker.
         // ID matches rank first; text matches follow, best score first, with
         // the same rules as list search (all words, phrases, typos).
@@ -2695,13 +2696,16 @@ impl TaskService {
                 let parsed = TaskId::parse(&id).ok()?;
                 // An old ID of a moved task counts as an exact match (DEV-183).
                 let was = full_id.as_ref().is_some_and(|wanted| task.moved_from.iter().any(|old| TaskId::parse(old).is_ok_and(|old| &old == wanted)));
+                let folded_id = id.to_lowercase();
                 let (rank, score) = if query.is_empty() || full_id.as_ref() == Some(&parsed) || was {
                     (0, 0)
-                } else if number == Some(parsed.number) {
+                } else if number == Some(parsed.number) || folded_id == folded || task.moved_from.iter().any(|old| old.to_lowercase() == folded) {
+                    // A whole ID in another case ranks after the ID as written:
+                    // `abc-1` and `ABC-1` can both exist.
                     (1, 0)
-                } else if id.starts_with(query) || parsed.number.to_string().starts_with(query) {
+                } else if folded_id.starts_with(&folded) || parsed.number.to_string().starts_with(query) {
                     (2, 0)
-                } else if id.contains(query) {
+                } else if folded_id.contains(&folded) {
                     (3, 0)
                 } else {
                     use crate::utils::text_search::Searchable;

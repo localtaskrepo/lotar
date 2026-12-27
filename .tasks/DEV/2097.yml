@@ -1,17 +1,18 @@
 title: 'Sprint insights, Velocity tab: with a sprint that hasn''t started, the hint says to enable active sprints, but they are already on and there is no such switch'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:08:36.686371+00:00
-modified: 2026-12-27T16:18:07.904008+00:00
+modified: 2026-12-27T16:21:27.914371+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2095
   - DEV-2100
   - DEV-2098
+  - DEV-2101
+  - DEV-1523
 comments:
 - date: 2026-12-27T15:30:07.115014+00:00
   author: claude
@@ -94,6 +95,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134007659, on `27f4bb291efd` before a clean rebase'
+- date: 2026-12-27T16:21:23.695515+00:00
+  author: automation
+  text: DEV-2097 is on main (`@localtaskrepo/lotar` at `033916422`, `step lotar` at `f48ed380d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 033916422fc6f3e71f2cc9b0d8ff47550dae4fb7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b03991c9424c090c1ed39af50a00d3d6561a6d148967b12dabdc2a31a5b9293
 - attachment: sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png
@@ -109,6 +120,8 @@ references:
 - attachment: sprint-velocity-before-light-1920.703305f4ec639e13b633e3ce1d971ff7.png
 - attachment: sprint-velocity-before-light-390.d66b72cee544cdec1e9c144789046b8f.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3372f4b0781775a8ca2d0018dd3a0a60be32fd1dc0d36762275b8995060d2f94
+releases:
+- 34
 description: |-
   The web counterpart of the hint fixed in DEV-2095. Found by reading the code, not seen in a browser.
 
@@ -123,7 +136,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T15:08:37.890016+00:00
   actor: claude
@@ -271,4 +283,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2098"]}'
+- at: 2026-12-27T16:18:24.398166+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2101"]}'
+- at: 2026-12-27T16:21:23.411874+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T16:21:23.932924+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T16:21:24.404995+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T16:21:25.592264+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T16:21:27.619730+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T16:21:27.914371+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

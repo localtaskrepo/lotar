@@ -137,3 +137,33 @@ fn suggestion_text_relevance_and_rest_service_order_agree() {
     assert_eq!(suggest("repair", None, 20), expected);
     assert_eq!(list(), before);
 }
+
+#[test]
+fn suggestion_id_parts_rank_alike_in_any_case() {
+    let tmp = tempfile::tempdir().unwrap();
+    for (project, number, fields) in [
+        ("DEV", 210, "title: Exact"),
+        ("DEV", 2100, "title: First"),
+        ("DEV", 2101, "title: Second"),
+        ("DEV", 2103, "title: Enter opens DEV-210 for dev"),
+        ("WEB", 7, "title: Moved here\nmoved_from: [DEV-21]"),
+        ("WEB", 8, "title: Mentions DEV-21 and DEV-2"),
+    ] {
+        let dir = tmp.path().join(project);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{number}.yml")), format!("{fields}\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\n"))
+            .unwrap();
+    }
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", tmp.path().to_str().unwrap());
+    let started = ["DEV-210", "DEV-2100", "DEV-2101", "DEV-2103"];
+    for query in ["DEV-210", "dev-210", "Dev-210", "DE", "de", "dev-", "EV-210", "ev-210"] {
+        assert_eq!(&suggest(query, None, 20)[..4], started, "{query}");
+    }
+    // The old ID of a moved ticket stays ahead of the IDs it starts.
+    for query in ["DEV-21", "dev-21"] {
+        assert_eq!(&suggest(query, None, 20)[..5], ["WEB-7", "DEV-210", "DEV-2100", "DEV-2101", "DEV-2103"], "{query}");
+    }
+    for query in ["DEV-210", "DEV-21", "DEV-2", "DEV", "EV", "WEB-", "EB-7"] {
+        assert_eq!(suggest(&query.to_lowercase(), None, 20), suggest(query, None, 20), "{query}");
+    }
+}

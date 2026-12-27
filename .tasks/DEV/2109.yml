@@ -1,15 +1,17 @@
 title: 'Task panel at phone width: the "+" of the References tab covers the end of "Timeline"'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T15:58:36.914116+00:00
-modified: 2026-12-27T15:59:01.843939+00:00
+modified: 2026-12-27T16:19:12.814706+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2107
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3358f9a5635f8bc49690de68ff9f699c30327eb1a5927912ef51b0d6a58083e5
 description: |-
   At 390 px wide, with the References tab open in the task panel, the Add reference button ("+") sits on top of the last letter of the "Timeline" tab. The tabs wrap to two rows, but the buttons at the right don't get room of their own. Seen in `ticket-references-before-light-390` on DEV-2107 (not caused by it).
 
@@ -37,3 +39,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T16:19:11.436605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:19:12.814706+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3358f9a5635f8bc49690de68ff9f699c30327eb1a5927912ef51b0d6a58083e5

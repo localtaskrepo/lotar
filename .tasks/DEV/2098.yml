@@ -1,17 +1,18 @@
 title: lotar completions install writes the scripts into the current folder when XDG_DATA_HOME, ZDOTDIR or ZSH is set but empty
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:16:02.289603+00:00
-modified: 2026-12-27T16:18:09.260344+00:00
+modified: 2026-12-27T16:21:22.047046+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1976
   - DEV-2096
   - DEV-2097
+  - DEV-2101
+  - DEV-1523
 comments:
 - date: 2026-12-27T15:28:55.319622+00:00
   author: claude
@@ -94,9 +95,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133361229, on `f5861822866b` before a clean rebase'
+- date: 2026-12-27T16:21:17.473950+00:00
+  author: automation
+  text: DEV-2098 is on main (`@localtaskrepo/lotar` at `7d2c28001`, `step lotar` at `f48ed380d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7d2c28001863ddb20f40ae61ecf4eee26094c4c1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa32bd426030ad08b5ef1d009ab11ed5444377fc187e54f7cb9f94b679ecc710b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7c14fe8fea2bf1475c829f0b9c5dde43af525fa981cfef94d8c439d567d3479
+releases:
+- 34
 description: |-
   ## Problem
 
@@ -123,7 +136,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T15:16:03.338148+00:00
   actor: claude
@@ -211,4 +223,42 @@ history:
   - field: tags
     old: cli, spare, job-paused
     new: cli, spare, live-pending
+- at: 2026-12-27T16:18:24.398738+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2101"]}'
+- at: 2026-12-27T16:21:17.190015+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T16:21:18.000699+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T16:21:18.526485+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T16:21:19.894748+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T16:21:21.752864+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T16:21:22.047046+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

@@ -1,18 +1,84 @@
 title: 'Sprint form: Escape during a save closes it, and the save''s answer then closes the next form you opened'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T16:13:13.383042+00:00
-modified: 2026-12-27T16:13:56.820405+00:00
+modified: 2026-12-27T16:21:39.925985+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2108
   - DEV-2087
+  - DEV-2113
+comments:
+- date: 2026-12-27T16:21:31.473172+00:00
+  author: claude
+  text: |-
+    The sprint form now stays open until its save is answered, and a failed save keeps what you typed.
+
+    - Fix in `view/composables/sprints/useSprintDialogs.ts`: Escape, a click beside the form and Close do nothing while it saves. Otherwise they work as before.
+    - Also fixed there: the form is unlocked as soon as the save is answered, not after the list refresh. A form opened during that refresh can be closed and saved, and the refresh no longer touches it.
+    - Tests: new `view/__tests__/useSprintDialogs.spec.ts` (16 tests: create, edit, delete) and `smoke/tests/ui.sprint-form-saving.smoke.spec.ts` (browser). On the old code the browser test and the Escape, click-beside and refresh unit tests fail. Line coverage of the file is now 92 %.
+    - Found on the way: the release form has a similar gap, filed as [DEV-2113](https://lotar.pyxzl.net/task/DEV-2113) (from the code, not reproduced).
+    - Seen at 390 px: the error toast covers part of the Save button until it goes away. That is where toasts already appear; not changed.
+    - Overlap with main: none in these files; `git merge-tree` is clean.
+
+    Screenshots, `before` and `after`, each after pressing Escape during a save:
+
+    - `escape-while-saving` before, light: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-before-light-1920.9b269e9c422cd841673b4e6655ad8c94.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-before-light-1440.afb74f1c2aa0d88bcc39951643b8f506.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-before-light-390.93ed94d4281ece11ebe6263fc06a7e7e.png)
+    - `escape-while-saving` before, dark: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-before-dark-1920.ba6f5611862d70222c09cb7303322fba.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-before-dark-1440.37c1a20b48abbd4920edc8189da8ed50.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-before-dark-390.148b759b01d05ff865b6c1a23ddc1a9e.png)
+    - `escape-while-saving` after, light: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-after-light-1920.c36a9e833589f82c4dfc5b4a227eba5d.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-after-light-1440.6e41274d0e1188d46cde470ee5e9d362.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-after-light-390.2c22c945d0691198be872b139534cea5.png)
+    - `escape-while-saving` after, dark: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-after-dark-1920.60dee5bf747f39ab775a353b9a9d3521.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-after-dark-1440.419a985b95223c37971c782593154064.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-escape-while-saving-after-dark-390.cbe623453792485543ced25b75b009f3.png)
+    - `save-failed` before, light: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-before-light-1920.b2f130b1b8fa15bafad6d7b9d77bca6c.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-before-light-1440.f4319d43fd4f6735aab1cd7bbaffe744.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-before-light-390.e688a491e0d8a7c76f4b190c4ec04d39.png)
+    - `save-failed` before, dark: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-before-dark-1920.f081c6c745db640ab3b59e53b19b8851.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-before-dark-1440.588b562b2b76a5bf16ec7eaae4f5049b.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-before-dark-390.3445eb0744a4a80cbc03aace7f0535ea.png)
+    - `save-failed` after, light: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-after-light-1920.a38818b11fa7251b1076d9a123eb79cb.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-after-light-1440.8e0c5ab6c940c6367f14061b2e4c4a4a.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-after-light-390.d131ac7af6946176147cf20ee1103cf2.png)
+    - `save-failed` after, dark: [1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-after-dark-1920.dab5e0a57fa29158bd3c7ea25e6f7aa8.png) [1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-after-dark-1440.ff7deaa063f8843827750e6eacda7831.png) [390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/sprint-form-save-failed-after-dark-390.b387596893461ccde35e7cd37f776030.png)
+  report:
+    commits:
+    - hash: 9100e04df
+      what: sprint form stays open while it saves, with unit and smoke tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui -- view/__tests__/useSprintDialogs.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.sprint-form-saving.smoke.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T161344.455Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad01f292483287d54e1a9c7888c29e9e41a16d7fa9e4d7dfc9c45ec08633c98f9
+- attachment: sprint-form-escape-while-saving-after-dark-1440.419a985b95223c37971c782593154064.png
+- attachment: sprint-form-escape-while-saving-after-dark-1920.60dee5bf747f39ab775a353b9a9d3521.png
+- attachment: sprint-form-escape-while-saving-after-dark-390.cbe623453792485543ced25b75b009f3.png
+- attachment: sprint-form-escape-while-saving-after-light-1440.6e41274d0e1188d46cde470ee5e9d362.png
+- attachment: sprint-form-escape-while-saving-after-light-1920.c36a9e833589f82c4dfc5b4a227eba5d.png
+- attachment: sprint-form-escape-while-saving-after-light-390.2c22c945d0691198be872b139534cea5.png
+- attachment: sprint-form-escape-while-saving-before-dark-1440.37c1a20b48abbd4920edc8189da8ed50.png
+- attachment: sprint-form-escape-while-saving-before-dark-1920.ba6f5611862d70222c09cb7303322fba.png
+- attachment: sprint-form-escape-while-saving-before-dark-390.148b759b01d05ff865b6c1a23ddc1a9e.png
+- attachment: sprint-form-escape-while-saving-before-light-1440.afb74f1c2aa0d88bcc39951643b8f506.png
+- attachment: sprint-form-escape-while-saving-before-light-1920.9b269e9c422cd841673b4e6655ad8c94.png
+- attachment: sprint-form-escape-while-saving-before-light-390.93ed94d4281ece11ebe6263fc06a7e7e.png
+- attachment: sprint-form-save-failed-after-dark-1440.ff7deaa063f8843827750e6eacda7831.png
+- attachment: sprint-form-save-failed-after-dark-1920.dab5e0a57fa29158bd3c7ea25e6f7aa8.png
+- attachment: sprint-form-save-failed-after-dark-390.b387596893461ccde35e7cd37f776030.png
+- attachment: sprint-form-save-failed-after-light-1440.8e0c5ab6c940c6367f14061b2e4c4a4a.png
+- attachment: sprint-form-save-failed-after-light-1920.a38818b11fa7251b1076d9a123eb79cb.png
+- attachment: sprint-form-save-failed-after-light-390.d131ac7af6946176147cf20ee1103cf2.png
+- attachment: sprint-form-save-failed-before-dark-1440.588b562b2b76a5bf16ec7eaae4f5049b.png
+- attachment: sprint-form-save-failed-before-dark-1920.f081c6c745db640ab3b59e53b19b8851.png
+- attachment: sprint-form-save-failed-before-dark-390.3445eb0744a4a80cbc03aace7f0535ea.png
+- attachment: sprint-form-save-failed-before-light-1440.f4319d43fd4f6735aab1cd7bbaffe744.png
+- attachment: sprint-form-save-failed-before-light-1920.b2f130b1b8fa15bafad6d7b9d77bca6c.png
+- attachment: sprint-form-save-failed-before-light-390.e688a491e0d8a7c76f4b190c4ec04d39.png
 description: |-
   Pressing Escape or clicking beside the sprint form while it saves closes it, though its Close button is disabled at that moment. Two things follow. Found in spare pass DEV-2108 (2026-12-27).
 
@@ -29,11 +95,11 @@ description: |-
 
   ## Done when
 
-  - [ ] While a create or edit saves, Escape, a click beside the form and the Close button leave it open.
-  - [ ] After a successful save the form closes and the list refreshes, as now.
-  - [ ] After a failed save the form stays open with the typed values, shows the error toast as now, and can be closed or saved again.
-  - [ ] When nothing is saving, Escape, a click beside the form and Close work as before.
-  - [ ] Tests for closing during a save and for a failed save; the first fails before the fix. `useSprintDialogs.ts` has 15 % unit test coverage (DEV-2087), so cover create, edit and delete there too.
+  - [x] While a create or edit saves, Escape, a click beside the form and the Close button leave it open.
+  - [x] After a successful save the form closes and the list refreshes, as now.
+  - [x] After a failed save the form stays open with the typed values, shows the error toast as now, and can be closed or saved again.
+  - [x] When nothing is saving, Escape, a click beside the form and Close work as before.
+  - [x] Tests for closing during a save and for a failed save; the first fails before the fix. `useSprintDialogs.ts` has 15 % unit test coverage (DEV-2087), so cover create, edit and delete there too.
 tags:
 - ui
 - spare
@@ -70,3 +136,143 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad01f292483287d54e1a9c7888c29e9e41a16d7fa9e4d7dfc9c45ec08633c98f9
+- at: 2026-12-27T16:21:12.803906+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-after-dark-1440.419a985b95223c37971c782593154064.png
+- at: 2026-12-27T16:21:12.964711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-after-dark-1920.60dee5bf747f39ab775a353b9a9d3521.png
+- at: 2026-12-27T16:21:13.122191+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-after-dark-390.cbe623453792485543ced25b75b009f3.png
+- at: 2026-12-27T16:21:13.285189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-after-light-1440.6e41274d0e1188d46cde470ee5e9d362.png
+- at: 2026-12-27T16:21:13.439206+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-after-light-1920.c36a9e833589f82c4dfc5b4a227eba5d.png
+- at: 2026-12-27T16:21:13.601869+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-after-light-390.2c22c945d0691198be872b139534cea5.png
+- at: 2026-12-27T16:21:13.787103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-before-dark-1440.37c1a20b48abbd4920edc8189da8ed50.png
+- at: 2026-12-27T16:21:13.946478+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-before-dark-1920.ba6f5611862d70222c09cb7303322fba.png
+- at: 2026-12-27T16:21:14.100680+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-before-dark-390.148b759b01d05ff865b6c1a23ddc1a9e.png
+- at: 2026-12-27T16:21:14.279135+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-before-light-1440.afb74f1c2aa0d88bcc39951643b8f506.png
+- at: 2026-12-27T16:21:14.450141+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-before-light-1920.9b269e9c422cd841673b4e6655ad8c94.png
+- at: 2026-12-27T16:21:14.623427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-escape-while-saving-before-light-390.93ed94d4281ece11ebe6263fc06a7e7e.png
+- at: 2026-12-27T16:21:14.825447+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-after-dark-1440.ff7deaa063f8843827750e6eacda7831.png
+- at: 2026-12-27T16:21:15.000647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-after-dark-1920.dab5e0a57fa29158bd3c7ea25e6f7aa8.png
+- at: 2026-12-27T16:21:15.168489+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-after-dark-390.b387596893461ccde35e7cd37f776030.png
+- at: 2026-12-27T16:21:15.371260+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-after-light-1440.8e0c5ab6c940c6367f14061b2e4c4a4a.png
+- at: 2026-12-27T16:21:15.547581+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-after-light-1920.a38818b11fa7251b1076d9a123eb79cb.png
+- at: 2026-12-27T16:21:15.782780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-after-light-390.d131ac7af6946176147cf20ee1103cf2.png
+- at: 2026-12-27T16:21:15.963744+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-before-dark-1440.588b562b2b76a5bf16ec7eaae4f5049b.png
+- at: 2026-12-27T16:21:16.132919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-before-dark-1920.f081c6c745db640ab3b59e53b19b8851.png
+- at: 2026-12-27T16:21:16.318107+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-before-dark-390.3445eb0744a4a80cbc03aace7f0535ea.png
+- at: 2026-12-27T16:21:16.550178+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-before-light-1440.f4319d43fd4f6735aab1cd7bbaffe744.png
+- at: 2026-12-27T16:21:16.734167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-before-light-1920.b2f130b1b8fa15bafad6d7b9d77bca6c.png
+- at: 2026-12-27T16:21:16.923990+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-form-save-failed-before-light-390.e688a491e0d8a7c76f4b190c4ec04d39.png
+- at: 2026-12-27T16:21:17.283684+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T16:21:18.276383+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2113"]}'
+- at: 2026-12-27T16:21:39.925985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

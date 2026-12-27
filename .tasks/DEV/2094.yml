@@ -1,17 +1,19 @@
 title: Red text on red-tinted chips is 4.1 to 4.3:1 in the paper red (light) and retro (dark) themes, below 4.5:1
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T14:55:55.436591+00:00
-modified: 2026-12-27T15:59:00.543262+00:00
+modified: 2026-12-27T16:18:51.731061+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2088
   related:
   - DEV-2088
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac79d5bb696c65d6a4a319b5e91611186897dff4747750e13753d0d84cb58e202
 description: |-
   After DEV-2088, red text uses `--color-danger-strong` and reaches 4.5:1 on `--color-bg` and `--color-surface` in every theme. Red text on a red-tinted chip background (a `color-mix` of `--color-danger` behind danger-strong text, for example `.scan-pill--failed`, sync pills in `view/components/sync/sync-pills.css`) is still about 4.1 to 4.3:1 in two optional themes: paper red (light) and retro (dark). The DEV-2088 fix agent measured this and left it out of scope.
 
@@ -45,3 +47,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T16:18:50.452136+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:18:51.731061+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac79d5bb696c65d6a4a319b5e91611186897dff4747750e13753d0d84cb58e202

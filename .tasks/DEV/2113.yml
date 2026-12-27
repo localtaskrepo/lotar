@@ -1,0 +1,43 @@
+title: 'Release form: the refresh after one save can end the next save''s lock, so Escape closes a form that is still saving'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:21:17.500982+00:00
+modified: 2026-12-27T16:21:51.252594+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2111
+  - DEV-2110
+description: |-
+  Found from the code while fixing DEV-2111 (the sprint form had the same flaw); not reproduced.
+
+  `submitDialog` in `view/pages/ReleasesList.vue` clears `dialog.submitting` before `await refreshAll()`, and again in `finally` after it. Save release A, open release B and save it while A's refresh still runs: when that refresh ends, `submitting` turns false although B is still saving. Escape then closes B's form, and B's answer closes whatever form is open.
+
+  ## Done when
+
+  - [ ] While a release saves, the end of an earlier save's refresh leaves its form locked: Escape, a click beside it and Close keep it open, and it can't be sent twice.
+  - [ ] A successful save closes the form and refreshes; a failed save keeps the form, its values and the error, as now.
+  - [ ] A test for two saves with the first refresh held back; it fails before the fix. `submitModal` in `view/composables/sprints/useSprintDialogs.ts` shows the fix, `view/__tests__/useSprintDialogs.spec.ts` the test.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:21:19.228393+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:21:51.052668+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:21:51.252594+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

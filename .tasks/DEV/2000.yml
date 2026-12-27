@@ -1,11 +1,10 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: InProgress
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T16:15:55.124795+00:00
+modified: 2026-12-27T16:20:29.203520+00:00
 due_date: 2026-12-27T16:15:00+00:00
 effort: 2.23pt
 relationships:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2072
   - DEV-1523
   - DEV-2075
+  - DEV-2108
 comments:
 - date: 2026-12-27T05:53:53.402630+00:00
   author: claude
@@ -190,6 +190,29 @@ comments:
 - date: 2026-12-27T16:15:55.124795+00:00
   author: claude
   text: 'Stalled since 2026-12-27T14:14Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-27T16:20:14.726080+00:00
+  author: claude
+  text: |-
+    **Codex token counts match T3's own numbers exactly. That was the last open check, so this ticket is done.**
+
+    - **Installed lotar:** `0.18.0-next.63`, which contains `0bbbc9b7a`.
+    - **New thread** (`gpt-6.3-astra`): 81,972 tokens in, 66,574 of them cached, 0 cache writes, 126 out. `usage-history.jsonl` and T3's `turnTokenUsage` agree.
+    - **Continued thread:** 86,899 in, 85,310 cached, 0 cache writes, 98 out. Only the second turn was counted.
+    - **Totals:** `lotar agent usage` and the ticket's `agent_cost` both show the sum of the two jobs.
+    - **Real jobs too:** the job on DEV-2108 (`claude-opus-5-6`) recorded its tokens at 16:13 UTC.
+    - **Still no list price** for `gpt-6.3-astra`: `agent.model_prices` in your settings has no rate for it. On 2026-12-27 the same was true of `claude-opus-5-6` and `gemini-4-neon`. Once you add rates, reports also price the jobs already recorded.
+    - **Cleanup:** the test ran in a scratch folder with a temporary T3 project, which I deleted. No files in the repo changed.
+  report:
+    checks:
+    - command: live job on Codex, new and continued thread
+      result: passed
+    - command: live job on Antigravity with a Gemini model
+      result: not_run
+      reason: its weekly limit is used up until 2026-12-27 20:13 UTC; Antigravity was checked with Claude Sonnet
+    - command: code checks
+      result: not_run
+      reason: no code changed
+  job: job-20261227T161758.822Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
@@ -197,6 +220,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62ae97d9367417069bc6a9b6278b306b382b1c5b146e879a7ca67b1b817e9cfa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A931727fee2298c302c4b6adaa1292ed44d21c37ee3bd9c5f8e1bf847a224e419
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac73db1d034f53f131adf6f78d3a6a1328f28208ad35391e9ff10e4c075c3c043
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0d9fd7485241ccd283d171a8f78fe0dbc2bf3f512b4915ee03536b039319b6f
 releases:
 - 34
 description: |-
@@ -218,7 +242,7 @@ description: |-
   - [x] Work needed in harnessmux is a ticket in its own backlog, linked here (HARN-352).
   - [x] `Cargo.toml` pins a harnessmux commit with HARN-352, and its CI is green.
   - [x] A finished T3 job's line in `usage-history.jsonl` has its input (whole prompt, cache included), cached, cache-write and output tokens. Cache writes come from harnessmux's own field if HARN-352 adds one. A test covers it and fails before the change.
-  - [ ] One real job each on Claude, Codex and Antigravity matches T3's own numbers.
+  - [x] One real job each on Claude, Codex and Antigravity matches T3's own numbers.
   - [x] A thread taken over or continued counts only this job's turns.
   - [x] When harnessmux reports no tokens, the job ends as today, without tokens or a list price, never with 0.
   - [x] `lotar agent usage` and the ticket's `agent_cost` show the job's tokens, and its list price where the model has a rate.
@@ -485,4 +509,27 @@ history:
   - field: tags
     old: agents, spare, waits
     new: agents, spare
+- at: 2026-12-27T16:18:16.412032+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0d9fd7485241ccd283d171a8f78fe0dbc2bf3f512b4915ee03536b039319b6f
+- at: 2026-12-27T16:20:13.980917+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:20:15.386954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2108"]}'
+- at: 2026-12-27T16:20:29.203520+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude
