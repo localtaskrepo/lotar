@@ -1,17 +1,65 @@
 title: lotar scan files a duplicate ticket on every run when the project prefix is one letter, starts with a digit or has a non-English letter (A, 2FA, ÉTÉ)
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T12:40:55.978168+00:00
-modified: 2026-12-27T12:56:57.609981+00:00
+modified: 2026-12-27T13:04:50.850903+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2070
+  - DEV-2000
+  - DEV-2058
+  - DEV-2063
+  - DEV-2065
+comments:
+- date: 2026-12-27T13:02:38.652332+00:00
+  author: claude
+  text: |-
+    `lotar scan` no longer files duplicates for prefixes such as `A`, `2FA`, `ÉTÉ`, `東京` or `MY_APP`.
+
+    - **Fix:** scan (CLI and REST) and `lotar verify` now also recognise the keys of every project that exists in the workspace, including sibling workspaces that ticket lookup already reads. The generic pattern is unchanged.
+    - **Not taken for keys:** `3-4`, or `X-1` without a project `X`. With a project `2026`, the date `2026-12-27` isn't one either.
+    - **Several keys in one comment:** `[ticket=KEY]` wins, then the first key on the line, then `scan.ticket_patterns`. So with a project `A`, `A-7 before PL-3` now gives `A-7`; before it gave `PL-3`.
+    - **Also fixed:** prefixes with `_` had the same bug.
+    - **`verify --staged`:** a key counts even when its ticket isn't staged.
+    - **Tests:** `crates/lotar-lib/tests/dev2072_scan_project_keys_test.rs`, 6 tests. With the fix switched off, 5 fail; the sixth guards `3-4` and `X-1` and passes either way.
+    - **Docs:** `docs/help/scan.md` has a new section "Recognized ticket keys".
+    - **Overlap:** none with `main` or the running tickets (DEV-2058, DEV-2063, DEV-2000).
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: 16930af3d
+      what: scan and verify recognise the keys of the workspace's projects
+    checks:
+    - command: 'cargo nextest: scan, verify and project tests (193)'
+      result: passed
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T125643.757Z-5
+- date: 2026-12-27T13:04:37.928210+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `16930af3d` (only commit on `agent/DEV-2072`; main's one newer commit, DEV-2065, doesn't touch these files). Scan CLI and REST, the reanchor pass and `verify` (working tree and `--staged`) all get the workspace's project prefixes via `with_projects`. The generic pattern is unchanged, so `3-4` and `X-1` stay non-keys.
+    - **Done when:** each box holds. Tests in `crates/lotar-lib/tests/dev2072_scan_project_keys_test.rs` cover `A`, `2FA`, `ÉTÉ`, `東京`, `MY_APP` on both surfaces. `docs/help/scan.md` "Recognized ticket keys" matches the code.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev2072/) | test(/scan/) | test(/verify/)'` 193/193 passed. `npm run lint` passed. `worktree.ts create` ran without errors.
+    - **By hand** (built `lotar`, scratch repos `a`, `2fa`, `été`, three `scan src` runs each): one ticket per comment, and the source stays the same after the first run. `verify` and `verify --staged` report no `untracked_todo`. `--reanchor` moves the `ÉTÉ` anchors and files nothing. `[ticket=ÉTÉ-2]` files nothing. `pages 3-4` gets a ticket of its own, as it should.
+    - **Not run:** I didn't re-check that the tests fail without the fix; the fix agent reports 5 of 6 do. Full suites and smoke: the merge runs them.
+    - **Findings:** none blocking, none minor; no tickets filed.
+  job: job-20261227T130249.054Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb8eabb7c68eef685ee343bb5e90f87fb76f0db8576446fd04f98a51b377e088
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a8ab8ad64a5efba9555f1d6767635c8d11c0eb0bfe641df8d08b9ec3673fd20
 description: |-
   In a project whose prefix has one letter, starts with a digit or has a non-English letter, `lotar scan` doesn't recognise the key it wrote itself. Every run files another ticket for the same comment and changes the source again.
 
@@ -35,12 +83,12 @@ description: |-
   Recognise the prefixes of the projects that exist in the workspace, in addition to today's generic pattern. Loosening the generic pattern instead could take text such as `3-4` for a key.
 
   ## Done when
-  - [ ] For projects `A`, `2FA`, `ÉTÉ` and `東京`, a second and third `lotar scan` change no source and file no ticket, without `scan.ticket_patterns`.
-  - [ ] `lotar scan --reanchor` keeps the ticket and its anchor for these prefixes, and `lotar verify` doesn't report `untracked_todo` for a comment with such a key.
-  - [ ] `[ticket=2FA-1]` works like `[ticket=PL-1]`.
-  - [ ] Text that looks like a key but names no project (`3-4`, `X-1` without a project `X`) isn't newly taken for one.
-  - [ ] Tests that fail before the fix cover these cases.
-  - [ ] `docs/help/scan.md` says which keys are recognised without a custom pattern.
+  - [x] For projects `A`, `2FA`, `ÉTÉ` and `東京`, a second and third `lotar scan` change no source and file no ticket, without `scan.ticket_patterns`.
+  - [x] `lotar scan --reanchor` keeps the ticket and its anchor for these prefixes, and `lotar verify` doesn't report `untracked_todo` for a comment with such a key.
+  - [x] `[ticket=2FA-1]` works like `[ticket=PL-1]`.
+  - [x] Text that looks like a key but names no project (`3-4`, `X-1` without a project `X`) isn't newly taken for one.
+  - [x] Tests that fail before the fix cover these cases.
+  - [x] `docs/help/scan.md` says which keys are recognised without a custom pattern.
 tags:
 - spare
 history:
@@ -71,3 +119,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb8eabb7c68eef685ee343bb5e90f87fb76f0db8576446fd04f98a51b377e088
+- at: 2026-12-27T13:02:38.497807+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T13:02:38.859268+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2000","DEV-2058","DEV-2063"]}'
+- at: 2026-12-27T13:02:48.079248+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T13:02:52.827910+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a8ab8ad64a5efba9555f1d6767635c8d11c0eb0bfe641df8d08b9ec3673fd20
+- at: 2026-12-27T13:04:38.150810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2065"]}'
+- at: 2026-12-27T13:04:50.609223+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T13:04:50.850903+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'lotar task edit --select ''-asignee:bob'' changes every ticket, bob''s too: a misspelled excluded filter in --select leaves nothing out, without a message'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T12:58:44.162148+00:00
+modified: 2026-12-27T13:02:38.858913+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -18,6 +18,7 @@ relationships:
   - DEV-2068
   - DEV-2065
   - DEV-1992
+  - DEV-2072
 comments:
 - date: 2026-12-27T12:09:25.328076+00:00
   author: claude
@@ -109,6 +110,19 @@ comments:
       reason: the merge runs them
     next: Review d4c2363c9
   job: job-20261227T122614.251Z-41
+- date: 2026-12-27T13:00:57.612492+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `d4c2363c9` (one commit on `main`, DEV-2057's `filter_hints.rs` reused, not copied) against every "Done when" item and the earlier blocking review.
+    - Earlier finding fixed: `automation run` checks the tickets the rules then run on (`AutomationService::run_manual_checked`, `crates/lotar-agent/src/services/automation_service.rs:1185`), so nothing is selected a second time. An empty selection gets the new "No ticket matches the selection" message and the hint.
+    - Every `--select` command goes through `cli/handlers/selection.rs::select_ids`: it refuses before any change, also with `--dry-run`, with tickets named beside it, and with `--format json` (JSON error). Quoted `-"asignee:bob"`, declared fields and fields a ticket has are accepted. A hint that can't be worked out is only logged at debug level.
+    - The tests in `dev2063_select_misspelled_filter_test.rs` cover edit, archive, unarchive, move, sprint and release add/move/remove, automation run and both backlogs. The old code had no refusal, so they fail on it.
+    - Help in `list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` matches the behaviour.
+    - Reran: `worktree.ts create` (ok), `npm run lint` (passed), targeted nextest with 213 tests passing (dev2063, select, backlog, archive, release, automation_run…), doc/link tests with 116 passing, `npm run test:changed` with 4 passing. Full suites are left for the merge.
+    - No minor findings. REST and MCP stay with DEV-2068. Worktree is clean.
+  job: job-20261227T125839.782Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0106892c35779afd524c56df102f956a27ab7b161eb8b28bb7579e49343f9b2
@@ -264,4 +278,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76e8fe8ea4591b5fde07121f13d5d914fa7011702c49bc69a80004ef7cb00bd9
+- at: 2026-12-27T13:01:08.919113+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, job-paused
+    new: spare, review-returned, job-paused, review-passed
+- at: 2026-12-27T13:01:09.221861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, job-paused, review-passed
+    new: spare, review-returned, job-paused
+- at: 2026-12-27T13:02:38.858913+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2072"]}'
 fix_provider: claude

@@ -84,3 +84,34 @@ describe('UI create panel defaults', () => {
         }
     });
 });
+
+// DEV-2061: the side panel shows no visible labels, so its selects had only
+// their values and no accessible names.
+describe('UI task panel select names', () => {
+    it('names the property selects in the side panel and the large view', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const task = await workspace.addTask('Named selects');
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/task/${task.id}`, async (page) => {
+                    const panel = page.getByRole('dialog');
+                    const toggle = panel.getByTestId('task-view-toggle');
+                    await toggle.waitFor();
+                    for (const pressed of ['false', 'true']) {
+                        await expect.poll(() => toggle.getAttribute('aria-pressed')).toBe(pressed);
+                        for (const name of ['Project', 'Type', 'Status', 'Priority']) {
+                            const select = panel.getByRole('combobox', { name, exact: true });
+                            await expect.poll(() => select.count(), { message: `${name}, large: ${pressed}` }).toBe(1);
+                        }
+                        if (pressed === 'false') await toggle.click();
+                    }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});

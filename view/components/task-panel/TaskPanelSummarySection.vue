@@ -27,6 +27,7 @@
         <span v-if="labelled" class="task-panel__field-label">Project</span>
         <UiSelect
           v-model="form.project"
+          aria-label="Project"
           :title="mode === 'edit' ? 'Choose another project to move the task there' : undefined"
           required
           aria-required="true"
@@ -40,7 +41,13 @@
       </label>
       <label class="task-panel__field">
         <span v-if="labelled" class="task-panel__field-label">Type</span>
-        <UiSelect v-model="form.task_type" required aria-required="true" @change="emitFieldBlur('task_type')">
+        <UiSelect
+          v-model="form.task_type"
+          aria-label="Type"
+          required
+          aria-required="true"
+          @change="emitFieldBlur('task_type')"
+        >
           <option value="" disabled>Type</option>
           <option v-for="t in typeOptions" :key="t" :value="t">{{ t }}</option>
         </UiSelect>
@@ -49,14 +56,20 @@
     <div class="task-panel__row">
       <label class="task-panel__field">
         <span v-if="labelled" class="task-panel__field-label">Status</span>
-        <UiSelect v-model="form.status" required aria-required="true" @change="emitStatusChange">
+        <UiSelect v-model="form.status" aria-label="Status" required aria-required="true" @change="emitStatusChange">
           <option value="" disabled>Status</option>
           <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
         </UiSelect>
       </label>
       <label class="task-panel__field">
         <span v-if="labelled" class="task-panel__field-label">Priority</span>
-        <UiSelect v-model="form.priority" required aria-required="true" @change="emitFieldBlur('priority')">
+        <UiSelect
+          v-model="form.priority"
+          aria-label="Priority"
+          required
+          aria-required="true"
+          @change="emitFieldBlur('priority')"
+        >
           <option value="" disabled>Priority</option>
           <option v-for="p in priorityOptions" :key="p" :value="p">{{ p }}</option>
         </UiSelect>

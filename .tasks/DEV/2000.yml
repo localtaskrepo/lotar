@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T12:45:47.724021+00:00
+modified: 2026-12-27T13:02:38.858243+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-1998
   - DEV-1999
+  - DEV-2072
 comments:
 - date: 2026-12-27T05:53:53.402630+00:00
   author: claude
@@ -245,4 +246,9 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62ae97d9367417069bc6a9b6278b306b382b1c5b146e879a7ca67b1b817e9cfa
+- at: 2026-12-27T13:02:38.858243+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2072"]}'
 fix_provider: claude
