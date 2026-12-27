@@ -54,7 +54,7 @@ Behavior:
   - `sync:jira` / `sync:github` — appends a commented `remotes:` block to the project config.
 - Overrides: `--default-assignee`, `--default-reporter`, `--default-priority`, `--default-status`, `--states`, `--types`, `--priorities`, `--tags` (comma-separated for lists).
 - `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`), its types with `issue.bug_types`, its tags and custom fields with their properties (colour, type); see [Templates](templates.md#initializing-from-a-template).
-- `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults.
+- `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults. It shows the warnings `lotar config validate --global` would show for that config, such as a default status that isn't in the list, and writes nothing when the check finds errors, also with `--force`.
 - `--dry-run` makes the checks of the real command and creates no file or folder. Where the real command would refuse (an existing config without `--force`, an unknown `--copy-from` source, an invalid config), it fails with the same message and exit code; otherwise it shows the same warnings and prints the plan:
   - Each path, and what happens to a file that exists: `overwritten`, `updated` or `unchanged`.
   - The global config is `new`, gets `default.project` because it has none (`setting default.project=FRON`), or stays as it is (`unchanged, default.project=BACK`).

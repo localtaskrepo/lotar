@@ -120,6 +120,9 @@ fn a_dry_run_shows_the_warnings_of_the_real_run() {
     for (args, warning) in [
         (&["--project=app", "--states=Todo", "--default-status=Foo"][..], "Foo"),
         (&["--project=app", "--workflow=agent-pipeline", "--states=Todo,Done"], "name statuses this project doesn't have"),
+        (&["--global", "--states=Todo", "--default-status=Foo"], "Default status 'Foo' not found in issue_states list"),
+        (&["--global", "--priorities=Low", "--default-priority=High"], "Default priority 'High' not found in issue_priorities list"),
+        (&["--global", "--workflow=agent-pipeline", "--states=Todo,Done"], "name statuses this global config doesn't have"),
     ] {
         let tmp = TempDir::new().unwrap();
         let preview = dry_ok(tmp.path(), args);
@@ -205,4 +208,41 @@ fn json_output_is_one_object_with_the_planned_paths() {
         actions(&global),
         expect(&[("global_config", "config.yml", "update"), ("automation", "automation.yml", "create"), ("agents_example", "config.yml", "append")])
     );
+}
+
+/// DEV-1933: init shows every config warning `config validate --global` finds afterwards.
+#[test]
+fn a_global_init_shows_the_warnings_of_config_validate() {
+    let tmp = TempDir::new().unwrap();
+    let args = ["init", "--yes", "--global", "--states=Todo", "--default-status=Foo", "--priorities=Low", "--default-priority=High"];
+    let shown = stderr(&ok(tmp.path(), &args));
+    let found = stdout(&ok(tmp.path(), &["config", "validate", "--global"]));
+    let warnings: Vec<&str> = found.lines().filter(|line| line.contains("⚠️")).collect();
+    assert_eq!(warnings.len(), 4, "{found}");
+    for warning in warnings {
+        let text = warning.trim_start_matches("⚠️").trim();
+        assert!(shown.contains(text), "{text} is missing in:\n{shown}");
+    }
+}
+
+/// DEV-1933: a global config with errors is not written, also with `--force`.
+#[test]
+fn a_global_init_with_errors_fails_and_writes_nothing() {
+    for (existing, args, message) in [
+        ("issue:\n  states: [Todo, Done]\n  done_states: [Done]\n", &["--states=Open,Closed"][..], "values not present in issue_states: Done"),
+        ("strict_members: true\n", &["--workflow=agent-pipeline"], "no members are configured"),
+    ] {
+        let tmp = TempDir::new().unwrap();
+        fs::create_dir(tmp.path().join(".tasks")).unwrap();
+        fs::write(tmp.path().join(".tasks/config.yml"), existing).unwrap();
+        let args = [&["--global", "--force"], args].concat();
+        let preview = dry(tmp.path(), &args);
+        let before = tree(tmp.path());
+        let real = run(tmp.path(), &[&["init", "--yes"], &args[..]].concat());
+        assert!(!real.status.success(), "{args:?}: {real:?}");
+        assert!(stderr(&real).contains(message), "{args:?}: {real:?}");
+        assert!(stderr(&real).contains("Generated global configuration failed validation"), "{args:?}: {real:?}");
+        assert_eq!(preview, real, "{args:?}");
+        assert_eq!(tree(tmp.path()), before, "{args:?} changed files");
+    }
 }

@@ -11,7 +11,9 @@ use std::path::Path;
 
 use super::ConfigHandler;
 use crate::config::manager::ConfigManager;
-use crate::config::types::{GlobalConfig, ProjectConfig};
+use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
+use crate::config::validation::ConfigValidator;
+use crate::config::validation::errors::ValidationResult;
 use crate::output::OutputRenderer;
 use crate::types::{Priority, TaskStatus, TaskType};
 use crate::utils::project::{check_generated_prefix_owner, generate_project_prefix, generate_unique_project_prefix, validate_explicit_prefix};
@@ -111,11 +113,7 @@ impl ConfigHandler {
 
         // Copied or given statuses may lack the ones a template's rules name.
         let named = scaffolds::automation_statuses(&scaffolds.automation);
-        let missing = if named.is_empty() {
-            Vec::new()
-        } else {
-            builder::missing_states(named.iter().map(String::as_str), &builder::effective_states(&project_config, &tasks_root)?)
-        };
+        let states = if named.is_empty() { Vec::new() } else { builder::effective_states(&project_config, &tasks_root)? };
 
         check_project_config(&tasks_root, &prefix, &project_config, args.force, renderer)?;
 
@@ -133,13 +131,8 @@ impl ConfigHandler {
             // Scaffolds (project-scoped).
             scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)?
         };
-        if writes_automation && !missing.is_empty() {
-            renderer.emit_warning(format_args!(
-                "The rules in {} name statuses this project doesn't have: {}. Change them to the project's own statuses, or add these to issue.states, before you assign a ticket to an agent; `lotar config validate --project={}` checks the rules.",
-                crate::utils::paths::project_automation_path(&tasks_root, &prefix).display(),
-                missing.join(", "),
-                prefix
-            ));
+        if writes_automation {
+            warn_missing_states(&tasks_root, Some(&prefix), &named, &states, renderer);
         }
         if args.dry_run {
             return Ok(());
@@ -173,19 +166,28 @@ fn init_global(
         let template = crate::config::normalization::parse_global_from_yaml_str(&yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
         builder::apply_agent_template_global(&mut cfg, template, overrides);
     }
-    if args.dry_run {
+    let resolved = crate::config::resolution::preview_base_resolved(&cfg);
+    check_global_config(tasks_root, &cfg, &resolved, renderer)?;
+
+    let writes_automation = if args.dry_run {
         let mut plan = InitPlan::default();
         plan.global_config(&global_path);
         plan.scaffolds(tasks_root, None, scaffolds, args.force);
         plan.emit(renderer, workflow.label(), None);
-        scaffolds::writes_automation(tasks_root, None, scaffolds, args.force, renderer);
+        scaffolds::writes_automation(tasks_root, None, scaffolds, args.force, renderer)
+    } else {
+        crate::config::operations::overwrite_global_config(tasks_root, &cfg)?;
+        renderer.emit_success(format_args!("Global configuration initialized at: {}", global_path.display()));
+        scaffolds::apply(tasks_root, None, scaffolds, args.force, renderer)?
+    };
+    if writes_automation {
+        let named = scaffolds::automation_statuses(&scaffolds.automation);
+        warn_missing_states(tasks_root, None, &named, &resolved.issue_states.values, renderer);
+    }
+    if args.dry_run {
         return Ok(());
     }
 
-    crate::config::operations::overwrite_global_config(tasks_root, &cfg)?;
-    renderer.emit_success(format_args!("Global configuration initialized at: {}", global_path.display()));
-
-    scaffolds::apply(tasks_root, None, scaffolds, args.force, renderer)?;
     crate::config::resolution::invalidate_config_cache_for(Some(tasks_root));
     Ok(())
 }
@@ -197,8 +199,18 @@ fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, fo
     if path.exists() && !force {
         return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()).into());
     }
-    let validator = crate::config::validation::ConfigValidator::new(tasks_root);
-    let result = validator.validate_project_config(cfg);
+    report_validation(&ConfigValidator::new(tasks_root).validate_project_config(cfg), "project", renderer)
+}
+
+/// Shows what `lotar config validate --global` would find in the global config, and fails on errors.
+fn check_global_config(tasks_root: &Path, cfg: &GlobalConfig, resolved: &ResolvedConfig, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let validator = ConfigValidator::new(tasks_root);
+    let mut result = validator.validate_global_config(cfg);
+    result.merge(validator.validate_resolved_config(resolved));
+    report_validation(&result, "global", renderer)
+}
+
+fn report_validation(result: &ValidationResult, scope: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
     for w in &result.warnings {
         renderer.emit_warning(w.to_string());
     }
@@ -206,9 +218,26 @@ fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, fo
         for e in &result.errors {
             renderer.emit_error(e.to_string());
         }
-        return Err("Generated project configuration failed validation".into());
+        return Err(format!("Generated {scope} configuration failed validation").into());
     }
     Ok(())
+}
+
+/// Warns when the rules init writes name statuses that are not in `states`.
+fn warn_missing_states(tasks_root: &Path, prefix: Option<&str>, named: &[String], states: &[TaskStatus], renderer: &OutputRenderer) {
+    let missing = builder::missing_states(named.iter().map(String::as_str), states);
+    if missing.is_empty() {
+        return;
+    }
+    let (path, owner, scope) = match prefix {
+        Some(prefix) => (crate::utils::paths::project_automation_path(tasks_root, prefix), "project", format!("--project={prefix}")),
+        None => (crate::utils::paths::global_automation_path(tasks_root), "global config", "--global".to_string()),
+    };
+    renderer.emit_warning(format_args!(
+        "The rules in {} name statuses this {owner} doesn't have: {}. Change them to the {owner}'s own statuses, or add these to issue.states, before you assign a ticket to an agent; `lotar config validate {scope}` checks the rules.",
+        path.display(),
+        missing.join(", "),
+    ));
 }
 
 fn write_project_config(tasks_root: &Path, prefix: &str, project_name: &str, cfg: &ProjectConfig, renderer: &OutputRenderer) -> LoTaRResult<()> {
