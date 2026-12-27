@@ -1,15 +1,68 @@
 title: 'Web ticket panel: changing a field back while its first save still runs loses the change back'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-27T23:18:20.982390+00:00
-modified: 2026-12-27T23:18:22.963782+00:00
+modified: 2026-12-27T23:32:00.126230+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-2199
   related:
   - DEV-2191
   - DEV-1997
+  - DEV-2199
+comments:
+- date: 2026-12-27T23:26:33.085639+00:00
+  author: claude
+  text: |-
+    A field put back while its first save still runs is now saved with the old value, and the panel keeps showing it.
+
+    - **Fix** (`view/composables/task-panel/useTaskPanelPersistence.ts`): while a save is queued or running, the panel compares a field with what it showed when that save was queued, not with the value from before it. Covers every field in `updateField`, and status, which had the same flaw.
+    - **Old value whole**: a title keeps its outer spaces, a due date its time.
+    - **Also fixed**: leaving a field again while its save ran sent the same save twice; text typed into it meanwhile was overwritten by the answer.
+    - **Outside change to the same field**: a second edit waiting behind the refused save no longer overwrites it. A field put back takes the outside value, one edited again asks.
+    - **Tests**: new cases in `TaskPanel.autosave.spec.ts` (every field, title and due date through the inputs) and `TaskPanel.staleSave.spec.ts` failed before the fix. A browser test in `ui.panel-persistence.smoke.spec.ts` holds the first save and checks the ticket file; it ran only with the fix.
+    - **Overlap**: DEV-2191 (`f0a2836bf`, in review) changes the same files. Both merge without a conflict; the panel unit tests pass with both (270).
+    - No screenshots: no page, component or style changed.
+  report:
+    commits:
+    - hash: 212f757c2
+      what: compare edits with what the field showed when its save was queued
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts, run separately
+    - command: npm run test:changed
+      result: passed
+      reason: 267 UI unit, 4 smoke tests
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T231859.139Z-12
+- date: 2026-12-27T23:31:35.195964+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: commit `212f757c2` on `agent/DEV-2194` (`view/composables/task-panel/useTaskPanelPersistence.ts`, `view/__tests__/TaskPanel.autosave.spec.ts`, `view/__tests__/TaskPanel.staleSave.spec.ts`, `smoke/tests/ui.panel-persistence.smoke.spec.ts`), `useTaskPanelExternalSync.ts`, related tickets `DEV-2191` and `DEV-1997`, and `DEV-2191`'s overlapping diff (`f0a2836bf`, clean merge and compatible logic).
+    - **Done when**: all items met — fields in `updateField` and `status` put back while a save runs or is queued save the old value whole (including outer title spaces and due date time), untouched blurs still send nothing, typing during a save isn't overwritten, failed first saves still send the old value, and 409 conflicts don't overwrite outside changes.
+    - **Checks**: `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, and `npm run test:changed` (30 UI unit specs + 2 smoke specs / 4 tests) all passed; working tree clean. No page/component/style changes, so no UI screenshots required.
+    - **Minor follow-up filed**: `DEV-2199` (depends on `DEV-2194`) — in `reconcileStaleSave` (`view/composables/task-panel/useTaskPanelPersistence.ts:369-383`), a field put back behind a 409 takes the outside value and drops its queued edit, but the `retry` loop still echoes that outside value back in a redundant `POST /api/tasks/update`.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: (30 UI unit specs, 4 smoke tests)
+  job: job-20261227T232655.824Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4716af482989c4f0849eab5a028591b6a75cd3dc402066deaa2de24f813ddb2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9ff84324cc6738bee0216c10f4cafeb0166d4a9a7b1015de326fb514677e155
 description: |-
   In the web ticket panel, edit a field, leave it, then put the old value back and leave it again before the first save has answered. Nothing is sent for the second edit, and the first save's answer puts the first edit back into the field and keeps it stored. It needs a slow server or quick hands.
 
@@ -28,11 +81,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A field in `updateField` put back while its save is running or queued is saved with the old value, and the panel shows it.
-  - [ ] Leaving a field without an edit still sends nothing (DEV-102, DEV-2191).
-  - [ ] Tests in `view/__tests__/TaskPanel.autosave.spec.ts` cover title and due date and fail before the fix.
+  - [x] A field in `updateField` put back while its save is running or queued is saved with the old value, and the panel shows it.
+  - [x] Leaving a field without an edit still sends nothing (DEV-102, DEV-2191).
+  - [x] Tests in `view/__tests__/TaskPanel.autosave.spec.ts` cover title and due date and fail before the fix.
+
+  - [x] The old value goes back whole: a title with its outer spaces, a due date with its time.
+  - [x] Status put back while its save runs is saved too.
+  - [x] The field changed outside meanwhile: a field put back takes the outside value, one edited again asks (conflict). The first save fails: the old value is still sent.
 tags:
 - web-ui
+- spare
 history:
 - at: 2026-12-27T23:18:22.194082+00:00
   actor: claude
@@ -44,3 +102,73 @@ history:
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-27T23:18:58.400868+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-27T23:18:58.784023+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T23:19:14.772307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:19:16.223576+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4716af482989c4f0849eab5a028591b6a75cd3dc402066deaa2de24f813ddb2
+- at: 2026-12-27T23:26:31.908150+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -3 lines
+- at: 2026-12-27T23:26:53.799223+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T23:27:08.991513+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9ff84324cc6738bee0216c10f4cafeb0166d4a9a7b1015de326fb514677e155
+- at: 2026-12-27T23:31:08.112598+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2199"]}'
+- at: 2026-12-27T23:31:30.658707+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2199"]}'
+- at: 2026-12-27T23:31:33.586967+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, review-passed
+- at: 2026-12-27T23:32:00.126230+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, review-passed
+    new: web-ui, spare
+fix_provider: claude

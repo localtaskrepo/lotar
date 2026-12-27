@@ -1,0 +1,66 @@
+title: Merge agent reruns CI each time main moves, also after a clean rebase, and hands the ticket back unmerged
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T23:49:54.881797+00:00
+modified: 2026-12-27T23:57:43.915067+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1671
+  - DEV-1986
+  - DEV-2050
+  - DEV-2203
+description: |-
+  When a merge hands off to the merge agent, for example after a rebase conflict, the agent has to pass CI on the exact commit it lands. If `main` moves during the run, it rebases and starts another run, even when that rebase is clean. lotar's own merge doesn't: it lands a clean rebase on the earlier passing run. In a busy repository the agent never catches up. Found in the friction pass DEV-2203.
+
+  ## Evidence
+
+  - HARN-310, 2026-12-26 22:39Z to 2026-12-27 02:17Z: 9 passing CI runs, `main` moved each time, handed back unmerged. Most of its rebases conflicted in the `README.md` list, so the clean-rebase rule alone would have helped only on the clean ones.
+  - DEV-2050, 2026-12-27 10:58Z to 12:54Z: 6 passing runs of about 20 minutes, handed back unmerged. None of the merges that got ahead touched its files.
+  - DEV-1986, 2026-12-27: 6 passing runs of about 17 minutes, handed back unmerged. Every later rebase was clean.
+  - Each hand-back then cost a triage answer, a fix job, another review and another merge job. The next merge landed without an agent.
+  - Triage answered the same question differently: "clean" on DEV-1986, "retry" on HARN-310 and DEV-2050.
+
+  ## Cause
+
+  - `ci_rerun_note` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` tells the agent: "Report a check passed only when the run passed on the branch's current commit". The prompt's step for a moved `main` sends it back to the rebase and checks.
+  - lotar's own merge follows the owner's rule of 2026-12-06 in `docs/help/agent.md` ("Merge checks on CI", step 5): a clean rebase lands without a new run, and main's own CI run catches what it breaks.
+  - Not established: why other merges land at all meanwhile. The same section says a merge agent holds the repository's merge slot, and `holds_merge_slot` in `dispatch.rs` reads that way, yet about 20 harnessmux merges landed while HARN-310's agent worked. Find this first; it may be the main fault.
+
+  ## Done when
+
+  - [ ] The ticket says why merges of the same repository landed while HARN-310's and DEV-2050's merge agents ran, and the code or `docs/help/agent.md` is corrected so the two agree
+  - [ ] A merge agent whose branch passed CI lands it after a clean rebase onto a moved `main` without a new run, and its report names the run, the commit it passed on and the clean rebase, as lotar's own merge does
+  - [ ] A rebase that conflicts still needs a new CI run on the resolved commit
+  - [ ] Checks that ran on this machine, not on CI, keep today's rule
+  - [ ] A merge agent that resolved a conflict can land while other merges of the repository are queued, without racing them run after run
+  - [ ] Tests cover the prompt text and the slot behaviour, and fail before the fix
+  - [ ] `docs/help/agent.md` describes what the merge agent does when `main` moves
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-27T23:50:09.250845+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1986","DEV-2050","DEV-2203"]}'
+- at: 2026-12-27T23:50:19.824807+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:57:41.162070+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-27T23:57:43.915067+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

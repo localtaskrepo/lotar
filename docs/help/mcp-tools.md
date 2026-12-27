@@ -207,8 +207,8 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** Same JSON as `sprint_add` with `action` always `remove`, and without `replaced` and `messages`. `unchanged` lists the tasks that weren't in the sprint.
 
 ### `sprint_delete`
-- **Params:** `sprint` (reference like `#1` or numeric id; keywords are refused) or `sprint_id` (numeric id; wins over `sprint`), plus optional `cleanup_missing` to scrub dangling references.
-- **Behavior:** `force` is not a parameter of this tool — it was previously advertised but ignored, and the schema now rejects it as an unknown property (`-32602`).
+- **Params:** `sprint` (reference like `#1` or numeric id; keywords are refused) or `sprint_id` (numeric id; wins over `sprint`), plus optional `cleanup_missing` to also remove deleted sprints from the legacy `sprints` field in task files.
+- **Behavior:** Deleting a sprint takes its tasks out of it for good; the tasks themselves stay unchanged. `force` is not a parameter of this tool — it was previously advertised but ignored, and the schema now rejects it as an unknown property (`-32602`).
 - **Response:** Two content items: a summary sentence and a JSON object containing `status`, `deleted`, `sprint_id`, `sprint_label`, `removed_references`, `updated_tasks`, and optional `integrity` data. A failed reference cleanup after the sprint file is gone is an error whose message is `Sprint #N deleted, but cleaning task references failed`, with the cause in `data.message`.
 
 ### `sprint_backlog`

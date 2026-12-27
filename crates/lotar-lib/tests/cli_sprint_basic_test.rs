@@ -94,6 +94,38 @@ fn sprint_delete_force_works_in_text_and_json() {
     }
 }
 
+/// Deleting a sprint takes its tasks out of it, so the text answer counts
+/// them as `sprint summary` does: without soft-deleted ones (DEV-2186).
+#[test]
+fn sprint_delete_says_how_many_tasks_it_took_out() {
+    for (tasks, deleted, expected) in [
+        (0, 0, "Deleted Sprint A.\n"),
+        (0, 1, "Deleted Sprint A.\n"),
+        (1, 0, "Deleted Sprint A. Took 1 task out of it.\n"),
+        (2, 1, "Deleted Sprint A. Took 2 tasks out of it.\n"),
+    ] {
+        let fixtures = common::TestFixtures::new();
+        let mut storage = Storage::new(&fixtures.tasks_root);
+        let sprint = Sprint { plan: Some(SprintPlan { label: Some("Sprint A".to_string()), ..SprintPlan::default() }), ..Sprint::default() };
+        SprintService::create(&mut storage, sprint, None).expect("create sprint");
+        let ids: Vec<String> = (0..tasks + deleted)
+            .map(|index| {
+                let mut task = task_from_the_sprint(&fixtures, "In the sprint");
+                task.deleted_at = (index >= tasks).then(|| task.created.clone());
+                storage.add(&task, "TEST", None).expect("add task")
+            })
+            .collect();
+        append_sprint_tasks(&mut storage, 1, &ids);
+        let task_files =
+            || ids.iter().map(|id| std::fs::read(fixtures.tasks_root.join(format!("TEST/{}.yml", &id[5..]))).expect("task file")).collect::<Vec<_>>();
+        let before = task_files();
+
+        let mut cmd = common::cargo_bin_in(&fixtures);
+        cmd.args(["sprint", "delete", "1", "--force"]).assert().success().stdout(predicate::str::ends_with(expected));
+        assert_eq!(task_files(), before, "the tasks themselves stay unchanged");
+    }
+}
+
 #[test]
 fn sprint_list_reports_empty_state() {
     let fixtures = common::TestFixtures::new();

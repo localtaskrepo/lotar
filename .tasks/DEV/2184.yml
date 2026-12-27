@@ -1,11 +1,11 @@
 title: lotar stats and Insights count the tags infra and Infra as two, also custom field values, where lotar list finds both
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T22:42:55.189191+00:00
-modified: 2026-12-27T23:04:34.749240+00:00
+modified: 2026-12-27T23:39:12.716784+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -16,6 +16,7 @@ relationships:
   - DEV-2189
   - DEV-2190
   - DEV-2169
+  - DEV-2197
 comments:
 - date: 2026-12-27T22:56:59.087427+00:00
   author: claude
@@ -65,6 +66,31 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T225709.278Z-2
+- date: 2026-12-27T23:24:36.273731+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff**: reviewed `0146f2438` (`16` files) against `DEV-2184`, related tickets (`DEV-2158`, `DEV-1930`, `DEV-1759`, `DEV-2189`, `DEV-2190`, `DEV-2169`), and recent commits on `main`. All "Done when" items are met with no stray files or out-of-scope changes.
+    - **Implementation**: `Spellings` (`crates/lotar-lib/src/services/spellings.rs`) folds with Unicode `to_lowercase()`, adds `exact()` for projects and `version` custom fields, and `once()` to count each ticket once per folded value. `stats` handlers (`common.rs`, `tags.rs`, `distribution.rs`, `custom.rs`, `effort.rs`, `comments.rs`) and `insights.rs` (`unify_spellings`) apply configured spellings (`issue.tags`, `members`, status/priority/type lists) and fall back to the ticket changed last, while leaving ticket YAML untouched. Docs in `docs/help/stats.md`, `docs/help/serve.md`, and `docs/help/api-quick-reference.md` match the behavior.
+    - **Checks**: `npm run lint:agent`, `npm run test:changed` (including `smoke/tests/ui.insights.smoke.spec.ts` and `view/__tests__/docLinks.spec.ts`), and targeted `cargo nextest` all passed.
+    - **UI review**: inspected all 24 attached before/after screenshots (Planning "Scope by tag" and Overview "Open work by Tag", light/dark at 1920/1440/390 px) and captured/inspected 12 independent after screenshots from `target/debug/lotar serve` on a scratch workspace. Confirmed `Infra 3`, `CHECKOUT 2`, `docs 1`, zero sideways overflow at 390 px (`scrollWidth === 390`), click-through on `Infra` opens all 3 matching tickets and 0 others, and ticket files stay unchanged.
+    - **Findings**: none (follow-ups `DEV-2189` and `DEV-2190` are already filed).
+  report:
+    checks:
+    - command: worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: (1 UI unit file / 4 tests, 4 smoke files / 16 tests)
+    - command: cargo nextest run (dev2184|stats|insights|dev1759|dev1930|dev2158|help|openapi)
+      result: passed
+    - command: browser after screenshots (Planning + Overview by tag, light/dark, 1920/1440/390)
+      result: passed
+    next: merge
+  job: job-20261227T230434.972Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32631007ab85295979bd48cef82c2db6d3d6fa035c49b64543d91c96dd0a5257
 - attachment: insights-overview-by-tag-after-dark-1440.28954b92a79668099c4cae1afec81cf5.png
@@ -91,6 +117,7 @@ references:
 - attachment: insights-planning-before-light-1440.019863fe7b221d21de00704f55e90fe8.png
 - attachment: insights-planning-before-light-1920.efe21baecd0cd36af763d796e0dc5fdc.png
 - attachment: insights-planning-before-light-390.964b095961b90c45e85c7bf0658bbb8e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3851ab462296c5267d0f573a56faba79bb45dc2272d22329e9fd5a8ae09a5f46
 description: |-
   `lotar stats` splits a tag or a custom field value by letter case (`Infra`, `infra`, `INFRA`), where `lotar list tag:infra` finds all of them. DEV-1930 fixed this for status, priority and type, DEV-2158 for people. Found in the spare pass DEV-2183 with `0.18.0-next.68`, in a scratch repository.
 
@@ -201,4 +228,32 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T23:19:06.159764+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3851ab462296c5267d0f573a56faba79bb45dc2272d22329e9fd5a8ae09a5f46
+- at: 2026-12-27T23:24:37.861348+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: stats, ui, spare
+    new: stats, ui, spare, review-passed
+- at: 2026-12-27T23:25:18.346743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: stats, ui, spare, review-passed
+    new: stats, ui, spare
+- at: 2026-12-27T23:39:12.716784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2197"]}'
 fix_provider: claude

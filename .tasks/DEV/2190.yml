@@ -1,17 +1,140 @@
 title: 'Insights: a click on the tag ui also opens tickets tagged guide, so the list holds more than the row counts'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T22:56:46.057346+00:00
-modified: 2026-12-27T23:10:12.991148+00:00
+modified: 2026-12-27T23:39:19.790968+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2184
+  - DEV-2197
+  - DEV-2189
+comments:
+- date: 2026-12-27T23:24:18.226800+00:00
+  author: claude
+  text: |-
+    **Fixed: a click on the tag `ui` in Insights opens only tickets tagged `ui`, no longer those tagged `guide`.**
+
+    - A tag filter that starts with `=` now means the whole tag, in any letter case: `tag:=ui`. The tag rows in Planning and Overview open that filter, so its chip reads "Tag =ui". It works in the web search, `lotar list`, REST and MCP.
+    - Typing part of a tag still finds it: `tag:ui` lists `ui` and `guide`, as before.
+    - The search help and `lotar help list` explain `=`.
+    - The new browser test clicks both rows in Planning. It fails on the old build and passes now. The Overview click is covered by the unit test.
+    - Still open: with a tag filter already on the Insights page, a click on another tag row can list too many tickets. Different cause, filed as DEV-2197.
+    - Until DEV-2184 lands, `ui` and `UI` are separate rows, and each opens the tickets of both.
+    - Rebased onto main without conflicts, checks rerun after it. Trial merges with DEV-2184 and DEV-2189 are clean.
+    - Guidance: no durable finding.
+
+    **Screenshots** (no sideways scroll at 390 px)
+
+    List opened by the click: 4 tickets before, 2 after
+
+    ![tasks-by-tag-after-dark-1440](attachment:tasks-by-tag-after-dark-1440.29e2f4a8572e6f355fcf1e49eed22e20.png)
+    ![tasks-by-tag-after-dark-1920](attachment:tasks-by-tag-after-dark-1920.e1723a41c483a35a3e891db4c37aa63f.png)
+    ![tasks-by-tag-after-dark-390](attachment:tasks-by-tag-after-dark-390.43a098959ef8028a7a27ba82788eaafe.png)
+    ![tasks-by-tag-after-light-1440](attachment:tasks-by-tag-after-light-1440.236a2b0ed567d00b5e6da10cd4c6a8cc.png)
+    ![tasks-by-tag-after-light-1920](attachment:tasks-by-tag-after-light-1920.a0798b6e3bf266266bf729a4b1436add.png)
+    ![tasks-by-tag-after-light-390](attachment:tasks-by-tag-after-light-390.32207f682ac1ac2c75a5c1d866a03689.png)
+    ![tasks-by-tag-before-dark-1440](attachment:tasks-by-tag-before-dark-1440.4813f64ec0013c395b4cd2094e3f5d44.png)
+    ![tasks-by-tag-before-dark-1920](attachment:tasks-by-tag-before-dark-1920.41e523c4fc4a0315d208899e16423322.png)
+    ![tasks-by-tag-before-dark-390](attachment:tasks-by-tag-before-dark-390.ee5640d958b2c807220af6734cd5047b.png)
+    ![tasks-by-tag-before-light-1440](attachment:tasks-by-tag-before-light-1440.cadb02066cb36a4473eb21580d3e1727.png)
+    ![tasks-by-tag-before-light-1920](attachment:tasks-by-tag-before-light-1920.55f81443349e556fd62b6b6cc1f94132.png)
+    ![tasks-by-tag-before-light-390](attachment:tasks-by-tag-before-light-390.12615bfce6693a2ce33f273bf4a798a4.png)
+
+    Search help, entry "tags"
+
+    ![filter-help-after-dark-1440](attachment:filter-help-after-dark-1440.4d0c33d57ed0c8f4cb8e530c7dc6ec15.png)
+    ![filter-help-after-dark-1920](attachment:filter-help-after-dark-1920.94e303a99f043ed3454677bb1f5c654b.png)
+    ![filter-help-after-dark-390](attachment:filter-help-after-dark-390.ba410c1081dcb5b7a6f983666d6a0681.png)
+    ![filter-help-after-light-1440](attachment:filter-help-after-light-1440.4b9bfccc0813cc18a2fbd5c0282aad90.png)
+    ![filter-help-after-light-1920](attachment:filter-help-after-light-1920.9301e5daf764dbdfec6ea04da90c3258.png)
+    ![filter-help-after-light-390](attachment:filter-help-after-light-390.b3a269c91be4206c2c7cae19924d8909.png)
+    ![filter-help-before-dark-1440](attachment:filter-help-before-dark-1440.34444ca6032d0beea7c65a8fb970c98e.png)
+    ![filter-help-before-dark-1920](attachment:filter-help-before-dark-1920.40b57b1702bc369d8c000103397beef3.png)
+    ![filter-help-before-dark-390](attachment:filter-help-before-dark-390.6b89f7ac1b6b353c872adca952eb7689.png)
+    ![filter-help-before-light-1440](attachment:filter-help-before-light-1440.36280737b9b478cdfe0a2930f815b6ef.png)
+    ![filter-help-before-light-1920](attachment:filter-help-before-light-1920.a42cb4b27f52da4b714c44b4d5ea5ceb.png)
+    ![filter-help-before-light-390](attachment:filter-help-before-light-390.3f381d762884a28d9da40986f53c3e1c.png)
+  report:
+    commits:
+    - hash: f6ce9f39d
+      what: whole-tag filter with =, used by the Insights tag rows
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (task query, openapi and help tests)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge agent/DEV-2190
+  job: job-20261227T225715.606Z-4
+- date: 2026-12-27T23:32:15.289223+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T232458.267Z-27
+- date: 2026-12-27T23:38:45.995977+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `f6ce9f39d` against `main` (`826cc5970`, 11 files) along with DEV-2184, DEV-2189 and DEV-2197.
+    - Both tag filter paths (`crates/lotar-core/src/storage/search.rs` and `crates/lotar-tasks/src/services/task_list.rs`) now use `tag_matches` (`crates/lotar-core/src/utils/fuzzy_match.rs`): leading `=` matches the whole tag case-insensitively while plain values keep partial matching.
+    - Insights tag rows in `view/components/insights/lenses/OverviewLens.vue` and `view/components/insights/lenses/PlanningLens.vue` pass `=<tag>`; `No tag` rows remain non-clickable. `docs/help/list.md`, `docs/openapi.json` and `view/components/filter-bar/FilterBarHelp.vue` agree.
+    - Verified live in a scratch `SHOP` project (`ui`, `UI`+`checkout`, `guide`, `build`): CLI `lotar list tag:=ui` returns 2 tasks (`tag:ui` returns 4); clicking `ui` in both Insights Overview and Planning opens `tags==ui` with 2 rows (excluding `guide`).
+    - Inspected the attached before/after screenshots (24 shots) and captured fresh after screenshots across light/dark at 1920, 1440 and 390 px: clean layout, no sideways scroll (`scrollWidth` matched each viewport width).
+    - Reruns passed: `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint:agent`, `npm run test:changed` (24 UI unit files / 411 tests, 11 smoke files / 33 tests including the new DEV-2190 browser test), and targeted Rust nextest (15 tests covering `dev230_shared_task_query_test`, OpenAPI and help).
+    - No findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev230_shared_task_query_test::/) | test(/openapi/) | test(/help_topic/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suite
+  job: job-20261227T233221.750Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1c5396dfa66c983d6d7ce99f891cf23947f918de443044660f41d0d0a22216c
+- attachment: filter-help-after-dark-1440.4d0c33d57ed0c8f4cb8e530c7dc6ec15.png
+- attachment: filter-help-after-dark-1920.94e303a99f043ed3454677bb1f5c654b.png
+- attachment: filter-help-after-dark-390.ba410c1081dcb5b7a6f983666d6a0681.png
+- attachment: filter-help-after-light-1440.4b9bfccc0813cc18a2fbd5c0282aad90.png
+- attachment: filter-help-after-light-1920.9301e5daf764dbdfec6ea04da90c3258.png
+- attachment: filter-help-after-light-390.b3a269c91be4206c2c7cae19924d8909.png
+- attachment: filter-help-before-dark-1440.34444ca6032d0beea7c65a8fb970c98e.png
+- attachment: filter-help-before-dark-1920.40b57b1702bc369d8c000103397beef3.png
+- attachment: filter-help-before-dark-390.6b89f7ac1b6b353c872adca952eb7689.png
+- attachment: filter-help-before-light-1440.36280737b9b478cdfe0a2930f815b6ef.png
+- attachment: filter-help-before-light-1920.a42cb4b27f52da4b714c44b4d5ea5ceb.png
+- attachment: filter-help-before-light-390.3f381d762884a28d9da40986f53c3e1c.png
+- attachment: tasks-by-tag-after-dark-1440.29e2f4a8572e6f355fcf1e49eed22e20.png
+- attachment: tasks-by-tag-after-dark-1920.e1723a41c483a35a3e891db4c37aa63f.png
+- attachment: tasks-by-tag-after-dark-390.43a098959ef8028a7a27ba82788eaafe.png
+- attachment: tasks-by-tag-after-light-1440.236a2b0ed567d00b5e6da10cd4c6a8cc.png
+- attachment: tasks-by-tag-after-light-1920.a0798b6e3bf266266bf729a4b1436add.png
+- attachment: tasks-by-tag-after-light-390.32207f682ac1ac2c75a5c1d866a03689.png
+- attachment: tasks-by-tag-before-dark-1440.4813f64ec0013c395b4cd2094e3f5d44.png
+- attachment: tasks-by-tag-before-dark-1920.41e523c4fc4a0315d208899e16423322.png
+- attachment: tasks-by-tag-before-dark-390.ee5640d958b2c807220af6734cd5047b.png
+- attachment: tasks-by-tag-before-light-1440.cadb02066cb36a4473eb21580d3e1727.png
+- attachment: tasks-by-tag-before-light-1920.55f81443349e556fd62b6b6cc1f94132.png
+- attachment: tasks-by-tag-before-light-390.12615bfce6693a2ce33f273bf4a798a4.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d63152017da1816526aff5ea7ed85969c08873bd79790dda5616c726e283851
 description: |-
   **Found** (DEV-2184): the tag filter matches part of a tag. In a project with one ticket tagged `ui` and one tagged `guide`, `lotar list tag:ui` lists both, while Insights and `lotar stats tags` count 1 for `ui`. The rows of "Scope by tag" (Planning) and "Open work by" Tag (Overview) open that same filter. Tried with `lotar list`; the click itself was read in the code.
 
@@ -20,8 +143,8 @@ description: |-
   **Check**: a scratch project with those two tickets; compare the row with the list its click opens.
 
   **Done when**
-  - [ ] A click on a tag row opens exactly the tickets the row counts, checked in a browser.
-  - [ ] Typing part of a tag in the search still finds it, unless the owner decides otherwise.
+  - [x] A click on a tag row opens exactly the tickets the row counts, checked in a browser.
+  - [x] Typing part of a tag in the search still finds it, unless the owner decides otherwise.
 tags:
 - health
 - ui
@@ -56,3 +179,62 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1c5396dfa66c983d6d7ce99f891cf23947f918de443044660f41d0d0a22216c
+- at: 2026-12-27T23:21:03.262941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2197"]}'
+- at: 2026-12-27T23:23:54.778867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-1440.4d0c33d57ed0c8f4cb8e530c7dc6ec15.png, attachment:filter-help-after-dark-1920.94e303a99f043ed3454677bb1f5c654b.png, attachment:filter-help-after-dark-390.ba410c1081dcb5b7a6f983666d6a0681.png, attachment:filter-help-after-light-1440.4b9bfccc0813cc18a2fbd5c0282aad90.png, attachment:filter-help-after-light-1920.9301e5daf764dbdfec6ea04da90c3258.png, attachment:filter-help-after-light-390.b3a269c91be4206c2c7cae19924d8909.png, attachment:filter-help-before-dark-1440.34444ca6032d0beea7c65a8fb970c98e.png, attachment:filter-help-before-dark-1920.40b57b1702bc369d8c000103397beef3.png, attachment:filter-help-before-dark-390.6b89f7ac1b6b353c872adca952eb7689.png, attachment:filter-help-before-light-1440.36280737b9b478cdfe0a2930f815b6ef.png, attachment:filter-help-before-light-1920.a42cb4b27f52da4b714c44b4d5ea5ceb.png, attachment:filter-help-before-light-390.3f381d762884a28d9da40986f53c3e1c.png, attachment:tasks-by-tag-after-dark-1440.29e2f4a8572e6f355fcf1e49eed22e20.png, attachment:tasks-by-tag-after-dark-1920.e1723a41c483a35a3e891db4c37aa63f.png, attachment:tasks-by-tag-after-dark-390.43a098959ef8028a7a27ba82788eaafe.png, attachment:tasks-by-tag-after-light-1440.236a2b0ed567d00b5e6da10cd4c6a8cc.png, attachment:tasks-by-tag-after-light-1920.a0798b6e3bf266266bf729a4b1436add.png, attachment:tasks-by-tag-after-light-390.32207f682ac1ac2c75a5c1d866a03689.png, attachment:tasks-by-tag-before-dark-1440.4813f64ec0013c395b4cd2094e3f5d44.png, attachment:tasks-by-tag-before-dark-1920.41e523c4fc4a0315d208899e16423322.png, attachment:tasks-by-tag-before-dark-390.ee5640d958b2c807220af6734cd5047b.png, attachment:tasks-by-tag-before-light-1440.cadb02066cb36a4473eb21580d3e1727.png, attachment:tasks-by-tag-before-light-1920.55f81443349e556fd62b6b6cc1f94132.png, attachment:tasks-by-tag-before-light-390.12615bfce6693a2ce33f273bf4a798a4.png
+- at: 2026-12-27T23:24:17.181367+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T23:24:20.896241+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2189"]}'
+- at: 2026-12-27T23:24:49.399969+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T23:32:19.672174+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T23:33:03.451059+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d63152017da1816526aff5ea7ed85969c08873bd79790dda5616c726e283851
+- at: 2026-12-27T23:38:52.051291+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-passed
+- at: 2026-12-27T23:39:19.790968+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-passed
+    new: health, ui, spare
+fix_provider: claude

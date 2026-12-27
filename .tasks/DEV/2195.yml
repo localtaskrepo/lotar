@@ -1,0 +1,169 @@
+title: A branch alias for a priority the project doesn't have makes lotar add fail, and REST saves the invalid priority
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-27T23:20:19.917207+00:00
+modified: 2026-12-27T23:31:17.999706+00:00
+effort: 2.28pt
+relationships:
+  blocks:
+  - DEV-2198
+  related:
+  - DEV-2192
+  - DEV-2198
+comments:
+- date: 2026-12-27T23:26:02.898525+00:00
+  author: claude
+  text: |-
+    A branch alias for a priority the project doesn't have is now ignored: `lotar add`, REST and MCP all use the project's default priority instead.
+
+    - **Fix:** `infer_priority_from_branch` in `crates/lotar-core/src/utils/task_intel.rs` checks the alias against the project's priorities. The status function does the same, so its three callers no longer need their own check.
+    - **Also changed:** REST and MCP saved a priority or status alias as typed in the config (`high`, `inprogress`). They now save the project's spelling (`High`, `InProgress`), as the CLI already did.
+    - **Unchanged:** which aliases apply, explicit values winning, the CLI refusing an unknown `--priority`, and `lotar config validate --project` reporting the alias.
+    - **Tests:** new `dev2195_branch_priority_alias_test.rs` covers CLI, `--dry-run`, REST and MCP; a new case in `dev1171_task_writes_through_instance_test.rs` covers writes through a running `lotar serve`. Both failed before the fix.
+    - **Docs:** `docs/help/add.md` and `docs/help/config.md` already described this behaviour, so no edit.
+    - **Overlap:** none; `main` has no commits this branch lacks.
+  report:
+    commits:
+    - hash: bc84d3d01
+      what: branch aliases to a priority or status the project lacks are ignored, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (411 targeted tests: lotar-core, branch inference, add defaults, config validate, MCP, forwarded writes)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T232055.693Z-16
+- date: 2026-12-27T23:30:47.300989+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `bc84d3d01` (`main..HEAD`, 6 files), `DEV-2195`, `DEV-2192`, `docs/help/add.md`, `docs/help/config.md`, `crates/lotar-core/src/types.rs`, and all callers of `infer_priority_from_branch`, `infer_status_from_branch`, and `infer_task_type_from_branch`.
+    - **Verified:** all `Done when` items are met. `infer_priority_from_branch` and `infer_status_from_branch` in `crates/lotar-core/src/utils/task_intel.rs` now validate aliases via `parse_with_config`, returning `None` when the project lacks the value and canonical spelling when allowed; duplicate status filters in `cli/handlers/mod.rs`, `services/instance_writes.rs`, and `services/task_service.rs` are removed cleanly; CLI, `--dry-run`, REST, MCP, forwarded instance writes, and `config validate` are all covered by `dev2195_branch_priority_alias_test.rs` and `dev1171_task_writes_through_instance_test.rs`.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and targeted `cargo nextest run` (`lotar-core`, `lotar-tasks`, plus 99 targeted integration tests) all passed; worktree is clean.
+    - **Minor follow-up filed:** `DEV-2198` (depends on `DEV-2195`) to move the two git-dependent tests in `crates/lotar-lib/tests/dev1171_task_writes_through_instance_test.rs` into `mod git_required` so `--profile gitless` skips them.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (lotar-core, lotar-tasks, 99 targeted integration tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke specs mapped
+    next: Merge
+  job: job-20261227T232625.053Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff0233ef8c47901bbbf92e439b8813134cc257b168f30526f684fd7c6f07f7e6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4900154d44320f1d1df32b5bd87d8959501184de6d32197f0266985541e505e1
+description: |-
+  On a branch whose global priority alias names a priority the project doesn't have, `lotar add` fails, and REST saves the ticket with that invalid priority. The docs say such an alias is ignored: "invalid entries are ignored at use time" (`docs/help/config.md`) and "Inference only applies when the inferred value is valid per your config; otherwise the normal defaults apply" (`docs/help/add.md`). Status and type aliases already work that way.
+
+  ## Reproduce (`/opt/homebrew/bin/lotar`, 2026-12-27)
+
+  Global config: `issue.priorities: [Low, Medium, High, Urgent]`, `branch.priority_aliases: {hotfix: Urgent}`. Project CD: `issue.priorities: [Low, High]`. Git branch `hotfix/x`.
+
+  - `lotar add one -p CD` (also with `--dry-run`): `Priority 'Urgent' is not enabled for this project. Valid priorities: Low, High`
+  - MCP `task_create` for CD: the same error
+  - `POST /api/tasks/add` for CD: creates the ticket with `priority: Urgent`
+  - Without the alias, `lotar add` saves the project's default, `Low`
+
+  ## Cause
+
+  `infer_priority_from_branch` in `crates/lotar-core/src/utils/task_intel.rs` returns the alias target unchecked. `infer_task_type_from_branch` checks it with `parse_with_config`; the callers of `infer_status_from_branch` filter it themselves. Callers of the priority function: `cli/handlers/mod.rs` and `services/instance_writes.rs` (`lotar-lib`), `services/task_service.rs` (`lotar-tasks`). Checking inside the function covers all three, and doing the same for status would remove three copies of the filter.
+
+  ## Done when
+
+  - [x] On such a branch, `lotar add` without `--priority` creates the ticket with the project's normal default priority; `--dry-run` shows the same
+  - [x] REST `POST /api/tasks/add` and MCP `task_create` do the same, also when the write is forwarded to a running instance (`instance_writes.rs`)
+  - [x] An alias whose target the project has still sets the priority, and an explicit priority still wins; an explicit priority the CLI refuses today is still refused
+  - [x] Status and type inference behave as before
+  - [x] `lotar config validate --project` still reports the alias
+  - [x] A test that failed before the fix covers CLI, REST and MCP
+tags:
+- spare
+history:
+- at: 2026-12-27T23:20:21.508013+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:20:54.672703+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T23:20:55.067390+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T23:21:19.158342+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:21:20.638121+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff0233ef8c47901bbbf92e439b8813134cc257b168f30526f684fd7c6f07f7e6
+- at: 2026-12-27T23:26:01.040203+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T23:26:21.798461+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T23:26:48.579791+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4900154d44320f1d1df32b5bd87d8959501184de6d32197f0266985541e505e1
+- at: 2026-12-27T23:29:43.838772+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2198"]}'
+- at: 2026-12-27T23:29:51.479949+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2198"]}'
+- at: 2026-12-27T23:30:51.292439+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T23:31:17.999706+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

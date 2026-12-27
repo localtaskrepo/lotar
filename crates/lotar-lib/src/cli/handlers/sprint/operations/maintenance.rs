@@ -21,12 +21,20 @@ pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, r
     let display_name = sprint_assignment::sprint_display_name(&existing);
     let sprint_label = existing.sprint.plan.as_ref().and_then(|plan| plan.label.clone());
 
+    // The sprint file holds the memberships, so count them before it is gone.
+    let task_count = match SprintService::load_tasks_for_record(&storage, &existing).len() {
+        0 => None,
+        1 => Some("1 task".to_string()),
+        count => Some(format!("{count} tasks")),
+    };
+
     if !delete_args.force {
         if matches!(renderer.format, OutputFormat::Json) || !io::stdin().is_terminal() {
             return Err("Sprint deletion requires --force with JSON output or non-interactive input.".into());
         }
 
-        print!("Are you sure you want to delete sprint '{}'? (y/N): ", display_name);
+        let effect = task_count.as_ref().map(|count| format!(" This takes {count} out of it.")).unwrap_or_default();
+        print!("Are you sure you want to delete sprint '{display_name}'?{effect} (y/N): ");
         let _ = io::stdout().flush();
 
         let mut input = String::new();
@@ -66,7 +74,8 @@ pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, r
             renderer.emit_json(&payload);
         }
         _ => {
-            renderer.emit_success(format_args!("Deleted {}.", display_name));
+            let effect = task_count.map(|count| format!(" Took {count} out of it.")).unwrap_or_default();
+            renderer.emit_success(format_args!("Deleted {display_name}.{effect}"));
             if let Some(outcome) = cleanup_outcome {
                 emit_cleanup_summary(renderer, outcome, "deleting the sprint");
             } else {

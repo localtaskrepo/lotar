@@ -1,17 +1,71 @@
 title: A ticket saved as örs counts as open where the done status is Örs
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T23:09:02.752306+00:00
-modified: 2026-12-27T23:09:45.487772+00:00
+modified: 2026-12-27T23:30:25.567749+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2189
+comments:
+- date: 2026-12-27T23:19:04.683259+00:00
+  author: claude
+  text: |-
+    A ticket saved as `örs` now counts as done where the done status is `Örs`; waiting and blocked statuses work the same way.
+
+    - **Fix**: done and blocked sets are built and looked up with one function, `status_key` in `crates/lotar-core/src/types.rs`. The waiting check in `status_feed.rs` uses it too.
+    - **Config**: `lotar config set issue.done_states "Örs, örs"` is now refused as a duplicate, as `Done, done` was. The config check's duplicate warning also ignores the case of non-English letters, for every list it checks.
+    - **Web**: `completionStatusKey` in `view/composables/useCompletionPolicy.ts` copied the old rule, so it changed too. One existing spec expected `ärger` not to match `Ärger`; I changed it to expect a match.
+    - **Overlap with DEV-2189** (`5f84a33b3`, in review): this commit has the same change to `types.rs`, because the other waiting checks compare through it. If DEV-2189 changes in review, `types.rs` may conflict. Today it merges cleanly with that branch and with `main`.
+    - **Left as is**: board lanes grouped by priority or type still order `Ä` and `ä` as two values (`useBoardSwimlanes.ts`); a spec expects that.
+  report:
+    commits:
+    - hash: 0622226ab
+      what: done, waiting and blocked statuses count in every letter case, also with non-English letters
+    checks:
+    - command: cargo nextest dev2193 (3 tests, failed before the fix)
+      result: passed
+    - command: cargo nextest lotar-core, lotar-tasks and matching tests of the other crates (1782)
+      result: passed
+    - command: npm run lint, its parts run separately
+      result: passed
+    - command: 'npm run test:changed picks, run by hand: 145 unit specs, all 157 smoke files'
+      result: passed
+    - command: full Rust suite
+      result: not_run
+      reason: the merge runs it
+    next: Review
+  job: job-20261227T230932.250Z-10
+- date: 2026-12-27T23:29:54.204912+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: commit `0622226ab` on `agent/DEV-2193` (20 files), `DEV-2193` and related `DEV-2189` (`5f84a33b3`, `Merging`), plus all callers of `effective_done_statuses`, `infer_done_statuses`, `TaskDoneSets`, `status_feed.rs`, config duplicate checks, and `view/composables/useCompletionPolicy.ts`.
+    - **Coverage**: `status_key` in `crates/lotar-core/src/types.rs` is used consistently for building and looking up done, blocked, and waiting status sets; `completionStatusKey` in `view/composables/useCompletionPolicy.ts` matches it. No missed callers found. The `types.rs` overlap with `DEV-2189` is identical to `5f84a33b3`.
+    - **Checks**: `node ~/Development/standards/scripts/worktree.ts create` succeeded; `npm run lint` passed; 533 targeted Rust tests (including all 3 in `dev2193_status_role_letter_case_test.rs`) passed; `useCompletionPolicy.spec.ts` (45 tests) passed; scratch workspace check (`issue.states: [Todo, Örs]` with `Örs` and `örs` tickets) returned 0 open tasks.
+    - **Findings**: none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: node scripts/rust-test-runner.mjs --agent -E 'package(lotar-core) | package(lotar-tasks) | test(/status_feed|completion|done_states|dev2193/)'
+      result: passed
+      reason: 533 tests incl. 3 dev2193
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/useCompletionPolicy.spec.ts
+      result: passed
+      reason: 45 tests
+    - command: scratch project check (Örs/örs with list has:open)
+      result: passed
+      reason: 0 open tasks
+    next: Merge agent/DEV-2193
+  job: job-20261227T231915.473Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7ff80e80f86a089ec4a16475a221914c3eb26cf6b346197af2436581f26f65
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb616eed98ebab2c82a6fab4b5b864bd6c4c9a1058373f2f5dde834097426498
 description: |-
   **Found** (DEV-2189): with `issue.states: [Todo, Örs]`, where `Örs` is the done status, `lotar list has:open` lists a ticket saved as `örs`. One saved as `Örs` is left out, as it should be.
 
@@ -20,8 +74,8 @@ description: |-
   **Check**: a scratch project with those states and one ticket in each spelling; `lotar list has:open` must list neither.
 
   **Done when**
-  - [ ] A done, waiting or blocked status counts in every letter case, also with non-English letters; set and lookup share one function.
-  - [ ] A failing test comes first.
+  - [x] A done, waiting or blocked status counts in every letter case, also with non-English letters; set and lookup share one function.
+  - [x] A failing test comes first.
 tags:
 - health
 - spare
@@ -55,3 +109,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7ff80e80f86a089ec4a16475a221914c3eb26cf6b346197af2436581f26f65
+- at: 2026-12-27T23:19:04.468775+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T23:19:15.190663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T23:26:21.911043+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb616eed98ebab2c82a6fab4b5b864bd6c4c9a1058373f2f5dde834097426498
+- at: 2026-12-27T23:29:54.435749+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-27T23:30:25.567749+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

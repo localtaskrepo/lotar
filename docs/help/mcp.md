@@ -112,7 +112,7 @@ The registry binds every advertised tool to its handler; `tools/list` returns ex
 | `sprint_velocity` | Sprint velocity report (rolling window). |
 | `sprint_add` | Assign tasks to a sprint with optional cleanup + force flags. |
 | `sprint_remove` | Remove tasks from a sprint (optionally scoped). |
-| `sprint_delete` | Delete a sprint by id and optionally clean dangling references. |
+| `sprint_delete` | Delete a sprint by id; its tasks leave the sprint for good and stay unchanged otherwise. |
 | `sprint_backlog` | Return ranked backlog tasks with pagination and hints. |
 | `sprint_reorder` | Move a task before or after another within a sprint or the backlog. |
 | `release_list` | List releases in version order with state, dates and task counts. |

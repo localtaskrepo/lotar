@@ -1,12 +1,54 @@
 title: 'Spare pass (2026-12-25T07, round 101): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T23:01:38.078310+00:00
-modified: 2026-12-27T23:17:04.331840+00:00
+modified: 2026-12-27T23:20:40.319772+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2195
+  - DEV-123
+comments:
+- date: 2026-12-27T23:20:30.688907+00:00
+  author: claude
+  text: |-
+    One bug filed. No code changed, so there is nothing to commit or merge.
+
+    - **[DEV-2195](https://lotar.pyxzl.net/task/DEV-2195)** (Medium): when a global branch alias such as `hotfix: Urgent` names a priority the project doesn't have, `lotar add` on that branch fails. MCP fails too, and REST saves the ticket with the invalid priority. The docs say such an alias is ignored, as it is for status and type. Reproduced in a scratch workspace with `0.18.0-next.69`; the cause is in `task_intel.rs`.
+
+    Looked at, not filed:
+
+    - **Dependencies:** `npm outdated` lists 13 packages, including `mermaid` 13 and TypeScript 7 (DEV-123), for the monthly pass. Rust crates weren't checked for newer versions.
+    - **Code read:** effort parsing, checkbox edits, table columns and custom fields in the ticket panel. Nothing else worth a ticket.
+    - **CI on `main`:** QA, Coverage and CodeQL for `826cc5970` were still open when I last looked. QA and Coverage of the commit before it were cancelled.
+
+    Not covered: the web UI in a browser, real sync, agent jobs and test coverage. I didn't do full passes of the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2195
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md at its size limit and DEV-1423 past due, both known
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2195
+  job: job-20261227T230139.708Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26a97521855f7835a3f84712bc20af507b80e3bc058722c47ecbcb990224e224
 description: |-
@@ -51,3 +93,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26a97521855f7835a3f84712bc20af507b80e3bc058722c47ecbcb990224e224
+- at: 2026-12-27T23:20:20.412348+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2195"]}'
+- at: 2026-12-27T23:20:30.996833+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-27T23:20:40.319772+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

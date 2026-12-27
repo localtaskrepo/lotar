@@ -1,17 +1,18 @@
 title: Moving a ticket to another sprint takes it out of completed sprints too, so their review and stats change
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:37:00.110639+00:00
-modified: 2026-12-27T23:18:14.174373+00:00
+modified: 2026-12-27T23:31:55.173914+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2181
   - DEV-2172
   - DEV-2173
+  - DEV-1523
+  - DEV-2200
 comments:
 - date: 2026-12-27T22:48:06.534516+00:00
   author: claude
@@ -110,6 +111,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52185157943, on `322fdd528017` before a clean rebase'
+- date: 2026-12-27T23:21:06.940250+00:00
+  author: automation
+  text: DEV-2182 is on main (`@localtaskrepo/lotar` at `9f29abd76`, `step lotar` at `826cc5970`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9f29abd76f529d81c393ef96aba729812ded97a4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: crates/lotar-tasks/src/services/sprint_assignment.rs#155-206
 - code: view/composables/sprints/useSprintDragDrop.ts#306-358
@@ -127,6 +138,8 @@ references:
 - attachment: sprints-before-light-1920.b7f746fd31053751540366544131fc4c.png
 - attachment: sprints-before-light-390.76db846f52af0c5001e1611f11dd310b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ac15461bcb2eee3b0a505877b0bbd628bc6e4bff67af1f131dc7a7d9b420310
+releases:
+- 34
 description: |-
   Moving an unfinished ticket from a completed sprint to the next one takes it out of the completed sprint, so that sprint's record changes without a warning. `docs/help/sprints.md` promises the opposite: "Closed sprints stay as they were".
 
@@ -151,7 +164,6 @@ tags:
 - sprints
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T22:37:01.542720+00:00
   actor: claude
@@ -329,4 +341,42 @@ history:
   - field: tags
     old: sprints, ui, spare
     new: sprints, ui, spare, live-pending
+- at: 2026-12-27T23:21:06.350118+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T23:21:07.273803+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T23:21:08.067681+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sprints, ui, spare, live-pending
+    new: sprints, ui, spare, live-closing
+- at: 2026-12-27T23:21:09.707323+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T23:21:11.710671+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T23:21:12.011282+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sprints, ui, spare, live-closing
+    new: sprints, ui, spare
+- at: 2026-12-27T23:31:55.173914+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2200"]}'
 fix_provider: claude

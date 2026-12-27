@@ -1,0 +1,152 @@
+title: 'Insights: with a tag filter on the page, a click on another tag row drops that filter and lists too many tickets'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T23:21:02.767367+00:00
+modified: 2026-12-27T23:43:37.749352+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2190
+  - DEV-2184
+  - DEV-2189
+comments:
+- date: 2026-12-27T23:39:09.104845+00:00
+  author: claude
+  text: |-
+    **Fixed: with `tags:guide` on the Insights page, a click on the tag row `ui` (1) now opens exactly that 1 ticket, not 3.**
+
+    - The click keeps the page's own tag filter and adds the clicked tag to the search box as `tag:/^ui$/` (the whole tag `ui`). Without a tag filter on the page nothing changes.
+    - No new syntax: `title:/pattern/` already worked. `tag:/pattern/` was read as a plain tag filter; now it is a search pattern in the web search and `lotar list` too, and `lotar help list` says so.
+    - Side effect: someone who typed `tag:/x/` before got tags containing `x`; it is now a pattern, also for `-tag:/x/`.
+    - Tried in a browser at three widths, light and dark. The new browser test fails on the old build and passes now; it also covers a tag `ui-kit`, pressing Enter again and a reload.
+    - Overlap: DEV-2190 (not merged yet) changes the same tag rows to `=ui`. This fix accepts both forms, and trial merges with `main`, DEV-2190, DEV-2184 and DEV-2189 have no conflicts. The tests did not run on the combined code.
+    - Guidance: no durable finding.
+
+    **Screenshots**: the list the click opens (no sideways scroll at 390 px)
+
+    ![tag-row-list-after-dark-1440](attachment:tag-row-list-after-dark-1440.188a7efb01a20b07f03c46613c97f185.png)
+    ![tag-row-list-after-dark-1920](attachment:tag-row-list-after-dark-1920.a2013bc034240fabc186ae268a48c41f.png)
+    ![tag-row-list-after-dark-390](attachment:tag-row-list-after-dark-390.5e9e302e3169b1f912b8f682b30fca25.png)
+    ![tag-row-list-after-light-1440](attachment:tag-row-list-after-light-1440.47ee803dff516220db81999ec182d5c4.png)
+    ![tag-row-list-after-light-1920](attachment:tag-row-list-after-light-1920.8a523fe33a1f6f4515b2b8dbfbff0908.png)
+    ![tag-row-list-after-light-390](attachment:tag-row-list-after-light-390.f36c86dd214aca5ae1c00c572f0f045f.png)
+    ![tag-row-list-before-dark-1440](attachment:tag-row-list-before-dark-1440.aaca8cca82d24251e2085d7ff8c410b2.png)
+    ![tag-row-list-before-dark-1920](attachment:tag-row-list-before-dark-1920.668512a64611fcb163f94eb3cf1b787d.png)
+    ![tag-row-list-before-dark-390](attachment:tag-row-list-before-dark-390.7b4170a677fba265ae008cdc2a5319b9.png)
+    ![tag-row-list-before-light-1440](attachment:tag-row-list-before-light-1440.1807c424a2fc91e0d3c0c3b73dc2afaa.png)
+    ![tag-row-list-before-light-1920](attachment:tag-row-list-before-light-1920.5d5cf72f8b481fdafedcb13a9b5f5962.png)
+    ![tag-row-list-before-light-390](attachment:tag-row-list-before-light-390.0c6dc3a559bbb0226ff0250cce574b54.png)
+  report:
+    commits:
+    - hash: 6b0da176b
+      what: a tag row click keeps the page's tag filter
+    checks:
+    - command: npm run lint (its parts, in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (search syntax, text search, task query, help)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge agent/DEV-2197
+  job: job-20261227T232316.506Z-22
+- date: 2026-12-27T23:43:24.238859+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T233939.502Z-48
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c41fa8c6a565dda345b03b2cccf205c66aac0dbf207f44fd11f11feac95c1a
+- attachment: tag-row-list-after-dark-1440.188a7efb01a20b07f03c46613c97f185.png
+- attachment: tag-row-list-after-dark-1920.a2013bc034240fabc186ae268a48c41f.png
+- attachment: tag-row-list-after-dark-390.5e9e302e3169b1f912b8f682b30fca25.png
+- attachment: tag-row-list-after-light-1440.47ee803dff516220db81999ec182d5c4.png
+- attachment: tag-row-list-after-light-1920.8a523fe33a1f6f4515b2b8dbfbff0908.png
+- attachment: tag-row-list-after-light-390.f36c86dd214aca5ae1c00c572f0f045f.png
+- attachment: tag-row-list-before-dark-1440.aaca8cca82d24251e2085d7ff8c410b2.png
+- attachment: tag-row-list-before-dark-1920.668512a64611fcb163f94eb3cf1b787d.png
+- attachment: tag-row-list-before-dark-390.7b4170a677fba265ae008cdc2a5319b9.png
+- attachment: tag-row-list-before-light-1440.1807c424a2fc91e0d3c0c3b73dc2afaa.png
+- attachment: tag-row-list-before-light-1920.5d5cf72f8b481fdafedcb13a9b5f5962.png
+- attachment: tag-row-list-before-light-390.0c6dc3a559bbb0226ff0250cce574b54.png
+description: |-
+  **Found** (DEV-2190, tried in a browser): three tickets, one tagged `guide`, one `ui`, one both. Type `tags:guide` in the Insights search. "Open tasks per tag" (Planning) then shows `ui` 1, but a click on it opens 2 tickets: the one tagged only `ui` too.
+
+  **Cause**: `addFilter` in `view/components/insights/insightsContext.ts` replaces the page's own `tags` filter with the clicked tag. Several tags in one filter mean "any of these", so both can't be asked for today.
+
+  **Check**: the steps above in a scratch project; the row's count equals the list its click opens.
+
+  **Done when**
+  - [x] With a tag filter on the page, a click on a tag row opens exactly the tickets the row counts, checked in a browser.
+tags:
+- health
+- ui
+- spare
+custom_fields:
+  finding: insights:tag-click-drops-tag-filter
+history:
+- at: 2026-12-27T23:21:04.828256+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:23:15.876237+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-27T23:23:16.189352+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T23:32:36.969018+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:32:41.804687+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c41fa8c6a565dda345b03b2cccf205c66aac0dbf207f44fd11f11feac95c1a
+- at: 2026-12-27T23:39:06.827439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-row-list-after-dark-1440.188a7efb01a20b07f03c46613c97f185.png, attachment:tag-row-list-after-dark-1920.a2013bc034240fabc186ae268a48c41f.png, attachment:tag-row-list-after-dark-390.5e9e302e3169b1f912b8f682b30fca25.png, attachment:tag-row-list-after-light-1440.47ee803dff516220db81999ec182d5c4.png, attachment:tag-row-list-after-light-1920.8a523fe33a1f6f4515b2b8dbfbff0908.png, attachment:tag-row-list-after-light-390.f36c86dd214aca5ae1c00c572f0f045f.png, attachment:tag-row-list-before-dark-1440.aaca8cca82d24251e2085d7ff8c410b2.png, attachment:tag-row-list-before-dark-1920.668512a64611fcb163f94eb3cf1b787d.png, attachment:tag-row-list-before-dark-390.7b4170a677fba265ae008cdc2a5319b9.png, attachment:tag-row-list-before-light-1440.1807c424a2fc91e0d3c0c3b73dc2afaa.png, attachment:tag-row-list-before-light-1920.5d5cf72f8b481fdafedcb13a9b5f5962.png, attachment:tag-row-list-before-light-390.0c6dc3a559bbb0226ff0250cce574b54.png
+- at: 2026-12-27T23:39:07.886139+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:39:12.730737+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2184","DEV-2189"]}'
+- at: 2026-12-27T23:39:35.922386+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T23:43:37.749352+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

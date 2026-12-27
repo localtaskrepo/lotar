@@ -160,7 +160,7 @@ End dates prefer `plan.ends_at`; otherwise the planner adds `plan.length` to the
 
 - `sprints.defaults.*` configuration keys pre-populate length, capacity, and overdue thresholds; callers may override them per sprint or per command.
 - `sprints.notifications.enabled` toggles lifecycle warnings (late start/close, future-start info). Commands also accept `--no-warn` to silence messages ad hoc.
-- `sprint cleanup-refs` and the `--cleanup-missing` flag remove task memberships that point at deleted sprint files, returning both structured integrity payloads and human-readable messages.
+- `sprint cleanup-refs` and the `--cleanup-missing` flag remove deleted sprints from the legacy `sprints` field in task files (membership itself lives in the sprint file and goes with it), returning both structured integrity payloads and human-readable messages.
 - CLI, REST, MCP, and UI surfaces share the same integrity responses so automated workflows and interactive clients stay in sync when reassignments are forced or cleanup occurs.
 
 ## Architecture Decisions

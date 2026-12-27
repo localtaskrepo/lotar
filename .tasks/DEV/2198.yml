@@ -1,0 +1,36 @@
+title: Move git-dependent tests in dev1171_task_writes_through_instance_test into mod git_required
+status: Todo
+priority: Low
+type: Chore
+reporter: antigravity
+created: 2026-12-27T23:29:42.825077+00:00
+modified: 2026-12-27T23:29:51.480138+00:00
+effort: 1.66pt
+relationships:
+  depends_on:
+  - DEV-2195
+  related:
+  - DEV-2195
+description: |-
+  In `crates/lotar-lib/tests/dev1171_task_writes_through_instance_test.rs`, two tests call `crate::common::require_git()` and run `git init` / `git checkout` at top level instead of inside a `mod git_required` block:
+
+  - `mcp_task_create_infers_from_its_own_branch_and_folder`
+  - `a_branch_alias_to_a_priority_the_project_lacks_is_ignored` (added in DEV-2195)
+
+  `.config/nextest.toml` excludes `test(/(^|::)git_required::/)` under `--profile gitless` (see `crates/lotar-lib/tests/README.md`). Leaving these two tests outside `mod git_required` means they are not skipped under `--profile gitless` and fail closed when git is unavailable.
+
+  ## Done when
+
+  - [ ] Both tests in `crates/lotar-lib/tests/dev1171_task_writes_through_instance_test.rs` live inside `mod git_required` while keeping their `crate::common::require_git()` calls
+  - [ ] `cargo nextest list --profile gitless -p lotar-lib -E 'test(/^dev1171_/)'` omits both tests, and `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev1171_/)'` passes
+history:
+- at: 2026-12-27T23:29:44.891335+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.66pt
+- at: 2026-12-27T23:29:51.480138+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2195"]}'

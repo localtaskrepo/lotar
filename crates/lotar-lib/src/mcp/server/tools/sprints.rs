@@ -207,7 +207,7 @@ pub(super) fn make_sprint_remove_tool() -> Value {
 pub(super) fn make_sprint_delete_tool() -> Value {
     json!({
         "name": "sprint_delete",
-        "description": "Delete a sprint by id. Set cleanup_missing=true to drop dangling sprint references from tasks after deletion.",
+        "description": "Delete a sprint by id. This takes its tasks out of it for good; the tasks themselves stay unchanged. Set cleanup_missing=true to also remove deleted sprints from the legacy sprints field in task files.",
         "inputSchema": {
             "type": "object",
             "properties": {

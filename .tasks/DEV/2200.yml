@@ -1,0 +1,283 @@
+title: 'Web Releases page: dragging a ticket from one release to another also takes it out of a third, already shipped release'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-27T23:31:49.233301+00:00
+modified: 2026-12-28T00:05:51.491919+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2196
+  - DEV-2182
+comments:
+- date: 2026-12-27T23:41:58.582768+00:00
+  author: claude
+  text: |-
+    Fix written, checks running
+
+    - Smoke test failed first on the old code: the dragged ticket left 1.0.0 too
+    - `from` on `/add` and `/remove` is refused with 400 rather than ignored
+    - A ticket that isn't in `from` only joins the target
+  job: job-20261227T233602.168Z-39
+- date: 2026-12-27T23:50:35.461218+00:00
+  author: claude
+  text: |-
+    **Fixed: moving a ticket on the Releases page takes it out of only the release you picked it from.** Shipped releases keep their tickets.
+
+    - **Drag**: from 1.1.0 to 1.2.0, a ticket that is also in 1.0.0 (released) stays in 1.0.0. Already in the target: it leaves the source and is listed once.
+    - **Bulk Move**: a ticket leaves each release it was selected in; one from the backlog only joins. The web sends one request per source release, so a ticket picked in two releases gets two history entries.
+    - **REST**: `POST /api/releases/move` takes an optional `from`. An unknown one is refused and changes nothing; `/add` and `/remove` refuse `from` with 400. A ticket that isn't in `from` only joins the target.
+    - **Unchanged, now tested**: REST without `from`, `lotar release move` and MCP `release_move` still replace all releases.
+    - **Hub**: `from` is translated to the folder's own release ID, with a unit test.
+    - **Tests**: the new smoke test failed on the old code first (`[3]` instead of `[1, 3]`).
+    - **One flaky run**: the DEV-464 smoke test missed a file event once, then passed 3 of 3 runs. `fseventsd` is at 105% CPU on this Mac (LOCA-1643).
+    - **Overlap with `main`**: none; the branch merges cleanly. No other repo in `~/Development` calls this endpoint.
+    - **Screenshots**: `releases-before-*` and `releases-after-*`, light and dark, 1920, 1440 and 390 px, after the same drag: 1.0.0 drops to 1 ticket before, keeps 2 after. No layout change.
+  report:
+    commits:
+    - hash: afa4f8c39
+      what: a move with `from` leaves only that release; the Releases page sends it
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev393_releases_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: only the new spec, which clicked in a collapsed group; test fixed, then its two release specs were rerun, not the whole command
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.releases.smoke.spec.ts
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T233602.168Z-39
+- date: 2026-12-28T00:00:17.003744+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T235957.943Z-6
+- date: 2026-12-28T00:05:25.499912+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: commit `afa4f8c39` on `agent/DEV-2200` (15 files), DEV-2200, related tickets DEV-2196 and DEV-2182, and recent `main` commits on the touched files.
+    - **Contract and implementation**: `ReleaseService::assign` in `crates/lotar-tasks/src/services/release_service.rs` takes optional `from`, rejects `from` on add/remove (400) and unknown `from` (404/400) before any write, and updates each ticket in one save. `crates/lotar-core/src/api_types/release.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/releases.md`, and `docs/help/api-quick-reference.md` agree. Hub ID translation in `view/api/client.ts` (`recordId(payload.from)`) is covered by `view/__tests__/recordFolders.spec.ts`.
+    - **Web UI**: `view/pages/ReleasesList.vue` sends `from` on drag (`onDrop`) and per source release on bulk move (`moveFrom`/`selectedBySource`), using `releaseAdd` for backlog selections. All "Done when" items are satisfied and tested.
+    - **Checks**: `npm run lint`, `dev393_releases_test`, UI unit tests (`ReleasesList.spec.ts`, `recordFolders.spec.ts`), and `ui.hub-records.smoke.spec.ts` passed. In `ui.releases.smoke.spec.ts`, the new DEV-2200 test passed; existing DEV-464 timed out under parallel load (known `fseventsd` issue, LOCA-1643) and passed alone in 1.6s.
+    - **Screenshots**: Read all 12 attached before/after shots and captured 6 independent after shots (light/dark at 1920, 1440, 390 px) against `target/debug/lotar serve` in a scratch workspace; dragging `APP-1` from 1.1.0 to 1.2.0 left it in `[1, 3]` with 1.0.0 keeping 2 tickets, `scrollWidth` 390 at 390 px, and no console/page errors.
+    - **Findings / follow-ups**: none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev393_releases_test::/)'
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/ReleasesList.spec.ts view/__tests__/recordFolders.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.hub-records.smoke.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.releases.smoke.spec.ts
+      result: passed
+      reason: new DEV-2200 spec passed on both parallel runs; existing DEV-464 spec failed under parallel load (fseventsd/LOCA-1643) and passed alone in 1.6s
+  job: job-20261228T000030.772Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4473ab139cb4e5d31773f229cb232ce842a4d5b14a38695e67306142f5bfd9e3
+- attachment: releases-after-dark-1440.a5ba1827353775052329bf367e159130.png
+- attachment: releases-after-dark-1920.89b7df311d692d98629f974f25e5d790.png
+- attachment: releases-after-dark-390.bed301b159b205c36acc73b854a9466a.png
+- attachment: releases-after-light-1440.3d34245b2ade3761568cc6ecf2b6f9c5.png
+- attachment: releases-after-light-1920.e6e974e03cc73a9f93677dfea216253c.png
+- attachment: releases-after-light-390.b3129f8ea9a712e24083e850a0832bbf.png
+- attachment: releases-before-dark-1440.a46bc5c6730bfcd1ae99f09d633af2bf.png
+- attachment: releases-before-dark-1920.636a87f6ff16394ce32871f9ff8acef5.png
+- attachment: releases-before-dark-390.b0bb521566fb768d88dac9b986482a2f.png
+- attachment: releases-before-light-1440.75e73bd4b28b9d9d47307ead53e431a7.png
+- attachment: releases-before-light-1920.9c26c3bd85d0f3b90bcbd93e9700715e.png
+- attachment: releases-before-light-390.7bd9feca3fa3969f43ce65c4fabf30a7.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b1b9135b3c8294e92423609252a79b06e012f5fcb9e2900dd7dca5d638fb188
+description: |-
+  On the web Releases page, dragging a ticket from one release to another also takes it out of every other release it is in, shipped ones included. The shipped release's ticket list and counts change without a warning. `docs/help/releases.md` says a ticket can be in several releases ("a fix can ship in 0.15.1 and in 0.16.0") and that dragging moves it "from one release to another".
+
+  Reproduced in a headless browser with lotar 0.18.0-next.69 in a scratch workspace: APP-5 is in 1.0.0 (released) and 1.1.0 (planned). Dragging it from 1.1.0 onto 1.2.0 sends `POST /api/releases/move {"release":3,"tasks":["APP-5"]}`; afterwards it is only in 1.2.0, and 1.0.0 went from 2 tickets to 1.
+
+  From reading the code, the bulk bar's Move does the same; not tried.
+
+  ## Cause
+  `onDrop` and `bulkMove` in `view/pages/ReleasesList.vue` know the release the ticket was picked from (`source`) but don't send it. `ReleaseService::assign` replaces all of a ticket's releases on a move.
+
+  ## Fix
+  Give `POST /api/releases/move` an optional `from` (a release): with it, the ticket leaves only that release and joins the target, in one save. The web page sends it. Without `from`, a move replaces all releases as now: `lotar release move` and MCP `release_move` are documented that way and stay as they are.
+
+  A ticket selected in the backlog has no source: it only joins the target. A ticket selected in several releases leaves each of those. The release it was picked from is left also when it is released, because the user chose that one.
+
+  ## Done when
+  - [x] A failing test first: a ticket in 1.0.0 (released) and 1.1.0, dragged from 1.1.0 to 1.2.0 on the Releases page, is in 1.0.0 and 1.2.0 afterwards (smoke test)
+  - [x] The bulk Move takes a ticket out of only the releases it was selected in, covered by a test; a backlog ticket only joins the target
+  - [x] Dragging a ticket onto a release it is already in takes it out of the source and lists it once in the target
+  - [x] REST `move` with `from` is one history entry per ticket; an unknown `from` is refused and no ticket changes
+  - [x] REST `move` without `from`, `lotar release move` and MCP `release_move` behave as before, covered by a test
+  - [x] `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/releases.md` agree
+tags:
+- releases
+- ui
+- spare
+history:
+- at: 2026-12-27T23:32:03.115982+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:35:52.124003+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: releases, ui
+    new: releases, ui, spare
+- at: 2026-12-27T23:35:56.158382+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T23:38:53.778897+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:39:06.792266+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4473ab139cb4e5d31773f229cb232ce842a4d5b14a38695e67306142f5bfd9e3
+- at: 2026-12-27T23:50:14.516881+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.a5ba1827353775052329bf367e159130.png
+- at: 2026-12-27T23:50:14.710274+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1920.89b7df311d692d98629f974f25e5d790.png
+- at: 2026-12-27T23:50:14.906748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-390.bed301b159b205c36acc73b854a9466a.png
+- at: 2026-12-27T23:50:15.125316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1440.3d34245b2ade3761568cc6ecf2b6f9c5.png
+- at: 2026-12-27T23:50:15.305262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1920.e6e974e03cc73a9f93677dfea216253c.png
+- at: 2026-12-27T23:50:15.468912+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-390.b3129f8ea9a712e24083e850a0832bbf.png
+- at: 2026-12-27T23:50:15.645383+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1440.a46bc5c6730bfcd1ae99f09d633af2bf.png
+- at: 2026-12-27T23:50:15.866972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1920.636a87f6ff16394ce32871f9ff8acef5.png
+- at: 2026-12-27T23:50:16.041468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-390.b0bb521566fb768d88dac9b986482a2f.png
+- at: 2026-12-27T23:50:16.231357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1440.75e73bd4b28b9d9d47307ead53e431a7.png
+- at: 2026-12-27T23:50:16.418342+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.9c26c3bd85d0f3b90bcbd93e9700715e.png
+- at: 2026-12-27T23:50:16.589027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-390.7bd9feca3fa3969f43ce65c4fabf30a7.png
+- at: 2026-12-27T23:50:17.859438+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:50:21.280586+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:50:23.723909+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:50:25.790294+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:50:29.817146+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:50:33.662904+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:51:02.476993+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-28T00:00:20.728708+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-28T00:00:44.920569+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b1b9135b3c8294e92423609252a79b06e012f5fcb9e2900dd7dca5d638fb188
+- at: 2026-12-28T00:05:26.409989+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: releases, ui, spare
+    new: releases, ui, spare, review-passed
+- at: 2026-12-28T00:05:51.491919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: releases, ui, spare, review-passed
+    new: releases, ui, spare
+fix_provider: claude

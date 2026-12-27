@@ -1,16 +1,216 @@
 title: 'Web ticket panel: the Relationships, Timeline, Commits and References tabs can''t be opened on an archived or deleted ticket'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-27T22:29:56.682594+00:00
-modified: 2026-12-27T22:29:58.078895+00:00
+modified: 2026-12-28T00:04:45.912411+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2179
   related:
   - DEV-2178
+comments:
+- date: 2026-12-27T23:47:38.034794+00:00
+  author: claude
+  text: |-
+    All five tabs now open on archived and deleted tickets, by mouse and by keyboard. Nothing on such a ticket can be edited until you unarchive or restore it.
+
+    - **Works there now:** reload buttons, filters, "Show deleted" and links.
+    - **Hidden there:** the comment box, a comment's Edit, Delete and Withdraw buttons, and adding or removing references. Fields, tags, relationship buttons and answers stay visible but disabled.
+    - **Relationships hint:** says "Unarchive this task" on an archived ticket and "Restore this task" on a deleted one.
+    - **Load errors:** the Relationships tab now says when it can't load tasks of other repos. Before, it said nothing.
+    - **Active tickets:** same screenshots before and after, byte for byte, in the side panel and the large view. Only the new load error can appear there.
+
+    Two small flaws fixed on the way:
+    - Commits tab and `lotar task history` showed nothing for a ticket whose archiving wasn't committed to git yet (`crates/lotar-lib/src/services/git_history/commits.rs`).
+    - Screen readers and agents saw "Edit description" as enabled on a read-only ticket. A click only showed a message.
+
+    **Tests:** one new smoke test each in `ui.archive.smoke.spec.ts` and `ui.soft-delete.smoke.spec.ts`. Both failed on the old build because the tabs were disabled. The git history fix was reproduced with the CLI; its new test line was not run against the old code.
+
+    **Overlap with other tickets:** none found; the commit merges cleanly with `main`.
+
+    **Screenshots** (light, 1440 px; dark, 1920 and 390 px are attached under the same names). No page scrolls sideways. The old tabs couldn't be clicked, so for the "before" shots I opened them as if the tab was already open when the ticket was archived. At 390 px there is no large view, so `large-archived` equals `panel-archived-fields` there.
+    - panel-archived-fields: [before](attachment:panel-archived-fields-before-light-1440.3d04efdc6e41d4755bf949bd40bdbbdc.png) [after](attachment:panel-archived-fields-after-light-1440.db7675702499520b2e5d42f9a0d2b848.png)
+    - panel-archived-comments: [before](attachment:panel-archived-comments-before-light-1440.4ed69b3c0c21ec988b6b1b6d5931aaa0.png) [after](attachment:panel-archived-comments-after-light-1440.9edbc8021848d2bae2f30e2d34145b08.png)
+    - panel-archived-relationships: [before](attachment:panel-archived-relationships-before-light-1440.a2a0233b2636f6e543bd8be88d34fb67.png) [after](attachment:panel-archived-relationships-after-light-1440.e832e5d600b2b1d8996e1a05149b5569.png)
+    - panel-archived-timeline: [before](attachment:panel-archived-timeline-before-light-1440.9249f26a7c94a933b4b3755e827a186b.png) [after](attachment:panel-archived-timeline-after-light-1440.ea6a62ea132a60d055297cc9d7a87341.png)
+    - panel-archived-commits: [before](attachment:panel-archived-commits-before-light-1440.9a7d3aeb499c5da4f927bd36055f569b.png) [after](attachment:panel-archived-commits-after-light-1440.95f8edbc17072e874f96e7e8fd662ca6.png)
+    - panel-archived-references: [before](attachment:panel-archived-references-before-light-1440.d4725eec63c97b7205a2c6cdf2321ff7.png) [after](attachment:panel-archived-references-after-light-1440.9f1bc47af5b581d33728305ecd971f45.png)
+    - panel-deleted-fields: [before](attachment:panel-deleted-fields-before-light-1440.0551535eda0301ee19492b72595ab7d5.png) [after](attachment:panel-deleted-fields-after-light-1440.b4039055ba0c9472f6250b30b4cf28c1.png)
+    - panel-deleted-relationships: [before](attachment:panel-deleted-relationships-before-light-1440.309a4b7aa0002250a2439e0412202bc4.png) [after](attachment:panel-deleted-relationships-after-light-1440.e5ad5753a5926c7ec83bf1c4fcc7b427.png)
+    - panel-active-load-error: [before](attachment:panel-active-load-error-before-light-1440.7a1ac1c02e442a3f37e8e0c34083de17.png) [after](attachment:panel-active-load-error-after-light-1440.f60c61ac647f5290d45d0ec40e940bec.png)
+    - large-archived: [before](attachment:large-archived-before-light-1440.e5a537b23e5b49f12ee51159dc6e11c7.png) [after](attachment:large-archived-after-light-1440.c74ce6dacbbc890048b435ca462aa5e9.png)
+  report:
+    commits:
+    - hash: afc22d9da
+      what: tabs open on archived and deleted tickets
+    checks:
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- tests/ui.archive tests/ui.soft-delete
+      result: passed
+    - command: cargo nextest run (37 git history, timeline and archive tests)
+      result: passed
+    - command: npm test and the full npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T232308.838Z-21
+- date: 2026-12-27T23:59:54.524295+00:00
+  author: automation
+  text: 'Screenshot check passed: 120 shots, 10 views; the review starts (STD-1041)'
+  job: job-20261227T235948.010Z-5
+- date: 2026-12-28T00:04:23.636950+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff (`826cc5970..afc22d9da`, 15 files):** moves the activity tabs outside `<fieldset class="task-panel__form-fieldset" :disabled="isReadOnly">` in `view/components/TaskPanel.vue` (using `.task-panel__form-layout` + `display: contents` so side-panel and split-view layouts stay unchanged) and passes `readOnly` / `disabledHint` to Comments, Relationships, References and Description.
+    - **Read-only enforcement:** Comments hides the composer, edit/delete/withdraw/restore controls and pauses any in-flight edit while `readOnly`; References hides add/remove and closes the add dialog on entering `readOnly`; Relationships shows "Unarchive" vs "Restore" and surfaces cross-repo load failures with `role="alert"`; Timeline adds `role="alert"` on errors; Description sets `aria-disabled` when `readOnly`.
+    - **Git history (`crates/lotar-lib/src/services/git_history/commits.rs`):** falls back to the pre-archive path when an uncommitted archive has no commits at its new path and the old file no longer exists on disk.
+    - **UI & screenshots:** inspected the 120 attached before/after shots (light/dark, 1920/1440/390) and started `target/debug/lotar` locally to verify archived (uncommitted) and soft-deleted tickets in light and dark mode at 1440 and 390 px — all five tabs work, hints match, commits and timeline load, and `scrollWidth` matches viewport width with no overflow.
+    - **Checks:** `npm run lint`, `npm run test:changed`, `ui.archive.smoke.spec.ts` (2/2), `ui.soft-delete.smoke.spec.ts` (6/6 on solo rerun after wall-clock contention during parallel lint/test), and `task_history_git_test` (13/13) all passed. No findings or follow-ups filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- tests/ui.archive tests/ui.soft-delete
+      result: passed
+      reason: ui.soft-delete (wall-clock) passed 6/6 on solo rerun after load contention
+    - command: cargo nextest run (task_history_git_test)
+      result: passed
+      reason: 13/13
+  job: job-20261228T000015.922Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac74c63dfe8d3933ec1ef6734ff539db86f55bec48fc8738abe94c77bf2ab99
+- attachment: panel-archived-fields-after-dark-1440.fc7c450f837efcdbd837bdf1fa01407a.png
+- attachment: panel-archived-fields-after-dark-1920.8a53d7e2f45cc327d76c57bf3b28cf87.png
+- attachment: panel-archived-fields-after-dark-390.ef0f7cded5b0d4ca1f6cca38867d0382.png
+- attachment: panel-archived-fields-after-light-1440.db7675702499520b2e5d42f9a0d2b848.png
+- attachment: panel-archived-fields-after-light-1920.201c292f1d46e94f3bbe5a97cbdb4762.png
+- attachment: panel-archived-fields-after-light-390.f3e7815b4129af26e6af7802197f6065.png
+- attachment: panel-archived-fields-before-dark-1440.3da3ddc101ac7d53a61a1162548129bf.png
+- attachment: panel-archived-fields-before-dark-1920.4c07676899b7e93dd072e73cf0efea82.png
+- attachment: panel-archived-fields-before-dark-390.91d247e26faa36cd81f8e4b0830f96d2.png
+- attachment: panel-archived-fields-before-light-1440.3d04efdc6e41d4755bf949bd40bdbbdc.png
+- attachment: panel-archived-fields-before-light-1920.1e263c9369ca85ac4413b836499b7899.png
+- attachment: panel-archived-fields-before-light-390.7a918e99d1cd63509db5401070f0373c.png
+- attachment: panel-archived-comments-after-dark-1440.cee820c417eb1c25fb5d3419580f7368.png
+- attachment: panel-archived-comments-after-dark-1920.9284f229e3d740ab64cec67fb198b2a2.png
+- attachment: panel-archived-comments-after-dark-390.ece41063974c441e973c216741a9dba8.png
+- attachment: panel-archived-comments-after-light-1440.9edbc8021848d2bae2f30e2d34145b08.png
+- attachment: panel-archived-comments-after-light-1920.639d68125ab6b1067d4bd4377a2cef89.png
+- attachment: panel-archived-comments-after-light-390.6c01a78a11fa8847025d85a6005df495.png
+- attachment: panel-archived-comments-before-dark-1440.31931493759d00d417a1cf4d4ab28b9f.png
+- attachment: panel-archived-comments-before-dark-1920.b061538e47d33a03b4a8c73824a55432.png
+- attachment: panel-archived-comments-before-dark-390.c824e816a654420e43106e4921781865.png
+- attachment: panel-archived-comments-before-light-1440.4ed69b3c0c21ec988b6b1b6d5931aaa0.png
+- attachment: panel-archived-comments-before-light-1920.ba1b0466c80264a3c7d2e8c8ef46b25e.png
+- attachment: panel-archived-comments-before-light-390.1c7727aa16e973101fdefd52c35dde98.png
+- attachment: panel-archived-relationships-after-dark-1440.d874571d1bec2b57f45e85ecc668cb76.png
+- attachment: panel-archived-relationships-after-dark-1920.819d64d0b1928fcd70cf5975094a8d4b.png
+- attachment: panel-archived-relationships-after-dark-390.4a1c6f398c1329e4d4d3e68207966e35.png
+- attachment: panel-archived-relationships-after-light-1440.e832e5d600b2b1d8996e1a05149b5569.png
+- attachment: panel-archived-relationships-after-light-1920.0429003c7dacca6ec35f5974151404db.png
+- attachment: panel-archived-relationships-after-light-390.ec9e8b46974e311069a7c286b9e78a0b.png
+- attachment: panel-archived-relationships-before-dark-1440.22e30558f026134ab0b983bd08ecc441.png
+- attachment: panel-archived-relationships-before-dark-1920.2325e6b2cae1fa3a32cdac656a67168c.png
+- attachment: panel-archived-relationships-before-dark-390.568eac40c3daacb0eb058cceb4731c3d.png
+- attachment: panel-archived-relationships-before-light-1440.a2a0233b2636f6e543bd8be88d34fb67.png
+- attachment: panel-archived-relationships-before-light-1920.f8f1241be1f7cfd77d1a41931790549f.png
+- attachment: panel-archived-relationships-before-light-390.d2715a53c930bfb448e57df06186fbe0.png
+- attachment: panel-archived-timeline-after-dark-1440.f75452ab0520093ba4735b77c1ff1355.png
+- attachment: panel-archived-timeline-after-dark-1920.b41dfd6523e0a913d771876c1808c1d9.png
+- attachment: panel-archived-timeline-after-dark-390.627b9df7aebb8c6d7fe7fba517f9591f.png
+- attachment: panel-archived-timeline-after-light-1440.ea6a62ea132a60d055297cc9d7a87341.png
+- attachment: panel-archived-timeline-after-light-1920.f778c0f45b0ae6d44187360999352df1.png
+- attachment: panel-archived-timeline-after-light-390.7500ec1342658a652662bc5c63cc4ff4.png
+- attachment: panel-archived-timeline-before-dark-1440.c3a2627fcd7ad576f48a24bfe6609ffe.png
+- attachment: panel-archived-timeline-before-dark-1920.dfd3b90b93dd9bcbce987828715de1a2.png
+- attachment: panel-archived-timeline-before-dark-390.f915589b975c7a0b58c4703ffe6a9e0a.png
+- attachment: panel-archived-timeline-before-light-1440.9249f26a7c94a933b4b3755e827a186b.png
+- attachment: panel-archived-timeline-before-light-1920.42ce4baa967790229569dd5e8c19b7fb.png
+- attachment: panel-archived-timeline-before-light-390.1877637067e13d41171ccc2f49929120.png
+- attachment: panel-archived-commits-after-dark-1440.01b6900a3d606961113207b4b18d1e7a.png
+- attachment: panel-archived-commits-after-dark-1920.9bf80a3e28110d708d6401bef03bf016.png
+- attachment: panel-archived-commits-after-dark-390.2969d1424be1d08c93321390c86f2429.png
+- attachment: panel-archived-commits-after-light-1440.95f8edbc17072e874f96e7e8fd662ca6.png
+- attachment: panel-archived-commits-after-light-1920.d7f583522729964494b7c04007b591e5.png
+- attachment: panel-archived-commits-after-light-390.b587fb8ad6e48a85a6fa46dfeec9767e.png
+- attachment: panel-archived-commits-before-dark-1440.b672878f02e40d35d725294a18f167dc.png
+- attachment: panel-archived-commits-before-dark-1920.43c41e9da110f425e09c59cc277b1812.png
+- attachment: panel-archived-commits-before-dark-390.009d14db22f3b11667c7d62540199023.png
+- attachment: panel-archived-commits-before-light-1440.9a7d3aeb499c5da4f927bd36055f569b.png
+- attachment: panel-archived-commits-before-light-1920.d2f25fbe25ade3cc0ee6416415b98c4e.png
+- attachment: panel-archived-commits-before-light-390.ffee61efcbfb6df11f5e0dc731e984b4.png
+- attachment: panel-archived-references-after-dark-1440.5c6dc66e6813629abc44f4eecdd78dfa.png
+- attachment: panel-archived-references-after-dark-1920.18ca0bf24b8f354e3a7f720d11298cae.png
+- attachment: panel-archived-references-after-dark-390.c1d467ac228061ea0e192665805a941d.png
+- attachment: panel-archived-references-after-light-1440.9f1bc47af5b581d33728305ecd971f45.png
+- attachment: panel-archived-references-after-light-1920.522a72e67eecbf445b2f3819ee276da4.png
+- attachment: panel-archived-references-after-light-390.05180ce80d6b2ca3637e894886957e9c.png
+- attachment: panel-archived-references-before-dark-1440.ea8473a4ebcc3419b4c551f99c4eb027.png
+- attachment: panel-archived-references-before-dark-1920.ec79c0636a54634ea9be5f79e113ea5f.png
+- attachment: panel-archived-references-before-dark-390.1c6d420a263550dc16befe2684f77e1e.png
+- attachment: panel-archived-references-before-light-1440.d4725eec63c97b7205a2c6cdf2321ff7.png
+- attachment: panel-archived-references-before-light-1920.db22283012e7791c80828ea8b2069540.png
+- attachment: panel-archived-references-before-light-390.74ee5ad84078d0d79250d8590ec38dad.png
+- attachment: panel-deleted-fields-after-dark-1440.55939b1253bc90828ffc7eeda5bdd03b.png
+- attachment: panel-deleted-fields-after-dark-1920.8eb1110ca3ccd171af45714d15c8d100.png
+- attachment: panel-deleted-fields-after-dark-390.2125ce162ab87b925ad1f956439ed767.png
+- attachment: panel-deleted-fields-after-light-1440.b4039055ba0c9472f6250b30b4cf28c1.png
+- attachment: panel-deleted-fields-after-light-1920.9a0de4ee5f8e58d6493bed9794e529bf.png
+- attachment: panel-deleted-fields-after-light-390.06fd6e69658a71df9eab5f9c87dab90f.png
+- attachment: panel-deleted-fields-before-dark-1440.10e9e986a992088f9b690e475b7a01a6.png
+- attachment: panel-deleted-fields-before-dark-1920.5694d232354d4f799b5afe2752aa537a.png
+- attachment: panel-deleted-fields-before-dark-390.434cc9aa416fc859ec004334bbf75ed2.png
+- attachment: panel-deleted-fields-before-light-1440.0551535eda0301ee19492b72595ab7d5.png
+- attachment: panel-deleted-fields-before-light-1920.c6665789de9a18f7e308bbc43ed75b31.png
+- attachment: panel-deleted-fields-before-light-390.3cf7435ba1b844cee5b03868955a3339.png
+- attachment: panel-deleted-relationships-after-dark-1440.92ab16f14f2dca5ad57a68656fdce30b.png
+- attachment: panel-deleted-relationships-after-dark-1920.e33cf746953379b6503e4d3abaac6a56.png
+- attachment: panel-deleted-relationships-after-dark-390.163908899987edd45297830746c84304.png
+- attachment: panel-deleted-relationships-after-light-1440.e5ad5753a5926c7ec83bf1c4fcc7b427.png
+- attachment: panel-deleted-relationships-after-light-1920.43022bf280cb06fdd9fae64b06b89901.png
+- attachment: panel-deleted-relationships-after-light-390.15ce9f22974e8cc2a4042f1ca3622899.png
+- attachment: panel-deleted-relationships-before-dark-1440.10defe94388e373be7db9d9f8556a5c9.png
+- attachment: panel-deleted-relationships-before-dark-1920.4c1c12c6f96e0d50d0735ac998f299d3.png
+- attachment: panel-deleted-relationships-before-dark-390.3db0a61554dcb16e8fe13e8241ccae56.png
+- attachment: panel-deleted-relationships-before-light-1440.309a4b7aa0002250a2439e0412202bc4.png
+- attachment: panel-deleted-relationships-before-light-1920.b784312c79fd1f6f0e041fc4183d6b30.png
+- attachment: panel-deleted-relationships-before-light-390.8d96a766a9e19653686951dc53e89dc1.png
+- attachment: panel-active-load-error-after-dark-1440.b8c958253d831b361f6d85346d07e69b.png
+- attachment: panel-active-load-error-after-dark-1920.5ff759aae307920cc9e292ff10bfc43d.png
+- attachment: panel-active-load-error-after-dark-390.37c0746138108473cf6c6441c99455d7.png
+- attachment: panel-active-load-error-after-light-1440.f60c61ac647f5290d45d0ec40e940bec.png
+- attachment: panel-active-load-error-after-light-1920.969b7f1aa8d48631cf75f6cddaa8d6e4.png
+- attachment: panel-active-load-error-after-light-390.2f8296dd6673b5a0ae44219604123fcc.png
+- attachment: panel-active-load-error-before-dark-1440.a0af34881059b5fc6b16d6c9caa21979.png
+- attachment: panel-active-load-error-before-dark-1920.9b7485dbd2a4e709e13b07a876922643.png
+- attachment: panel-active-load-error-before-dark-390.eb64d8d9dab166571a9a60eeb3b69b58.png
+- attachment: panel-active-load-error-before-light-1440.7a1ac1c02e442a3f37e8e0c34083de17.png
+- attachment: panel-active-load-error-before-light-1920.303b5cd00be6d79e7ee51e72f6096f34.png
+- attachment: panel-active-load-error-before-light-390.404c98aa3f596c65aae203581c3f33b5.png
+- attachment: large-archived-after-dark-1440.ecaa2858959046fd33884f0b4ed0c4c5.png
+- attachment: large-archived-after-dark-1920.6a70c3918799ae8f8f4c082e6908bb8d.png
+- attachment: large-archived-after-dark-390.ef0f7cded5b0d4ca1f6cca38867d0382.png
+- attachment: large-archived-after-light-1440.c74ce6dacbbc890048b435ca462aa5e9.png
+- attachment: large-archived-after-light-1920.1d1757ee2d573f46b911d1ee1e2171b0.png
+- attachment: large-archived-after-light-390.f3e7815b4129af26e6af7802197f6065.png
+- attachment: large-archived-before-dark-1440.adbe9f7bf295325ade9bf49e01a9b708.png
+- attachment: large-archived-before-dark-1920.6f3baa6a3cff0daf4a92a20ff36ae1b1.png
+- attachment: large-archived-before-dark-390.91d247e26faa36cd81f8e4b0830f96d2.png
+- attachment: large-archived-before-light-1440.e5a537b23e5b49f12ee51159dc6e11c7.png
+- attachment: large-archived-before-light-1920.c65bca6a7f327a39d3e35d923e1fa92c.png
+- attachment: large-archived-before-light-390.7a918e99d1cd63509db5401070f0373c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca684b1b34de6ee5dce123ddf9bed564af6ddd77ee1794c64e1f0b5791627ef5
 description: |-
   On an archived or a soft-deleted ticket, all five tabs of the web panel are disabled, so only the comments can be read. To see the ticket's links, history, commits or references you must unarchive or restore it first.
 
@@ -22,18 +222,165 @@ description: |-
 
   ## Done when
 
-  - [ ] On an archived and on a deleted ticket, every tab opens by mouse and by keyboard, and shows what the ticket has.
-  - [ ] Buttons that only read work there too: refresh and reload, filters, "Show deleted" and links.
-  - [ ] Everything that changes the ticket stays disabled or hidden there: fields, tags, owner, custom fields, relationships, references, attachments, and adding, editing, deleting or answering comments.
-  - [ ] The Relationships tab's hint fits the case: it says "Restore this task" on an archived ticket too, where the button is called "Unarchive".
-  - [ ] If a tab can't load its data, it says so in the tab; the panel stays usable.
-  - [ ] An active ticket's panel doesn't change.
-  - [ ] A smoke test that failed before opens each tab on an archived and on a deleted ticket, and checks that no edit is possible (`ui.archive.smoke.spec.ts` and `ui.soft-delete.smoke.spec.ts` exist).
+  - [x] On an archived and on a deleted ticket, every tab opens by mouse and by keyboard, and shows what the ticket has.
+  - [x] Buttons that only read work there too: refresh and reload, filters, "Show deleted" and links.
+  - [x] Everything that changes the ticket stays disabled or hidden there: fields, tags, owner, custom fields, relationships, references, attachments, and adding, editing, deleting or answering comments.
+  - [x] The Relationships tab's hint fits the case: it says "Restore this task" on an archived ticket too, where the button is called "Unarchive".
+  - [x] If a tab can't load its data, it says so in the tab; the panel stays usable.
+  - [x] An active ticket's panel doesn't change.
+  - [x] A smoke test that failed before opens each tab on an archived and on a deleted ticket, and checks that no edit is possible (`ui.archive.smoke.spec.ts` and `ui.soft-delete.smoke.spec.ts` exist).
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-27T22:29:58.078895+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-27T23:23:06.266336+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T23:23:07.058740+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T23:27:55.794991+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:28:00.110231+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac74c63dfe8d3933ec1ef6734ff539db86f55bec48fc8738abe94c77bf2ab99
+- at: 2026-12-27T23:46:07.984389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-archived-fields-after-dark-1440.fc7c450f837efcdbd837bdf1fa01407a.png, attachment:panel-archived-fields-after-dark-1920.8a53d7e2f45cc327d76c57bf3b28cf87.png, attachment:panel-archived-fields-after-dark-390.ef0f7cded5b0d4ca1f6cca38867d0382.png, attachment:panel-archived-fields-after-light-1440.db7675702499520b2e5d42f9a0d2b848.png, attachment:panel-archived-fields-after-light-1920.201c292f1d46e94f3bbe5a97cbdb4762.png, attachment:panel-archived-fields-after-light-390.f3e7815b4129af26e6af7802197f6065.png, attachment:panel-archived-fields-before-dark-1440.3da3ddc101ac7d53a61a1162548129bf.png, attachment:panel-archived-fields-before-dark-1920.4c07676899b7e93dd072e73cf0efea82.png, attachment:panel-archived-fields-before-dark-390.91d247e26faa36cd81f8e4b0830f96d2.png, attachment:panel-archived-fields-before-light-1440.3d04efdc6e41d4755bf949bd40bdbbdc.png, attachment:panel-archived-fields-before-light-1920.1e263c9369ca85ac4413b836499b7899.png, attachment:panel-archived-fields-before-light-390.7a918e99d1cd63509db5401070f0373c.png
+- at: 2026-12-27T23:46:08.449081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-archived-comments-after-dark-1440.cee820c417eb1c25fb5d3419580f7368.png, attachment:panel-archived-comments-after-dark-1920.9284f229e3d740ab64cec67fb198b2a2.png, attachment:panel-archived-comments-after-dark-390.ece41063974c441e973c216741a9dba8.png, attachment:panel-archived-comments-after-light-1440.9edbc8021848d2bae2f30e2d34145b08.png, attachment:panel-archived-comments-after-light-1920.639d68125ab6b1067d4bd4377a2cef89.png, attachment:panel-archived-comments-after-light-390.6c01a78a11fa8847025d85a6005df495.png, attachment:panel-archived-comments-before-dark-1440.31931493759d00d417a1cf4d4ab28b9f.png, attachment:panel-archived-comments-before-dark-1920.b061538e47d33a03b4a8c73824a55432.png, attachment:panel-archived-comments-before-dark-390.c824e816a654420e43106e4921781865.png, attachment:panel-archived-comments-before-light-1440.4ed69b3c0c21ec988b6b1b6d5931aaa0.png, attachment:panel-archived-comments-before-light-1920.ba1b0466c80264a3c7d2e8c8ef46b25e.png, attachment:panel-archived-comments-before-light-390.1c7727aa16e973101fdefd52c35dde98.png
+- at: 2026-12-27T23:46:08.877196+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-archived-relationships-after-dark-1440.d874571d1bec2b57f45e85ecc668cb76.png, attachment:panel-archived-relationships-after-dark-1920.819d64d0b1928fcd70cf5975094a8d4b.png, attachment:panel-archived-relationships-after-dark-390.4a1c6f398c1329e4d4d3e68207966e35.png, attachment:panel-archived-relationships-after-light-1440.e832e5d600b2b1d8996e1a05149b5569.png, attachment:panel-archived-relationships-after-light-1920.0429003c7dacca6ec35f5974151404db.png, attachment:panel-archived-relationships-after-light-390.ec9e8b46974e311069a7c286b9e78a0b.png, attachment:panel-archived-relationships-before-dark-1440.22e30558f026134ab0b983bd08ecc441.png, attachment:panel-archived-relationships-before-dark-1920.2325e6b2cae1fa3a32cdac656a67168c.png, attachment:panel-archived-relationships-before-dark-390.568eac40c3daacb0eb058cceb4731c3d.png, attachment:panel-archived-relationships-before-light-1440.a2a0233b2636f6e543bd8be88d34fb67.png, attachment:panel-archived-relationships-before-light-1920.f8f1241be1f7cfd77d1a41931790549f.png, attachment:panel-archived-relationships-before-light-390.d2715a53c930bfb448e57df06186fbe0.png
+- at: 2026-12-27T23:46:09.373838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-archived-timeline-after-dark-1440.f75452ab0520093ba4735b77c1ff1355.png, attachment:panel-archived-timeline-after-dark-1920.b41dfd6523e0a913d771876c1808c1d9.png, attachment:panel-archived-timeline-after-dark-390.627b9df7aebb8c6d7fe7fba517f9591f.png, attachment:panel-archived-timeline-after-light-1440.ea6a62ea132a60d055297cc9d7a87341.png, attachment:panel-archived-timeline-after-light-1920.f778c0f45b0ae6d44187360999352df1.png, attachment:panel-archived-timeline-after-light-390.7500ec1342658a652662bc5c63cc4ff4.png, attachment:panel-archived-timeline-before-dark-1440.c3a2627fcd7ad576f48a24bfe6609ffe.png, attachment:panel-archived-timeline-before-dark-1920.dfd3b90b93dd9bcbce987828715de1a2.png, attachment:panel-archived-timeline-before-dark-390.f915589b975c7a0b58c4703ffe6a9e0a.png, attachment:panel-archived-timeline-before-light-1440.9249f26a7c94a933b4b3755e827a186b.png, attachment:panel-archived-timeline-before-light-1920.42ce4baa967790229569dd5e8c19b7fb.png, attachment:panel-archived-timeline-before-light-390.1877637067e13d41171ccc2f49929120.png
+- at: 2026-12-27T23:46:09.888255+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-archived-commits-after-dark-1440.01b6900a3d606961113207b4b18d1e7a.png, attachment:panel-archived-commits-after-dark-1920.9bf80a3e28110d708d6401bef03bf016.png, attachment:panel-archived-commits-after-dark-390.2969d1424be1d08c93321390c86f2429.png, attachment:panel-archived-commits-after-light-1440.95f8edbc17072e874f96e7e8fd662ca6.png, attachment:panel-archived-commits-after-light-1920.d7f583522729964494b7c04007b591e5.png, attachment:panel-archived-commits-after-light-390.b587fb8ad6e48a85a6fa46dfeec9767e.png, attachment:panel-archived-commits-before-dark-1440.b672878f02e40d35d725294a18f167dc.png, attachment:panel-archived-commits-before-dark-1920.43c41e9da110f425e09c59cc277b1812.png, attachment:panel-archived-commits-before-dark-390.009d14db22f3b11667c7d62540199023.png, attachment:panel-archived-commits-before-light-1440.9a7d3aeb499c5da4f927bd36055f569b.png, attachment:panel-archived-commits-before-light-1920.d2f25fbe25ade3cc0ee6416415b98c4e.png, attachment:panel-archived-commits-before-light-390.ffee61efcbfb6df11f5e0dc731e984b4.png
+- at: 2026-12-27T23:46:10.406922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-archived-references-after-dark-1440.5c6dc66e6813629abc44f4eecdd78dfa.png, attachment:panel-archived-references-after-dark-1920.18ca0bf24b8f354e3a7f720d11298cae.png, attachment:panel-archived-references-after-dark-390.c1d467ac228061ea0e192665805a941d.png, attachment:panel-archived-references-after-light-1440.9f1bc47af5b581d33728305ecd971f45.png, attachment:panel-archived-references-after-light-1920.522a72e67eecbf445b2f3819ee276da4.png, attachment:panel-archived-references-after-light-390.05180ce80d6b2ca3637e894886957e9c.png, attachment:panel-archived-references-before-dark-1440.ea8473a4ebcc3419b4c551f99c4eb027.png, attachment:panel-archived-references-before-dark-1920.ec79c0636a54634ea9be5f79e113ea5f.png, attachment:panel-archived-references-before-dark-390.1c6d420a263550dc16befe2684f77e1e.png, attachment:panel-archived-references-before-light-1440.d4725eec63c97b7205a2c6cdf2321ff7.png, attachment:panel-archived-references-before-light-1920.db22283012e7791c80828ea8b2069540.png, attachment:panel-archived-references-before-light-390.74ee5ad84078d0d79250d8590ec38dad.png
+- at: 2026-12-27T23:46:10.903168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-deleted-fields-after-dark-1440.55939b1253bc90828ffc7eeda5bdd03b.png, attachment:panel-deleted-fields-after-dark-1920.8eb1110ca3ccd171af45714d15c8d100.png, attachment:panel-deleted-fields-after-dark-390.2125ce162ab87b925ad1f956439ed767.png, attachment:panel-deleted-fields-after-light-1440.b4039055ba0c9472f6250b30b4cf28c1.png, attachment:panel-deleted-fields-after-light-1920.9a0de4ee5f8e58d6493bed9794e529bf.png, attachment:panel-deleted-fields-after-light-390.06fd6e69658a71df9eab5f9c87dab90f.png, attachment:panel-deleted-fields-before-dark-1440.10e9e986a992088f9b690e475b7a01a6.png, attachment:panel-deleted-fields-before-dark-1920.5694d232354d4f799b5afe2752aa537a.png, attachment:panel-deleted-fields-before-dark-390.434cc9aa416fc859ec004334bbf75ed2.png, attachment:panel-deleted-fields-before-light-1440.0551535eda0301ee19492b72595ab7d5.png, attachment:panel-deleted-fields-before-light-1920.c6665789de9a18f7e308bbc43ed75b31.png, attachment:panel-deleted-fields-before-light-390.3cf7435ba1b844cee5b03868955a3339.png
+- at: 2026-12-27T23:46:11.403339+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-deleted-relationships-after-dark-1440.92ab16f14f2dca5ad57a68656fdce30b.png, attachment:panel-deleted-relationships-after-dark-1920.e33cf746953379b6503e4d3abaac6a56.png, attachment:panel-deleted-relationships-after-dark-390.163908899987edd45297830746c84304.png, attachment:panel-deleted-relationships-after-light-1440.e5ad5753a5926c7ec83bf1c4fcc7b427.png, attachment:panel-deleted-relationships-after-light-1920.43022bf280cb06fdd9fae64b06b89901.png, attachment:panel-deleted-relationships-after-light-390.15ce9f22974e8cc2a4042f1ca3622899.png, attachment:panel-deleted-relationships-before-dark-1440.10defe94388e373be7db9d9f8556a5c9.png, attachment:panel-deleted-relationships-before-dark-1920.4c1c12c6f96e0d50d0735ac998f299d3.png, attachment:panel-deleted-relationships-before-dark-390.3db0a61554dcb16e8fe13e8241ccae56.png, attachment:panel-deleted-relationships-before-light-1440.309a4b7aa0002250a2439e0412202bc4.png, attachment:panel-deleted-relationships-before-light-1920.b784312c79fd1f6f0e041fc4183d6b30.png, attachment:panel-deleted-relationships-before-light-390.8d96a766a9e19653686951dc53e89dc1.png
+- at: 2026-12-27T23:46:11.887568+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-active-load-error-after-dark-1440.b8c958253d831b361f6d85346d07e69b.png, attachment:panel-active-load-error-after-dark-1920.5ff759aae307920cc9e292ff10bfc43d.png, attachment:panel-active-load-error-after-dark-390.37c0746138108473cf6c6441c99455d7.png, attachment:panel-active-load-error-after-light-1440.f60c61ac647f5290d45d0ec40e940bec.png, attachment:panel-active-load-error-after-light-1920.969b7f1aa8d48631cf75f6cddaa8d6e4.png, attachment:panel-active-load-error-after-light-390.2f8296dd6673b5a0ae44219604123fcc.png, attachment:panel-active-load-error-before-dark-1440.a0af34881059b5fc6b16d6c9caa21979.png, attachment:panel-active-load-error-before-dark-1920.9b7485dbd2a4e709e13b07a876922643.png, attachment:panel-active-load-error-before-dark-390.eb64d8d9dab166571a9a60eeb3b69b58.png, attachment:panel-active-load-error-before-light-1440.7a1ac1c02e442a3f37e8e0c34083de17.png, attachment:panel-active-load-error-before-light-1920.303b5cd00be6d79e7ee51e72f6096f34.png, attachment:panel-active-load-error-before-light-390.404c98aa3f596c65aae203581c3f33b5.png
+- at: 2026-12-27T23:46:12.358892+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:large-archived-after-dark-1440.ecaa2858959046fd33884f0b4ed0c4c5.png, attachment:large-archived-after-dark-1920.6a70c3918799ae8f8f4c082e6908bb8d.png, attachment:large-archived-after-dark-390.ef0f7cded5b0d4ca1f6cca38867d0382.png, attachment:large-archived-after-light-1440.c74ce6dacbbc890048b435ca462aa5e9.png, attachment:large-archived-after-light-1920.1d1757ee2d573f46b911d1ee1e2171b0.png, attachment:large-archived-after-light-390.f3e7815b4129af26e6af7802197f6065.png, attachment:large-archived-before-dark-1440.adbe9f7bf295325ade9bf49e01a9b708.png, attachment:large-archived-before-dark-1920.6f3baa6a3cff0daf4a92a20ff36ae1b1.png, attachment:large-archived-before-dark-390.91d247e26faa36cd81f8e4b0830f96d2.png, attachment:large-archived-before-light-1440.e5a537b23e5b49f12ee51159dc6e11c7.png, attachment:large-archived-before-light-1920.c65bca6a7f327a39d3e35d923e1fa92c.png, attachment:large-archived-before-light-390.7a918e99d1cd63509db5401070f0373c.png
+- at: 2026-12-27T23:47:44.339571+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:47:48.280612+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:47:52.697792+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:47:56.791603+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:48:01.587643+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:48:04.977216+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:48:09.159412+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:49:37.032647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T23:59:59.561596+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-28T00:00:31.266261+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca684b1b34de6ee5dce123ddf9bed564af6ddd77ee1794c64e1f0b5791627ef5
+- at: 2026-12-28T00:04:24.005320+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-28T00:04:45.912411+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

@@ -1,0 +1,65 @@
+title: 'lotar list parent: finds no children across repos: parent:beta:BET-1 is always empty, and --all-repos leaves out an epic''s children in other repos'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T23:36:56.320194+00:00
+modified: 2026-12-27T23:43:44.000718+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2201
+  - DEV-1063
+description: |-
+  `parent:` finds no child whose epic is in another registered repo, although a ticket's `parent` and an epic's `children` may name one as `<repo>:<ID>` (DEV-1063, `docs/help/task.md`, "Tasks in another repo"). `docs/help/list.md` promises "tasks whose `parent` is one of them, or that one lists in its `children`" and names no exception. The answer is an empty list without a warning, and `-parent:` leaves nothing out.
+
+  Reproduced with lotar 0.18.0-next.69 in two scratch repos, `a` (project APP, `repos: {beta: ../b, me: .}`) and `b` (project BET):
+
+  - APP-2 has `parent: beta:BET-1`; `lotar task relationships APP-2` shows it. `lotar list parent:beta:BET-1` and `parent:BET-1` find nothing. REST `GET /api/tasks/list?parent=beta:BET-1`, MCP `task_list` and `lotar stats distribution --filter` find nothing either.
+  - `lotar list -- -parent:beta:BET-1` still lists APP-2.
+  - Epic APP-4 has `children: [beta:BET-2, APP-5]`. `lotar list --all-repos parent:APP-4` lists only APP-5, though `lotar show APP-4` says "Children (0 of 2 done)" with both. `-parent:APP-4` still lists BET-2.
+
+  Not tried: a `lotar serve` hub that serves both folders.
+
+  ## Cause
+  `apply_parent_filter` in `crates/lotar-tasks/src/services/task_list.rs` parses the wanted IDs and each task's `parent` with `TaskId::parse(..).ok()`, which drops `<repo>:<ID>`. The parent's `children` are read only from the storage being listed, so under `--all-repos` another repo never learns that APP-4 lists its ticket.
+
+  ## Fix
+  Reuse `external_tasks::parse`, `canonical` and `qualify`. A plain ID names this repo's ticket first; only when its project is in no tasks folder here and in exactly one registered repo does it mean that repo's, the rule relationships already use. Compare the ticket meant (repo folder and ID), not the repo name alone: the same repo can be registered under different names. The other repo is only read, never written.
+
+  ## Done when
+  - [ ] Tests written first and failing: in a repo with `parent: beta:BET-1` on APP-2, `parent:beta:BET-1` and `parent:BET-1` list APP-2, in any letter case of the ID
+  - [ ] `-parent:beta:BET-1` leaves APP-2 out
+  - [ ] `lotar list --all-repos parent:APP-4` lists the children in both repos (APP-5 and BET-2), `-parent:APP-4` leaves out both
+  - [ ] A child that names the epic by `parent` is also found when the other repo is missing or can't be read; children only the epic lists can't be known then, and the command doesn't fail
+  - [ ] An unregistered repo name matches nothing extra and never matches a local ticket with the same ID
+  - [ ] `lotar list`, REST, MCP and `--filter`/`--select` give the same answer (they share the query)
+  - [ ] A hub that serves both folders is tried with REST `parent=APP-4`: both children are listed, covered by a test
+  - [ ] `parent:DEV-1` within one repo behaves as before and opens no other repo
+  - [ ] `docs/help/list.md` says that `parent:` takes `<repo>:<ID>`
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T23:37:30.090546+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1063"]}'
+- at: 2026-12-27T23:37:49.193768+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:43:42.778574+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T23:43:44.000718+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

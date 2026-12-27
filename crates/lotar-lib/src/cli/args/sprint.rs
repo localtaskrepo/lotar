@@ -43,7 +43,7 @@ pub enum SprintAction {
     Calendar(SprintCalendarArgs),
     /// Summarize completed sprint velocity over time
     Velocity(SprintVelocityArgs),
-    /// Remove dangling sprint references from tasks
+    /// Remove deleted sprints from the legacy `sprints` field in task files
     CleanupRefs(SprintCleanupRefsArgs),
     /// Normalize sprint files to canonical formatting
     Normalize(SprintNormalizeArgs),
@@ -53,7 +53,7 @@ pub enum SprintAction {
     Move(SprintMoveArgs),
     /// Detach tasks from a sprint
     Remove(SprintRemoveArgs),
-    /// Delete a sprint file and optionally clean up dangling references
+    /// Delete a sprint and take its tasks out of it for good; the tasks themselves stay unchanged
     Delete(SprintDeleteArgs),
     /// List tasks that are not assigned to any sprint
     Backlog(SprintBacklogArgs),
@@ -420,7 +420,7 @@ pub struct SprintDeleteArgs {
     /// Confirm deletion; required with JSON output or non-interactive input
     #[arg(long)]
     pub force: bool,
-    /// Automatically remove dangling sprint references after deleting the sprint
+    /// Also remove deleted sprints from the legacy `sprints` field in task files
     #[arg(long = "cleanup-missing")]
     pub cleanup_missing: bool,
 }

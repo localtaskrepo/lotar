@@ -1,16 +1,18 @@
 title: lotar list status:örs misses a ticket saved as Örs, where lotar stats counts both as one
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T22:56:44.907368+00:00
-modified: 2026-12-27T23:09:19.816790+00:00
+modified: 2026-12-27T23:39:12.730290+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2184
   - DEV-2193
+  - DEV-2190
+  - DEV-2197
 comments:
 - date: 2026-12-27T23:09:10.704750+00:00
   author: claude
@@ -42,8 +44,19 @@ comments:
       reason: the merge runs them
     next: Review; merge DEV-2184 too before comparing with lotar stats
   job: job-20261227T225713.990Z-3
+- date: 2026-12-27T23:22:51.948027+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: commit `5f84a33b39e0` on `agent/DEV-2189` (`crates/lotar-core/src/types.rs`, `crates/lotar-lib/tests/dev2189_filter_letter_case_test.rs`), `crates/lotar-tasks/src/services/task_list.rs`, callers of `canonical_key`/`enum_token_eq`, and related tickets `DEV-2184` and `DEV-2193`.
+    - **Correctness**: `eq_letters`, `canonical_key` and `TaskType::cmp` use Unicode `to_lowercase()` (keeping the ASCII fast path in `eq_letters`), matching `Spellings::of` in `DEV-2184`. Positive, flag and negated filters for `status`, `priority` and `type` are covered by the new regression test. Clean merge with `main` and `agent/DEV-2184`.
+    - **Checks rerun**: `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^dev2189_filter_letter_case_test::/)'`, `cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks`, and `npm run lint` all passed; worktree is clean.
+    - **Findings**: none; no follow-up tickets filed.
+  job: job-20261227T230920.053Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ba3691341573d6e252da8a2538aa18aa9551974244da3fe04ed1c0d088d3ffd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74f7fe68de1e5b7b20cce522a0c313dc48b152e7196039044d128a4e08108a32
 description: |-
   **Found** (DEV-2184): with two tickets in status `Örs` and `örs`, `lotar list status:Örs` lists 1 ticket and `lotar stats distribution --field status` counts 2.
 
@@ -111,4 +124,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T23:19:37.805360+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74f7fe68de1e5b7b20cce522a0c313dc48b152e7196039044d128a4e08108a32
+- at: 2026-12-27T23:22:52.812096+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-27T23:23:17.238533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-27T23:24:20.895813+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2190"]}'
+- at: 2026-12-27T23:39:12.730290+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2197"]}'
 fix_provider: claude

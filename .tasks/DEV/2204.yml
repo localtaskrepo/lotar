@@ -1,0 +1,65 @@
+title: A mistyped --tasks-dir creates an empty .tasks folder and answers 'No tasks found'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T23:48:55.141492+00:00
+modified: 2026-12-27T23:57:34.546147+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1825
+  - DEV-2203
+description: |-
+  A lotar command whose `--tasks-dir` or `LOTAR_TASKS_DIR` names a folder that doesn't exist creates it, empty, and then answers as if the project had no tickets. Agents that guess a repo's path wrong read "No tasks found" or "Task not found" as the truth, and may file a duplicate. The folder that is left behind misleads the next agent too. Found in the friction pass DEV-2203.
+
+  ## Evidence
+
+  - Reproduced on `0.18.0-next.69` in a scratch folder: `lotar --tasks-dir <missing>/.tasks list foo` exits 0 with "No tasks found matching the search criteria." (JSON: `status: success`, total 0) and creates `<missing>/.tasks` with its parent folders.
+  - `stats tags`, `config show`, `agent queue`, `agent list-jobs`, `show`, `status` and `comment` create it as well. The last three then say "Task '…' not found".
+  - Without `--tasks-dir`, `list` in a folder without `.tasks` creates nothing.
+  - Misled between 2026-12-25 and 2026-12-27: STD-1429, STD-1502, STD-1508, QIS-680 and QIS-695. QIS-695 searched for open tickets that way and got none.
+  - Folders in `~/Development` that hold only an empty `.tasks`: `qis`, `opgate`, `autospec`, `home-network`; the real repos are elsewhere. `autospec` was created at the moment STD-1429 ran `lotar show ASP-27` with that path. `cd ~/Development/opgate || cd <the real path>` now stops at the empty folder.
+
+  ## Cause
+
+  - `crates/lotar-core/src/workspace.rs` (about lines 37-83) runs `create_dir_all` on a missing path from `--tasks-dir` or `LOTAR_TASKS_DIR`.
+  - `Storage::new` in `crates/lotar-core/src/storage/manager.rs` creates it too, so fixing only the first place is not enough.
+
+  ## Done when
+
+  - [ ] Commands that read (`list`, `show`, `stats`, `config show`, `agent queue`, `agent list-jobs` and the others) with a missing `--tasks-dir` or `LOTAR_TASKS_DIR` exit non-zero, name the path and create nothing, in text and JSON
+  - [ ] Commands that change an existing ticket (`status`, `comment`, `task edit` and the others) do the same
+  - [ ] When a registered repo owns the ID's prefix, the error for a ticket ID names that repo's tasks folder
+  - [ ] Commands that start a workspace (`add`, project init, config writes) still create the folder
+  - [ ] An existing but empty tasks folder still works; `list` there says that the folder holds no project
+  - [ ] `docs/help/cli-tour.md`, `docs/help/main.md` and `docs/help/environment.md` no longer say that every missing path is created
+  - [ ] A test fails before the fix and passes after it
+
+  Leave the stray folders above alone; deleting them is not part of this ticket.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T23:49:44.400010+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2203"]}'
+- at: 2026-12-27T23:50:01.766983+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:57:33.870103+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T23:57:34.546147+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

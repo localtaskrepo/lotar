@@ -1,0 +1,35 @@
+title: 'Web ticket panel: skip retrying a stale-save field whose form took the outside value'
+status: Todo
+priority: Low
+type: Bug
+reporter: antigravity
+created: 2026-12-27T23:31:02.834835+00:00
+modified: 2026-12-27T23:31:30.658918+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-2194
+  related:
+  - DEV-2194
+description: |-
+  In `view/composables/task-panel/useTaskPanelPersistence.ts`, `reconcileStaleSave` drops queued edits for fields whose form took the outside value (`dropQueued(state, replaced)`), but the `retry` loop right below only skips `isHeld(field)`.
+
+  When a user edits a field, puts the original value back while the first save is in flight, and the first save returns 409 because the field changed elsewhere, `mergeServerTask` applies the outside value to the form without marking a conflict. `reconcileStaleSave` then builds `retry[field] = currentIntentFor(field)` (the outside value itself) and sends a redundant `POST /api/tasks/update` echoing the server's own value back (which can also trigger a spurious toast for status or race another outside edit).
+
+  ## Done when
+
+  - [ ] `reconcileStaleSave` skips retrying fields in `snapshot` that were replaced by the server value during `mergeServerTask` (not just `isHeld(field)`).
+  - [ ] A unit test in `view/__tests__/TaskPanel.staleSave.spec.ts` asserts that `api.updateTask` is called only once (no redundant retry) when a field put back behind a 409 takes the outside value, and fails before the fix.
+tags:
+- web-ui
+history:
+- at: 2026-12-27T23:31:13.745652+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:31:30.658918+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2194"]}'
