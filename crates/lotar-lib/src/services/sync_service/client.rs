@@ -2,6 +2,7 @@
 use crate::utils::time::Rfc3339;
 
 use super::*;
+use std::cell::OnceCell;
 
 #[derive(Clone)]
 pub(super) struct AuthContext {
@@ -14,11 +15,23 @@ pub(super) struct AuthContext {
 pub(super) struct SyncClient {
     pub(super) agent: ureq::Agent,
     pub(super) auth: AuthContext,
+    /// The HTTP status and message of the rate limit this run hit.
+    limit: OnceCell<(u16, String)>,
 }
 
 impl SyncClient {
     pub(super) fn new(auth: AuthContext) -> Self {
-        Self { agent: ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).build().into(), auth }
+        Self {
+            agent: ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).build().into(),
+            auth,
+            limit: OnceCell::new(),
+        }
+    }
+
+    /// The rate limit this run hit. From then on every request gets this error
+    /// without being sent.
+    pub(super) fn rate_limit(&self) -> Option<LoTaRError> {
+        self.limit.get().map(|(_, message)| LoTaRError::ValidationError(message.clone()))
     }
 }
 
@@ -151,7 +164,40 @@ pub(super) fn request_with_headers<B>(client: &SyncClient, req: ureq::RequestBui
     req
 }
 
+/// A failed request, with the HTTP status when the remote answered with an error.
+#[derive(Debug)]
+pub(super) struct RequestError {
+    status: Option<u16>,
+    pub(super) error: LoTaRError,
+}
+
+impl RequestError {
+    /// The remote turned the request down, so it certainly changed nothing.
+    /// Any other failure, such as a timeout or a 5xx, leaves that open.
+    pub(super) fn refused(&self) -> bool {
+        matches!(self.status, Some(400 | 401 | 403 | 404 | 410 | 422 | 429))
+    }
+}
+
+impl From<LoTaRError> for RequestError {
+    fn from(error: LoTaRError) -> Self {
+        Self { status: None, error }
+    }
+}
+
 pub(super) fn send_json_request(client: &SyncClient, req: ureq::RequestBuilder<ureq::typestate::WithBody>, body: Option<JsonValue>) -> LoTaRResult<JsonValue> {
+    send_request(client, req, body).map_err(|failure| failure.error)
+}
+
+/// [`send_json_request`] for callers that need to know whether the remote refused the request.
+pub(super) fn send_request(
+    client: &SyncClient,
+    req: ureq::RequestBuilder<ureq::typestate::WithBody>,
+    body: Option<JsonValue>,
+) -> Result<JsonValue, RequestError> {
+    if let Some((status, message)) = client.limit.get() {
+        return Err(RequestError { status: Some(*status), error: LoTaRError::ValidationError(message.clone()) });
+    }
     let req = request_with_headers(client, req);
     let mut resp = match body {
         Some(payload) => req.send_json(payload),
@@ -181,14 +227,16 @@ pub(super) fn send_json_request(client: &SyncClient, req: ureq::RequestBuilder<u
                         .map(|at| format!("the limit resets at {}", at.to_rfc3339()))
                 })
                 .unwrap_or_else(|| "retry later".to_string());
-            return Err(LoTaRError::ValidationError(format!("Remote API rate limit reached (HTTP {code}); {when}. Nothing after this point was synced.")));
+            let message = format!("Remote API rate limit reached (HTTP {code}); {when}. Nothing after this point was synced.");
+            let (status, message) = client.limit.get_or_init(|| (code, message));
+            return Err(RequestError { status: Some(*status), error: LoTaRError::ValidationError(message.clone()) });
         }
         let message = payload.trim();
         let detail = if message.is_empty() { format!("Remote API error (HTTP {})", code) } else { format!("Remote API error (HTTP {}): {}", code, message) };
-        return Err(LoTaRError::ValidationError(detail));
+        return Err(RequestError { status: Some(code), error: LoTaRError::ValidationError(detail) });
     }
 
-    parse_json_response(resp.body_mut())
+    Ok(parse_json_response(resp.body_mut())?)
 }
 
 pub(super) fn parse_json_response(body: &mut ureq::Body) -> LoTaRResult<JsonValue> {

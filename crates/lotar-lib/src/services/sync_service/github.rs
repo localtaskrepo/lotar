@@ -105,11 +105,11 @@ pub(super) fn github_search_issues(client: &SyncClient, repo: &str, filter: &str
     Ok(issues)
 }
 
-pub(super) fn github_create_issue(client: &SyncClient, repo: &str, payload: &GithubIssuePayload) -> LoTaRResult<u64> {
+pub(super) fn github_create_issue(client: &SyncClient, repo: &str, payload: &GithubIssuePayload) -> Result<u64, RequestError> {
     let url = format!("{}/repos/{}/issues", client.auth.api_base, normalize_github_repo(repo));
     let req = client.agent.post(&url);
-    let response = send_json_request(client, req, Some(payload.to_json(false)))?;
-    response.get("number").and_then(|v| v.as_u64()).ok_or_else(|| LoTaRError::SerializationError("Missing GitHub issue number".to_string()))
+    let response = send_request(client, req, Some(payload.to_json(false)))?;
+    response.get("number").and_then(|v| v.as_u64()).ok_or_else(|| LoTaRError::SerializationError("Missing GitHub issue number".to_string()).into())
 }
 
 pub(super) fn github_update_issue(client: &SyncClient, repo: &str, number: u64, payload: &GithubIssuePayload) -> LoTaRResult<()> {

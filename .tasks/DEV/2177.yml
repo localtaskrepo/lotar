@@ -1,16 +1,44 @@
 title: lotar release backlog 'release:1.0.0' lists every open ticket without a release plus the ones in 1.0.0
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T22:20:48.716966+00:00
-modified: 2026-12-27T22:24:21.789651+00:00
+modified: 2026-12-27T22:30:49.336453+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2176
   - DEV-1907
+  - DEV-2168
+comments:
+- date: 2026-12-27T22:30:37.263363+00:00
+  author: claude
+  text: |-
+    `lotar release backlog 'release:1.0.0'` now lists nothing: a `release:` filter only narrows the backlog.
+
+    - **Fix:** `run_backlog` in `release_service.rs` drops every ticket that is in a release, after the query. `backlog_input`, which added `none` to the query, is gone. CLI, REST (also `ids=`) and MCP share this.
+    - **Test:** one new test in `dev393_releases_test.rs`, failing before the fix. It runs `1.0.0`, `#1`, a label, `>=1.0`, `none` and `none,1.0.0` over CLI, REST (`query`, `releases`, `ids`) and MCP. `release:nope` is still an error (CLI and REST), and `lotar list 'release:none,1.0.0'` still finds both kinds.
+    - **Sprint backlog:** checked with a ticket in sprint 1: `lotar sprint backlog 'sprint:1'` lists nothing, so no change there.
+    - **Help:** `docs/help/releases.md` says a filter that names a release finds nothing here, and gives the `lotar list` call for a release's open tickets.
+    - **Overlap:** none. `main` has one newer commit (`2c7e9e751`, DEV-2168) in other files, and the trial merge is clean.
+  report:
+    commits:
+    - hash: 9674bd819
+      what: release backlog keeps only tickets without a release, whatever the query says
+    checks:
+    - command: 'cargo nextest run: dev393 releases, hub records, filter hint, REST contract, move and release_service tests (65)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T222118.339Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec9e16bf7ad2fb29b3410c91e801b786df0f4722adf649f1c1b4343d4adc854
 description: |-
@@ -40,12 +68,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that fails before the fix covers a backlog query with `release:<version>` while that release holds an open ticket and another open ticket has no release, over CLI, REST and MCP.
-  - [ ] No ticket that is in a release is ever listed in the release backlog, whatever `release:` term or `releases` parameter is given. `release:1.0.0`, `release:#1`, a label and `release>=1.0` give an empty backlog.
-  - [ ] `release:none` and `release:none,1.0.0` list the tickets without a release.
-  - [ ] A value that names no release or version range still gives the error it gives today.
-  - [ ] The empty text output says "No open ticket without a release matched the query."
-  - [ ] Without a `release:` filter the backlog, its order, its total and `ids=` are unchanged, and `lotar list 'release:none,1.0.0'` still finds both kinds.
+  - [x] A test that fails before the fix covers a backlog query with `release:<version>` while that release holds an open ticket and another open ticket has no release, over CLI, REST and MCP.
+  - [x] No ticket that is in a release is ever listed in the release backlog, whatever `release:` term or `releases` parameter is given. `release:1.0.0`, `release:#1`, a label and `release>=1.0` give an empty backlog.
+  - [x] `release:none` and `release:none,1.0.0` list the tickets without a release.
+  - [x] A value that names no release or version range still gives the error it gives today.
+  - [x] The empty text output says "No open ticket without a release matched the query."
+  - [x] Without a `release:` filter the backlog, its order, its total and `ids=` are unchanged, and `lotar list 'release:none,1.0.0'` still finds both kinds.
 tags:
 - cli
 - spare
@@ -77,3 +105,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec9e16bf7ad2fb29b3410c91e801b786df0f4722adf649f1c1b4343d4adc854
+- at: 2026-12-27T22:30:37.096780+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T22:30:37.618895+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2168"]}'
+- at: 2026-12-27T22:30:49.336453+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

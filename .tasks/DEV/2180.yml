@@ -1,0 +1,39 @@
+title: 'Web ticket panel: the Relationships, Timeline, Commits and References tabs can''t be opened on an archived or deleted ticket'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-27T22:29:56.682594+00:00
+modified: 2026-12-27T22:29:58.078895+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-2179
+  related:
+  - DEV-2178
+description: |-
+  On an archived or a soft-deleted ticket, all five tabs of the web panel are disabled, so only the comments can be read. To see the ticket's links, history, commits or references you must unarchive or restore it first.
+
+  Seen in the browser with `0.18.0-next.68`, at 1440 and 390 px wide: open `/task/<ID>` of an archived ticket. Every tab button is disabled, and so is "Refresh comments". On an active ticket the same tabs work.
+
+  Cause: `view/components/TaskPanel.vue` wraps the whole form in `<fieldset class="task-panel__form-fieldset" :disabled="isReadOnly">`, and the tab list sits inside it. A disabled fieldset disables every button in it, also those that only read.
+
+  The Timeline of a deleted ticket also needs DEV-2179, because its endpoint answers 404 today.
+
+  ## Done when
+
+  - [ ] On an archived and on a deleted ticket, every tab opens by mouse and by keyboard, and shows what the ticket has.
+  - [ ] Buttons that only read work there too: refresh and reload, filters, "Show deleted" and links.
+  - [ ] Everything that changes the ticket stays disabled or hidden there: fields, tags, owner, custom fields, relationships, references, attachments, and adding, editing, deleting or answering comments.
+  - [ ] The Relationships tab's hint fits the case: it says "Restore this task" on an archived ticket too, where the button is called "Unarchive".
+  - [ ] If a tab can't load its data, it says so in the tab; the panel stays usable.
+  - [ ] An active ticket's panel doesn't change.
+  - [ ] A smoke test that failed before opens each tab on an archived and on a deleted ticket, and checks that no edit is possible (`ui.archive.smoke.spec.ts` and `ui.soft-delete.smoke.spec.ts` exist).
+tags:
+- ui
+history:
+- at: 2026-12-27T22:29:58.078895+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

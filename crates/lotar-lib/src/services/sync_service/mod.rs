@@ -80,6 +80,10 @@ mod retry_safety_tests;
 mod push_characterization_tests;
 
 #[cfg(test)]
+#[path = "../../../tests/common/sync_push_refusals.rs"]
+mod push_refusal_tests;
+
+#[cfg(test)]
 mod test_support;
 
 #[cfg(test)]

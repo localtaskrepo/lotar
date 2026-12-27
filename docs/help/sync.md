@@ -274,13 +274,15 @@ A pull leaves the task's value alone, with a warning, when the Jira field holds 
 
 ## Results and reports
 
-Each run prints how many tasks or issues it created, updated, skipped and failed, followed by any warnings. A failed task or issue does not stop the run, but the command then exits with status 1 and the result's `status` is `partial` instead of `ok` (also over REST and MCP, and in the report), so scripts and cron jobs notice. The warnings say what failed. A push that saved an issue but could not set its Jira status, or close a new GitHub issue, counts as failed too: the message says what was done, such as `ENG-9 created, status not set`, and the report lists only the fields that were sent. A new issue stays linked to its task, so the next push updates it and tries the status again. `--format json` prints the same summary.
+Each run prints how many tasks or issues it created, updated, skipped and failed, followed by any warnings. A failed task or issue does not stop the run (a rate limit does, see below), but the command then exits with status 1 and the result's `status` is `partial` instead of `ok` (also over REST and MCP, and in the report), so scripts and cron jobs notice. The warnings say what failed. A push that saved an issue but could not set its Jira status, or close a new GitHub issue, counts as failed too: the message says what was done, such as `ENG-9 created, status not set`, and the report lists only the fields that were sent. A new issue stays linked to its task, so the next push updates it and tries the status again. `--format json` prints the same summary.
+
+When GitHub or Jira limits the rate, a push stops at that task: it counts as failed, the message says when to retry, and nothing more is sent. What was pushed before stays, with its links and in the report. The tasks after it are not in the report; push again later to send them. A pull that hits a rate limit stops with an error.
 
 Every run except a dry run writes a report to `.tasks/@reports/`. The Sync page in the web UI lists the reports and every task in them. Change the folder with `sync.reports_dir`, or turn reports off with `sync.write_reports: false`.
 
 ## When a create was interrupted
 
-Before sync creates an issue or a task, it notes the job in `.tasks/.sync-pending.json`. If it cannot tell whether the create worked (for example, the network dropped), it stops with **Indeterminate sync creation** and will not create that item again on its own. This protects you from duplicates.
+Before sync creates an issue or a task, it notes the job in `.tasks/.sync-pending.json`. If it cannot tell whether the create worked (for example, the network dropped or the server answered with an error of its own, such as HTTP 500), it reports **Indeterminate sync creation** and will not create that item again on its own. Later pushes and pulls of the project stop with the same message until you fix it. This protects you from duplicates.
 
 To fix it:
 
@@ -289,6 +291,8 @@ To fix it:
 3. If it was not, remove that entry from the file and run the command again.
 
 Do not delete the file to get rid of the error. Leave `.tasks/.sync-pending.lock` alone too. Both are runtime files, kept out of git by the `.tasks/.gitignore` LoTaR writes; an older `.gitignore` needs a `.sync-pending.json` line added by hand (see [serve](serve.md)).
+
+An issue that GitHub or Jira refuses on a push (HTTP 400, 401, 403, 404, 410, 422 or 429), such as one with a value it does not accept, leaves no entry: the task counts as failed with the server's message, and the next push tries it again.
 
 An issue the project refuses on a pull, such as one with a blank title or an unknown status, leaves no entry: it counts as failed, and the next pull tries it again.
 

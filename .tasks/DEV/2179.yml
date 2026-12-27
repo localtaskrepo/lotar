@@ -1,0 +1,75 @@
+title: lotar task timeline says 'Task not found' for a deleted ticket that lotar show prints; REST and MCP do too
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:29:46.794978+00:00
+modified: 2026-12-27T22:31:15.172449+00:00
+effort: 2.28pt
+relationships:
+  blocks:
+  - DEV-2180
+  related:
+  - DEV-2178
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90cb38a64516ed8974fc975f1c352fa0cc658403d4dd32f049c79a1f3bfb5ed6
+description: |-
+  A soft-deleted ticket still has its history, and `lotar show`, `lotar task history` and `lotar task diff` read it. The timeline claims that the ticket doesn't exist.
+
+  Seen with `0.18.0-next.68` in a scratch workspace:
+
+  ```
+  lotar task delete AL-5 --force
+  lotar show AL-5            # prints it, marked Deleted
+  lotar task history AL-5    # lists its commits
+  lotar task timeline AL-5   # Task not found: AL-5 (exit 1)
+  ```
+
+  `GET /api/tasks/timeline?id=AL-5` answers 404, and MCP `task_timeline` answers `Task not found`.
+
+  Cause: `TaskTimelineService::build` (`crates/lotar-lib/src/services/task_timeline.rs`) reads the ticket with `TaskService::get`, which skips deleted ones. `TaskService::get_including_deleted` exists.
+
+  ## Done when
+
+  - [ ] `lotar task timeline <ID>` of a soft-deleted ticket lists its entries, the deletion included, in text and JSON (exit 0).
+  - [ ] `GET /api/tasks/timeline` and MCP `task_timeline` return the same entries.
+  - [ ] A ticket that never existed or was deleted with `--hard` still answers `Task not found` (exit 1, REST 404).
+  - [ ] The old ID of a moved ticket still shows the ticket it became.
+  - [ ] A test that failed before covers the command line, REST and MCP.
+  - [ ] `docs/help/task.md` (timeline), `docs/help/mcp-tools.md` and `docs/openapi.json` say that deleted tickets work.
+tags:
+- spare
+history:
+- at: 2026-12-27T22:29:48.574176+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:29:57.132077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2180"]}'
+- at: 2026-12-27T22:30:26.102003+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T22:30:26.617800+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T22:31:13.904303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:31:15.172449+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90cb38a64516ed8974fc975f1c352fa0cc658403d4dd32f049c79a1f3bfb5ed6

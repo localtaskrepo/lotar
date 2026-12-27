@@ -121,6 +121,36 @@ fn a_sync_with_failed_items_exits_non_zero() {
     assert!(String::from_utf8_lossy(&text.stderr).contains("1 failed item"), "{}", String::from_utf8_lossy(&text.stderr));
 }
 
+/// DEV-2170: GitHub's secondary limit is a 403 that says when to retry.
+#[test]
+fn a_rate_limited_push_keeps_what_it_did_and_blocks_nothing() {
+    let requests = Arc::new(Mutex::new(0));
+    let sent = requests.clone();
+    let url = server(move || {
+        let mut sent = sent.lock().unwrap();
+        *sent += 1;
+        if *sent == 1 { ("200 OK", json!({"number": 1}).to_string()) } else { ("403 Forbidden\r\nretry-after: 60", "{}".into()) }
+    });
+    let fixtures = sync_workspace("dev2170-fake-token", &url);
+    let root = fixtures.get_temp_path();
+    for title in ["two", "three", "four"] {
+        assert!(lotar(root, root).output_of(&["add", title, "-p", "GH"]).status.success());
+    }
+
+    let out = lotar(root, root).output_of(&["push", "origin", "--format", "json"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let line = stdout.lines().find(|line| line.contains("\"summary\"")).unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&out.stderr)));
+    let value: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{value}");
+    assert_eq!((&value["status"], &value["summary"]["created"], &value["summary"]["failed"]), (&"partial".into(), &1.into(), &1.into()), "{value}");
+    assert_eq!(value["warnings"].to_string().matches("retry in 60 s").count(), 1, "{value}");
+    assert_eq!(*requests.lock().unwrap(), 2, "nothing is sent after the limit");
+    assert_eq!(std::fs::read_to_string(root.join(".tasks/.sync-pending.json")).unwrap(), "[]");
+    let stored = value["report"]["stored_path"].as_str().unwrap_or_else(|| panic!("no stored report: {value}"));
+    let report: Value = serde_yaml_ng::from_str(&std::fs::read_to_string(root.join(".tasks/@reports").join(stored)).unwrap()).unwrap();
+    assert_eq!((entries(&report, "created").len(), entries(&report, "failed").len()), (1, 1), "{report}");
+}
+
 /// DEV-1912: the title is saved, but Jira has no way to the wanted status.
 #[test]
 fn a_push_whose_jira_status_change_is_refused_exits_non_zero() {

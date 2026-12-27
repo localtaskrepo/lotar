@@ -75,7 +75,7 @@ pub(super) fn jira_fetch_issue(client: &SyncClient, key: &str, fields: &[String]
     send_json_request(client, req.force_send_body(), None)
 }
 
-pub(super) fn jira_create_issue(client: &SyncClient, project: &str, payload: &JiraIssuePayload) -> LoTaRResult<String> {
+pub(super) fn jira_create_issue(client: &SyncClient, project: &str, payload: &JiraIssuePayload) -> Result<String, RequestError> {
     let mut fields = payload.fields.clone();
     if !fields.contains_key("project") {
         fields.insert("project".to_string(), json!({"key": project}));
@@ -84,8 +84,12 @@ pub(super) fn jira_create_issue(client: &SyncClient, project: &str, payload: &Ji
     let req = client.agent.post(&url);
     let mut body = JsonMap::new();
     body.insert("fields".to_string(), JsonValue::Object(fields));
-    let response = send_json_request(client, req, Some(JsonValue::Object(body)))?;
-    response.get("key").and_then(|v| v.as_str()).map(|s| s.to_string()).ok_or_else(|| LoTaRError::SerializationError("Missing Jira issue key".to_string()))
+    let response = send_request(client, req, Some(JsonValue::Object(body)))?;
+    response
+        .get("key")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .ok_or_else(|| LoTaRError::SerializationError("Missing Jira issue key".to_string()).into())
 }
 
 pub(super) fn jira_update_issue(client: &SyncClient, key: &str, payload: &JiraIssuePayload) -> LoTaRResult<()> {
@@ -126,6 +130,9 @@ pub(super) fn jira_transition_issue(client: &SyncClient, key: &str, status: &str
         // Jira lists no transition to the status an issue is already in, such
         // as a new issue's first status.
         let current = jira_fetch_issue(client, key, &["status".to_string()]).ok().and_then(|issue| read_jira_field(&issue, "status"));
+        if let Some(limit) = client.rate_limit() {
+            return Err(limit);
+        }
         if current.is_some_and(|current| field_values_match(&current, &FieldValue::String(status.to_string()))) {
             return Ok(());
         }

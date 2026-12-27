@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T21:52:14.235160+00:00
-modified: 2026-12-27T22:25:36.118244+00:00
+modified: 2026-12-27T22:30:40.920277+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -55,6 +55,7 @@ comments:
   job: job-20261227T222050.228Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c956a1ea917ee42c88927b61f3720e034501fd7b9eab7ab3c8759ec5be0630b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9ca6b373040d04a165b4df30dce9691dabf6c71ec437afd2748413b3b9c2adb
 description: |-
   Found while fixing DEV-2166, which covers the `project` parameter, not the filters.
 
@@ -160,4 +161,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T22:30:40.920277+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9ca6b373040d04a165b4df30dce9691dabf6c71ec437afd2748413b3b9c2adb
 fix_provider: claude

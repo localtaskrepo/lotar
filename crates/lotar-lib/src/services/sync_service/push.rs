@@ -13,6 +13,50 @@ fn state_failure_entry(task: &TaskDTO, reference: String, fields: Vec<String>, m
     make_entry_with_fields(SyncEntryStatus::Failed, Some(task.id.clone()), Some(reference), Some(task.title.clone()), fields, Some(message))
 }
 
+/// Records a task the remote's answer stopped before anything was saved.
+/// `action` is what the push was doing with its issue.
+fn fail_task(
+    remote: &SyncRemoteConfig,
+    task: &TaskDTO,
+    reference: Option<&str>,
+    action: &str,
+    err: &LoTaRError,
+    failures: &mut Vec<String>,
+    recorder: &mut SyncReportRecorder,
+) {
+    let label = provider_display_name(remote.provider);
+    let issue = reference.map_or_else(|| format!("issue for {}", task.id), |reference| format!("issue {reference}"));
+    failures.push(format!("Failed to {action} {label} {issue}: {err}"));
+    let message = format!("Failed to {action} {label} issue: {err}");
+    recorder.record(
+        SyncEntryStatus::Failed,
+        make_entry(SyncEntryStatus::Failed, Some(task.id.clone()), reference.map(str::to_string), Some(task.title.clone()), Some(message)),
+    );
+}
+
+/// The payload for one task. A rate limit during its lookups is an error: the
+/// payload would lack what they were for, and the push stops there. The error
+/// then stands for the warnings those lookups gave.
+fn build_payload(
+    remote: &SyncRemoteConfig,
+    task: &TaskDTO,
+    op: SyncOperation,
+    client: Option<&SyncClient>,
+    lookup: &mut LookupCache,
+    warnings: &mut Vec<String>,
+) -> LoTaRResult<PushPayload> {
+    let warned = warnings.len();
+    if remote.provider == SyncProvider::Jira {
+        ensure_jira_issue_types(lookup, client, remote, warnings);
+    }
+    let payload = PushPayload::build(remote, task, op, client, lookup, warnings);
+    if let Some(limit) = client.and_then(SyncClient::rate_limit) {
+        warnings.truncate(warned);
+        return Err(limit);
+    }
+    Ok(payload)
+}
+
 pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client: Option<&SyncClient>, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
     let SyncTarget { resolver, remote, task_id, dry_run } = target;
     let SyncSinks { recorder, warnings, journal } = sinks;
@@ -41,6 +85,10 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
     let label = provider_display_name(remote.provider);
 
     for (_id, mut task) in tasks {
+        // Sending more while limited can get an integration banned.
+        if client.is_some_and(|client| client.rate_limit().is_some()) {
+            break;
+        }
         // A project push doesn't look at an untagged task's file again; it may be gone by now.
         if task_id.is_none() && !carries_push_tag(remote, &task) {
             continue;
@@ -81,10 +129,13 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
         };
         match state {
             ReferenceState::Matching(reference) => {
-                if remote.provider == SyncProvider::Jira {
-                    ensure_jira_issue_types(&mut lookup, client, remote, warnings);
-                }
-                let mut payload = PushPayload::build(remote, &task, SyncOperation::Update, client, &mut lookup, warnings);
+                let mut payload = match build_payload(remote, &task, SyncOperation::Update, client, &mut lookup, warnings) {
+                    Ok(payload) => payload,
+                    Err(limit) => {
+                        fail_task(remote, &task, Some(&reference), "update", &limit, &mut failures, recorder);
+                        continue;
+                    }
+                };
                 let mut changed_fields = payload.field_names();
                 if payload.is_empty() {
                     skipped(recorder, &reference, "No changes to push");
@@ -107,6 +158,10 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 let replaceable = replaceable_labels(remote, &task, config.as_ref());
                 match payload.diff_against_remote(client, &target, &changed_fields, replaceable.as_ref()) {
                     Ok(fields) => changed_fields = fields,
+                    Err(err) if client.rate_limit().is_some() => {
+                        fail_task(remote, &task, Some(&reference), "read", &err, &mut failures, recorder);
+                        continue;
+                    }
                     Err(err) => {
                         warnings.push(format!("{} issue {} fetch failed; skipping diff: {}", label, reference, err));
                         // Sent unseen, these labels would remove the issue's others.
@@ -131,17 +186,7 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                     continue;
                 }
                 if let Err(err) = payload.send_update(client, &target) {
-                    failures.push(format!("Failed to update {} issue {}: {}", label, reference, err));
-                    recorder.record(
-                        SyncEntryStatus::Failed,
-                        make_entry(
-                            SyncEntryStatus::Failed,
-                            Some(task.id.clone()),
-                            Some(reference.clone()),
-                            Some(task.title.clone()),
-                            Some(format!("Failed to update {} issue: {}", label, err)),
-                        ),
-                    );
+                    fail_task(remote, &task, Some(&reference), "update", &err, &mut failures, recorder);
                     continue;
                 }
                 if let Err((field, err)) = payload.apply_remote_state(client, &target, false) {
@@ -162,10 +207,13 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
             }
             ReferenceState::None => {
                 if dry_run {
-                    if remote.provider == SyncProvider::Jira {
-                        ensure_jira_issue_types(&mut lookup, client, remote, warnings);
-                    }
-                    let payload = PushPayload::build(remote, &task, SyncOperation::Create, client, &mut lookup, warnings);
+                    let payload = match build_payload(remote, &task, SyncOperation::Create, client, &mut lookup, warnings) {
+                        Ok(payload) => payload,
+                        Err(limit) => {
+                            fail_task(remote, &task, None, "create", &limit, &mut failures, recorder);
+                            continue;
+                        }
+                    };
                     let message = format_field_list(&payload.field_names()).map(|fields| format!("Dry run: would create {}", fields));
                     recorder.record(
                         SyncEntryStatus::Created,
@@ -191,10 +239,13 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 if task_path.parent().expect("task has parent").metadata()?.permissions().readonly() {
                     return Err(LoTaRError::ValidationError("Local task directory is read-only; cannot attach sync reference".into()));
                 }
-                if remote.provider == SyncProvider::Jira {
-                    ensure_jira_issue_types(&mut lookup, Some(client), remote, warnings);
-                }
-                let payload = PushPayload::build(remote, &task, SyncOperation::Create, Some(client), &mut lookup, warnings);
+                let payload = match build_payload(remote, &task, SyncOperation::Create, Some(client), &mut lookup, warnings) {
+                    Ok(payload) => payload,
+                    Err(limit) => {
+                        fail_task(remote, &task, None, "create", &limit, &mut failures, recorder);
+                        continue;
+                    }
+                };
                 let destination = create_destination(remote)?;
                 // Journal order is the recovery contract: begin before the
                 // non-idempotent create, save_result once the remote identity is
@@ -207,7 +258,12 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 })?;
                 let (reference, target) = match payload.create(client, destination) {
                     Ok(created) => created,
-                    Err(err) => {
+                    Err(failure) if failure.refused() => {
+                        fail_task(remote, &task, None, "create", &failure.error, &mut failures, recorder);
+                        journal.withdraw(pending)?;
+                        continue;
+                    }
+                    Err(RequestError { error: err, .. }) => {
                         failures.push(format!("Failed to create {} issue for {}: {}; {}", label, task.id, err, journal.indeterminate()));
                         recorder.record(
                             SyncEntryStatus::Failed,
@@ -261,6 +317,10 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
         }
     }
 
+    // The failure that stopped the push comes first: only the first few are shown.
+    if client.is_some_and(|client| client.rate_limit().is_some()) && !failures.is_empty() {
+        failures.rotate_right(1);
+    }
     append_failure_warnings(&failures, warnings);
     Ok(())
 }
@@ -418,7 +478,7 @@ impl PushPayload {
     }
 
     /// Create the remote issue; returns the canonical reference and target.
-    pub(super) fn create(&self, client: &SyncClient, destination: &str) -> LoTaRResult<(String, PushTarget)> {
+    pub(super) fn create(&self, client: &SyncClient, destination: &str) -> Result<(String, PushTarget), RequestError> {
         match self {
             PushPayload::Jira(payload) => {
                 let key = jira_create_issue(client, destination, payload)?;
