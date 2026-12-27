@@ -1,11 +1,11 @@
 title: 'lotar list assigne=bob: a misspelled field with = finds nothing without a hint, where assigne:bob gets one'
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T02:49:52.536170+00:00
-modified: 2026-12-27T02:59:08.227883+00:00
+modified: 2026-12-27T03:16:26.003950+00:00
 effort: 3.69pt
 relationships:
   related:
@@ -44,8 +44,29 @@ comments:
       reason: the merge runs them once
     next: Review
   job: job-20261227T025051.091Z-55
+- date: 2026-12-27T03:15:58.545115+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed** `72f879a99` on `agent/DEV-1957` (`crates/lotar-core/src/utils/search_syntax.rs`, `crates/lotar-lib/src/cli/handlers/task/search.rs`, `crates/lotar-lib/tests/dev1957_absent_field_hint_test.rs`, `docs/help/list.md`) against DEV-1957, DEV-1644, DEV-1955, and `main` (`bf03a9428`, clean `git merge-tree`).
+    - **Scope & correctness:** `undeclared_fields` and `absent_field_hints` cover every Done-when case—empty results with absent `key=value` fields, excluded `-key=value` close to a real filter even when tickets match, `--project` and `--all-repos` scoping, case-insensitive/archived/deleted field presence checks, and suppression of `any_word` when a hint is shown. Matches, exit codes, JSON output, and fixed-field-list errors stay unchanged; `docs/help/list.md` documents the behavior next to the DEV-1644 hint.
+    - **Checks rerun** after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint`, `cargo nextest run --cargo-profile dev --no-tests=fail -E 'test(/^dev1957_|^dev1644_|^dev1584_|search_syntax::/)'` (21 passed), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed).
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (dev1957, dev1644, dev1584, search_syntax)
+      result: passed
+      reason: 21 passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts (4 passed)
+  job: job-20261227T025913.585Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac871158de8178aa904b69dc9c674c50eb0d7515dbb6f7dec511b2ee08f44f9c6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d691ff16d3355ec51f18aa488053cac00bbe8e6f03791215dea8c8142f6ce39
 description: |-
   `lotar list assigne=bob` (typo for `assignee`) finds nothing and doesn't say why, exit 0. With a colon, `assigne:bob`, the same typo gets a hint (DEV-1644). Found in the spare pass DEV-1955 (`0.18.0-next.51`).
 
@@ -115,4 +136,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T03:12:46.191809+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d691ff16d3355ec51f18aa488053cac00bbe8e6f03791215dea8c8142f6ce39
+- at: 2026-12-27T03:16:03.364334+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T03:16:26.003950+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

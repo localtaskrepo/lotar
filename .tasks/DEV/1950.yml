@@ -1,15 +1,16 @@
 title: lotar list parent:ab-1 finds no children where parent:AB-1 does, and MCP task_list refuses the documented parent parameter
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T02:26:05.221027+00:00
-modified: 2026-12-27T02:53:30.827559+00:00
+modified: 2026-12-27T03:17:11.234476+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1949
+  - DEV-1951
+  - DEV-1523
 comments:
 - date: 2026-12-27T02:33:18.995462+00:00
   author: claude
@@ -59,9 +60,49 @@ comments:
       reason: (4/4 in view/__tests__/docLinks.spec.ts)
     next: Merge
   job: job-20261227T023332.444Z-25
+- date: 2026-12-27T03:12:22.291492+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1950` is in `main`.
+
+    - Rebased `agent/DEV-1950` onto `main` (`9910cfd7ee36`): `25d3ea359143`
+    - Waited 48 s after CI for the merge of DEV-1951 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `25d3ea359143`: https://github.com/localtaskrepo/lotar/actions/runs/52047217668
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1950` onto `main` (`47ed58221bcb`): `3a655a9489e2`
+    - The CI run passed on `25d3ea359143`, and the rebase onto `main` was clean: `3a655a9489e2` landed without a new run
+    - Fast-forwarded `main` to `3a655a9489e2`
+    - Amended the pending `.tasks` changes into the merged commit: `bf03a94288ef`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bf03a9428
+      what: DEV-1950 lotar list parent:ab-1 finds no children where parent:AB-1 does, and MCP task_list refuses the documented parent parameter
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52047217668, on `25d3ea359143` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52047217668, on `25d3ea359143` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52047217668, on `25d3ea359143` before a clean rebase'
+- date: 2026-12-27T03:16:55.445414+00:00
+  author: automation
+  text: DEV-1950 is on main (`@localtaskrepo/lotar` at `bf03a9428`, `step lotar` at `bf03a9428`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bf03a94288ef90fd2b7a46f36676cbb731649e3c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9d2d7ad963baa9effa27393c398b622ba18171ca904243db3bbb14944a466b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5eb92e4bfb52e0dad4a097e6c537c7646eb3a4544f08f883c00ea262b449baa
+releases:
+- 34
 description: |-
   The search filter `parent:` only finds a ticket's children when the ID is typed in its exact letter case. In lowercase it finds nothing and gives no hint, and `-parent:` leaves the children in. `id:` ignores letter case, so the two filters disagree.
 
@@ -87,7 +128,6 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
 history:
 - at: 2026-12-27T02:26:13.844656+00:00
   actor: claude
@@ -159,4 +199,48 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T03:12:23.001633+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1951"]}'
+- at: 2026-12-27T03:12:25.112747+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
+- at: 2026-12-27T03:16:54.508695+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T03:16:57.944829+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T03:17:00.726698+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T03:17:04.027240+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T03:17:10.281864+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T03:17:11.234476+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

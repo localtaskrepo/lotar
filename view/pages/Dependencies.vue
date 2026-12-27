@@ -407,7 +407,7 @@ const activeSort = computed(() => {
 const sortOptions = computed(() => {
   const active = activeSort.value
   const fields = new Set(customFields.value)
-  if (active.startsWith('custom:')) fields.add(active.slice('custom:'.length))
+  if (normalizeSortBy(active)?.startsWith('custom:')) fields.add(active.slice('custom:'.length))
   const options = [
     ...OFFERED_SORTS.map((value) => ({ value: value as string, label: SORT_LABELS[value] })),
     ...[...fieldLabels(fields, Object.values(SORT_LABELS))].map(([name, label]) => ({

@@ -350,6 +350,9 @@ describe('Unified dependency search and view controls', () => {
             ['field:source_repo', 'Source repo', [...offered, 'Source repo']],
             ['field:status', 'Status (status)', [...offered, 'Status (status)']],
             ['nope', 'nope', [...offered, 'nope']],
+            ['custom:', 'custom:', [...offered, 'custom:']],
+            ['custom:   ', 'custom:', [...offered, 'custom:']],
+            ['field:', 'field:', [...offered, 'field:']],
         ])('shows the active sort %s as %s', async (sort_by, label, options) => {
             mocks.route.query = { project: 'DEV', sort_by, order: 'asc' }
             const wrapper = create()

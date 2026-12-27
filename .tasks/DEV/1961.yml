@@ -1,0 +1,59 @@
+title: lotar list assignee:none finds no unassigned tickets, and -assignee:none doesn't leave them out
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T03:16:15.842510+00:00
+modified: 2026-12-27T03:17:42.802618+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1959
+  - DEV-1954
+description: |-
+  `lotar list assignee:none` finds nothing, exit 0, even when tickets have no assignee. `lotar list -- -assignee:none` ("not unassigned") lists the unassigned ones. Only `assignee:__none__` works. Found in the spare pass DEV-1959.
+
+  **Why it matters:** the list itself prints `assignee: unassigned`, and `release:none` finds tickets without a release, so `none` and `unassigned` are natural guesses. The empty result reads as "every ticket has an assignee".
+
+  **Seen** (`0.18.0-next.52`, scratch project with 7 tickets, 7 unassigned):
+
+  - `lotar list assignee:none`, `assignee:unassigned`, `--assignee none`: "No tasks found", no hint.
+  - `lotar list -- -assignee:none`: all 7 tickets.
+  - `GET /api/tasks/list?assignee=none` (and `unassigned`): `total` 0; `__none__`: 7. MCP `task_list` in another project: 0 and 2.
+
+  **Cause:** the filter compares only with `__none__` (`crates/lotar-tasks/src/services/task_list.rs`, `assignee_none`) and takes any other word as a person's name.
+
+  ## Proposal
+
+  Read `none` and `unassigned` as `__none__`. DEV-1954 refuses these words as a new assignee and adds `names_nobody` in `crates/lotar-core/src/utils/member.rs`: reuse it. If that is not on `main` yet, wait for it.
+
+  ## Done when
+
+  - [ ] Failing tests come first: CLI, REST and MCP.
+  - [ ] `assignee:none` and `assignee:unassigned`, in any letter case, list the same tickets as `assignee:__none__`: in a `lotar list` query, with `--assignee`, in REST `assignee=` and `query=`, and in MCP `task_list`.
+  - [ ] Excluded (`-assignee:none`), they leave out the unassigned tickets, as `-assignee:__none__` does.
+  - [ ] An old ticket that holds `none` or `unassigned` as its assignee is found by these filters too, so it can be cleaned up. `assignee:__none__` finds it as well.
+  - [ ] `@none` still finds the tickets of an agent profile really named `none`.
+  - [ ] The web UI's search box gives the same result for the three words, and its unassigned filter works as before.
+  - [ ] `docs/help/list.md` and, where they name `__none__`, the MCP tool text, `docs/help/mcp-tools.md` and `docs/openapi.json` mention the words.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T03:16:26.219654+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T03:17:42.107644+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:17:42.802618+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
