@@ -1,11 +1,11 @@
 title: 'lotar sprint create --length 2weeks is saved, then called invalid: the sprint has no end and never turns overdue'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T22:05:27.076680+00:00
-modified: 2026-12-27T22:19:45.552574+00:00
+modified: 2026-12-27T22:23:44.369074+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -42,6 +42,30 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T220557.712Z-6
+- date: 2026-12-27T22:23:24.148603+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `d1ca3b658` on `agent/DEV-2172` (7 files), ticket `DEV-2172`, related `DEV-2171`/`DEV-2173`, and recent `main` history on touched files.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `cargo nextest run --cargo-profile dev -E 'test(/sprint/)'`, `npx vitest run --config view/vitest.config.ts sprintCalendar` (17/17), and `npm run test:changed` (4 UI unit specs + 17 smoke specs) all passed cleanly.
+    - **Verification:** `saved_sprint_length_days` in `crates/lotar-core/src/utils/time.rs` aligns `sprint_status.rs` and `sprint_timing.rs` with `parse_sprint_length` while preserving legacy file fallback (`+2w`, `3651d`, `0d`); `parsePlanLengthDays` in `view/utils/sprintCalendar.ts` handles glued and spaced units while rejecting invalid/zero/negative inputs; `docs/help/sprints.md` updated; all "Done when" items covered with tests.
+    - **Findings:** none. No follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sprint/)'
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts sprintCalendar
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261227T221732.407Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A037477fde04ce30a328e276fe4c2864fbc252426ee89e6bea52892d9adfabcb5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae96a97c3e70d9a4b08d9a218770951e1d65be6e501027a1605ebbc1f51bc3fdb
@@ -135,4 +159,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae96a97c3e70d9a4b08d9a218770951e1d65be6e501027a1605ebbc1f51bc3fdb
+- at: 2026-12-27T22:23:24.496110+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sprints, spare
+    new: sprints, spare, review-passed
+- at: 2026-12-27T22:23:44.369074+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sprints, spare, review-passed
+    new: sprints, spare
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Agent queue lists a job ahead of a machine-first entry as waiting for it in the same folder
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-27T19:03:54.260369+00:00
-modified: 2026-12-27T22:02:03.191477+00:00
+modified: 2026-12-27T22:26:05.133540+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2143
   - DEV-2056
+  - DEV-1523
 comments:
 - date: 2026-12-27T21:50:36.338950+00:00
   author: claude
@@ -76,9 +76,48 @@ comments:
       reason: full suites left to merge
     next: Merge agent/DEV-2152
   job: job-20261227T215325.283Z-1
+- date: 2026-12-27T22:22:26.590090+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2152` is in `main`.
+
+    - Rebased `agent/DEV-2152` onto `main` (`77b33f27f102`): `c2f6fee8a4bf`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `c2f6fee8a4bf`: https://github.com/localtaskrepo/lotar/actions/runs/52178100949
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2152` onto `main` (`8a08a1bfeb0d`): `55414352fdf6`
+    - The CI run passed on `c2f6fee8a4bf`, and the rebase onto `main` was clean: `55414352fdf6` landed without a new run
+    - Fast-forwarded `main` to `55414352fdf6`
+    - Amended the pending `.tasks` changes into the merged commit: `e383b2aada05`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e383b2aad
+      what: DEV-2152 Agent queue lists a job ahead of a machine-first entry as waiting for it in the same folder
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52178100949, on `c2f6fee8a4bf` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52178100949, on `c2f6fee8a4bf` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52178100949, on `c2f6fee8a4bf` before a clean rebase'
+- date: 2026-12-27T22:26:00.294535+00:00
+  author: automation
+  text: DEV-2152 is on main (`@localtaskrepo/lotar` at `e383b2aad`, `step lotar` at `e383b2aad`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e383b2aada05d388d0ce992747440ca6a9cad4fa
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af14492289db537c3c03dcb136b53f06fffc97a4173f2aad262cfdb335c9d0e1d
+releases:
+- 34
 description: |-
   Found in DEV-2143 review. Mark B with --first --machine, then move A ahead with --first in the same folder. With the provider or allowance full, B claims a place. When capacity frees, entries_waits in crates/lotar-agent/src/services/agent_queue_service.rs counts B's saved claim against A. dequeue_startable drops the folder's claims before walking the queue, so A can start first. The displayed waits_for misstates the actual order.
 
@@ -89,7 +128,6 @@ description: |-
 tags:
 - agent
 - spare
-- job-paused
 history:
 - at: 2026-12-27T19:03:55.999414+00:00
   actor: claude
@@ -176,4 +214,43 @@ history:
   - field: tags
     old: agent, spare, job-paused, review-passed
     new: agent, spare, job-paused
+- at: 2026-12-27T22:22:28.143109+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, job-paused
+    new: agent, spare, live-pending
+- at: 2026-12-27T22:25:59.959733+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T22:26:00.551651+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T22:26:01.087229+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-27T22:26:02.449106+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T22:26:04.776019+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T22:26:05.133540+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

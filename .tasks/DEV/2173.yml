@@ -1,11 +1,11 @@
 title: 'Web Sprints page: a late sprint with grace period 0h never turns red, as if it had no limit'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T22:05:28.113465+00:00
-modified: 2026-12-27T22:21:25.793102+00:00
+modified: 2026-12-27T22:25:23.098669+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -57,6 +57,30 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261227T221723.828Z-12
+- date: 2026-12-27T22:24:58.637039+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `698654aa4` on `agent/DEV-2173` (`view/utils/sprintPlanning.ts`, `view/__tests__/sprintPlanning.spec.ts`) against `main` (`3a169af8f`), `view/composables/sprints/useSprintWindow.ts`, `view/composables/useSprintForm.ts`, `docs/help/sprints.md`, and related tickets `DEV-2171` / `DEV-2172`.
+    - All "Done when" items hold: `parseDurationParts` now returns zero (while rejecting unknown units like `0 fortnights`), `startDelayLookup` marks late sprints with `0h` / `0d` grace as `danger`, late sprints without a grace period stay `warning`, and `addPlanLength` (its only other caller, used by `useSprintForm`) still rejects zero lengths.
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint`, `npm run test:changed` (10 UI unit + 27 smoke specs), and `npx vitest run view/__tests__/sprintPlanning.spec.ts` (17 tests) all passed.
+    - UI review: read all 12 attached before/after screenshots (`1920`, `1440`, `390` × light/dark) and captured/read 6 own after screenshots against this worktree's `target/web` build with `/opt/homebrew/bin/lotar serve` on a scratch workspace (`0h`, `0d`, `1h` red/danger; `4w` and none amber/warning; `scrollWidth` 390 at 390 px).
+    - Findings: none. No follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 10 UI unit specs + 27 smoke specs (73 tests)
+    - command: npx vitest run view/__tests__/sprintPlanning.spec.ts
+      result: passed
+      reason: 17 tests
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T221920.794Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4
 - attachment: sprints-after-dark-1440.e4ada9417cfdff3d4d2da2d3146f8d82.png
@@ -222,4 +246,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A388cb71b489ff0b68085eb900a62be17493a27a71718182099009622e62c3602
+- at: 2026-12-27T22:24:58.957865+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T22:25:23.098669+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

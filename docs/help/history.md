@@ -31,6 +31,7 @@ lotar --format json task history 12 -L 50
 Options/behavior:
 - `-L/--limit` (default `20`) caps the number of commits scanned. It takes 1 or more; `0` is an error.
 - Text output prints each commit on its own line; JSON output emits `{status, action, id, project, count, items[]}`.
+- The list goes back past commits that archived the task, brought it back or put its file in another folder of its project, and past a renamed project or tasks folder. Another task with the same text is never taken for it.
 - When no commits exist for the file you will see `No history for this task.`
 
 ### diff

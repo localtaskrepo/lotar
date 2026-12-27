@@ -289,6 +289,154 @@ mod git_required {
             v["entries"].as_array().unwrap().iter().filter(|entry| entry["kind"] == "commit").map(|entry| entry["message"].as_str().unwrap()).collect();
         assert_eq!(messages, ["TEST-1 add the ticket", "TEST-1 Fix login"]);
     }
+
+    /// The messages of `lotar task history <id>`, newest first.
+    fn history_messages(root: &std::path::Path, id: &str) -> Vec<String> {
+        let json = json(root, &["task", "history", id]);
+        json["items"].as_array().unwrap().iter().map(|item| item["message"].as_str().unwrap().to_string()).collect()
+    }
+
+    fn json(root: &std::path::Path, args: &[&str]) -> Value {
+        let out = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json"]).args(args).output().unwrap();
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        serde_json::from_slice(&out.stdout).unwrap()
+    }
+
+    /// A ticket so short that the `history` entry archiving adds is more than
+    /// half of its text, so git sees no rename (DEV-2168).
+    fn short_ticket(status: &str) -> String {
+        format!("title: One\nstatus: {status}\npriority: Low\ntype: Chore\ncreated: 2025-08-01T10:00:00Z\n")
+    }
+
+    /// Commits everything, `days_ago` days before now.
+    fn commit_all(root: &std::path::Path, days_ago: u64, message: &str) {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        add_and_commit(root, ".", ("A", "a@example.com"), &format!("@{} +0000", now - days_ago * 24 * 60 * 60), message);
+    }
+
+    #[test]
+    fn short_ticket_keeps_its_history_through_the_archive() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        write_file(root, ".tasks/TEST/1.yml", &short_ticket("Todo"));
+        commit_all(root, 9, "add 1");
+        // Tickets with the same text, archived and brought back alongside.
+        write_file(root, ".tasks/TEST/2.yml", &short_ticket("Todo"));
+        write_file(root, ".tasks/TEST/11.yml", &short_ticket("Todo"));
+        commit_all(root, 8, "add 2 and 11");
+        write_file(root, ".tasks/TEST/1.yml", &short_ticket("InProgress"));
+        commit_all(root, 6, "start 1");
+        write_file(root, ".tasks/TEST/2.yml", &short_ticket("InProgress"));
+        commit_all(root, 5, "start 2");
+        let both = |command: &str| {
+            for id in ["TEST-1", "TEST-2"] {
+                json(root, &["task", command, id]);
+            }
+        };
+
+        both("archive");
+        commit_all(root, 3, "archive both");
+        let archived = ["archive both", "start 1", "add 1"];
+        assert_eq!(history_messages(root, "TEST-1"), archived);
+        assert_eq!(history_messages(root, "TEST-2"), ["archive both", "start 2", "add 2 and 11"]);
+        assert_eq!(history_messages(root, "TEST-11"), ["add 2 and 11"]);
+
+        both("unarchive");
+        commit_all(root, 2, "unarchive both");
+        let messages = ["unarchive both", "archive both", "start 1", "add 1"];
+        assert_eq!(history_messages(root, "TEST-1"), messages);
+
+        let timeline = json(root, &["task", "timeline", "TEST-1"]);
+        let mut listed: Vec<&str> =
+            timeline["entries"].as_array().unwrap().iter().filter(|entry| entry["kind"] == "commit").map(|entry| entry["message"].as_str().unwrap()).collect();
+        listed.reverse();
+        assert_eq!(listed, messages);
+
+        let by_field = json(root, &["task", "history-by-field", "status", "TEST-1"]).to_string();
+        assert!(by_field.contains("Todo") && by_field.contains("InProgress"), "{by_field}");
+
+        let durations = json(root, &["stats", "time-in-status", "--since", "30d"]);
+        let of_1 = durations["items"].as_array().unwrap().iter().find(|item| item["id"] == "TEST-1").unwrap();
+        let hours: std::collections::BTreeMap<&str, i64> = of_1["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| (entry["status"].as_str().unwrap(), entry["hours"].as_f64().unwrap().round() as i64))
+            .collect();
+        assert_eq!(hours, [("InProgress", 6 * 24), ("Todo", 3 * 24)].into());
+
+        // It started before this window, so it didn't in it.
+        let started = |since: &str| json(root, &["stats", "effort", "--by", "type", "--transitions", "InProgress", "--since", since])["items"].clone();
+        assert_eq!(started("4d"), serde_json::json!([]));
+        assert_eq!(started("30d")[0]["tasks"], 2);
+    }
+
+    /// Two files with one number are two tickets until one is renumbered.
+    #[test]
+    fn a_renumbered_copy_and_the_original_keep_their_own_history() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        write_file(root, ".tasks/TEST/web/1.yml", &short_ticket("Todo"));
+        commit_all(root, 9, "add the other");
+        let ticket = short_ticket("Todo").replace("One", "Original").replace("10:00", "11:00");
+        write_file(root, ".tasks/TEST/1.yml", &ticket);
+        commit_all(root, 8, "add 1");
+        std::fs::rename(root.join(".tasks/TEST/web/1.yml"), root.join(".tasks/TEST/3.yml")).unwrap();
+        std::fs::create_dir_all(root.join(".tasks/TEST/@archive")).unwrap();
+        std::fs::rename(root.join(".tasks/TEST/1.yml"), root.join(".tasks/TEST/@archive/1.yml")).unwrap();
+        commit_all(root, 7, "renumber and archive");
+        assert_eq!(history_messages(root, "TEST-1"), ["renumber and archive", "add 1"]);
+        assert_eq!(history_messages(root, "TEST-3"), ["renumber and archive", "add the other"]);
+    }
+
+    #[test]
+    fn history_goes_on_before_a_renamed_folder_but_not_into_another_ticket() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, "tickets/OLD/config.yml", "project_name: OLD\n");
+        write_file(root, "tickets/OLD/1.yml", &short_ticket("Todo"));
+        write_file(root, "tickets/OLD/2.yml", &short_ticket("Todo"));
+        commit_all(root, 9, "add 1 and 2");
+        write_file(root, "tickets/OLD/1.yml", &short_ticket("Done"));
+        commit_all(root, 8, "finish 1");
+        std::fs::rename(root.join("tickets"), root.join(".tasks")).unwrap();
+        commit_all(root, 7, "rename the tasks folder");
+        std::fs::rename(root.join(".tasks/OLD"), root.join(".tasks/TEST")).unwrap();
+        commit_all(root, 6, "rename the project");
+        assert_eq!(history_messages(root, "TEST-1"), ["rename the project", "rename the tasks folder", "finish 1", "add 1 and 2"]);
+
+        // Same text but for the time it was created: a new ticket.
+        std::fs::remove_file(root.join(".tasks/TEST/2.yml")).unwrap();
+        write_file(root, ".tasks/TEST/3.yml", &short_ticket("Todo").replace("10:00", "11:00"));
+        commit_all(root, 5, "3 instead of 2");
+        assert_eq!(history_messages(root, "TEST-3"), ["3 instead of 2"]);
+    }
+
+    /// The old and the new place of the file are in different commits.
+    #[test]
+    fn history_spans_an_archiving_in_two_commits() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        write_file(root, ".tasks/TEST/1.yml", &short_ticket("Todo"));
+        commit_all(root, 9, "add 1");
+        json(root, &["task", "archive", "TEST-1"]);
+        git_with(root, &["add", ".tasks/TEST/1.yml"], &[]);
+        git_with(root, &["commit", "-m", "old place"], &[("GIT_COMMITTER_DATE", "2025-08-05T10:00:00Z")]);
+        git_with(root, &["add", "-A"], &[]);
+        git_with(root, &["commit", "-m", "new place"], &[("GIT_COMMITTER_DATE", "2025-08-06T10:00:00Z")]);
+        assert_eq!(history_messages(root, "TEST-1"), ["new place", "old place", "add 1"]);
+    }
 }
 
 /// DEV-95: the REST history endpoint and the CLI must resolve the

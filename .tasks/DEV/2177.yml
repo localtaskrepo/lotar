@@ -1,16 +1,18 @@
 title: lotar release backlog 'release:1.0.0' lists every open ticket without a release plus the ones in 1.0.0
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T22:20:48.716966+00:00
-modified: 2026-12-27T22:21:18.085188+00:00
+modified: 2026-12-27T22:24:21.789651+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2176
   - DEV-1907
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec9e16bf7ad2fb29b3410c91e801b786df0f4722adf649f1c1b4343d4adc854
 description: |-
   `lotar release backlog` lists open tickets that are in no release. With a `release:` filter in its query it also lists tickets that are in that release, so the filter widens the list instead of narrowing it. `docs/help/releases.md` says the query narrows the backlog. Found in the spare pass DEV-2176.
 
@@ -64,3 +66,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:24:19.500135+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:24:21.789651+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec9e16bf7ad2fb29b3410c91e801b786df0f4722adf649f1c1b4343d4adc854

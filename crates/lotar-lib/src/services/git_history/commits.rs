@@ -18,61 +18,181 @@ pub struct FileCommitEvent {
     pub path: PathBuf,
 }
 
+/// The places the file of one ticket can have in its project folder.
+struct TicketFiles {
+    tasks_rel: PathBuf,
+    project_dir: PathBuf,
+    number: u64,
+}
+
+impl TicketFiles {
+    /// `None` for a file without a ticket's number.
+    fn of(tasks_rel: &Path, file: &Path) -> Option<Self> {
+        let task = file.strip_prefix(tasks_rel).ok().and_then(crate::storage::layout::parse_relative);
+        let number = crate::utils::filesystem::file_numeric_stem(file)?;
+        let project_dir = match task {
+            Some(task) => tasks_rel.join(task.project),
+            // Such as the place before the tasks folder was renamed.
+            None => {
+                let folder = file.parent().unwrap_or(Path::new(""));
+                let archive = folder.ancestors().find(|dir| dir.ends_with(crate::storage::layout::ARCHIVE_DIR));
+                archive.and_then(Path::parent).unwrap_or(folder).to_path_buf()
+            }
+        };
+        Some(Self { tasks_rel: tasks_rel.to_path_buf(), project_dir, number })
+    }
+
+    /// Takes in `012.yml` and `112.yml` for 12; [`Self::contains`] decides.
+    fn pathspec(&self) -> String {
+        let mut spec = ":(glob)".to_string();
+        for c in GitHistory::git_path_str(&self.project_dir).chars() {
+            if r"*?[\".contains(c) {
+                spec.push('\\');
+            }
+            spec.push(c);
+        }
+        if !self.project_dir.as_os_str().is_empty() {
+            spec.push('/');
+        }
+        format!("{spec}**/*{}.[yY][mM][lL]", self.number)
+    }
+
+    fn contains(&self, path: &Path) -> bool {
+        crate::utils::filesystem::file_numeric_stem(path) == Some(self.number)
+            && path.strip_prefix(&self.tasks_rel).map_or(true, |rel| crate::storage::layout::parse_relative(rel).is_some())
+    }
+
+    /// Whether archiving or unarchiving the file at `a` puts it at `b`.
+    fn is_archive_pair(&self, a: &Path, b: &Path) -> bool {
+        [true, false].into_iter().any(|archive| crate::storage::layout::archive_target(&self.project_dir, a, archive).is_some_and(|target| target == b))
+    }
+}
+
 impl GitHistory {
-    /// List commits touching a specific file (relative to repo root),
-    /// newest first. Follows renames, so a task moved into a subfolder or the
-    /// archive keeps its earlier history; each event carries the file's path
-    /// in that commit (DEV-4). `--follow` also takes a new file that resembles
-    /// another one for its copy; the other file's commits are left out.
-    pub fn list_commits_for_file(repo_root: &Path, file_rel: &Path) -> Result<Vec<FileCommitEvent>, String> {
+    /// List the commits of the ticket whose file is `file_rel` (relative to
+    /// the repo root), newest first. The ticket is followed by its number
+    /// through the folders of its project and the archive, each event carrying
+    /// the file's path in that commit (DEV-4): git's `--follow` loses a short
+    /// ticket when archiving adds more text than it had, and takes another
+    /// ticket with the same text for it (DEV-2168).
+    fn list_commits_for_file(repo_root: &Path, tasks_rel: &Path, file_rel: &Path) -> Result<Vec<FileCommitEvent>, String> {
+        let mut events: Vec<FileCommitEvent> = Vec::new();
+        let mut path = file_rel.to_path_buf();
+        let mut rev = "HEAD".to_string();
+        loop {
+            let Some(files) = TicketFiles::of(tasks_rel, &path) else {
+                return Ok(events);
+            };
+            let (older, added) = Self::follow_ticket(repo_root, &files, path, &rev)?;
+            events.extend(older);
+            // A renamed project or tasks folder, or a renumbered ticket.
+            let Some(first) = events.last().filter(|_| added) else {
+                return Ok(events);
+            };
+            let Some(source) = Self::renamed_from(repo_root, &first.commit, &first.path)? else {
+                return Ok(events);
+            };
+            rev = format!("{}^", first.commit);
+            path = source;
+        }
+    }
+
+    /// The commits up to `rev` of the ticket at `path`, newest first, as long
+    /// as its number stays, and whether the oldest one added its file.
+    fn follow_ticket(repo_root: &Path, files: &TicketFiles, mut path: PathBuf, rev: &str) -> Result<(Vec<FileCommitEvent>, bool), String> {
         let output = crate::utils::git::git_command(repo_root)
             // Without this git quotes and escapes names with non-ASCII letters.
             .args(["-c", "core.quotepath=off"])
-            .args(["log", "--no-merges", "--follow", "--name-status"])
+            .args(["log", "--no-merges", "--no-renames", "--name-status"])
             .arg("--pretty=format:%H%x00%an%x00%ae%x00%cI%x00%s")
-            .arg("--")
-            .arg(Self::git_path_arg(file_rel))
+            .args([rev, "--"])
+            .arg(files.pathspec())
             .output()
             .map_err(|e| format!("Failed to run git: {}", e))?;
         if !output.status.success() {
             if !Self::has_commits(repo_root) {
-                return Ok(Vec::new());
+                return Ok((Vec::new(), false));
             }
             return Err(format!("git log failed (status {}): {}", output.status, String::from_utf8_lossy(&output.stderr)));
         }
-        let stdout = String::from_utf8_lossy(&output.stdout);
 
-        let mut items: Vec<FileCommitEvent> = Vec::new();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let mut commits: Vec<(CommitHeader, Vec<(&str, PathBuf)>)> = Vec::new();
         for line in stdout.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if let Some(header) = Self::parse_commit_header(trimmed) {
-                let Some(message) = header.message else {
-                    continue;
-                };
-                items.push(FileCommitEvent {
-                    commit: header.sha,
-                    author: header.author,
-                    email: header.email,
-                    date: header.date,
-                    message,
-                    path: file_rel.to_path_buf(),
-                });
-            } else if let Some(last) = items.last_mut()
-                && let Some(path) = trimmed.rsplit('\t').next()
-                && trimmed.contains('\t')
+            if let Some(header) = Self::parse_commit_header(line.trim()) {
+                commits.push((header, Vec::new()));
+            } else if let Some((status, changed)) = line.split_once('\t')
+                && let Some((_, changes)) = commits.last_mut()
+                && files.contains(Path::new(changed))
             {
-                // `M\tpath` or `R097\told\tnew`: the file is at the last path.
-                last.path = PathBuf::from(path);
-                if trimmed.starts_with('C') {
-                    break;
-                }
+                changes.push((status, PathBuf::from(changed)));
             }
         }
 
-        Ok(items)
+        let mut events = Vec::new();
+        let mut added = false;
+        // The file came to `path` in a commit that removed it nowhere else;
+        // the commit before may have.
+        let mut look_before = false;
+        for (header, changes) in commits {
+            let status = changes.iter().find(|(_, changed)| *changed == path).map(|(status, _)| *status);
+            if status.is_none() && (!look_before || changes.is_empty()) {
+                continue;
+            }
+            let removed = || changes.iter().filter(|(status, other)| *status == "D" && *other != path).map(|(_, other)| other);
+            // With two files of one number, the one that only changed between
+            // the archive and its folder is this ticket's.
+            let before = removed().find(|other| files.is_archive_pair(other, &path)).or_else(|| removed().next()).cloned();
+            let mut event_path = path.clone();
+            if status.is_some() {
+                added = status == Some("A");
+                if let Some(before) = before.filter(|_| added) {
+                    path = before;
+                    added = false;
+                }
+                look_before = added;
+            } else {
+                look_before = false;
+                // Still there when the file came to `path`: another ticket's.
+                let Some(before) = before else {
+                    continue;
+                };
+                event_path = before.clone();
+                path = before;
+                added = false;
+            }
+            events.extend(Self::file_event(header, event_path));
+        }
+        Ok((events, added))
+    }
+
+    fn file_event(header: CommitHeader, path: PathBuf) -> Option<FileCommitEvent> {
+        Some(FileCommitEvent { commit: header.sha, author: header.author, email: header.email, date: header.date, message: header.message?, path })
+    }
+
+    /// The file `commit` renamed to `path`, when it holds the same ticket: one
+    /// created at the same time, as other tickets can have the same text.
+    fn renamed_from(repo_root: &Path, commit: &str, path: &Path) -> Result<Option<PathBuf>, String> {
+        let output = crate::utils::git::git_command(repo_root)
+            .args(["diff-tree", "-r", "-z", "-M", "--diff-filter=R", "--name-status", "--no-commit-id", commit])
+            .output()
+            .map_err(|e| format!("Failed to run git: {}", e))?;
+        if !output.status.success() {
+            return Err(format!("git diff-tree failed (status {}): {}", output.status, String::from_utf8_lossy(&output.stderr)));
+        }
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let fields: Vec<&str> = stdout.split('\0').collect();
+        // Each rename is `R097`, the old and the new path.
+        let Some(source) = fields.as_chunks::<3>().0.iter().find(|rename| Path::new(rename[2]) == path).map(|rename| PathBuf::from(rename[1])) else {
+            return Ok(None);
+        };
+        let created = |rev: &str, file: &Path| Self::load_task_version(repo_root, rev, file).map(|task| task.created);
+        let (old, new) = (created(&format!("{commit}^"), &source), created(commit, path));
+        let same = match (old, new) {
+            (Some(old), Some(new)) if !(old.is_empty() && new.is_empty()) => old == new,
+            _ => source.file_name() == path.file_name(),
+        };
+        Ok(same.then_some(source))
     }
 
     /// [`Self::list_commits_for_file`] for a task file, plus the commits of
@@ -80,7 +200,8 @@ impl GitHistory {
     /// (DEV-183, `moved_from`). Newest first; a commit touching both files
     /// (the move itself) is listed once, with the task's own path.
     pub fn list_commits_for_task(repo_root: &Path, tasks_root: &Path, file_rel: &Path) -> Result<Vec<FileCommitEvent>, String> {
-        let mut events = Self::list_commits_for_file(repo_root, file_rel)?;
+        let tasks_rel = crate::utils::git::repo_relative_path(repo_root, tasks_root).unwrap_or_else(|| tasks_root.to_path_buf());
+        let mut events = Self::list_commits_for_file(repo_root, &tasks_rel, file_rel)?;
         let moved_from = std::fs::read_to_string(repo_root.join(file_rel))
             .ok()
             .and_then(|content| crate::storage::task::parse_task_yaml_tolerant(&content))
@@ -89,7 +210,6 @@ impl GitHistory {
         if moved_from.is_empty() {
             return Ok(events);
         }
-        let tasks_rel = crate::utils::git::repo_relative_path(repo_root, tasks_root).unwrap_or_else(|| tasks_root.to_path_buf());
         let mut seen: std::collections::HashSet<String> = events.iter().map(|event| event.commit.clone()).collect();
         for old in moved_from {
             let Ok(location) = crate::storage::identity::resolve(tasks_root, &old) else {
@@ -99,7 +219,7 @@ impl GitHistory {
                 continue;
             };
             let old_rel = tasks_rel.join(inner);
-            for event in Self::list_commits_for_file(repo_root, &old_rel)? {
+            for event in Self::list_commits_for_file(repo_root, &tasks_rel, &old_rel)? {
                 if seen.insert(event.commit.clone()) {
                     events.push(event);
                 }
@@ -145,7 +265,7 @@ impl GitHistory {
     }
 
     /// The file's path in `commit` (a full hash), from a
-    /// [`Self::list_commits_for_file`] result and the current path. For a
+    /// [`Self::list_commits_for_task`] result and the current path. For a
     /// commit that didn't touch the file, the one of those paths its tree
     /// holds; `None` when it holds none, such as before the file was created.
     pub fn path_at_commit(repo_root: &Path, events: &[FileCommitEvent], commit: &str, current: &Path) -> Result<Option<PathBuf>, String> {

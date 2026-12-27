@@ -1,11 +1,11 @@
 title: Relationship graph filter project:delt gives an empty graph instead of DELT's
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T21:52:14.235160+00:00
-modified: 2026-12-27T22:20:49.939363+00:00
+modified: 2026-12-27T22:25:36.118244+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -25,6 +25,34 @@ comments:
   report:
     next: 'When DEV-2166 is on main: rebase, failing test, fix, targeted checks'
   job: job-20261227T220020.896Z-4
+- date: 2026-12-27T22:25:28.416441+00:00
+  author: claude
+  text: |-
+    The relationship graph now takes `project:delt`, `Delta` and `delta` in its filters like `DELT`: command line, REST and MCP.
+
+    - **Fix:** `graph` in `crates/lotar-tasks/src/services/relationships/graph.rs` looks up the real prefix with `named_scope` from DEV-2166. This covers the `project` key and `project:` in the search text, also for a nested workspace.
+    - **Changed behaviour:** an explicit project now always wins. Before, `--project delt --filter project:OTHR` showed OTHR, because the search text replaced it.
+    - **Also fixed:** with `project:` in the search text, a nested project's own statuses are now accepted.
+    - **Unknown project:** still an empty graph, no error.
+    - **Tests first:** 5 new tests in `dev2166_relationship_project_spelling_test.rs`; 4 failed before the fix, the fifth guards unknown projects.
+    - **Docs:** `docs/help/mcp-tools.md` and `docs/help/api-quick-reference.md`.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 424c70a65
+      what: fix, tests, docs
+    checks:
+    - command: npm run lint (its seven steps, run side by side)
+      result: passed
+    - command: 'cargo nextest: dev2166, relationship, mcp, openapi, help, task_list tests (443)'
+      result: passed
+    - command: npm run test:changed (1 UI spec, no smoke spec applies)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T222050.228Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c956a1ea917ee42c88927b61f3720e034501fd7b9eab7ab3c8759ec5be0630b
 description: |-
@@ -48,14 +76,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A project in the graph's filters works as `delt`, `Delta` and `delta` like `DELT`: CLI `--filter project:`, REST and MCP `filters.project`.
-  - [ ] A project that doesn't exist answers as today.
-  - [ ] An explicit `project` parameter still wins over the one in the filters.
-  - [ ] Failing test first.
+  - [x] A project in the graph's filters works as `delt`, `Delta` and `delta` like `DELT`: CLI `--filter project:`, REST and MCP `filters.project`.
+  - [x] A project that doesn't exist answers as today.
+  - [x] An explicit `project` parameter still wins over the one in the filters.
+  - [x] Failing test first.
 
-  - [ ] Both filter forms work: a `project` key (`{"project":"delt"}`) and the search syntax (`{"query":"project:delt"}`, which is what CLI `--filter` sends).
-  - [ ] Which project is meant follows DEV-2166: exact prefix, then the prefix in another letter case, then the name; also in a workspace nested next to this one. "As today" for an unknown project means an empty graph, not an error.
-  - [ ] `docs/help/mcp-tools.md` and `docs/help/api-quick-reference.md` say the filters take the same spellings.
+  - [x] Both filter forms work: a `project` key (`{"project":"delt"}`) and the search syntax (`{"query":"project:delt"}`, which is what CLI `--filter` sends).
+  - [x] Which project is meant follows DEV-2166: exact prefix, then the prefix in another letter case, then the name; also in a workspace nested next to this one. "As today" for an unknown project means an empty graph, not an error.
+  - [x] `docs/help/mcp-tools.md` and `docs/help/api-quick-reference.md` say the filters take the same spellings.
 tags:
 - backend
 - spare
@@ -118,4 +146,18 @@ history:
   - field: tags
     old: backend, spare, waits
     new: backend, spare
+- at: 2026-12-27T22:25:28.208394+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T22:25:36.118244+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude
