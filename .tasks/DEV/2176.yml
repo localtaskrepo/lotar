@@ -1,12 +1,56 @@
 title: 'Spare pass (2026-12-25T07, round 95): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T22:11:47.760979+00:00
-modified: 2026-12-27T22:17:57.331197+00:00
+modified: 2026-12-27T22:21:08.622944+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2177
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T22:20:58.460833+00:00
+  author: claude
+  text: |-
+    One small bug filed. No code changed, so there is nothing to commit or merge.
+
+    - **[DEV-2177](https://lotar.pyxzl.net/task/DEV-2177)** (Low): `lotar release backlog 'release:1.0.0'` should list nothing, because the backlog holds tickets in no release. It lists every open ticket without a release plus the ones in 1.0.0. Reproduced on the command line, REST and MCP with `0.18.0-next.68`; the cause is in `release_service.rs`. The web Releases page doesn't send such a filter.
+
+    Looked at, not filed:
+
+    - **Tried in a scratch workspace:** release commands, due dates, effort values, project setup and config settings, compared with their help pages. Nothing else worth a ticket.
+    - **Dependencies:** `npm outdated` lists 13 packages, including `mermaid` 13 and TypeScript 7 (DEV-123), for the monthly pass. Rust crates weren't checked for newer versions.
+    - **`repos.ts`:** `AGENTS.md` is at its 8 KB limit and DEV-1423 is past its due date, both known. It also saw one unpushed commit on `main`, while merges were landing.
+    - **`scorecard.ts`:** ran, but I read only its lotar lines.
+    - **CI on `main`:** still running for `8a08a1bfe` when I last looked.
+
+    Not covered: the web UI in a browser, real sync, agent jobs and test coverage. I didn't do full passes of the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2177
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md size, one unpushed commit on main, DEV-1423 past due
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261227T221149.101Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e1ed45644f61b75fdd50fba25d97224ca84e0608ed9595edf3ca8865d808187
 description: |-
@@ -51,3 +95,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e1ed45644f61b75fdd50fba25d97224ca84e0608ed9595edf3ca8865d808187
+- at: 2026-12-27T22:20:49.090303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2177"]}'
+- at: 2026-12-27T22:20:58.692148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T22:21:08.622944+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

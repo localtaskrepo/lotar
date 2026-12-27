@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T22:05:28.113465+00:00
-modified: 2026-12-27T22:17:23.592281+00:00
+modified: 2026-12-27T22:21:25.793102+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -53,6 +53,10 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261227T220558.963Z-7
+- date: 2026-12-27T22:19:18.594592+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T221723.828Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4
 - attachment: sprints-after-dark-1440.e4ada9417cfdff3d4d2da2d3146f8d82.png
@@ -67,6 +71,7 @@ references:
 - attachment: sprints-before-light-1440.ea01882ec1998c3cecdfe10f8292eddd.png
 - attachment: sprints-before-light-1920.709da36dcd4ad721dae5a3c92cd39108.png
 - attachment: sprints-before-light-390.ded3fc305654dcd159f2d18af0268aaf.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A388cb71b489ff0b68085eb900a62be17493a27a71718182099009622e62c3602
 description: |-
   On the web Sprints page, a planned sprint that starts late turns from the warning colour to the danger colour once its grace period (`overdue_after`) has passed. With a grace period of `0h` it never does.
 
@@ -206,4 +211,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T22:19:20.274255+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T22:21:25.793102+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A388cb71b489ff0b68085eb900a62be17493a27a71718182099009622e62c3602
 fix_provider: claude

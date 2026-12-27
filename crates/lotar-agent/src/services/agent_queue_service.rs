@@ -2087,7 +2087,9 @@ fn waiting_text(hold: &Hold) -> String {
 /// What each of the `pending` entries waits for, in the order the worker's
 /// round checks it: a worker, memory, disk space, a usage limit's reset, the
 /// pause, the ticket's running job, the check lock for a merge (DEV-1076),
-/// a free slot (DEV-771). `taken` entries start.
+/// a free slot (DEV-771). `taken` entries start. The folder's claims on the
+/// next free places are made again entry by entry, as [`dequeue_startable`]
+/// does, so an entry waits only for those ahead of it (DEV-2152).
 fn entries_waits(
     tasks_dir: &Path,
     state: WorkerState,
@@ -2106,6 +2108,7 @@ fn entries_waits(
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
+    provider_slots.drop_claims(tasks_dir);
     let mut slots = job_slots(tasks_dir, pending, &AgentJobService::jobs_in_slots()).ok();
     // What a merge entry waits for at the machine's check lock (DEV-1076),
     // read once; a merge that starts before it takes the lock first.
@@ -2128,6 +2131,7 @@ fn entries_waits(
             provider_slots.set_rank(entry.rank());
             if let Some(slots) = slots.as_mut() {
                 slots.set_rank(entry.rank());
+                slots.set_kept(provider_slots.kept_places());
             }
             let QueueRoute { scope, fallback, skipped, .. } = entry_route(tasks_dir, entry, pauses, Some(&provider_slots));
             // A pause or a usage limit's reset that holds the entry back, whatever
@@ -2206,24 +2210,37 @@ fn entries_waits(
                 }
                 // A provider full on the Mac leaves the profile's agent host (DEV-1101).
                 let mut host = None;
-                if let Some(reason) = provider_slots.wait_reason(&scope.provider) {
-                    let placed = slots.as_mut().filter(|_| check_hosts).and_then(|slots| slots.place(tasks_dir, entry, false));
-                    match placed {
-                        Some(Ok(placed)) => host = Some(placed),
-                        Some(Err(why)) => break 'waits with_skipped(format!("{reason}; {why}")),
-                        None => break 'waits with_skipped(reason),
-                    }
-                } else if let Some(slots) = slots.as_mut()
-                    && !slots.take(entry, light)
-                {
-                    let reason = slots.wait_reason(entry_project(entry).as_deref(), light).unwrap_or_default();
-                    if !check_hosts {
-                        break 'waits reason;
-                    }
-                    match slots.place(tasks_dir, entry, false) {
-                        Some(Ok(placed)) => host = Some(placed),
-                        Some(Err(why)) => break 'waits format!("{reason}; {why}"),
-                        None => break 'waits reason,
+                let project = entry_project(entry);
+                let provider_wait = provider_slots.wait_reason(&scope.provider);
+                let provider_full = provider_wait.is_some();
+                let slot_wait = provider_wait.or_else(|| {
+                    let slots = slots.as_mut()?;
+                    (!slots.take(entry, light)).then(|| slots.wait_reason(project.as_deref(), light).unwrap_or_default())
+                });
+                if let Some(reason) = slot_wait {
+                    let reason = match slots.as_mut().filter(|_| check_hosts).and_then(|slots| slots.place(tasks_dir, entry, false)) {
+                        Some(Ok(placed)) => {
+                            host = Some(placed);
+                            None
+                        }
+                        Some(Err(why)) => Some(format!("{reason}; {why}")),
+                        None => Some(reason),
+                    };
+                    if let Some(reason) = reason {
+                        // The entries behind it wait for the place it keeps,
+                        // as `Round::claim_place` decides (DEV-2152).
+                        let within_limits = slots.as_ref().is_none_or(|slots| slots.limit_wait(project.as_deref()).is_none());
+                        let mut lock_held = || {
+                            merge_first.is_some()
+                                || merge_waits
+                                    .get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, true, false))
+                                    .is_some()
+                        };
+                        if entry.rank() > QueueRank::Normal && within_limits && !(merge && lock_held()) {
+                            let allowance_full = slots.as_ref().is_some_and(|slots| slots.supervised_wait(light).is_some());
+                            provider_slots.claim_next(tasks_dir, &entry.ticket_id, provider_full.then_some(&*scope.provider), allowance_full);
+                        }
+                        break 'waits if provider_full { with_skipped(reason) } else { reason };
                     }
                 }
                 if host.is_none() {
@@ -6113,6 +6130,69 @@ mod tests {
             assert!(started(&other).is_empty(), "{full}: the place is kept for the moved entry");
             let taken = dequeue_startable(&mine, &[]).unwrap();
             assert_eq!(taken.iter().map(|entry| entry.agent.as_str()).collect::<Vec<_>>(), ["fix"], "{full}");
+        }
+    }
+
+    /// DEV-2152: an entry ahead of a machine-first one in its own folder
+    /// doesn't wait for that one's place: the queue lists what the next
+    /// pass starts, whichever limit is full.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2152_an_entry_ahead_of_a_machine_first_one_does_not_wait_for_it() {
+        const STARTS: &str = "starting with the worker's next round";
+        const KEPT: &str = "the next kept for the job of TEST-2, moved first on this machine";
+        for (full, provider_limit, allowed) in [("provider", 1, 9), ("allowance", 9, 1), ("allowance, no provider limit", 0, 1)] {
+            let dir = tempdir().unwrap();
+            let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+            let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+            let [mine, other] = ["mine", "other"].map(|folder| supervised_queue(dir.path(), folder, provider_limit));
+            for ticket in ["TEST-1", "TEST-2", "TEST-3"] {
+                queue_agent(&mine, ticket, "fix");
+            }
+            move_machine(&mine, "TEST-2");
+            AgentQueueService::move_entry(&mine, "TEST-1", None, QueueMove::First).unwrap();
+            queue_agent(&other, "TEST-1", "fix");
+            allow_jobs(allowed);
+            let third = elsewhere(dir.path());
+            assert!(started(&mine).is_empty(), "{full} full");
+            let why = why_waits(&mine);
+            assert!(why[0].starts_with("waiting for a free") && !why[0].contains("kept for"), "{full}: {why:?}");
+            assert!(why[2].contains(KEPT), "{full}: the entry behind it waits for it: {why:?}");
+
+            end_elsewhere(&third);
+            assert!(why_waits(&other)[0].contains(KEPT), "{full}: {:?}", why_waits(&other));
+            assert!(started(&other).is_empty(), "{full}: the place is kept from the other folder");
+            let why = why_waits(&mine);
+            assert_eq!(why[0], STARTS, "{full}: {why:?}");
+            assert!(why[1].starts_with("waiting for a free") && why[2].contains(KEPT), "{full}: {why:?}");
+            assert!(why_waits(&other)[0].contains(KEPT), "{full}: a listing leaves the saved claim");
+            assert_eq!(started(&mine), ["TEST-1"], "{full}: as listed");
+        }
+    }
+
+    /// DEV-2152: a saved claim that the next pass won't make again, as its
+    /// entry waits for something else by now, holds up no entry behind it.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2152_a_claim_the_next_pass_drops_holds_no_entry_of_its_folder() {
+        for (full, provider_limit, allowed) in [("provider", 1, 9), ("allowance", 9, 1)] {
+            let dir = tempdir().unwrap();
+            let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+            let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+            let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+            let mine = supervised_queue(dir.path(), "mine", provider_limit);
+            queue_agent(&mine, "TEST-1", "fix");
+            queue_agent(&mine, "TEST-2", "fix");
+            move_machine(&mine, "TEST-1");
+            allow_jobs(allowed);
+            let third = elsewhere(dir.path());
+            assert!(started(&mine).is_empty(), "{full} full");
+            end_elsewhere(&third);
+            with_locked_queue(&mine, |state| state.pending[0].not_before = Some("2999-01-01T00:00:00Z".into())).unwrap();
+            let why = why_waits(&mine);
+            assert_eq!(why[1], "starting with the worker's next round", "{full}: {why:?}");
+            assert_eq!(started(&mine), ["TEST-2"], "{full}: as listed");
         }
     }
 

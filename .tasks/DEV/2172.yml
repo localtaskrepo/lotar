@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T22:05:27.076680+00:00
-modified: 2026-12-27T22:17:32.163358+00:00
+modified: 2026-12-27T22:19:45.552574+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -44,6 +44,7 @@ comments:
   job: job-20261227T220557.712Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A037477fde04ce30a328e276fe4c2864fbc252426ee89e6bea52892d9adfabcb5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae96a97c3e70d9a4b08d9a218770951e1d65be6e501027a1605ebbc1f51bc3fdb
 description: |-
   `lotar sprint create` and `sprint update` accept a length written as one word with a plural unit (`2weeks`, `10days`) and save it. Everything that reads the sprint afterwards calls the value invalid, so the sprint has no end.
 
@@ -129,4 +130,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T22:19:45.552574+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae96a97c3e70d9a4b08d9a218770951e1d65be6e501027a1605ebbc1f51bc3fdb
 fix_provider: claude

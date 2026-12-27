@@ -1,0 +1,66 @@
+title: lotar release backlog 'release:1.0.0' lists every open ticket without a release plus the ones in 1.0.0
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:20:48.716966+00:00
+modified: 2026-12-27T22:21:18.085188+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2176
+  - DEV-1907
+description: |-
+  `lotar release backlog` lists open tickets that are in no release. With a `release:` filter in its query it also lists tickets that are in that release, so the filter widens the list instead of narrowing it. `docs/help/releases.md` says the query narrows the backlog. Found in the spare pass DEV-2176.
+
+  ## Seen
+
+  Scratch workspace, lotar 0.18.0-next.68, on 2026-12-27: six open tickets, `ALP-2` and `ALP-3` in release 1.0.0, the other four in none.
+
+  | Call | Listed | Expected |
+  | --- | --- | --- |
+  | `lotar release backlog` | the 4 without a release | same |
+  | `lotar release backlog 'release:1.0.0'` | all 6 | none |
+  | `lotar release backlog 'release>=1.0'` | all 6 | none |
+  | `GET /api/releases/backlog?query=release:1.0.0` | all 6 | none |
+  | `GET /api/releases/backlog?releases=1.0.0` | all 6 | none |
+  | MCP `release_backlog` with `query: "release:1.0.0"` | all 6 | none |
+  | `lotar release backlog -- '-release:none'` | none | same |
+
+  `lotar sprint backlog 'sprint:1'` was only tried without any sprint; check that it lists nothing for a sprint that holds tickets.
+
+  ## Cause
+
+  `ReleaseService::backlog_input` in `crates/lotar-tasks/src/services/release_service.rs` adds the value `none` to the query's own `releases` list. Values in that list are alternatives (`release:none,1.0.0` means either one), so the result is "in no release, or in 1.0.0". The CLI, REST and MCP handlers all use this function.
+
+  The condition "in no release" has to apply on top of the query, for example in `run_backlog`, which already drops done tickets. Check `ids=` on `GET /api/releases/backlog` (`crates/lotar-lib/src/routes/releases.rs`) too, since it uses the same input.
+
+  ## Done when
+
+  - [ ] A test that fails before the fix covers a backlog query with `release:<version>` while that release holds an open ticket and another open ticket has no release, over CLI, REST and MCP.
+  - [ ] No ticket that is in a release is ever listed in the release backlog, whatever `release:` term or `releases` parameter is given. `release:1.0.0`, `release:#1`, a label and `release>=1.0` give an empty backlog.
+  - [ ] `release:none` and `release:none,1.0.0` list the tickets without a release.
+  - [ ] A value that names no release or version range still gives the error it gives today.
+  - [ ] The empty text output says "No open ticket without a release matched the query."
+  - [ ] Without a `release:` filter the backlog, its order, its total and `ids=` are unchanged, and `lotar list 'release:none,1.0.0'` still finds both kinds.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T22:20:50.057148+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:21:17.883930+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T22:21:18.085188+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

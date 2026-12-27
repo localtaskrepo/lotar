@@ -1,11 +1,11 @@
 title: Relationship graph filter project:delt gives an empty graph instead of DELT's
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T21:52:14.235160+00:00
-modified: 2026-12-27T22:01:16.764732+00:00
+modified: 2026-12-27T22:20:49.939363+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -59,7 +59,6 @@ description: |-
 tags:
 - backend
 - spare
-- waits
 history:
 - at: 2026-12-27T21:52:15.446993+00:00
   actor: claude
@@ -110,4 +109,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T22:20:49.939363+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, spare, waits
+    new: backend, spare
 fix_provider: claude

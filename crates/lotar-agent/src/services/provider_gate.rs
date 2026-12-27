@@ -555,7 +555,9 @@ pub struct ProviderSlots {
     claims: HashMap<String, Vec<KeptPlace>>,
     /// The job asked about: only the claims ranked over it count.
     rank: QueueRank,
-    ledger: Option<(File, Ledger)>,
+    /// The machine's ledger with its lock; without one, a copy whose changes
+    /// aren't saved.
+    ledger: Option<(Option<File>, Ledger)>,
     changed: bool,
 }
 
@@ -563,13 +565,15 @@ impl ProviderSlots {
     /// The slots as they are, for a preview: nothing is taken.
     pub fn read(tasks_dir: &Path, own: &[OwnJob]) -> Self {
         let limit = config(tasks_dir).max_parallel_jobs;
-        if limit == 0 {
-            return Self::new(0, HashMap::new());
-        }
-        let ledger = read_ledger();
+        let mut ledger = read_ledger();
         let now = Timestamp::now();
-        let mut slots = Self::new(limit, count(counted_jobs(own, ledger.reservations, now)));
-        slots.claims = claims_of(&live_claims(ledger.first, now));
+        ledger.drop_claims(|claim| !claim_holds(claim, now));
+        let mut slots = Self::new(limit, HashMap::new());
+        if limit > 0 {
+            slots.running = count(counted_jobs(own, std::mem::take(&mut ledger.reservations), now));
+            slots.claims = claims_of(&ledger.first);
+        }
+        slots.ledger = Some((None, ledger));
         slots
     }
 
@@ -592,13 +596,13 @@ impl ProviderSlots {
         let ended = ledger.drop_claims(|claim| !claim_holds(claim, now));
         let changed = ledger.reservations.len() != before || ended;
         let claims = if limit == 0 { HashMap::new() } else { claims_of(&ledger.first) };
-        Self { limit, running: count(jobs), claims, rank: QueueRank::Normal, ledger: Some((lock, ledger)), changed }
+        Self { limit, running: count(jobs), claims, rank: QueueRank::Normal, ledger: Some((Some(lock), ledger)), changed }
     }
 
     /// The machine's ledger alone, for a saved usage hold's recheck
     /// ([`ProviderSlots::recheck_wait`]); it takes no slot.
     pub fn rechecks() -> Self {
-        let ledger = lock_ledger().map(|lock| (lock, read_ledger()));
+        let ledger = lock_ledger().map(|lock| (Some(lock), read_ledger()));
         Self { limit: 0, running: HashMap::new(), claims: HashMap::new(), rank: QueueRank::Normal, ledger, changed: false }
     }
 
@@ -606,7 +610,9 @@ impl ProviderSlots {
     /// another tasks folder's job took the check that is due: `None` when
     /// it is free (or no ledger could be locked).
     pub fn recheck_wait(&self, provider: &str) -> Option<String> {
-        let (_, ledger) = self.ledger.as_ref()?;
+        let (Some(_), ledger) = self.ledger.as_ref()? else {
+            return None;
+        };
         let next = ledger.rechecks.get(provider)?;
         next.parse::<Timestamp>().is_ok_and(|at| at > Timestamp::now()).then(|| next.clone())
     }
@@ -671,14 +677,17 @@ impl ProviderSlots {
 
     /// Drop this process's claims for `tasks_dir`, before its queue pass
     /// claims again for the entries that still wait: the others started,
-    /// left the queue or wait for something else now.
+    /// left the queue or wait for something else now. A preview, which may
+    /// run in another process than the worker, drops the folder's claims of
+    /// any process (DEV-2152).
     pub fn drop_claims(&mut self, tasks_dir: &Path) {
-        let Some((_, ledger)) = self.ledger.as_mut() else {
+        let Some((lock, ledger)) = self.ledger.as_mut() else {
             return;
         };
+        let preview = lock.is_none();
         let folder = slot_key(tasks_dir, "");
         let pid = std::process::id();
-        if ledger.drop_claims(|claim| claim.pid == pid && claim.key.starts_with(&folder)) {
+        if ledger.drop_claims(|claim| (preview || claim.pid == pid) && claim.key.starts_with(&folder)) {
             self.claims = claims_of(&ledger.first);
             self.changed = true;
         }
@@ -759,7 +768,7 @@ impl ProviderSlots {
 
 impl Drop for ProviderSlots {
     fn drop(&mut self) {
-        if let Some((lock, ledger)) = self.ledger.take() {
+        if let Some((Some(lock), ledger)) = self.ledger.take() {
             if self.changed {
                 save_ledger(&ledger);
             }
