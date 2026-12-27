@@ -37,13 +37,13 @@ pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &P
             let payload = computation.to_payload(velocity_args.include_active);
             renderer.emit_json(&payload);
         }
-        _ => render_velocity_text(renderer, &computation, had_records, velocity_args.include_active),
+        _ => render_velocity_text(renderer, &computation, had_records),
     }
 
     Ok(())
 }
 
-fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputation, had_records: bool, include_active: bool) {
+fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputation, had_records: bool) {
     if computation.entries.is_empty() && !had_records {
         renderer.emit_success("No sprints found.");
         return;
@@ -92,8 +92,8 @@ fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputa
         renderer.emit_warning("Velocity window truncated by --limit; rerun with a larger limit for additional history.");
     }
 
-    if computation.skipped_incomplete && !include_active {
-        renderer.emit_info("Active or pending sprints omitted; re-run with --include-active to include them.");
+    if computation.skipped_active {
+        renderer.emit_info("Active or overdue sprints omitted; re-run with --include-active to include them.");
     }
 
     for entry in &computation.entries {

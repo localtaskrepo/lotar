@@ -1,6 +1,6 @@
 use crate::services::sprint_assignment::SprintReference;
 use crate::services::sprint_metrics::SprintBurndownMetric;
-use clap::{Args, Subcommand};
+use clap::{ArgGroup, Args, Subcommand};
 
 /// A sprint's number, `3` or `#3`, for commands where a keyword could hit a
 /// sprint the user didn't mean.
@@ -97,14 +97,15 @@ pub struct TaskSelectionArgs {
 }
 
 #[derive(Args, Debug)]
+#[command(group(ArgGroup::new("position").required(true).args(["before", "after"])))]
 pub struct SprintOrderArgs {
     /// Task to move (ID or number)
     pub task: String,
     /// Place the task before this one (ID or number)
-    #[arg(long, conflicts_with = "after", required_unless_present = "after")]
+    #[arg(long)]
     pub before: Option<String>,
     /// Place the task after this one (ID or number)
-    #[arg(long, conflicts_with = "before", required_unless_present = "before")]
+    #[arg(long)]
     pub after: Option<String>,
     /// Sprint ID or reference; omitted selects the backlog
     #[arg(long)]
@@ -166,12 +167,13 @@ pub struct SprintCreateArgs {
 }
 
 #[derive(Args, Debug)]
+#[command(group(ArgGroup::new("target").required(true).args(["sprint_id", "sprint"])))]
 pub struct SprintUpdateArgs {
     /// Sprint number, `#N`, or keyword (active, next, previous)
-    #[arg(value_name = "SPRINT_ID", required_unless_present = "sprint", conflicts_with = "sprint")]
+    #[arg(value_name = "SPRINT_ID")]
     pub sprint_id: Option<SprintReference>,
     /// Sprint number, `#N`, or keyword (active, next, previous)
-    #[arg(long = "sprint", value_name = "SPRINT_ID", required_unless_present = "sprint_id", conflicts_with = "sprint_id")]
+    #[arg(long = "sprint", value_name = "SPRINT_ID")]
     pub sprint: Option<SprintReference>,
     /// Friendly label for the sprint (e.g. "Sprint 42")
     #[arg(long)]
@@ -407,12 +409,13 @@ pub struct SprintRemoveArgs {
 }
 
 #[derive(Args, Debug, Default)]
+#[command(group(ArgGroup::new("target").required(true).args(["sprint_id", "sprint"])))]
 pub struct SprintDeleteArgs {
     /// Sprint number or `#N`; keywords are refused
-    #[arg(value_name = "SPRINT_ID", value_parser = sprint_number, required_unless_present = "sprint", conflicts_with = "sprint")]
+    #[arg(value_name = "SPRINT_ID", value_parser = sprint_number)]
     pub sprint_id: Option<u32>,
     /// Sprint number or `#N`; keywords are refused
-    #[arg(long = "sprint", value_name = "SPRINT_ID", value_parser = sprint_number, required_unless_present = "sprint_id", conflicts_with = "sprint_id")]
+    #[arg(long = "sprint", value_name = "SPRINT_ID", value_parser = sprint_number)]
     pub sprint: Option<u32>,
     /// Confirm deletion; required with JSON output or non-interactive input
     #[arg(long)]

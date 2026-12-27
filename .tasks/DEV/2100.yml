@@ -1,11 +1,10 @@
 title: 'MCP sprint_delete refuses a sprint given as a number (sprint: 1), which sprint_get and sprint_update accept'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:21:14.196263+00:00
-modified: 2026-12-27T15:53:17.200609+00:00
+modified: 2026-12-27T16:10:56.211972+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2101
   - DEV-2104
   - DEV-2102
+  - DEV-1523
 comments:
 - date: 2026-12-27T15:33:01.076703+00:00
   author: claude
@@ -68,9 +68,45 @@ comments:
       result: not_run
       reason: clippy+rustfmt cover the Rust/docs change
   job: job-20261227T153311.371Z-24
+- date: 2026-12-27T16:10:24.113680+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2100` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0373ff70004c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `0373ff70004c`: https://github.com/localtaskrepo/lotar/actions/runs/52133175383
+    - Fast-forwarded `main` to `0373ff70004c`
+    - Amended the pending `.tasks` changes into the merged commit: `55a09d17a69a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 55a09d17a
+      what: 'DEV-2100 MCP sprint_delete refuses a sprint given as a number (sprint: 1), which sprint_get and sprint_update accept'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133175383'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133175383'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133175383'
+- date: 2026-12-27T16:10:47.600739+00:00
+  author: automation
+  text: DEV-2100 is on main (`@localtaskrepo/lotar` at `55a09d17a`, `step lotar` at `55a09d17a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 55a09d17a69a39220b5294c03fffef36725bd1e4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d7adef7c389898aeec695cc512f69391412ceaa81ad501ba6cef7e341f603a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A721eb8efe8b204f303ef3a440d65e469de5b8a067039d758f7b155c1d7c97fa9
+releases:
+- 34
 description: |-
   MCP `sprint_delete` refuses a sprint given as a number, which the other sprint tools accept. An agent that just called `sprint_update {"sprint": 1}` gets an error for `sprint_delete {"sprint": 1}`.
 
@@ -92,7 +128,6 @@ description: |-
   - [x] A test that failed before the fix covers the number (next to `dev1696_sprint_references_test.rs`).
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-27T15:21:15.279164+00:00
   actor: claude
@@ -209,4 +244,43 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-27T16:10:25.327076+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T16:10:47.318266+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T16:10:47.807506+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T16:10:48.271106+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T16:10:49.303253+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T16:10:55.953965+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T16:10:56.211972+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

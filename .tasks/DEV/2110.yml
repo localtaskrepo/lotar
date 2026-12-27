@@ -1,0 +1,47 @@
+title: 'Release list: an older load that answers late replaces the newer list, or shows its error over it'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T16:13:12.194762+00:00
+modified: 2026-12-27T16:13:13.785440+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2108
+  - DEV-1359
+description: |-
+  When two loads of the release list overlap, the one that answers last wins, even if it was asked first. The Releases page and every release menu then show the old list until the next change or reload. An older load that fails late also shows its error over a list that loaded fine. Found in spare pass DEV-2108 (2026-12-27).
+
+  ## Cause
+
+  `load` in `view/composables/useReleases.ts` numbers its loads (`generation`), but checks the number only before clearing `pending`. `releases`, `error` and `loading` are set by any load that ends. `view/composables/useSprints.ts` has the full check for the same pattern.
+
+  ## How to see it
+
+  Temporary component test with `api.releaseList` mocked (since deleted), not a browser:
+
+  - Load 1 starts, `refresh(true)` starts load 2, load 2 answers `new`, then load 1 answers `old`: the list shows `old`.
+  - Same order, but load 1 fails: the list is `new2`, and `error` is `late failure`.
+
+  ## Done when
+
+  - [ ] A load that a newer one overtook never changes the list, the error or the loading state, whether it answers or fails.
+  - [ ] `loading` stays true until the newest load ends.
+  - [ ] A caller waiting for an overtaken load gets the newest list when its wait ends (as `useSprints.ts` does).
+  - [ ] If the newest load fails, its error shows, also when an older load answers after it.
+  - [ ] Unchanged: a forced load still joins one that waits for the event stream (DEV-1359), and a failed forced load still rejects for its caller.
+  - [ ] Tests in `view/__tests__/useReleases.spec.ts` for the late answer and the late failure fail before the fix and pass after it.
+tags:
+- ui
+history:
+- at: 2026-12-27T16:13:12.892919+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1359"]}'
+- at: 2026-12-27T16:13:13.785440+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

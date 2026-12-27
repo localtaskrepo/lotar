@@ -45,6 +45,8 @@ pub struct VelocityComputation {
     pub total_matching: usize,
     pub truncated: bool,
     pub skipped_incomplete: bool,
+    /// An active or overdue sprint was left out, which `include_active` adds.
+    pub skipped_active: bool,
     pub average_velocity: Option<f64>,
     pub average_completion_ratio: Option<f64>,
 }
@@ -146,6 +148,7 @@ pub fn compute_velocity(storage: &Storage, records: &[SprintRecord], options: &V
             total_matching: 0,
             truncated: false,
             skipped_incomplete: false,
+            skipped_active: false,
             average_velocity: None,
             average_completion_ratio: None,
         };
@@ -153,6 +156,7 @@ pub fn compute_velocity(storage: &Storage, records: &[SprintRecord], options: &V
 
     let mut entries = Vec::new();
     let mut skipped_incomplete = false;
+    let mut skipped_active = false;
 
     for record in records {
         let lifecycle = sprint_status::derive_status(&record.sprint, now);
@@ -163,6 +167,7 @@ pub fn compute_velocity(storage: &Storage, records: &[SprintRecord], options: &V
                     true
                 } else {
                     skipped_incomplete = true;
+                    skipped_active = true;
                     false
                 }
             }
@@ -236,6 +241,7 @@ pub fn compute_velocity(storage: &Storage, records: &[SprintRecord], options: &V
             total_matching: 0,
             truncated: false,
             skipped_incomplete,
+            skipped_active,
             average_velocity: None,
             average_completion_ratio: None,
         };
@@ -266,5 +272,14 @@ pub fn compute_velocity(storage: &Storage, records: &[SprintRecord], options: &V
     });
     let average_completion_ratio = if ratio_count > 0 { Some(ratio_sum / ratio_count as f64) } else { None };
 
-    VelocityComputation { metric: options.metric, entries, total_matching, truncated, skipped_incomplete, average_velocity, average_completion_ratio }
+    VelocityComputation {
+        metric: options.metric,
+        entries,
+        total_matching,
+        truncated,
+        skipped_incomplete,
+        skipped_active,
+        average_velocity,
+        average_completion_ratio,
+    }
 }

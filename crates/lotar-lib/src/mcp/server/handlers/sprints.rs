@@ -354,6 +354,7 @@ pub(crate) fn handle_sprint_velocity(req: JsonRpcRequest) -> JsonRpcResponse {
                 total_matching: 0,
                 truncated: false,
                 skipped_incomplete: false,
+                skipped_active: false,
                 average_velocity: None,
                 average_completion_ratio: None,
             };

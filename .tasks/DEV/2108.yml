@@ -1,12 +1,65 @@
 title: 'Spare pass (2026-12-25T07, round 75): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T15:51:42.391269+00:00
-modified: 2026-12-27T15:51:44.005101+00:00
+modified: 2026-12-27T16:13:23.689434+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2110
+  - DEV-2111
+  - DEV-123
+  - DEV-1423
+  - DEV-2087
+comments:
+- date: 2026-12-27T16:13:23.488132+00:00
+  author: claude
+  text: |-
+    Two small web UI bugs filed; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2110** (Low): when two loads of the release list overlap, an older one that answers late puts the old list back, or shows its error over the new list.
+    - **DEV-2111** (Low): Escape during a sprint save closes the form. If you then open another sprint's form, the first save's answer closes it and discards what you typed.
+    - **How tested:** both reproduced with temporary unit tests (since deleted), not in a browser.
+
+    Looked at, not filed:
+    - **File viewer, project and sprint lists, the other save dialogs:** read parts of the code, found nothing I would file.
+    - **Test coverage:** `useSprintDialogs.ts` had 15 % in DEV-2087's numbers; DEV-2111 asks for tests there. I didn't measure again.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: CLI, MCP, sync, hubs, agent jobs, doc drift. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2110, DEV-2111
+  report:
+    checks:
+    - command: npm audit --package-lock-only
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: exactly at its limit of 8
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: runs for the newest commit had not finished; QA and CodeQL passed for DEV-2088
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2110 and DEV-2111 wait for the planner
+  job: job-20261227T161026.200Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebc8a0587affddc92ff5ee8f7d1fc709aad28224f03e42e1589151ff99a13671
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +91,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T16:10:38.220661+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:10:39.595188+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebc8a0587affddc92ff5ee8f7d1fc709aad28224f03e42e1589151ff99a13671
+- at: 2026-12-27T16:13:12.508329+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2110"]}'
+- at: 2026-12-27T16:13:13.683810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2111"]}'
+- at: 2026-12-27T16:13:23.689434+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-2087"]}'
