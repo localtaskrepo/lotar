@@ -19,12 +19,17 @@ export function isDeletedTask(task: Pick<TaskDTO, 'deleted_at'> | null | undefin
  * deletion lifecycle key honest: an active DTO (no `deleted_at` key) must
  * CLEAR a previous tombstone — plain Object.assign would keep the stale key.
  */
-export function applyTaskSnapshot(target: TaskDTO, source: Partial<TaskDTO> | null | undefined): void {
+export function applyTaskSnapshot(target: TaskDTO, source: TaskDTO | null | undefined): void {
     if (!source) return
     Object.assign(target, source)
     if (!isDeletedTask(source)) target.deleted_at = undefined
     // `archived` is omitted when false, so clear a stale flag the same way.
     if (!source.archived) target.archived = undefined
+    // The server omits empty optional fields: an old value left here would make
+    // the emptied form field look like the user's own edit (DEV-2120).
+    for (const field of ['reporter', 'assignee', 'due_date', 'effort', 'description'] as const) {
+        if (source[field] === undefined) target[field] = undefined
+    }
 }
 
 /** Latin letters that Unicode doesn't split into a letter and its accent. */

@@ -17,7 +17,8 @@ interface UseTaskCommentsOptions {
     mode: Ref<'create' | 'edit'>
     task: TaskDTO
     submitting: Ref<boolean>
-    applyTask: (task: TaskDTO) => void
+    /** Takes a response into the panel; fields changed and not yet saved keep the user's value (DEV-2120). */
+    mergeTask: (task: TaskDTO) => void
     emitUpdated: (task: TaskDTO) => void
     requestScope: (id: string) => RequestScope
 }
@@ -71,8 +72,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
             current.store(updated)
             return false
         }
-        Object.assign(options.task, updated)
-        options.applyTask(updated)
+        options.mergeTask(updated)
         options.emitUpdated(updated)
         return true
     }

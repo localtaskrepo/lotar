@@ -1,15 +1,50 @@
 title: 'lotar pull changes a tag to another one that maps to the same label: server becomes backend'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T17:38:11.810136+00:00
-modified: 2026-12-27T17:38:41.558938+00:00
+modified: 2026-12-27T17:46:18.924502+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2124
+  - DEV-2125
+comments:
+- date: 2026-12-27T17:46:08.674928+00:00
+  author: claude
+  text: |-
+    A pull now keeps `server` when `backend` and `server` both map to the label `area`; a ticket with both keeps both.
+
+    - **Fix:** `map_remote_value_for_pull` in `mapping.rs` looks at the ticket's own list values first, in any case, for tags and custom list fields. With none of them, or on a new ticket, the alphabetically first comes in, as before.
+    - **Order no longer counts:** a push ignores the order of a list, but a pull rewrote the ticket for it. So `backend, keep, server` would still have been changed right after a skipped push. A pull now leaves a list alone when only its order differs. This also holds for mappings without `values`.
+    - **Single value in a list field:** `areas: site` stays as written while Jira holds just that option; before, a pull turned it into a list.
+    - **Not changed:** if a label without a mapping differs only in case (`Keep` and `keep`), a pull still takes the remote spelling, although a push skips it. The ticket says unmapped labels come in "as they are, as today".
+    - **Tests:** two new ones in `provider_tests.rs`, tags on GitHub and Jira and a Jira multi-select. Both failed before the fix.
+    - **Docs:** `docs/help/sync.md` and `docs/developers/sync.md`.
+    - **Overlap:** none with main. DEV-2125 is changing other parts of the same files; both threads know, and whoever lands second rebases.
+  report:
+    commits:
+    - hash: 0c5b37c92
+      what: pull keeps the ticket's list values that map to the same label
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)' (176 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: pull against the real GitHub or Jira
+      result: not_run
+      reason: tests use a mock API
+    next: Review
+  job: job-20261227T173841.802Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6242562a34b8ddc7917342b6d75819d716782159d7004b902015b07ec77f1019
 description: |-
   When two tags map to one label, a pull replaces the ticket's tag with the alphabetically first of the two, although nothing changed on the remote. `docs/help/sync.md` says: "When several local values map to the same remote value, a pull keeps the task's current value." Status, type and priority do that; lists don't.
 
@@ -23,15 +58,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A pull keeps the ticket's current value when it maps to a label the issue still has, compared in any case.
-  - [ ] The ticket has several of the values that map to that label (`backend` and `server`): it keeps all of them.
-  - [ ] The ticket has none of them, or is new: it gets the alphabetically first, as today.
-  - [ ] The label is gone from the issue: all values that map to it go, as today.
-  - [ ] Unmapped labels come in as they are, as today.
-  - [ ] A pull right after a push that skipped the ticket also skips it, and its tags and history stay the same.
-  - [ ] The same holds for a custom list field, for example a Jira multi-select with `values`.
-  - [ ] Failing tests first, for tags and for one custom list field.
-  - [ ] The sentence in `docs/help/sync.md` covers lists too.
+  - [x] A pull keeps the ticket's current value when it maps to a label the issue still has, compared in any case.
+  - [x] The ticket has several of the values that map to that label (`backend` and `server`): it keeps all of them.
+  - [x] The ticket has none of them, or is new: it gets the alphabetically first, as today.
+  - [x] The label is gone from the issue: all values that map to it go, as today.
+  - [x] Unmapped labels come in as they are, as today.
+  - [x] A pull right after a push that skipped the ticket also skips it, and its tags and history stay the same.
+  - [x] The same holds for a custom list field, for example a Jira multi-select with `values`.
+  - [x] Failing tests first, for tags and for one custom list field.
+  - [x] The sentence in `docs/help/sync.md` covers lists too.
 tags:
 - sync
 - spare
@@ -52,3 +87,74 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T17:41:20.190006+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T17:41:21.748402+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6242562a34b8ddc7917342b6d75819d716782159d7004b902015b07ec77f1019
+- at: 2026-12-27T17:46:05.059097+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:05.367415+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:05.602236+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:05.925646+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:06.325813+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:06.665028+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:06.938412+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:07.605863+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:08.243552+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:46:08.906699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2125"]}'
+- at: 2026-12-27T17:46:18.924502+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

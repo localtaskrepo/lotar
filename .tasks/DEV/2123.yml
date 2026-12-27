@@ -1,16 +1,16 @@
 title: 'References tab: after "Show later lines" fails once, the code preview shows only the error, also on the next hover'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:44:02.661721+00:00
-modified: 2026-12-27T17:25:14.919188+00:00
+modified: 2026-12-27T17:46:03.853123+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2119
   - DEV-2107
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:51:10.399917+00:00
   author: claude
@@ -72,6 +72,43 @@ comments:
     - **Screenshots:** I read the fix agent's 12 (before and after). My own after screenshots match them.
     - Findings: none. No stray files.
   job: job-20261227T172106.323Z-16
+- date: 2026-12-27T17:40:47.528063+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2123` is in `main`.
+
+    - Rebased `agent/DEV-2123` onto `main` (`5d48d22ef45a`): `169b79a20093`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `169b79a20093`: https://github.com/localtaskrepo/lotar/actions/runs/52144776273
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2123` onto `main` (`9f269089be04`): `f248d32fbfb0`
+    - The CI run passed on `169b79a20093`, and the rebase onto `main` was clean: `f248d32fbfb0` landed without a new run
+    - Fast-forwarded `main` to `f248d32fbfb0`
+    - Amended the pending `.tasks` changes into the merged commit: `8be5ca42cd26`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8be5ca42c
+      what: 'DEV-2123 References tab: after "Show later lines" fails once, the code preview shows only the error, also on the next hover'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144776273, on `169b79a20093` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144776273, on `169b79a20093` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144776273, on `169b79a20093` before a clean rebase'
+- date: 2026-12-27T17:45:59.761454+00:00
+  author: automation
+  text: DEV-2123 is on main (`@localtaskrepo/lotar` at `8be5ca42c`, `step lotar` at `8be5ca42c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8be5ca42cd269679a83f86e18afa1c87efaf991d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722779ee42d259aae45cf14c8cdb035a71ea0c7aaa837d92016859e4022662ef
 - attachment: reference-preview-failed-after-dark-1440.ce45badd45752d510ec96e7a5e8be828.png
@@ -87,6 +124,8 @@ references:
 - attachment: reference-preview-failed-before-light-1920.d8e4dbcc06fd1fe44a4c6fbddcd2c9de.png
 - attachment: reference-preview-failed-before-light-390.f7078a57d380e59e12bae19a701a8acc.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a4da818a10a23209bb6bf3bd1e9f86018253cba9dbc364d4906f42e60fb1a07
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-2119. In the task panel's References tab, hover a code reference and press "Show later lines" (or "Show earlier lines"). If that request fails, the error replaces the lines and the buttons. Hovering the reference again shows the same error and sends no request, until the panel's previews are reset, such as by opening another ticket. Reproduced with a temporary unit test (since deleted), not in a browser.
 
@@ -265,5 +304,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-27T17:40:48.878865+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T17:45:59.491258+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:45:59.992434+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:46:00.451122+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T17:46:01.520979+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:46:03.552396+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:46:03.853123+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

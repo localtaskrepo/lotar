@@ -1,16 +1,61 @@
 title: GitHub push removes an issue's other assignees, also when nobody changed the ticket
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T17:38:10.505942+00:00
-modified: 2026-12-27T17:38:40.154473+00:00
+modified: 2026-12-27T17:47:32.503591+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2124
   - DEV-1738
+  - DEV-2126
+comments:
+- date: 2026-12-27T17:47:20.744489+00:00
+  author: claude
+  text: |-
+    A push to GitHub no longer removes an issue's other assignees, and a pull keeps the ticket's assignee while the issue still has them.
+
+    - **Tests first:** 8 of the 10 new tests in `provider_tests.rs` (`several_assignees`) failed before the fix; the other 2 guard `clear` and custom fields. Every push test also compares the dry run with the real push.
+    - **Code:** `payloads.rs`, `push.rs` and `mapping.rs` in `crates/lotar-lib/src/services/sync_service/`. Both `sync.md` files describe the rules.
+    - **Limit of the "replace the first" rule:** issue `ann, bob`, ticket held by `bob`, reassigned to `dan`: `ann` is replaced and `bob` stays. LoTaR doesn't store who was sent before. It's in the help page.
+
+    Cases the ticket left open:
+
+    - **`values`:** a pull now takes the first assignee even if `values` doesn't list them. Before, it skipped them, and the next push would have removed that person.
+    - **`reporter`** mapped to `assignees` follows the same rules.
+    - **`add`:** if the first assignee is an `add` item, nobody is removed.
+    - **`clear`** is still sent when the issue can't be read, because it removes everybody anyway.
+
+    Overlap: DEV-2126 edits another function in `mapping.rs`, plus `provider_tests.rs` and `docs/help/sync.md`. Both agents know; whoever lands second rebases. No overlap with `main`.
+  report:
+    commits:
+    - hash: 52a46206c
+      what: a push keeps a GitHub issue's other assignees, a pull keeps the ticket's assignee
+    dropped:
+    - hash: f248d32fb
+      what: older copy of DEV-2123 the branch started from; main has it as 8be5ca42c
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync)|test(push)|test(pull)|test(help)|test(docs)'
+      result: passed
+      reason: 279 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: push against the real GitHub
+      result: not_run
+      reason: tested against a mock API only
+    next: Review
+  job: job-20261227T173840.395Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A838fb29493138a7aab9b5bd15fab1fb94c37aa8af5843d2807aa553b800412c0
 description: |-
   A ticket has one assignee, a GitHub issue can have several. A pull stores the first one. The next push compares that one name with the issue's whole list, finds a difference and sends the one name. GitHub then drops everybody else from the issue. No ticket was edited in between.
 
@@ -26,15 +71,15 @@ description: |-
 
   The rules below are a proposal from the spare pass, not an owner decision.
 
-  - [ ] The ticket's assignee is among the issue's assignees (any case, any position): a push sends no `assignees` and, with nothing else changed, counts the ticket as skipped. `--dry-run` says the same.
-  - [ ] The ticket's assignee is not among them: a push replaces the first one, which is the one a pull reads, and keeps the others.
-  - [ ] A pull keeps the ticket's assignee while that person is still among the issue's assignees; otherwise it takes the first. Without this, a changed order on GitHub would switch the ticket's assignee.
-  - [ ] Empty assignee: with `when_empty: clear` a push still removes all assignees; without it, it sends nothing, as today.
-  - [ ] `add` items on this mapping are added when they are missing, and don't remove anyone.
-  - [ ] The issue can't be read before the push: assignees are left out with a warning, as labels are.
-  - [ ] A custom field mapped to `assignees` that holds the whole list still replaces it.
-  - [ ] Failing tests first, in `provider_tests.rs`: pull then push with two assignees sends nothing, a changed assignee keeps the second one, and a dry run matches the real push.
-  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say what happens to the other assignees.
+  - [x] The ticket's assignee is among the issue's assignees (any case, any position): a push sends no `assignees` and, with nothing else changed, counts the ticket as skipped. `--dry-run` says the same.
+  - [x] The ticket's assignee is not among them: a push replaces the first one, which is the one a pull reads, and keeps the others.
+  - [x] A pull keeps the ticket's assignee while that person is still among the issue's assignees; otherwise it takes the first. Without this, a changed order on GitHub would switch the ticket's assignee.
+  - [x] Empty assignee: with `when_empty: clear` a push still removes all assignees; without it, it sends nothing, as today.
+  - [x] `add` items on this mapping are added when they are missing, and don't remove anyone.
+  - [x] The issue can't be read before the push: assignees are left out with a warning, as labels are.
+  - [x] A custom field mapped to `assignees` that holds the whole list still replaces it.
+  - [x] Failing tests first, in `provider_tests.rs`: pull then push with two assignees sends nothing, a changed assignee keeps the second one, and a dry run matches the real push.
+  - [x] `docs/help/sync.md` and `docs/developers/sync.md` say what happens to the other assignees.
 tags:
 - sync
 - spare
@@ -60,3 +105,74 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T17:40:24.944730+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T17:40:26.649054+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A838fb29493138a7aab9b5bd15fab1fb94c37aa8af5843d2807aa553b800412c0
+- at: 2026-12-27T17:46:08.906560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2126"]}'
+- at: 2026-12-27T17:47:18.535883+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:18.765659+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:19.036188+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:19.293768+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:19.531918+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:19.760783+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:19.990040+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:20.294789+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:20.543974+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:47:32.503591+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Scan page: when a project''s settings can''t be loaded, the Project picker disappears, so you can''t switch back'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T15:50:54.799054+00:00
-modified: 2026-12-27T17:38:39.972316+00:00
+modified: 2026-12-27T17:44:15.378834+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -98,6 +98,61 @@ comments:
     - **Fix idea:** move `data-testid="scan-settings"` to the part only a successful load renders (the `v-if="!configError"` fields), or give the gate a marker that needs loaded config; keep the picker outside it. Update tests that use `scan-settings` for the picker.
     - **Not run:** lint/test:agent were not rerun by me; the merge reruns all checks.
   job: job-20261227T165336.908Z-5
+- date: 2026-12-27T17:41:25.935778+00:00
+  author: claude
+  text: |-
+    The smoke test that stopped the merge passes now. The Scan page itself is unchanged since the last review.
+
+    - **Cause:** the speed test took `[data-testid="scan-settings"]` as "Scan has loaded". That card now also shows when loading fails, because the Project picker stays in it.
+    - **Fix:** in `smoke/helpers/perf-pages.ts` the marker is now `[data-testid="scan-ticket-patterns"]`, a field that only shows without a load error. The test's checks and limits are the same.
+    - **Why not move the test id in the page:** the picker's tests and `hubScope.spec.ts` find the picker through it.
+    - **Commit:** amended into the ticket's one commit, `72bf6c9a5` (was `f5dc3c5a6`).
+    - **Overlap with main:** none; 6 newer commits there, none touch these files, and a trial merge is clean.
+
+    Screenshots from the first fix still apply (no page or style change since):
+
+    - Before, light: [1920](attachment:scan-before-light-1920.2acb834d420de77bf683baa32f50d417.png), [1440](attachment:scan-before-light-1440.aa4ca1a77c62cc538b91c690f9fffc2c.png), [390](attachment:scan-before-light-390.179b38dade741cee90f24214d34e7321.png)
+    - Before, dark: [1920](attachment:scan-before-dark-1920.bdf84929e2fada30bbab0507b58e9e3c.png), [1440](attachment:scan-before-dark-1440.db4fac962b1c273c26d4de997c792c71.png), [390](attachment:scan-before-dark-390.94ef328000efd24c7cc0b190f0b5854c.png)
+    - After, light: [1920](attachment:scan-after-light-1920.722e2aca35d6c53c208e61775955b305.png), [1440](attachment:scan-after-light-1440.17cbafc252535f4294e525cc22db4eb8.png), [390](attachment:scan-after-light-390.f6e7ef3a08e4473cd2ec6869dcbf909c.png)
+    - After, dark: [1920](attachment:scan-after-dark-1920.74110a7a02fc87a4e5ef4c9c0dc39a78.png), [1440](attachment:scan-after-dark-1440.3d09951182726f9dd5cadd93b1ba540f.png), [390](attachment:scan-after-dark-390.46de6a3d62530cf546ef931423ccec97.png)
+  report:
+    commits:
+    - hash: 72bf6c9a5
+      what: Project picker stays when settings fail to load; speed test waits for a loaded field
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke perf.page-gate + ui.scan-settings
+      result: passed
+    - command: vitest ScanView.spec.ts + hubScope.spec.ts
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    - command: hub in a browser
+      result: not_run
+      reason: unit tests only
+    next: Review, then merge
+  job: job-20261227T173830.656Z-22
+- date: 2026-12-27T17:41:40.825661+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T174136.630Z-25
+- date: 2026-12-27T17:44:05.461784+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `72bf6c9a5`, the only commit on `main..HEAD`. Compared with the commit reviewed before (`f5dc3c5a6`), it changes one thing: `smoke/helpers/perf-pages.ts:193`. The ticket, the merge failure (#4, #5) and the fix comment (#6).
+    - **Fix holds:** the Scan perf marker is now `[data-testid="scan-ticket-patterns"]` (`view/pages/ScanView.vue:159`). That field is inside the `v-if="!configError"` block, so a failed load no longer counts as loaded. The page and the other tests still find the picker through `scan-settings`.
+    - **Fail before:** CI run 52140826386 on `f5dc3c5a6` failed `perf.page-gate.smoke.spec.ts` with `scan: expected 1 to be 0`.
+    - **Reran:** `npm run -s test:smoke:agent -- perf.page-gate, ui.scan-settings, perf.budgets` (4 passed, all perf budgets OK). `ScanView.spec.ts` + `hubScope.spec.ts` (29 passed). `npm run lint` (passed). `worktree.ts create` ran fine.
+    - **UI:** `ScanView.vue` and `styles.css` are the same as in the earlier passed review, which took its own screenshots. I took no new ones, since nothing on the page changed.
+    - **Not checked:** a hub in a browser.
+    - **Findings:** none; no tickets filed.
+  job: job-20261227T174142.990Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932962f450afa0cef482bf894c3af7ec51abb454d4096dbd481411b8ed070ad2
 - attachment: scan-before-light-1920.2acb834d420de77bf683baa32f50d417.png
@@ -115,6 +170,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d410be2960cde63a04b80f72dd29799bf78db1c763ab0365ee251d2d00cea52
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12cf8e9804837ac2dea23f54e4ccdb9ee00d328c35890aaea96775bd8e9070f6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5074d9a823e7cf43fed77ed7f6c9ae020f22d802c9d15e5ec50635a8a9457a6f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a64c1d84753a2a45bd4be62deba0ea06baf88dbea153cc4310d53646f8b5bf1
 description: |-
   On the Scan page, the Project picker disappears when the settings of the picked project can't be loaded. You can't pick another project or go back to Global; only reloading the page helps. Found in spare pass DEV-2105 (2026-12-27).
 
@@ -333,4 +389,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5074d9a823e7cf43fed77ed7f6c9ae020f22d802c9d15e5ec50635a8a9457a6f
+- at: 2026-12-27T17:41:35.604883+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T17:41:41.926054+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T17:41:47.140872+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a64c1d84753a2a45bd4be62deba0ea06baf88dbea153cc4310d53646f8b5bf1
+- at: 2026-12-27T17:44:14.833760+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-pending, review-passed
+- at: 2026-12-27T17:44:15.378834+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, live-pending, review-passed
+    new: ui, spare, live-pending
 fix_provider: claude

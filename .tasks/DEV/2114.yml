@@ -1,17 +1,17 @@
 title: 'Task panel: text you type while a comment is being sent or saved is lost when the answer arrives'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:25:07.441362+00:00
-modified: 2026-12-27T17:39:32.703663+00:00
+modified: 2026-12-27T17:41:06.706929+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2112
   - DEV-995
   - DEV-2120
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:34:47.287392+00:00
   author: claude
@@ -130,6 +130,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144101683, on `7aeb361d8697` before a clean rebase'
+- date: 2026-12-27T17:41:02.502627+00:00
+  author: automation
+  text: DEV-2114 is on main (`@localtaskrepo/lotar` at `9f269089b`, `step lotar` at `8be5ca42c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9f269089be04d053ad4699c8fb7a15104ac995ee
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
 - attachment: comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png
@@ -157,6 +167,8 @@ references:
 - attachment: comment-edit-before-light-1920.3cb92e11800da1f28d5a0605db8fc4a1.png
 - attachment: comment-edit-before-light-390.da1e218368482a0c0d66db3b90d7690a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af20822caad7b1d61e2a001cd0a31b79d8e554e4f7d412e31f4478a143e17f6c6
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-2112. On a slow connection the Comments tab drops what you typed, without a message. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -178,7 +190,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T16:25:10.754403+00:00
   actor: claude
@@ -411,4 +422,37 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, live-pending
+- at: 2026-12-27T17:41:02.256442+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:41:02.740944+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:41:03.151419+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T17:41:04.434877+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:41:06.420479+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:41:06.706929+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

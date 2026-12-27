@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T16:38:12.801675+00:00
-modified: 2026-12-27T17:39:47.463606+00:00
+modified: 2026-12-27T17:47:50.387889+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -64,6 +64,7 @@ references:
 - attachment: sync-after-light-1440.ecc6477f8dc4bcf995ddb40bd49da9d3.png
 - attachment: sync-after-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png
 - attachment: sync-after-light-390.d0baf40acb91adff1222362149d721cc.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8052997ae44f462414b6c635b99ad8a663ec639b543d70da9db3c7d3571ab42
 description: |-
   On the Sync page, the "SOME FAILED" status pill of a sync report breaks onto two lines inside its pill in the paper theme (serif font) at 1440 px, so the pill is twice as tall as its neighbours. Seen in the DEV-2094 screenshots (`sync-before-light-1440`, `sync-after-light-1440`): it is there before that change too. Retro at the same width keeps it on one line.
 
@@ -181,4 +182,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T17:47:50.387889+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8052997ae44f462414b6c635b99ad8a663ec639b543d70da9db3c7d3571ab42
 fix_provider: claude

@@ -6,7 +6,6 @@ import { api } from '../api/client'
 import type { TaskDTO } from '../api/types'
 import { showToast } from '../components/toast'
 import { useTaskPanelActivity } from './task-panel/useTaskPanelActivity'
-import { useTaskPanelComments } from './task-panel/useTaskPanelComments'
 import { useTaskPanelCustomFields } from './task-panel/useTaskPanelCustomFields'
 import { useTaskPanelExternalSync } from './task-panel/useTaskPanelExternalSync'
 import { useTaskPanelFormLifecycle } from './task-panel/useTaskPanelFormLifecycle'
@@ -30,7 +29,7 @@ import { useSse } from './useSse'
 import { useTaskPanelOwnership } from './useTaskPanelOwnership'
 import { useTaskPanelController } from './useTaskPanelController'
 import { useTaskRelationships } from './useTaskRelationships'
-import type { RequestScope } from './useTaskComments'
+import { useTaskComments, type RequestScope } from './useTaskComments'
 import { useTaskStore } from './useTaskStore'
 import { applyTaskSnapshot, projectPrefixOfTaskId } from '../utils/text'
 import { recordsForTicket } from '../utils/recordFolders'
@@ -231,11 +230,15 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         answerQuestion,
         resetComments,
         releaseRequests: releaseCommentRequests,
-        bindApplyTask: bindCommentApplyTask,
-    } = useTaskPanelComments({
+    } = useTaskComments({
         mode,
         task,
         submitting,
+        mergeTask: (updated) => {
+            mergeServerTask(updated)
+            // Relationship edits are sent at once, so there is no unsaved one to keep.
+            applyRelationshipsFromTask(updated)
+        },
         emitUpdated: (updated: TaskDTO) => emit('updated', updated),
         requestScope,
     })
@@ -523,8 +526,6 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         submitting.value = false
         onProjectChangeFromLifecycle()
     }
-
-    bindCommentApplyTask(applyTask)
 
     async function initialize() {
         const request = ++panelGeneration.value
