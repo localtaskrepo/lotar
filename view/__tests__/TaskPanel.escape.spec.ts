@@ -213,3 +213,18 @@ describe('TaskPanel Escape (DEV-263)', () => {
         expect(wrapper.find('[data-testid="task-panel-discard-cancel"]').exists()).toBe(false)
     })
 })
+
+describe('TaskPanel dialog element (DEV-2062)', () => {
+    it.each([
+        ['A-3', 'Task A-3'],
+        ['new', 'Create task'],
+    ])('is a named modal dialog on an element that allows the role (%s)', async (taskId, name) => {
+        const wrapper = await openPanel(taskId)
+        const panel = wrapper.find('.task-panel')
+
+        expect(panel.attributes()).toMatchObject({ role: 'dialog', 'aria-modal': 'true', 'aria-label': name })
+        // ARIA in HTML allows no dialog role on an aside. A section does, and keeps the
+        // panel's own header from becoming a second page banner, as it would in a div.
+        expect(panel.element.tagName).toBe('SECTION')
+    })
+})

@@ -540,7 +540,7 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         }
         const drop = new Event('drop', { bubbles: true, cancelable: true })
         Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
-        wrapper.find('aside.task-panel').element.dispatchEvent(drop)
+        wrapper.find('.task-panel').element.dispatchEvent(drop)
         // jsdom's FileReader fires its load event on a macrotask.
         for (let i = 0; i < 10; i += 1) {
             await new Promise((resolve) => setTimeout(resolve, 0))

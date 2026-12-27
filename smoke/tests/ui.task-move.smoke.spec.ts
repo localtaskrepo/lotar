@@ -21,7 +21,7 @@ describe('DEV-183 move a task to another project (actual backend/browser)', () =
                     try {
                         await page.setViewportSize({ width: 1440, height: 900 });
                         await page.goto(`${server.url}/?taskPanel=${task.id}`, { waitUntil: 'domcontentloaded' });
-                        const panel = page.locator('aside.task-panel');
+                        const panel = page.locator('.task-panel');
                         await expect
                             .poll(() => panel.locator('h2').first().textContent())
                             .toBe('Belongs on the website');

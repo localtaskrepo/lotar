@@ -1,16 +1,16 @@
 title: 'Task panel: give the four Summary dropdowns accessible names'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-27T11:29:25.319010+00:00
-modified: 2026-12-27T12:53:37.091242+00:00
+modified: 2026-12-27T13:10:56.205242+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2055
   - DEV-2062
+  - DEV-1523
 comments:
 - date: 2026-12-27T11:51:53.575539+00:00
   author: claude
@@ -91,6 +91,46 @@ comments:
       reason: reserved for merge
     next: Merge through automation
   job: job-20261227T121428.959Z-34
+- date: 2026-12-27T13:07:33.881338+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2061` is in `main`.
+
+    - Rebase onto `main` changed nothing (`eca48260518b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `eca48260518b`: https://github.com/localtaskrepo/lotar/actions/runs/52111035213
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2061` onto `main` (`7f99b0364d44`): `fef355a32a95`
+    - The CI run passed on `eca48260518b`, and the rebase onto `main` was clean: `fef355a32a95` landed without a new run
+    - Fast-forwarded `main` to `fef355a32a95`
+    - Amended the pending `.tasks` changes into the merged commit: `192886af86e7`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[accessibility:task-panel-summary-selects]`
+  report:
+    commits:
+    - hash: 192886af8
+      what: 'DEV-2061 Task panel: give the four Summary dropdowns accessible names'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52111035213, on `eca48260518b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52111035213, on `eca48260518b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52111035213, on `eca48260518b` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-27T13:10:48.611929+00:00
+  author: automation
+  text: DEV-2061 is on main (`@localtaskrepo/lotar` at `192886af8`, `step lotar` at `192886af8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 192886af86e7cf3046ea68089ca74e3b326726c9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A176f3dfa887717064f33f574688d45cf49450b461d5046701ec32621262aa4f3
 - attachment: task-large-after-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png
@@ -118,6 +158,8 @@ references:
 - attachment: task-panel-before-light-1920.62befb1413e141483c27cf03aa9a0cd9.png
 - attachment: task-panel-before-light-390.b854540224e96044d75705ba767f7718.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b031892bd9d56f18f4b5f19af28b680a3cef763af5f7c888db7be8399c346ab
+releases:
+- 34
 description: |-
   In the ordinary task panel, agent-browser snapshot -i shows four unnamed comboboxes with only their current values. Lighthouse agentic-browsing flags Type. In view/components/task-panel/TaskPanelSummarySection.vue:28-62 the labels only render in the split layout. Found on main's unchanged panel while reviewing DEV-2055.
 
@@ -128,7 +170,6 @@ tags:
 - ui
 - health
 - spare
-- job-paused
 custom_fields:
   finding: accessibility:task-panel-summary-selects
 history:
@@ -271,4 +312,43 @@ history:
   - field: tags
     old: ui, health, spare
     new: ui, health, spare, job-paused
+- at: 2026-12-27T13:07:35.633601+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, job-paused
+    new: ui, health, spare, live-pending
+- at: 2026-12-27T13:10:48.360738+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T13:10:48.821518+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T13:10:49.230810+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-27T13:10:50.294648+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T13:10:55.902558+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T13:10:56.205242+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
+    new: ui, health, spare
 fix_provider: claude

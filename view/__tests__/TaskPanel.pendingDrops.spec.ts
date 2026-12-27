@@ -247,7 +247,7 @@ const dispatchFileDrop = async (wrapper: ReturnType<typeof mount>, files: File[]
     }
     const drop = new Event('drop', { bubbles: true, cancelable: true })
     Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
-    wrapper.find('aside.task-panel').element.dispatchEvent(drop)
+    wrapper.find('.task-panel').element.dispatchEvent(drop)
     await drains()
 }
 
@@ -406,7 +406,7 @@ describe('TaskPanel drag overlay depth', () => {
                             type === 'text/uri-list' ? 'https://example.com/task/TP-2' : '{"id":"TP-2"}',
                     },
                 })
-                wrapper.find('aside.task-panel').element.dispatchEvent(event)
+                wrapper.find('.task-panel').element.dispatchEvent(event)
                 expect(event.defaultPrevented).toBe(false)
             }
             await drains()
@@ -422,7 +422,7 @@ describe('TaskPanel drag overlay depth', () => {
         Object.defineProperty(event, 'dataTransfer', {
             value: { files: [], items: [{ kind: 'file' }], types: ['Files'], getData: () => '' },
         })
-        wrapper.find('aside.task-panel').element.dispatchEvent(event)
+        wrapper.find('.task-panel').element.dispatchEvent(event)
         return event
     }
     const overlay = (wrapper: ReturnType<typeof mount>) => wrapper.find('.task-panel__drop-overlay')

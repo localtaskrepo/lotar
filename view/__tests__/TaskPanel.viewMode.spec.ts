@@ -76,7 +76,7 @@ async function mountPanel(props: Record<string, unknown>) {
     return wrapper
 }
 
-const isLarge = (wrapper: VueWrapper) => wrapper.find('aside.task-panel').classes().includes('task-panel--large')
+const isLarge = (wrapper: VueWrapper) => wrapper.find('.task-panel').classes().includes('task-panel--large')
 
 describe('TaskPanel side panel and large view (DEV-239)', () => {
     beforeEach(() => {

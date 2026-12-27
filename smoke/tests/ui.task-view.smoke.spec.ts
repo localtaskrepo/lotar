@@ -5,7 +5,7 @@ import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 async function panelBox(page: Page) {
-    const box = await page.locator('aside.task-panel').boundingBox();
+    const box = await page.locator('.task-panel').boundingBox();
     if (!box) throw new Error('task panel is not visible');
     return box;
 }
@@ -47,7 +47,7 @@ describe('DEV-239 large task view (actual backend/browser)', () => {
                         await page.goto(`${server.url}/?project=VIEW&taskPanel=${task.id}`, {
                             waitUntil: 'domcontentloaded',
                         });
-                        const panel = page.locator('aside.task-panel');
+                        const panel = page.locator('.task-panel');
                         const toggle = page.getByTestId('task-view-toggle');
                         await expect.poll(() => toggle.isVisible()).toBe(true);
                         await expect.poll(() => panelSettled(page)).toBe(true);

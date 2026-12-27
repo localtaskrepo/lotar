@@ -300,7 +300,7 @@ describe('TaskPanel with real config and persistence', () => {
         projects.resolve({ projects: [{ prefix: 'A' }], total: 1 })
         await flushPromises()
         expect(api.getTask).not.toHaveBeenCalled()
-        expect(wrapper.find('aside').exists()).toBe(false)
+        expect(wrapper.find('.task-panel').exists()).toBe(false)
         expect((wrapper.vm as any).canCreate).toBe(false)
     })
 

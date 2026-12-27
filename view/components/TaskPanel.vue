@@ -7,7 +7,7 @@
         :class="{ 'task-panel__overlay--large': largeView }"
         @click.self="requestClose()"
       >
-        <aside
+        <section
           ref="panelRef"
           class="task-panel"
           role="dialog"
@@ -425,7 +425,7 @@
               <span v-else-if="addingLinkReferences" class="muted">Adding…</span>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </Transition>
   </Teleport>
