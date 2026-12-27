@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 51): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T06:44:43.165379+00:00
-modified: 2026-12-27T06:44:44.366754+00:00
+modified: 2026-12-27T07:01:38.028545+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-2015
+  - DEV-2016
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T07:01:28.779987+00:00
+  author: claude
+  text: |-
+    Two small sprint findings filed; no open security alerts. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-2015** (bug, Low): `lotar sprint list` shows a closed sprint's planned end, not the day it was closed. `lotar sprint calendar` shows the right day.
+    - **DEV-2016** (docs, Low): the help says `lotar sprint add` refuses a ticket that is in another sprint without `--force`. It adds it to both, which tests and the web UI's copy drag rely on, so the texts change.
+    - **How tested:** the installed `0.18.0-next.56` in scratch projects: sprints, due dates, effort, relationships, comments and most `lotar stats` commands. Nothing else worth a ticket turned up.
+
+    Looked at, not filed:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI in a browser, REST and MCP calls, measured test coverage, repeated code (`jscpd`). I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-2015, DEV-2016
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2015 and DEV-2016 wait for the planner
+  job: job-20261227T065822.960Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc431447d5587b1fd49e6e5a541d9175426fb78061cdae27ee6e5c283eb64a59
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +85,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T06:58:43.039901+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T06:58:44.428572+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc431447d5587b1fd49e6e5a541d9175426fb78061cdae27ee6e5c283eb64a59
+- at: 2026-12-27T07:01:18.677139+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2015"]}'
+- at: 2026-12-27T07:01:20.984518+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2016"]}'
+- at: 2026-12-27T07:01:29.001426+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T07:01:38.028545+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

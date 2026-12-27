@@ -1,16 +1,17 @@
 title: MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T06:19:48.519863+00:00
-modified: 2026-12-27T06:53:59.616925+00:00
+modified: 2026-12-27T06:59:56.458317+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2003
   - DEV-1986
+  - DEV-1523
+  - DEV-2012
 comments:
 - date: 2026-12-27T06:23:19.924540+00:00
   author: claude
@@ -87,10 +88,49 @@ comments:
     - hash: e109e00c0
       what: DEV-2005 MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
     next: The merge agent takes over in a new session
+- date: 2026-12-27T06:54:49.518769+00:00
+  author: claude
+  text: |-
+    Merged and pushed: the fix is on `origin/main`.
+
+    - An earlier merge run had already pushed the fix as `e109e00c0`. The local `main` then had a second, amended version of it, `ba130c03b`, which only added `.tasks` changes. That is why the push was refused.
+    - The code in `e109e00c0` is identical to `agent/DEV-2005` (`git diff` without `.tasks` is empty).
+    - I put the `.tasks` changes in a new commit on top of `e109e00c0`. Its tree is exactly that of `ba130c03b`, so `git update-ref` moved `main` without touching the working tree. I added the open `.tasks` edits to it: `1336991d0`, pushed.
+    - Checks: CI run `52069639960` passed on `e109e00c0`. `merge/DEV-2005` is already deleted.
+    - Rules and profiles unchanged: no `lotar trust` needed. No follow-up ticket: the fix and review comments leave no next step.
+  report:
+    commits:
+    - hash: e109e00c0
+      what: the fix (pushed by an earlier merge run)
+    - hash: 1336991d0
+      what: lotar files (.tasks) after the merge
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52069639960 on e109e00c0
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52069639960 on e109e00c0
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52069639960 on e109e00c0
+  job: job-20261227T065342.429Z-1
+- date: 2026-12-27T06:56:22.132454+00:00
+  author: automation
+  text: DEV-2005 is on main (`@localtaskrepo/lotar` at `1336991d0`, `step lotar` at `e109e00c0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e109e00c05cd4e46ce9c3aaef4da0798496792ec
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32870c93b2ff1862e45ecd0f0b17b0c777976577512ef9c31c8279c1481021bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea34cbdad2c5addec05369fc5aa78b4520e5070387059dc0d60f293f797a6a5
+releases:
+- 34
 description: |-
   MCP `task_list` with a cursor at or past the end returns no tasks, but its `message` says it shows some, on a page that doesn't exist. An agent that reads the message may take the empty page for a full one.
 
@@ -112,7 +152,6 @@ description: |-
   - [x] A test that failed before the fix covers a cursor equal to `total` and one above it.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-27T06:19:49.363081+00:00
   actor: claude
@@ -194,4 +233,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea34cbdad2c5addec05369fc5aa78b4520e5070387059dc0d60f293f797a6a5
+- at: 2026-12-27T06:55:02.792572+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T06:56:21.732635+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T06:56:22.419291+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T06:56:23.061309+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T06:56:24.487926+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T06:56:26.711736+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T06:56:27.230343+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-27T06:59:56.458317+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2012"]}'
 fix_provider: claude

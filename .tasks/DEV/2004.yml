@@ -1,17 +1,74 @@
 title: 'Jira pull with when_empty: clear empties a task field when its paragraph text field holds only an inline attachment'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T06:19:44.912687+00:00
-modified: 2026-12-27T06:50:32.829085+00:00
+modified: 2026-12-27T07:04:50.452339+00:00
 effort: 2.23pt
 relationships:
   depends_on:
   - DEV-1993
   related:
   - DEV-1993
+comments:
+- date: 2026-12-27T07:02:48.149031+00:00
+  author: claude
+  text: |-
+    A Jira paragraph text field that holds only an inline attachment now keeps the task's value, with a warning, also with `when_empty: clear`.
+
+    - **Cause:** `read_jira_value` in `remote_fields.rs` took any document of paragraphs without text as empty, whatever the paragraphs held.
+    - **Fix:** it is empty only when its paragraphs hold nothing but blank text and line breaks. Anything else without readable text counts as a value.
+    - **Test:** `a_document_with_only_media_is_not_empty` in `jira_field_kinds` covers the image block and the inline attachment, with and without `clear`. It failed on the attachment before the fix. The test for empty fields now also covers a paragraph of only blanks.
+    - **Docs:** `docs/help/sync.md` names the attachment next to the image.
+    - **Overlap:** none, main has no newer commits; no running thread's ticket is about these files.
+  report:
+    commits:
+    - hash: 94f595444
+      what: only paragraphs of blank text and line breaks count as empty
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --lib -E 'test(sync_service)'
+      result: passed
+      reason: 128 tests
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run side by side
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts, no smoke spec reaches the change
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: pull from a real Jira site
+      result: not_run
+      reason: tested with the fake API only
+    next: Review
+  job: job-20261227T070016.248Z-8
+- date: 2026-12-27T07:04:32.574713+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `94f595444` on `agent/DEV-2004` against `main` (`1336991d0`), `remote_fields.rs`, `adf.rs`, `provider_tests.rs`, `docs/help/sync.md`, and related `DEV-1993`.
+    - **Logic:** `read_jira_value` in `crates/lotar-lib/src/services/sync_service/remote_fields.rs` now treats a textless ADF document as empty only when all top-level blocks are `paragraph` and all their children are `text` or `hardBreak`. A paragraph holding only `mediaInline` returns `None`, so pull keeps the local value and warns with or without `when_empty: clear`.
+    - **Tests & docs:** `a_document_with_only_media_is_not_empty` in `jira_field_kinds` covers both `mediaSingle` and `mediaInline` (with and without `clear`) and would have failed before the fix; `empty_paragraph_text_clears_the_other_side_only_with_clear` also covers blank text plus `hardBreak`. `docs/help/sync.md` matches.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -p lotar-lib --lib -E 'test(sync_service)'` (128 passed), `npm run lint`, and `npm run test:changed` (4 passed). No findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --lib -E 'test(sync_service)'
+      result: passed
+      reason: 128 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts (4 tests)
+    next: Merge
+  job: job-20261227T070259.472Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af01337d99e7a5e6b43af3c4f449cf9e519be983fd8611d9cbca64f50bfb0572d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad05ac227bd4f4fec295d342ef21d778193e9beba6c602ac9e4dae5fb1b494a9f
 description: |-
   Found in the review of DEV-1993, by reading the code; not tried on a real Jira site.
 
@@ -19,8 +76,8 @@ description: |-
 
   ## Done when
 
-  - [ ] A paragraph text field holding only inline media keeps the task's value with a warning, also with `when_empty: clear`.
-  - [ ] A test in `provider_tests.rs`, mod `jira_field_kinds`, covers it and fails before the fix.
+  - [x] A paragraph text field holding only inline media keeps the task's value with a warning, also with `when_empty: clear`.
+  - [x] A test in `provider_tests.rs`, mod `jira_field_kinds`, covers it and fails before the fix.
 tags:
 - sync
 - spare
@@ -56,3 +113,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T07:00:31.991912+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:00:34.331991+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af01337d99e7a5e6b43af3c4f449cf9e519be983fd8611d9cbca64f50bfb0572d
+- at: 2026-12-27T07:02:47.111504+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:02:47.576348+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:02:57.798829+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T07:03:05.466370+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad05ac227bd4f4fec295d342ef21d778193e9beba6c602ac9e4dae5fb1b494a9f
+- at: 2026-12-27T07:04:32.882179+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-27T07:04:50.452339+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

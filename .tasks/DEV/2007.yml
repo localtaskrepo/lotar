@@ -1,15 +1,16 @@
 title: Changing one custom field records all of them as raw YAML in the ticket's history, and lotar task timeline prints it over several lines
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T06:24:02.581454+00:00
-modified: 2026-12-27T06:51:53.011860+00:00
+modified: 2026-12-27T06:59:56.458640+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2006
+  - DEV-2012
 comments:
 - date: 2026-12-27T06:40:21.546135+00:00
   author: claude
@@ -63,6 +64,33 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T064039.363Z-25
+- date: 2026-12-27T06:57:50.152141+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `1dae1509d` on `agent/DEV-2007` (15 files, merges cleanly with `main`) against all "Done when" items, `DEV-2006`, recent `main` commits, and `AGENTS.md`.
+    - Confirmed `crates/lotar-tasks/src/services/custom_field_history.rs` is shared by `task_service.rs` (CLI, REST, MCP `handle_task_update`, automation) and `task_move.rs`, recording `field:<name>` per changed field only, with JSON fallback when text matches across types (`"3"` → `3`).
+    - Confirmed `TaskChange::fmt` (`crates/lotar-core/src/types.rs`) strips `field:` and collapses whitespace to one line for both new and legacy `custom_fields` entries without rewriting old history; verified `--dry-run` output and `docs/help/task.md`.
+    - UI review: read all 24 attached before/after screenshots (`task-timeline` and `activity-drawer`, light/dark, 1920/1440/390 px), then ran `target/debug/lotar serve` on a scratch repo, captured and inspected fresh after screenshots across all widths/themes, and confirmed zero horizontal overflow at 390 px (`scrollWidth <= 390`).
+    - No blocking or minor findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: (146 UI unit specs + ui.task-timeline and perf.budgets smoke specs)
+    - command: cargo nextest run --cargo-profile dev (dev2007, activity, lotar-core, lotar-tasks)
+      result: passed
+      reason: (485/485)
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-2007
+  job: job-20261227T064441.179Z-27
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf12cb07d748cd2f61b93fcd28593cc5cc00ec4abbb48fdb3cfa7b325e3a8354
 - attachment: activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png
@@ -245,4 +273,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0394c0a4984832e196bb0f7f5e8b421a15f63a6701869374c48d0ba4c7c52f6c
+- at: 2026-12-27T06:57:50.450830+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-27T06:58:16.704473+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
+- at: 2026-12-27T06:59:56.458640+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2012"]}'
 fix_provider: claude

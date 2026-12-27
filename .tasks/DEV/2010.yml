@@ -1,11 +1,11 @@
 title: lotar scan reports every known TODO as updated in JSON when nothing changed, and moves a ticket's code reference without saying so in text
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-27T06:34:32.415179+00:00
-modified: 2026-12-27T06:51:37.866055+00:00
+modified: 2026-12-27T06:59:27.014062+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -57,6 +57,30 @@ comments:
       reason: the merge runs them
     next: Review and merge
   job: job-20261227T063455.134Z-22
+- date: 2026-12-27T06:55:08.407185+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T065503.883Z-4
+- date: 2026-12-27T06:59:00.529815+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `6afd7b99b` on `agent/DEV-2010` (9 files: `crates/lotar-core/src/utils/scan.rs`, `crates/lotar-lib/src/services/scan_anchor_service.rs`, `crates/lotar-lib/src/services/scan_service.rs`, `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `crates/lotar-lib/tests/scan_reference_report_test.rs`, `crates/lotar-lib/tests/utils_scan_test.rs`, `docs/help/scan.md`, `view/pages/ScanView.vue`, `view/__tests__/ScanView.spec.ts`), `docs/openapi.json`, DEV-2010, related DEV-2009, and recent `main` commits on touched files.
+    - **Done when:** all 7 items met with no extra scope, no JSON schema removals/renames, and no merge conflicts against `main`.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, full `npm run lint`, `cargo nextest run --cargo-profile dev -E 'test(/scan|anchor|mention/)'`, and `npm run test:changed` (3 UI unit specs / 28 tests, 8 smoke specs / 12 tests) all passed; also verified CLI dry-run text and JSON in a scratch repo.
+    - **UI review:** inspected all 12 attached before/after screenshots (light/dark at 1920, 1440, 390 px) and ran the Scan page locally in a scratch repo to capture and inspect fresh after screenshots in light/dark at 1920, 1440, and 390 px (`scrollWidth=390` at 390 px). Up-to-date entries show as `Skipped` / `No action` with muted grey `Reference is up to date`, no `Apply` button, and no `Created:` label on existing tickets.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|anchor|mention/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge
+  job: job-20261227T065514.699Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833
 - attachment: scan-after-dark-1440.601c5f279209cc48df9e367bb1ccb7fa.png
@@ -71,6 +95,7 @@ references:
 - attachment: scan-before-light-1440.d663b817568f03f2127e667347eddf64.png
 - attachment: scan-before-light-1920.cd6060f961cdb675a34aa05cd64e5176.png
 - attachment: scan-before-light-390.51883dc398cb6108d6b419c21ed71c96.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75650130072cdb32e64a50f1596c1704bbba8759c8b969ec2a73749f55d0fca2
 description: |-
   `lotar scan` doesn't say what it changed for comments that already have a ticket. JSON calls every one of them `updated`, on every run, even when no ticket changed. Text output is the opposite: it moves a ticket's code reference to the comment's new line without a word.
 
@@ -204,4 +229,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T06:55:10.916420+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T06:55:24.850044+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75650130072cdb32e64a50f1596c1704bbba8759c8b969ec2a73749f55d0fca2
+- at: 2026-12-27T06:59:02.130178+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare, ui
+    new: cli, spare, ui, review-passed
+- at: 2026-12-27T06:59:27.014062+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, ui, review-passed
+    new: cli, spare, ui
 fix_provider: claude

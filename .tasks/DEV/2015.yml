@@ -1,0 +1,58 @@
+title: lotar sprint list shows a closed sprint's planned end instead of the day it was closed, and its JSON has no close time
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:01:17.947969+00:00
+modified: 2026-12-27T07:01:54.498058+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2013
+description: |-
+  `lotar sprint list` shows a closed sprint with its planned end, so a sprint closed two weeks early looks as if it ran to the end. `lotar sprint calendar` shows the real close.
+
+  ## Seen
+
+  `0.18.0-next.56`, scratch workspace: a `2w` sprint, started and closed on 2026-12-26.
+
+  | Command | Window |
+  | --- | --- |
+  | `lotar sprint list` | `Dec 26 23:00 -> Jan 9 23:00` with `[complete]` |
+  | `lotar sprint calendar --include-complete` | `2026-12-26 -> 2026-12-26 (0m)` |
+
+  `lotar sprint list --format json` has `ends_at` and `computed_end` (both the planned end) and nothing that says when the sprint was closed.
+
+  ## Where
+
+  - `build_window_display` in `crates/lotar-lib/src/cli/handlers/sprint/reporting/list.rs` reads `ends_at`, else `computed_end`
+  - `SprintSummary::from_record` in `crates/lotar-tasks/src/services/sprint_analytics.rs` takes the actual start but never `actual.closed_at`. Other sprint reports use the struct too: check their JSON and `docs/openapi.json` (`SprintSummary`) when it gains a field.
+
+  ## Done when
+
+  - [ ] The window of a closed sprint in `lotar sprint list` ends at its recorded close; the close wins over the planned end
+  - [ ] Open, overdue, pending and reopened sprints show the same window as today
+  - [ ] The JSON of `lotar sprint list` gives the close time in a new field, left out while the sprint is open; `ends_at` and `computed_end` keep their meaning
+  - [ ] Tests cover a sprint closed early, one closed late and a reopened one, in text and JSON
+  - [ ] `docs/help/sprints.md` says which end the list shows; `docs/openapi.json` and `view/api/types.ts` match if a REST answer changes
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T07:01:20.402274+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:01:54.006255+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T07:01:54.498058+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

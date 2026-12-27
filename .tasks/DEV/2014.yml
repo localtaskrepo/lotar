@@ -1,0 +1,66 @@
+title: After a ticket moves, the release lists and the answers to ticket changes still show its old ID in links
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T06:58:16.413599+00:00
+modified: 2026-12-27T06:58:38.684975+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2012
+description: |-
+  DEV-2012 made the task lists and `lotar task relationships` show a moved ticket's current ID. These reads still show the stored old one. The old ID still opens the moved ticket, so nothing is lost, but a script that compares IDs sees two tickets.
+
+  ## Seen
+
+  Run in a scratch workspace with the DEV-2012 build: `DEV-1` moved to `WEB-2`, `DEV-2` and `DEV-3` relate to it.
+
+  | Read | `related` |
+  | --- | --- |
+  | `GET /api/tasks/list`, `GET /api/releases/backlog?ids=DEV-3` (`named`) | `WEB-2` |
+  | `GET /api/releases/backlog` (`tasks`), `lotar release backlog --format json` | `DEV-1` |
+  | `GET /api/releases/get`, `lotar release show --format json` | `DEV-1` |
+  | `POST /api/tasks/update`, `lotar task edit --format json` | `DEV-1` |
+
+  MCP release tools and update events (SSE) build tickets the same way; not run.
+
+  ## Where
+
+  - `ReleaseService::detail` and `ReleaseService::run_backlog`, and `GET /api/releases/backlog` in `crates/lotar-lib/src/routes/releases.rs`
+  - Change answers come from `TaskService::to_dto`, which copies the stored links
+  - `storage::moves::current_relationships_in_list` resolves a page of links with one folder listing
+
+  ## Done when
+
+  - [ ] The release backlog and release detail show current IDs in REST, CLI JSON and MCP
+  - [ ] Answers to ticket changes and update events show current IDs
+  - [ ] Stored old IDs stay in the ticket files, and the history's old and new values stay as recorded
+  - [ ] Tests cover each read
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T06:58:18.627912+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T06:58:38.060621+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli
+- at: 2026-12-27T06:58:38.386513+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T06:58:38.684975+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

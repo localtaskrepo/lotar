@@ -1,0 +1,53 @@
+title: Docs and --help say lotar sprint add refuses a ticket that is in another sprint without --force; it adds it to both
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:01:20.025105+00:00
+modified: 2026-12-27T07:01:56.756896+00:00
+effort: 1.69pt
+relationships:
+  related:
+  - DEV-2013
+description: |-
+  The docs say adding a ticket that is already in another sprint is an error without `--force`. It isn't: the ticket is then in both sprints, and both count it. The command doesn't mention the other sprint.
+
+  ## Seen
+
+  `0.18.0-next.56`, scratch workspace: `lotar sprint add 1 AB-1`, then `lotar sprint add 2 AB-1` prints `Attached sprint #2 (P2) to 1 task(s).`, exit 0. `lotar show AB-1` says `Sprints: #1, #2`.
+
+  The behaviour is intended, so the texts change, not the code: `sprint_add_requires_force_for_existing_membership` (`cli_sprint_basic_test.rs`) and `sprint_single_membership_test.rs` expect both sprints, the web UI's copy drag uses it, and the MCP tool describes `force_single` as "Replace existing sprint memberships instead of adding."
+
+  ## Wrong texts
+
+  - `docs/help/sprints.md`, `lotar sprint add`: "Membership is exclusive by default, so attempting to add a task that already belongs to another sprint raises an error unless you pass `--force`"
+  - `crates/lotar-lib/src/cli/args/sprint.rs`, help of `--force`: "instead of erroring when a task already belongs to another sprint"
+  - `docs/openapi.json`, `POST /api/sprints/add`: "Enforces single-sprint membership unless force_single is set"
+
+  ## Done when
+
+  - [ ] The three texts say: without force the ticket is added and stays in its other sprints; with it, the ticket moves and the answer names the sprints it left
+  - [ ] A search for `force_single`, `--force` and "exclusive" in `docs/` and the sprint help finds no other text that says otherwise
+  - [ ] The two tests whose names say "requires force" are renamed to what they check; what they assert stays
+  - [ ] No change in what `sprint add` does or prints
+tags:
+- docs
+- spare
+history:
+- at: 2026-12-27T07:01:22.396822+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-27T07:01:56.295902+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-27T07:01:56.756896+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
