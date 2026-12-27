@@ -400,7 +400,7 @@ impl CommentLexer {
                 index += tail.find(')').unwrap_or(tail.len());
                 continue;
             }
-            let token = single.filter(|token| tail.starts_with(token)).or_else(|| {
+            let token = single.filter(|token| tail.starts_with(token) && starts_comment(&line[..index], extension)).or_else(|| {
                 if extension.is_empty() {
                     ["//", "#", "--", ";", "%"].into_iter().find(|token| tail.starts_with(token) && (*token != ";" || line[..index].trim().is_empty()))
                 } else {
@@ -491,6 +491,67 @@ impl CommentLexer {
         }
         line.len()
     }
+}
+
+/// Whether the language's single-line token starts a comment after `before`,
+/// the code left of it. In doubt it doesn't: a missed comment is better than
+/// changed code (DEV-2128).
+fn starts_comment(before: &str, extension: &str) -> bool {
+    let Some(last) = before.chars().next_back() else {
+        return true;
+    };
+    match extension {
+        "sh" | "bash" => starts_word(before, last, '\\'),
+        "ps1" | "powershell" => match last {
+            // The block comment `<# ... #>`.
+            '<' => true,
+            '{' => !before.ends_with("${"),
+            '}' => ends_command(before, '{', '}'),
+            _ => starts_word(before, last, '`'),
+        },
+        "yaml" | "yml" | "ini" => matches!(last, ' ' | '\t'),
+        // `$#list` is an index, `$%` a character.
+        "perl" | "erlang" => last != '$',
+        // `\%` is a percent sign, `\;` a character.
+        "tex" | "clojure" | "scheme" | "commonlisp" | "racket" => !is_escaped(before, '\\'),
+        _ => true,
+    }
+}
+
+/// Shell: whether a new word starts after `before`, which ends in `last`.
+fn starts_word(before: &str, last: char, escape: char) -> bool {
+    // `${a%% #*}`: inside an expansion that is still open.
+    if before.rsplit_once("${").is_some_and(|(_, expansion)| !expansion.contains('}')) {
+        return false;
+    }
+    match last {
+        ' ' | '\t' | ';' | '&' | '|' | '(' => !is_escaped(&before[..before.len() - 1], escape),
+        ')' => ends_command(before, '(', ')'),
+        _ => false,
+    }
+}
+
+/// Whether an odd number of `escape` characters ends `before`.
+fn is_escaped(before: &str, escape: char) -> bool {
+    before.chars().rev().take_while(|ch| *ch == escape).count() % 2 == 1
+}
+
+/// Shell: whether the bracket that ends `before` closes a group of commands,
+/// as in `(cd a)`. After one that is part of a word, as in `$(cd a)`, the word
+/// goes on. One that opened on an earlier line, or never, counts as a group.
+fn ends_command(before: &str, open: char, close: char) -> bool {
+    let mut depth = 0;
+    for (index, ch) in before.char_indices().rev() {
+        if ch == close {
+            depth += 1;
+        } else if ch == open {
+            depth -= 1;
+            if depth == 0 {
+                return before[..index].chars().next_back().is_none_or(|ch| matches!(ch, ' ' | '\t' | ';' | '&' | '|' | '(' | '{'));
+            }
+        }
+    }
+    true
 }
 
 /// Python: whether the prefix of the string that starts after `before` makes it
@@ -1609,6 +1670,52 @@ mod tests {
         let found = scan_titles("titles.rs", &source);
         let expected: Vec<(usize, String)> = cases.iter().enumerate().map(|(i, (_, title))| (i + 1, (*title).to_string())).collect();
         assert_eq!(found, expected);
+    }
+
+    /// DEV-2128: where a comment token starts a comment, per language.
+    #[test]
+    fn comment_tokens_inside_code_start_no_comment() {
+        let cases: &[(&[&str], &[&str], &[&str])] = &[
+            (
+                &["a.sh", "a.bash", "a.zsh", "a.mk", "Makefile", "Dockerfile"],
+                &[
+                    "n=$#TODO",
+                    "n=${#todo}",
+                    "n=${a#todo}",
+                    "n=${a##todo}",
+                    "n=${a%% #todo}",
+                    "open http://x/#todo",
+                    "echo a\\ #todo",
+                    "echo \\;#todo",
+                    "url=$(base)#todo",
+                    "url=$(base \"$(x)\")#todo",
+                ],
+                &["", "\t", "a ", "a;", "a &", "a |", "(", "(a)", "x) ;; b)", "n=$# ", "n=${#a} ", "n=${a%% #*} ", "url=$(base)#a ", "echo \\\\ "],
+            ),
+            (&["a.yaml", "a.yml"], &["a: b#todo", "a: http://x/#todo", "a: b;#todo", "a: (b)#todo"], &["", "  ", "a: b ", "a: b\t", "a: b#c "]),
+            (&["a.perl"], &["$n = $#todo;", "$n = $#{todo};"], &["", "$n = 1;", "$n = $#a; "]),
+            (
+                &["a.ps1", "a.powershell"],
+                &["echo a#todo", "echo ${#todo}", "echo a$(b)#todo"],
+                &["", "a ", "a;", "a|", "(", "<", "if ($a) {", "if ($a) {b}", "echo a#b "],
+            ),
+            (&["a.ini"], &["p=a;todo"], &["", "  ", "p=a ", "p=a;b "]),
+            (&["a.tex"], &["100\\%todo", "a\\\\\\%todo"], &["", "a", "100\\% ", "a\\\\"]),
+            (&["a.clojure", "a.scheme", "a.commonlisp", "a.racket"], &["(f \\;todo)"], &["", "(f)", "(f \\;) "]),
+            (&["a.erlang"], &["$%todo"], &["", "f().", "$% "]),
+            (&["a.py", "a.rb", "a.toml"], &[], &["", "x = 1", "x = 1 "]),
+        ];
+        for (names, code, comments) in cases {
+            for name in *names {
+                let token = Scanner::get_comment_token(&scan_language(Path::new(name)).unwrap()).unwrap();
+                for line in *code {
+                    assert_eq!(titles(name, line), [""; 0], "{name}: {line}");
+                }
+                for before in *comments {
+                    assert_eq!(titles(name, &format!("{before}{token}TODO: real")), ["real"], "{name}: {before}");
+                }
+            }
+        }
     }
 
     const COMPONENT: &str = "<script setup lang=\"ts\">\n// TODO: in script\n/* TODO: block in script */\n</script>\n\

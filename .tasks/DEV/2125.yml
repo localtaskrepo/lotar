@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T17:38:10.505942+00:00
-modified: 2026-12-27T17:52:33.119524+00:00
+modified: 2026-12-27T18:20:26.024763+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2124
   - DEV-1738
   - DEV-2126
+  - DEV-2138
 comments:
 - date: 2026-12-27T17:47:20.744489+00:00
   author: claude
@@ -67,9 +68,30 @@ comments:
     - **Noted, not blocking:** with `values` on the assignee mapping, a pull now takes the issue's first assignee even if `values` doesn't list them. Before, it picked the first listed one. The fix comment says so, and it matches "otherwise it takes the first" in Done when.
     - No stray files, no second branch. No instruction changes. Findings filed: none.
   job: job-20261227T174732.771Z-7
+- date: 2026-12-27T18:13:30.750140+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2125` onto `main` conflicts in `docs/developers/sync.md`; lotar aborted the rebase, `agent/DEV-2125` is unchanged.
+
+    - Rebased `agent/DEV-2125` onto `main` (`b094d7652dc1`): `838de7991c50`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `838de7991c50`: https://github.com/localtaskrepo/lotar/actions/runs/52148610671
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52148610671'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52148610671'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52148610671'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A838fb29493138a7aab9b5bd15fab1fb94c37aa8af5843d2807aa553b800412c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0acf47bf469fba8510181ea50a62b3c0421ef9d36f6158fed022b20ea27e2188
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9eae2b24ba10655d7a11edb35996d9f14bd56574a2ddc1cb1aa3fa7b576ad912
 description: |-
   A ticket has one assignee, a GitHub issue can have several. A pull stores the first one. The next push compares that one name with the issue's whole list, finds a difference and sends the one name. GitHub then drops everybody else from the issue. No ticket was edited in between.
 
@@ -212,4 +234,14 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-27T18:13:31.969723+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9eae2b24ba10655d7a11edb35996d9f14bd56574a2ddc1cb1aa3fa7b576ad912
+- at: 2026-12-27T18:20:26.024763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2138"]}'
 fix_provider: claude

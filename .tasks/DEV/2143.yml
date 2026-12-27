@@ -1,0 +1,35 @@
+title: 'Agent queue: start one waiting job before other folders'' jobs, also when the load supervisor''s limit is used up'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-27T18:22:33.345247+00:00
+modified: 2026-12-27T18:22:36.517075+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1243
+description: |-
+  A job that must start next on this Mac can still wait behind other folders' jobs. Moving it to the front only counts in its own folder's queue.
+
+  ## Found (standards STD-1507, 2026-12-26 UTC)
+  - MGP-100 (mailgpg, priority Low) was queued at 19:57 after the owner unlocked the Mac and started at 21:11. Fix jobs of other folders queued later started first: G-265, HARN-307, HARN-309, OPGA-254, OPGA-245. The screen had locked again by then.
+  - `lotar agent queue move <ID> --first` sets `pinned` only: the entry goes first in its folder and claims nothing on the machine (`move_entry` in `crates/lotar-agent/src/services/agent_queue_service.rs`).
+  - A `queue: first` profile claims its provider's next slot, but only when the provider is full and nothing else holds the entry (`claim_place`: `entry.first && provider_full && slot_free`). While the load supervisor's allowance is used up it claims nothing, so the next free place goes to whichever folder's worker looks first.
+  - Which of the two limits held MGP-100 is not recorded.
+
+  ## Proposal
+  - `lotar agent queue move <ID> --first --machine`: also before other folders' jobs, for this entry only. `--first` alone stays as it is.
+  - Such an entry and `queue: first` entries keep the next free place under the load supervisor's allowance too, not only the provider's slot. The claim ends as DEV-1243's does.
+
+  ## Done when
+  - [ ] Failing tests first: with two folders, the provider full or the allowance used up, the marked entry takes the next free place and an entry queued later in the other folder waits, with a `waits_for` that names it.
+  - [ ] The claim ends when the entry starts, leaves the queue, waits for something else, or its worker is gone.
+  - [ ] The memory, CPU and disk gates and usage holds still hold the marked entry.
+  - [ ] `docs/help/agent.md` (Queue order, Provider gate, load supervisor) and the `--help` text say so.
+history:
+- at: 2026-12-27T18:22:36.517075+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt

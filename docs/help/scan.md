@@ -163,6 +163,13 @@ Shapes that match:
 
 LoTaR understands any language that uses common comment tokens (`//`, `#`, `--`, `;`, `%`, `/* */`, `<!-- -->`). Out of the box it covers Rust, JS/TS (including JSX/TSX), HTML/XML/Vue/Svelte, CSS/SCSS/LESS, Python, Java, C/C++, Go, Kotlin, Scala, C#, Swift, Groovy, Dart, Shell, SQL, Terraform/HCL, YAML/TOML/INI, and more.
 
+In most languages a comment token outside a string starts a comment anywhere, also right after code (`x = 1#TODO: y` in Python, Ruby and TOML). In these it depends on what stands before the token:
+
+- **Shell** (also zsh, fish, Makefile, Dockerfile and Justfile) and **PowerShell:** `#` starts a comment only at the start of a line, after a space or tab, or after `;`, `&`, `|`, `(` or `)`. So `$#`, `${a#b}`, `${a%% #*}` and `http://x/#y` hold no comment, and neither does an escaped space (`a\ #b`) or a word that goes on after `$(...)` (`$(base)#y`). PowerShell also takes one after `{`, `}` and in `<# ... #>`. In a Makefile `a#b` is not read as a comment, although make does.
+- **YAML:** `#` only at the start of a line or after a space or tab.
+- **INI:** `;` only at the start of a line or after a space or tab (`p=a;b` holds none).
+- **TeX:** not `\%`. **Lisp languages:** not `\;`. **Perl:** not `$#`. **Erlang:** not `$%`.
+
 Vue, Svelte and HTML files are read block by block:
 
 - `<script>`: the comments of JS/TS (`//`, `/* */`).

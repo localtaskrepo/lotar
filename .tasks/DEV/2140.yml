@@ -1,0 +1,63 @@
+title: 'lotar pull takes 3 minutes on a project with 2,970 tickets: it reads the ticket folder again for each task'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T18:19:17.184471+00:00
+modified: 2026-12-27T18:22:05.948645+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - standards:STD-1231
+  - DEV-1878
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb55c1e51c90a34b4870ad6cacc45de5243caf0675697f9eb027644cdc1225f3
+description: |-
+  `lotar pull` from a filtered GitHub remote with no matching issue takes 2 min 56 s on DEV (about 2,970 entries in `.tasks/DEV`), nearly all of it CPU. The same pull takes 1 to 4 s on ASP, OPGA and HARN (about 660 entries).
+
+  Found 2026-12-27 with lotar 0.18.0-next.65 while checking STD-1231: `lotar pull github-lotar --project DEV --dry-run --format json`, on a busy Mac (load 9 to 22). A stack sample during the run was mostly in `stat` and `readdir`.
+
+  Likely cause, from reading the code and not profiled with symbols: `perform_pull` in `crates/lotar-lib/src/services/sync_service/pull.rs` lists all tasks, then calls `canonical_sync_task_id`, `moves::follow` and `TaskService::get_including_deleted` for each one, and these read the ticket folder again per task, so the time grows with the square of the ticket count.
+
+  Why it matters: STD-1231 runs this pull daily for four repos under opgate, which ends a run after 15 minutes.
+
+  ## Done when
+  - [ ] A pull reads each ticket folder a fixed number of times, not once per task; a test fails on the old behaviour.
+  - [ ] The dry run above on DEV takes a few seconds; before and after times are in a comment.
+  - [ ] Deleted, archived and moved tasks still match their issue (DEV-92, DEV-1878, DEV-183 tests pass).
+tags:
+- spare
+history:
+- at: 2026-12-27T18:19:19.210184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1878"]}'
+- at: 2026-12-27T18:19:22.050874+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T18:20:32.463180+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T18:20:33.033449+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:22:02.298809+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:22:05.948645+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb55c1e51c90a34b4870ad6cacc45de5243caf0675697f9eb027644cdc1225f3

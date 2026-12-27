@@ -1,15 +1,49 @@
 title: 'lotar changelog and task diff --fields show a deletion backwards: deleted: true → ∅'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-27T18:11:40.328965+00:00
-modified: 2026-12-27T18:11:42.429218+00:00
+modified: 2026-12-27T18:20:44.417113+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-2133
   - DEV-1666
+  - DEV-2138
+comments:
+- date: 2026-12-27T18:20:29.789681+00:00
+  author: claude
+  text: |-
+    A deletion now reads `deleted: ∅ → true`, in `lotar changelog` and `lotar task diff --fields`, text and JSON.
+
+    - **Fix:** `FieldChange::deleted()` in `crates/lotar-lib/src/services/task_field_diff.rs`; both commands use it. Other entries and the order are unchanged.
+    - **Tests:** the five deletion tests in `changelog_integration_test.rs` failed before the fix and pass now. The `task diff --fields` one also checks the text output.
+    - **Tried in a scratch repository:** soft delete, `--hard`, archive and restore; the first three also with a ref.
+    - **Help:** `docs/help/changelog.md` shows the text and JSON form, `docs/help/history.md` says the same.
+    - **Scripts that read this JSON:** none found in `~/Development`, `~/.agents`, `~/.claude/skills` or `~/.local/bin`. Closest: `local/scripts/chg.py` writes its own changelog draft from ticket fields. Not searched: `~/.config` (holds credentials), ticket files and build folders.
+    - **JSON change for others:** a script outside these repos that checks `"old": true` on `deleted` must check `"new": true`.
+    - **Overlap with main:** none, merges cleanly.
+    - 22 changed lines, so the normal review, not the light one.
+  report:
+    commits:
+    - hash: 97da6dec0
+      what: deletion shows ∅ → true in changelog and task diff --fields; tests, help
+    checks:
+    - command: cargo nextest (changelog, task diff, history, help, dev1656, dev2034; 116 tests)
+      result: passed
+    - command: npm run lint (each part run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full npm test and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T181313.537Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad46798d42b0fa6c68a0cd9528912d71984081b4488e274160fd7e3d097414d71
 description: |-
   `lotar changelog` and `lotar task diff --fields` show a deletion with its two sides swapped. `deleted: true → ∅` reads as "was deleted, now isn't", the opposite of what happened. Found in the spare pass DEV-2133 with `0.18.0-next.65`, in a scratch repository.
 
@@ -30,14 +64,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A soft-deleted ticket and a removed ticket file both show `deleted: ∅ → true` in `lotar changelog`, for the working tree and with a ref; in JSON `"old": null, "new": true`.
-  - [ ] `lotar task diff --fields` shows the same direction in text and JSON.
-  - [ ] `restored`, `archived`, `unarchived`, `created`, `moved_to`, `moved_from` and `unreadable` stay as they are, and so does the order of the entries.
-  - [ ] The tests above expect the new form and fail before the fix.
-  - [ ] `docs/help/changelog.md` shows the text form of a deletion, as it does for `archived`; `docs/help/history.md` agrees.
-  - [ ] Before the change, the owner's other repos are searched for scripts that read `deleted` from this JSON; the hand-off comment names what was found.
+  - [x] A soft-deleted ticket and a removed ticket file both show `deleted: ∅ → true` in `lotar changelog`, for the working tree and with a ref; in JSON `"old": null, "new": true`.
+  - [x] `lotar task diff --fields` shows the same direction in text and JSON.
+  - [x] `restored`, `archived`, `unarchived`, `created`, `moved_to`, `moved_from` and `unreadable` stay as they are, and so does the order of the entries.
+  - [x] The tests above expect the new form and fail before the fix.
+  - [x] `docs/help/changelog.md` shows the text form of a deletion, as it does for `archived`; `docs/help/history.md` agrees.
+  - [x] Before the change, the owner's other repos are searched for scripts that read `deleted` from this JSON; the hand-off comment names what was found.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T18:11:41.247217+00:00
   actor: claude
@@ -49,3 +84,70 @@ history:
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-27T18:13:12.956794+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T18:13:13.216693+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:13:41.686122+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:13:43.151791+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad46798d42b0fa6c68a0cd9528912d71984081b4488e274160fd7e3d097414d71
+- at: 2026-12-27T18:20:24.676499+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:20:25.470462+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:20:26.025099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2138"]}'
+- at: 2026-12-27T18:20:26.773745+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:20:27.609518+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:20:28.311861+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:20:29.211028+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:20:44.417113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

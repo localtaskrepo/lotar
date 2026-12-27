@@ -1,0 +1,69 @@
+title: 'Due date ''in 3 weekdays'' is saved as 3 weeks from now, and ''in 3 decades'' as 3 days: any word starting with w or d counts as a unit'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T18:20:30.484527+00:00
+modified: 2026-12-27T18:21:50.780022+00:00
+effort: 2.26pt
+relationships:
+  related:
+  - DEV-2132
+  - DEV-2139
+description: |-
+  A due date typed as `in 3 weekdays` is saved as 3 **weeks** from now, without a message. The date reader checks only how the unit word starts, so any word that starts with `d` counts as days and, in most forms, any word that starts with `w` counts as weeks. Found in the spare pass DEV-2139.
+
+  ## Seen
+
+  Scratch project, lotar 0.18.0-next.65, on 2026-12-27:
+
+  | Typed | Saved | Expected |
+  | --- | --- | --- |
+  | `lotar due-date 1 "in 3 weekdays"` | 2027-01-17 (3 weeks) | an error |
+  | `lotar due-date 1 "+3 weekdays"` | 2027-01-17 (3 weeks) | an error |
+  | `lotar due-date 1 "in 3 decades"` | 2026-12-30 (3 days) | an error |
+  | `lotar due-date 1 "in 2 dozen"` | 2026-12-29 (2 days) | an error |
+
+  `lotar add --due "in 3 weekdays"` saves the same wrong date, and `lotar sprint create --starts-at "in 3 weekdays"` starts the sprint 3 weeks ahead. `lotar stats changed --since "3 decades"` is accepted too.
+
+  ## Cause
+
+  `crates/lotar-core/src/utils/time.rs` compares units with `starts_with('d')`, `starts_with('w')`, `starts_with("day")` or `starts_with("week")` in four places: `is_bare_offset`, `parse_unsigned_days_or_weeks`, `parse_signed_simple_offset` and `parse_in_offset`. `parse_business_days_offset` does the same with `starts_with("business")`, so `+3 businessfoo` should pass too (read in the code, not run).
+
+  `parse_sprint_duration` in the same file already matches whole words (`d`, `day`, `days`, `w`, `week`, `weeks`). One shared unit reader for the others would do.
+
+  Automation conditions and sprint lengths use these functions too (`parse_duration_like`, `parse_time_span`), so check their callers. DEV-2132 changes `parse_since` in this file and is in the merge step: start from a main that has it.
+
+  ## Done when
+
+  - [ ] `in 3 weekdays`, `+3 weekdays`, `3 weekdays ago`, `in 3 decades` and `in 2 dozen` are refused with the existing "Invalid date" error, and nothing is saved, in `lotar due-date`, `lotar add --due` and `lotar sprint create --starts-at`.
+  - [ ] `lotar stats changed --since` and `--until` refuse `3 weekdays` and `3 decades` with their existing error.
+  - [ ] `d`, `day`, `days`, `w`, `week` and `weeks` still work in any letter case wherever they work today: `in 3 days`, `in 3 d`, `+2w`, `+2 weeks`, `3 days ago`, `14d`, `2 weeks`.
+  - [ ] `+3bd`, `+3 business days`, `+1 business day` and `next business day` still work; `+3 businessfoo` is refused.
+  - [ ] A test in `time.rs` that fails before the fix covers the refused and the accepted forms.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T18:20:33.399522+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2139"]}'
+- at: 2026-12-27T18:20:35.079451+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.26pt
+- at: 2026-12-27T18:21:49.821016+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T18:21:50.780022+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

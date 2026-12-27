@@ -1,15 +1,52 @@
 title: GET /api/tasks/list leaves out tasks when nothing matches, where every other list sends []
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-27T18:11:41.884061+00:00
-modified: 2026-12-27T18:11:43.389439+00:00
+modified: 2026-12-27T18:21:54.439916+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-2133
   - DEV-1935
+  - DEV-2125
+  - DEV-2137
+comments:
+- date: 2026-12-27T18:20:25.106616+00:00
+  author: claude
+  text: |-
+    `GET /api/tasks/list` now always sends `tasks`, `[]` when the page is empty.
+
+    - **Cases tested:** no tickets, a filter that matches nothing, `offset` past the end, `ids` that match nothing. `positions` stays left out when empty. The `dev82` tests failed before the fix.
+    - **Contract:** `tasks` is required in `docs/openapi.json` and `view/api/types.ts`; both quick references (`docs/help/`, `docs/developers/`) say so.
+    - **Older servers:** an answer without `tasks` still parses in Rust (serde `default`, new test). All web UI reads already checked for a missing list; two new UI tests keep it so.
+    - **Other repos:** `staff` calls this endpoint but reads only `total`, so nothing to change there.
+    - **Overlap:** none with `main` or the running DEV-2137 and DEV-2125.
+  report:
+    commits:
+    - hash: d11c94fb7
+      what: tasks always sent, contract, docs and tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx prettier --check (changed files)
+      result: passed
+    - command: 'cargo nextest: dev82_contract_semantics, web_api_integration, dev57, dev230, cli_serve_features (131 tests)'
+      result: passed
+    - command: npx vitest run useTaskStore sprintTaskLoading (114 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T181315.184Z-11
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8317a659df5b675f4594b6a4ed7301f110bf5ce13a27c91ed6729e63d22e8ff7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c30201881c7e65a37e0256c679484e79500b4fc59b0847bb9e095aac01320b1
 description: |-
   When no ticket matches, `GET /api/tasks/list` leaves the `tasks` key out instead of sending `[]`. A script that reads `.data.tasks[]` works until a filter matches nothing, then fails. Found in the spare pass DEV-2133 with `0.18.0-next.65`, in a scratch project without tickets.
 
@@ -29,13 +66,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `GET /api/tasks/list` always sends `tasks`, `[]` when nothing matches, when `offset` is past the end, and with `ids` that match nothing.
-  - [ ] `positions` stays left out when empty.
-  - [ ] `tasks` is a required field in `docs/openapi.json` (schema, description and the "Empty page" example), always present in `view/api/types.ts`, and no longer `tasks?` in `docs/help/api-quick-reference.md`.
-  - [ ] A client still accepts an answer without `tasks` from an older server on a hub: keep the serde `default`, and check that the web UI's reads of served folders still cope.
-  - [ ] `crates/lotar-lib/tests/dev82_contract_semantics_test.rs` (lines 578 to 583 and 1003) expects the empty list and fails before the fix.
+  - [x] `GET /api/tasks/list` always sends `tasks`, `[]` when nothing matches, when `offset` is past the end, and with `ids` that match nothing.
+  - [x] `positions` stays left out when empty.
+  - [x] `tasks` is a required field in `docs/openapi.json` (schema, description and the "Empty page" example), always present in `view/api/types.ts`, and no longer `tasks?` in `docs/help/api-quick-reference.md`.
+  - [x] A client still accepts an answer without `tasks` from an older server on a hub: keep the serde `default`, and check that the web UI's reads of served folders still cope.
+  - [x] `crates/lotar-lib/tests/dev82_contract_semantics_test.rs` (lines 578 to 583 and 1003) expects the empty list and fails before the fix.
 tags:
 - backend
+- spare
 history:
 - at: 2026-12-27T18:11:42.621652+00:00
   actor: claude
@@ -47,3 +85,50 @@ history:
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-27T18:13:14.638877+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-27T18:13:14.881140+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:14:37.771773+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:14:41.617778+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8317a659df5b675f4594b6a4ed7301f110bf5ce13a27c91ed6729e63d22e8ff7
+- at: 2026-12-27T18:20:24.192043+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T18:20:26.025264+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2125","DEV-2137"]}'
+- at: 2026-12-27T18:20:37.775719+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T18:21:54.439916+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c30201881c7e65a37e0256c679484e79500b4fc59b0847bb9e095aac01320b1
+fix_provider: claude
