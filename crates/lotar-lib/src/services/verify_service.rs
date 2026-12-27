@@ -5,9 +5,9 @@
 //!
 //! The working-tree mode reads the files on disk. The staged mode reads the
 //! Git index instead: it copies the staged task files (and HEAD's, as the
-//! baseline) and the staged source files into a temporary directory outside
-//! the repository and runs the same checks there, so a partially staged file
-//! is judged by what the commit will hold.
+//! baseline), the staged source files and the ignore files into a temporary
+//! directory outside the repository and runs the same checks there, so a
+//! partially staged file is judged by what the commit will hold.
 
 use crate::config::resolution::default_priority_is_set;
 use crate::config::unknown_keys::unknown_keys;
@@ -29,6 +29,9 @@ const PARTLY_READ: &str = "partly_read";
 
 /// The code of a file the scanner could not read, such as one in Latin-1.
 const UNREAD: &str = "unread";
+
+/// The files the scanner reads its ignore patterns from, in any folder.
+const IGNORE_FILES: [&str; 3] = [".lotarignore", ".gitignore", ".ignore"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -397,17 +400,33 @@ fn staged_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         .filter(|(path, entry)| entry.is_file() && task_file(path))
         .map(|(path, entry)| (head_tasks.join(strip_dir(path, &tasks_rel)), entry.sha.clone()))
         .collect();
+    // As in the working tree, the scan covers the folder that holds the tasks
+    // directory. Where that lies outside the repository (a linked tasks
+    // directory), the index has no source of it.
+    let source_dir = tasks_dir.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let scope = git.relative(source_dir).ok();
+    let in_scope = |path: &str| scope.as_ref().is_some_and(|scope| scope.is_empty() || path.starts_with(&format!("{scope}/")));
     let changed_sources: Vec<String> = index
         .iter()
-        .filter(|(path, entry)| entry.stage == 0 && entry.is_file() && !in_tasks(path) && head.get(*path).is_none_or(|old| old.sha != entry.sha))
+        .filter(|(path, entry)| {
+            entry.stage == 0 && entry.is_file() && in_scope(path) && !in_tasks(path) && head.get(*path).is_none_or(|old| old.sha != entry.sha)
+        })
         .map(|(path, _)| path.clone())
         .collect();
-    let source_blobs: Vec<(PathBuf, String)> = changed_sources.iter().map(|path| (sources.join(path), index[path].sha.clone())).collect();
+    // Every ignore file of the index, changed or not, above the scope too.
+    let ignore_files =
+        index.iter().filter(|(path, entry)| entry.stage == 0 && entry.is_file() && IGNORE_FILES.contains(&path.rsplit('/').next().unwrap_or(path)));
+    let source_blobs: Vec<(PathBuf, String)> =
+        changed_sources.iter().map(|path| (path, &index[path])).chain(ignore_files).map(|(path, entry)| (sources.join(path), entry.sha.clone())).collect();
 
     std::fs::create_dir_all(&staged_tasks).map_err(|e| format!("Cannot create the snapshot: {e}"))?;
     std::fs::create_dir_all(&head_tasks).map_err(|e| format!("Cannot create the snapshot: {e}"))?;
     std::fs::create_dir_all(&sources).map_err(|e| format!("Cannot create the snapshot: {e}"))?;
     git.write_blobs(staged_task_blobs.iter().chain(&head_task_blobs).chain(&source_blobs))?;
+
+    if !changed_sources.is_empty() {
+        git.write_excludes(source_dir, &sources.join(".git")).map_err(|e| format!("Cannot write the snapshot: {e}"))?;
+    }
 
     // Messages that name a file name it in the real tasks directory, so HEAD's
     // and the index's copies compare equal and nobody sees the snapshot path.
@@ -426,7 +445,8 @@ fn staged_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     findings.extend(staged);
     // A comment's key counts too when its project's tickets aren't staged.
     let projects = [workspace_prefixes(&staged_tasks), workspace_prefixes(tasks_dir)].concat();
-    findings.extend(scan_findings(&staged_tasks, &projects, &sources, &sources, Some(&changed_sources))?);
+    let scan_root = scope.filter(|scope| !scope.is_empty()).map_or_else(|| sources.clone(), |scope| sources.join(scope));
+    findings.extend(scan_findings(&staged_tasks, &projects, &scan_root, &sources, Some(&changed_sources))?);
     Ok(findings)
 }
 
@@ -527,6 +547,27 @@ impl Git {
             entries.insert(path.to_string(), IndexEntry { mode: mode.into(), sha: sha.into(), stage: 0 });
         }
         Ok(entries)
+    }
+
+    /// Make `git_dir` a bare-bones Git directory with this repository's own
+    /// excludes: `info/exclude` and the global excludes file as seen from
+    /// `source_dir`. The scanner follows those, and any `.gitignore`, only
+    /// inside a repository. Excludes that can't be read are left out, as in
+    /// `lotar scan`.
+    fn write_excludes(&self, source_dir: &Path, git_dir: &Path) -> std::io::Result<()> {
+        for dir in ["info", "objects", "refs"] {
+            std::fs::create_dir_all(git_dir.join(dir))?;
+        }
+        std::fs::write(git_dir.join("HEAD"), "ref: refs/heads/main\n")?;
+        let info = self.run(&["rev-parse", "--git-path", "info/exclude"]).ok();
+        if let Some(patterns) = info.and_then(|path| std::fs::read(self.root.join(String::from_utf8_lossy(&path).trim())).ok()) {
+            std::fs::write(git_dir.join("info").join("exclude"), patterns)?;
+        }
+        if let Ok(Some(path)) = crate::utils::git::excludes_file(source_dir) {
+            let path = std::path::absolute(path)?.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+            std::fs::write(git_dir.join("config"), format!("[core]\n\texcludesFile = \"{path}\"\n"))?;
+        }
+        Ok(())
     }
 
     /// Write each blob to its path, all through one `git cat-file --batch`.

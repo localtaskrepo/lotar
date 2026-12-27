@@ -1,0 +1,83 @@
+title: 'REST: project=ab instead of AB answers 404 on tasks/get, refuses delete and archive, and gives an empty activity series'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T18:59:32.765451+00:00
+modified: 2026-12-27T19:04:41.153829+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2149
+  - DEV-1966
+  - DEV-1940
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342be0b9d2fc400ccc7b3142b72373297436c21d1c17c63efb1b88b5bae4096d
+description: |-
+  Several REST routes answer "not found" or an empty list when `project` is typed in another letter case (`ab` for `AB`), while most others accept it. Found in the spare pass DEV-2149 with `0.18.0-next.65` on macOS, in scratch projects.
+
+  ## What happens
+
+  Project `AB`, existing tickets, `?project=ab`:
+
+  ```text
+  GET  /api/tasks/get?id=AB-1&project=ab       404 Task not found: AB-1   (id=ab-1 works)
+  GET  /api/tasks/timeline?id=AB-1&project=ab  404 Task not found: AB-1
+  POST /api/tasks/delete, restore, archive, unarchive ?project=ab
+       400 Task ID 'AB-3' belongs to project 'AB', not 'ab'; refusing to cross projects
+  GET  /api/activity/series?group=day&project=ab  200 {"data":[]}   (AB: 1 commit)
+  GET  /api/projects/stats?project=ab          200, right counts, but "name":"ab"
+  ```
+
+  `/api/tasks/list`, `/export`, `/values`, `/suggest`, `/api/activity/feed`, `/api/sprints/backlog`, `/api/config/show`, the CLI's `--project ab` and MCP `task_get` with `project: ab` accept it.
+
+  The web UI is not known to send another letter case, so this hits scripts and hand-written addresses. The empty activity answer is the worst one: it looks like a project without activity.
+
+  ## Cause (read in the code, not debugged)
+
+  - Ticket routes: `routes/tasks/crud.rs` and `history.rs` pass the query value on as typed. `TaskService::follow_moves` (`crates/lotar-tasks/src/services/task_service.rs:1002`) appears to correct the project only when it also rewrites the ID, which would explain why `ab-1` works and `AB-1` doesn't. The refusals come from `task_service.rs:2298` and `crates/lotar-core/src/storage/operations.rs:417`.
+  - Activity series: `resolve_project_pathspec` (`crates/lotar-lib/src/services/git_history/mod.rs:80`) joins the typed name. macOS finds the folder, git's path filter then matches nothing. On a disk that tells letter case apart it should answer 400 `Unknown project` instead (not tried). The feed uses `resolve_project_path` in `activity.rs:268`, which compares folder names in any case.
+  - Stats: `routes/projects.rs` resolves the prefix, then passes the typed name to `ProjectService::stats`.
+
+  ## Done when
+
+  - [ ] `tasks/get` and `tasks/timeline` with `project=ab` answer as with `AB`, for the IDs `AB-1` and `ab-1`.
+  - [ ] `tasks/delete` (also `hard`), `restore`, `archive` and `unarchive` with `project=ab` act on the ticket as with `AB`.
+  - [ ] `activity/series` with `project=ab` gives the same rows as `AB`, for every `group`, through the same project lookup as the feed. An unknown project stays 400, and names with `/`, `\` or `..` stay refused.
+  - [ ] `projects/stats?project=ab` answers `"name":"AB"`.
+  - [ ] A different existing or unknown project (`ZZ`) with ticket `AB-1` is still refused as today, and no ticket changes.
+  - [ ] A moved ticket's old ID with the old project in lowercase still finds the ticket.
+  - [ ] Failing tests first: one per route above, comparing `ab` with `AB`. They also hold on Linux.
+  - [ ] `docs/help/api-quick-reference.md` says once that `project` takes a prefix in any letter case.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-27T18:59:38.522741+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:00:37.966120+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-27T19:00:38.510647+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:04:39.741766+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:04:41.153829+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342be0b9d2fc400ccc7b3142b72373297436c21d1c17c63efb1b88b5bae4096d

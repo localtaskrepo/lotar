@@ -1,11 +1,10 @@
 title: GitHub push removes an issue's other assignees, also when nobody changed the ticket
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T17:38:10.505942+00:00
-modified: 2026-12-27T18:34:28.575552+00:00
+modified: 2026-12-27T18:53:40.839967+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -14,6 +13,9 @@ relationships:
   - DEV-2126
   - DEV-2138
   - DEV-2140
+  - DEV-2128
+  - DEV-1523
+  - DEV-2145
 comments:
 - date: 2026-12-27T17:47:20.744489+00:00
   author: claude
@@ -89,10 +91,49 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52148610671'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T18:47:10.463705+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `2aa18f2f7` is on `main` and `origin/main`.
+
+    - **Conflict:** `docs/developers/sync.md`, two new bullets under "Pull" (DEV-2126's list rule, this ticket's assignee rule). Both kept, one after the other.
+    - **Rebased twice:** onto `9dc698541`, then onto `01533565b` (DEV-2128, no sync files). `worktree.ts create` ok both times.
+    - **CI:** run `52150685461` passed on `30b3cf3ce`; after the second rebase run `52152935191` passed on `4bd533823`, the commit that landed. `merge/DEV-2125` deleted after each.
+    - **Main checkout:** fast-forwarded; the `.tasks` changes of other tickets were amended into the commit, as the rules say. Pushed afterwards; nothing else was unpushed.
+    - **Trust:** not needed; no rule or config files changed.
+    - **Follow-ups:** none. The fix and review comments leave no next steps.
+  report:
+    commits:
+    - hash: 2aa18f2f7
+      what: DEV-2125 push keeps an issue's other assignees (merged to main and pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52152935191 on 4bd533823
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52152935191 on 4bd533823
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52152935191 on 4bd533823
+    next: 'None: delivery runs from repos.json'
+  job: job-20261227T175702.991Z-2
+- date: 2026-12-27T18:51:37.227761+00:00
+  author: automation
+  text: DEV-2125 is on main (`@localtaskrepo/lotar` at `2aa18f2f7`, `step lotar` at `2aa18f2f7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2aa18f2f7b94c435b376b8222142b069140f6503
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A838fb29493138a7aab9b5bd15fab1fb94c37aa8af5843d2807aa553b800412c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0acf47bf469fba8510181ea50a62b3c0421ef9d36f6158fed022b20ea27e2188
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9eae2b24ba10655d7a11edb35996d9f14bd56574a2ddc1cb1aa3fa7b576ad912
+releases:
+- 34
 description: |-
   A ticket has one assignee, a GitHub issue can have several. A pull stores the first one. The next push compares that one name with the issue's whole list, finds a difference and sends the one name. GitHub then drops everybody else from the issue. No ticket was edited in between.
 
@@ -250,4 +291,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2140"]}'
+- at: 2026-12-27T18:47:13.081732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2128"]}'
+- at: 2026-12-27T18:47:27.481302+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-27T18:51:36.726707+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T18:51:37.726389+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T18:51:38.658101+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-27T18:51:41.084369+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T18:51:43.292450+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T18:51:43.717508+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
+- at: 2026-12-27T18:53:40.839967+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2145"]}'
 fix_provider: claude

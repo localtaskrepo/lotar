@@ -1,17 +1,70 @@
 title: 'Agent queue: start one waiting job before other folders'' jobs, also when the load supervisor''s limit is used up'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T18:22:33.345247+00:00
-modified: 2026-12-27T18:39:15.677293+00:00
+modified: 2026-12-27T19:05:47.388147+00:00
 effort: 3.77pt
 relationships:
+  blocks:
+  - DEV-2152
   related:
   - DEV-1243
+  - DEV-2152
+comments:
+- date: 2026-12-27T18:50:27.838834+00:00
+  author: claude
+  text: |-
+    **One waiting job can now start before other folders' jobs: `lotar agent queue move <ID> --first --machine`.**
+
+    - **Keeps the next free place** when the provider is full, the load supervisor's allowance is used up, or both. Jobs in other folders wait, and `waits_for` names the marked ticket.
+    - **`queue: first` profiles** now also keep a place under the allowance, not only at the provider. A marked job goes before them.
+    - **Still held by** memory, CPU and disk gates, usage holds, pauses and project limits. While one of these holds it, it keeps no place, so none idles.
+    - **The mark ends** with any later move without `--machine`. `--machine` without `--first` is refused.
+    - **API:** `to: machine` on the move call, `machine: true` on a queued entry. The web UI has no button for it.
+    - **Tests first:** 5 of the 6 new tests failed before the change.
+    - **Known limit:** inside one folder the queue order still decides. An unmarked job placed ahead of a marked one there can be listed as waiting for it.
+    - **Overlap:** none. Main is 1 commit ahead in other files and merges cleanly.
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: 2c1b314addf57e599b27256d681aade775240d6f
+      what: machine-wide first place for one queued job
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo clippy -p lotar-agent --no-default-features
+      result: passed
+    - command: 'cargo nextest: lotar-agent, full crate'
+      result: passed
+      reason: 883 tests, before the last test-only type alias
+    - command: 'cargo nextest: dev2143, dev786, dev1637, dev1824, openapi, help'
+      result: passed
+      reason: 65 tests on the final code
+    - command: npm run test:changed
+      result: passed
+      reason: 2298 UI unit, 77 smoke
+    - command: npm test and npm run smoke, full
+      result: not_run
+      reason: the merge runs them
+    next: Merge; then update the installed lotar so its queue workers know --machine
+  job: job-20261227T182406.558Z-26
+- date: 2026-12-27T19:05:37.713178+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/agent_queue_service.rs:3293-3303` checks the merge lock only when capacity is free. Hold the check lock and fill the allowance, then queue a marked merge without a host. It claims the next place, so another folder's runnable job waits even though the merge cannot start. Check the lock without joining its line before claiming either resource. Test with `own_check_lock()` and a second folder.
+    - `crates/lotar-agent/src/services/provider_gate.rs:645-655` replaces every claim for the folder and ticket. Queue fix and triage for one ticket on a full provider, then move fix with `--agent fix --first --machine`. The later `queue: first` triage replaces the machine claim. Another folder's triage can now take the freed slot. Preserve the strongest eligible rank per ticket and resource. Test both limits with two profiles on one ticket.
+    - Filed minor same-folder wait text as DEV-2152, unassigned and dependent on DEV-2143.
+    - Reviewed `2c1b314ad` against `main`, DEV-1243, owner decisions, recent history, worker, CLI, REST and help. Both blockers follow from the code paths. Existing tests pass.
+    - Passed `worktree.ts create`, `npm run lint`, `cargo clippy -p lotar-agent --no-default-features`, targeted `cargo nextest` (944), `npm run test:changed` and `git diff --check`. Full suites reserved for merge. No page or style changes.
+  job: job-20261227T185040.997Z-47
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b424498bdaa19b0f74d720f59adad75a74047dedfcadec116d2c868b40710a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45eafd857c51c6b3ad4201c2cd4c5e73d8901ea79844b8b076f0d23980926fcd
 description: |-
   A job that must start next on this Mac can still wait behind other folders' jobs. Moving it to the front only counts in its own folder's queue.
 
@@ -26,10 +79,10 @@ description: |-
   - Such an entry and `queue: first` entries keep the next free place under the load supervisor's allowance too, not only the provider's slot. The claim ends as DEV-1243's does.
 
   ## Done when
-  - [ ] Failing tests first: with two folders, the provider full or the allowance used up, the marked entry takes the next free place and an entry queued later in the other folder waits, with a `waits_for` that names it.
-  - [ ] The claim ends when the entry starts, leaves the queue, waits for something else, or its worker is gone.
-  - [ ] The memory, CPU and disk gates and usage holds still hold the marked entry.
-  - [ ] `docs/help/agent.md` (Queue order, Provider gate, load supervisor) and the `--help` text say so.
+  - [x] Failing tests first: with two folders, the provider full or the allowance used up, the marked entry takes the next free place and an entry queued later in the other folder waits, with a `waits_for` that names it.
+  - [x] The claim ends when the entry starts, leaves the queue, waits for something else, or its worker is gone.
+  - [x] The memory, CPU and disk gates and usage holds still hold the marked entry.
+  - [x] `docs/help/agent.md` (Queue order, Provider gate, load supervisor) and the `--help` text say so.
 
   ## Rules for each case
   - CLI: `--machine` only with `--first`; without it the command is refused. REST: `POST /api/agent-queue/move` takes `to: machine`; a queued entry shows `machine: true`.
@@ -41,6 +94,7 @@ description: |-
   - A worker that fails to renew: the claim ends with its process or after 2 minutes, as DEV-1243.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-27T18:22:36.517075+00:00
   actor: claude
@@ -74,3 +128,43 @@ history:
   changes:
   - field: description
     new: +9 -0 lines
+- at: 2026-12-27T18:50:27.437253+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-27T18:50:40.182694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:02:26.763040+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45eafd857c51c6b3ad4201c2cd4c5e73d8901ea79844b8b076f0d23980926fcd
+- at: 2026-12-27T19:03:54.861595+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2152"],"related":["DEV-2152"]}'
+- at: 2026-12-27T19:05:38.270960+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-27T19:05:47.388147+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+fix_provider: claude

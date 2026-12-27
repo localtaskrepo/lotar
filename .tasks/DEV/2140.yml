@@ -1,11 +1,11 @@
 title: 'lotar pull takes 3 minutes on a project with 2,970 tickets: it reads the ticket folder again for each task'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:19:17.184471+00:00
-modified: 2026-12-27T18:44:45.690952+00:00
+modified: 2026-12-27T19:03:43.446669+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -75,9 +75,69 @@ comments:
       reason: merge only
     next: Restore move errors while keeping the folder memo and add regression tests.
   job: job-20261227T183437.382Z-37
+- date: 2026-12-27T18:47:47.581530+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: a broken or looping move stops the pull again, before it writes anything.
+
+    - **Finding:** correct. `f27c94404` skipped such a ticket as deleted. This replaces the "Changed" point in my last comment.
+    - **Fix (`pull.rs`):** each task's move chain is followed again while the one folder listing is open, and the error is passed on as before. Valid moved tickets are still skipped.
+    - **Test:** `a_pull_stops_at_a_broken_or_looping_move` in `provider_tests.rs` covers both cases in a real (not dry) pull: the error names the ticket, the live ticket stays unchanged and nothing is imported. It failed before the fix.
+    - **Time:** the dry run on DEV takes 0.9 to 1.1 s with an unoptimized dev build, load about 19. I didn't build a release again; before it was 168.8 s.
+    - **Commit:** `dd1f02026`, amended from `f27c94404`. A trial merge with `main` has no conflict.
+  report:
+    commits:
+    - hash: dd1f02026
+      what: pull reads each ticket folder a fixed number of times, and still stops at a broken or looping move
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'cargo nextest: sync, pull, dev183, dev286, dev300, dev92, dev1878 (238 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: dry-run pull against real GitHub
+      result: not_run
+      reason: its token is behind opgate; a local stand-in API answered with no issues
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+  job: job-20261227T184112.480Z-41
+- date: 2026-12-27T19:03:35.378672+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `dd1f02026` against main `2aa18f2f7`, recent history, linked tickets and sync and task-model help. No findings or new tickets. Trial merge clean.
+    - `pull.rs:145-163` reuses the folder listing and reports broken or looping moves before writes. All three `provider_tests.rs` read-cost tests passed, including deleted, archived and moved matches and duplicate IDs across roots.
+    - The fix agent measured 168.8 s before and 0.9–1.1 s after on DEV with a local GitHub stand-in. I reviewed those results and reran the read-count test, not the timing.
+    - Setup, lint and changed-test selection passed. The first nextest run stopped on a stale CLI after OpenAPI generation. After `cargo build`, the same 238 tests passed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo build
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E "test(/sync|pull|dev183|dev286|dev300|dev92|dev1878/)"
+      result: passed
+      reason: 238 tests after rebuilding stale CLI
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: live GitHub dry run
+      result: not_run
+      reason: token behind opgate
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge dd1f02026
+  job: job-20261227T184801.290Z-46
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb55c1e51c90a34b4870ad6cacc45de5243caf0675697f9eb027644cdc1225f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70ac83110f569ba02494a48d6600867e00f4c6afda3fd068f750481df62761ca
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53ff8d602a2dc4ce5b9c60de92eba8d8871a8e2b060281c764e9b5f59624ea31
 description: |-
   `lotar pull` from a filtered GitHub remote with no matching issue takes 2 min 56 s on DEV (about 2,970 entries in `.tasks/DEV`), nearly all of it CPU. The same pull takes 1 to 4 s on ASP, OPGA and HARN (about 660 entries).
 
@@ -187,4 +247,36 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-27T18:48:00.148421+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:01:25.876268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53ff8d602a2dc4ce5b9c60de92eba8d8871a8e2b060281c764e9b5f59624ea31
+- at: 2026-12-27T19:03:43.063211+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-27T19:03:43.446669+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
 fix_provider: claude

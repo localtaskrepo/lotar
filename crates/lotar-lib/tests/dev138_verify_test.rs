@@ -9,6 +9,10 @@ use std::path::Path;
 use std::process::Command;
 
 fn verify(root: &Path, args: &[&str]) -> (i32, Value, String) {
+    verify_tasks(root, &root.join(".tasks"), args)
+}
+
+fn verify_tasks(root: &Path, tasks_dir: &Path, args: &[&str]) -> (i32, Value, String) {
     let mut cmd = crate::common::cargo_bin_silent();
     cmd.current_dir(root)
         .env("LOTAR_IGNORE_HOME_CONFIG", "1")
@@ -16,7 +20,7 @@ fn verify(root: &Path, args: &[&str]) -> (i32, Value, String) {
         .env_remove("LOTAR_WORKSPACE_ROOT")
         .env_remove("LOTAR_PROJECT")
         .args(["--format", "json", "--tasks-dir"])
-        .arg(root.join(".tasks"))
+        .arg(tasks_dir)
         .arg("verify")
         .args(args);
     let out = cmd.output().unwrap();
@@ -563,5 +567,175 @@ mod git_required {
         let (code, report, out) = verify(root, &["--staged"]);
         assert_eq!(code, 1, "{out}");
         assert!(codes(&report).contains(&("git/unmerged".into(), true)), "{out}");
+    }
+
+    const TODO: &str = "// TODO: something\n";
+
+    fn write(root: &Path, path: &str, content: &str) {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+
+    /// A repository with a clean workspace in `dir` and `files`, all committed.
+    fn committed(root: &Path, dir: &str, files: &[(&str, &str)]) {
+        repo(root);
+        clean_workspace(&root.join(dir));
+        for (path, content) in files {
+            write(root, path, content);
+        }
+        git(root, &["add", "."]);
+        git(root, &["commit", "-q", "-m", "init"]);
+    }
+
+    /// The scan findings of `verify --staged` for the tasks in `dir`, which
+    /// must be the same with `--strict` and must not change anything.
+    fn staged_scan(root: &Path, dir: &str) -> Vec<String> {
+        let (state, tree) = (git_state(root), files(root));
+        let tasks = root.join(dir).join(".tasks");
+        let scan = |args: &[&str]| -> (i32, Vec<String>) {
+            let (code, report, out) = verify_tasks(root, &tasks, args);
+            let findings = report["findings"].as_array().unwrap_or_else(|| panic!("no report: {out}"));
+            let text = |f: &Value, key: &str| f[key].as_str().unwrap().to_string();
+            (code, findings.iter().filter(|f| f["check"] == "scan").map(|f| format!("{} {}", text(f, "code"), text(f, "location"))).collect())
+        };
+        let (code, found) = scan(&["--staged"]);
+        assert_eq!(code, 0, "warnings don't block: {found:?}");
+        let blocks = found.iter().any(|f| f.starts_with("untracked_todo"));
+        assert_eq!(scan(&["--staged", "--strict"]), (i32::from(blocks), found.clone()));
+        assert_eq!(git_state(root), state, "verify changed the index, config, HEAD, stash or status");
+        assert_eq!(files(root), tree, "verify changed files");
+        found
+    }
+
+    /// Stages a TODO, a partly read and an unreadable file in `dir`, which
+    /// must not be reported, and a TODO in `kept`, which must be.
+    fn assert_skips(root: &Path, tasks: &str, dir: &str, kept: &str) {
+        write(root, &format!("{dir}/a.js"), TODO);
+        write(root, &format!("{dir}/partly.js"), "const r = /[/;\n");
+        fs::write(root.join(dir).join("latin.js"), b"// caf\xe9\n").unwrap();
+        write(root, kept, &format!("let x;\n{TODO}"));
+        git(root, &["add", "-f", dir, kept]);
+        assert_eq!(staged_scan(root, tasks), [format!("untracked_todo {kept}:2")]);
+    }
+
+    #[test]
+    fn staged_follows_a_committed_root_lotarignore() {
+        let temp = crate::common::temp_dir();
+        committed(temp.path(), "", &[(".lotarignore", "vendor/\n")]);
+        assert_skips(temp.path(), "", "vendor", "src/kept.js");
+    }
+
+    #[test]
+    fn staged_follows_a_committed_nested_lotarignore() {
+        let temp = crate::common::temp_dir();
+        committed(temp.path(), "", &[("src/gen/.lotarignore", "*.js\n")]);
+        assert_skips(temp.path(), "", "src/gen", "src/kept.js");
+    }
+
+    #[test]
+    fn staged_follows_gitignore_without_a_lotarignore() {
+        let temp = crate::common::temp_dir();
+        committed(temp.path(), "", &[(".gitignore", "out/\n"), ("sub/.gitignore", "/gen/\n"), ("dot/.ignore", "*.js\n")]);
+        assert_skips(temp.path(), "", "out", "src/kept.js");
+        git(temp.path(), &["commit", "-q", "-m", "out"]);
+        assert_skips(temp.path(), "", "sub/gen", "sub/kept.js");
+        git(temp.path(), &["commit", "-q", "-m", "sub"]);
+        assert_skips(temp.path(), "", "dot", "src/other.js");
+    }
+
+    #[test]
+    fn staged_covers_only_the_folder_that_holds_the_tasks() {
+        let temp = crate::common::temp_dir();
+        committed(temp.path(), "pkg", &[]);
+        assert_skips(temp.path(), "pkg", "other", "pkg/src/kept.js");
+        git(temp.path(), &["commit", "-q", "-m", "other"]);
+        // A name that only starts with the folder's name is outside too.
+        assert_skips(temp.path(), "pkg", "pkg2", "pkg/src/more.js");
+    }
+
+    /// The repository's ignore files above the tasks' folder count as in `lotar scan`.
+    #[test]
+    fn staged_follows_ignore_files_above_the_tasks_folder() {
+        let temp = crate::common::temp_dir();
+        committed(temp.path(), "pkg", &[(".gitignore", "/pkg/out/\n"), (".lotarignore", "vendor/\n")]);
+        assert_skips(temp.path(), "pkg", "pkg/out", "pkg/a.js");
+        git(temp.path(), &["commit", "-q", "-m", "out"]);
+        assert_skips(temp.path(), "pkg", "pkg/vendor", "pkg/b.js");
+    }
+
+    #[test]
+    fn staged_uses_the_ignore_files_of_the_index() {
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        committed(root, "", &[(".lotarignore", "vendor/\n")]);
+        write(root, "vendor/a.js", TODO);
+        write(root, "src/a.js", TODO);
+        git(root, &["add", "vendor", "src"]);
+
+        // Changed or deleted on disk only: the committed version counts.
+        write(root, ".lotarignore", "src/\n");
+        assert_eq!(staged_scan(root, ""), ["untracked_todo src/a.js:1"]);
+        fs::remove_file(root.join(".lotarignore")).unwrap();
+        assert_eq!(staged_scan(root, ""), ["untracked_todo src/a.js:1"]);
+
+        // Staged in the same commit: the staged version counts.
+        write(root, ".lotarignore", "src/\n");
+        git(root, &["add", ".lotarignore"]);
+        assert_eq!(staged_scan(root, ""), ["untracked_todo vendor/a.js:1"]);
+        git(root, &["rm", "-q", "-f", ".lotarignore"]);
+        assert_eq!(staged_scan(root, ""), ["untracked_todo src/a.js:1", "untracked_todo vendor/a.js:1"]);
+
+        // A new ignore file that isn't staged has no effect.
+        write(root, "src/.lotarignore", "*.js\n");
+        assert_eq!(staged_scan(root, ""), ["untracked_todo src/a.js:1", "untracked_todo vendor/a.js:1"]);
+    }
+
+    /// "Root" is the folder that holds the tasks, not the repository's.
+    #[test]
+    fn a_staged_root_lotarignore_switches_off_the_gitignore_fallback() {
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        committed(root, "pkg", &[(".lotarignore", "vendor/\n"), ("pkg/.gitignore", "out/\n")]);
+        write(root, ".git/info/exclude", "local/\n");
+        write(root, "pkg/out/o.js", TODO);
+        write(root, "pkg/local/l.js", TODO);
+        git(root, &["add", "-f", "pkg/out", "pkg/local"]);
+        assert_eq!(staged_scan(root, "pkg"), Vec::<String>::new());
+
+        write(root, "pkg/.lotarignore", "gen/\n");
+        git(root, &["add", "pkg/.lotarignore"]);
+        assert_eq!(staged_scan(root, "pkg"), ["untracked_todo pkg/local/l.js:1", "untracked_todo pkg/out/o.js:1"]);
+    }
+
+    /// `.git/info/exclude` and `core.excludesFile` count as in `lotar scan`,
+    /// also in a linked worktree, whose `.git` is a file.
+    #[test]
+    fn staged_follows_gits_own_excludes() {
+        let temp = crate::common::temp_dir();
+        let root = temp.path().join("main");
+        fs::create_dir(&root).unwrap();
+        committed(&root, "", &[]);
+        let global = temp.path().join("my \"global\" excludes");
+        if fs::write(&global, "mine/\n").is_err() {
+            return; // Windows allows no quotes in names.
+        }
+        git(&root, &["config", "core.excludesFile", global.to_str().unwrap()]);
+        write(&root, ".git/info/exclude", "/local/\n");
+        let linked = temp.path().join("linked");
+        git(&root, &["worktree", "add", "-q", "-b", "linked", linked.to_str().unwrap()]);
+        for checkout in [&root, &linked] {
+            for (path, content) in [("local/l.js", TODO), ("mine/m.js", TODO), ("sub/local/kept.js", TODO)] {
+                write(checkout, path, content);
+            }
+            git(checkout, &["add", "-f", "local", "mine", "sub"]);
+            let (code, report, out) = verify(checkout, &["--staged", "--strict"]);
+            assert_eq!(code, 1, "{out}");
+            assert_eq!(report["findings"].as_array().unwrap().len(), 1, "{out}");
+            assert_eq!(report["findings"][0]["location"], "sub/local/kept.js:1", "{out}");
+            // The working tree run finds the same.
+            let (_, tree, out) = verify(checkout, &["--strict"]);
+            assert_eq!(tree["findings"], report["findings"], "{out}");
+        }
     }
 }

@@ -1,15 +1,48 @@
 title: 'Automation: a condition effort: 16h never matches, because the ticket stores 16.00h: a refusal rule lets the change through'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T18:41:22.458251+00:00
-modified: 2026-12-27T18:41:55.818748+00:00
+modified: 2026-12-27T19:02:05.134340+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2146
+  - DEV-2147
+comments:
+- date: 2026-12-27T19:01:53.811809+00:00
+  author: claude
+  text: |-
+    An `effort` condition now matches the same effort however it is written, so `effort: 16h` refuses `16h`, `960m` and `2d`.
+
+    - Works in `when`, `current`, `not` and `changes` (`from`/`to`), for a plain value, a list, `equals`, `in`, `any`, `all` and `none`. `2h` no longer matches `12h`, and hours never equal points.
+    - Values compare as saved, with two decimals: `20m` equals `0.33h`.
+    - `exists`, `matches`, `starts_with` and `contains` still test the stored text.
+    - `effort: big` never matches. `lotar config validate`, `lotar verify` and saving the rules warn with the rule's name.
+    - **Unchanged:** a bare number (`effort: 5`) is still refused as invalid YAML for a condition; write `"5"`. The help page says so.
+    - **Tests:** `dev2148_effort_conditions_test.rs`, 6 tests. 5 failed before the fix; the sixth guards the text operators. They also check that `automation run`, its dry run, `simulate` and event rules agree.
+    - **Overlap:** none, `main` hasn't moved since the branch started. I told the DEV-2147 thread which files I changed, as it also works on automation.
+    - No rule in the automation files I searched under `~/Development` has an `effort` condition, so none of them changes behaviour.
+  report:
+    commits:
+    - hash: 4c0f31334
+      what: effort conditions compare the effort, not its text
+    checks:
+    - command: npm run lint (its parts run one by one)
+      result: passed
+    - command: cargo nextest run (585 automation, effort and condition tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T184156.407Z-43
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23bfdfc3218ecef0e47b75be5b12893a388a68ffe67f79c6654ae0947676aad
 description: |-
   A rule condition on `effort` compares text. LoTaR saves time efforts in hours with two decimals (`lotar effort 2 16h` stores `16.00h`), so `effort: 16h` in a rule never matches, and nothing warns. A refusal rule then lets through the change it should stop.
 
@@ -42,14 +75,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that fails before the fix covers each case below.
-  - [ ] In `when`, `current`, `not` and the `from`/`to` of `changes`, an effort value matches when it means the same effort: `2h`, `120m` and `2.00h` are equal, and so are `5pt` and `5.0pt`. Hours never equal points.
-  - [ ] This holds for the plain value, a list of values, `equals`, `in`, `any`, `all` and `none`; `2h` doesn't match `12h`.
-  - [ ] `exists`, `matches`, `starts_with` and `contains` keep testing the stored text.
-  - [ ] An `updating` rule with `when: { effort: 16h }` refuses `lotar effort <ID> 16h` and `960m`.
-  - [ ] An effort in a condition that can't be read (`effort: big`) never matches, and `lotar config validate`, `lotar verify` and saving the rules warn about it with the rule's name.
-  - [ ] `lotar automation run`, `simulate` and event rules agree.
-  - [ ] `docs/help/automation.md` says how effort values are compared.
+  - [x] A test that fails before the fix covers each case below.
+  - [x] In `when`, `current`, `not` and the `from`/`to` of `changes`, an effort value matches when it means the same effort: `2h`, `120m` and `2.00h` are equal, and so are `5pt` and `5.0pt`. Hours never equal points.
+  - [x] This holds for the plain value, a list of values, `equals`, `in`, `any`, `all` and `none`; `2h` doesn't match `12h`.
+  - [x] `exists`, `matches`, `starts_with` and `contains` keep testing the stored text.
+  - [x] An `updating` rule with `when: { effort: 16h }` refuses `lotar effort <ID> 16h` and `960m`.
+  - [x] An effort in a condition that can't be read (`effort: big`) never matches, and `lotar config validate`, `lotar verify` and saving the rules warn about it with the rule's name.
+  - [x] `lotar automation run`, `simulate` and event rules agree.
+  - [x] `docs/help/automation.md` says how effort values are compared.
 tags:
 - automation
 - spare
@@ -70,3 +103,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T18:51:32.543320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:51:35.941866+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23bfdfc3218ecef0e47b75be5b12893a388a68ffe67f79c6654ae0947676aad
+- at: 2026-12-27T19:01:06.554293+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2147"]}'
+- at: 2026-12-27T19:01:53.447109+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-27T19:02:05.134340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

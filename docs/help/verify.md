@@ -26,17 +26,18 @@ lotar --format json verify     # the findings for scripts
 | `scan` | none | `untracked_todo`: a TODO comment without a task key, which `lotar scan` would turn into a task; `unknown_task`: a comment key of a project in this tasks directory that names no task; `partly_read`: a file that `lotar scan` [reads only in part](./scan.md#files-read-only-in-part), so a TODO in the rest may be missing; `unread`: a source file that `lotar scan` [can't read](./scan.md#files-scan-cant-read), such as one that isn't UTF-8 |
 | `git` (`--staged`) | `unmerged`: a path with an unresolved merge conflict | none |
 
-`--strict` makes warnings block as well, except `partly_read` and `unread`: the file can be valid source, so a commit doesn't have to change it. The working tree scan covers the folder that holds the tasks directory, as `lotar scan` does; files in the tasks directory are not scanned.
+`--strict` makes warnings block as well, except `partly_read` and `unread`: the file can be valid source, so a commit doesn't have to change it. The scan covers the folder that holds the tasks directory and skips what the [ignore files](./scan.md#scope--filters) exclude, as `lotar scan` does, with and without `--staged`; files in the tasks directory are not scanned.
 
 ## Working tree and staged
 
 Without `--staged`, it reads the files on disk, including changes you haven't staged.
 
-With `--staged`, it reads the Git index instead. It copies the staged task and config files (`*.yml`, `*.yaml` under the tasks directory), the same files of `HEAD`, and the staged source files that differ from `HEAD` into a temporary folder outside the repository, and checks those copies:
+With `--staged`, it reads the Git index instead. It copies the staged task and config files (`*.yml`, `*.yaml` under the tasks directory), the same files of `HEAD`, the staged source files that differ from `HEAD` and the ignore files into a temporary folder outside the repository, and checks those copies:
 
 - A partially staged file is judged by its staged part; unstaged edits don't count.
 - Task errors that `HEAD` already has are listed as `pre_existing` and don't block, so an existing backlog problem doesn't stop unrelated commits. Errors the staged changes add do block.
-- The scan covers only staged source files, not the whole repository, and isn't compared with `HEAD`.
+- The scan covers only staged source files in the folder that holds the tasks directory, not the whole folder, and isn't compared with `HEAD`.
+- `.lotarignore`, `.gitignore` and `.ignore` files count as they are in the index: a change you haven't staged has no effect, and neither does an ignore file that is untracked, a symbolic link or outside the repository. Git's own excludes (`.git/info/exclude` and the global excludes file) apply as in `lotar scan`.
 - Task files that are not tracked by Git (local scenario projects, for example) are not part of the staged check.
 
 The tasks directory must be inside the Git repository. In a git hook, name it: `lotar --tasks-dir "$(git rev-parse --show-toplevel)/.tasks" verify --staged`, so a `LOTAR_TASKS_DIR` set for another checkout doesn't apply.

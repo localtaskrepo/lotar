@@ -1,17 +1,79 @@
 title: lotar push reads the ticket folder again for each task, as pull did
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T18:34:16.562560+00:00
-modified: 2026-12-27T18:42:08.372811+00:00
+modified: 2026-12-27T19:04:50.138404+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2140
+  - DEV-2125
+comments:
+- date: 2026-12-27T18:53:38.072643+00:00
+  author: claude
+  text: |-
+    A dry-run `lotar push` of all DEV tickets now takes about 1.5 s instead of 26.4 s.
+
+    - **Times:** on a scratch copy of the DEV tickets, with a test remote, no credentials and load about 21 to 23. Before (installed build): 26.4 s. After (release build): 1.58 s and 1.43 s. Both would create the same 1,227 issues.
+    - **Fix (`push.rs`):** the push lists the project's folders once. It checks `push_tags` on the listed task, then reads again only the tasks it sends, without epic progress.
+    - **Test:** `push_read_cost` in `provider_tests.rs`. The old code read 135,300 folder entries for 150 tasks with 3 to send, and failed it.
+    - **Edits during a push:** a new test shows a waiting task is sent as edited, and not sent once it lost its push tag. This also passed on the old code, so it guards what was there.
+    - **Creating issues:** a one-off measurement of a real push (mock API) read 150 folder entries for 50 tasks and 450 for 150, so it grows in step with the tasks.
+    - **Changed:** a task that gets its push tag only after the push started now waits for the next push. A second file with the same ID, added during a push, is not noticed until the next one.
+    - **Overlap:** DEV-2125 (`2aa18f2f7`) landed in both files meanwhile. I rebased on it and reran lint and the tests. A trial merge with DEV-2140's branch has no conflict.
+  report:
+    commits:
+    - hash: 98e42dfb5
+      what: push finds task files from one folder listing and reads again only the tasks it sends
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: sync, push and related ticket tests (265)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: push against real GitHub
+      result: not_run
+      reason: the timing ran without credentials, the tests use a mock API
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T183456.383Z-38
+- date: 2026-12-27T19:04:41.743964+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/services/sync_service/push.rs:43-47` still calls `canonical_sync_task_id` before checking the listed tags. That calls `get_in_root` (`journal.rs:254`) and loads the file (`crates/lotar-core/src/storage/operations.rs:218`). Even a private ticket gets checked again. If it disappears while an earlier PATCH runs, push returns `InvalidTaskId` and never sends later public tickets.
+    - Skip untagged project tasks before canonicalization. Keep the named-task skip message and the second tag check after rereading. In `provider_tests.rs:1628`, have the first PATCH delete an initially untagged file and assert a later public ticket still goes out.
+    - Reviewed `98e42dfb5` against `2aa18f2f7`, both files’ history, sync help, DEV-2140 and DEV-2125. The folder memo fixes repeated scans. Confirmed the old test log (135,300 entries) and recorded DEV timings (26.4 s to 1.43–1.58 s).
+    - Setup, lint, the original 265 tests, an overlapping 299-test run and changed checks passed. Clean tree. No separate findings filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync|push|dev182|dev286|dev300|dev117|dev1912|dev2091|dev2125/)'
+      result: passed
+      reason: 265 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no matching specs
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: DEV timing and live GitHub
+      result: not_run
+      reason: reviewed recorded timings and ran mock tests
+    next: Skip untagged project tasks before canonicalization and cover an untagged file disappearing during push.
+  job: job-20261227T185357.896Z-48
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674456c7b35ad289bfbfab1a59c0761855e8de0c8633c38aa811c7f25715f353
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75fd8944d5a3ba2213196aa70b93912ee9eb3df95573371a7297b5b5fe465666
 description: |-
   A project push in `crates/lotar-lib/src/services/sync_service/push.rs` lists the tasks, then calls `canonical_sync_task_id` and `TaskService::get` for each one. Each call lists the project's folders again, and `get` also rescans every ticket for epic progress. The time grows with the square of the ticket count.
 
@@ -20,12 +82,13 @@ description: |-
   Unlike pull, push reads each task again while it sends requests, so a task edited during a long push goes out as it is then. Keep that: check `push_tags` on the listed task first, then read again only the tasks that are sent, without epic progress (`get_without_progress`).
 
   ## Done when
-  - [ ] A project push lists each ticket folder a fixed number of times plus at most once per task it sends, not once per task in the project; a test fails on the old behaviour (as `read_cost` in `provider_tests.rs`).
-  - [ ] A task edited after the push started is still sent as it is when its turn comes.
-  - [ ] Before and after times of a dry-run push on DEV are in a comment.
+  - [x] A project push lists each ticket folder a fixed number of times plus at most once per task it sends, not once per task in the project; a test fails on the old behaviour (as `read_cost` in `provider_tests.rs`).
+  - [x] A task edited after the push started is still sent as it is when its turn comes.
+  - [x] Before and after times of a dry-run push on DEV are in a comment.
 tags:
 - health
 - spare
+- review-returned
 history:
 - at: 2026-12-27T18:34:19.646676+00:00
   actor: claude
@@ -54,3 +117,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674456c7b35ad289bfbfab1a59c0761855e8de0c8633c38aa811c7f25715f353
+- at: 2026-12-27T18:53:33.427173+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:53:35.274437+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:53:36.897929+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:53:40.841051+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2125"]}'
+- at: 2026-12-27T18:53:56.130175+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:02:42.399149+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75fd8944d5a3ba2213196aa70b93912ee9eb3df95573371a7297b5b5fe465666
+- at: 2026-12-27T19:04:42.207027+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2026-12-27T19:04:50.138404+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+fix_provider: claude

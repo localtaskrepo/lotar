@@ -1,15 +1,53 @@
 title: 'Automation: sprint_changed rules never run: adding, moving or removing a ticket in a sprint fires nothing'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T18:41:19.434194+00:00
-modified: 2026-12-27T18:41:52.614766+00:00
+modified: 2026-12-27T19:01:20.839134+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2146
+  - DEV-2148
+comments:
+- date: 2026-12-27T19:01:05.636859+00:00
+  author: claude
+  text: |-
+    Adding, moving or removing a ticket in a sprint now runs its `sprint_changed` rules, once per ticket, with `updated` and `start`.
+
+    - **Causes:** `sprint add/move/remove` never called automation. A task update that set `sprints` compared the new sprints with themselves, so it ran only `updated` and `start`.
+    - **Effect to expect:** existing `updated` and `start` rules now also run on `sprint add/move/remove`, as they do for releases.
+    - **Nothing fires** for no-ops, reordering, deleting a sprint, or a rule's own sprint action. A ticket created in a sprint fires `created` only.
+    - **Deleted and archived tickets:** taking one out of a sprint runs no rules, because rules can't change it. With `--force-archived` an archived one does run them.
+    - **`rule_changes`:** in the CLI and REST answers. MCP answers don't list them for sprints, nor for releases today.
+    - **Tests:** `dev2147_sprint_changed_automation_test.rs`; 8 of its 9 tests failed before the fix (the ninth checks that deleted and archived tickets stay silent). Also tried by hand with `lotar serve` running.
+    - **Docs:** `docs/help/automation.md`, `docs/help/sprints.md`.
+    - **Overlap:** none with `main`. DEV-2148 also edits `docs/help/automation.md`, in other sections; whoever lands second rebases.
+  report:
+    commits:
+    - hash: c4f778cd5
+      what: sprint adds, moves, removes and task updates run the sprint_changed rules
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2147/)'
+      result: passed
+    - command: nextest sprint, release and automation tests (697)
+      result: passed
+      reason: all but 2 new tests with wrong expectations, corrected and passed on rerun
+    - command: nextest lotar-tasks, move and task_service tests (389)
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge
+  job: job-20261227T184153.204Z-42
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919f9933eee710e1d227e4ef78e308476e4d9779e224e1522781b4cdcec7ae8d
 description: |-
   Automation rules with `on: sprint_changed` never run when a ticket joins, changes or leaves a sprint. `docs/help/automation.md` ("Actions (`on`)") says the event fires "when the task's sprint memberships change", and `lotar automation simulate --event sprint_changed` shows the rule as matching. The same rule with `release_changed` runs.
 
@@ -40,15 +78,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that fails before the fix covers each path below.
-  - [ ] `sprint add`, `move` and `remove` on the CLI, REST and MCP, and a task update that sets `sprints` over REST or MCP, fire `sprint_changed` once for each ticket whose membership changed, with the same companion events (`updated`, `start`) a release change fires.
-  - [ ] A move from one sprint to another fires once, not twice.
-  - [ ] `${{previous.sprints[*]}}` holds the old sprint IDs and `${{ticket.sprints[*]}}` the new ones.
-  - [ ] Nothing fires for a ticket that was already in the sprint (or not in it, for a remove), for reordering inside a sprint, or for a ticket created in a sprint (`created` fires there).
-  - [ ] A rule's own `add: { sprint }` or `remove: { sprint }` fires no rules.
-  - [ ] Rules run after the sprint files are saved; a failing rule is reported and the sprint change stays.
-  - [ ] The answers list what the rules changed (`rule_changes`), as for releases.
-  - [ ] `docs/help/automation.md` says what deleting a sprint fires, and matches the behaviour.
+  - [x] A test that fails before the fix covers each path below.
+  - [x] `sprint add`, `move` and `remove` on the CLI, REST and MCP, and a task update that sets `sprints` over REST or MCP, fire `sprint_changed` once for each ticket whose membership changed, with the same companion events (`updated`, `start`) a release change fires.
+  - [x] A move from one sprint to another fires once, not twice.
+  - [x] `${{previous.sprints[*]}}` holds the old sprint IDs and `${{ticket.sprints[*]}}` the new ones.
+  - [x] Nothing fires for a ticket that was already in the sprint (or not in it, for a remove), for reordering inside a sprint, or for a ticket created in a sprint (`created` fires there).
+  - [x] A rule's own `add: { sprint }` or `remove: { sprint }` fires no rules.
+  - [x] Rules run after the sprint files are saved; a failing rule is reported and the sprint change stays.
+  - [x] The answers list what the rules changed (`rule_changes`), as for releases.
+  - [x] `docs/help/automation.md` says what deleting a sprint fires, and matches the behaviour.
 tags:
 - automation
 - spare
@@ -69,3 +107,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T18:48:40.217694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:48:42.353810+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919f9933eee710e1d227e4ef78e308476e4d9779e224e1522781b4cdcec7ae8d
+- at: 2026-12-27T19:01:05.231851+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-27T19:01:06.553829+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2148"]}'
+- at: 2026-12-27T19:01:20.839134+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

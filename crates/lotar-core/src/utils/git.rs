@@ -486,7 +486,7 @@ pub fn apply_global_excludes(builder: &mut ignore::WalkBuilder, root: &Path) -> 
 /// Git's `core.excludesFile` as seen from `root`, else git's default
 /// (`$XDG_CONFIG_HOME/git/ignore`, `~/.config/git/ignore`). Missing git or a
 /// git error count as unset; only a git that does not answer is an error.
-fn excludes_file(root: &Path) -> std::io::Result<Option<PathBuf>> {
+pub fn excludes_file(root: &Path) -> std::io::Result<Option<PathBuf>> {
     match git_command(root).args(["config", "--path", "--get", "core.excludesFile"]).timeout(EXCLUDES_TIMEOUT).output() {
         Err(error) if error.kind() == std::io::ErrorKind::TimedOut => Err(error),
         Ok(output) if output.status.success() => {
