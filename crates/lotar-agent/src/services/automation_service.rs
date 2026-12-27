@@ -567,6 +567,13 @@ impl AutomationService {
         Self::prepare_refusal_check(storage, project, None)
     }
 
+    /// [`Self::prepare_update_check`] for a move of `task_id` to the project
+    /// `target` (DEV-1992): the rules of `target` decide, as the ticket gets
+    /// its values there; whether its work landed is asked of the old ID.
+    pub fn prepare_move_check(storage: &Storage, task_id: &str, target: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        Self::prepare_refusal_check(storage, target, Some(task_id))
+    }
+
     /// The refusal check of an update of `task_id`, or of a new ticket.
     fn prepare_refusal_check(storage: &Storage, project: &str, task_id: Option<&str>) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
         let project = (!project.is_empty()).then_some(project);

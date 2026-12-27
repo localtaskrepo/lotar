@@ -65,10 +65,31 @@ impl TaskService {
         }
         Self::ensure_no_work_pending(&root, &from)?;
 
-        let target_config = Self::restore_config(&root, &target)?;
+        // Automation may refuse the change (DEV-1992). When a rule's answer
+        // depends on git, the check asks it outside the locks, then the move
+        // tries once more, as an update does (DEV-1112).
+        let check = crate::hooks::get().prepare_move_check(storage, &from, &target);
+        let check = check.as_deref();
+        match Self::move_checked(storage, request, &source, &target, check) {
+            Err(_) if check.is_some_and(|check| check.ask_git(storage)) => Self::move_checked(storage, request, &source, &target, check),
+            result => result,
+        }
+    }
+
+    /// [`Self::move_task`] once the task and its target project are known.
+    fn move_checked(
+        storage: &mut Storage,
+        request: &TaskMoveRequest,
+        source: &TaskId,
+        target: &str,
+        check: Option<&dyn crate::hooks::UpdateCheck>,
+    ) -> LoTaRResult<TaskMoveResponse> {
+        let root = storage.root_path.clone();
+        let from = source.canonical();
+        let target_config = Self::restore_config(&root, target)?;
         let source_config = Self::resolve_config_for_project(&root, &source.project);
 
-        let mut txn = MultiFileTransaction::begin(&root, &[source.project.clone(), target.clone()])?;
+        let mut txn = MultiFileTransaction::begin(&root, &[source.project.clone(), target.to_string()])?;
         let source_dir = root.join(&source.project);
         let file = match layout::find(&source_dir, source.number).as_slice() {
             [file] => file.clone(),
@@ -85,8 +106,8 @@ impl TaskService {
         }
         crate::storage::operations::ensure_writable(&source_dir, &file.path, &from)?;
 
-        let target_dir = root.join(&target);
-        let (number, target_path, old_stub) = match Self::reclaimable_number(&root, &original, &from, &target) {
+        let target_dir = root.join(target);
+        let (number, target_path, old_stub) = match Self::reclaimable_number(&root, &original, &from, target) {
             // Moving back onto its own stub: take the original number again,
             // in or out of the archive as the task is, not as the stub was.
             Some((number, stub)) => match layout::archive_target(&target_dir, &stub, file.archived) {
@@ -102,11 +123,13 @@ impl TaskService {
         let to = format!("{target}-{number}");
 
         let mut task = original.clone();
-        let changes = Self::fit_to_project(&root, &mut task, request, &target_config, &target)?;
-        Self::enforce_membership(&task, &target_config, &target)?;
+        let changes = Self::fit_to_project(&root, &mut task, request, &target_config, target)?;
+        Self::enforce_membership(&task, &target_config, target)?;
+        // Under the old ID: the new one isn't given out when a rule refuses.
+        Self::check_refusal(storage, check, &from, Some(&original), &task, &target_config)?;
 
         let now = time::now_rfc3339();
-        let actor = resolve_current_user_for_project(Some(root.as_path()), Some(&target));
+        let actor = resolve_current_user_for_project(Some(root.as_path()), Some(target));
         let moved = TaskChange { field: "moved".into(), old: Some(from.clone()), new: Some(to.clone()) };
         task.moved_to = None;
         if !task.moved_from.contains(&from) {

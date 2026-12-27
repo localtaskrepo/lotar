@@ -1,16 +1,17 @@
 title: lotar init --project saves a default status or priority the project doesn't have without a warning, unless the lists are set in the same run
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T09:56:05.118739+00:00
-modified: 2026-12-27T11:20:01.680522+00:00
+modified: 2026-12-27T11:43:31.788639+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2048
   - DEV-1933
+  - DEV-1523
+  - DEV-2059
 comments:
 - date: 2026-12-27T11:18:25.041760+00:00
   author: claude
@@ -71,9 +72,48 @@ comments:
       reason: merge only
     next: Merge through automation
   job: job-20261227T111834.674Z-13
+- date: 2026-12-27T11:39:25.336135+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2053` is in `main`.
+
+    - Rebased `agent/DEV-2053` onto `main` (`98b3dc4d8410`): `98037fa61ed8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `98037fa61ed8`: https://github.com/localtaskrepo/lotar/actions/runs/52100753912
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2053` onto `main` (`8dbffd44cfe4`): `ddf1bdd1330e`
+    - The CI run passed on `98037fa61ed8`, and the rebase onto `main` was clean: `ddf1bdd1330e` landed without a new run
+    - Fast-forwarded `main` to `ddf1bdd1330e`
+    - Amended the pending `.tasks` changes into the merged commit: `ff88ad86f6b5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ff88ad86f
+      what: DEV-2053 lotar init --project saves a default status or priority the project doesn't have without a warning, unless the lists are set in the same run
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52100753912, on `98037fa61ed8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52100753912, on `98037fa61ed8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52100753912, on `98037fa61ed8` before a clean rebase'
+- date: 2026-12-27T11:40:58.421082+00:00
+  author: automation
+  text: DEV-2053 is on main (`@localtaskrepo/lotar` at `ff88ad86f`, `step lotar` at `ff88ad86f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ff88ad86f6b519a9a6c1b422a4c0904222fd703d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d37307d1af8a8df7eb6def03724e4143ab4abf871e62477e35211c3e35f018
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac486fdf21d4b140846d3d113e18c51d6ab30b65a755091d04474261dedd83462
+releases:
+- 34
 description: |-
   `lotar init --project` warns about a default status or priority that isn't in the list only when the new project's own config sets that list. When the list comes from the global config or the built-in defaults, it says nothing. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
 
@@ -198,4 +238,48 @@ history:
   - field: tags
     old: config, spare, review-passed
     new: config, spare
+- at: 2026-12-27T11:39:26.965541+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, live-pending
+- at: 2026-12-27T11:40:57.529809+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T11:40:59.182551+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T11:41:00.855328+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, spare, live-pending
+    new: config, spare, live-closing
+- at: 2026-12-27T11:41:03.122882+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T11:41:13.380702+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T11:41:13.686793+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, spare, live-closing
+    new: config, spare
+- at: 2026-12-27T11:43:31.788639+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2059"]}'
 fix_provider: claude

@@ -2068,7 +2068,7 @@
     "/api/tasks/move": {
       "post": {
         "summary": "Move a task to another project",
-        "description": "Gives the task the next free number in the target project (or its old number when it returns to a project it came from) and leaves a soft-deleted stub with moved_to at the old ID. Every endpoint that takes a task ID accepts the old ID and answers for the moved task. Status, type and priority the target lacks fall back to its defaults unless set; a custom field the target does not allow is a 400 until it is set or dropped (null). Refused for deleted tasks, tasks with a running or queued agent job, and archived tasks without force_archived. dry_run previews without writing.",
+        "description": "Gives the task the next free number in the target project (or its old number when it returns to a project it came from) and leaves a soft-deleted stub with moved_to at the old ID. Every endpoint that takes a task ID accepts the old ID and answers for the moved task. Status, type and priority the target lacks fall back to its defaults unless set; a custom field the target does not allow is a 400 until it is set or dropped (null). Refused for deleted tasks, tasks with a running or queued agent job, archived tasks without force_archived, and values an automation refusal rule of the target project turns down (400 with the rule's text). dry_run previews without writing.",
         "requestBody": {
           "required": true,
           "content": {

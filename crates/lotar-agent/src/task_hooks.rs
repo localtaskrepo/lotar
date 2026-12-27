@@ -71,6 +71,10 @@ impl TaskHooks for AgentHooks {
         AutomationService::prepare_create_check(storage, project)
     }
 
+    fn prepare_move_check(&self, storage: &Storage, task_id: &str, target: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        AutomationService::prepare_move_check(storage, task_id, target)
+    }
+
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig, keep_assignee: bool) {
         let _ = AutomationService::apply_task_update(storage, previous, task, config, keep_assignee);
     }

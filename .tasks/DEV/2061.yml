@@ -1,21 +1,94 @@
 title: 'Task panel: give the four Summary dropdowns accessible names'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T11:29:25.319010+00:00
-modified: 2026-12-27T11:30:00.291758+00:00
+modified: 2026-12-27T11:52:12.618089+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2055
+  - DEV-2062
+comments:
+- date: 2026-12-27T11:51:53.575539+00:00
+  author: claude
+  text: |-
+    The Project, Type, Status and Priority dropdowns now have names for screen readers and agents, in the side panel and the large view. Nothing looks different.
+
+    - **Change:** an `aria-label` on each of the four in `view/components/task-panel/TaskPanelSummarySection.vue`.
+    - **Test:** new case in `smoke/tests/ui.task-panel-values.smoke.spec.ts` finds each dropdown by role and name in both layouts. It failed before the fix and passes now.
+    - **`agent-browser snapshot -i`:** four unnamed comboboxes before; `"Project"`, `"Type"`, `"Status"`, `"Priority"` after, in both layouts.
+    - **Lighthouse (side panel):** no longer flags Type. The score stays 0.5 because it still flags the panel's `aside` with `role="dialog"`; that is DEV-2062, already in progress.
+    - **Overlap with main:** none; main had no new commits.
+    - **Screenshots:** all 12 before/after pairs are byte-identical, as expected. On a phone (390 px) the large view doesn't exist: the `task-large-*-390` shots have "large" set as preference and show the side panel layout.
+
+    - panel, light, 1920: [before](attachment:task-panel-before-light-1920.62befb1413e141483c27cf03aa9a0cd9.png) [after](attachment:task-panel-after-light-1920.62befb1413e141483c27cf03aa9a0cd9.png)
+    - panel, light, 1440: [before](attachment:task-panel-before-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png) [after](attachment:task-panel-after-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png)
+    - panel, light, 390: [before](attachment:task-panel-before-light-390.b854540224e96044d75705ba767f7718.png) [after](attachment:task-panel-after-light-390.b854540224e96044d75705ba767f7718.png)
+    - panel, dark, 1920: [before](attachment:task-panel-before-dark-1920.650c70a65fdb5a88d58447faaa502982.png) [after](attachment:task-panel-after-dark-1920.650c70a65fdb5a88d58447faaa502982.png)
+    - panel, dark, 1440: [before](attachment:task-panel-before-dark-1440.d22a889b377241255fa3dcedf29e661e.png) [after](attachment:task-panel-after-dark-1440.d22a889b377241255fa3dcedf29e661e.png)
+    - panel, dark, 390: [before](attachment:task-panel-before-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png) [after](attachment:task-panel-after-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png)
+    - large, light, 1920: [before](attachment:task-large-before-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png) [after](attachment:task-large-after-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png)
+    - large, light, 1440: [before](attachment:task-large-before-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png) [after](attachment:task-large-after-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png)
+    - large, light, 390: [before](attachment:task-large-before-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png) [after](attachment:task-large-after-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png)
+    - large, dark, 1920: [before](attachment:task-large-before-dark-1920.b57f4328861835ee00d44eca541de9a3.png) [after](attachment:task-large-after-dark-1920.b57f4328861835ee00d44eca541de9a3.png)
+    - large, dark, 1440: [before](attachment:task-large-before-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png) [after](attachment:task-large-after-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png)
+    - large, dark, 390: [before](attachment:task-large-before-dark-390.fd254bf0763349a0882602645f21507f.png) [after](attachment:task-large-after-dark-390.fd254bf0763349a0882602645f21507f.png)
+  report:
+    commits:
+    - hash: e3cd75b88
+      what: names for the four dropdowns, with a smoke test
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/TaskPanel
+      result: passed
+    - command: agent-browser snapshot -i
+      result: passed
+    - command: lighthouse agentic-browsing
+      result: failed
+      reason: dropdowns pass; the panel's dialog role is still flagged (DEV-2062)
+    - command: full test suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T113000.524Z-13
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A176f3dfa887717064f33f574688d45cf49450b461d5046701ec32621262aa4f3
+- attachment: task-large-after-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png
+- attachment: task-large-after-dark-1920.b57f4328861835ee00d44eca541de9a3.png
+- attachment: task-large-after-dark-390.fd254bf0763349a0882602645f21507f.png
+- attachment: task-large-after-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png
+- attachment: task-large-after-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png
+- attachment: task-large-after-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png
+- attachment: task-large-before-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png
+- attachment: task-large-before-dark-1920.b57f4328861835ee00d44eca541de9a3.png
+- attachment: task-large-before-dark-390.fd254bf0763349a0882602645f21507f.png
+- attachment: task-large-before-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png
+- attachment: task-large-before-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png
+- attachment: task-large-before-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png
+- attachment: task-panel-after-dark-1440.d22a889b377241255fa3dcedf29e661e.png
+- attachment: task-panel-after-dark-1920.650c70a65fdb5a88d58447faaa502982.png
+- attachment: task-panel-after-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png
+- attachment: task-panel-after-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png
+- attachment: task-panel-after-light-1920.62befb1413e141483c27cf03aa9a0cd9.png
+- attachment: task-panel-after-light-390.b854540224e96044d75705ba767f7718.png
+- attachment: task-panel-before-dark-1440.d22a889b377241255fa3dcedf29e661e.png
+- attachment: task-panel-before-dark-1920.650c70a65fdb5a88d58447faaa502982.png
+- attachment: task-panel-before-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png
+- attachment: task-panel-before-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png
+- attachment: task-panel-before-light-1920.62befb1413e141483c27cf03aa9a0cd9.png
+- attachment: task-panel-before-light-390.b854540224e96044d75705ba767f7718.png
 description: |-
   In the ordinary task panel, agent-browser snapshot -i shows four unnamed comboboxes with only their current values. Lighthouse agentic-browsing flags Type. In view/components/task-panel/TaskPanelSummarySection.vue:28-62 the labels only render in the split layout. Found on main's unchanged panel while reviewing DEV-2055.
 
   ## Done when
-  - [ ] Cover the missing names with a failing test first.
-  - [ ] Project, Type, Status and Priority are each reachable by role and name in both layouts. Check agent-browser snapshot -i and Lighthouse with an existing task open.
+  - [x] Cover the missing names with a failing test first.
+  - [x] Project, Type, Status and Priority are each reachable by role and name in both layouts. Check agent-browser snapshot -i and Lighthouse with an existing task open.
 tags:
 - ui
 - health
@@ -39,3 +112,92 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:46:59.393143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:47:00.687962+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A176f3dfa887717064f33f574688d45cf49450b461d5046701ec32621262aa4f3
+- at: 2026-12-27T11:51:38.312885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-large-after-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png, attachment:task-large-after-dark-1920.b57f4328861835ee00d44eca541de9a3.png, attachment:task-large-after-dark-390.fd254bf0763349a0882602645f21507f.png, attachment:task-large-after-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png, attachment:task-large-after-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png, attachment:task-large-after-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png, attachment:task-large-before-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png, attachment:task-large-before-dark-1920.b57f4328861835ee00d44eca541de9a3.png, attachment:task-large-before-dark-390.fd254bf0763349a0882602645f21507f.png, attachment:task-large-before-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png, attachment:task-large-before-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png, attachment:task-large-before-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png, attachment:task-panel-after-dark-1440.d22a889b377241255fa3dcedf29e661e.png, attachment:task-panel-after-dark-1920.650c70a65fdb5a88d58447faaa502982.png, attachment:task-panel-after-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png, attachment:task-panel-after-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png, attachment:task-panel-after-light-1920.62befb1413e141483c27cf03aa9a0cd9.png, attachment:task-panel-after-light-390.b854540224e96044d75705ba767f7718.png, attachment:task-panel-before-dark-1440.d22a889b377241255fa3dcedf29e661e.png, attachment:task-panel-before-dark-1920.650c70a65fdb5a88d58447faaa502982.png, attachment:task-panel-before-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png, attachment:task-panel-before-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png, attachment:task-panel-before-light-1920.62befb1413e141483c27cf03aa9a0cd9.png, attachment:task-panel-before-light-390.b854540224e96044d75705ba767f7718.png
+- at: 2026-12-27T11:51:38.747740+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:51:39.273517+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:51:53.812201+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2062"]}'
+- at: 2026-12-27T11:52:02.085917+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      The Project, Type, Status and Priority dropdowns now have names for screen readers and agents, in the side panel and the large view. Nothing looks different.
+
+      - **Change:** an `aria-label` on each of the four in `view/components/task-panel/TaskPanelSummarySection.vue`.
+      - **Test:** new case in `smoke/tests/ui.task-panel-values.smoke.spec.ts` finds each dropdown by role and name in both layouts. It failed before the fix and passes now.
+      - **`agent-browser snapshot -i`:** four unnamed comboboxes before; `"Project"`, `"Type"`, `"Status"`, `"Priority"` after, in both layouts.
+      - **Lighthouse (side panel):** no longer flags Type. The score stays 0.5 because it still flags the panel's `aside` with `role="dialog"`; that is DEV-2062, already in progress.
+      - **Overlap with main:** none; main had no new commits.
+      - **Screenshots:** all 12 before/after pairs are byte-identical, as expected. On a phone (390 px) the large view doesn't exist: the `task-large-*-390` shots have "large" set as preference and show the side panel layout.
+
+      - panel, light, 1920: [before](attachment:task-panel-before-light-1920.cdc89c9068a0980fa3b358b94c4ea2fe.png) [after](attachment:task-panel-after-light-1920.cdc89c9068a0980fa3b358b94c4ea2fe.png)
+      - panel, light, 1440: [before](attachment:task-panel-before-light-1440.8abe5d593e19c5b385aa19941639ad60.png) [after](attachment:task-panel-after-light-1440.8abe5d593e19c5b385aa19941639ad60.png)
+      - panel, light, 390: [before](attachment:task-panel-before-light-390.0e6f51867dc89508f8fc4ab0a6133a99.png) [after](attachment:task-panel-after-light-390.0e6f51867dc89508f8fc4ab0a6133a99.png)
+      - panel, dark, 1920: [before](attachment:task-panel-before-dark-1920.53a19350c24758f467a7ee41b58fef84.png) [after](attachment:task-panel-after-dark-1920.53a19350c24758f467a7ee41b58fef84.png)
+      - panel, dark, 1440: [before](attachment:task-panel-before-dark-1440.3643dc739184c8b70bbd102db2bafedb.png) [after](attachment:task-panel-after-dark-1440.3643dc739184c8b70bbd102db2bafedb.png)
+      - panel, dark, 390: [before](attachment:task-panel-before-dark-390.42a8c79c39a47b7be158e3af2464fab4.png) [after](attachment:task-panel-after-dark-390.42a8c79c39a47b7be158e3af2464fab4.png)
+      - large, light, 1920: [before](attachment:task-large-before-light-1920.91220f3b55529a2bb55b04cd3c609ede.png) [after](attachment:task-large-after-light-1920.91220f3b55529a2bb55b04cd3c609ede.png)
+      - large, light, 1440: [before](attachment:task-large-before-light-1440.750764d31396abd448c25454c3b2ac96.png) [after](attachment:task-large-after-light-1440.750764d31396abd448c25454c3b2ac96.png)
+      - large, light, 390: [before](attachment:task-large-before-light-390.09c73c37980b47397e65f7e0c32a9ebd.png) [after](attachment:task-large-after-light-390.09c73c37980b47397e65f7e0c32a9ebd.png)
+      - large, dark, 1920: [before](attachment:task-large-before-dark-1920.97e4bf0029027dff7f5323cf6368df68.png) [after](attachment:task-large-after-dark-1920.97e4bf0029027dff7f5323cf6368df68.png)
+      - large, dark, 1440: [before](attachment:task-large-before-dark-1440.e5510688183f66267e2d9cf1b5e33574.png) [after](attachment:task-large-after-dark-1440.e5510688183f66267e2d9cf1b5e33574.png)
+      - large, dark, 390: [before](attachment:task-large-before-dark-390.4143519c993e6bb102edc853c7f0ef5b.png) [after](attachment:task-large-after-dark-390.4143519c993e6bb102edc853c7f0ef5b.png)
+    new: |-
+      The Project, Type, Status and Priority dropdowns now have names for screen readers and agents, in the side panel and the large view. Nothing looks different.
+
+      - **Change:** an `aria-label` on each of the four in `view/components/task-panel/TaskPanelSummarySection.vue`.
+      - **Test:** new case in `smoke/tests/ui.task-panel-values.smoke.spec.ts` finds each dropdown by role and name in both layouts. It failed before the fix and passes now.
+      - **`agent-browser snapshot -i`:** four unnamed comboboxes before; `"Project"`, `"Type"`, `"Status"`, `"Priority"` after, in both layouts.
+      - **Lighthouse (side panel):** no longer flags Type. The score stays 0.5 because it still flags the panel's `aside` with `role="dialog"`; that is DEV-2062, already in progress.
+      - **Overlap with main:** none; main had no new commits.
+      - **Screenshots:** all 12 before/after pairs are byte-identical, as expected. On a phone (390 px) the large view doesn't exist: the `task-large-*-390` shots have "large" set as preference and show the side panel layout.
+
+      - panel, light, 1920: [before](attachment:task-panel-before-light-1920.62befb1413e141483c27cf03aa9a0cd9.png) [after](attachment:task-panel-after-light-1920.62befb1413e141483c27cf03aa9a0cd9.png)
+      - panel, light, 1440: [before](attachment:task-panel-before-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png) [after](attachment:task-panel-after-light-1440.e0e9ea547c0c535c00eb59ab586cf039.png)
+      - panel, light, 390: [before](attachment:task-panel-before-light-390.b854540224e96044d75705ba767f7718.png) [after](attachment:task-panel-after-light-390.b854540224e96044d75705ba767f7718.png)
+      - panel, dark, 1920: [before](attachment:task-panel-before-dark-1920.650c70a65fdb5a88d58447faaa502982.png) [after](attachment:task-panel-after-dark-1920.650c70a65fdb5a88d58447faaa502982.png)
+      - panel, dark, 1440: [before](attachment:task-panel-before-dark-1440.d22a889b377241255fa3dcedf29e661e.png) [after](attachment:task-panel-after-dark-1440.d22a889b377241255fa3dcedf29e661e.png)
+      - panel, dark, 390: [before](attachment:task-panel-before-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png) [after](attachment:task-panel-after-dark-390.ce25414f1e48ae3e822a0d7a9ef985c9.png)
+      - large, light, 1920: [before](attachment:task-large-before-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png) [after](attachment:task-large-after-light-1920.5f9f04f1fedd4f9d1d8a6d9c4a7e0c95.png)
+      - large, light, 1440: [before](attachment:task-large-before-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png) [after](attachment:task-large-after-light-1440.da5c1c1f2b912c7b34c59466177cfe64.png)
+      - large, light, 390: [before](attachment:task-large-before-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png) [after](attachment:task-large-after-light-390.f02ceb6be4e147c8b436dd5d79b11a02.png)
+      - large, dark, 1920: [before](attachment:task-large-before-dark-1920.b57f4328861835ee00d44eca541de9a3.png) [after](attachment:task-large-after-dark-1920.b57f4328861835ee00d44eca541de9a3.png)
+      - large, dark, 1440: [before](attachment:task-large-before-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png) [after](attachment:task-large-after-dark-1440.7663b03fcbf5c2c316ee76432644a5b7.png)
+      - large, dark, 390: [before](attachment:task-large-before-dark-390.fd254bf0763349a0882602645f21507f.png) [after](attachment:task-large-after-dark-390.fd254bf0763349a0882602645f21507f.png)
+- at: 2026-12-27T11:52:12.618089+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

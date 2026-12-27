@@ -1,12 +1,67 @@
 title: 'Spare pass (2026-12-25T07, round 61): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T11:22:26.826517+00:00
-modified: 2026-12-27T11:22:28.128186+00:00
+modified: 2026-12-27T11:43:40.551356+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2063
+  - DEV-2064
+  - DEV-2065
+  - DEV-123
+  - DEV-1423
+  - DEV-2053
+comments:
+- date: 2026-12-27T11:43:31.549504+00:00
+  author: claude
+  text: |-
+    Three bugs filed, the main one about `--select` changing tickets it was meant to skip; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2063** (Medium): `lotar task edit --select '-asignee:bob'` (misspelled) changes every ticket, bob's too, without a message. Archive, sprint, release and `automation run` do the same. `lotar list` warns about it.
+    - **DEV-2064** (Low): on the Sprints page every sprint's "Delete sprint" and other buttons have the same name for screen readers and agents. Found by reading the code, not in a browser.
+    - **DEV-2065** (Low): `lotar task move 1 2 --to BEE --dry-run` promises `BEE-1` for both tickets.
+    - **How tested:** the installed `0.18.0-next.59` in scratch projects: releases, sprints, comments and questions, due dates, config, titles, `--select`, move and archive.
+
+    Looked at, not filed:
+    - **Titles:** `lotar add "  x  "` keeps the spaces around the title. Harmless so far.
+    - **Dependencies:** 10 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date, and DEV-2053's merged worktree, which can be removed.
+
+    Not covered: the web UI in a browser, REST and MCP calls, sync, agent jobs, measured test coverage, a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2063, DEV-2064, DEV-2065
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npm run check:themes
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 4 lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2063, DEV-2064 and DEV-2065 wait for the planner
+  job: job-20261227T112228.400Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b84114d7ffb47b6b52d7b720db5fe21c8170eaefd34510b975a8430b8dda5be
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +93,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:39:46.687344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:39:48.374101+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b84114d7ffb47b6b52d7b720db5fe21c8170eaefd34510b975a8430b8dda5be
+- at: 2026-12-27T11:43:19.928192+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2063"]}'
+- at: 2026-12-27T11:43:21.159377+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2064"]}'
+- at: 2026-12-27T11:43:22.355254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2065"]}'
+- at: 2026-12-27T11:43:31.788961+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-2053"]}'
+- at: 2026-12-27T11:43:40.551356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

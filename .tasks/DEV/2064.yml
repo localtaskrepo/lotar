@@ -1,0 +1,65 @@
+title: 'Sprints page: every sprint''s Edit, Delete, Start, Complete and Insights buttons have the same name for screen readers and agents'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:43:20.819820+00:00
+modified: 2026-12-27T11:54:26.855230+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2059
+  - DEV-2050
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9d76e23101e244b10c240c6ccf2035912508faabec4d1d3cbca4a0c386a83
+description: |-
+  On the Sprints page each sprint has buttons named only "Edit sprint", "Delete sprint", "Manual order", "Complete", "Reopen" and "Insights". With several sprints on the page, someone using a screen reader, or an agent reading the page, can't tell which sprint a button belongs to. One of them deletes the sprint.
+
+  The Releases page already names them: `Edit ${release.display_name}`, `Delete ${release.display_name}` (`view/pages/ReleasesList.vue`). DEV-2050 fixes the same on the Automations page.
+
+  Two smaller places repeat a name per row:
+
+  - `view/components/ConfigAliasSection.vue`: "Remove alias" on every row, while the row's fields are numbered (`branch token 1`).
+  - `view/components/task-panel/TaskPanelAttachments.vue`: "Remove attachment" and "Remove link" on every entry.
+
+  Found by reading the code in the spare pass DEV-2059 (`view/components/sprints/SprintSection.vue`, rendered once per sprint by `view/pages/SprintsList.vue`), not checked in a browser.
+
+  ## Done when
+
+  - [ ] Every button in a sprint's header names its sprint ("Edit Sprint 4", using `display_name`). A button with visible text keeps that text at the start of its name.
+  - [ ] "Remove alias" names its section and branch token, or its row number while the token is empty.
+  - [ ] "Remove attachment" and "Remove link" name the file or link as shown.
+  - [ ] Nothing visible changes except the hover titles of icon buttons.
+  - [ ] A test that fails before the fix finds the buttons of two sprints by these names. Existing tests that use the old names (`smoke/tests/ui.sprints-responsive.smoke.spec.ts`, `ui.link-references.smoke.spec.ts`, `view/__tests__/TaskPanel.*.spec.ts`) are updated.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T11:43:22.018163+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:43:53.869240+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T11:43:54.083471+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T11:54:25.491858+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:54:26.855230+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9d76e23101e244b10c240c6ccf2035912508faabec4d1d3cbca4a0c386a83

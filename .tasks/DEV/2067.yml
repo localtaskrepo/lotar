@@ -1,0 +1,47 @@
+title: 'Task panel: keyboard focus doesn''t enter the open panel and Tab leaves it'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:53:01.297914+00:00
+modified: 2026-12-27T11:53:40.730926+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2062
+description: |-
+  The task panel says `aria-modal="true"`, but the keyboard can leave it. Opening a task doesn't move focus into the panel, and Tab goes on through the page behind it. Found in DEV-2062, the same on main before that change.
+
+  Check: `lotar serve` on the Atlas demo, open `/?project=ATLS&taskPanel=ATLS-5` at 1440x900 and press Tab 80 times: 67 of the 80 stops were outside `.task-panel`.
+
+  Likely cause (from reading the code): `view/components/TaskPanel.vue` draws its own overlay and doesn't join the modal stack in `view/components/UiModal.vue`, which gives the other dialogs initial focus, the Tab loop, inert background and focus return. Dialogs opened from the panel (tags, references, sync, attachment viewer) and the command palette over it must keep working.
+
+  ## Done when
+
+  - [ ] A failing browser test first: opening a task moves focus into the panel, and Tab and Shift+Tab stay in it.
+  - [ ] Closing the panel returns focus to the control that opened it.
+  - [ ] Escape, the close button, the backdrop, the panel's own dialogs and the command palette over it still work.
+tags:
+- ui
+- health
+- spare
+custom_fields:
+  finding: accessibility:task-panel-focus-containment
+history:
+- at: 2026-12-27T11:53:04.167346+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:53:40.437287+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-27T11:53:40.730926+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

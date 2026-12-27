@@ -1,0 +1,35 @@
+title: 'MCP and REST sprint_add, release_add and automation run change every ticket for query ''-asignee:bob'': a misspelled excluded filter leaves nothing out, without a message'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T11:59:11.987015+00:00
+modified: 2026-12-27T11:59:19.511148+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2063
+  - DEV-2057
+description: |-
+  The CLI refuses a `--select` that excludes a misspelled filter (DEV-2063). The same selection over MCP and REST is still accepted and changes every ticket. Found by reading the code while working on DEV-2063, not run.
+
+  - MCP `sprint_add`, `sprint_remove` (`crates/lotar-lib/src/mcp/server/handlers/sprints.rs`) and REST `/api/sprints/add`, `/api/sprints/remove` (`crates/lotar-lib/src/routes/sprints.rs`) call `task_list::select_ids` on `query`.
+  - MCP and REST release add, move and remove go through `ReleaseService::selected_tasks`.
+  - REST `/api/automation/run` passes `query` to `AutomationService::run_manual`.
+
+  The CLI's check is `refuse_misspelled` in `crates/lotar-lib/src/cli/handlers/selection.rs`, on `services/filter_hints.rs`. Share it, don't copy it.
+
+  ## Done when
+
+  - [ ] Each of these refuses a `query` whose excluded word looks like a misspelled filter, in the cases where the CLI refuses the same `--select`: MCP `-32602`, REST 400, with the hint, no ticket changed.
+  - [ ] A quoted text (`-"asignee:bob"`), a declared custom field and one that a ticket in scope has are accepted. If working out the hint fails, the call runs as today.
+  - [ ] A test that fails before the fix covers MCP `sprint_add`, REST `/api/releases/add` and `/api/automation/run`.
+  - [ ] `docs/help/mcp-tools.md` and `docs/openapi.json` say it.
+tags:
+- spare
+history:
+- at: 2026-12-27T11:59:19.511148+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

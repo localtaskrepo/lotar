@@ -913,7 +913,7 @@ impl TaskService {
     /// Automation may refuse a change before it is saved (DEV-955), for every
     /// caller alike, rules' own updates and previews included. `before` is
     /// `None` for a new ticket, `id` then the ID it gets (DEV-1463).
-    fn check_refusal(
+    pub(super) fn check_refusal(
         storage: &Storage,
         check: Option<&dyn crate::hooks::UpdateCheck>,
         id: &str,

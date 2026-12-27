@@ -164,6 +164,9 @@ pub trait TaskHooks: Sync {
     /// [`Self::prepare_update_check`] for a new ticket in `project`
     /// (DEV-1463): it has no work yet, so the check never asks git.
     fn prepare_create_check(&self, storage: &Storage, project: &str) -> Option<Box<dyn UpdateCheck>>;
+    /// [`Self::prepare_update_check`] for a move of `task_id` to the project
+    /// `target`, whose rules check it (DEV-1992).
+    fn prepare_move_check(&self, storage: &Storage, task_id: &str, target: &str) -> Option<Box<dyn UpdateCheck>>;
     /// A task was created (`previous` is `None`) or updated: run automation.
     /// With `keep_assignee` its rules don't set the assignee (DEV-1596).
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig, keep_assignee: bool);
@@ -220,6 +223,9 @@ impl TaskHooks for NoHooks {
         None
     }
     fn prepare_create_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
+        None
+    }
+    fn prepare_move_check(&self, _: &Storage, _: &str, _: &str) -> Option<Box<dyn UpdateCheck>> {
         None
     }
     fn task_saved(&self, _: &mut Storage, _: Option<&TaskDTO>, _: &TaskDTO, _: &ResolvedConfig, _: bool) {}

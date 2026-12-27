@@ -1,0 +1,86 @@
+title: 'lotar task edit --select ''-asignee:bob'' changes every ticket, bob''s too: a misspelled excluded filter in --select leaves nothing out, without a message'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:43:19.445875+00:00
+modified: 2026-12-27T11:59:14.825874+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2059
+  - DEV-2057
+  - DEV-1644
+  - DEV-1957
+  - DEV-2068
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
+description: |-
+  `lotar list` warns when an excluded filter is misspelled (DEV-1644, DEV-1957). Commands that change tickets with `--select` take the same query but say nothing, and the misspelled word leaves nothing out. Found in the spare pass DEV-2059 with `0.18.0-next.59`, in a scratch project with three tickets, one assigned to bob:
+
+  | Command | Result |
+  | --- | --- |
+  | `lotar list -- '-asignee:bob'` | 3 tickets, and `"asignee:" is no filter, so it was searched as text. Did you mean "assignee:"?` |
+  | `lotar task edit --select '-asignee:bob' --tag zz` (also `-asignee=bob`) | `Updated 3 task(s)`, bob's included, no hint; the same with `--dry-run` |
+  | `lotar task archive`, `task unarchive`, `sprint add`, `sprint remove`, `release add`, `release remove` with that `--select` | act on all 3, no hint |
+  | `lotar automation run <rule> --select '-asignee:bob'` | runs the rule on all 3, no hint |
+  | `lotar task move --to BEE --select '-asignee:bob' --dry-run` | would move all 3, no hint |
+  | `lotar sprint backlog -- '-asignee:bob'`, `lotar release backlog -- '-asignee:bob'` | list all 3, no hint |
+  | any of these with `asignee:bob` | "no ticket matches" (each in its own words), no hint |
+
+  `lotar automation run <rule> --select 'assignee:nobody'`, a correct query without a match, also gives a wrong reason: `No enabled rule has a manual action (on.manual) or an unblocked one; nothing to run.` The rule is enabled and has one (`crates/lotar-lib/src/cli/handlers/automation.rs`).
+
+  The hints are in `crates/lotar-lib/src/cli/handlers/task/search.rs`; DEV-2057 moves them to `crates/lotar-lib/src/services/filter_hints.rs` for MCP. Build on that branch or its merge, don't copy the logic.
+
+  ## Done when
+
+  - [ ] A `--select` whose excluded word looks like a misspelled filter, in the cases where `lotar list` warns although it found tickets, is refused before the first change: exit code 1, the hint as the error, no ticket changed. This holds for every command with `--select`, with `--dry-run` too, and also when tickets are named beside it.
+  - [ ] A quoted text such as `-"asignee:bob"` still excludes text and is accepted, as `lotar list` accepts it without a hint. The error says so.
+  - [ ] A `--select` that matches nothing keeps its message and exit code and adds the hint, in the cases of `lotar list`.
+  - [ ] `lotar sprint backlog` and `lotar release backlog` print the hints as `lotar list` does and still list.
+  - [ ] No hint or refusal for a declared custom field, or one that a ticket in scope has. If working out the hint fails, the command runs as today.
+  - [ ] `lotar automation run` with a selection that matches nothing says that no ticket matches the selection.
+  - [ ] With `--format json` the refusal is the usual JSON error; other JSON output stays as it is.
+  - [ ] Tests that fail before the fix cover `task edit`, `task archive`, `sprint add`, `release add` and `automation run`.
+  - [ ] `docs/help/list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` say it where they describe `--select`.
+tags:
+- spare
+history:
+- at: 2026-12-27T11:43:20.278784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1957"]}'
+- at: 2026-12-27T11:43:21.323898+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:43:50.472048+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T11:43:50.702809+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T11:54:12.443159+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:54:14.440360+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
+- at: 2026-12-27T11:59:14.825874+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2068"]}'

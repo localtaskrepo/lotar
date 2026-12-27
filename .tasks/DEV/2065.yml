@@ -1,0 +1,53 @@
+title: lotar task move --dry-run of several tickets promises all of them the same new ID
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:43:21.906596+00:00
+modified: 2026-12-27T11:43:55.749291+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2059
+  - DEV-1986
+description: |-
+  `docs/help/task.md` says `--dry-run` shows the new ID. With more than one ticket every line shows the same one. Found in the spare pass DEV-2059 with `0.18.0-next.59`, in a scratch workspace with projects APP and an empty BEE:
+
+  ```
+  $ lotar task move 1 2 --to BEE --dry-run
+  DRY RUN: Would move APP-1 to BEE-1
+  DRY RUN: Would move APP-2 to BEE-1
+  $ lotar task move 1 2 --to BEE
+  Moved APP-1 to BEE-1
+  Moved APP-2 to BEE-2
+  ```
+
+  `--format json` has the same two `"to":"BEE-1"`, and `--select` does it too. Each preview looks up the next free number by itself: the loop is in `crates/lotar-lib/src/cli/handlers/task/move_task.rs`, the preview in `crates/lotar-tasks/src/services/task_move.rs`.
+
+  ## Done when
+
+  - [ ] A dry run of several tickets, named or by `--select`, shows the IDs the real command would give when nothing else changes in between, in text and in JSON.
+  - [ ] A ticket that can't be moved is reported as before and takes no number in the preview, as in the real command.
+  - [ ] A ticket that goes back to a project it came from still shows its old number and doesn't shift the others.
+  - [ ] A dry run of one ticket, over the CLI, REST and MCP, answers as before, and no dry run writes a file.
+  - [ ] A test that fails before the fix compares the dry run's IDs with the real move's for three tickets, one of them refused.
+tags:
+- spare
+history:
+- at: 2026-12-27T11:43:23.579778+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:43:55.539090+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T11:43:55.749291+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

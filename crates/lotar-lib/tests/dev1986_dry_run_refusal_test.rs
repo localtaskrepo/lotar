@@ -55,9 +55,13 @@ fn refused_alike(tf: &TestFixtures, args: &[&str], reason: &str) {
         let before = files(&tf.tasks_root);
         let preview = lotar(tf).output_of(&[args.as_slice(), &["--dry-run"]].concat());
         let stderr = String::from_utf8_lossy(&real.stderr);
-        assert!(!real.status.success() && stderr.contains(reason), "{args:?} should be refused: {stderr}");
+        // `task move --format json` gives each task's reason on stdout.
+        let said = format!("{stderr}{}", String::from_utf8_lossy(&real.stdout));
+        assert!(!real.status.success() && said.contains(reason), "{args:?} should be refused: {said}");
         assert_eq!(String::from_utf8_lossy(&preview.stderr), stderr, "{args:?}");
-        assert_eq!(String::from_utf8_lossy(&preview.stdout), String::from_utf8_lossy(&real.stdout), "{args:?}");
+        // Its JSON also says whether it was a preview.
+        let shown = String::from_utf8_lossy(&preview.stdout).replace("\"dry_run\":true", "\"dry_run\":false");
+        assert_eq!(shown, String::from_utf8_lossy(&real.stdout), "{args:?}");
         assert_eq!(preview.status.code(), real.status.code(), "{args:?}");
         assert!(files(&tf.tasks_root) == before, "{args:?} wrote something");
     }
@@ -173,16 +177,14 @@ fn a_preview_asks_git_and_runs_no_action() {
     assert!(!ran.exists(), "the preview ran a rule's action");
 }
 
-/// `task move` doesn't ask the refusal rules, so its preview has nothing to
-/// add.
+/// `task move` asks the refusal rules too (DEV-1992), and so does its preview.
 #[test]
 fn a_move_and_its_preview_agree() {
     let tf = workspace(&[("Done", "{ status: Done }")]);
     lotar(&tf).stdout_ok(&["add", "Task"]);
     lotar(&tf).stdout_ok(&["add", "Other", "--project", "NEW"]);
-    let args = ["task", "move", "QA-1", "--to", "NEW", "--status", "Done"];
-    lotar(&tf).stdout_ok(&[args.as_slice(), &["--dry-run"]].concat());
-    lotar(&tf).stdout_ok(&args);
+    refused_alike(&tf, &["task", "move", "QA-1", "--to", "NEW", "--status", "Done"], "no Done for QA-1 (automation rule 'Done')");
+    previewed(&tf, &["task", "move", "QA-1", "--to", "NEW", "--status", "InProgress"], "DRY RUN: Would move QA-1 to NEW-2");
 }
 
 /// A status set while someone else's job runs on the ticket is held for the

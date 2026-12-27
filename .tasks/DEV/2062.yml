@@ -1,21 +1,88 @@
 title: 'Task panel: use an element that supports the dialog role'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T11:29:26.276999+00:00
-modified: 2026-12-27T11:30:01.643010+00:00
+modified: 2026-12-27T11:53:27.388195+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2055
+  - DEV-2061
+  - DEV-2067
+comments:
+- date: 2026-12-27T11:53:15.695780+00:00
+  author: claude
+  text: |-
+    Lighthouse no longer flags the task panel's dialog role; the panel looks the same.
+
+    - **Fix:** `view/components/TaskPanel.vue` uses `<section role="dialog">` instead of `<aside>`. A section allows the role; a plain `div` could make the panel's header count as a second page banner.
+    - **Test:** `TaskPanel.escape.spec.ts` checks element, role, name and `aria-modal` for an existing and a new task. It failed before the fix. Six other specs used `aside` as a selector; they now use `.task-panel`.
+    - **Lighthouse 13.9.1, task open:** the finding "ARIA role should be appropriate for the element" was there before and is gone after. The audit as a whole still fails on the unnamed Type dropdown, which is DEV-2061.
+    - **Browser, before and after:** one dialog named `Task ATLS-5`; Escape, close button and backdrop all close it.
+    - **Not fixed here:** keyboard focus doesn't enter the open panel, and 67 of 80 Tab presses land outside it. Same before this change, so I filed DEV-2067.
+    - **Overlap with main:** none.
+
+    **Screenshots:** 24 attached, side panel (`panel`) and large view (`panel-large`), named `<view>-<before|after>-<light|dark>-<1920|1440|390>`.
+
+    - Before and after are byte-identical in 11 of 12 pairs. `panel-before-light-390` and `panel-after-light-390` differ by a trace I can't see.
+    - At 390 px there is no large-view button, so the `panel-large` shots show the normal panel.
+  report:
+    commits:
+    - hash: bcda8edab
+      what: panel element is a section instead of an aside; regression test and selectors
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/TaskPanel
+      result: passed
+    - command: 'smoke: ui.task-move, ui.task-view, ui.panel-safety, ui.keyboard-shortcuts'
+      result: passed
+    - command: lighthouse agentic-browsing, role finding on the panel
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T113001.885Z-14
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d58dad8ed25ed25efb6f2bd324bc47c3db3d5ad4fe5a5572118e064972dee9c
+- attachment: panel-after-dark-1440.fbec85282e4f808505f59f366ebbe51f.png
+- attachment: panel-after-dark-1920.6483351b6b52481b22659fa2c205c0e1.png
+- attachment: panel-after-dark-390.2cdc920069657028d9bdee51e1ac0824.png
+- attachment: panel-after-light-1440.71bf7e38e0efa7dddc695719b65f92c6.png
+- attachment: panel-after-light-1920.b710e33bd65f4b6e03503e6d9c30e0ac.png
+- attachment: panel-after-light-390.6a47ce8c0fb3429761c170d8b608ce81.png
+- attachment: panel-before-dark-1440.fbec85282e4f808505f59f366ebbe51f.png
+- attachment: panel-before-dark-1920.6483351b6b52481b22659fa2c205c0e1.png
+- attachment: panel-before-dark-390.2cdc920069657028d9bdee51e1ac0824.png
+- attachment: panel-before-light-1440.71bf7e38e0efa7dddc695719b65f92c6.png
+- attachment: panel-before-light-1920.b710e33bd65f4b6e03503e6d9c30e0ac.png
+- attachment: panel-before-light-390.29c55de30d7cf653d5eab7555d8e08a9.png
+- attachment: panel-large-after-dark-1440.23de1ab67448df3325694c42e70d7ba7.png
+- attachment: panel-large-after-dark-1920.83519d71b5e10ee8d277dde18d81e593.png
+- attachment: panel-large-after-dark-390.2cdc920069657028d9bdee51e1ac0824.png
+- attachment: panel-large-after-light-1440.52bf8711a35df620398037331ec773b7.png
+- attachment: panel-large-after-light-1920.2240b3de53e4208cb19644442a56dff1.png
+- attachment: panel-large-after-light-390.29c55de30d7cf653d5eab7555d8e08a9.png
+- attachment: panel-large-before-dark-1440.23de1ab67448df3325694c42e70d7ba7.png
+- attachment: panel-large-before-dark-1920.83519d71b5e10ee8d277dde18d81e593.png
+- attachment: panel-large-before-dark-390.2cdc920069657028d9bdee51e1ac0824.png
+- attachment: panel-large-before-light-1440.52bf8711a35df620398037331ec773b7.png
+- attachment: panel-large-before-light-1920.2240b3de53e4208cb19644442a56dff1.png
+- attachment: panel-large-before-light-390.29c55de30d7cf653d5eab7555d8e08a9.png
 description: |-
   Lighthouse agentic-browsing flags the aside with role="dialog" in view/components/TaskPanel.vue:10-14. Open an existing task in the panel and check agent-accessibility-tree. This markup is unchanged from main. Found reviewing DEV-2055.
 
   ## Done when
-  - [ ] Add a failing regression check for the invalid role on the panel element.
-  - [ ] The panel remains a named modal dialog with working focus and dismissal. Lighthouse no longer flags the element for its role.
+  - [x] Add a failing regression check for the invalid role on the panel element.
+  - [x] The panel remains a named modal dialog with working focus and dismissal. Lighthouse no longer flags the element for its role.
+
+  Scope split: the role, name and dismissal are done here. Focus behaves as it did before this change; it never entered or stayed in the panel on main either, and DEV-2067 covers that.
 tags:
 - ui
 - health
@@ -39,3 +106,44 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:47:37.886322+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:47:39.394922+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d58dad8ed25ed25efb6f2bd324bc47c3db3d5ad4fe5a5572118e064972dee9c
+- at: 2026-12-27T11:51:53.812450+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2061"]}'
+- at: 2026-12-27T11:53:02.348052+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2067"]}'
+- at: 2026-12-27T11:53:04.319993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.fbec85282e4f808505f59f366ebbe51f.png, attachment:panel-after-dark-1920.6483351b6b52481b22659fa2c205c0e1.png, attachment:panel-after-dark-390.2cdc920069657028d9bdee51e1ac0824.png, attachment:panel-after-light-1440.71bf7e38e0efa7dddc695719b65f92c6.png, attachment:panel-after-light-1920.b710e33bd65f4b6e03503e6d9c30e0ac.png, attachment:panel-after-light-390.6a47ce8c0fb3429761c170d8b608ce81.png, attachment:panel-before-dark-1440.fbec85282e4f808505f59f366ebbe51f.png, attachment:panel-before-dark-1920.6483351b6b52481b22659fa2c205c0e1.png, attachment:panel-before-dark-390.2cdc920069657028d9bdee51e1ac0824.png, attachment:panel-before-light-1440.71bf7e38e0efa7dddc695719b65f92c6.png, attachment:panel-before-light-1920.b710e33bd65f4b6e03503e6d9c30e0ac.png, attachment:panel-before-light-390.29c55de30d7cf653d5eab7555d8e08a9.png, attachment:panel-large-after-dark-1440.23de1ab67448df3325694c42e70d7ba7.png, attachment:panel-large-after-dark-1920.83519d71b5e10ee8d277dde18d81e593.png, attachment:panel-large-after-dark-390.2cdc920069657028d9bdee51e1ac0824.png, attachment:panel-large-after-light-1440.52bf8711a35df620398037331ec773b7.png, attachment:panel-large-after-light-1920.2240b3de53e4208cb19644442a56dff1.png, attachment:panel-large-after-light-390.29c55de30d7cf653d5eab7555d8e08a9.png, attachment:panel-large-before-dark-1440.23de1ab67448df3325694c42e70d7ba7.png, attachment:panel-large-before-dark-1920.83519d71b5e10ee8d277dde18d81e593.png, attachment:panel-large-before-dark-390.2cdc920069657028d9bdee51e1ac0824.png, attachment:panel-large-before-light-1440.52bf8711a35df620398037331ec773b7.png, attachment:panel-large-before-light-1920.2240b3de53e4208cb19644442a56dff1.png, attachment:panel-large-before-light-390.29c55de30d7cf653d5eab7555d8e08a9.png
+- at: 2026-12-27T11:53:15.125523+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -2 lines
+- at: 2026-12-27T11:53:27.388195+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

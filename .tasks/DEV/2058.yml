@@ -1,17 +1,50 @@
 title: 'REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T11:34:47.935765+00:00
+modified: 2026-12-27T11:46:37.445627+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2054
   - DEV-2021
   - DEV-2022
+comments:
+- date: 2026-12-27T11:46:26.755680+00:00
+  author: claude
+  text: |-
+    A misspelled parameter on a REST read now gets a 400 that names it, instead of an answer as if it was never sent.
+
+    - `/api/activity/feed?porject=CD` answers `Unknown parameter 'porject': use since, until, project, limit`. This covers every GET with fixed parameters, also `/api/events` and `/api/openapi.json`. A read without parameters says `this endpoint takes none`.
+    - All reads use one shared check, `known_params` in `crates/lotar-lib/src/routes/mod.rs`. The three older checks use it too.
+    - The six reads with task filters have no such check and behave as before.
+    - I searched the web UI, the hub, the event stream, file and image links and your other repos: every parameter they send stays accepted.
+    - `docs/openapi.json` now also lists parameters that worked but were missing: `project` on some reads for a hub, `page_size`, `per_page`, `topic`, `id` for a release and `v` on branding images.
+    - Two older tests sent a parameter the endpoint had always ignored (`include_tasks` on the sprint list, `sprint` on velocity). I removed it from both.
+    - A script outside these repos that sends an extra parameter now gets the 400.
+    - Overlap: no newer commits on `main` touch these files, and the merge with `main` has no conflicts.
+  report:
+    commits:
+    - hash: 03b547389
+      what: the shared check, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run, new tests (failed before the fix)
+      result: passed
+    - command: cargo nextest run, 78 test files that use the changed reads
+      result: passed
+      reason: 764 of 766, the other 2 pass after their correction
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T112225.769Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
 description: |-
@@ -32,11 +65,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Every other GET endpoint under `/api/` with a fixed set of parameters answers an unknown one with 400 `Unknown parameter '<name>': use <names>`, through one shared helper that the three existing checks use too.
-  - [ ] The endpoints with task filters behave as before.
-  - [ ] Parameters the web UI, the hub (such as `folder`), the event stream and file or image links send are found first, by searching `view/` and `crates/`, and stay accepted. Before the change, search the owner's other repos that call the API too.
-  - [ ] A test that fails before the fix covers `activity/feed`, `activity/series`, `tasks/suggest`, `sprints/velocity`, `tasks/history` and `config/show`, and one checks that each changed endpoint accepts every parameter `docs/openapi.json` lists for it.
-  - [ ] `docs/help/api-quick-reference.md` says it, and `docs/openapi.json` lists the parameters and the 400.
+  - [x] Every other GET endpoint under `/api/` with a fixed set of parameters answers an unknown one with 400 `Unknown parameter '<name>': use <names>`, through one shared helper that the three existing checks use too.
+  - [x] The endpoints with task filters behave as before.
+  - [x] Parameters the web UI, the hub (such as `folder`), the event stream and file or image links send are found first, by searching `view/` and `crates/`, and stay accepted. Before the change, search the owner's other repos that call the API too.
+  - [x] A test that fails before the fix covers `activity/feed`, `activity/series`, `tasks/suggest`, `sprints/velocity`, `tasks/history` and `config/show`, and one checks that each changed endpoint accepts every parameter `docs/openapi.json` lists for it.
+  - [x] `docs/help/api-quick-reference.md` says it, and `docs/openapi.json` lists the parameters and the 400.
 tags:
 - spare
 history:
@@ -67,3 +100,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
+- at: 2026-12-27T11:46:25.061936+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:46:25.435326+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:46:25.838076+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:46:26.158949+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:46:26.536384+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:46:37.445627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

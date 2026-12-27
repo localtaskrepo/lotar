@@ -1,11 +1,11 @@
 title: MCP task_list says 'No tasks match' for a misspelled filter such as asignee:bob without a hint, where lotar list names it
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T11:21:54.671643+00:00
-modified: 2026-12-27T11:34:06.557066+00:00
+modified: 2026-12-27T11:59:14.823871+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,6 +14,8 @@ relationships:
   - DEV-1957
   - DEV-1825
   - DEV-1992
+  - DEV-2063
+  - DEV-2068
 comments:
 - date: 2026-12-27T11:33:54.213315+00:00
   author: claude
@@ -45,8 +47,30 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T112224.365Z-8
+- date: 2026-12-27T11:53:50.549601+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `cacd284a6` against `main` at `ff88ad86f`, related tickets, recent file history and both help pages. Clean merge check and worktree. No findings or follow-ups.
+    - Traced `services/filter_hints.rs` through the CLI and all three MCP handlers. Hints use totals before paging, respect declared and stored fields including archived and deleted tickets, and leave results intact on lookup failure.
+    - Confirmed three pre-fix failures in `dev2057_mcp_filter_hint_test.rs`. All 748 targeted Rust tests passed in two runs, plus `npm run lint` and `npm run test:changed` (4 docs tests, no smoke specs). Full suites reserved for merge.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (748 targeted tests in two runs)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: reserved for merge
+    next: Merge through automation
+  job: job-20261227T113407.144Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf1014b445a315939090c65b7937da7a3a74a83fcc44dca233e2c0308f1aa729
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc3e2e0b4f4c4bfc32dd44526b58dbe04fe2a8a6d785adbed95477d5a2886523
 description: |-
   MCP `task_list` answers a misspelled filter in `query` with "No tasks match the filters.", so an agent concludes there are no such tickets. `lotar list` names the mistake (DEV-1644, DEV-1957). Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch project:
 
@@ -126,4 +150,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T11:43:19.928029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2063"]}'
+- at: 2026-12-27T11:52:28.008868+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc3e2e0b4f4c4bfc32dd44526b58dbe04fe2a8a6d785adbed95477d5a2886523
+- at: 2026-12-27T11:53:59.279114+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T11:53:59.734035+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-27T11:59:14.823871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2068"]}'
 fix_provider: claude

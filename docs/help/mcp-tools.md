@@ -107,7 +107,7 @@ Reports add optional `report: {commits?, checks?, next?}` to plain comments only
 ### `task_move`
 
 - **Params:** `id` (an old ID of an already moved task works too), `project` (target prefix), optional `status`, `task_type`, `priority`, `reporter`, `assignee` (empty clears), `custom_fields` (`null` or `""` drops a field), `dry_run`, `force_archived`.
-- **Behavior:** gives the task the next free number in the target project, or its old number when it returns to a project it came from, and leaves a stub at the old ID that redirects every later request. Values the target does not have fall back to its defaults unless set; a custom field the target does not allow fails the call until it is set or dropped. Refused for deleted tasks, tasks with a running or queued agent job, and archived tasks without `force_archived`.
+- **Behavior:** gives the task the next free number in the target project, or its old number when it returns to a project it came from, and leaves a stub at the old ID that redirects every later request. Values the target does not have fall back to its defaults unless set; a custom field the target does not allow fails the call until it is set or dropped. Refused for deleted tasks, tasks with a running or queued agent job, archived tasks without `force_archived`, and values a [refusal rule](automation.md#refusing-a-change) of the target project turns down.
 - **Response:** `{from, to, changes: [{field, old, new}], dry_run, task: TaskDTO}`; `task.moved_from` lists earlier IDs.
 
 ### `task_archive` / `task_unarchive`
