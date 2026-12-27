@@ -1,11 +1,11 @@
 title: README and homepage screenshots show the old navigation and the old burndown
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review-light'
+assignee: '@merge'
 created: 2026-12-27T03:00:58.254361+00:00
-modified: 2026-12-27T04:04:40.318109+00:00
+modified: 2026-12-27T06:24:29.291876+00:00
 effort: 1.70pt
 relationships:
   depends_on:
@@ -60,6 +60,9 @@ comments:
       result: not_run
       reason: only images changed
   job: job-20261227T040204.515Z-12
+- date: 2026-12-27T06:24:08.753297+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d0e15e3695b2caff4e5f91e55010e04d46e1328be4334383846a1613f682b80 of the job job-20261227T040204.515Z-12 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T062408.728Z-11: DEV-1960 goes back to @review-light, and the job''s end rules run when the thread''s run ends.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac34b79b5974b782338369a3e5c6976d29b6e95562d489fa1d251dbe17e8e3bd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d0e15e3695b2caff4e5f91e55010e04d46e1328be4334383846a1613f682b80
@@ -73,7 +76,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- review-passed
 - job-paused
 history:
 - at: 2026-12-27T03:00:59.393898+00:00
@@ -137,4 +139,28 @@ history:
   - field: tags
     old: spare, small-diff, review-passed
     new: spare, small-diff, review-passed, job-paused
+- at: 2026-12-27T06:24:09.460285+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff, review-passed, job-paused
+    new: spare, small-diff, job-paused
+- at: 2026-12-27T06:24:28.789845+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff, job-paused
+    new: spare, small-diff, job-paused, review-passed
+- at: 2026-12-27T06:24:29.291876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: spare, small-diff, job-paused, review-passed
+    new: spare, small-diff, job-paused
 fix_provider: claude

@@ -816,7 +816,8 @@ fn plan_provider(
     let median = median(&efforts).unwrap_or(1.0);
     let cost = |candidate: &Candidate| per_percent.map_or(f64::INFINITY, |per_percent| candidate.effort.unwrap_or(median) * factor / per_percent);
     let in_flight: Vec<&Candidate> = started_tickets.iter().filter(|candidate| inputs.busy.contains(&candidate.task.id)).collect();
-    let in_flight_cost: f64 = in_flight.iter().map(|candidate| cost(candidate)).sum();
+    // An empty f64 sum is -0.0, which prints as `-0.0%`.
+    let in_flight_cost = in_flight.iter().fold(0.0, |sum, candidate| sum + cost(candidate));
     plan.in_flight = in_flight.iter().map(|candidate| planned(candidate, cost(candidate), None, reset)).collect();
     plan.in_flight_cost = in_flight_cost.is_finite().then_some(in_flight_cost);
 

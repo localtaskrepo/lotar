@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T05:47:32.920816+00:00
-modified: 2026-12-27T06:07:56.497712+00:00
+modified: 2026-12-27T06:21:36.502407+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -57,6 +57,33 @@ comments:
     - **Not run:** Rust tests, full lint and smoke (the merge runs them).
     - **Findings:** none.
   job: job-20261227T060514.016Z-9
+- date: 2026-12-27T06:21:35.319705+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2002` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c3769595bb71`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `c3769595bb71`: https://github.com/localtaskrepo/lotar/actions/runs/52066851105
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2002` onto `main` (`b536496ce4d0`): `175b4ff45c1a`
+    - The CI run passed on `c3769595bb71`, and the rebase onto `main` was clean: `175b4ff45c1a` landed without a new run
+    - Fast-forwarded `main` to `175b4ff45c1a`
+    - Amended the pending `.tasks` changes into the merged commit: `32d58cbcc427`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 32d58cbcc
+      what: 'DEV-2002 Web create panel preselects priority Medium when the project''s list lacks it: Create task does nothing until you pick one'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52066851105, on `c3769595bb71` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52066851105, on `c3769595bb71` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52066851105, on `c3769595bb71` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6192cae96003845fa1485f23d94fe0b311c0f699a888cc4d37e0971ac53e4940
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ef21e139bd194200e0e052e918e9766635aed5d35a7d26575b7ac1e1146fc
@@ -79,6 +106,7 @@ description: |-
 tags:
 - web-ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T05:47:33.446918+00:00
   actor: claude
@@ -149,4 +177,10 @@ history:
   - field: tags
     old: web-ui, spare, review-passed
     new: web-ui, spare
+- at: 2026-12-27T06:21:36.502407+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
 fix_provider: claude

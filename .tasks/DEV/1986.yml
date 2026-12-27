@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T05:33:03.460924+00:00
+modified: 2026-12-27T06:23:20.237880+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1928
   - DEV-1984
   - DEV-1992
+  - DEV-2005
 comments:
 - date: 2026-12-27T05:09:01.533292+00:00
   author: claude
@@ -241,4 +242,9 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e24387476c54748731d0f3160ad8bc4d07cc4659b7d897a00116b292031b49
+- at: 2026-12-27T06:23:20.237880+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2005"]}'
 fix_provider: claude

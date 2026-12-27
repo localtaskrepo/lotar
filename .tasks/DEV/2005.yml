@@ -1,17 +1,48 @@
 title: MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T06:19:48.519863+00:00
-modified: 2026-12-27T06:20:27.911123+00:00
+modified: 2026-12-27T06:23:49.452004+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2003
+  - DEV-1986
+comments:
+- date: 2026-12-27T06:23:19.924540+00:00
+  author: claude
+  text: |-
+    MCP `task_list` past the last page now says it has no tasks and how to get back.
+
+    - **New message:** `No tasks at cursor 9 (total 3). Call task_list again with cursor=0 for the first page.` It names the cursor the caller sent; the `cursor` field still holds the clamped value (`3`), as before.
+    - **Unchanged:** the other four messages and all other response fields.
+    - **Test:** `task_list_pagination_includes_message_and_pages` now covers a cursor equal to `total` (3) and above it (9). It failed before the fix with `Showing tasks 0–3 of 3 (page 2 of 2, last page).`
+    - **Files:** `crates/lotar-lib/src/mcp/server/handlers/tasks.rs`, `crates/lotar-lib/src/mcp/server/mcp_server_tests.rs`
+    - **Overlap:** none; merges cleanly with `main`, and running DEV-1986 doesn't touch the MCP code.
+  report:
+    commits:
+    - hash: 0ca892502
+      what: empty-page message for MCP task_list, with test
+    checks:
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/mcp/)'
+      result: passed
+      reason: 214 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T062009.184Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32870c93b2ff1862e45ecd0f0b17b0c777976577512ef9c31c8279c1481021bb
 description: |-
   MCP `task_list` with a cursor at or past the end returns no tasks, but its `message` says it shows some, on a page that doesn't exist. An agent that reads the message may take the empty page for a full one.
 
@@ -27,10 +58,10 @@ description: |-
 
   ## Done when
 
-  - [ ] `task_list` with a cursor equal to or above `total`, and `total` above 0, has a `message` that says there are no tasks at this cursor, names the total, and says to use cursor 0 for the first page. It contains no "Showing" range and no "page X of Y".
-  - [ ] The messages of the other cases stay as they are: no match at all, all on one page, a page with more after it, the last page with tasks.
-  - [ ] The other response fields keep their names and values (`count`, `total`, `cursor`, `limit`, `page`, `totalPages`, `hasMore`, `nextCursor`, `tasks`).
-  - [ ] A test that failed before the fix covers a cursor equal to `total` and one above it.
+  - [x] `task_list` with a cursor equal to or above `total`, and `total` above 0, has a `message` that says there are no tasks at this cursor, names the total, and says to use cursor 0 for the first page. It contains no "Showing" range and no "page X of Y".
+  - [x] The messages of the other cases stay as they are: no match at all, all on one page, a page with more after it, the last page with tasks.
+  - [x] The other response fields keep their names and values (`count`, `total`, `cursor`, `limit`, `page`, `totalPages`, `hasMore`, `nextCursor`, `tasks`).
+  - [x] A test that failed before the fix covers a cursor equal to `total` and one above it.
 tags:
 - spare
 history:
@@ -61,3 +92,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a
+- at: 2026-12-27T06:23:19.791984+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-27T06:23:20.238173+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1986"]}'
+- at: 2026-12-27T06:23:29.450667+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T06:23:49.452004+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32870c93b2ff1862e45ecd0f0b17b0c777976577512ef9c31c8279c1481021bb
+fix_provider: claude

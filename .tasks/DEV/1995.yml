@@ -1,17 +1,17 @@
 title: lotar task edit says 'updated successfully' when nothing changed, and --select counts unchanged tickets as updated
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:27:13.978424+00:00
-modified: 2026-12-27T06:18:24.462137+00:00
+modified: 2026-12-27T06:21:05.228545+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1991
   - DEV-1994
   - DEV-1985
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:32:55.967221+00:00
   author: claude
@@ -85,9 +85,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065412153, on `180b819d75bd` before a clean rebase'
+- date: 2026-12-27T06:21:00.677313+00:00
+  author: automation
+  text: DEV-1995 is on main (`@localtaskrepo/lotar` at `b536496ce`, `step lotar` at `32d58cbcc`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b536496ce4d05c0dd2f44188e676d07d940a46ed
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39cddd5f60979e03b2e85b2c08d7b630888c2568d522723c0d33dd5e56d8dff3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03ed60164f4900b67302fa3a7b4cfedcf1a73740ff4c45fbf12fa6fbb4fd6096
+releases:
+- 34
 description: |-
   `lotar task edit` ignores whether the update changed anything, so an edit that leaves the ticket file untouched reports success. `--dry-run` of the same command says it would change nothing, and `lotar priority` says the value is already set.
 
@@ -110,7 +122,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T05:27:15.683766+00:00
   actor: claude
@@ -193,4 +204,37 @@ history:
   - field: tags
     old: cli, spare, job-paused
     new: cli, spare, live-pending
+- at: 2026-12-27T06:21:00.420666+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T06:21:00.944481+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T06:21:01.430145+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T06:21:02.685932+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T06:21:04.880945+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T06:21:05.228545+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

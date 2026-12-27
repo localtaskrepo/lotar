@@ -1,0 +1,61 @@
+title: Changing one custom field records all of them as raw YAML in the ticket's history, and lotar task timeline prints it over several lines
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T06:24:02.581454+00:00
+modified: 2026-12-27T06:24:36.238155+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2006
+description: |-
+  Changing one custom field records the ticket's whole custom field map, before and after, as raw YAML in its history. `lotar task timeline` prints it over several lines, so the change is hard to find and blank lines break the list.
+
+  Seen on 0.18.0-next.55 in a scratch project with three custom fields set:
+
+  ```text
+  $ lotar task edit 1 --field foo=baz --field n=3
+  $ lotar task edit 1 --field "s=two words"
+  $ lotar task timeline 1
+  2026-12-27 06:23Z  change   claude: custom_fields foo: baz
+  n: '3'
+   → foo: baz
+  n: '3'
+  s: two words
+
+  ```
+
+  `lotar task edit 1 --field foo=zzz --dry-run` already says it well: `foo: qux → zzz`. The ticket file also grows by two copies of every field per edit.
+
+  Cause: `crates/lotar-tasks/src/services/task_service.rs:2004` records `custom_fields` with the YAML of both maps. `TaskChange`'s text (`crates/lotar-core/src/types.rs:597`) prints values as they are. `task_move.rs:374` already records single fields as `field:<name>`. From reading the code, the web task panel's timeline (`view/components/task-panel/TaskPanelTimelineTab.vue`) shows the same stored text; not checked in a browser.
+
+  ## Done when
+
+  - [ ] An edit of custom fields (CLI, REST, MCP, automation `set.custom_fields`) records one history change per field that changed, with only that field's old and new value; unchanged fields are not in the entry. A field set for the first time has no old value, a removed one no new value.
+  - [ ] `lotar task timeline` prints each such change on the entry's one line, such as `foo qux → zzz`, also when a value is a list or has line breaks.
+  - [ ] Older history entries with `custom_fields` YAML stay readable as they are in the file (no rewrite), and the timeline prints them on one line too.
+  - [ ] The web task panel's timeline names the custom field and shows its old and new value, for new entries; checked in a browser.
+  - [ ] `lotar task edit --dry-run` keeps its present output, and automation conditions under `changes` on custom fields still match.
+  - [ ] A test that fails before the fix covers an edit of one of three fields, a first value, a removal and an old-style entry.
+  - [ ] `docs/help/task.md` (history paragraph) says what a custom field change records.
+tags:
+- spare
+history:
+- at: 2026-12-27T06:24:03.658529+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T06:24:35.952113+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T06:24:36.238155+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

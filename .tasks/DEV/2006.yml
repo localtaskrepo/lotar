@@ -1,12 +1,52 @@
 title: 'Spare pass (2026-12-25T07, round 48): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T06:20:10.644272+00:00
-modified: 2026-12-27T06:20:32.157098+00:00
+modified: 2026-12-27T06:24:21.927694+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-2007
+  - DEV-2008
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T06:24:12.702120+00:00
+  author: claude
+  text: |-
+    Two small bugs filed; no security alerts, no code changed.
+
+    - [DEV-2007](https://lotar.pyxzl.net/task/DEV-2007): changing one custom field records all of them as raw YAML in the history, and `lotar task timeline` prints it over several lines.
+    - [DEV-2008](https://lotar.pyxzl.net/task/DEV-2008): `lotar usage` shows windows as `rejected` weeks after they reset; the Agents page says "not read".
+    - Tried in scratch projects on `0.18.0-next.55`: effort, relationships, comments, references, sprints, releases, stats, scan, config, REST errors. No other bug worth a ticket.
+    - Security: 0 open Dependabot and code scanning alerts; `npm audit` and `cargo deny check` clean.
+    - Dependencies: 10 npm minor or patch updates wait for the monthly pass; TypeScript 7 is DEV-123; `mermaid` 13 is a new major, left for the major-upgrade pass.
+    - `scripts/repos.ts` lists 4 things its own daily run reports: `AGENTS.md` size, one unpushed commit on main, an `automation.yml` copy behind standards, and DEV-1423 past its due date. Not filed again.
+    - `npx knip` lists unused exported types in `view/api/types.ts` and `agentTypes.ts` (such as `SimilarTask`). They mirror the REST types, so not filed.
+
+    Filed: DEV-2007, DEV-2008
+  report:
+    checks:
+    - command: gh dependabot and code scanning alerts
+      result: passed
+      reason: 0 open
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 4 findings, listed above
+    - command: npx knip
+      result: failed
+      reason: unused exported types, listed above
+    - command: scripts/scorecard.ts, lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2007 and DEV-2008 wait for the planner
+  job: job-20261227T062012.450Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A847bf8a763d712948ceb6431d1953e209e17ae1726b0d99b7b78d681649a8b19
 description: |-
@@ -51,3 +91,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A847bf8a763d712948ceb6431d1953e209e17ae1726b0d99b7b78d681649a8b19
+- at: 2026-12-27T06:24:02.914394+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2007"]}'
+- at: 2026-12-27T06:24:03.567678+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2008"]}'
+- at: 2026-12-27T06:24:12.902018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T06:24:21.927694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

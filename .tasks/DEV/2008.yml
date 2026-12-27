@@ -1,0 +1,58 @@
+title: lotar usage shows a provider's window as rejected weeks after it reset, where the Agents page says not read
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T06:24:03.295461+00:00
+modified: 2026-12-27T06:24:38.551567+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2006
+  - DEV-1475
+description: |-
+  `lotar usage` prints a provider's window as `rejected` long after it reset, so a provider that has room looks used up. The Agents page shows such a window as "not read" (DEV-1475).
+
+  Seen on 0.18.0-next.55 on 2026-12-27:
+
+  ```text
+  PROVIDER        ACCOUNT  WINDOW     USED  STATUS    RESETS AT             READ AT
+  antigravity-3p  -        five_hour  100%  rejected  2026-12-04T02:24:33Z  2026-12-04T01:59:33.740446Z
+  claude          -        five_hour  -     rejected  2026-12-03T06:30:00Z  2026-12-03T03:51:23.847518Z
+  ```
+
+  `docs/help/usage.md`, "Limits", tells the reader to compare `resets_at` with the time now; the table could do that. Cause: `row` in the `lotar usage` handler (`crates/lotar-lib/src/cli/handlers/`, `UsageHandler`) prints the stored status and used % without looking at the reset. The web rule is in `view/features/agents/providerUsage.ts`.
+
+  ## Done when
+
+  - [ ] In the text table of `lotar usage`, a reading whose `resets_at` has passed shows `not read` as its status and `-` as its used %, for every stored status. RESETS AT and READ AT stay, so the old reading can still be dated.
+  - [ ] A reading whose reset is ahead, or that has no reset time, prints as today.
+  - [ ] `lotar usage --format json` is unchanged: `standards/scripts/credit.ts` reads it.
+  - [ ] `lotar usage --history` is unchanged in both formats: it lists what was read at the time.
+  - [ ] A test that fails before the fix covers a passed reset (`rejected` and `allowed`), a reset ahead, no reset time, and the unchanged JSON and `--history`.
+  - [ ] `docs/help/usage.md` describes the status and no longer asks the reader to compare the times for the table.
+tags:
+- spare
+history:
+- at: 2026-12-27T06:24:03.956670+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1475"]}'
+- at: 2026-12-27T06:24:04.703361+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T06:24:38.275868+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T06:24:38.551567+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

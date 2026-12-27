@@ -1,17 +1,17 @@
 title: 'Web task panel saves every unset custom field as empty text: tabbing through one field changes the ticket, and so does creating one'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:36:56.303046+00:00
-modified: 2026-12-27T06:16:11.333875+00:00
+modified: 2026-12-27T06:21:12.411645+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1996
   - DEV-2002
   - DEV-1088
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:50:43.412827+00:00
   author: claude
@@ -85,9 +85,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065788139, on `fc0ae09deac6` before a clean rebase'
+- date: 2026-12-27T06:21:07.836292+00:00
+  author: automation
+  text: DEV-1997 is on main (`@localtaskrepo/lotar` at `90741d237`, `step lotar` at `32d58cbcc`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 90741d2371729c042b8051c9fb722f9460e01a52
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5748c38de6890376e8ddf63d5d0b85303ac0ff5bcb7130d7d78b3c82a5776607
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f592b0c2870ffc5e759bb6bb385621a6ef91fb2adf6892d71031b3c1cf044a0
+releases:
+- 34
 description: |-
   The web task panel saves every configured custom field the ticket doesn't have as empty text. Clicking into a custom field and tabbing out, without typing, is enough to change the ticket file, its `modified` time and its history. Creating a ticket in the web UI does the same.
 
@@ -116,7 +128,6 @@ description: |-
 tags:
 - web-ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T05:36:59.440704+00:00
   actor: claude
@@ -236,4 +247,37 @@ history:
   - field: tags
     old: web-ui, spare
     new: web-ui, spare, live-pending
+- at: 2026-12-27T06:21:07.390918+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T06:21:08.382498+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T06:21:09.338911+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2026-12-27T06:21:10.398921+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T06:21:12.075672+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T06:21:12.411645+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-closing
+    new: web-ui, spare
 fix_provider: claude
