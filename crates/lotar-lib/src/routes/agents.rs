@@ -9,7 +9,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         // folder isn't named: the Agents page adds the first agent to the
         // project this names, and adding never creates a project (DEV-1695).
         let project = match req.query.get("project") {
-            Some(project) => Some(project.clone()),
+            Some(project) => Some(crate::utils::project::project_folder(project, &resolver.path).unwrap_or_else(|| project.clone())),
             None => crate::config::resolution::config_for_project(&resolver.path, None)
                 .ok()
                 .map(|config| config.default_project)

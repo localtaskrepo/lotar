@@ -1192,6 +1192,81 @@ fn sse_events_with_kinds_and_project_filter() {
     server.stop();
 }
 
+/// DEV-2156: `project=ab` gets the events of project `AB`; when both exist,
+/// each spelling gets its own.
+#[test]
+fn sse_project_filter_takes_any_letter_case() {
+    use lotar::api_events::{ApiEvent, emit};
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join(".tasks");
+    std::fs::create_dir_all(tasks_dir.join("AB")).unwrap();
+    let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    let _guard_ready = EnvVarGuard::set("LOTAR_SSE_READY", "1");
+    let mut server = start_server();
+    let port = server.port();
+
+    // One event of each shape for `project`, then the one every stream gets.
+    let emit_all = |project: &str| {
+        let id = format!("{project}-1");
+        for (kind, data) in [
+            ("task_created", json!({"id": id})),
+            ("agent_job_started", json!({"id": "job-1", "ticket_id": id})),
+            ("config_updated", json!({"project": project})),
+            ("sync_started", json!({"project": project})),
+            ("project_changed", json!({"name": project})),
+        ] {
+            emit(&ApiEvent { kind: kind.into(), data });
+        }
+    };
+    let finish = || emit(&ApiEvent { kind: "usage_changed".into(), data: json!({}) });
+    let kinds = "task_created,agent_job_started,config_updated,sync_started,project_changed,usage_changed";
+    let open = |project: &str| open_sse(port, &format!("debounce_ms=0&kinds={kinds}&project={project}&ready=1"));
+    // The stream's events up to `usage_changed`, without the `ready` event.
+    let read = |(mut stream, leftover): (TcpStream, Vec<u8>)| -> Vec<(String, String)> {
+        let events = read_sse_until(&mut stream, WATCH_EVENT_DEADLINE, leftover, |events| events.iter().any(|(kind, _)| kind == "usage_changed"));
+        assert!(events.iter().any(|(kind, _)| kind == "usage_changed"), "{events:?}");
+        events.into_iter().filter(|(kind, _)| kind != "ready" && kind != "usage_changed").collect()
+    };
+    let count = |events: &[(String, String)], kind: &str| events.iter().filter(|(k, _)| k == kind).count();
+    let single = ["task_created", "agent_job_started", "config_updated", "sync_started"];
+
+    // The snapshot of a ready stream names the project as its folder does.
+    let (mut stream, leftover) = open("ab");
+    let events = read_sse_until(&mut stream, WATCH_EVENT_DEADLINE, leftover, |events| events.iter().any(|(kind, _)| kind == "project_changed"));
+    assert!(events.contains(&("project_changed".into(), json!({"name": "AB"}).to_string())), "{events:?}");
+    drop(stream);
+
+    let streams = ["AB", "ab", "zz"].map(|project| (project, open(project)));
+    emit_all("AB");
+    finish();
+    for (project, stream) in streams {
+        let events = read(stream);
+        let expected = usize::from(project != "zz");
+        for kind in single {
+            assert_eq!(count(&events, kind), expected, "{project} {kind}: {events:?}");
+        }
+        assert_eq!(count(&events, "project_changed") > 0, project != "zz", "{project}: {events:?}");
+        assert!(events.iter().all(|(_, data)| data.contains("AB")), "{project}: {events:?}");
+    }
+
+    // A disk that keeps both folders: the one spelled as typed is meant.
+    if !tasks_dir.join("ab").exists() {
+        std::fs::create_dir(tasks_dir.join("ab")).unwrap();
+        let streams = ["AB", "ab"].map(|project| (project, open(project)));
+        emit_all("AB");
+        emit_all("ab");
+        finish();
+        for (project, stream) in streams {
+            let events = read(stream);
+            for kind in single {
+                assert_eq!(count(&events, kind), 1, "{project} {kind}: {events:?}");
+            }
+            assert!(events.iter().all(|(_, data)| data.contains(project)), "{project}: {events:?}");
+        }
+    }
+    server.stop();
+}
+
 #[test]
 fn sse_debounce_emits_all_events() {
     // Guard tasks dir

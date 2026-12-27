@@ -49,24 +49,16 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                 Some(kinds) => kinds.iter().any(|k| k.eq_ignore_ascii_case("project_changed")),
             };
             if wants_project_changed
-                && let Some(tasks_dir) = hub.as_ref().and_then(|hub| hub.project_owner(proj_name).map(Path::to_path_buf)).or_else(resolve_server_tasks_dir)
                 && crate::storage::safety::is_valid_project_prefix(proj_name)
+                && let Some(tasks_dir) = project_tasks_dir(hub.as_deref(), proj_name)
+                && let Some(folder) = crate::utils::project::project_folder(proj_name, &tasks_dir)
             {
-                let proj_dir = tasks_dir.join(proj_name);
-                if proj_dir.exists() {
-                    // Emit via bus (picked up by forwarder) and also write one immediate event inline.
-                    // The payload is JSON-serialized so hostile query values cannot break out of the frame.
-                    crate::api_events::emit(&crate::api_events::ApiEvent {
-                        kind: "project_changed".to_string(),
-                        data: serde_json::json!({ "name": proj_name }),
-                    });
-                    let inline = format!(
-                        "event: project_changed\ndata: {}\n\n",
-                        serde_json::to_string(&serde_json::json!({ "name": proj_name })).unwrap_or_else(|_| "{}".to_string())
-                    );
-                    let _ = stream.write_all(inline.as_bytes());
-                    let _ = stream.flush();
-                }
+                // Emit via bus (picked up by forwarder) and also write one immediate event inline.
+                let data = serde_json::json!({ "name": folder });
+                let inline = format!("event: project_changed\ndata: {data}\n\n");
+                crate::api_events::emit(&crate::api_events::ApiEvent { kind: "project_changed".to_string(), data });
+                let _ = stream.write_all(inline.as_bytes());
+                let _ = stream.flush();
             }
         }
     }
@@ -117,12 +109,19 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                         continue;
                     }
                     if let Some(ref pf) = project_filter {
+                        // The tasks folder is read only for a name in another letter case.
+                        let is_filtered = |name: &str| {
+                            let folder = |prefix: &str| {
+                                project_tasks_dir(hub.as_deref(), pf).and_then(|tasks_dir| crate::utils::project::project_folder(prefix, &tasks_dir))
+                            };
+                            name == pf || (name.to_lowercase() == pf.to_lowercase() && folder(name) == folder(pf))
+                        };
                         let matches_project = match evt.kind.as_str() {
                             // Filesystem watcher emits { name: <PROJECT> }
-                            "project_changed" => evt.data.get("name").and_then(|v| v.as_str()).map(|name| name == pf).unwrap_or(false),
+                            "project_changed" => evt.data.get("name").and_then(|v| v.as_str()).is_some_and(is_filtered),
                             // Sync events include { project: <PREFIX> }
                             "sync_started" | "sync_progress" | "sync_completed" | "sync_failed" => {
-                                evt.data.get("project").and_then(|v| v.as_str()).map(|name| name == pf).unwrap_or(false)
+                                evt.data.get("project").and_then(|v| v.as_str()).is_some_and(is_filtered)
                             }
                             // Agent jobs carry the ticket they work on.
                             kind if kind.starts_with("agent_job_") => evt
@@ -130,11 +129,11 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                                 .get("ticket_id")
                                 .and_then(|v| v.as_str())
                                 .and_then(|id| crate::storage::TaskId::parse(id).ok())
-                                .is_some_and(|parsed| parsed.project.eq_ignore_ascii_case(pf)),
+                                .is_some_and(|parsed| is_filtered(&parsed.project)),
                             // Config changes name their project, or none for
                             // workspace-wide config, which concerns every
                             // project. Order and sprint changes span projects.
-                            "config_updated" => evt.data.get("project").and_then(|v| v.as_str()).is_none_or(|name| name == pf),
+                            "config_updated" => evt.data.get("project").and_then(|v| v.as_str()).is_none_or(is_filtered),
                             "task_order_changed" | "sprint_changed" | "release_changed" | "agent_queue_changed" | "usage_changed" => true,
                             // Task events include { id: "PREFIX-N" }; compare
                             // against the canonical ID prefix (final numeric
@@ -144,8 +143,7 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
                                 .get("id")
                                 .and_then(|v| v.as_str())
                                 .and_then(|id_str| crate::storage::TaskId::parse(id_str).ok())
-                                .map(|parsed| parsed.project == *pf)
-                                .unwrap_or(false),
+                                .is_some_and(|parsed| is_filtered(&parsed.project)),
                         };
                         if !matches_project {
                             continue;
@@ -202,6 +200,11 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
             }
         }
     });
+}
+
+/// The tasks folder that holds `project`: on a hub its owner's, else the server's own.
+fn project_tasks_dir(hub: Option<&crate::routes::hub::Hub>, project: &str) -> Option<PathBuf> {
+    hub.and_then(|hub| hub.project_owner(project).map(Path::to_path_buf)).or_else(resolve_server_tasks_dir)
 }
 
 /// The SSE event with the count of tickets waiting for the server's user (DEV-1480).

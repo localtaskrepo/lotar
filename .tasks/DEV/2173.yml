@@ -1,15 +1,17 @@
 title: 'Web Sprints page: a late sprint with grace period 0h never turns red, as if it had no limit'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T22:05:28.113465+00:00
-modified: 2026-12-27T22:05:58.718668+00:00
+modified: 2026-12-27T22:12:32.865856+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2171
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4
 description: |-
   On the web Sprints page, a planned sprint that starts late turns from the warning colour to the danger colour once its grace period (`overdue_after`) has passed. With a grace period of `0h` it never does.
 
@@ -49,3 +51,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:12:31.359915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:12:32.865856+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4

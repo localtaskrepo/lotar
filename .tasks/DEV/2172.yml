@@ -1,15 +1,17 @@
 title: 'lotar sprint create --length 2weeks is saved, then called invalid: the sprint has no end and never turns overdue'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T22:05:27.076680+00:00
-modified: 2026-12-27T22:05:57.478397+00:00
+modified: 2026-12-27T22:12:04.146420+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2171
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A037477fde04ce30a328e276fe4c2864fbc252426ee89e6bea52892d9adfabcb5
 description: |-
   `lotar sprint create` and `sprint update` accept a length written as one word with a plural unit (`2weeks`, `10days`) and save it. Everything that reads the sprint afterwards calls the value invalid, so the sprint has no end.
 
@@ -65,3 +67,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:12:02.825499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:12:04.146420+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A037477fde04ce30a328e276fe4c2864fbc252426ee89e6bea52892d9adfabcb5

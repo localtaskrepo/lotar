@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:03:37.696955+00:00
-modified: 2026-12-27T21:16:15.263993+00:00
+modified: 2026-12-27T22:12:16.887285+00:00
 effort: 1.63pt
 relationships:
   depends_on:
@@ -54,6 +54,37 @@ comments:
       - `npm run test:changed`: passed (0 UI/smoke specs mapped)
     - **Findings:** none. No follow-up tickets filed.
   job: job-20261227T211351.692Z-8
+- date: 2026-12-27T22:12:15.313384+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2134` is in `main`.
+
+    - Rebase onto `main` changed nothing (`423f91b9c840`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 56 min on `423f91b9c840`: https://github.com/localtaskrepo/lotar/actions/runs/52172723807
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2134` onto `main` (`77b33f27f102`): `9590773c0f06`
+    - The CI run passed on `423f91b9c840`, and the rebase onto `main` was clean: `9590773c0f06` landed without a new run
+    - Fast-forwarded `main` to `9590773c0f06`
+    - Amended the pending `.tasks` changes into the merged commit: `3a169af8f2a0`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2172.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 3a169af8f
+      what: 'DEV-2134 lotar scan: Erlang $% and Lisp \; are handled twice once DEV-2128 and DEV-2129 are both merged'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172723807, on `423f91b9c840` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172723807, on `423f91b9c840` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172723807, on `423f91b9c840` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46d4746a138283adbd6f3d2a73b802c33973ca0397d67e32c52765223fba73aa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60b48e02bc2d8aec02123164c9c605b465089d12a7fa2efab9f6c0b3f858d4bb
@@ -71,6 +102,7 @@ tags:
 - cleanup
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-27T18:03:38.997094+00:00
   actor: claude
@@ -154,4 +186,10 @@ history:
   - field: tags
     old: scan, cleanup, spare, small-diff, review-passed
     new: scan, cleanup, spare, small-diff
+- at: 2026-12-27T22:12:16.887285+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, cleanup, spare, small-diff
+    new: scan, cleanup, spare, small-diff, live-pending
 fix_provider: claude

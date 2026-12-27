@@ -148,12 +148,15 @@ fn wants_download(req: &HttpRequest) -> bool {
     req.query.get("download").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
 }
 
-/// Attachment store root for the request's `project` (or the global config).
+/// Attachment store root for the request's `project`, in any letter case (or the global config).
 fn attachments_root(req: &HttpRequest) -> Result<std::path::PathBuf, HttpResponse> {
     let resolver = resolve_tasks_dir()?;
     let base_config = load_merged_config(&resolver)?;
     let config = match req.query.get("project") {
-        Some(project) => resolution::get_project_config(&base_config, project, resolver.path.as_path()).unwrap_or(base_config),
+        Some(project) => {
+            let folder = crate::utils::project::project_folder(project, &resolver.path);
+            resolution::get_project_config(&base_config, folder.as_deref().unwrap_or(project), &resolver.path).unwrap_or(base_config)
+        }
         None => base_config,
     };
     // Store-root resolution failures are server-side (DEV-58).

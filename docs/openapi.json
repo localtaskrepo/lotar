@@ -3811,7 +3811,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Project prefix filter. task_order_changed, sprint_changed, release_changed, agent_queue_changed and usage_changed span projects and always pass."
+            "description": "Project prefix filter, in any letter case. task_order_changed, sprint_changed, release_changed, agent_queue_changed and usage_changed span projects and always pass."
           },
           {
             "name": "ready",
