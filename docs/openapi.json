@@ -5596,7 +5596,7 @@
     },
     "/api/tasks/comment/restore": {
       "post": {
-        "summary": "Restore a deleted comment (DEV-809): body { id, index }, with a history entry. Restoring one that is not deleted changes nothing.",
+        "summary": "Restore a deleted comment (DEV-809): body { id, index }, with a history entry. Restoring one that is not deleted changes nothing; an answer is refused (400) while another answer to its question exists.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCommentIndexRequest" } } } },
         "responses": {
           "200": {

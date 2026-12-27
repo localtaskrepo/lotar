@@ -97,4 +97,33 @@ describe.concurrent('UI comments', () => {
             await workspace.dispose();
         }
     });
+
+    it('DEV-2162: says why an answer cannot be restored while another one is live', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const { id } = await workspace.addTask('Two answers task');
+            await workspace.runLotar(['comment', id, '--question', 'Which?', '--option', 'a: A', '--option', 'b: B']);
+            await workspace.runLotar(['comment', id, '--answer', 'b']);
+            await workspace.runLotar(['comment', id, '--delete', '2']);
+            await workspace.runLotar(['comment', id, '--answer', 'a']);
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/task/${id}`, async (page) => {
+                    await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                    const answer = page.getByTestId('comment-answer');
+                    await expect.poll(() => answer.count()).toBe(1);
+                    await page.getByTestId('comments-deleted-toggle').click();
+                    await page.getByTestId('comment-restore').click();
+                    const toast = page.locator('.toast-card', { hasText: 'delete #3 first' });
+                    await expect.poll(() => toast.count()).toBe(1);
+                    expect(await page.getByTestId('comment-deleted').count()).toBe(1);
+                    expect(await answer.textContent()).toContain('A');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

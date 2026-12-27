@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:06:57.984835+00:00
-modified: 2026-12-27T20:50:52.648349+00:00
+modified: 2026-12-27T21:08:13.662168+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -33,6 +33,7 @@ comments:
   job: job-20261227T110721.142Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f7aacf76bc823507a5b891afc036d1dc98aeac1c8a38b7ace1b05117959eced
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e716981fe9c6c9e821b312a0b3cf8df26c5b66fc49ac7aee53dab72be2f3c64
 description: |-
   Found while fixing DEV-2045 (by reading the code, not reproduced):
 
@@ -108,4 +109,9 @@ history:
   - field: tags
     old: health, spare, waits
     new: health, spare
+- at: 2026-12-27T21:08:13.662168+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e716981fe9c6c9e821b312a0b3cf8df26c5b66fc49ac7aee53dab72be2f3c64
 fix_provider: claude

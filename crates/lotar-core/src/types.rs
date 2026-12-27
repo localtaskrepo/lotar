@@ -534,9 +534,15 @@ pub struct ReviewFinding {
 pub fn open_questions(comments: &[TaskComment]) -> Vec<usize> {
     live_comments(comments)
         .filter(|(_, comment)| comment.question.is_some())
-        .filter(|(_, question)| !live_comments(comments).any(|(_, comment)| comment.answer.as_ref().is_some_and(|answer| answer.to == question.date)))
+        .filter(|(_, question)| live_answer(comments, &question.date).is_none())
         .map(|(index, _)| index)
         .collect()
+}
+
+/// Index of the first comment, not deleted, that answers the question asked at
+/// `asked_at`.
+pub fn live_answer(comments: &[TaskComment], asked_at: &str) -> Option<usize> {
+    live_comments(comments).find(|(_, comment)| comment.answer.as_ref().is_some_and(|answer| answer.to == asked_at)).map(|(index, _)| index)
 }
 
 /// The parts of a hand-off comment (DEV-490). Every part is optional, so a

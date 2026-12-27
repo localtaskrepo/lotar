@@ -1295,7 +1295,8 @@ impl TaskService {
 
     /// Restore a deleted comment (0-based index, DEV-809), recording
     /// `comment#N.deleted_at` back to none. A comment that isn't deleted is
-    /// left as it is (`changed` false).
+    /// left as it is (`changed` false). An answer is refused while another one
+    /// answers its question (DEV-2162).
     pub fn restore_comment_with_receipt(storage: &mut Storage, id: &str, index: usize) -> LoTaRResult<TaskUpdateReceipt> {
         Self::set_comment_deleted(storage, id, index, false)
     }
@@ -1314,11 +1315,21 @@ impl TaskService {
         let outcome = storage.mutate_task(&canonical, move |task| {
             // Lifecycle guard (DEV-92): tombstones are read-only.
             Self::ensure_not_deleted(task, &canonical_guard)?;
-            let comment = task.comments.get_mut(index).ok_or_else(|| LoTaRError::ValidationError(format!("Invalid comment index {index}")))?;
+            let comment = task.comments.get(index).ok_or_else(|| LoTaRError::ValidationError(format!("Invalid comment index {index}")))?;
             if comment.is_deleted() == delete {
                 return Ok(false);
             }
+            if !delete
+                && let Some(answer) = comment.answer.as_ref()
+                && let Some(live) = crate::types::live_answer(&task.comments, &answer.to)
+            {
+                let (number, live) = (index + 1, live + 1);
+                return Err(LoTaRError::ValidationError(format!(
+                    "comment #{number} can't be restored: its question is answered by comment #{live} already; delete #{live} first"
+                )));
+            }
             let now = time::now_rfc3339();
+            let comment = &mut task.comments[index];
             let (old, new) = if delete {
                 comment.deleted_at = Some(now.clone());
                 (None, Some(now.clone()))

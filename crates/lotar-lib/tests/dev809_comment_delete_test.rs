@@ -134,6 +134,66 @@ fn withdrawn_question_is_closed_and_deleted_answer_reopens_it() {
     assert!(lotar(dir, "claude").stdout_ok(&["show", &id]).contains("[open question]"));
 }
 
+/// DEV-2162: a question is answered once, so a deleted answer stays deleted
+/// while another one answers its question.
+#[test]
+fn cli_refuses_to_restore_a_second_answer() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let id = add_task(dir);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--question", "Which?", "--option", "a: A", "--option", "b: B"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", &id, "--answer", "b"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "2"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--restore", "2"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "2"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", &id, "--answer", "a"]);
+
+    let refuses = || {
+        let before = task_file(dir, &id);
+        let out = lotar(dir, "claude").output_of(&["comment", &id, "--restore", "2"]);
+        let message = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert_eq!(out.status.code(), Some(1), "{message}");
+        assert!(message.contains("answered by comment #3") && message.contains("delete #3 first"), "{message}");
+        assert_eq!(task_file(dir, &id), before, "nothing is written");
+    };
+    refuses();
+    // A withdrawn question follows the same rule, and can itself be restored.
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "1"]);
+    refuses();
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "3"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--restore", "2"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--restore", "1"]);
+    let shown = lotar(dir, "claude").stdout_ok(&["show", &id]);
+    assert!(shown.contains("Answer: b (B)") && !shown.contains("Answer: a (A)"), "{shown}");
+}
+
+/// DEV-2162: a ticket from before the rule, with two live answers, still
+/// loads and changes; deleting one of them leaves the other.
+#[test]
+fn a_ticket_with_two_live_answers_can_still_be_changed() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let id = add_task(dir);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--question", "Which?", "--option", "a: A", "--option", "b: B"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", &id, "--answer", "b"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "2"]);
+    lotar(dir, "mallox").stdout_ok(&["comment", &id, "--answer", "a"]);
+    let (prefix, number) = id.split_once('-').unwrap();
+    let path = dir.join(".tasks").join(prefix).join(format!("{number}.yml"));
+    let yaml = std::fs::read_to_string(&path).unwrap();
+    let live: String = yaml.lines().filter(|line| !line.trim_start().starts_with("deleted_at:")).map(|line| format!("{line}\n")).collect();
+    assert_ne!(live, yaml);
+    std::fs::write(&path, live).unwrap();
+
+    let shown = lotar(dir, "claude").stdout_ok(&["show", &id]);
+    assert!(shown.contains("Answer: b (B)") && shown.contains("Answer: a (A)"), "{shown}");
+    lotar(dir, "claude").stdout_ok(&["priority", &id, "High"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "a plain note"]);
+    lotar(dir, "claude").stdout_ok(&["comment", &id, "--delete", "2"]);
+    let shown = lotar(dir, "claude").stdout_ok(&["show", &id]);
+    assert!(!shown.contains("Answer: b (B)") && shown.contains("Answer: a (A)"), "{shown}");
+}
+
 /// DEV-1686: the options are part of a question's text; an edit keeps them.
 #[test]
 fn cli_edit_of_a_question_keeps_its_options() {
@@ -259,6 +319,33 @@ fn mcp_deletes_and_restores() {
     let restored = mcp_result(&tool_call(6, "task_comment_restore", &json!({"id": id, "index": 0})));
     assert_eq!(restored["changed"], true, "{restored}");
     assert!(restored["task"]["comments"][0].get("deleted_at").is_none());
+}
+
+/// DEV-2162: REST and MCP refuse to restore an answer whose question has
+/// another live one.
+#[test]
+fn rest_and_mcp_refuse_to_restore_a_second_answer() {
+    let _fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let (_, task) = post(&api, "/api/tasks/add", &json!({"project": "QA", "title": "Two answers"}));
+    let id = task["data"]["id"].as_str().unwrap().to_string();
+    let question = json!({"options": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}]});
+    post(&api, "/api/tasks/comment", &json!({"id": id, "text": "Which?", "question": question}));
+    post(&api, "/api/tasks/comment", &json!({"id": id, "answer": {"choice": "b"}}));
+    post(&api, "/api/tasks/comment/delete", &json!({"id": id, "index": 1}));
+    let (status, answered) = post(&api, "/api/tasks/comment", &json!({"id": id, "answer": {"choice": "a"}}));
+    assert_eq!(status, 200, "{answered}");
+
+    let expected = "delete #3 first";
+    let (status, refused) = post(&api, "/api/tasks/comment/restore", &json!({"id": id, "index": 1}));
+    assert_eq!(status, 400, "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains(expected), "{refused}");
+    let refused = tool_call(1, "task_comment_restore", &json!({"id": id, "index": 1}));
+    assert!(refused.get("error").is_some() || refused["result"]["isError"] == true, "{refused}");
+    assert!(refused.to_string().contains(expected), "{refused}");
+    let unchanged = mcp_result(&tool_call(2, "task_get", &json!({"id": id})));
+    assert!(unchanged.to_string().contains("deleted_at"), "{unchanged}");
 }
 
 /// DEV-1686: REST (also the web UI's editor, which sends the whole text) and
