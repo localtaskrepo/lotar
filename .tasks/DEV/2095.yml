@@ -1,11 +1,11 @@
 title: lotar sprint order, update and delete ask for two arguments that refuse each other, and sprint velocity offers --include-active for pending sprints it never adds
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T15:01:01.313024+00:00
-modified: 2026-12-27T15:21:58.015668+00:00
+modified: 2026-12-27T15:24:56.082161+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -40,6 +40,18 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261227T150153.280Z-7
+- date: 2026-12-27T15:24:44.190835+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `c61faf211` (only commit on `agent/DEV-2095`), against the ticket, DEV-2097 and DEV-2093.
+    - `crates/lotar-lib/src/cli/args/sprint.rs`: required `ArgGroup`s replace the paired `required_unless_present`/`conflicts_with`. Built binary prints `<--before <BEFORE>|--after <AFTER>>` and `<SPRINT_ID|--sprint <SPRINT_ID>>`; both spellings together are still refused.
+    - Velocity: new internal `skipped_active` is set only for active/overdue sprints left out; `skipped_incomplete` and `to_payload` are unchanged, so REST, MCP and JSON stay the same. The hint text matches `docs/help/sprints.md`.
+    - Tests fail before the fix: with the source changes reverted, all 3 tests in `dev2095_sprint_argument_hints_test.rs` failed. Restored afterwards, worktree clean.
+    - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/dev2095|velocity|sprint/)'` 235 passed; `npm run lint` passed. `npm run test:changed` not rerun: no UI files changed.
+    - No UI change. Web hint already filed as DEV-2097. No new findings.
+  job: job-20261227T150849.124Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbbb17f6fd80b8751d88a4ee57d28b8b7355d6b05eda1f4533ea4d0669369c8f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A843948e4e1fcc98ab8e61aa681ee1a6494feafba057d7de89a161e88e4139f5e
@@ -138,4 +150,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A843948e4e1fcc98ab8e61aa681ee1a6494feafba057d7de89a161e88e4139f5e
+- at: 2026-12-27T15:24:55.814808+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T15:24:56.082161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

@@ -9,12 +9,13 @@ use super::super::{
 use crate::api_types::{TaskCreate, TaskDTO, TaskUpdate};
 use crate::cli::project::ProjectResolver;
 use crate::config::manager::ConfigManager;
-use crate::errors::LoTaRError;
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::description_edit::DescriptionEdit;
 use crate::services::filter_hints::workspace_hints;
 use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
 use crate::services::task_list::{TaskQuery, TaskQueryError};
 use crate::services::task_service::TaskService;
+use crate::storage::identity::is_bare_number;
 use crate::storage::manager::Storage;
 use crate::utils::git::find_repo_root;
 use crate::workspace::TasksDirectoryResolver;
@@ -307,6 +308,18 @@ fn applied_defaults_for_task_create(params: &Value, task: &TaskDTO) -> Vec<Value
     defaults
 }
 
+/// The `id` and `project` of a tool call as the task services take them. A bare number becomes the full ID it names
+/// (DEV-2082) and has used up `project`: a moved ticket is in another one by now. A full ID stays as typed, and an
+/// existing `project` gets its folder's spelling.
+fn typed_task(resolver: &TasksDirectoryResolver, id: &str, project: Option<&str>) -> LoTaRResult<(String, Option<String>)> {
+    let id = id.trim();
+    if is_bare_number(id) {
+        return Ok((ProjectResolver::new(resolver)?.get_full_task_id(id, project)?, None));
+    }
+    let project = project.map(|typed| crate::utils::project::find_project(typed, &resolver.path).unwrap_or_else(|| typed.to_string()));
+    Ok((id.to_string(), project))
+}
+
 pub(crate) fn handle_task_get(req: JsonRpcRequest) -> JsonRpcResponse {
     let Some(id) = req.params.get("id").and_then(|v| v.as_str()) else {
         return err(req.id, -32602, "Missing id", None);
@@ -315,7 +328,8 @@ pub(crate) fn handle_task_get(req: JsonRpcRequest) -> JsonRpcResponse {
     let include_deleted = req.params.get("include_deleted").and_then(|v| v.as_bool()).unwrap_or(false);
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let storage = Storage::new(&resolver.path);
-    let outcome = if include_deleted { TaskService::get_including_deleted(&storage, id, project) } else { TaskService::get(&storage, id, project) };
+    let get = if include_deleted { TaskService::get_including_deleted } else { TaskService::get };
+    let outcome = typed_task(&resolver, id, project).and_then(|(id, project)| get(&storage, &id, project.as_deref()));
     match outcome {
         Ok(task) => text_result(req.id, &task),
         Err(e) => err(req.id, -32004, "Task not found", Some(json!({"message": e.to_string()}))),
@@ -330,7 +344,9 @@ pub(crate) fn handle_task_timeline(req: JsonRpcRequest) -> JsonRpcResponse {
     let project = req.params.get("project").and_then(|v| v.as_str());
     let threads = req.params.get("threads").and_then(|v| v.as_bool()).unwrap_or(false);
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
-    match crate::services::task_timeline::TaskTimelineService::build(&resolver.path, id, project, threads) {
+    let outcome = typed_task(&resolver, id, project)
+        .and_then(|(id, project)| crate::services::task_timeline::TaskTimelineService::build(&resolver.path, &id, project.as_deref(), threads));
+    match outcome {
         Ok(timeline) => text_result(req.id, &timeline),
         Err(e) => err(req.id, -32004, "Task not found", Some(json!({"message": e.to_string()}))),
     }
@@ -960,7 +976,9 @@ pub(crate) fn handle_task_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     let hard = req.params.get("hard").and_then(|v| v.as_bool()).unwrap_or(false);
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match crate::services::instance_writes::delete(&mut storage, id, project, hard, &|_| {}) {
+    let outcome = typed_task(&resolver, id, project)
+        .and_then(|(id, project)| crate::services::instance_writes::delete(&mut storage, &id, project.as_deref(), hard, &|_| {}));
+    match outcome {
         Ok(outcome) => {
             let payload = json!({
                 "deleted": outcome.deleted,
@@ -980,7 +998,9 @@ pub(crate) fn handle_task_restore(req: JsonRpcRequest) -> JsonRpcResponse {
     let project = req.params.get("project").and_then(|v| v.as_str());
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match crate::services::instance_writes::restore(&mut storage, id, project, &|_| {}) {
+    let outcome =
+        typed_task(&resolver, id, project).and_then(|(id, project)| crate::services::instance_writes::restore(&mut storage, &id, project.as_deref(), &|_| {}));
+    match outcome {
         Ok(receipt) => text_result(req.id, &receipt.dto),
         Err(e) => err(req.id, -32007, "Task restore failed", Some(json!({"message": e.to_string()}))),
     }
@@ -1001,7 +1021,9 @@ fn archive_tool(req: JsonRpcRequest, archive: bool) -> JsonRpcResponse {
     let project = req.params.get("project").and_then(|v| v.as_str());
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
-    match crate::services::instance_writes::archive(&mut storage, id, project, archive, &|_| {}) {
+    let outcome = typed_task(&resolver, id, project)
+        .and_then(|(id, project)| crate::services::instance_writes::archive(&mut storage, &id, project.as_deref(), archive, &|_| {}));
+    match outcome {
         Ok(receipt) => text_result(req.id, &receipt.dto),
         Err(e) => err(req.id, -32007, if archive { "Task archive failed" } else { "Task unarchive failed" }, Some(json!({"message": e.to_string()}))),
     }

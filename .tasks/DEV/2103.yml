@@ -1,0 +1,46 @@
+title: 'Command palette: Enter right after typing opens a ticket found for the earlier text (DEV-210 instead of DEV-2102)'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T15:36:31.660351+00:00
+modified: 2026-12-27T15:36:32.981372+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2102
+description: |-
+  In the command palette (Ctrl+K, ⌘K), ticket results stay on screen after the text changes until the next search answers (a 120 ms pause plus the request). Pressing Enter in that time opens a ticket found for the earlier text: with results for `DEV-210` shown, typing one more digit (`DEV-2102`) and Enter opens DEV-210. Found in the spare pass DEV-2102 (2026-12-27).
+
+  ## Cause
+
+  `view/components/CommandPalette.vue`, `watch(query, …)`:
+
+  - **Stale results:** a text change resets the highlight to the first item but keeps `tasks`. For text that looks like a ticket ID the tickets come first, so Enter runs the old one.
+  - **Cleared text:** the branch for empty text returns before `taskRequest` goes up. A search already sent still passes `request === taskRequest`, so its tickets appear under an empty search field.
+
+  Both reproduced on `680b64850` with a temporary component test (fake timers, mocked `api.suggestTasks`), not in a browser:
+
+  1. Set `DEV-210`, wait 200 ms, set `DEV-2102`, press Enter at once: `open-task` is emitted with `DEV-210`.
+  2. Set `login`, wait 200 ms, clear the field, then let the search answer: the result is listed.
+
+  `search` and `dismiss` in `view/components/task-panel/TaskPanelRelationshipsTab.vue` already do this right: they drop the old results and invalidate the request on every change. `view/composables/filter-bar/useFilterSearch.ts` does too.
+
+  `loadSuggestions` in `view/composables/useAutomationRuleTry.ts` (the rule dialog's ticket field) has no check at all, so a slow earlier answer can replace a newer one. Seen in the code, not run.
+
+  ## Done when
+
+  - [ ] After a text change, no ticket found for the earlier text can be opened, by Enter or by click.
+  - [ ] Enter while the search for the current text still runs: if the text looks like a ticket ID, or no command matches, the palette opens the first ticket once the search answers. Changing the text or closing the palette cancels that; no result or a failed search opens nothing and leaves the palette open.
+  - [ ] Other text with a matching command: Enter runs the highlighted command at once, as now (`boa` and Enter opens Boards).
+  - [ ] After the field is cleared, an answer still on its way adds no tickets: the list shows recent tasks and commands only.
+  - [ ] Rule dialog: an answer for earlier text never replaces the suggestions for the current text; clearing the field empties them.
+  - [ ] Tests that fail before the fix cover each point: palette in `view/__tests__/keyboardShortcuts.spec.ts`, rule dialog next to its existing specs.
+tags:
+- ui
+history:
+- at: 2026-12-27T15:36:32.981372+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

@@ -1,15 +1,69 @@
 title: 'Sprint insights, Velocity tab: with a sprint that hasn''t started, the hint says to enable active sprints, but they are already on and there is no such switch'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T15:08:36.686371+00:00
-modified: 2026-12-27T15:09:00.941869+00:00
+modified: 2026-12-27T15:33:01.596630+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2095
+  - DEV-2100
+comments:
+- date: 2026-12-27T15:30:07.115014+00:00
+  author: claude
+  text: |-
+    The Velocity tab now says "Sprints that haven't started aren't counted." instead of telling you to enable active sprints.
+
+    - Seen in a browser with one closed, one active and one pending sprint: the old hint showed although active sprints were on; the new one shows in its place.
+    - Only the text in `view/components/analytics/VelocityTrend.vue` changed. The server code and the velocity response are untouched.
+    - The new unit test in `view/__tests__/VelocityTrend.spec.ts` failed before the fix. It also checks that no hint shows when nothing was left out.
+    - No overlap: `main` hasn't changed these files, and the branch merges cleanly with `main` and with DEV-2095 (`c61faf211`, the CLI hint).
+
+    Screenshots, before and after:
+
+    - [sprint-velocity-after-dark-1440](attachment:sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png)
+    - [sprint-velocity-after-dark-1920](attachment:sprint-velocity-after-dark-1920.0ecdb303e6d131db44b3fbb4faae7f1c.png)
+    - [sprint-velocity-after-dark-390](attachment:sprint-velocity-after-dark-390.4f2f35622f03fdf83467c6e5ad5d764b.png)
+    - [sprint-velocity-after-light-1440](attachment:sprint-velocity-after-light-1440.543b0d94d1d17eafb3b39b9d1c29a24b.png)
+    - [sprint-velocity-after-light-1920](attachment:sprint-velocity-after-light-1920.468f87fb4fa43aa07ea3b1a0e80e2b9d.png)
+    - [sprint-velocity-after-light-390](attachment:sprint-velocity-after-light-390.71debaacb37fd7c7a424cf7a99baaf83.png)
+    - [sprint-velocity-before-dark-1440](attachment:sprint-velocity-before-dark-1440.03eea9e8b8b8cb6b9abf1463ad2589ca.png)
+    - [sprint-velocity-before-dark-1920](attachment:sprint-velocity-before-dark-1920.690ce21cf7a16d44a1f1bb5e27cbf453.png)
+    - [sprint-velocity-before-dark-390](attachment:sprint-velocity-before-dark-390.9a00f41a6458989196e4e99037072325.png)
+    - [sprint-velocity-before-light-1440](attachment:sprint-velocity-before-light-1440.2e35957faac77ad7ea6fb3582ae0b378.png)
+    - [sprint-velocity-before-light-1920](attachment:sprint-velocity-before-light-1920.703305f4ec639e13b633e3ce1d971ff7.png)
+    - [sprint-velocity-before-light-390](attachment:sprint-velocity-before-light-390.d66b72cee544cdec1e9c144789046b8f.png)
+  report:
+    commits:
+    - hash: 9bce00d88
+      what: Velocity hint names sprints that haven't started, with a unit test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T150901.165Z-13
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b03991c9424c090c1ed39af50a00d3d6561a6d148967b12dabdc2a31a5b9293
+- attachment: sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png
+- attachment: sprint-velocity-after-dark-1920.0ecdb303e6d131db44b3fbb4faae7f1c.png
+- attachment: sprint-velocity-after-dark-390.4f2f35622f03fdf83467c6e5ad5d764b.png
+- attachment: sprint-velocity-after-light-1440.543b0d94d1d17eafb3b39b9d1c29a24b.png
+- attachment: sprint-velocity-after-light-1920.468f87fb4fa43aa07ea3b1a0e80e2b9d.png
+- attachment: sprint-velocity-after-light-390.71debaacb37fd7c7a424cf7a99baaf83.png
+- attachment: sprint-velocity-before-dark-1440.03eea9e8b8b8cb6b9abf1463ad2589ca.png
+- attachment: sprint-velocity-before-dark-1920.690ce21cf7a16d44a1f1bb5e27cbf453.png
+- attachment: sprint-velocity-before-dark-390.9a00f41a6458989196e4e99037072325.png
+- attachment: sprint-velocity-before-light-1440.2e35957faac77ad7ea6fb3582ae0b378.png
+- attachment: sprint-velocity-before-light-1920.703305f4ec639e13b633e3ce1d971ff7.png
+- attachment: sprint-velocity-before-light-390.d66b72cee544cdec1e9c144789046b8f.png
 description: |-
   The web counterpart of the hint fixed in DEV-2095. Found by reading the code, not seen in a browser.
 
@@ -18,9 +72,9 @@ description: |-
 
   ## Done when
 
-  - [ ] With active sprints included and only pending sprints left out, the Velocity tab doesn't tell the reader to enable active sprints.
-  - [ ] The velocity response's fields and values stay as they are.
-  - [ ] A unit test covers it and fails before the fix.
+  - [x] With active sprints included and only pending sprints left out, the Velocity tab doesn't tell the reader to enable active sprints.
+  - [x] The velocity response's fields and values stay as they are.
+  - [x] A unit test covers it and fails before the fix.
 tags:
 - ui
 - spare
@@ -41,3 +95,94 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T15:23:18.868771+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:23:20.271906+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b03991c9424c090c1ed39af50a00d3d6561a6d148967b12dabdc2a31a5b9293
+- at: 2026-12-27T15:29:58.386487+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png
+- at: 2026-12-27T15:29:58.567724+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-after-dark-1920.0ecdb303e6d131db44b3fbb4faae7f1c.png
+- at: 2026-12-27T15:29:58.736024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-after-dark-390.4f2f35622f03fdf83467c6e5ad5d764b.png
+- at: 2026-12-27T15:29:58.906810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-after-light-1440.543b0d94d1d17eafb3b39b9d1c29a24b.png
+- at: 2026-12-27T15:29:59.079140+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-after-light-1920.468f87fb4fa43aa07ea3b1a0e80e2b9d.png
+- at: 2026-12-27T15:29:59.241166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-after-light-390.71debaacb37fd7c7a424cf7a99baaf83.png
+- at: 2026-12-27T15:29:59.408690+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-before-dark-1440.03eea9e8b8b8cb6b9abf1463ad2589ca.png
+- at: 2026-12-27T15:29:59.570110+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-before-dark-1920.690ce21cf7a16d44a1f1bb5e27cbf453.png
+- at: 2026-12-27T15:29:59.737155+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-before-dark-390.9a00f41a6458989196e4e99037072325.png
+- at: 2026-12-27T15:29:59.907835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-before-light-1440.2e35957faac77ad7ea6fb3582ae0b378.png
+- at: 2026-12-27T15:30:00.083117+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-before-light-1920.703305f4ec639e13b633e3ce1d971ff7.png
+- at: 2026-12-27T15:30:00.242591+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-velocity-before-light-390.d66b72cee544cdec1e9c144789046b8f.png
+- at: 2026-12-27T15:30:00.496551+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T15:30:16.723754+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T15:33:01.596630+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2100"]}'
+fix_provider: claude

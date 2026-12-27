@@ -1,15 +1,49 @@
 title: 'MCP sprint_delete refuses a sprint given as a number (sprint: 1), which sprint_get and sprint_update accept'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T15:21:14.196263+00:00
-modified: 2026-12-27T15:21:44.719160+00:00
+modified: 2026-12-27T15:34:17.666249+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2099
+  - DEV-2097
+  - DEV-2101
+comments:
+- date: 2026-12-27T15:33:01.076703+00:00
+  author: claude
+  text: |-
+    MCP `sprint_delete {"sprint": 1}` now deletes sprint #1, with the same answer as `"#1"`.
+
+    - **Fix:** the tool's schema in `crates/lotar-lib/src/mcp/server/tools/sprints.rs` now allows an integer. The handler already read numbers, so it is unchanged.
+    - **Docs:** the description of `sprint` and `docs/help/mcp-tools.md` say a numeric id works.
+    - **Tests:** two new ones in `dev1696_sprint_references_test.rs`; both failed before the fix with `expected type one of [string, null], found number`.
+      - `1`, `"1"`, `"#1"` and `sprint_id` delete the same sprint with the same answer; `sprint_id` wins when both are given.
+      - `0`, `-1`, `active`, `next` and `previous` are refused, and `9` answers `Sprint #9 not found`; nothing is deleted.
+    - **Changed message:** `0` and negative numbers are now refused with `sprint must be a positive number…` instead of the type error.
+    - **Overlap with `main`:** none. The other running thread (DEV-2097) works on the Velocity tab, not these files.
+  report:
+    commits:
+    - hash: 59547c14a
+      what: sprint_delete accepts sprint as a number; tests and help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1696_sprint_references_test::/) or test(/mcp/) or test(/^dev1185/)'
+      result: passed
+      reason: 230 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T152144.956Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d7adef7c389898aeec695cc512f69391412ceaa81ad501ba6cef7e341f603a6
 description: |-
   MCP `sprint_delete` refuses a sprint given as a number, which the other sprint tools accept. An agent that just called `sprint_update {"sprint": 1}` gets an error for `sprint_delete {"sprint": 1}`.
 
@@ -23,12 +57,12 @@ description: |-
 
   ## Done when
 
-  - [ ] `sprint_delete {"sprint": 1}` deletes sprint #1 and answers as `{"sprint": "#1"}` does.
-  - [ ] `"1"`, `"#1"` and `sprint_id` work as before; `sprint_id` still wins when both are given.
-  - [ ] Keywords (`active`, `next`, `previous`), `0` and negative numbers are still refused and delete nothing.
-  - [ ] A number that names no sprint answers `Sprint #N not found`.
-  - [ ] The tool's description of `sprint` and `docs/help/mcp-tools.md` (`sprint_delete`) say a number works.
-  - [ ] A test that failed before the fix covers the number (next to `dev1696_sprint_references_test.rs`).
+  - [x] `sprint_delete {"sprint": 1}` deletes sprint #1 and answers as `{"sprint": "#1"}` does.
+  - [x] `"1"`, `"#1"` and `sprint_id` work as before; `sprint_id` still wins when both are given.
+  - [x] Keywords (`active`, `next`, `previous`), `0` and negative numbers are still refused and delete nothing.
+  - [x] A number that names no sprint answers `Sprint #N not found`.
+  - [x] The tool's description of `sprint` and `docs/help/mcp-tools.md` (`sprint_delete`) say a number works.
+  - [x] A test that failed before the fix covers the number (next to `dev1696_sprint_references_test.rs`).
 tags:
 - spare
 history:
@@ -48,3 +82,64 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T15:29:29.194072+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:29:30.766520+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d7adef7c389898aeec695cc512f69391412ceaa81ad501ba6cef7e341f603a6
+- at: 2026-12-27T15:32:59.657335+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:32:59.948569+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:33:00.200088+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:33:00.422506+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:33:00.689071+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:33:00.931744+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:33:01.596927+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2097"]}'
+- at: 2026-12-27T15:33:11.102785+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T15:34:17.666249+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2101"]}'
+fix_provider: claude

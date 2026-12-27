@@ -20,6 +20,8 @@ Every MCP tool can be invoked directly (`method: "task/list"`) or through `tools
 
 ## Task Tools
 
+**Ticket numbers:** the tools that take `project` next to `id` or `ids[]` (`task_get`, `task_timeline`, `task_delete`, `task_restore`, `task_archive`, `task_unarchive` and the reference tools) also accept a number without its prefix, such as `"12"`. With `project` (a prefix in any letter case, or a project's name) it names that project's ticket only; without it, the default project's ticket, else the only ticket with that number. A number that fits no ticket, or several with none in the default project, is an error (an entry in `failed[]` for the bulk tools) and changes nothing. `task_update`, the comment tools and `task_move`, whose `project` is the target, need the full ID, such as `AUTH-12`.
+
 ### `whoami`
 - **Params:** optional `explain` (bool).
 - **Behavior:** resolves the user identity used for `@me`.
@@ -35,7 +37,7 @@ Every MCP tool can be invoked directly (`method: "task/list"`) or through `tools
 - **Type Alias:** A non-null `type` takes precedence over `task_type`; `type: null` permits the alias. This precedence is consistent in create, patch, and list filters, and REST follows it too.
 
 ### `task_get`
-- **Params:** `id` (required), optional `project` override to disambiguate numeric IDs, and `include_deleted` (bool, default false).
+- **Params:** `id` (required), optional `project`, and `include_deleted` (bool, default false).
 - **Response:** Pretty-printed `TaskDTO` for the requested record. Every `TaskDTO` has `url`, the ticket's web link, while the workspace sets [`server.public_url`](./config-reference.md).
 
 ### `task_timeline`

@@ -1,16 +1,45 @@
 title: lotar completions install writes the scripts into the current folder when XDG_DATA_HOME, ZDOTDIR or ZSH is set but empty
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T15:16:02.289603+00:00
-modified: 2026-12-27T15:16:28.205643+00:00
+modified: 2026-12-27T15:29:05.143012+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1976
   - DEV-2096
+comments:
+- date: 2026-12-27T15:28:55.319622+00:00
+  author: claude
+  text: |-
+    `lotar completions install` no longer writes into the current folder when `XDG_DATA_HOME`, `ZDOTDIR` or `ZSH` is set but empty.
+
+    - An empty variable now counts as unset: bash and powershell go under `~/.local/share`, zsh takes the next location in the documented order. Variables with a value work as before.
+    - All reads share one helper, `env_dir`, in `crates/lotar-lib/src/cli/handlers/completions.rs`.
+    - The new test in `crates/lotar-lib/tests/completions_command_test.rs` failed first (`wrote ["powershell", "zsh", "bash-completion"] to the working directory`) and passes now. It also checks the zsh order and that the working directory stays empty.
+    - `docs/help/completions.md` says that an empty variable counts as unset.
+    - No overlap with `main`; no other running thread works on these files.
+  report:
+    commits:
+    - hash: 52ba8f7ca
+      what: empty variables count as unset in completions install
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^completions_command_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T151628.437Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa32bd426030ad08b5ef1d009ab11ed5444377fc187e54f7cb9f94b679ecc710b
 description: |-
   ## Problem
 
@@ -27,13 +56,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, in `crates/lotar-lib/tests/completions_command_test.rs`: each of the three variables empty, with a temporary home folder and working directory
-  - [ ] Empty `XDG_DATA_HOME`: bash and powershell go under `$HOME/.local/share`, zsh to `$HOME/.zsh/completions/_lotar`
-  - [ ] Empty `ZDOTDIR` or `ZSH`: zsh takes the next location in the documented order (`ZDOTDIR`, `ZSH`, `XDG_DATA_HOME`, `$HOME/.zsh`)
-  - [ ] Nothing is written to the working directory in these cases
-  - [ ] Variables with a value work as before
-  - [ ] All reads share one helper instead of repeating the filter
-  - [ ] `docs/help/completions.md` says that an empty variable counts as unset
+  - [x] A failing test comes first, in `crates/lotar-lib/tests/completions_command_test.rs`: each of the three variables empty, with a temporary home folder and working directory
+  - [x] Empty `XDG_DATA_HOME`: bash and powershell go under `$HOME/.local/share`, zsh to `$HOME/.zsh/completions/_lotar`
+  - [x] Empty `ZDOTDIR` or `ZSH`: zsh takes the next location in the documented order (`ZDOTDIR`, `ZSH`, `XDG_DATA_HOME`, `$HOME/.zsh`)
+  - [x] Nothing is written to the working directory in these cases
+  - [x] Variables with a value work as before
+  - [x] All reads share one helper instead of repeating the filter
+  - [x] `docs/help/completions.md` says that an empty variable counts as unset
 tags:
 - cli
 - spare
@@ -59,3 +88,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T15:25:22.963187+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:25:24.424676+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa32bd426030ad08b5ef1d009ab11ed5444377fc187e54f7cb9f94b679ecc710b
+- at: 2026-12-27T15:28:55.117475+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T15:29:05.143012+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

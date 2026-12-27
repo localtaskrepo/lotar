@@ -1,15 +1,51 @@
 title: 'Sprint stats and summary: the same numbers, timeline and Points/Hours text are written twice'
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T15:21:15.179772+00:00
-modified: 2026-12-27T15:21:46.056208+00:00
+modified: 2026-12-27T15:34:27.844970+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2099
+  - DEV-2100
+comments:
+- date: 2026-12-27T15:34:17.433643+00:00
+  author: claude
+  text: |-
+    Sprint stats and summary now share one calculation and one Points/Hours text; output is unchanged.
+
+    - `sprint_reports.rs`: new private `compute_sprint_report` builds the counts, hours, points and timeline for both reports; `effort_payload` replaces the hours and points copies.
+    - `details/text.rs`: `emit_effort` writes the Points and Hours lines and the capacity warning for both.
+    - `reporting/helpers.rs`: its `format_duration` is gone; the text uses the one in `sprint_timing.rs`. The task one stays.
+    - 98 lines added, 253 removed; no option, setting or public field added.
+    - Compared the build before and after on 6 sprints: capacity exceeded with a blocked ticket, no dates, no tasks, overdue, closed, empty. Text and JSON of both commands, REST and MCP `sprint_summary`: 32 of 36 identical, 4 differ only in seconds elapsed between the two runs. Stats has no REST or MCP answer.
+    - No overlap with `main` in these files; DEV-2100, running now, changes other files.
+  report:
+    commits:
+    - hash: 0b5d76029
+      what: shared sprint report numbers, effort text and format_duration
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (sprint, dev1720, dev21, dev58 filters)
+      result: passed
+      reason: 261 tests
+    - command: before/after comparison of CLI, REST and MCP output
+      result: passed
+      reason: 36 outputs
+    - command: npm run test:changed
+      result: passed
+      reason: picked no specs, the change is Rust only
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T152146.283Z-18
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1681c12f6973cb4cabc90c5af165d72e27942a71e67eeb8843be842b81ffc016
 description: |-
   The sprint reports hold copied code, so a fix to one report can miss the other. Found with `jscpd` in DEV-2099; no wrong output is known today.
 
@@ -19,11 +55,11 @@ description: |-
 
   ## Done when
 
-  - [ ] The shared numbers and timeline of stats and summary are computed in one place in `sprint_reports.rs`.
-  - [ ] The Points and Hours text is written in one place in `text.rs`, for both reports.
-  - [ ] One sprint `format_duration` is left, used by all its callers; the separate one for tasks (`cli::handlers::task::format_duration`) stays.
-  - [ ] Text and JSON of `lotar sprint stats` and `lotar sprint summary`, and the REST and MCP answers, are unchanged: same fields, order, wording and warnings. Compare before and after for a sprint with points, hours, capacity exceeded, a blocked ticket, and one without dates.
-  - [ ] No option, setting or public field is added; the change removes more lines than it adds.
+  - [x] The shared numbers and timeline of stats and summary are computed in one place in `sprint_reports.rs`.
+  - [x] The Points and Hours text is written in one place in `text.rs`, for both reports.
+  - [x] One sprint `format_duration` is left, used by all its callers; the separate one for tasks (`cli::handlers::task::format_duration`) stays.
+  - [x] Text and JSON of `lotar sprint stats` and `lotar sprint summary`, and the REST and MCP answers, are unchanged: same fields, order, wording and warnings. Compare before and after for a sprint with points, hours, capacity exceeded, a blocked ticket, and one without dates.
+  - [x] No option, setting or public field is added; the change removes more lines than it adds.
 tags:
 - spare
 history:
@@ -43,3 +79,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T15:30:40.271394+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:30:41.779458+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1681c12f6973cb4cabc90c5af165d72e27942a71e67eeb8843be842b81ffc016
+- at: 2026-12-27T15:34:17.247945+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T15:34:17.666447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2100"]}'
+- at: 2026-12-27T15:34:27.844970+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
