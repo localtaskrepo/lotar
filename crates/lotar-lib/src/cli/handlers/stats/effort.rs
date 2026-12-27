@@ -144,7 +144,7 @@ pub(crate) fn run(
 
     let cfg = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {}", e))?;
 
-    let mut spellings = super::common::Spellings::configured(&group_key, scope_project.as_deref(), resolver)?;
+    let mut spellings = crate::services::spellings::Spellings::configured(&group_key, scope_project.as_deref(), resolver)?;
 
     // Aggregate: keep both time hours and points totals to support unit modes
     let mut agg: BTreeMap<String, Group> = BTreeMap::new();

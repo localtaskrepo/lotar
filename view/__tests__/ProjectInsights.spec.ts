@@ -494,6 +494,23 @@ describe('ProjectInsights', () => {
         expect(openTaskPanel).toHaveBeenCalledWith({ taskId: 'A-1' })
     })
 
+    it('counts work assigned to the signed-in person in another letter case as theirs (DEV-2158)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                open: [
+                    open('A-1', { assignee: 'ANA' }),
+                    open('A-2', { assignee: 'ana' }),
+                    open('A-3', { assignee: '@ana' }),
+                ],
+                completed: [done('A-4', { assignee: 'Ana' })],
+            }),
+        )
+        await mountInsights()
+        await openLens('mine')
+        expect(tile('Assigned to me')).toBe('2')
+        expect(tile('Completed')).toBe('1')
+    })
+
     it('counts my work due today among the next 7 days (DEV-1467)', async () => {
         api.insights.mockResolvedValue(
             answer({

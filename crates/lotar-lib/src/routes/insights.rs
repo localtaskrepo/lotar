@@ -45,6 +45,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                     waiting: waiting.map(|status| status.as_str().to_string()).collect(),
                     wont_do: config.issue_wont_do_states.iter().flat_map(|list| &list.values).map(|status| status.as_str().to_string()).collect(),
                     bug_types: config.bug_types(),
+                    members: config.members,
                 },
             );
         }

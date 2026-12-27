@@ -130,6 +130,8 @@ Defaults: `--limit 20`.
 
 Statuses, priorities and types that differ only in upper and lower case count as one, in the spelling of the configured list: tickets saved as `high` and `High` are both `High`. With `--global`, the first project (by name) that lists the value gives the spelling. A value in no list keeps the spelling of the ticket changed last. The ticket files stay as they are.
 
+Assignees and reporters count the same way, with the names in [`members`](./config-reference.md) as the list: tickets assigned to `bob` and `BOB` count as one person, as `lotar list assignee:bob` finds both. An agent such as `@fix` stays apart from a person named `fix`.
+
 To bucket by custom metadata (for example a `product` field), use:
 
 ```bash
@@ -260,7 +262,7 @@ Aggregate effort estimates across tasks (snapshot). Effort strings support h (ho
 Options:
 - `--by <key>` grouping key. Built-ins: assignee, reporter, type, status, priority, project, tag. Declared custom fields are accepted directly (e.g., `--by sprint`). You can also use `field:<name>` explicitly. Default: `assignee`.
   - Any other name is an error, so a typo is not taken for a result. A bare name must be declared in `custom.fields` of a project the command covers (with `--global`, any of them); the default `*` wildcard does not count. `field:<name>` groups by any custom field, declared or not.
-  - Statuses, priorities and types that differ only in upper and lower case are one group, named as in [distribution](#distribution).
+  - Statuses, priorities, types, assignees and reporters that differ only in upper and lower case are one group, named as in [distribution](#distribution).
   - Tickets without a value are the row `(none)` in text output, and have `"key": ""` in JSON.
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
 - `--unit hours|days|weeks|points|auto` select output unit; auto picks hours for each group that has any, else points. Default: `hours`.
@@ -311,7 +313,8 @@ lotar stats comments-by-author [--limit N] [--global]
 
 JSON items are `{"author": "alice", "comments": 2}`. Comments written before
 lotar recorded authors count together under `"author": null`, shown as
-`(no author)` in text output.
+`(no author)` in text output. Names that differ only in upper and lower case
+are one author, named as assignees are in [distribution](#distribution).
 
 Notes:
 - Both commands default to `--limit 20`; raise it for larger leaderboards.

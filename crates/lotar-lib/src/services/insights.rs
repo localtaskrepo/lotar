@@ -6,6 +6,7 @@ use crate::api_types::{
     InsightsActorKind, InsightsBucket, InsightsCompletedBy, InsightsCompletedTask, InsightsCount, InsightsGroup, InsightsOpenTask, InsightsPeriodStats,
     InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO, TaskDueBucketDTO,
 };
+use crate::services::spellings::Spellings;
 use crate::types::TaskType;
 use crate::utils::time::{StoredDue, parse_stored_due};
 use jiff::civil::Date;
@@ -68,7 +69,7 @@ pub fn status_key(value: &str) -> String {
     value.chars().filter(|c| !c.is_whitespace() && *c != '_' && *c != '-').flat_map(char::to_lowercase).collect()
 }
 
-/// What a project's statuses and types mean to Insights, from its config.
+/// What a project's statuses, types and names mean to Insights, from its config.
 #[derive(Debug, Clone, Default)]
 pub struct ProjectRoles {
     /// Its first configured status: with the starting status its history shows, it is "not started".
@@ -80,6 +81,8 @@ pub struct ProjectRoles {
     pub wont_do: Vec<String>,
     /// Its `issue.bug_types` (DEV-1875), case aside.
     pub bug_types: Vec<TaskType>,
+    /// Its `members`: their spelling names a person on the page (DEV-2158).
+    pub members: Vec<String>,
 }
 
 /// What an actor or assignee is (DEV-1466): `@` names are agent queues, `automation` and `lotar` automation, agent
@@ -139,6 +142,8 @@ struct StatusChange {
 
 struct Timeline<'a> {
     task: &'a TaskDTO,
+    /// The task's assignee, in the page's one spelling of the name ([`name_people`]).
+    assignee: Option<String>,
     created: Option<i64>,
     changes: Vec<StatusChange>,
     /// History entries and comments: time and actor.
@@ -310,6 +315,7 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashS
     }
     Timeline {
         task,
+        assignee: task.assignee.clone(),
         created,
         changes,
         entries,
@@ -606,6 +612,22 @@ fn activity_by_actor(timelines: &[Timeline], range: InsightsRange) -> Vec<Insigh
     list
 }
 
+/// Gives everyone in `timelines` one spelling, whatever the letter case in the files (DEV-2158): that of the first
+/// project by name whose `members` list them, else that of the first task that names them. `@fix` stays apart from `fix`.
+fn name_people(timelines: &mut [Timeline], configured: &HashMap<String, ProjectRoles>) {
+    let mut spellings = Spellings::default();
+    let by_name: BTreeMap<&String, &ProjectRoles> = configured.iter().collect();
+    for member in by_name.values().flat_map(|project| &project.members) {
+        spellings.of(member.trim().to_string());
+    }
+    for timeline in timelines {
+        let names = timeline.assignee.iter_mut().chain(&mut timeline.closed_by).chain(timeline.entries.iter_mut().map(|(_, actor)| actor));
+        for name in names {
+            *name = spellings.of(name.trim().to_string());
+        }
+    }
+}
+
 /// Projects of `tasks`, each once.
 pub fn projects_of(tasks: &[TaskDTO]) -> Vec<String> {
     let mut projects: Vec<String> = tasks.iter().map(|task| project_of(&task.id).to_string()).collect();
@@ -614,7 +636,8 @@ pub fn projects_of(tasks: &[TaskDTO]) -> Vec<String> {
     projects
 }
 
-/// Everything the Insights page shows for `tasks` (already filtered, deleted ones too when the filter asks for them).
+/// Everything the Insights page shows for `tasks` (already filtered, deleted ones too when the filter asks for them),
+/// the ones changed last first: they name people no `members` list has.
 /// `configured` holds what each project's statuses and types mean, from its config. `agents` names agent runners and profiles, lower case,
 /// for [`actor_kind`].
 pub fn compute(
@@ -640,7 +663,7 @@ pub fn compute(
     let waiting = keys_of(|statuses| &statuses.waiting);
     let wont_do = keys_of(|statuses| &statuses.wont_do);
     let none = HashSet::new();
-    let timelines: Vec<Timeline> = live
+    let mut timelines: Vec<Timeline> = live
         .iter()
         .map(|task| {
             let project = project_of(&task.id);
@@ -650,6 +673,7 @@ pub fn compute(
             Timeline { wont_do: dropped, bug, ..timeline }
         })
         .collect();
+    name_people(&mut timelines, configured);
 
     let range = period_range(period, now, tz, &timelines);
     let previous = (!matches!(period, InsightsPeriod::All)).then(|| InsightsRange { start: 2 * range.start - range.end, end: range.start });
@@ -679,7 +703,7 @@ pub fn compute(
             status: t.task.status.clone(),
             priority: t.task.priority.clone(),
             task_type: t.task.task_type.clone(),
-            assignee: t.task.assignee.clone(),
+            assignee: t.assignee.clone(),
             created: t.created,
             due_date: t.task.due_date.clone(),
             due_bucket: due_bucket(t.task.due_date.as_deref(), today, tz),
@@ -697,7 +721,7 @@ pub fn compute(
             Some(InsightsCompletedTask {
                 id: t.task.id.clone(),
                 title: t.task.title.clone(),
-                assignee: t.task.assignee.clone(),
+                assignee: t.assignee.clone(),
                 closed_by: t.closed_by.clone(),
                 done_at: t.done_at?,
                 cycle_days: cycle_days(t),
@@ -742,7 +766,7 @@ pub fn compute(
         completed_by: InsightsCompletedBy {
             task_type: groups(&completed, &buckets, |t| text(t.task.task_type.as_str())),
             priority: groups(&completed, &buckets, |t| text(t.task.priority.as_str())),
-            assignee: groups(&completed, &buckets, |t| text(t.task.assignee.as_deref().unwrap_or(""))),
+            assignee: groups(&completed, &buckets, |t| t.assignee.clone().unwrap_or_default()),
             project: groups(&completed, &buckets, |t| project_of(&t.task.id).to_string()),
             closer: groups(&completed, &buckets, |t| t.closed_by.clone().unwrap_or_default()),
         },

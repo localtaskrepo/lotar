@@ -36,6 +36,7 @@ fn todo_first(projects: &[&str]) -> HashMap<String, ProjectRoles> {
         waiting: vec!["Blocked".to_string(), "HelpNeeded".to_string()],
         wont_do: vec!["Dropped".to_string()],
         bug_types: vec![TaskType::from("Bug")],
+        ..Default::default()
     };
     projects.iter().map(|project| (project.to_string(), statuses.clone())).collect()
 }
@@ -436,6 +437,33 @@ fn completion_goes_to_whoever_made_the_done_move() {
     assert_eq!(kind("@merge"), Some(InsightsActorKind::Queue));
     assert_eq!(kind("@fix"), Some(InsightsActorKind::Queue), "an open task's assignee");
     assert_eq!(actor_kind("LoTaR", &agents()), InsightsActorKind::Automation);
+}
+
+/// DEV-2158: one name per person, in the spelling of `members`, else of the ticket listed first; `@fix` is no person.
+#[test]
+fn a_person_counts_once_whatever_the_letter_case() {
+    let now = ms("2026-02-01T00:00:00Z");
+    let closed = |id: &str, person: &str| {
+        let moved = json!({"at": "2026-01-12T00:00:00Z", "actor": person, "changes": [{"field": "status", "old": "Todo", "new": "Done"}]});
+        task(&json!({"id": id, "status": "Done", "assignee": person, "history": [moved]}), true)
+    };
+    let open = |id: &str, person: &str| task(&json!({"id": id, "assignee": person}), false);
+    let tasks =
+        [open("P-1", "BOB"), closed("P-2", "bob"), closed("P-3", "Bob"), open("P-4", "AMY"), closed("P-5", "amy"), open("P-6", "@fix"), open("P-7", "fix")];
+    let mut configured = todo_first(&["A", "P"]);
+    configured.get_mut("A").expect("A").members = vec!["Bob".to_string()];
+    configured.get_mut("P").expect("P").members = vec!["bob".to_string()];
+    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &configured, &agents());
+
+    let open: Vec<Option<&str>> = answer.open.iter().map(|row| row.assignee.as_deref()).collect();
+    assert_eq!(open, [Some("Bob"), Some("AMY"), Some("@fix"), Some("fix")]);
+    let counts = |groups: &[InsightsGroup]| groups.iter().map(|group| (group.key.clone(), group.count)).collect::<Vec<_>>();
+    let expected = [("Bob".to_string(), 2), ("AMY".to_string(), 1)];
+    assert_eq!(counts(&answer.completed_by.assignee), expected);
+    assert_eq!(counts(&answer.completed_by.closer), expected);
+    assert_eq!(answer.activity.iter().map(|entry| (entry.key.clone(), entry.count)).collect::<Vec<_>>(), expected);
+    assert!(answer.completed.iter().all(|row| row.assignee == row.closed_by));
+    assert_eq!(answer.actor_kinds.keys().collect::<Vec<_>>(), ["@fix", "AMY", "Bob", "fix"]);
 }
 
 #[test]

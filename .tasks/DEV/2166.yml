@@ -1,0 +1,63 @@
+title: 'Relationship check, graph and repair over REST and MCP refuse a project in another letter case or by name: delt or Delta instead of DELT'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T21:33:19.902740+00:00
+modified: 2026-12-27T21:33:46.937285+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2165
+  - DEV-2156
+  - DEV-2150
+description: |-
+  The relationship check, graph and repair take a project over REST and MCP only as its folder spells it. The command line and the other tools (`task_list`, `sprint_backlog`, `release_backlog`, `config_show`) also take another letter case or the project's name. An agent that passes `delt` gets "does not exist" for a project that exists. Found in spare pass DEV-2165.
+
+  ## Reproduce
+
+  Run with `0.18.0-next.67` in a scratch workspace whose project `DELT` is named `Delta` (`lotar add B -p Delta`):
+
+  | Call | `DELT` | `delt`, `Delta`, `delta` |
+  | --- | --- | --- |
+  | `lotar task relationships check --project ...`, `graph` | works | works |
+  | MCP `relationship_check`, `relationship_graph`, `relationship_repair` | works | `Relationship project scope 'delt' does not exist` |
+  | `GET /api/relationships/check?project=`, `graph` | works | `400 INVALID_ARGUMENT`, same message (`delt` and `Delta` tried) |
+  | `POST /api/relationships/repair` with `{"project": ...}` | not tried | `400`, same message (`delt` tried) |
+
+  ## Cause (read in the code)
+
+  `validate_scope` in `crates/lotar-tasks/src/services/relationships/check.rs` compares the prefix with `==`, and the later filters use the name as typed. The command line resolves the name before it calls the service. `existing_project` and `find_project_here_or_nested` in `crates/lotar-core/src/utils/project.rs` already do this for other callers; reuse one. The check also covers workspaces nested next to this one, so those must keep working.
+
+  DEV-2150 and DEV-2156 fixed the same for other endpoints; neither touches relationships. DEV-2156 edits the same `project` note in `docs/help/api-quick-reference.md`.
+
+  ## Done when
+
+  - [ ] MCP `relationship_check`, `relationship_graph` and `relationship_repair` (preview and apply) answer for `delt`, `Delta` and `delta` as for `DELT`.
+  - [ ] REST `/api/relationships/check`, `/graph` and `/repair` do the same.
+  - [ ] If two projects differ only in letter case, the one spelled as typed is meant; a prefix wins over another project's name.
+  - [ ] An unknown project is still an error and changes nothing. `lotar task relationships` behaves as before.
+  - [ ] A project in a nested workspace next to this one is still found.
+  - [ ] Failing tests first, for REST and MCP.
+  - [ ] `docs/help/mcp-tools.md` (Relationship Tools), the `project` note in `docs/help/api-quick-reference.md` and `docs/openapi.json` say which spellings are accepted.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-27T21:33:21.069209+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T21:33:46.742713+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-27T21:33:46.937285+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

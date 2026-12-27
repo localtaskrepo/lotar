@@ -1,12 +1,60 @@
 title: 'Spare pass (2026-12-25T07, round 91): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T19:35:55.858803+00:00
-modified: 2026-12-27T19:35:57.109952+00:00
+modified: 2026-12-27T21:33:37.655214+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2166
+  - DEV-123
+comments:
+- date: 2026-12-27T21:33:28.796958+00:00
+  author: claude
+  text: |-
+    Spare pass done: one small bug filed. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-2166** (Low): the relationship check, graph and repair refuse a project in another letter case or by its name (`delt` or `Delta` for `DELT`) over REST and MCP. The command line accepts them. Reproduced with the installed `0.18.0-next.67` in a scratch project; the cause was read in the code.
+
+    Looked at, not filed:
+
+    - **MCP tools:** about 90 calls on tickets, sprints, releases, relationships, references, questions, config and agent jobs. Nothing else worth a ticket.
+    - **Small doc slip:** `docs/help/mcp-tools.md` says `sprint_remove` takes the same parameters as `sprint_add`, but it refuses `force_archived`. It doesn't need it: archived tickets can be removed without it.
+    - **Dependencies:** `npm outdated` lists 13 packages, including `mermaid` 13 and TypeScript 7 (DEV-123), for the monthly pass. Rust crates weren't checked for newer versions.
+    - **`scorecard.ts`:** ran, but I read only its lotar lines.
+
+    Not covered: the web UI in a browser, real sync, running agent jobs and test coverage. I didn't run the skills `security`, `major-upgrades` and `doc-drift` (not in this session); `deslop` needs a code diff.
+
+    Filed: DEV-2166
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md at its 8 KB limit and DEV-1423 past due, both known
+    - command: CI on main
+      result: not_run
+      reason: still queued or running for abcffc01c; Quality Assurance and CodeQL passed on 5cd73bab2
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-2166
+  job: job-20261227T213004.739Z-18
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8328a2d6e8d0bc8aa7c4b895e3ec7c1f3c7bffc9aaa07b0a6ca69eb7c8a0ece
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +86,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:30:17.618997+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:30:18.903016+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8328a2d6e8d0bc8aa7c4b895e3ec7c1f3c7bffc9aaa07b0a6ca69eb7c8a0ece
+- at: 2026-12-27T21:33:20.307712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2166"]}'
+- at: 2026-12-27T21:33:29.007749+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-27T21:33:37.655214+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

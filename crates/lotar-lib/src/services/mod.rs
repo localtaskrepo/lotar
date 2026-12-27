@@ -14,6 +14,7 @@ pub mod project_service;
 pub mod repo_file_service;
 pub mod scan_anchor_service;
 pub mod scan_service;
+pub(crate) mod spellings;
 pub mod sync_report_service;
 pub mod sync_service;
 pub mod task_field_diff;

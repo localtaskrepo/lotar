@@ -22,7 +22,7 @@ pub(crate) fn run(
         crate::cli::args::stats::StatsDistributionField::Tag => "tag",
     };
 
-    let mut spellings = super::common::Spellings::configured(field_name, scope_project.as_deref(), resolver)?;
+    let mut spellings = crate::services::spellings::Spellings::configured(field_name, scope_project.as_deref(), resolver)?;
     let mut spelled = |value: String| match &mut spellings {
         Some(spellings) => spellings.of(value),
         None => value,
@@ -42,12 +42,10 @@ pub(crate) fn run(
                 *freq.entry(spelled(t.task_type.to_string())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Assignee => {
-                let key = t.assignee.unwrap_or_default();
-                *freq.entry(key).or_insert(0) += 1;
+                *freq.entry(spelled(t.assignee.unwrap_or_default())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Reporter => {
-                let key = t.reporter.unwrap_or_default();
-                *freq.entry(key).or_insert(0) += 1;
+                *freq.entry(spelled(t.reporter.unwrap_or_default())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Project => {
                 // Group by project prefix embedded in ID

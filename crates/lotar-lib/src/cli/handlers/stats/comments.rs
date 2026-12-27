@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use super::common::{emit_items, header, list_tasks, ranked_counts, scope_project};
 use crate::output::OutputRenderer;
+use crate::services::spellings::Spellings;
 use crate::workspace::TasksDirectoryResolver;
 
 struct CommentRanking {
@@ -52,9 +53,11 @@ pub(crate) fn run_by_author(
 ) -> LoTaRResult<()> {
     let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
+    // Authors are people, spelled as reporters are (DEV-2158).
+    let mut spellings = Spellings::configured("reporter", scope.as_deref(), resolver)?.unwrap_or_default();
     let mut counts: HashMap<Option<String>, usize> = HashMap::new();
     for comment in tasks.into_iter().flat_map(|(_, task)| task.comments).filter(|comment| !comment.is_deleted()) {
-        *counts.entry(comment.author).or_insert(0) += 1;
+        *counts.entry(comment.author.map(|author| spellings.of(author))).or_insert(0) += 1;
     }
     let mut rows: Vec<(Option<String>, usize)> = counts.into_iter().collect();
     rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));

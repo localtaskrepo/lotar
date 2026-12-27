@@ -1,17 +1,19 @@
 title: 'Automation docs: taking an archived ticket out of a sprint with --force-archived runs its rules, the docs say nothing fires'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T19:12:27.483359+00:00
-modified: 2026-12-27T20:11:02.380483+00:00
+modified: 2026-12-27T21:33:52.306540+00:00
 effort: 1.65pt
 relationships:
   depends_on:
   - DEV-2147
   related:
   - DEV-2147
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c61354e4e3c3f12bd6effcc011583b15336830b890c5971b45f3374673d4d2
 description: |-
   `docs/help/automation.md` (the paragraph DEV-2147 adds after "The sprint and release events skip tasks…") says taking a deleted or archived task out of a sprint fires nothing. The code fires the rules for an archived task when the global `--force-archived` flag (REST `?force_archived=true`, MCP `force_archived: true`) is set: `fire_sprint_changed` in `crates/lotar-tasks/src/services/sprint_assignment.rs` skips only the tasks `ensure_task_assignable` refuses, and the force guard lets archived ones through.
 
@@ -47,3 +49,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:33:50.884483+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:33:52.306540+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c61354e4e3c3f12bd6effcc011583b15336830b890c5971b45f3374673d4d2

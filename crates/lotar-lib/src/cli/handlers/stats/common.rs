@@ -12,6 +12,7 @@ use crate::api_types::TaskDTO;
 use crate::config::resolution::config_for_project;
 use crate::config::types::ResolvedConfig;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::spellings::Spellings;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::utils::filesystem::list_visible_subdirs;
@@ -51,19 +52,16 @@ pub(crate) fn covered_configs(configs: &[ResolvedConfig]) -> &[ResolvedConfig] {
     if configs.len() > 1 { &configs[1..] } else { configs }
 }
 
-/// One spelling for each status, priority or type, whatever the letter case
-/// in the ticket files (DEV-1930).
-#[derive(Default)]
-pub(crate) struct Spellings(HashMap<String, String>);
-
 impl Spellings {
-    /// The spellings of the covered projects' lists for `field`, the first
-    /// project's where they differ. `None` for a field without such a list.
+    /// The spellings of the covered projects' lists for `field` (`members` for
+    /// the people fields), the first project's where they differ. `None` for a
+    /// field without such a list.
     pub(crate) fn configured(field: &str, scope_project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Option<Self>> {
         let values: fn(&ResolvedConfig) -> Vec<&str> = match field {
             "status" => |config| config.issue_states.values.iter().map(|value| value.as_str()).collect(),
             "priority" => |config| config.issue_priorities.values.iter().map(|value| value.as_str()).collect(),
             "type" => |config| config.issue_types.values.iter().map(|value| value.as_str()).collect(),
+            "assignee" | "reporter" => |config| config.members.iter().map(String::as_str).collect(),
             _ => return Ok(None),
         };
         let configs = scope_configs(scope_project, resolver)?;
@@ -72,11 +70,6 @@ impl Spellings {
             spellings.of(value.to_string());
         }
         Ok(Some(spellings))
-    }
-
-    /// The spelling to count `value` under. One that isn't known yet keeps its own.
-    pub(crate) fn of(&mut self, value: String) -> String {
-        self.0.entry(value.to_ascii_lowercase()).or_insert(value).clone()
     }
 }
 

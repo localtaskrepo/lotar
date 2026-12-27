@@ -63,7 +63,8 @@ import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 const { me, priorities, periodLabel, open, completed, overdue, dueNext7Days, wip, statusParts, openTasks, openTask } =
   useInsights()
 
-const isMine = (task: { assignee?: string }) => !!me.value && task.assignee === me.value
+// Letter case aside, as the task list's `assignee:@me` (DEV-2158).
+const isMine = (task: { assignee?: string }) => !!me.value && task.assignee?.toLowerCase() === me.value.toLowerCase()
 const myOpen = computed(() => open.value.filter(isMine))
 const myWip = computed(() => wip.value.filter(isMine))
 const myOverdue = computed(() => overdue.value.filter(isMine))
