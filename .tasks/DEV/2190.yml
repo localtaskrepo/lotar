@@ -1,17 +1,17 @@
 title: 'Insights: a click on the tag ui also opens tickets tagged guide, so the list holds more than the row counts'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:56:46.057346+00:00
-modified: 2026-12-27T23:39:19.790968+00:00
+modified: 2026-12-28T01:01:00.667267+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2184
   - DEV-2197
   - DEV-2189
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:24:18.226800+00:00
   author: claude
@@ -108,6 +108,46 @@ comments:
       result: not_run
       reason: merge runs full suite
   job: job-20261227T233221.750Z-37
+- date: 2026-12-28T00:56:38.037999+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2190` is in `main`.
+
+    - Rebased `agent/DEV-2190` onto `main` (`ac999847782e`): `3b77d8ac2627`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `3b77d8ac2627`: https://github.com/localtaskrepo/lotar/actions/runs/52196214071
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2190` onto `main` (`90e84df9b548`): `faf9e3ee43c0`
+    - The CI run passed on `3b77d8ac2627`, and the rebase onto `main` was clean: `faf9e3ee43c0` landed without a new run
+    - Fast-forwarded `main` to `faf9e3ee43c0`
+    - Amended the pending `.tasks` changes into the merged commit: `79f682ae352d`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[insights:tag-click-substring]`
+  report:
+    commits:
+    - hash: 79f682ae3
+      what: 'DEV-2190 Insights: a click on the tag ui also opens tickets tagged guide, so the list holds more than the row counts'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52196214071, on `3b77d8ac2627` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52196214071, on `3b77d8ac2627` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52196214071, on `3b77d8ac2627` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-28T01:00:56.296672+00:00
+  author: automation
+  text: DEV-2190 is on main (`@localtaskrepo/lotar` at `79f682ae3`, `step lotar` at `79f682ae3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 79f682ae352d9ca53f301797d8f2416f86ebbb33
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1c5396dfa66c983d6d7ce99f891cf23947f918de443044660f41d0d0a22216c
 - attachment: filter-help-after-dark-1440.4d0c33d57ed0c8f4cb8e530c7dc6ec15.png
@@ -135,6 +175,8 @@ references:
 - attachment: tasks-by-tag-before-light-1920.55f81443349e556fd62b6b6cc1f94132.png
 - attachment: tasks-by-tag-before-light-390.12615bfce6693a2ce33f273bf4a798a4.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d63152017da1816526aff5ea7ed85969c08873bd79790dda5616c726e283851
+releases:
+- 34
 description: |-
   **Found** (DEV-2184): the tag filter matches part of a tag. In a project with one ticket tagged `ui` and one tagged `guide`, `lotar list tag:ui` lists both, while Insights and `lotar stats tags` count 1 for `ui`. The rows of "Scope by tag" (Planning) and "Open work by" Tag (Overview) open that same filter. Tried with `lotar list`; the click itself was read in the code.
 
@@ -236,5 +278,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, ui, spare, review-passed
+    new: health, ui, spare
+- at: 2026-12-28T00:56:39.483148+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
+- at: 2026-12-28T01:00:55.973565+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T01:00:56.551864+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T01:00:57.037166+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-28T01:00:58.443539+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T01:01:00.358880+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T01:01:00.667267+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
     new: health, ui, spare
 fix_provider: claude

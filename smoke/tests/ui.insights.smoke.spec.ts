@@ -500,4 +500,47 @@ describe.concurrent('UI Insights (DEV-91)', () => {
             await workspace.dispose();
         }
     });
+
+    it('keeps the tag filter of the page when a tag row is clicked (DEV-2197)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            for (const tags of [['guide'], ['ui'], ['guide', 'ui'], ['guide', 'ui-kit']]) {
+                const { filePath } = await seedTask(workspace, {
+                    project: 'TAGS',
+                    title: `Tagged ${tags.join(' and ')}`,
+                });
+                const yaml = parse(await fs.readFile(filePath, 'utf8')) as Record<string, unknown>;
+                await fs.writeFile(filePath, stringify({ ...yaml, tags }));
+            }
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/insights?project=TAGS`, async (page) => {
+                    const listed = () => page.getByText(/^Tagged /).allInnerTexts();
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('4');
+                    const search = page.getByRole('combobox', { name: 'Search tasks with filter syntax' });
+                    await search.fill('tags:guide');
+                    await search.press('Enter');
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('3');
+                    await page.getByTestId('insights-tab-planning').click();
+                    const row = page
+                        .getByRole('list', { name: 'Open tasks per tag' })
+                        .locator('.bar-list__item')
+                        .filter({ has: page.getByText('ui', { exact: true }) });
+                    await expect.poll(() => row.innerText().then((text) => text.replace(/\s+/g, ' '))).toBe('ui 1');
+                    await row.click();
+                    await page.waitForURL((url) => url.pathname !== '/insights');
+                    await expect.poll(listed).toEqual(['Tagged guide and ui']);
+
+                    // Committing the search box again keeps the term.
+                    await search.press('Enter');
+                    await page.reload();
+                    await expect.poll(listed).toEqual(['Tagged guide and ui']);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

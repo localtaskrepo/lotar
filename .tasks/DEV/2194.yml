@@ -1,11 +1,10 @@
 title: 'Web ticket panel: changing a field back while its first save still runs loses the change back'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T23:18:20.982390+00:00
-modified: 2026-12-28T00:54:11.988386+00:00
+modified: 2026-12-28T00:56:00.354048+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1997
   - DEV-2199
   - DEV-2193
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:26:33.085639+00:00
   author: claude
@@ -89,9 +89,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52194975541, on `11e2b468a620` before a clean rebase'
+- date: 2026-12-28T00:55:51.891866+00:00
+  author: automation
+  text: DEV-2194 is on main (`@localtaskrepo/lotar` at `90e84df9b`, `step lotar` at `79f682ae3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 90e84df9b548e632d0ed6155c76584b5ea4d8608
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4716af482989c4f0849eab5a028591b6a75cd3dc402066deaa2de24f813ddb2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9ff84324cc6738bee0216c10f4cafeb0166d4a9a7b1015de326fb514677e155
+releases:
+- 34
 description: |-
   In the web ticket panel, edit a field, leave it, then put the old value back and leave it again before the first save has answered. Nothing is sent for the second edit, and the first save's answer puts the first edit back into the field and keeps it stored. It needs a slow server or quick hands.
 
@@ -120,7 +132,6 @@ description: |-
 tags:
 - web-ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T23:18:22.194082+00:00
   actor: claude
@@ -212,4 +223,37 @@ history:
   - field: tags
     old: web-ui, spare
     new: web-ui, spare, live-pending
+- at: 2026-12-28T00:55:51.554234+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:55:52.224356+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:55:52.698711+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2026-12-28T00:55:53.963533+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:56:00.051896+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T00:56:00.354048+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-closing
+    new: web-ui, spare
 fix_provider: claude

@@ -86,8 +86,25 @@ export function rows(entries: CountEntry[], mutedKey = '(none)', clickable = tru
     }))
 }
 
-/** Tasks must carry every `has` and `needs` kind, so a drill-down extends the page's own list; it replaces other filters. */
+/** A search term for tasks with the whole `tag`. Characters with a meaning in the pattern or the search box are escaped. */
+function wholeTagTerm(tag: string): string {
+    const pattern = tag.replace(
+        /[^\p{L}\p{M}\p{N}_-]/gu,
+        (char) => `\\x{${required(char.codePointAt(0), 'code point').toString(16)}}`,
+    )
+    return `tag:/^${pattern}$/`
+}
+
+/**
+ * Tasks must carry every `has` and `needs` kind, so a drill-down extends the page's own list. A `tags` filter means any
+ * of its tags, so next to the page's own one the clicked tag becomes a search term (DEV-2197). Other filters are replaced.
+ */
 function addFilter(target: Record<string, string>, key: string, value: string) {
+    if (key === 'tags' && target.tags) {
+        // A leading `=` already asks for the whole tag (DEV-2190).
+        target.q = [target.q, wholeTagTerm(value.replace(/^=/, ''))].filter(Boolean).join(' ')
+        return
+    }
     const extend = (key === 'has' || key === 'needs') && target[key]
     target[key] = extend ? [...new Set(`${target[key]},${value}`.split(','))].join(',') : value
 }

@@ -615,6 +615,29 @@ describe('ProjectInsights', () => {
         expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...query, priority: 'High' } })
     })
 
+    it('keeps the tag filter of the page when a tag row is clicked (DEV-2197)', async () => {
+        filterBar.hydration = [{ tags: 'guide', q: 'login' }]
+        api.insights.mockResolvedValue(answer({ open: [open('A-1', { tags: ['guide', "it's c++"] })] }))
+        await mountInsights()
+        await openLens('planning')
+        const clickTag = async (tag: string) => {
+            const row = wrapper!
+                .findAll('[aria-label="Open tasks per tag"] button')
+                .find((el) => el.text().startsWith(tag))
+            await row!.trigger('click')
+        }
+        await clickTag('guide')
+        expect(routerPush).toHaveBeenLastCalledWith({
+            path: '/',
+            query: { tags: 'guide', q: 'login tag:/^guide$/', has: 'open' },
+        })
+        await clickTag("it's")
+        expect(routerPush).toHaveBeenLastCalledWith({
+            path: '/',
+            query: { tags: 'guide', q: 'login tag:/^it\\x{27}s\\x{20}c\\x{2b}\\x{2b}$/', has: 'open' },
+        })
+    })
+
     it("opens open work by each project's own done states, not by status name (DEV-1894)", async () => {
         filterBar.hydration = [{ status: 'Todo,Shipped', has: 'tag', needs: 'effort' }]
         api.insights.mockResolvedValue(

@@ -3,7 +3,7 @@
 //! A port of `view/composables/useFilterGrammar.ts` (`parseFilterQuery`):
 //! plain words become the search text, `key:value` tokens with a known key
 //! become filters, `key=value` and `field:name=value` set a filter outright.
-//! Unknown `key:value` tokens, URLs, `/regex/` terms and fully quoted
+//! Unknown `key:value` tokens, URLs, `/regex/` and `tag:/regex/` terms and fully quoted
 //! literals stay search text. A leading minus on a filter excludes it
 //! (`-status:done`). `name<value`, `name<=value`, `name>value` and
 //! `name>=value` compare a version field (DEV-373) or a release's version
@@ -249,6 +249,16 @@ fn split_comparison(raw: &str) -> Option<(String, &'static str, String)> {
     Some((key, op, value))
 }
 
+/// `/regex/` or `tag:/regex/`, also with a leading minus.
+fn is_regex_term(raw: &str) -> bool {
+    let term = raw.strip_prefix('-').unwrap_or(raw);
+    let value = match term.split_once(':') {
+        Some((key, value)) if matches!(key.to_lowercase().as_str(), "tag" | "tags") => value,
+        _ => term,
+    };
+    value.starts_with('/')
+}
+
 fn is_field_key(key: &str) -> bool {
     key.to_lowercase().starts_with("field:")
 }
@@ -483,8 +493,10 @@ impl Parser {
             self.words.push(if whole.value.contains('"') { whole.value } else { format!("\"{}\"", whole.value) });
             return;
         }
-        // URLs and `/regex/` terms are search text even with `=` or `:`.
-        if is_url_like(raw) || raw.starts_with('/') || raw.starts_with("-/") {
+        // URLs and `/regex/` terms are search text even with `=` or `:`. So is
+        // `tag:/regex/`, as `title:/regex/` is: it adds to the tag filter
+        // instead of widening it (DEV-2197).
+        if is_url_like(raw) || is_regex_term(raw) {
             self.words.push(raw.to_string());
             return;
         }

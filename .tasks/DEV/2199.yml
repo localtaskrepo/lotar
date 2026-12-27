@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: antigravity
+assignee: '@fix'
 created: 2026-12-27T23:31:02.834835+00:00
-modified: 2026-12-27T23:31:30.658918+00:00
+modified: 2026-12-28T01:01:17.145637+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
   - [ ] A unit test in `view/__tests__/TaskPanel.staleSave.spec.ts` asserts that `api.updateTask` is called only once (no redundant retry) when a field put back behind a 409 takes the outside value, and fails before the fix.
 tags:
 - web-ui
+- spare
 history:
 - at: 2026-12-27T23:31:13.745652+00:00
   actor: claude
@@ -33,3 +35,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2194"]}'
+- at: 2026-12-28T01:01:16.955540+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-28T01:01:17.145637+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

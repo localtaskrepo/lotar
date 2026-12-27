@@ -510,8 +510,9 @@ function parseToken(
         return
     }
     // `/regex/` and `-/regex/` terms are search text even when the pattern
-    // contains `=` or `:` (DEV-197).
-    if (isUrlLike(raw) || /^-?\//.test(raw)) {
+    // contains `=` or `:` (DEV-197). So is `tag:/regex/`, as `title:/regex/`
+    // is: it adds to the tag filter instead of widening it (DEV-2197).
+    if (isUrlLike(raw) || /^-?(tags?:)?\//i.test(raw)) {
         words.push(raw)
         return
     }

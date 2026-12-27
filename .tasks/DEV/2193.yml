@@ -1,16 +1,16 @@
 title: A ticket saved as örs counts as open where the done status is Örs
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T23:09:02.752306+00:00
-modified: 2026-12-28T00:54:10.384710+00:00
+modified: 2026-12-28T00:56:06.251879+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2189
   - DEV-2194
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:19:04.683259+00:00
   author: claude
@@ -94,9 +94,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193657513, on `05cf06e9dcd7` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-28T00:56:01.983478+00:00
+  author: automation
+  text: DEV-2193 is on main (`@localtaskrepo/lotar` at `815b9bec9`, `step lotar` at `79f682ae3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 815b9bec9465488a1d00cfc48e060d748c0a6cfb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7ff80e80f86a089ec4a16475a221914c3eb26cf6b346197af2436581f26f65
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb616eed98ebab2c82a6fab4b5b864bd6c4c9a1058373f2f5dde834097426498
+releases:
+- 34
 description: |-
   **Found** (DEV-2189): with `issue.states: [Todo, Örs]`, where `Örs` is the done status, `lotar list has:open` lists a ticket saved as `örs`. One saved as `Örs` is left out, as it should be.
 
@@ -110,7 +122,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: letter-case:done-status
 history:
@@ -189,4 +200,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2194"]}'
+- at: 2026-12-28T00:56:01.676162+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:56:02.264128+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:56:02.814374+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-28T00:56:04.053516+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:56:06.000264+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T00:56:06.251879+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

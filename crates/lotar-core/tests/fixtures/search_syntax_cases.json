@@ -61,6 +61,20 @@
     }
   },
   {
+    "input": "tags:guide tag:/^ui$/",
+    "text": "tag:/^ui$/",
+    "filters": {
+      "tags": "guide"
+    }
+  },
+  {
+    "input": "-Tags:/^a=b:c$/ tag:\"/x/\"",
+    "text": "-Tags:/^a=b:c$/",
+    "filters": {
+      "tags": "/x/"
+    }
+  },
+  {
     "input": "owner:alice",
     "text": "",
     "filters": {
