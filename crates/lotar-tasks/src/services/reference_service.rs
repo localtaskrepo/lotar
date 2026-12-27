@@ -148,8 +148,7 @@ impl ReferenceService {
     pub fn attach_link_reference(storage: &mut Storage, task_id: &str, url: &str) -> LoTaRResult<ReferenceMutationOutcome> {
         Self::parse_task_id(task_id)?;
         let trimmed = required_value(url, "Missing url", Some("Link reference"))?;
-        let lower = trimmed.to_ascii_lowercase();
-        if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+        if has_refused_scheme(trimmed) {
             return Err(LoTaRError::ValidationError("Link reference protocol is not allowed".to_string()));
         }
         Self::add_reference(storage, task_id, LINK, trimmed.to_string())
@@ -300,11 +299,12 @@ impl ReferenceService {
         })
     }
 
-    /// Remove every reference whose slot holds exactly `value`.
+    /// Remove every reference whose slot holds `value` (trimmed, as the
+    /// callers pass it: a hand-edited file may store spaces around it).
     fn remove_reference(storage: &mut Storage, task_id: &str, slot: ReferenceSlot, value: String) -> LoTaRResult<ReferenceMutationOutcome> {
         Self::commit_reference_change(storage, task_id, slot.kind, false, move |task, changed| {
             let before_len = task.references.len();
-            task.references.retain(|r| (slot.get)(r) != Some(value.as_str()));
+            task.references.retain(|r| (slot.get)(r).map(str::trim) != Some(value.as_str()));
             if task.references.len() == before_len {
                 return false;
             }
@@ -599,6 +599,15 @@ fn required_value<'a>(value: &'a str, missing: &str, label: Option<&str>) -> LoT
     Ok(trimmed)
 }
 
+/// Whether a browser would run `link` or open its embedded content. Like the
+/// URL parser, it skips control characters and spaces in front and tabs and
+/// line breaks anywhere. The web UI checks stored links the same way
+/// (`linkHref` in `view/utils/taskAttachments.ts`).
+fn has_refused_scheme(link: &str) -> bool {
+    let address: String = link.trim_start_matches(|c| c <= ' ').chars().filter(|c| !matches!(c, '\t' | '\n' | '\r')).collect();
+    address.split_once(':').is_some_and(|(scheme, _)| ["javascript", "data", "vbscript"].iter().any(|refused| scheme.eq_ignore_ascii_case(refused)))
+}
+
 fn canonical_root(repo_root: &Path) -> PathBuf {
     repo_root.canonicalize().unwrap_or_else(|_| repo_root.to_path_buf())
 }
@@ -784,22 +793,79 @@ mod tests {
         assert!(updated.references.iter().any(|r| r.link.as_deref() == Some(url)));
     }
 
-    #[test]
-    fn attach_link_reference_rejects_javascript_scheme() {
-        let temp = tempfile::tempdir().unwrap();
-        let tasks_dir = temp.path().join(".tasks");
+    fn storage_with_task(temp: &Path) -> (Storage, String) {
+        let tasks_dir = temp.join(".tasks");
         fs::create_dir_all(&tasks_dir).unwrap();
-
         let mut storage = Storage::new(&tasks_dir);
-        let task = TaskService::create(
-            &mut storage,
-            TaskCreate { title: "Link reference safety test".to_string(), project: Some("DEMO".to_string()), ..TaskCreate::default() },
-        )
-        .unwrap();
+        let task =
+            TaskService::create(&mut storage, TaskCreate { title: "Link reference".to_string(), project: Some("DEMO".to_string()), ..TaskCreate::default() })
+                .unwrap();
+        (storage, task.id)
+    }
 
-        let err = ReferenceService::attach_link_reference(&mut storage, &task.id, "javascript:alert(1)").expect_err("expected validation error");
+    #[test]
+    fn attach_link_reference_refuses_script_schemes_as_a_browser_reads_them() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut storage, id) = storage_with_task(temp.path());
 
-        assert!(matches!(err, LoTaRError::ValidationError(_)));
+        for url in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "java\tscript:alert(1)",
+            "java\nscript:alert(1)",
+            "java\r\nscript:alert(1)",
+            "javascript\t:alert(1)",
+            "\u{1}javascript:alert(1)",
+            "\u{0} \u{1f}\tj\tavascript:alert(1)",
+            "data:text/html,x",
+            "da\tta:text/html,x",
+            "\u{8}data:text/html,x",
+            "vbscript:x",
+            "vb\nscript:x",
+            "\u{1b}VBScript:x",
+        ] {
+            let err = ReferenceService::attach_link_reference(&mut storage, &id, url).expect_err(url);
+            assert!(matches!(err, LoTaRError::ValidationError(_)), "{url:?}: {err}");
+        }
+    }
+
+    #[test]
+    fn attach_link_reference_accepts_other_schemes_and_plain_text() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut storage, id) = storage_with_task(temp.path());
+
+        for url in [
+            "https://example.com/?next=javascript:alert(1)",
+            "http://example.com",
+            "mailto:someone@example.com",
+            "t3code://threads/1",
+            "docs/notes.md",
+            "see javascript: notes",
+            "javascript",
+            "database:orders",
+        ] {
+            let (task, added) = unpack(ReferenceService::attach_link_reference(&mut storage, &id, url).expect(url));
+            assert!(added, "{url}");
+            assert!(task.references.iter().any(|r| r.link.as_deref() == Some(url)), "{url}");
+        }
+    }
+
+    #[test]
+    fn detach_link_reference_removes_a_stored_link_that_could_not_be_added() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut storage, id) = storage_with_task(temp.path());
+
+        for url in ["java\tscript:alert(1)", "\u{1}javascript:alert(1)", " javascript:alert(1)\n"] {
+            let _ = storage
+                .mutate_task(&id, |task| {
+                    task.references.push(ReferenceEntry { link: Some(url.to_string()), ..ReferenceEntry::default() });
+                    Ok(true)
+                })
+                .unwrap();
+            let (task, removed) = unpack(ReferenceService::detach_link_reference(&mut storage, &id, url).unwrap());
+            assert!(removed, "{url:?}");
+            assert!(task.references.is_empty(), "{url:?}");
+        }
     }
 
     #[test]

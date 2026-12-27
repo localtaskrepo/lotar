@@ -90,9 +90,24 @@ export function isImageAttachment(relPath: string): boolean {
     )
 }
 
+/**
+ * The address to open for a stored link, or undefined when its scheme runs
+ * script or opens embedded content: ticket files can hold any text. Like the
+ * browser's URL parser, the check skips control characters and spaces in front
+ * and tabs and line breaks anywhere (`has_refused_scheme` in the server's
+ * reference service does the same for new links).
+ */
+export function linkHref(link: string): string | undefined {
+    const cleaned = (link || '').trim()
+    // eslint-disable-next-line no-control-regex -- control characters are what the check is about
+    const address = cleaned.replace(/^[\u0000-\u0020]+|[\t\n\r]/g, '')
+    return /^(?:javascript|data|vbscript):/i.test(address) ? undefined : cleaned
+}
+
 export function linkDisplayName(rawUrl: string): string {
     const cleaned = (rawUrl || '').trim()
     if (!cleaned) return 'link'
+    if (!linkHref(cleaned)) return cleaned
     try {
         const url = new URL(cleaned)
         const suffix = `${url.pathname || ''}${url.search || ''}${url.hash || ''}`

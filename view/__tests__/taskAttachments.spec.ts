@@ -7,6 +7,7 @@ import {
     extractUrlsFromText,
     isImageAttachment,
     linkDisplayName,
+    linkHref,
     normalizeUrlCandidate,
 } from '../utils/taskAttachments'
 
@@ -41,6 +42,31 @@ describe('task attachment helpers (DEV-116)', () => {
         expect(isImageAttachment('doc.pdf')).toBe(false)
         expect(linkDisplayName('https://example.com/a?b=1#c')).toBe('example.com/a?b=1#c')
         expect(linkDisplayName('not a url')).toBe('not a url')
+    })
+
+    it('gives no address for a link whose scheme runs script, however it is spelled', () => {
+        for (const link of [
+            'javascript:alert(1)',
+            ' JavaScript:alert(1)',
+            'java\tscript:alert(1)',
+            'java\r\nscript:alert(1)',
+            '\u0001javascript:alert(1)',
+            '\u00a0javascript:alert(1)',
+            'da\nta:text/html,x',
+            '\u001bvbscript:x',
+        ]) {
+            expect(linkHref(link), JSON.stringify(link)).toBeUndefined()
+            expect(linkDisplayName(link)).toBe(link.trim())
+        }
+        for (const link of [
+            'https://example.com/?next=javascript:alert(1)',
+            'http://example.com',
+            'mailto:someone@example.com',
+            't3code://threads/1',
+            'docs/notes.md',
+        ]) {
+            expect(linkHref(link)).toBe(link)
+        }
     })
 
     it('normalizes only absolute http(s) URLs and dedupes text matches', () => {

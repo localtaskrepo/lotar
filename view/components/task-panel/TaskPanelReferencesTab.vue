@@ -63,14 +63,15 @@
               <IconGlyph :name="referenceIcon(reference)" />
             </span>
             <a
-              v-if="reference.link"
+              v-if="reference.link && linkHref(reference.link)"
               class="task-panel__reference-link"
-              :href="reference.link"
+              :href="linkHref(reference.link)"
               target="_blank"
               rel="noreferrer"
             >
               {{ reference.link }}
             </a>
+            <span v-else-if="reference.link" class="task-panel__reference-text">{{ reference.link }}</span>
             <a
               v-else-if="reference.attachment"
               class="task-panel__reference-link"
@@ -448,6 +449,7 @@ import {
   attachmentDisplayName,
   attachmentHoverTitle as buildAttachmentHoverTitle,
   attachmentUrl as buildAttachmentUrl,
+  linkHref,
 } from '../../utils/taskAttachments'
 import { showToast } from '../toast'
 

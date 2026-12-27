@@ -2096,7 +2096,7 @@
     "/api/tasks/references/link/add": {
       "post": {
         "summary": "Attach a link reference to a task",
-        "description": "Adds a link reference (http/https URL) to task.references unless it already exists.",
+        "description": "Adds a link reference to task.references unless it already exists. A `javascript:`, `data:` or `vbscript:` address is refused with 400, also with tabs, line breaks or leading control characters in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2133,7 +2133,7 @@
     "/api/tasks/references/link/remove": {
       "post": {
         "summary": "Remove a link reference from a task",
-        "description": "Removes a link reference (http/https URL) from task.references if present.",
+        "description": "Removes a link reference from task.references if present.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6509,7 +6509,7 @@
           },
           "url": {
             "type": "string",
-            "description": "http/https URL"
+            "description": "URL, or text without a scheme"
           }
         },
         "required": [
@@ -6541,7 +6541,7 @@
           },
           "url": {
             "type": "string",
-            "description": "http/https URL"
+            "description": "URL, or text without a scheme"
           }
         },
         "required": [

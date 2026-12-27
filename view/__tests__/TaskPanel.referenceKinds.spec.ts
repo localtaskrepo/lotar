@@ -74,6 +74,11 @@ const apiFixtures = vi.hoisted(() => {
         return { task: clone(state.task), removed: true }
     })
 
+    const removeTaskLinkReferenceMock = vi.fn(async (payload: { id: string; url: string }) => {
+        state.task.references = (state.task.references as any[]).filter((entry) => entry.link !== payload.url)
+        return { task: clone(state.task), removed: true }
+    })
+
     const addTaskFileReferenceMock = vi.fn(async (payload: { id: string; path: string }) => {
         state.task.references = [...(state.task.references as any[]), { file: payload.path }]
         return { task: clone(state.task), added: true }
@@ -100,6 +105,7 @@ const apiFixtures = vi.hoisted(() => {
                 )
                 return { task: clone(state.task), deleted: true, still_referenced: false }
             })
+        removeTaskLinkReferenceMock.mockClear()
         removeTaskFileReferenceMock.mockClear().mockImplementation(async (payload: { id: string; path: string }) => {
             state.task.references = (state.task.references as any[]).filter((entry) => entry.file !== payload.path)
             return { task: clone(state.task), removed: true }
@@ -125,6 +131,7 @@ const apiFixtures = vi.hoisted(() => {
         referenceSnippetMock,
         removeTaskAttachmentMock,
         removeTaskFileReferenceMock,
+        removeTaskLinkReferenceMock,
         addTaskFileReferenceMock,
         uploadTaskAttachmentMock,
     }
@@ -144,7 +151,7 @@ vi.mock('../api/client', () => ({
         suggestReferenceFiles: vi.fn(async () => []),
         referenceSnippet: apiFixtures.referenceSnippetMock,
         addTaskLinkReference: vi.fn(),
-        removeTaskLinkReference: vi.fn(),
+        removeTaskLinkReference: apiFixtures.removeTaskLinkReferenceMock,
         addTaskCodeReference: vi.fn(),
         removeTaskCodeReference: vi.fn(),
         addTaskReference: vi.fn(),
@@ -318,6 +325,37 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         expect(linkRow!.find('a.task-panel__reference-link').attributes('href')).toBe('https://example.com/spec')
         const codeRow = items.find((item) => item.text().includes('src/lib.rs#10-12'))
         expect(codeRow).toBeTruthy()
+
+        wrapper.unmount()
+    })
+
+    it('shows a stored script link as removable text in both lists', async () => {
+        const script = 'java\tscript:alert(1)'
+        const mail = 'mailto:someone@example.com'
+        apiFixtures.state.task.references = [{ link: script }, { link: mail }]
+        const wrapper = await mountTaskPanel()
+
+        const chips = () => wrapper.findAll('.task-panel__attachment-chip')
+        expect(chips()).toHaveLength(2)
+        expect(chips()[0]!.find('a').exists()).toBe(false)
+        expect(chips()[0]!.find('.task-panel__attachment-name').element.textContent).toBe(script)
+        expect(chips()[1]!.find('a').attributes('href')).toBe(mail)
+
+        await openReferencesTab(wrapper)
+        const rows = () => wrapper.findAll('.task-panel__reference-item')
+        expect(rows()[0]!.find('a').exists()).toBe(false)
+        expect(rows()[0]!.find('.task-panel__reference-text').element.textContent).toContain(script)
+        expect(rows()[1]!.find('a').attributes('href')).toBe(mail)
+
+        await chips()[0]!.find('button[aria-label="Remove link"]').trigger('click')
+        await flushPromises()
+        expect(apiFixtures.removeTaskLinkReferenceMock).toHaveBeenLastCalledWith({ id: 'TP-1', url: script })
+        expect(chips()).toHaveLength(1)
+
+        await rows()[0]!.find('button[aria-label="Remove link"]').trigger('click')
+        await flushPromises()
+        expect(apiFixtures.removeTaskLinkReferenceMock).toHaveBeenLastCalledWith({ id: 'TP-1', url: mail })
+        expect(rows()).toHaveLength(0)
 
         wrapper.unmount()
     })

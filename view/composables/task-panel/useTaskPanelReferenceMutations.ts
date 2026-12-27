@@ -156,9 +156,10 @@ export function useTaskPanelReferenceMutations(
         }
     }
 
+    /** `url` is the stored text, which need not be a web address. */
     async function removeLinkReference(url: string) {
-        const normalized = normalizeUrlCandidate(url)
-        if (!normalized) return
+        const link = url.trim()
+        if (!link) return
         if (attachmentsUploading.value) return
         if (addingLinkReferences.value) return
         if (removingLinkUrl.value) return
@@ -171,13 +172,13 @@ export function useTaskPanelReferenceMutations(
 
         const id = task.id
         const current = options.requestScope(id)
-        removingLinkUrl.value = normalized
+        removingLinkUrl.value = link
         try {
-            const response = await api.removeTaskLinkReference({ id, url: normalized })
+            const response = await api.removeTaskLinkReference({ id, url: link })
             applyResponseTask(current, response.task)
             showToast(response.removed ? 'Link removed' : 'Link already removed')
         } catch (error: unknown) {
-            console.warn('Failed to remove link reference', { url: normalized, error })
+            console.warn('Failed to remove link reference', { url: link, error })
             showToast('Failed to remove link')
         } finally {
             if (current()) removingLinkUrl.value = null

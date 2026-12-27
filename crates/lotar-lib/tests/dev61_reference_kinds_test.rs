@@ -619,6 +619,35 @@ fn managed_names_reject_path_shapes() {
     );
 }
 
+/// DEV-1958: a link is checked as a browser reads it, on every surface.
+#[test]
+fn rest_and_mcp_refuse_script_links_and_remove_stored_ones() {
+    let fx = isolated_workspace();
+    let api = server();
+    let id = rest_create(&api, "TEST", "Script links");
+
+    let script = "java\tscript:alert(1)";
+    let (status, body) = post_reference(&api, "link/add", json!({"id": id, "url": script}));
+    assert_eq!(status, 400, "{body}");
+    let resp = mcall("task_reference_add", json!({"id": id, "kind": "link", "value": script}));
+    assert!(mcp_failed(&resp), "{resp}");
+    let resp = bulk_call("task_bulk_reference_add", &[&id], "link", script);
+    assert!(resp.to_string().contains("Link reference protocol is not allowed"), "{resp}");
+    assert_eq!(stored_references(&api, &id), json!([]));
+
+    let mut storage = lotar::storage::manager::Storage::new(&fx.tasks_dir);
+    let _ = storage
+        .mutate_task(&id, |task| {
+            task.references.push(lotar::types::ReferenceEntry { link: Some(script.to_string()), ..Default::default() });
+            Ok(true)
+        })
+        .unwrap();
+    assert_eq!(stored_references(&api, &id), json!([{"link": script}]));
+    let (status, body) = post_reference(&api, "link/remove", json!({"id": id, "url": script}));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(stored_references(&api, &id), json!([]));
+}
+
 #[test]
 fn mcp_file_and_attachment_kinds_follow_the_contract() {
     // A held lock fails the call after the wait; a short wait proves the same (DEV-500).

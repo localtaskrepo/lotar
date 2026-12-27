@@ -81,6 +81,32 @@ mod git_required {
     }
 }
 
+/// DEV-1958: a script link can't be added; one already in a ticket file loads, prints and can be removed.
+#[test]
+fn task_reference_script_link_is_refused_but_a_stored_one_shows() {
+    let temp = TempDir::new().unwrap();
+    let tasks_dir = temp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    write_minimal_config(&tasks_dir, "TEST", "");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    let mut storage = Storage::new(&tasks_dir);
+    let id = TaskService::create(&mut storage, TaskCreate { title: "Script link".to_string(), project: Some("TEST".to_string()), ..TaskCreate::default() })
+        .expect("create task")
+        .id;
+
+    let run = |args: &[&str]| crate::common::lotar_cmd().unwrap().current_dir(temp.path()).args(args).assert();
+    run(&["task", "reference", "add", "link", &id, "java\tscript:alert(1)"]).failure().stderr(predicate::str::contains("protocol is not allowed"));
+
+    let file = tasks_dir.join("TEST/1.yml");
+    let yaml = std::fs::read_to_string(&file).unwrap();
+    assert!(!yaml.contains("references:"), "{yaml}");
+    std::fs::write(&file, format!("{yaml}references:\n- link: javascript:alert(1)\n")).unwrap();
+
+    run(&["show", &id]).success().stdout(predicate::str::contains("link: javascript:alert(1)"));
+    run(&["task", "reference", "remove", "link", &id, "javascript:alert(1)"]).success();
+    assert!(Storage::new(&tasks_dir).get(&id, "TEST").unwrap().references.is_empty());
+}
+
 #[test]
 fn task_reference_add_and_remove_attachment_kind() {
     // Managed attachment references never resolve the repository root, so

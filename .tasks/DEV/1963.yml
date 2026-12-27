@@ -1,0 +1,125 @@
+title: lotar stats --until <past day> without --since fails with 'since must be <= until'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T03:23:55.763648+00:00
+modified: 2026-12-27T03:30:58.691453+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1962
+  - DEV-1959
+comments:
+- date: 2026-12-27T03:30:03.270238+00:00
+  author: claude
+  text: |-
+    `--until <past day>` without `--since` now covers the 30 days up to the end of that day.
+
+    - **Scope:** the fix is in `parse_since_until` (`crates/lotar-core/src/utils/time.rs`), so every `lotar stats` command with `--until` gets it. One CLI test runs them all, across the clock change in Berlin and Los Angeles.
+    - **Whole days:** with a day as `--until`, the window starts at midnight of its first day: `--until 2025-11-10` starts 12 October. With a clock time it starts 30 calendar days earlier, at the same time.
+    - **Unchanged:** neither option, `--since` alone, both together.
+    - **`--since` after `--until`:** exit 1, now `--since (2026-07-10 00:00:00 -07:00) is later than --until (2026-07-01 23:59:59 -07:00)`.
+    - **Too early an `--until`:** `-9999-01-10` gives an error that says to add `--since`, exit 1.
+    - **Docs:** `docs/help/stats.md` and the `--since` text in `--help` name the new default.
+    - The new tests failed before the fix. No overlap with `main`; no other thread was running.
+  report:
+    commits:
+    - hash: 4728af1cd
+      what: --until alone starts 30 days before it
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: 'cargo nextest run: utils::time, stats and time-window tests (115)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T032501.702Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa06449b1d7594054ed99cdcc85425c75945ebe806c8eff7f51b67157d37dfd71
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e61f7c174eb55cf27a4f9635c80c37aa305cb3c7b51f1830a337219a342f47
+description: |-
+  `lotar stats changed --until 2026-07-01` without `--since` fails with "since must be <= until", though no `--since` was given. Seen in the spare passes DEV-1959 and DEV-1962.
+
+  **Why it matters:** `--until` alone works only for the last 30 days. The error names an option the user didn't type and doesn't say what to do.
+
+  **Seen** (`0.18.0-next.52`, scratch git repo on 2026-12-26 with one ticket committed on 2026-06-01):
+
+  - `lotar stats changed`, `churn`, `authors`, `activity` and `time-in-status`, each with `--until 2026-07-01`: "since must be <= until", exit 1.
+  - `lotar stats changed --since 2026-05-20 --until 2026-07-01`: finds the ticket.
+
+  **Cause:** `parse_since_until` in `crates/lotar-core/src/utils/time.rs` sets the default start to 30 days before now, also when `until` is earlier. `docs/help/stats.md` only gives the defaults for when both options are left out. `stats status` and `stats effort` call the same function; they weren't run.
+
+  ## Proposal
+
+  Without `--since`, start 30 days before the end of the window. Nothing changes when `--until` is left out too. With an `--until` inside the last 30 days, the window then starts earlier than today: always 30 days long.
+
+  ## Done when
+
+  - [x] Failing tests come first: a unit test in `time.rs` and one CLI test.
+  - [x] `--until <past day>` without `--since` covers the 30 days up to the end of that day, in every `lotar stats` command that takes `--until`.
+  - [x] Neither option given: still the last 30 days up to now. `--since` alone, and both together: unchanged.
+  - [x] A `--since` later than `--until` is still an error with exit code 1. The message names both options and the two dates it read.
+  - [x] An `--until` so early that 30 days before it can't be computed gives an error, not a crash.
+  - [x] `docs/help/stats.md` says what `--until` alone covers.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T03:23:59.558995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1959"]}'
+- at: 2026-12-27T03:24:02.013634+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T03:24:59.686338+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:25:00.457252+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:25:21.678610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:25:23.092649+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa06449b1d7594054ed99cdcc85425c75945ebe806c8eff7f51b67157d37dfd71
+- at: 2026-12-27T03:30:02.867303+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T03:30:14.982066+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T03:30:58.691453+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e61f7c174eb55cf27a4f9635c80c37aa305cb3c7b51f1830a337219a342f47
+fix_provider: claude

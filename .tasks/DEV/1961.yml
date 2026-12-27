@@ -1,11 +1,11 @@
 title: lotar list assignee:none finds no unassigned tickets, and -assignee:none doesn't leave them out
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T03:16:15.842510+00:00
-modified: 2026-12-27T03:21:35.998437+00:00
+modified: 2026-12-27T03:31:16.581208+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -24,8 +24,39 @@ comments:
     - Where the change goes: `TaskQueryInput::resolve_as` in `crates/lotar-tasks/src/services/task_list.rs` reads the word, for CLI, REST and MCP alike; the `assignee_none` match in `crates/lotar-tasks/src/services/task_service.rs` must also accept old tickets that hold `none` or `unassigned`.
     - Next: rebase on `main` once DEV-1954 is done, then failing tests first.
   job: job-20261227T031744.159Z-9
+- date: 2026-12-27T03:30:37.940985+00:00
+  author: claude
+  text: |-
+    **`assignee:none` and `assignee:unassigned` now list the unassigned tickets, and `-assignee:none` leaves them out.** Any letter case works, the same in the CLI, REST, MCP and the web search box.
+
+    - **Old tickets** that hold `none` or `unassigned` as their assignee are found too, also with `assignee:__none__`.
+    - **`@none`** still means the agent profile of that name: a word with `@` is never read as "unassigned".
+    - **Where:** `is_unassigned` in `crates/lotar-core/src/utils/member.rs`, built on `names_nobody` from DEV-1954. The query parser and the ticket match both use it.
+    - **Tests:** the new case in `dev230_shared_task_query_test.rs` failed before the fix. It covers CLI, REST list, CSV export and MCP. `smoke/tests/ui.assignee-none.smoke.spec.ts` checks the search box and the "No assignee" filter in a browser.
+    - **Docs:** `docs/help/list.md`, `mcp-tools.md`, both API quick references, `docs/openapi.json`, the MCP tool text and `lotar list --help`.
+    - **Unchanged in the web UI:** typing `assignee:none` shows the chip as "Assignee: none", and the "No assignee" button lights up only for `__none__`. The tickets listed are the same.
+    - **Overlap:** none; `main` has nothing new since the rebase.
+  report:
+    commits:
+    - hash: 1ab299d4b
+      what: none and unassigned mean no assignee in the list filter
+    checks:
+    - command: 'cargo nextest run (dev230, dev231, member, assignee, openapi, task_list, graph: 160 tests)'
+      result: passed
+    - command: npm run lint, its parts run separately
+      result: passed
+    - command: 'UI unit specs: filter grammar, filter builder, chips, doc links'
+      result: passed
+    - command: 'smoke: ui.assignee-none, ui.filter-autocomplete'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T032624.428Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f862d12620e45046b36bbc6319866016808c5b56751ce558f76a3286b2677e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef2ae0b6baf5de4c22fd9c6631b9942db81c9943d402d6800924fe0d74d4ee4
 description: |-
   `lotar list assignee:none` finds nothing, exit 0, even when tickets have no assignee. `lotar list -- -assignee:none` ("not unassigned") lists the unassigned ones. Only `assignee:__none__` works. Found in the spare pass DEV-1959.
 
@@ -45,17 +76,16 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first: CLI, REST and MCP.
-  - [ ] `assignee:none` and `assignee:unassigned`, in any letter case, list the same tickets as `assignee:__none__`: in a `lotar list` query, with `--assignee`, in REST `assignee=` and `query=`, and in MCP `task_list`.
-  - [ ] Excluded (`-assignee:none`), they leave out the unassigned tickets, as `-assignee:__none__` does.
-  - [ ] An old ticket that holds `none` or `unassigned` as its assignee is found by these filters too, so it can be cleaned up. `assignee:__none__` finds it as well.
-  - [ ] `@none` still finds the tickets of an agent profile really named `none`.
-  - [ ] The web UI's search box gives the same result for the three words, and its unassigned filter works as before.
-  - [ ] `docs/help/list.md` and, where they name `__none__`, the MCP tool text, `docs/help/mcp-tools.md` and `docs/openapi.json` mention the words.
+  - [x] Failing tests come first: CLI, REST and MCP.
+  - [x] `assignee:none` and `assignee:unassigned`, in any letter case, list the same tickets as `assignee:__none__`: in a `lotar list` query, with `--assignee`, in REST `assignee=` and `query=`, and in MCP `task_list`.
+  - [x] Excluded (`-assignee:none`), they leave out the unassigned tickets, as `-assignee:__none__` does.
+  - [x] An old ticket that holds `none` or `unassigned` as its assignee is found by these filters too, so it can be cleaned up. `assignee:__none__` finds it as well.
+  - [x] `@none` still finds the tickets of an agent profile really named `none`.
+  - [x] The web UI's search box gives the same result for the three words, and its unassigned filter works as before.
+  - [x] `docs/help/list.md` and, where they name `__none__`, the MCP tool text, `docs/help/mcp-tools.md` and `docs/openapi.json` mention the words.
 tags:
 - cli
 - spare
-- waits
 history:
 - at: 2026-12-27T03:16:26.219654+00:00
   actor: claude
@@ -101,4 +131,62 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T03:26:23.923202+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: cli, spare, waits
+    new: cli, spare
+- at: 2026-12-27T03:30:33.545808+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:34.309746+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:34.821916+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:35.406474+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:35.878060+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:36.368732+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:37.279853+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:30:57.144369+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T03:31:16.581208+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef2ae0b6baf5de4c22fd9c6631b9942db81c9943d402d6800924fe0d74d4ee4
 fix_provider: claude

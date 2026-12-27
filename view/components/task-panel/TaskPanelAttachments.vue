@@ -229,18 +229,21 @@
       <ul class="task-panel__attachments-list">
         <li v-for="entry in linkReferences" :key="entry.link || ''" class="task-panel__attachment">
           <div class="task-panel__attachment-chip">
-            <a
+            <component
+              :is="linkHref(entry.link || '') ? 'a' : 'span'"
               class="task-panel__attachment-link"
-              :href="(entry.link || '').trim()"
-              target="_blank"
-              rel="noopener"
+              v-bind="
+                linkHref(entry.link || '')
+                  ? { href: linkHref(entry.link || ''), target: '_blank', rel: 'noopener' }
+                  : {}
+              "
               :title="(entry.link || '').trim()"
             >
               <span class="task-panel__attachment-icon" aria-hidden="true">
                 <IconGlyph name="chevron-right" />
               </span>
               <span class="task-panel__attachment-name">{{ linkDisplayName(entry.link || '') }}</span>
-            </a>
+            </component>
             <UiButton
               variant="ghost"
               icon-only
@@ -263,7 +266,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { useTaskPanelAttachments } from '../../composables/task-panel/useTaskPanelAttachments'
-import { attachmentDisplayName, linkDisplayName } from '../../utils/taskAttachments'
+import { attachmentDisplayName, linkDisplayName, linkHref } from '../../utils/taskAttachments'
 import AttachmentTile from '../AttachmentTile.vue'
 import AttachmentViewer from '../AttachmentViewer.vue'
 import IconGlyph from '../IconGlyph.vue'
@@ -409,7 +412,7 @@ function onAttachmentPicked(event: Event) {
   flex: 1;
 }
 
-.task-panel__attachment-link:hover {
+a.task-panel__attachment-link:hover {
   text-decoration: underline;
 }
 

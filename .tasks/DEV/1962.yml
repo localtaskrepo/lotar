@@ -1,12 +1,63 @@
 title: 'Spare pass (2026-12-25T07, round 35): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T03:17:47.807675+00:00
-modified: 2026-12-27T03:21:21.276849+00:00
+modified: 2026-12-27T03:24:19.884693+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1963
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T03:24:08.723875+00:00
+  author: claude
+  text: |-
+    **Found one small bug and filed a ticket for it. No code changed, so there is nothing to commit or merge.**
+
+    - **DEV-1963** (Low): `lotar stats changed --until 2026-07-01` without `--since` fails with "since must be <= until", though no `--since` was given. Any end date more than 30 days back does this. Five `stats` commands showed it.
+    - **How tested:** the installed `lotar` `0.18.0-next.52` in scratch projects: releases, sprints, links between tickets, comments, editing, list filters and stats.
+
+    Looked at, nothing to file:
+    - **Security:** no open GitHub alerts, no known vulnerabilities.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** three known lines: `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is two commits behind the copy in standards, and DEV-1423 is past its due date of 2026-12-24.
+    - **`scorecard.ts`:** ran for the last week; it measures agent work, not this repo.
+    - **Seen, not filed:** `sprint:none` is refused with an error, while `release:none` works. `-has:sprint` does the same and is documented.
+
+    **Not looked at:** the web UI in a browser, test coverage as a whole, a full comparison of docs and code, and the four named skills step by step.
+
+    Filed: DEV-1963
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: npx jscpd view --min-tokens 120
+      result: passed
+      reason: 69 small repeats, 1.2 % of lines, not reviewed one by one
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commits' runs had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1963 waits for the planner
+  job: job-20261227T031750.615Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d2f7618178341b735b5209b653bbb6b182351a8cce3067947fc93f401d3e0fb
 description: |-
@@ -51,3 +102,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d2f7618178341b735b5209b653bbb6b182351a8cce3067947fc93f401d3e0fb
+- at: 2026-12-27T03:23:57.888389+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1963"]}'
+- at: 2026-12-27T03:24:09.696272+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T03:24:19.884693+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
