@@ -1,12 +1,67 @@
 title: 'Spare pass (2026-12-25T07, round 33): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T02:43:25.951284+00:00
-modified: 2026-12-27T02:45:03.355888+00:00
+modified: 2026-12-27T02:50:47.861375+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1956
+  - DEV-1957
+  - DEV-1958
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T02:50:22.081536+00:00
+  author: claude
+  text: |-
+    **Found one bug, one missing hint and one hardening gap, and filed a ticket for each. No code changed, so there is nothing to commit or merge.**
+
+    - **DEV-1956** (Medium): the burndown of a running sprint shows remaining work for days that haven't happened yet. Today's number is repeated up to the planned end, so it looks as if nothing will get done.
+    - **DEV-1957** (Low): `lotar list assigne=bob` finds nothing and gives no hint. The same typo with a colon, `assigne:bob`, gets one.
+    - **DEV-1958** (Low, hardening): the check that refuses `javascript:` links can be passed with a tab in the word, and links written straight into a ticket file aren't checked. A click ran nothing in Chromium and WebKit, but only because the link opens in a new window. Firefox wasn't tested.
+    - **How tested:** the installed `lotar` `0.18.0-next.51` in scratch projects. The burndown in the web UI I only read in the code.
+
+    Looked at, nothing to file:
+    - **Help pages:** I checked 597 of the 776 commands they show, and all still parse. That covers names and options, not whether the described results are right.
+    - **Security:** no open GitHub alerts, no known vulnerabilities.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the same three lines as last time: `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is two commits behind the copy in standards, and DEV-1423 is past its due date of 2026-12-24.
+    - **`scorecard.ts`:** ran for the last week; it measures agent work, not this repo.
+
+    **Not looked at:** test coverage as a whole, the web UI beyond the task panel's links, and the four named skills step by step.
+
+    Filed: DEV-1956, DEV-1957, DEV-1958
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: help page commands parse (597 of 776)
+      result: passed
+      reason: 172 with placeholders or pipes skipped, 7 read by hand
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: Quality Assurance, Coverage and CodeQL for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1956, DEV-1957 and DEV-1958 wait for the planner
+  job: job-20261227T024328.591Z-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10d070677357edf5e03659ac3e9038edd5db5502e6cb8ccf94d030d0a10262d2
 description: |-
@@ -51,3 +106,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10d070677357edf5e03659ac3e9038edd5db5502e6cb8ccf94d030d0a10262d2
+- at: 2026-12-27T02:49:46.728490+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1956"]}'
+- at: 2026-12-27T02:49:54.949145+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1957"]}'
+- at: 2026-12-27T02:50:04.017801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1958"]}'
+- at: 2026-12-27T02:50:25.628276+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T02:50:47.861375+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1084,6 +1084,11 @@ impl Scanner {
         Some(matched)
     }
 
+    /// The signal word that makes `comment` a finding, as written there.
+    pub fn signal_word<'a>(&self, comment: &'a str) -> Option<&'a str> {
+        self.match_signal_in_body(comment_body(comment)).map(|matched| matched.as_str())
+    }
+
     fn strip_title_separator(rest: &str) -> &str {
         let trimmed = rest.trim_start();
         let after_sep = if let Some(s) = trimmed.strip_prefix(':') {

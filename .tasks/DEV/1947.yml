@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T01:54:26.427425+00:00
-modified: 2026-12-27T02:29:19.367343+00:00
+modified: 2026-12-27T02:51:14.565924+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -64,6 +64,41 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-1947
   job: job-20261227T022051.698Z-11
+- date: 2026-12-27T02:51:12.370984+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1947` is in `main`.
+
+    - Rebased `agent/DEV-1947` onto `main` (`25f466747dbc`): `a9a58b00574e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `a9a58b00574e`: https://github.com/localtaskrepo/lotar/actions/runs/52045255085
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1947` onto `main` (`835758be6c55`): `d7406e7f8420`
+    - The CI run passed on `a9a58b00574e`, and the rebase onto `main` was clean: `d7406e7f8420` landed without a new run
+    - Fast-forwarded `main` to `d7406e7f8420`
+    - Amended the pending `.tasks` changes into the merged commit: `72b46ebc9d8c`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1644.yml
+     M .tasks/DEV/1720.yml
+     M .tasks/DEV/1955.yml
+    ?? .tasks/DEV/1956.yml
+    ?? .tasks/DEV/1957.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 72b46ebc9
+      what: DEV-1947 lotar sprint add 2 --select puts ticket 2 and the found tickets into the active sprint instead of sprint 2
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52045255085, on `a9a58b00574e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52045255085, on `a9a58b00574e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52045255085, on `a9a58b00574e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2694836447a496c9f46000a15f45fd39bd01609caa291bd70170767fcb9dc0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adca2ae533955c50c8a8312159de9f8c88a848606acaec527b9ecff5617d218ad
@@ -100,6 +135,7 @@ description: |-
   - [x] `docs/help/sprints.md` says that the sprint can stand first with `--select` too.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T01:54:46.345672+00:00
   actor: claude
@@ -175,4 +211,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T02:51:14.565924+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

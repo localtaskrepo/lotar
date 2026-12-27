@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-23T10:45:21.606873+00:00
-modified: 2026-12-23T15:36:46.085672+00:00
+modified: 2026-12-27T02:49:57.158748+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1627
   - DEV-1640
   - DEV-1523
+  - DEV-1957
 comments:
 - date: 2026-12-23T13:59:53.094292+00:00
   author: claude
@@ -387,4 +388,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-27T02:49:57.158748+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1957"]}'
 fix_provider: claude

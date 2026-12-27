@@ -1,0 +1,70 @@
+title: Sprint burndown shows remaining work for days that haven't happened yet, as a flat line to the planned end
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T02:49:44.255555+00:00
+modified: 2026-12-27T02:50:32.215966+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1955
+  - DEV-1720
+description: |-
+  The burndown of a sprint that is still running shows a "Remaining" value for days that haven't happened yet. Today's number is repeated up to the planned end, so the chart reads as if nothing will be finished. Found in the spare pass DEV-1955 (`0.18.0-next.51`).
+
+  ## Reproduce
+
+  In a scratch project with 4 tickets, on 2026-12-26:
+
+  ```sh
+  lotar sprint create --label Now --starts-at 2026-12-22 --ends-at 2027-01-05
+  lotar sprint add 1 1 2 3 4
+  lotar sprint start 1 --at 2026-12-22
+  lotar status 1 done
+  lotar sprint burndown 1   # 2026-12-27 to 2027-01-05 all say 3 remaining
+  ```
+
+  The text table also prints its totals line (`Total tasks: 4 | Ideal horizon: 14 days`) between the column header and the first row.
+
+  ## Cause
+
+  - `generate_burndown_series` in `crates/lotar-tasks/src/services/sprint_reports.rs` counts what is done at the end of each day up to the planned end, also for days after `now`.
+  - CLI, REST (`/api/sprints/burndown`) and MCP (`sprint_burndown`) use this series. `view/components/analytics/BurndownChart.vue` draws every point of it (read in the code, not looked at in a browser).
+
+  DEV-1720 settled where the chart ends; that stays.
+
+  ## Done when
+
+  - [ ] Failing tests come first, with a fixed `now`.
+  - [ ] Running sprint: days after today have no remaining value for tasks, points and hours. Today and earlier days keep theirs. The ideal line still runs to the planned end, and the series keeps its length.
+  - [ ] Sprint that hasn't started: only ideal values, for the same reason.
+  - [ ] Closed and overdue sprints: unchanged.
+  - [ ] JSON (CLI, REST, MCP): the remaining fields are left out for future days. `api_types`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sprints.md` agree.
+  - [ ] Text table: `-` for future days, and the totals line stands above the column header.
+  - [ ] Web: the Remaining line stops at today and the ideal line goes on, in every place that shows the chart. Before and after screenshots.
+tags:
+- spare
+history:
+- at: 2026-12-27T02:49:49.848341+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1720"]}'
+- at: 2026-12-27T02:49:55.098615+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T02:50:31.141263+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T02:50:32.215966+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

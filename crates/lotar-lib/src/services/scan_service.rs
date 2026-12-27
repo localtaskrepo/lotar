@@ -53,12 +53,20 @@ impl<'a> FindingCheck<'a> {
     }
 
     /// The comment's attributes, valid for the project and in stored form.
+    /// Without a `type`, a signal word that names one of the project's issue
+    /// types gives it (DEV-1948).
     pub(crate) fn attributes(&self, path: &Path, contents: &str, line_number: usize, comment: &str) -> Result<InlineAttrs, String> {
         self.line_scanner
             .suggest_source_insertion(path, contents, line_number, "SCAN-NEW", self.strip_attributes)
             .ok_or("Cannot safely insert a task key into source")?;
         let config = self.config.as_ref().map_err(Clone::clone)?;
-        self.validated(parse_inline_attributes(comment), config).map_err(|err| err.to_string())
+        let mut attrs = self.validated(parse_inline_attributes(comment), config).map_err(|err| err.to_string())?;
+        if attrs.task_type.is_none()
+            && let Some(word) = self.line_scanner.signal_word(comment).map(str::to_lowercase)
+        {
+            attrs.task_type = config.issue_types.values.iter().find(|name| name.as_str().to_lowercase() == word).map(ToString::to_string);
+        }
+        Ok(attrs)
     }
 
     fn validated(&self, mut attrs: InlineAttrs, config: &ResolvedConfig) -> LoTaRResult<InlineAttrs> {

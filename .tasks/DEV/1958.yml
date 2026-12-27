@@ -1,0 +1,48 @@
+title: 'Link references: a javascript: address with a tab in it passes the check, and the task panel uses stored links unchecked'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T02:50:00.772532+00:00
+modified: 2026-12-27T02:50:56.066037+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1955
+description: |-
+  Hardening, not a known hole: a ticket's link reference can hold a `javascript:` address, and the task panel puts it into the page as it is. In the browsers tested a click did not run it, but only because the link opens with `target="_blank" rel="noopener"`. Found in the spare pass DEV-1955 (`0.18.0-next.51`).
+
+  ## Findings
+
+  - `attach_link_reference` in `crates/lotar-tasks/src/services/reference_service.rs` refuses text that starts with `javascript:`, `data:` or `vbscript:`. A tab inside the word (`java<TAB>script:`) or a control character before it passes. Browsers drop both, and Chromium reports the tab variant's protocol as `javascript:`.
+  - A link written straight into the ticket file, as in a cloned repository, isn't checked at all. `lotar verify` doesn't mention it.
+  - `view/components/task-panel/TaskPanelAttachments.vue` binds the stored text to `:href`.
+  - **Tested** with headless Chromium and WebKit: a plain click ran nothing. With `target` and `rel` removed as a control, the same link ran its script with lotar's own origin in both. Firefox wasn't tested.
+
+  ## Done when
+
+  - [ ] Failing tests come first for the cases below.
+  - [ ] Adding a link (CLI, REST, MCP) checks the address the way a browser reads it: tabs, line breaks and leading control characters don't hide the scheme. `javascript:`, `data:` and `vbscript:` are refused in every such spelling.
+  - [ ] Links that work today can still be added: `https:`, `http:`, `mailto:`, app links such as `t3code:`, and text without a scheme.
+  - [ ] Web: a stored link with one of the refused schemes shows as plain text without `href`, and can still be removed. Other links are unchanged.
+  - [ ] Existing ticket files still load, and `lotar show` prints such a link as before.
+tags:
+- spare
+history:
+- at: 2026-12-27T02:50:16.101256+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T02:50:55.183048+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T02:50:56.066037+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

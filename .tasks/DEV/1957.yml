@@ -1,0 +1,57 @@
+title: 'lotar list assigne=bob: a misspelled field with = finds nothing without a hint, where assigne:bob gets one'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T02:49:52.536170+00:00
+modified: 2026-12-27T02:50:49.879464+00:00
+effort: 3.69pt
+relationships:
+  related:
+  - DEV-1955
+  - DEV-1644
+description: |-
+  `lotar list assigne=bob` (typo for `assignee`) finds nothing and doesn't say why, exit 0. With a colon, `assigne:bob`, the same typo gets a hint (DEV-1644). Found in the spare pass DEV-1955 (`0.18.0-next.51`).
+
+  **Why:** a project allows any custom field by default (`*`), so `assigne=` counts as a filter on a custom field that no ticket has. In a project with a fixed field list the typo is already refused (`Unknown filter 'assigne'`).
+
+  **Seen** in a new scratch project, `PQ-1` assigned to bob:
+
+  - `lotar list assigne=bob`: "No tasks found matching the search criteria."
+  - `lotar list -- '-assigne=bob'`: the excluded word leaves nothing out, so bob's ticket is listed.
+
+  The hint for the colon form is `unknown_filter_hints` in `crates/lotar-lib/src/cli/handlers/task/search.rs`, with `unknown_keys` in `crates/lotar-core/src/utils/search_syntax.rs`.
+
+  ## Done when
+
+  - [ ] Failing tests come first for the cases below.
+  - [ ] Nothing found, any custom field allowed, and the query has `key=value` with a key that is no filter, no built-in field, no declared custom field and is on no ticket in the listed projects: text output says that no ticket has a field `key`, and names the closest filter if one is close (`assigne` → `assignee`).
+  - [ ] An excluded `-key=value` whose key is close to a real filter gets the hint also when tickets are found.
+  - [ ] No hint when a ticket has the field, also if its value differs.
+  - [ ] Matches, exit codes and JSON output don't change. Projects with a fixed field list keep refusing the key.
+  - [ ] `docs/help/list.md` mentions it next to the DEV-1644 hint.
+tags:
+- spare
+history:
+- at: 2026-12-27T02:49:57.159303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1644"]}'
+- at: 2026-12-27T02:50:04.192237+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.69pt
+- at: 2026-12-27T02:50:48.866122+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T02:50:49.879464+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
