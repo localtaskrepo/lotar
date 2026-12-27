@@ -1,16 +1,16 @@
 title: lotar sprint order, update and delete ask for two arguments that refuse each other, and sprint velocity offers --include-active for pending sprints it never adds
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:01:01.313024+00:00
-modified: 2026-12-27T15:53:14.104098+00:00
+modified: 2026-12-27T16:16:00.484718+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2093
   - DEV-2097
+  - DEV-1523
 comments:
 - date: 2026-12-27T15:08:39.077249+00:00
   author: claude
@@ -52,9 +52,52 @@ comments:
     - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/dev2095|velocity|sprint/)'` 235 passed; `npm run lint` passed. `npm run test:changed` not rerun: no UI files changed.
     - No UI change. Web hint already filed as DEV-2097. No new findings.
   job: job-20261227T150849.124Z-12
+- date: 2026-12-27T16:13:43.331295+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2095` is in `main`.
+
+    - Rebased `agent/DEV-2095` onto `main` (`7d69514d83c0`): `9519ee5b570c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `9519ee5b570c`: https://github.com/localtaskrepo/lotar/actions/runs/52133358507
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2095` onto `main` (`55a09d17a69a`): `66c5b001ae78`
+    - The CI run passed on `9519ee5b570c`, and the rebase onto `main` was clean: `66c5b001ae78` landed without a new run
+    - Fast-forwarded `main` to `66c5b001ae78`
+    - Amended the pending `.tasks` changes into the merged commit: `57a1fc735314`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2108.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 57a1fc735
+      what: DEV-2095 lotar sprint order, update and delete ask for two arguments that refuse each other, and sprint velocity offers --include-active for pending sprints it never adds
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133358507, on `9519ee5b570c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133358507, on `9519ee5b570c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52133358507, on `9519ee5b570c` before a clean rebase'
+- date: 2026-12-27T16:15:52.247281+00:00
+  author: automation
+  text: DEV-2095 is on main (`@localtaskrepo/lotar` at `57a1fc735`, `step lotar` at `57a1fc735`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 57a1fc735314f1cd8f46a6278faa953c1547bc18
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbbb17f6fd80b8751d88a4ee57d28b8b7355d6b05eda1f4533ea4d0669369c8f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A843948e4e1fcc98ab8e61aa681ee1a6494feafba057d7de89a161e88e4139f5e
+releases:
+- 34
 description: |-
   Three `lotar sprint` error messages ask for two arguments that refuse each other, and one `sprint velocity` hint names an option that doesn't help. Agents retry as told and fail again. Seen on `0.18.0-next.62`; the code on `main` (`bf41b399e`) is the same.
 
@@ -78,7 +121,6 @@ description: |-
   - [x] Tests cover the three usage errors and the hint with an active, an overdue and a pending sprint; they fail before the fix.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-27T15:01:02.503168+00:00
   actor: claude
@@ -175,4 +217,43 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-27T16:13:44.429779+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T16:15:52.021264+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T16:15:52.457131+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T16:15:52.855951+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T16:15:54.300024+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T16:16:00.180525+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T16:16:00.484718+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

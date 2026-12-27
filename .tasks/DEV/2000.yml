@@ -1,11 +1,11 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T14:14:02.642415+00:00
+modified: 2026-12-27T16:15:55.124795+00:00
 due_date: 2026-12-27T16:15:00+00:00
 effort: 2.23pt
 relationships:
@@ -187,6 +187,9 @@ comments:
       reason: its 5-hour limit is used up until 2026-12-27 16:06 UTC
     next: 'After 2026-12-27 16:15 UTC: check that the installed lotar contains 0bbbc9b7a, run one small Codex job through T3, compare its line in usage-history.jsonl with turnTokenUsage of its thread in T3''s database, tick the last box and close'
   job: job-20261227T141312.365Z-8
+- date: 2026-12-27T16:15:55.124795+00:00
+  author: claude
+  text: 'Stalled since 2026-12-27T14:14Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
@@ -223,7 +226,6 @@ description: |-
 tags:
 - agents
 - spare
-- waits
 history:
 - at: 2026-12-27T05:47:00.504795+00:00
   actor: claude
@@ -474,4 +476,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T16:15:52.080495+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agents, spare, waits
+    new: agents, spare
 fix_provider: claude

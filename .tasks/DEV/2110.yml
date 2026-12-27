@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T16:13:12.194762+00:00
-modified: 2026-12-27T16:13:13.785440+00:00
+modified: 2026-12-27T16:13:42.687382+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -34,6 +35,7 @@ description: |-
   - [ ] Tests in `view/__tests__/useReleases.spec.ts` for the late answer and the late failure fail before the fix and pass after it.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-27T16:13:12.892919+00:00
   actor: claude
@@ -45,3 +47,14 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T16:13:42.492225+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:13:42.687382+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

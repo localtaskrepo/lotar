@@ -17,9 +17,7 @@
     <BarChart v-if="series.length" :series="series" :width="width" :height="height" />
     <p v-else class="velocity-trend__empty">No velocity data available for this metric.</p>
     <p v-if="response?.truncated" class="velocity-trend__hint">Showing the most recent {{ response.count }} sprints.</p>
-    <p v-if="response?.skipped_incomplete" class="velocity-trend__hint">
-      Incomplete sprints were skipped. Enable active sprints to include them.
-    </p>
+    <p v-if="response?.skipped_incomplete" class="velocity-trend__hint">Sprints that haven't started aren't counted.</p>
   </div>
 </template>
 

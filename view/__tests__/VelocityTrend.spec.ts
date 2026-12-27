@@ -131,4 +131,18 @@ describe('VelocityTrend chart (DEV-1803)', () => {
         expect(ticks).toEqual(['Example sprint', 'Example sprint…'])
         wrapper.unmount()
     })
+
+    it('says that sprints that have not started are left out, without offering a switch (DEV-2097)', () => {
+        const response = velocity([{ id: 1, committed: 6, completed: 1 }])
+        const hint = (extra: Partial<SprintVelocityResponse>) => {
+            const wrapper = mount(VelocityTrend, { props: { response: { ...response, ...extra } } })
+            const hints = wrapper.findAll('.velocity-trend__hint').map((node) => node.text())
+            wrapper.unmount()
+            return hints
+        }
+        expect(hint({ include_active: true, skipped_incomplete: true })).toEqual([
+            "Sprints that haven't started aren't counted.",
+        ])
+        expect(hint({ include_active: true, skipped_incomplete: false })).toEqual([])
+    })
 })

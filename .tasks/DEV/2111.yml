@@ -1,15 +1,18 @@
 title: 'Sprint form: Escape during a save closes it, and the save''s answer then closes the next form you opened'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T16:13:13.383042+00:00
-modified: 2026-12-27T16:13:14.732172+00:00
+modified: 2026-12-27T16:13:56.820405+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2108
   - DEV-2087
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad01f292483287d54e1a9c7888c29e9e41a16d7fa9e4d7dfc9c45ec08633c98f9
 description: |-
   Pressing Escape or clicking beside the sprint form while it saves closes it, though its Close button is disabled at that moment. Two things follow. Found in spare pass DEV-2108 (2026-12-27).
 
@@ -33,6 +36,7 @@ description: |-
   - [ ] Tests for closing during a save and for a failed save; the first fails before the fix. `useSprintDialogs.ts` has 15 % unit test coverage (DEV-2087), so cover create, edit and delete there too.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-27T16:13:14.107282+00:00
   actor: claude
@@ -44,3 +48,25 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T16:13:43.920198+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:13:44.155848+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:13:55.555047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:13:56.820405+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad01f292483287d54e1a9c7888c29e9e41a16d7fa9e4d7dfc9c45ec08633c98f9
