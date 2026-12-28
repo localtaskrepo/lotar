@@ -566,7 +566,12 @@ fn a_failed_check_hands_off_with_its_output() {
 
 /// The files between backticks in `text` that hold a check's full output.
 fn check_outputs(text: &str) -> Vec<String> {
-    text.split('`').filter(|part| part.contains(".check-") && part.ends_with(".log")).map(|path| fs::read_to_string(path).expect(path)).collect()
+    named_outputs(text, ".check-")
+}
+
+/// What the files between backticks in `text` hold, those with `kind` in their name.
+fn named_outputs(text: &str, kind: &str) -> Vec<String> {
+    text.split('`').filter(|part| part.contains(kind) && part.ends_with(".log")).map(|path| fs::read_to_string(path).expect(path)).collect()
 }
 
 /// DEV-1872: `go test` names the failing test first and prints the package's
@@ -989,6 +994,11 @@ fn a_push_refused_once_is_pushed_without_an_agent() {
     let comments = repo.comments();
     let merged = comments.iter().find(|comment| comment.text.contains("Pushed 1 commit")).expect("the merge comment");
     assert!(merged.text.contains("on the second try; the first was refused") && merged.text.contains("flaky test failed"), "{}", merged.text);
+    let outputs = named_outputs(&merged.text, ".push-");
+    assert!(outputs.len() == 1 && outputs[0].contains("flaky test failed"), "the first try's file: {}", merged.text);
+    let logs = fs::read_dir(repo.fixtures.tasks_root.join("@agent-logs")).expect("the log folder");
+    let kept = logs.flatten().filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log")).count();
+    assert_eq!(kept, 1, "a try that passed leaves no file");
 }
 
 #[test]
@@ -1004,6 +1014,53 @@ fn a_refused_push_hands_off() {
     let prompt = prompt.expect("the merge agent ran");
     assert!(prompt.contains("`git push` was refused") && prompt.contains("the remote says no"), "{prompt}");
     assert!(repo.on_main("feature.txt"));
+}
+
+/// `script` as the remote's pre-receive hook, which prints through `git push`.
+fn pre_receive(repo: &Repo, script: &str) {
+    let hook = repo.remote().join("hooks/pre-receive");
+    fs::write(&hook, format!("#!/bin/sh\n{script}\n")).expect("write hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+/// DEV-2220: a suite in the push's hook names the failing test before the
+/// quoted lines, so each refused try leaves all of its output in a file.
+#[test]
+fn a_push_refused_twice_names_the_file_of_each_try() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    pre_receive(
+        &repo,
+        "echo x >> tries\nprintf '\\033[31mFAIL\\033[39m on try %s\\n' $(grep -c x tries)\nseq 1 60\nprintf '\\033[33m[1/1]\\033[39m ✖ last\\n'\nexit 1",
+    );
+
+    let (_, prompt) = repo.merge();
+
+    let comments = repo.comments();
+    let hand_off = &comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent")).expect("the hand-off comment").text;
+    assert!(!hand_off.contains("FAIL") && hand_off.contains("[1/1] ✖ last"), "the quoted end, without colour codes: {hand_off}");
+    assert!(!hand_off.contains('\u{1b}'), "{hand_off}");
+    let outputs = named_outputs(hand_off, ".push-");
+    assert_eq!(outputs.len(), 2, "{hand_off}");
+    for (output, this, other) in [(&outputs[0], "on try 2", "on try 1"), (&outputs[1], "on try 1", "on try 2")] {
+        assert!(output.contains(this) && !output.contains(other), "the second try's file first: {output}");
+        assert!(output.contains("\u{1b}[31mFAIL\u{1b}[39m") && output.contains("\u{1b}[33m[1/1]"), "the file is unchanged: {output}");
+    }
+    assert_eq!(named_outputs(&prompt.expect("the merge agent ran"), ".push-").len(), 2, "the merge agent reads where they are");
+}
+
+/// DEV-2220: with job logs off the push and its comment are as before.
+#[test]
+fn a_refused_push_without_job_logs_names_no_file() {
+    let repo = Repo::new(&format!("  logs_dir: 'off'\n{CHECKS}"));
+    repo.commit_fix("feature.txt", "feature\n");
+    refuse_pushes(&repo);
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("was refused on the second. The second try printed last:\n```\n") && prompt.contains("the remote says no"), "{prompt}");
+    assert!(!prompt.contains(".push-"), "{prompt}");
 }
 
 /// The merge agent runs `script` in the main checkout instead of its work.
@@ -1624,6 +1681,34 @@ fn a_ci_run_that_fails_twice_hands_off_with_its_log_and_how_to_rerun_on_ci() {
     let handed = comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent")).expect("the hand-off comment");
     let checks: Vec<_> = handed.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect();
     assert_eq!(checks, vec![("false", "failed")]);
+}
+
+/// DEV-2220: checks, installs and CI logs are quoted without their colour
+/// codes, which `gh` writes as `^[[33m`.
+#[test]
+fn quoted_output_has_no_colour_codes() {
+    let red = "printf \"\\033[31m[1/1] ✖ red\\033[39m\\n\"; exit 1";
+    let quoted = |config: &str| {
+        let repo = Repo::new(config);
+        repo.commit_fix("package-lock.json", "{}\n");
+        let prompt = repo.merge().1.expect("the merge agent ran");
+        assert!(!prompt.contains('\u{1b}') && !prompt.contains("^[["), "{prompt}");
+        let files = check_outputs(&prompt);
+        (prompt, files)
+    };
+    let (check, files) = quoted(&format!("  merge:\n    checks: ['{red}']\n"));
+    assert!(check.contains("```\n[1/1] ✖ red\n```"), "{check}");
+    assert!(files.len() == 2 && files.iter().all(|output| output == "\u{1b}[31m[1/1] ✖ red\u{1b}[39m\n"), "the files are unchanged");
+    let (install, _) = quoted(&format!("  merge:\n    install: '{red}'\n    checks: ['true']\n"));
+    assert!(install.contains("```\n[1/1] ✖ red\n```"), "{install}");
+
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "failure"]);
+    for attempt in 1..=2 {
+        fs::write(state.path().join(format!("log-{attempt}")), "test\t^[[33mtabindex^[[39m=\u{1b}[32m\"-1\"\u{1b}[39m\n").expect("write log");
+    }
+    let (ci, _) = quoted(&ci_config(&gh, "['false']", "[]"));
+    assert!(ci.contains("test\ttabindex=\"-1\""), "{ci}");
 }
 
 /// The jobs of a run's attempt, as lotar asks `gh` for them (DEV-1672):

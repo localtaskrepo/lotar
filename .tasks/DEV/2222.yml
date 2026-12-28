@@ -1,0 +1,89 @@
+title: A paused review loses its scheduled retry when a background task briefly wakes its T3 thread, and ends completed without a verdict
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T05:52:17.885694+00:00
+modified: 2026-12-28T06:19:54.210679+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2221
+  - DEV-1838
+  - DEV-584
+  - DEV-2051
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15432bcd32edc981c81eb007b3164c250d0806e870c17044090fe8e1d0b6cb92
+description: |-
+  ## Problem
+
+  A review job hits a usage limit and lotar queues its retry for the reset. Seconds later T3 Code wakes the same thread with a "Background activity updated" message, because a background command of the paused turn changed state. lotar takes this short run for the resumed job: it adopts the thread and removes the queued retry. The run ends without a verdict or a structured result, the job counts as `completed`, and the `job_completed` rules start another review.
+
+  Seen 4 times on 2026-12-26 to 12-28 (UTC), all reviews:
+
+  | Ticket | Paused | Retry due | Taken over | Ended without a verdict |
+  | --- | --- | --- | --- | --- |
+  | QIS-740 | 12-26 23:29 | 01:24 | 23:30 | 23:31 |
+  | QIS-689 | 12-27 04:04 | 06:24 | 04:06 | 04:07 |
+  | DEV-2051 | 12-27 10:52 | 20:13 | 10:53 | 10:54 |
+  | MGP-210 | 12-28 00:30 | 01:13 | 00:31 | 00:32 |
+
+  What it costs:
+  - The scheduled retry is lost. QIS-740, DEV-2051 and MGP-210 were reviewed again in a fresh session.
+  - QIS-689's next job started at once on the provider that was still limited, and paused again.
+  - In our automation it uses up the one "review once more" (`review-no-verdict` tag, checked on QIS-740, DEV-2051 and MGP-210). A second review without a verdict goes to the owner as a question.
+
+  ## Cause
+
+  - `crates/lotar-agent-t3/src/resumed.rs`: when a ticket's only queued entries are usage-limit retries, any new run of its thread is adopted and the retry is removed (DEV-584). In the code read, nothing looks at what started the run.
+  - T3 Code's `statev2.sqlite` has the difference. In all 4 cases run 2 starts from a message with `notification.source.kind: "background_task"`. The real resume after the reset that was looked at (QIS-689, run 4) has `creationSource: "server"` and an ID starting with `limit-resume:`.
+  - "Before the reset" alone doesn't separate them: STD-1423 was taken over on 12-26 08:23, before its recorded retry time of 22:34, and moved on correctly.
+
+  Not reproduced in a test yet. Not seen, but possible by the same path: a paused fix job ends `completed` with unfinished work and goes to review.
+
+  Related: DEV-584 (takeover), DEV-1838 (a verdict given before the pause; doesn't cover a review that has none yet).
+
+  ## Done when
+
+  - A failing test comes first: a job paused by a usage limit, then a run of its thread started by a background-task notification.
+  - After such a run the queued retry is still there with its time and request, the job hasn't ended as `completed`, and no `job_completed` rule ran.
+  - If that run is still going when the retry is due, the two don't work on the ticket at the same time.
+  - If that run does give a verdict, the verdict counts and no second review starts.
+  - A run T3 Code resumes after the reset, or one a person writes into, is still taken over as today.
+  - The takeover part of `docs/help/agent.md` says which runs are taken over.
+tags:
+- spare
+history:
+- at: 2026-12-28T05:52:27.899519+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2051"]}'
+- at: 2026-12-28T05:52:34.589383+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T05:54:03.307542+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T05:54:03.844662+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T06:19:48.064853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T06:19:54.210679+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15432bcd32edc981c81eb007b3164c250d0806e870c17044090fe8e1d0b6cb92

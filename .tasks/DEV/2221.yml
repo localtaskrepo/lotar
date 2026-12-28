@@ -1,12 +1,38 @@
 title: 'Spare pass (2026-12-25T07, round 9): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T04:35:36.064301+00:00
-modified: 2026-12-28T05:48:02.065977+00:00
+modified: 2026-12-28T05:53:02.883863+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2222
+  - DEV-2051
+comments:
+- date: 2026-12-28T05:52:38.695524+00:00
+  author: claude
+  text: |-
+    One lotar bug filed from this pass: a review paused by a usage limit can lose its scheduled retry and end without a verdict.
+
+    - **What happens:** a background command of the paused review wakes its T3 thread for a moment. lotar takes that for the real resume, drops the retry and starts another review.
+    - **Seen:** 4 times from 12-26 to 12-28 (QIS-740, QIS-689, DEV-2051, MGP-210). T3 Code's own data shows the same trigger in all 4. Not reproduced in a test yet.
+    - **Not filed:** mistyped lotar commands (mostly one to a few sessions each), about 26 merges stopped by rebase conflicts over various files, and opgate refusals (not lotar).
+    - **Read:** both evidence files, the scorecard, Claude sessions of the last 3 days, ticket comments since 12-27, job logs since 12-24. Codex sessions only got a first broad scan.
+    - **Not read:** Antigravity sessions and outside sources. A burst of failed jobs on 12-26 around 10:00 UTC wasn't looked into.
+    - No code changed.
+
+    Filed: DEV-2222
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: Nothing left here; DEV-2222 waits in Todo
+  job: job-20261228T054727.170Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51b1500ec4da5428fd5085adb1274035f2a6e0efe9062e6d254ce60938138872
 description: |-
@@ -50,3 +76,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51b1500ec4da5428fd5085adb1274035f2a6e0efe9062e6d254ce60938138872
+- at: 2026-12-28T05:52:23.710319+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2222"]}'
+- at: 2026-12-28T05:52:41.317764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2051"]}'
+- at: 2026-12-28T05:53:02.883863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

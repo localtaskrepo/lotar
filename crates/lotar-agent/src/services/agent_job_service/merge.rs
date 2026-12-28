@@ -19,8 +19,10 @@ use super::{
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
 use crate::errors::AgentResult;
-use crate::services::agent_log_service::AgentLogService;
+use crate::services::agent_log_service::{AgentLogService, OutputOf};
 use crate::services::check_gate::{CheckHold, ForJob};
+use crate::services::process_runner::BoundedTail;
+use crate::services::text::without_colour_codes;
 use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
 use std::path::{Path, PathBuf};
@@ -1546,7 +1548,8 @@ fn git(dir: &Path, args: &[&str]) -> AgentResult<String> {
     match git_out(dir, args, GitOpts { no_editor: true, retry: Some(GIT_RETRY_TIMEOUT), ..GitOpts::default() }) {
         Ok(out) => Ok(out.trim().to_string()),
         Err(GitError::Run(err)) => Err(format!("git {}: {err}", args.join(" ")).into()),
-        Err(GitError::Failed(text)) => Err(text.into()),
+        // A commit hook's output, which the comment quotes.
+        Err(GitError::Failed(text)) => Err(without_colour_codes(&text, false).into()),
     }
 }
 
@@ -1579,17 +1582,21 @@ fn head_is_pushed(root: &Path) -> AgentResult<bool> {
 /// try, however it ended, the remote is asked: when it has the commit, it is
 /// pushed; when it has commits the local branch lacks, a second try can't
 /// help; else the push is tried once more (DEV-1709). What the comment says
-/// about a try that failed.
+/// about a try that failed, with the file that holds all it printed (DEV-2220).
 fn push_head(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool, progress: &dyn Fn(&str)) -> Result<Option<String>, Stop> {
     let mut first: Option<FailedPush> = None;
     loop {
         let Some(failed) = push_once(job_id, root, limit, waits)? else {
-            return Ok(first.map(|first| format!(" (on the second try; the first {}); the first try {}", first.why, first.printed())));
+            return Ok(
+                first.map(|first| format!(" (on the second try; the first {}); the first try {}", first.why, first.printed(&[("all of it", &first.file)])))
+            );
         };
         let ahead = match ask_remote(job_id, root)? {
             Remote::HasHead => {
-                let first = first.map(|first| format!("; the first try {} and {}", first.why, first.printed())).unwrap_or_default();
-                return Ok(Some(format!(" (the push {}, but the remote has the commit){first}", failed.why)));
+                let first =
+                    first.map(|first| format!("; the first try {} and {}", first.why, first.printed(&[("all of it", &first.file)]))).unwrap_or_default();
+                let file = output_note(&[("its output", &failed.file)]);
+                return Ok(Some(format!(" (the push {}, but the remote has the commit){file}{first}", failed.why)));
             }
             Remote::Ahead { upstream, commits } => format!("`{upstream}` has commits the local branch lacks:\n```\n{commits}\n```\n"),
             Remote::Other => String::new(),
@@ -1599,11 +1606,15 @@ fn push_head(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(
                 "`git push` {} on the first try and {} on the second. {ahead}The second try {}",
                 first.why,
                 failed.why,
-                failed.printed()
+                failed.printed(&[("full output", &failed.file), ("first try", &first.file)])
             )));
         }
         if !ahead.is_empty() {
-            return Err(hand_off(format!("`git push` {}, and a second try can't help: {ahead}The push {}", failed.why, failed.printed())));
+            return Err(hand_off(format!(
+                "`git push` {}, and a second try can't help: {ahead}The push {}",
+                failed.why,
+                failed.printed(&[("full output", &failed.file)])
+            )));
         }
         progress(&format!("`git push` {}: trying once more", failed.why));
         if job_id.is_some_and(should_stop_job) {
@@ -1619,24 +1630,42 @@ struct FailedPush {
     /// stopped at its limit with every process it started, or not run.
     why: String,
     output: String,
+    /// Holds all of its output; `None` when it printed nothing or job logs are off.
+    file: Option<PathBuf>,
 }
 
 impl FailedPush {
-    /// The end of what the push and its hook printed.
-    fn printed(&self) -> String {
+    /// The end of what the push and its hook printed, and where `files` are.
+    fn printed(&self, files: &[(&str, &Option<PathBuf>)]) -> String {
         let output = last_lines(&self.output, OUTPUT_TAIL_LINES);
-        if output.is_empty() { "printed nothing".to_string() } else { format!("printed last:\n```\n{output}\n```") }
+        let files = output_note(files);
+        if output.is_empty() { format!("printed nothing{files}") } else { format!("printed last{files}:\n```\n{output}\n```") }
     }
 }
 
 /// One try to push: `None` when it got through.
 fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool) -> Result<Option<FailedPush>, Stop> {
+    let (path, copy) = job_id.and_then(|job_id| output_file(job_id, OutputOf::Push)).unzip();
+    let tried = try_push(job_id, root, limit, waits, copy);
+    let file = keep_output(path, matches!(tried, Ok(Some(_))));
+    Ok(tried?.map(|(why, output)| FailedPush { why, output, file }))
+}
+
+/// [`push_once`], with all output also in `copy`: how a failed try ended and
+/// its output's tail.
+fn try_push(
+    job_id: Option<&str>,
+    root: &Path,
+    limit: Duration,
+    waits: &dyn Fn(u32) -> bool,
+    copy: Option<std::fs::File>,
+) -> Result<Option<(String, String)>, Stop> {
     use crate::services::process_runner::Ended;
     use crate::services::text::duration_text;
-    let not_run = |err: String| Some(FailedPush { why: format!("could not run ({err})"), output: String::new() });
+    let not_run = |err: String| Some((format!("could not run ({err})"), String::new()));
     let mut push = git_command(root);
     push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
-    let running = match start_step(push.into_command(), None) {
+    let running = match start_step(push.into_command(), copy) {
         Ok(running) => running,
         Err(err) => return Ok(not_run(err.to_string())),
     };
@@ -1663,8 +1692,8 @@ fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(
         Err(err) => not_run(err.to_string()),
         Ok(finished) => match finished.ended {
             Ended::Exited(status) if status.success() => None,
-            Ended::Exited(_) => Some(FailedPush { why: "was refused".to_string(), output: finished.stdout.text() }),
-            Ended::Stopped(Stop::HandOff(why)) => Some(FailedPush { why, output: finished.stdout.text() }),
+            Ended::Exited(_) => Some(("was refused".to_string(), quotable(&finished.stdout))),
+            Ended::Stopped(Stop::HandOff(why)) => Some((why, quotable(&finished.stdout))),
             Ended::Stopped(stop) => return Err(stop),
         },
     })
@@ -1887,24 +1916,40 @@ type Ran = Result<(bool, String), String>;
 /// [`run_shell`] for a check, with the file that holds all of its output
 /// (DEV-1872): `None` when it passed or printed nothing, or job logs are off.
 fn run_check(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)], watch: Option<&mut Watch>) -> Result<(Ran, Option<PathBuf>), Stop> {
-    let target = JOB_REGISTRY.lock().ok().and_then(|registry| {
-        let record = &registry.jobs.get(job_id)?.record;
-        Some((record.workspace_root.clone(), record.agent_logs_dir.clone()))
-    });
-    let (path, file) = target.and_then(|(root, logs_dir)| AgentLogService::create_check_output(&root, logs_dir.as_deref(), job_id)).unzip();
+    let (path, file) = output_file(job_id, OutputOf::Check).unzip();
     let ran = run_process_status(Some(job_id), shell_command(command, dir, env), None, watch, file);
     let failed = matches!(&ran, Ok(Err(_))) || matches!(&ran, Ok(Ok((status, _))) if !status.success());
-    let path = path.filter(|path| {
+    let path = keep_output(path, failed);
+    Ok((ran?.map(|(status, output)| (status.success(), output)), path))
+}
+
+/// A new file next to the job's log for all output of a step; `None` when
+/// job logs are off or it can't be written.
+fn output_file(job_id: &str, of: OutputOf) -> Option<(PathBuf, std::fs::File)> {
+    let (root, logs_dir) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+        let record = &registry.jobs.get(job_id)?.record;
+        Some((record.workspace_root.clone(), record.agent_logs_dir.clone()))
+    })?;
+    AgentLogService::create_output(&root, logs_dir.as_deref(), job_id, of)
+}
+
+/// `path` when the step `failed` and printed something; else the file goes.
+fn keep_output(path: Option<PathBuf>, failed: bool) -> Option<PathBuf> {
+    path.filter(|path| {
         let kept = failed && std::fs::metadata(path).is_ok_and(|file| file.len() > 0);
         if !kept {
             let _ = std::fs::remove_file(path);
         }
         kept
-    });
-    Ok((ran?.map(|(status, output)| (status.success(), output)), path))
+    })
 }
 
-/// Where the outputs a failed check left are, in brackets; empty without any.
+/// A step's output as comments quote it: without colour codes (DEV-2220).
+fn quotable(output: &BoundedTail) -> String {
+    without_colour_codes(&output.text(), output.dropped > 0)
+}
+
+/// Where the outputs a failed check or push left are, in brackets; empty without any.
 fn output_note(files: &[(&str, &Option<PathBuf>)]) -> String {
     let named: Vec<_> = files.iter().filter_map(|(what, path)| Some(format!("{what}: `{}`", path.as_ref()?.display()))).collect();
     if named.is_empty() { String::new() } else { format!(" ({})", named.join(", ")) }
@@ -1964,7 +2009,7 @@ fn run_process_status(
     match finished {
         Err(err) => Ok(Err(err.to_string())),
         Ok(finished) => match finished.ended {
-            Ended::Exited(status) => Ok(Ok((status, finished.stdout.text()))),
+            Ended::Exited(status) => Ok(Ok((status, quotable(&finished.stdout)))),
             Ended::Stopped(stopped) => stopped.map(Err),
         },
     }
@@ -2292,6 +2337,51 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
             assert!(why.contains(&format!("{one} on the first try and {two} on the second")), "{why}");
             assert_eq!(pushed(dir.path()), (false, 2));
         }
+    }
+
+    /// Push as a job whose log is in `dir`'s `logs`, and the names of the
+    /// push files left there.
+    #[cfg(unix)]
+    fn push_with_logs(dir: &Path, job: &str, limit: Duration) -> (Result<Option<String>, Stop>, Vec<String>) {
+        let logs = dir.join("logs");
+        std::fs::create_dir_all(&logs).expect("logs folder");
+        std::fs::write(logs.join(format!("{job}.jsonl")), "").expect("job log");
+        let mut state = super::super::test_support::unit_job_state(job);
+        state.record.agent_logs_dir = Some(logs.display().to_string());
+        JOB_REGISTRY.lock().expect("registry").jobs.insert(job.to_string(), state);
+        let ended = push_head(Some(job), &dir.join("root"), limit, &|_| false, &|_| {});
+        JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
+        let entries = std::fs::read_dir(&logs).expect("logs").flatten().map(|entry| entry.file_name().to_string_lossy().into_owned());
+        let mut files: Vec<_> = entries.filter(|name| name.contains(".push-")).collect();
+        files.sort();
+        (ended, files)
+    }
+
+    /// DEV-2220: a try stopped at its limit leaves its output in a file, one
+    /// that printed nothing leaves none, and the comment names what is there.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_that_times_out_leaves_its_output_in_a_file() {
+        let first = "[ \"$(wc -l < \"$(git rev-parse --show-toplevel)/../tries\")\" -gt 1 ]";
+        let dir = unpushed_checkout(&format!("{first} && exec sleep 60; echo 'FAIL first'; seq 1 60; exec sleep 60"));
+        let (ended, files) = push_with_logs(dir.path(), "job-DEV-2220-timeout", Duration::from_secs(2));
+        let Err(Stop::HandOff(why)) = ended else { panic!("the push didn't hand off: {ended:?}") };
+        assert_eq!(files, ["job-DEV-2220-timeout.push-1.log"], "the silent second try leaves none");
+        let file = dir.path().join("logs").join(&files[0]);
+        assert!(why.ends_with(&format!("The second try printed nothing (first try: `{}`)", file.display())), "{why}");
+        assert!(std::fs::read_to_string(&file).expect("the file").starts_with("FAIL first\n1\n"));
+    }
+
+    /// DEV-2220: a try that failed though the remote took the commit names its file too.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_that_times_out_after_it_got_through_names_its_file() {
+        let dir =
+            unpushed_checkout("echo pushing; git push --quiet --no-verify origin HEAD:main; git update-ref refs/remotes/origin/main HEAD~1; exec sleep 60");
+        let (ended, files) = push_with_logs(dir.path(), "job-DEV-2220-through", Duration::from_secs(3));
+        let note = ended.expect("the remote has the commit").expect("the comment says how it ended");
+        assert_eq!(files.len(), 1);
+        assert!(note.contains("the remote has the commit) (its output: `") && note.contains(&files[0]), "{note}");
     }
 
     /// DEV-1709: a job cancelled after the first try starts no second one.

@@ -10,7 +10,7 @@
 //! Tickets' event logs live in the same folder (`ticket_event_log`, DEV-1027),
 //! and so does the usage history, which job log cleanup keeps
 //! (`agent_usage_history`, DEV-1293), and the full output of a merge job's
-//! failed checks, which goes with its job's log (DEV-1872).
+//! failed checks and pushes, which goes with its job's log (DEV-1872, DEV-2220).
 
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::jsonl;
@@ -150,7 +150,7 @@ pub(crate) fn prepare_logs_dir(dir: &Path) {
         entries.filter_map(Result::ok).all(|entry| {
             let path = entry.path();
             is_job_log(&path)
-                || log_of_check_output(&path).is_some()
+                || log_of_output(&path).is_some()
                 || crate::services::ticket_event_log::is_ticket_event_log(&path)
                 || crate::services::agent_usage_history::is_usage_history(&path)
         })
@@ -165,7 +165,8 @@ pub(crate) fn prepare_logs_dir(dir: &Path) {
 /// MiB the oldest go first, also younger ones. `keep` is asked once per log
 /// that would go, with its header (`None`: the log has none); a log it keeps
 /// (an open ticket's or a running job's) stays whatever its age and size.
-/// A job's check outputs count to its log's size and go with it (DEV-1872).
+/// A job's check and push outputs count to its log's size and go with it
+/// (DEV-1872, DEV-2220).
 /// Unreadable files and failed deletes are skipped. Returns the removed logs.
 pub fn prune_job_logs(
     dir: &Path,
@@ -180,7 +181,7 @@ pub fn prune_job_logs(
     let mut outputs: HashMap<PathBuf, Vec<(u64, PathBuf)>> = HashMap::new();
     for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
-        let log = log_of_check_output(&path);
+        let log = log_of_output(&path);
         if log.is_none() && !is_job_log(&path) {
             continue;
         }
@@ -358,12 +359,13 @@ impl AgentLogService {
         Ok(())
     }
 
-    /// A new file for the full output of a check the job runs, next to its log:
-    /// `<JOB_ID>.check-<n>.log` (DEV-1872). `None` when the job has no log.
-    pub fn create_check_output(workspace_root: &Path, logs_dir: Option<&str>, job_id: &str) -> Option<(PathBuf, File)> {
+    /// A new file for the full output of a check or push the job runs, next to
+    /// its log: `<JOB_ID>.check-<n>.log` (DEV-1872), `<JOB_ID>.push-<n>.log`
+    /// (DEV-2220). `None` when the job has no log.
+    pub fn create_output(workspace_root: &Path, logs_dir: Option<&str>, job_id: &str, of: OutputOf) -> Option<(PathBuf, File)> {
         let log = resolve_log_path(workspace_root, logs_dir?, job_id).ok().filter(|log| log.exists())?;
         for n in 1u32.. {
-            let path = log.with_file_name(format!("{}{CHECK_OUTPUT_INFIX}{n}.log", job_id.trim()));
+            let path = log.with_file_name(format!("{}{}{n}.log", job_id.trim(), of.infix()));
             match File::create_new(&path) {
                 Ok(file) => return Some((path, file)),
                 Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -716,13 +718,28 @@ pub fn is_job_log(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "jsonl") && path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with("job-"))
 }
 
-/// Between the job's ID and the number in a check output's name.
-const CHECK_OUTPUT_INFIX: &str = ".check-";
+/// The step of a merge job whose full output a file holds.
+#[derive(Clone, Copy)]
+pub enum OutputOf {
+    Check,
+    Push,
+}
 
-/// The job log that `path`, a check output (`job-<id>.check-<n>.log`),
-/// belongs to; `None` for any other file.
-fn log_of_check_output(path: &Path) -> Option<PathBuf> {
-    let (job_id, n) = path.file_name()?.to_str()?.strip_suffix(".log")?.rsplit_once(CHECK_OUTPUT_INFIX)?;
+impl OutputOf {
+    /// Between the job's ID and the number in the file's name.
+    fn infix(self) -> &'static str {
+        match self {
+            Self::Check => ".check-",
+            Self::Push => ".push-",
+        }
+    }
+}
+
+/// The job log that `path`, a check's or push's output
+/// (`job-<id>.check-<n>.log`), belongs to; `None` for any other file.
+fn log_of_output(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?.to_str()?.strip_suffix(".log")?;
+    let (job_id, n) = [OutputOf::Check, OutputOf::Push].into_iter().find_map(|of| name.rsplit_once(of.infix()))?;
     (job_id.starts_with("job-") && n.parse::<u32>().is_ok()).then(|| path.with_file_name(format!("{job_id}.jsonl")))
 }
 
@@ -908,9 +925,25 @@ mod tests {
         assert!(prune_job_logs(dir.path(), &unlimited, now, &mut keep).is_empty(), "max_mb 0: no size guard");
     }
 
-    /// DEV-1872: a check's output counts to its job log's size and goes with it.
+    /// DEV-2220: a folder that takes no new file leaves the step without one.
     #[test]
-    fn check_outputs_go_with_their_job_log() {
+    #[cfg(unix)]
+    fn an_output_that_cant_be_written_is_left_out() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempdir().unwrap();
+        let logs = dir.path().join("logs");
+        fs::create_dir(&logs).unwrap();
+        fs::write(logs.join("job-1.jsonl"), "").unwrap();
+        fs::set_permissions(&logs, fs::Permissions::from_mode(0o555)).unwrap();
+        let output = AgentLogService::create_output(dir.path(), Some("logs"), "job-1", OutputOf::Push);
+        fs::set_permissions(&logs, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(output.is_none());
+    }
+
+    /// DEV-1872, DEV-2220: the output of a check or push counts to its job log's
+    /// size and goes with it.
+    #[test]
+    fn step_outputs_go_with_their_job_log() {
         let dir = tempdir().unwrap();
         let logs = dir.path().join("logs");
         fs::create_dir(&logs).unwrap();
@@ -918,20 +951,21 @@ mod tests {
         let mib = 1024 * 1024;
         old_log(&logs, "job-1.2Z-a", "T-1", 100, now, 3);
         old_log(&logs, "job-1.2Z-b", "T-1", 100, now, 2);
-        let output = |job: &str| {
-            let (path, _) = AgentLogService::create_check_output(dir.path(), Some("logs"), job).unwrap();
+        let output = |job: &str, step: OutputOf| {
+            let (path, _) = AgentLogService::create_output(dir.path(), Some("logs"), job, step).unwrap();
             fs::write(&path, vec![b'x'; mib]).unwrap();
             path
         };
-        let (first, second, other) = (output("job-1.2Z-a"), output("job-1.2Z-a"), output("job-1.2Z-b"));
+        let (first, second, other) = (output("job-1.2Z-a", OutputOf::Check), output("job-1.2Z-a", OutputOf::Check), output("job-1.2Z-b", OutputOf::Check));
+        let push = output("job-1.2Z-a", OutputOf::Push);
         assert_ne!(first, second, "each check has a file of its own");
-        assert!(AgentLogService::create_check_output(dir.path(), Some("logs"), "job-none").is_none(), "no log, no output");
+        assert!(AgentLogService::create_output(dir.path(), Some("logs"), "job-none", OutputOf::Check).is_none(), "no log, no output");
 
         let history = crate::config::types::AgentJobHistoryConfig { keep_days: 14, max_mb: 2 };
         assert!(prune_job_logs(&logs, &history, now, &mut |_| true).is_empty());
         assert!(first.exists(), "a kept log keeps its outputs");
         assert_eq!(prune_job_logs(&logs, &history, now, &mut |_| false), vec![logs.join("job-1.2Z-a.jsonl")]);
-        assert!(!first.exists() && !second.exists() && other.exists());
+        assert!(!first.exists() && !second.exists() && !push.exists() && other.exists());
     }
 
     #[test]

@@ -1,16 +1,17 @@
 title: Merge hand-off after a refused git push doesn't keep the full output, and quoted output contains colour codes
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-28T04:35:02.484047+00:00
-modified: 2026-12-28T05:47:49.163343+00:00
+modified: 2026-12-28T05:51:42.610173+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1872
   - DEV-2218
+  - DEV-2205
 comments:
 - date: 2026-12-28T05:47:23.094453+00:00
   author: claude
@@ -45,6 +46,18 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261228T053518.974Z-37
+- date: 2026-12-28T05:51:06.116730+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `77f17c6d5` (one commit on main `8035a39de`, which already includes DEV-2205's change to `merge.rs`), the ticket's Done when, the fix comment, `docs/help/agent.md`, and DEV-1872's check file code it builds on.
+    - **Done when:** every box holds. `push_once` keeps all of a try's output in `<JOB_ID>.push-<n>.log` through `output_file`/`keep_output`, which check files use too. The comment names the files in all four push endings: second try passed, remote has the commit, remote ahead, both refused. A try that is cancelled, passes or prints nothing leaves no file. `None` from `create_output` (logs off, or the file can't be written) keeps today's text. Pruning now covers `.push-` files (`log_of_output`).
+    - **Colour codes:** `without_colour_codes` runs on push, check, install, finding check and CI (`gh` output through `run_process_status`) output, and on `git()` hook errors. `[1/1]`, `✖` and `^[[a-z]` stay, and the files are written as they come.
+    - **Failing first:** the earlier session's log shows `quoted_output_has_no_colour_codes`, `a_push_refused_once_is_pushed_without_an_agent` and `a_push_refused_twice_names_the_file_of_each_try` failing before the fix.
+    - **Reran:** `cargo nextest run` on `dev605_merge_without_agent_test::`, `agent_job_service::merge::`, `agent_log_service::` and `services::text::` (137 passed), plus `rustfmt --check` on the 4 Rust files and `cargo clippy -p lotar-agent --all-targets` (clean). `node worktree.ts create` ran fine. Not rerun: `npm run lint` (frontend untouched) and `npm run test:changed`.
+    - **Findings:** none blocking. No UI change, no stray files, tree clean.
+  job: job-20261228T054737.678Z-39
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c741e57257fa224bbdbac72cada36d67feec403caeb734c9633a48c135b6b0d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a85ce0cb88a270c5f5bbc39d0df597d775864ffd7c7172cbec41b6d2609745
@@ -146,4 +159,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a85ce0cb88a270c5f5bbc39d0df597d775864ffd7c7172cbec41b6d2609745
+- at: 2026-12-28T05:51:15.279149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2205"]}'
+- at: 2026-12-28T05:51:35.888337+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T05:51:42.610173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude
