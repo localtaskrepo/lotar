@@ -1,0 +1,100 @@
+title: 'Spare pass (2026-12-25T07, round 12): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-28T07:55:52.606675+00:00
+modified: 2026-12-28T08:39:29.378188+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2228
+  - DEV-2229
+comments:
+- date: 2026-12-28T08:39:18.843152+00:00
+  author: claude
+  text: |-
+    Two tickets filed, no code changed, nothing to commit.
+
+    - **DEV-2228:** lotar's merge stops a `git push` after 10 minutes, even when the pre-push hook is still working. Since 12-26 that hit 13 standards merges, and 6 of them went on to a merge agent. 7 standards gates since 12-24 took over 10 minutes and still passed.
+    - **DEV-2229:** test servers that agents leave running keep the worktrees of done tickets. 10 old `lotar serve` processes are running; 6 of them hold 9.3 GB on `/Volumes/Builds`. I didn't stop any of them.
+    - **Not proven:** why the standards gate is so slow at times, and which job started each server. Neither problem was reproduced in a test.
+    - **Looked at, nothing to file:** Codex sessions (10 days) and Antigravity job logs (5 days) show no recurring lotar error. STD-1529 logged one storage lock error when commenting a merge; seen once.
+    - **Not looked at:** outside sources, and Claude sessions weren't rescanned this round.
+
+    Filed: DEV-2228, DEV-2229
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: lotar agent worktree cleanup --dry-run
+      result: passed
+      reason: ran to its report, which confirms DEV-2229
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2228 and DEV-2229 carry the work
+  job: job-20261228T075556.548Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a4caf634b1227078869734e6727ef9dceaf4f33288e37c0223157291f71d71c
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:lotar-friction:@localtaskrepo_lotar:12
+history:
+- at: 2026-12-28T07:55:55.012182+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-28T07:55:55.757407+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T07:55:55.883628+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-28T08:27:39.501139+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T08:27:52.508128+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a4caf634b1227078869734e6727ef9dceaf4f33288e37c0223157291f71d71c
+- at: 2026-12-28T08:39:19.604902+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2228","DEV-2229"]}'
+- at: 2026-12-28T08:39:29.378188+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

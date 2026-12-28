@@ -1,10 +1,11 @@
 title: A merge whose rebase can't sign its commit starts a merge agent that can't sign either, instead of pausing the queue
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-28T07:46:41.406861+00:00
-modified: 2026-12-28T07:47:02.723178+00:00
+modified: 2026-12-28T09:52:35.118619+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +14,66 @@ relationships:
   - DEV-1871
   - DEV-2222
   - DEV-2224
+  - DEV-2228
+  - DEV-2230
+comments:
+- date: 2026-12-28T08:38:51.065614+00:00
+  author: claude
+  text: |-
+    A merge that can't sign, or finds the disk full, now pauses the queue instead of starting a merge agent.
+
+    - **Rebase:** the job ends `paused`, with branch, status and assignee unchanged. It runs again by itself and lands without an agent.
+    - **Amend after the fast-forward:** pauses too, also after a merge agent's own merge. The retry keeps the landed work and takes only the steps left. It finds them through a git ref, `refs/lotar/unfinished/<branch>`, removed when the merge ends.
+    - **Signing failures:** recognised whatever the signer prints; a known line is quoted, and a full disk still wins.
+    - **Still handed to the agent:** conflicts and other rebase failures.
+    - **Limits:** if the disk is so full that `git rebase --abort` fails too, the retry may still go to the agent. Trusting rules the merge changed before an amend pause has no test of its own.
+    - **Test stall:** the 14 timeouts (13 in `dev605_merge_without_agent_test`, 1 in `agent_safety_test`) came together after about 196 s, at load 57 while `test:changed` ran beside them. I didn't move them to the `wall-clock` group: running them serially wouldn't help when the whole Mac stalls.
+    - No overlap with main. Guidance: no durable finding.
+  report:
+    commits:
+    - hash: '553916975'
+      what: pause the queue when signing or a full disk fails lotar's merge, and finish it afterwards
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev604, dev605, agent_safety, lotar-agent job service)
+      result: passed
+      reason: 14 of 493 timed out in a Mac-wide stall; all passed in a rerun of dev605 and agent_safety (172 of 172)
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261228T075544.669Z-2
+- date: 2026-12-28T08:52:29.288913+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `553916975` on `agent/DEV-2226` over `main` (`bc38d2149`, which includes `DEV-2222` and `DEV-2224`), `crates/lotar-agent/src/services/agent_job_service/{landing,merge,pause,run}.rs`, `finalize.rs`, `docs/help/agent.md`, and the new tests in `tests/mod.rs` and `dev605_merge_without_agent_test.rs`.
+    - **Matches Done when:** rebase and amend failures on signing or full disk pause the queue (`job_paused`, branch/status/assignee untouched) and retry without starting a merge agent; amend pauses (both in `merge::run` and `after_fast_forward`) trust changed rules and record `refs/lotar/unfinished/<branch>` so retries take only the remaining steps and clean up the ref afterwards; `SIGNING_FAILURES` falls back to `failed to write commit object` while preferring known signer lines and keeping full disk ahead of signing, with no host-specific tool names; conflicts and other rebase failures still hand off; `docs/help/agent.md` agrees.
+    - **Checks rerun (after `worktree.ts create`):** `npm run lint`, `npm run test:changed` (1 UI unit spec + 9 smoke specs, 76/76), and 493 targeted Rust nextest tests all passed; worktree clean.
+    - **Findings:** none blocking, no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev605, dev604, agent_safety, lotar-agent job service)
+      result: passed
+      reason: 493/493
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261228T083902.642Z-31
+- date: 2026-12-28T09:52:35.118619+00:00
+  author: claude
+  text: 'Stalled since 2026-12-28T09:18Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d018119ea6b042ce0a7a4a6751253bb805488dd52929d4f119c00017e01700
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac09335399eb3cabf4a369adf9d6a9089cb8599a501c319e9b23bb28b0f62ee02
 description: |-
   When commit signing is down, lotar's own merge can't rebase the branch. It then starts a merge agent, which can't sign either, instead of pausing the queue as other jobs do. Found by the spare pass DEV-2225.
 
@@ -31,18 +92,19 @@ description: |-
     `failed to write commit object` is git's own line and doesn't depend on the signer.
 
   ## Done when
-  - [ ] A rebase in lotar's merge that fails on signing or a full disk starts no merge agent: the job ends `paused`, opens the queue pause (`signing` or `disk`) and runs the `job_paused` rules. The branch, status and assignee stay as they were.
-  - [ ] The merge runs again by itself once the pause ends, and lands without an agent when nothing else is wrong.
-  - [ ] The amend after the fast-forward does the same when signing or the disk fails it. The retry keeps the landed work and does only the steps that are left.
-  - [ ] A signing failure is recognised whatever the signer prints, with git's `failed to write commit object` as the last pattern tried. The pause quotes the signer's own line when a known one is there. A full disk still wins over signing. No tool of this Mac is named in the code.
-  - [ ] A rebase with conflicts, or one that fails for another reason, still goes to the merge agent.
-  - [ ] Tests, failing first: a rebase with a signing program that fails with an unknown text, the retry after signing works again, the amend, and a conflict.
-  - [ ] `docs/help/agent.md` agrees: "Paused queue" (what pauses it) and the merge steps, which now list a signing failure as a hand-off.
+  - [x] A rebase in lotar's merge that fails on signing or a full disk starts no merge agent: the job ends `paused`, opens the queue pause (`signing` or `disk`) and runs the `job_paused` rules. The branch, status and assignee stay as they were.
+  - [x] The merge runs again by itself once the pause ends, and lands without an agent when nothing else is wrong.
+  - [x] The amend after the fast-forward does the same when signing or the disk fails it. The retry keeps the landed work and does only the steps that are left.
+  - [x] A signing failure is recognised whatever the signer prints, with git's `failed to write commit object` as the last pattern tried. The pause quotes the signer's own line when a known one is there. A full disk still wins over signing. No tool of this Mac is named in the code.
+  - [x] A rebase with conflicts, or one that fails for another reason, still goes to the merge agent.
+  - [x] Tests, failing first: a rebase with a signing program that fails with an unknown text, the retry after signing works again, the amend, and a conflict.
+  - [x] `docs/help/agent.md` agrees: "Paused queue" (what pauses it) and the merge steps, which now list a signing failure as a hand-off.
 
   ## Notes
   - DEV-2222 and DEV-2224 are being merged now; DEV-2224 is about `merge.rs` too. Start from a `main` that has them.
 tags:
 - agent
+- spare
 history:
 - at: 2026-12-28T07:46:50.769224+00:00
   actor: claude
@@ -60,3 +122,83 @@ history:
   - field: tags
     old: agents
     new: agent
+- at: 2026-12-28T07:55:42.431651+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-28T07:55:43.098643+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T08:21:10.015464+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T08:21:54.687226+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d018119ea6b042ce0a7a4a6751253bb805488dd52929d4f119c00017e01700
+- at: 2026-12-28T08:38:50.853360+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-28T08:39:01.541629+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T08:45:50.160988+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac09335399eb3cabf4a369adf9d6a9089cb8599a501c319e9b23bb28b0f62ee02
+- at: 2026-12-28T08:54:36.459742+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-28T08:54:46.615749+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-28T08:57:41.888554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2228"]}'
+- at: 2026-12-28T09:18:33.362869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2230"]}'
+- at: 2026-12-28T09:52:29.345948+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T09:52:33.863883+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+fix_provider: claude

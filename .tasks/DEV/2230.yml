@@ -1,0 +1,112 @@
+title: 'Spare pass (2026-12-25T07, round 13): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-28T08:39:46.691925+00:00
+modified: 2026-12-28T09:18:49.797804+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2231
+  - DEV-1862
+  - DEV-1871
+  - DEV-2219
+  - DEV-2226
+  - DEV-2228
+comments:
+- date: 2026-12-28T09:18:32.062687+00:00
+  author: claude
+  text: |-
+    One improvement filed: lotar's merge should push other tickets' finished commits itself instead of starting an agent for it.
+
+    - **[DEV-2231](https://lotar.pyxzl.net/task/DEV-2231)** (Medium): when `main` holds another ticket's unpushed commit, lotar starts a merge agent. In 4 of 14 such cases since 12-24 that ticket was already Done and the agent only pushed. Your rule of 2026-11-12 allows that push.
+
+    **Seen, not filed**
+
+    - **CI refused over billing:** the most common avoidable hand-off, 9 more today in foundera, the last at 07:40 UTC. DEV-2219 fixes it and is in the build installed at 08:54 UTC. The payment itself is FND-421.
+    - **`CHANGELOG.md` conflicts:** 23 in harnessmux on 12-24, none since HARN-227.
+    - **Outage of 12-26:** the 19 job-limit stops that day fit the failed retries, which DEV-1862 and DEV-1871 now pause.
+    - **Slow pushes and failed signing:** already DEV-2228 and DEV-2226.
+    - **`lotar` command errors:** nearly all come from agents testing lotar on purpose; no real mistake in more than 2 sessions.
+
+    **Read:** both evidence files, the scorecard, Claude and Codex sessions of the last 2 days (only 35 `lotar` calls found in Codex), merge comments of all repos for 4 days.
+    **Not read:** Antigravity sessions, outside sources.
+
+    No code changed, so there is nothing to commit.
+
+    Filed: DEV-2231
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2231 carries the work
+  job: job-20261228T091200.189Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba32822c65c9c9ccd41830a000d659d8fdb2ad09666528bf16cdff45b780f666
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:lotar-friction:@localtaskrepo_lotar:13
+history:
+- at: 2026-12-28T08:39:48.179421+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-28T08:39:48.325797+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-28T08:39:48.434237+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T09:13:34.118777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T09:13:44.367501+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba32822c65c9c9ccd41830a000d659d8fdb2ad09666528bf16cdff45b780f666
+- at: 2026-12-28T09:18:19.225906+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2231"]}'
+- at: 2026-12-28T09:18:33.363351+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862","DEV-1871","DEV-2219","DEV-2226","DEV-2228"]}'
+- at: 2026-12-28T09:18:49.797804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: A lotar upgrade during a merge's CI wait throws the CI run away when main has moved
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T06:29:38.294960+00:00
-modified: 2026-12-28T07:46:50.768508+00:00
+modified: 2026-12-28T07:57:18.957599+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -20,6 +19,7 @@ relationships:
   - DEV-2148
   - DEV-2222
   - DEV-2226
+  - DEV-1523
 comments:
 - date: 2026-12-28T07:19:21.290936+00:00
   author: claude
@@ -67,9 +67,48 @@ comments:
     - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/) | test(/agent_active_jobs::/) | test(/agent_job_service::/)'
       result: passed
   job: job-20261228T072611.261Z-16
+- date: 2026-12-28T07:54:26.951161+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2224` is in `main`.
+
+    - Rebase onto `main` changed nothing (`766cc5961d47`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `766cc5961d47`: https://github.com/localtaskrepo/lotar/actions/runs/52248851037
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2224` onto `main` (`c2d86b0173df`): `8334d0f7c72d`
+    - The CI run passed on `766cc5961d47`, and the rebase onto `main` was clean: `8334d0f7c72d` landed without a new run
+    - Fast-forwarded `main` to `8334d0f7c72d`
+    - Amended the pending `.tasks` changes into the merged commit: `bc38d214988b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bc38d2149
+      what: DEV-2224 A lotar upgrade during a merge's CI wait throws the CI run away when main has moved
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52248851037, on `766cc5961d47` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52248851037, on `766cc5961d47` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52248851037, on `766cc5961d47` before a clean rebase'
+- date: 2026-12-28T07:56:44.034395+00:00
+  author: automation
+  text: DEV-2224 is on main (`@localtaskrepo/lotar` at `bc38d2149`, `step lotar` at `bc38d2149`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bc38d214988bdc53090b5e895932fa4e46ac5e5d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6c5aac29354f5e1b344610d302ff776881d3bdf0ddf24fd1b793ea455f5f051
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6904a07e9732da79430bda5a288b4b8878fe4a5413bcdf4f8b1aebfbb24637e7
+releases:
+- 34
 description: |-
   When lotar restarts for an upgrade while a merge waits for its CI run, the merge runs again in the next process. If `main` moved in between, it rebases first, pushes the new commit and starts a second CI run. The first run, often nearly finished, is thrown away. A merge that isn't interrupted doesn't do this: it waits for its run, then lands a clean rebase without a new one. Found in the spare pass DEV-2223.
 
@@ -187,4 +226,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2226"]}'
+- at: 2026-12-28T07:54:30.565879+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-28T07:56:42.718615+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T07:56:45.458273+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T07:56:47.991224+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-28T07:56:51.019844+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T07:57:17.857135+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T07:57:18.957599+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

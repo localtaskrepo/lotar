@@ -1214,6 +1214,116 @@ mod git_required {
         assert!(root.join("worktrees").join(&other.id).exists(), "the open ticket's worktree stays");
     }
 
+    /// A worktree on the ticket's branch with a program at `target/sleep`, as an agent's build leaves one.
+    fn worktree_with_build(fixture: &TestFixtures, ticket: &str) -> std::path::PathBuf {
+        let root = fixture.get_temp_path();
+        fs::write(root.join(".git/info/exclude"), "target\n").unwrap();
+        let worktree = root.join("worktrees").join(ticket);
+        git(root, &["worktree", "add", "-q", "-b", &format!("agent/{ticket}"), worktree.to_str().unwrap()]);
+        fs::create_dir(worktree.join("target")).unwrap();
+        common::copy_sleep(&worktree.join("target/sleep"));
+        worktree
+    }
+
+    fn mark_done(fixture: &TestFixtures, ticket: &str) {
+        set_status(fixture, ticket, "Done", TaskUpdateContext::default());
+    }
+
+    /// DEV-2229: a test server an agent left running from its build kept the done ticket's worktree for good,
+    /// or ran on from a deleted build when its working directory was elsewhere.
+    #[test]
+    fn done_ends_an_orphan_that_runs_from_the_worktrees_build() {
+        common::require_git();
+        for inside in [true, false] {
+            let (fixture, ticket) = setup("exit 0", true);
+            let worktree = worktree_with_build(&fixture, &ticket);
+            // An agent starts its server by a relative path.
+            let orphan = if inside {
+                common::Orphan::start(Path::new("target/sleep"), &worktree)
+            } else {
+                common::Orphan::start(&worktree.join("target/sleep"), fixture.get_temp_path())
+            };
+            mark_done(&fixture, &ticket);
+            assert!(!orphan.runs(), "inside={inside}: the orphan is ended");
+            assert!(!worktree.exists(), "inside={inside}: the worktree goes");
+        }
+    }
+
+    /// The build may be in `agent.worktree.build_root`, outside the worktree's folder.
+    #[test]
+    fn done_ends_an_orphan_that_runs_from_the_build_root() {
+        common::require_git();
+        let (fixture, ticket) = setup("exit 0", true);
+        let worktree = worktree_with_build(&fixture, &ticket);
+        let build = fixture.get_temp_path().parent().unwrap().join(format!("builds-{}", std::process::id()));
+        let build_dir = build.join(fixture.get_temp_path().file_name().unwrap()).join(&ticket);
+        fs::create_dir_all(build_dir.parent().unwrap()).unwrap();
+        fs::rename(worktree.join("target"), &build_dir).unwrap();
+        std::os::unix::fs::symlink(&build_dir, worktree.join("target")).unwrap();
+        let orphan = common::Orphan::start(&worktree.join("target/sleep"), fixture.get_temp_path());
+        mark_done(&fixture, &ticket);
+        let (runs, left) = (orphan.runs(), worktree.exists());
+        fs::remove_dir_all(&build).unwrap();
+        assert!(!runs && !left, "runs={runs} worktree={left}");
+    }
+
+    #[test]
+    fn done_ends_no_process_with_a_parent_or_a_program_elsewhere() {
+        common::require_git();
+        let (fixture, ticket) = setup("exit 0", true);
+        let worktree = worktree_with_build(&fixture, &ticket);
+        let program = worktree.join("target/sleep");
+        let orphan = common::Orphan::start(&program, &worktree);
+
+        let mut child = Command::new(&program).arg("600").current_dir(fixture.get_temp_path()).spawn().unwrap();
+        mark_done(&fixture, &ticket);
+        let output = cleanup(&fixture);
+        let alive = child.try_wait().unwrap().is_none();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(alive && worktree.exists(), "a process that still has its parent keeps running, and the worktree");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(stderr.contains(&format!("process {} (`{} 600`) runs in it", child.id(), program.display())), "{stderr}");
+
+        let elsewhere = common::Orphan::start(Path::new("sleep"), &worktree);
+        let output = cleanup(&fixture);
+        assert!(elsewhere.runs() && worktree.exists(), "a program outside the worktree keeps running, and the worktree");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(stderr.contains(&format!("process {} (`sleep 600`) runs in it", elsewhere.pid)), "{stderr}");
+        assert!(orphan.runs(), "nothing is ended for a worktree that stays");
+        drop(elsewhere);
+
+        let output = cleanup_command(&fixture).arg("--dry-run").output().unwrap();
+        let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(output.status.success(), "{text}");
+        assert!(text.contains(&format!("Would end process {} (`{} 600`)", orphan.pid, program.display())), "{text}");
+        assert!(text.contains("Would remove"), "{text}");
+        assert!(orphan.runs() && worktree.exists(), "a dry run ends nothing");
+
+        let output = cleanup(&fixture);
+        let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(output.status.success() && text.contains(&format!("Ended process {}", orphan.pid)), "{text}");
+        assert!(!orphan.runs() && !worktree.exists());
+    }
+
+    #[test]
+    fn a_running_job_keeps_the_orphans_of_its_done_ticket() {
+        common::require_git();
+        let (fixture, ticket) = setup("while [ ! -f \"$LOTAR_TASKS_DIR/../release\" ]; do sleep 0.05; done", true);
+        let worktree = worktree_with_build(&fixture, &ticket);
+        let orphan = common::Orphan::start(&worktree.join("target/sleep"), &worktree);
+        AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+        wait_until(|| AgentJobService::queue_stats().running == 1);
+        set_status(&fixture, &ticket, "Done", TaskUpdateContext::automation_disabled());
+        cleanup(&fixture);
+        let kept = orphan.runs() && worktree.exists();
+        fs::write(fixture.get_temp_path().join("release"), "").unwrap();
+        wait_idle();
+        assert!(kept, "nothing is ended while the job runs");
+        wait_until(|| !worktree.exists());
+        assert!(!orphan.runs(), "the job's end ends it");
+    }
+
     /// A ticket whose fix a merge job landed, still in `Todo`, and its
     /// worktree; `keep` runs before the merge job ends.
     fn landed_open_ticket(keep: impl FnOnce(&TestFixtures, &str, &Path)) -> (TestFixtures, String, std::path::PathBuf) {

@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-25T04:05:16.112567+00:00
+modified: 2026-12-28T08:38:18.016685+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -29,6 +29,7 @@ relationships:
   - DEV-1753
   - DEV-1792
   - DEV-1791
+  - DEV-2228
 comments:
 - date: 2026-12-23T21:21:10.434819+00:00
   author: claude
@@ -556,4 +557,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1791"]}'
+- at: 2026-12-28T08:38:18.016685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2228"]}'
 fix_provider: claude

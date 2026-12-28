@@ -57,6 +57,55 @@ pub fn process_runs(pid: u32) -> bool {
         .is_ok_and(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim_start().starts_with('Z'))
 }
 
+/// Copy `sleep` to `path`, which must be named `sleep` too: uutils picks its
+/// tool by that name. macOS kills a copied system binary until it is signed
+/// again.
+#[cfg(unix)]
+pub fn copy_sleep(path: &std::path::Path) {
+    fs::copy("/bin/sleep", path).unwrap();
+    if cfg!(target_os = "macos") {
+        let signed = std::process::Command::new("codesign").args(["-f", "-s", "-"]).arg(path).output().unwrap();
+        assert!(signed.status.success(), "{}", String::from_utf8_lossy(&signed.stderr));
+    }
+}
+
+/// `<program> 600` in `dir`, whose parent has exited; ended on drop.
+#[cfg(unix)]
+pub struct Orphan {
+    pub pid: u32,
+}
+
+#[cfg(unix)]
+impl Orphan {
+    pub fn start(program: &std::path::Path, dir: &std::path::Path) -> Self {
+        let script = r#""$0" 600 > /dev/null 2>&1 & echo $!"#;
+        let output = std::process::Command::new("sh").args(["-c", script]).arg(program).current_dir(dir).output().unwrap();
+        let orphan = Self { pid: String::from_utf8(output.stdout).unwrap().trim().parse().unwrap() };
+        // The program must have replaced the shell's fork, and run on.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let ps = std::process::Command::new("ps").args(["-o", "ppid=,command=", "-p", &orphan.pid.to_string()]).output().unwrap();
+        let ps = String::from_utf8_lossy(&ps.stdout).trim().to_string();
+        assert!(ps.starts_with("1 ") && ps.contains("sleep 600"), "no orphan: {ps:?}");
+        orphan
+    }
+
+    pub fn runs(&self) -> bool {
+        process_runs(self.pid)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Orphan {
+    fn drop(&mut self) {
+        if self.runs() {
+            let _ = std::process::Command::new("kill").args(["-9", &self.pid.to_string()]).status();
+            while self.runs() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }
+    }
+}
+
 /// Test fixtures to create isolated work directories per test.
 pub struct TestFixtures {
     pub temp_dir: TempDir,

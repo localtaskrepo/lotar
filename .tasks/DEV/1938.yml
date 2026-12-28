@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-27T00:52:31.913973+00:00
-modified: 2026-12-27T02:29:24.946331+00:00
+modified: 2026-12-28T08:39:06.953372+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1936
   - DEV-1942
   - DEV-1523
+  - DEV-2229
 comments:
 - date: 2026-12-27T01:05:23.104498+00:00
   author: claude
@@ -363,4 +364,9 @@ history:
   - field: tags
     old: web-ui, spare, ui, live-closing
     new: web-ui, spare, ui
+- at: 2026-12-28T08:39:06.953372+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2229"]}'
 fix_provider: claude

@@ -338,8 +338,9 @@ impl Removal {
     }
 }
 
-/// How cleanup may remove an agent worktree of the Done ticket `ticket_id`
-/// that no process runs in: as `check_agent_worktree_cleanup` allows, or as
+/// How cleanup may remove an agent worktree of the ticket `ticket_id`, and
+/// the processes to end before (`worktree_leftovers`); any other process that
+/// uses it keeps it. The removal is as `check_agent_worktree_cleanup` allows, or as
 /// a superseded version (`superseded_removal`) when it is clean and still on
 /// its branch or detached commit.
 pub fn check_done_worktree_cleanup(
@@ -348,12 +349,9 @@ pub fn check_done_worktree_cleanup(
     worktree: &AgentWorktree,
     ticket_id: &str,
     allow_ignored: bool,
-) -> LoTaRResult<Removal> {
+) -> LoTaRResult<(Removal, Leftovers)> {
     let removal = done_worktree_removal(repo_root, tasks_dir, worktree, ticket_id, allow_ignored)?;
-    if fs::canonicalize(&worktree.path).map_or(true, |target| process_runs_in(&target)) {
-        return Err(LoTaRError::ValidationError("a process runs in it".into()));
-    }
-    Ok(removal)
+    Ok((removal, worktree_leftovers(repo_root, tasks_dir, &worktree.path, ticket_id)?))
 }
 
 pub(super) fn done_worktree_removal(
@@ -403,17 +401,6 @@ pub(super) fn superseded_removal(repo_root: &std::path::Path, commit: &str, tick
         time.parse::<u64>().is_ok_and(|time| time > committed) && subject.split_whitespace().next().is_some_and(|word| word.eq_ignore_ascii_case(ticket_id))
     });
     landed.then(|| Removal::Superseded { reference: format!("refs/archive/{ticket_id}/{label}/{commit}"), commit: commit.to_string() })
-}
-
-/// Whether a process has its working directory in `dir` (canonical). Without
-/// a process list, one is assumed to.
-pub(super) fn process_runs_in(dir: &std::path::Path) -> bool {
-    let Ok(mut system) = sysinfo::System::new() else {
-        return true;
-    };
-    let kind = sysinfo::ProcessRefreshKind::nothing().with_cwd(sysinfo::UpdateKind::Always);
-    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, kind);
-    system.processes().values().any(|process| process.cwd().is_some_and(|cwd| cwd.starts_with(dir)))
 }
 
 /// The repository root and the worktree, canonical, when the worktree is
@@ -760,7 +747,8 @@ pub fn delete_landed_branch(repo_root: &std::path::Path, prefix: &str, branch: &
 /// later thread took over the branch, and the branches themselves
 /// (DEV-476). Versions main supersedes go too, archived (DEV-541); any
 /// other work missing from main, uncommitted changes or a process running
-/// in a worktree keep it. Waits while a job runs for the ticket; its end
+/// in a worktree keep it, except a server an agent left running from the
+/// worktree's own build, which ends first (DEV-2229). Waits while a job runs for the ticket; its end
 /// calls this again.
 pub(crate) fn cleanup_done_ticket_worktree(tasks_dir: &std::path::Path, ticket_id: &str) {
     if ticket_done_state(tasks_dir, ticket_id) == Some(true) {
@@ -782,11 +770,17 @@ fn open_ticket_needs_worktree(tasks_dir: &std::path::Path, ticket_id: &str, conf
     let Some((status, _)) = ticket_state(tasks_dir, ticket_id) else {
         return true;
     };
-    let same = |other: &str| crate::storage::identity::aliases_match(other, ticket_id);
     config.waiting_states().iter().any(|waiting| waiting.eq_ignore_case(&status))
-        || AgentQueueService::list_pending(tasks_dir).map_or(true, |entries| entries.iter().any(|entry| same(&entry.ticket_id)))
-        || crate::services::agent_active_jobs::queued_elsewhere(tasks_dir).iter().any(|job| same(&job.ticket_id))
+        || ticket_has_queued_job(tasks_dir, ticket_id)
         || thread_hold(tasks_dir, ticket_id).is_some()
+}
+
+/// Whether a job for the ticket waits in the queue or in another process; an
+/// unreadable queue may hold one.
+pub(super) fn ticket_has_queued_job(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+    let same = |other: &str| crate::storage::identity::aliases_match(other, ticket_id);
+    AgentQueueService::list_pending(tasks_dir).map_or(true, |entries| entries.iter().any(|entry| same(&entry.ticket_id)))
+        || crate::services::agent_active_jobs::queued_elsewhere(tasks_dir).iter().any(|job| same(&job.ticket_id))
 }
 
 /// Remove the ticket's worktrees that pass the checks, and its branches when
@@ -830,12 +824,14 @@ fn cleanup_ticket_worktrees(tasks_dir: &std::path::Path, ticket_id: &str, done: 
         if prune_missing_worktree(&repo_root, &worktree.path, &config).unwrap_or(false) {
             continue;
         }
-        let Ok(removal) = check_done_worktree_cleanup(&repo_root, tasks_dir, worktree, ticket_id, config.agent().agent_worktree.cleanup_ignored_files) else {
+        let Ok((removal, leftovers)) =
+            check_done_worktree_cleanup(&repo_root, tasks_dir, worktree, ticket_id, config.agent().agent_worktree.cleanup_ignored_files)
+        else {
             continue;
         };
         // A superseded branch kept without its worktree still holds its commit.
         let keeps_commit = !worktree.detached && !delete_branches;
-        if keeps_commit || removal.archive(&repo_root).is_ok() {
+        if (keeps_commit || removal.archive(&repo_root).is_ok()) && leftovers.end().is_ok() {
             remove_worktree(&repo_root, &worktree.path, (!worktree.detached).then_some(worktree.branch.as_str()), delete_branches, &config);
         }
     }
@@ -910,8 +906,10 @@ pub(super) fn maybe_cleanup_worktree(job_id: &str, ticket_id: &str, tasks_dir: &
     if taken_over {
         return;
     }
-    if let Err(err) = check_worktree_cleanup(&repo_root, tasks_dir, &target.path, target.branch.as_deref(), config.agent().agent_worktree.cleanup_ignored_files)
-    {
+    let allow_ignored = config.agent().agent_worktree.cleanup_ignored_files;
+    let ready = check_worktree_cleanup(&repo_root, tasks_dir, &target.path, target.branch.as_deref(), allow_ignored)
+        .and_then(|()| worktree_leftovers(&repo_root, tasks_dir, &target.path, ticket_id)?.end());
+    if let Err(err) = ready {
         let reason = match err {
             LoTaRError::ValidationError(reason) => reason,
             other => other.to_string(),

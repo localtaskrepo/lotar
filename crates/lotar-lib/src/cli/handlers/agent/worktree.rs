@@ -107,6 +107,7 @@ impl AgentHandler {
 
         let mut removed = Vec::new();
         let mut deleted_branches = Vec::new();
+        let mut ended = Vec::new();
         let mut errors = Vec::new();
         let may_clean = |ticket_id: &str| {
             let done_state = crate::services::agent_job_service::ticket_done_state(&resolver.path, ticket_id);
@@ -148,10 +149,10 @@ impl AgentHandler {
                 agent_job_service::check_done_worktree_cleanup(&repo_root, &resolver.path, &wt.worktree, &wt.ticket_id, allow_ignored)
             } else {
                 agent_job_service::check_agent_worktree_cleanup(&repo_root, &resolver.path, &wt.worktree, allow_ignored)
-                    .map(|()| agent_job_service::Removal::Landed)
+                    .map(|()| (agent_job_service::Removal::Landed, agent_job_service::Leftovers::default()))
             };
-            let removal = match removal {
-                Ok(removal) => removal,
+            let (removal, leftovers) = match removal {
+                Ok(ready) => ready,
                 Err(err) => {
                     errors.push(format!("{}: {}", wt.ticket_id, err));
                     renderer.emit_warning(format!("Preserving worktree {}: {}", wt.ticket_id, err));
@@ -159,6 +160,10 @@ impl AgentHandler {
                 }
             };
             if args.dry_run {
+                for process in &leftovers.processes {
+                    renderer.emit_info(format!("Would end {process}, left running from the worktree of {}", wt.ticket_id));
+                }
+                ended.extend(leftovers.processes);
                 renderer.emit_info(format!("Would remove: {} ({})", wt.ticket_id, wt.path));
                 removed.push(wt.ticket_id.clone());
                 continue;
@@ -171,6 +176,16 @@ impl AgentHandler {
                 renderer.emit_warning(format!("Preserving worktree {}: {}", wt.ticket_id, err));
                 continue;
             }
+
+            if let Err(err) = leftovers.end() {
+                errors.push(format!("{}: {}", wt.ticket_id, err));
+                renderer.emit_warning(format!("Preserving worktree {}: {}", wt.ticket_id, err));
+                continue;
+            }
+            for process in &leftovers.processes {
+                renderer.emit_success(format!("Ended {process}, left running from the worktree of {}", wt.ticket_id));
+            }
+            ended.extend(leftovers.processes);
 
             match agent_job_service::remove_worktree_dir(&repo_root, std::path::Path::new(&wt.path), &wt_config) {
                 Ok(()) => {
@@ -232,6 +247,7 @@ impl AgentHandler {
             renderer.emit_json(&serde_json::json!({
                 "removed": removed,
                 "deleted_branches": deleted_branches,
+                "ended_processes": ended,
                 "errors": errors,
                 "dry_run": args.dry_run,
                 "delete_branches": args.delete_branches

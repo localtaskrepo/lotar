@@ -445,6 +445,47 @@ fn worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer
     assert!(wt.join("ran-here").exists(), "a finished thread doesn't hold the worktree");
 }
 
+/// DEV-2229: a server left running from a done ticket's worktree isn't ended while T3 Code runs a thread on the ticket
+/// or the thread waits for an answer.
+#[test]
+fn cleanup_ends_no_orphan_while_the_ticket_thread_runs_or_waits_for_an_answer() {
+    crate::common::require_git();
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    let root = harness.fixtures.get_temp_path().to_path_buf();
+    let git = |args: &[&str]| crate::common::git::git(&root, args);
+    git(&["init", "-q", "-b", "main"]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init"]);
+    let wt = root.join("worktrees").join("TEST-1");
+    git(&["worktree", "add", "-q", "-b", "agent/TEST-1", wt.to_str().unwrap()]);
+    std::fs::write(root.join(".git/info/exclude"), "target\n").unwrap();
+    std::fs::create_dir(wt.join("target")).unwrap();
+    crate::common::copy_sleep(&wt.join("target/sleep"));
+    let orphan = crate::common::Orphan::start(&wt.join("target/sleep"), &root);
+    let task = harness.fixtures.tasks_root.join("TEST/1.yml");
+    let mut done: serde_yaml_ng::Value = serde_yaml_ng::from_str(&std::fs::read_to_string(&task).unwrap()).unwrap();
+    done["status"] = "Done".into();
+    std::fs::write(&task, serde_yaml_ng::to_string(&done).unwrap()).unwrap();
+    let cleanup = || {
+        let output = crate::common::lotar_cmd().unwrap().current_dir(&root).args(["agent", "worktree", "cleanup"]).output().unwrap();
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+
+    harness.show("t1", "running", Some("r2"), 0, "Working.");
+    let err = cleanup();
+    assert!(err.contains(&format!("process {}", orphan.pid)) && err.contains("the T3 Code thread t1") && err.contains("still runs"), "{err}");
+    assert!(orphan.runs() && wt.exists());
+
+    harness.show("t1", "completed", None, 1, "Which one?");
+    let err = cleanup();
+    assert!(err.contains("waits for an answer"), "{err}");
+    assert!(orphan.runs() && wt.exists());
+
+    harness.show("t1", "completed", None, 0, "Finished.");
+    let err = cleanup();
+    assert!(!orphan.runs() && !wt.exists(), "{err}");
+}
+
 /// DEV-584: a job paused on a usage limit queues its retry for after the reset. When T3 Code resumes the paused
 /// job's own turn after that reset, the thread is taken over and the retry goes, so the work doesn't run twice.
 #[test]

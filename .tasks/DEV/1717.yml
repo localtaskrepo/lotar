@@ -4,12 +4,14 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-24T11:18:01.821074+00:00
+modified: 2026-12-28T09:47:59.486904+00:00
 due_date: 2027-01-04
 relationships:
   depends_on:
   - DEV-1708
   related:
   - DEV-1523
+  - DEV-2232
 description: |-
   DEV-1708 lets `lotar show` take `--last <N>` with `--brief` and with several IDs, and the lotar skills say so. It ships in v0.18.0 (DEV-1523, due 2026-12-28). Before it, 12 Claude sessions hit the refusals on 2026-12-24 between 03:32 and 09:54.
 
@@ -21,3 +23,9 @@ description: |-
   - [ ] If agents still lose calls to `lotar show` options, a ticket with the evidence is filed
 tags:
 - waits
+history:
+- at: 2026-12-28T09:47:59.486904+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2232"]}'

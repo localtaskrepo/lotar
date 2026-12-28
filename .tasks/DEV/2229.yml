@@ -1,0 +1,177 @@
+title: A test server an agent leaves running keeps its done ticket's worktree and build for good
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-28T08:39:05.901557+00:00
+modified: 2026-12-28T09:43:38.219303+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1187
+  - DEV-1712
+  - DEV-1938
+  - DEV-2050
+  - DEV-2227
+comments:
+- date: 2026-12-28T09:27:54.440749+00:00
+  author: claude
+  text: |-
+    Cleanup now ends a test server an agent forgot in a done ticket's worktree, then removes the worktree and its build.
+
+    - **Ended:** only orphans (parent pid 1) whose program file is in the worktree or its build-root folder, with everything they started. SIGTERM first, SIGKILL after 5 seconds. Their working directory doesn't matter.
+    - **Never ended:** a process that still has its parent, one whose program is elsewhere (`node`, `python`), one that owns or runs a job. Nothing is ended while a job runs or is queued for the ticket, or its T3 Code thread runs or waits for an answer.
+    - **Named:** `lotar agent worktree cleanup` and the job log give pid and command of the process that keeps a worktree. `--dry-run` says what it would end; JSON lists it in `ended_processes`.
+    - **Also changed:** a successful job's own cleanup used to remove its worktree even with a process in it. It now follows the same rules.
+    - **Proof:** the new tests for orphans, processes that stay and T3 Code threads fail on the old code and pass now. One starts the server by a relative path, like `target/debug/lotar` in this ticket.
+    - **Limits:** if T3 Code can't be asked, its thread doesn't count, as elsewhere in cleanup. On Linux, an orphan adopted by the user's systemd (parent pid not 1) is only named, not ended.
+    - No overlap: main has nothing newer than this branch.
+  report:
+    commits:
+    - hash: cf48c9f43
+      what: ends a forgotten test server, then removes the done ticket's worktree
+    checks:
+    - command: cargo nextest agent_safety_test, dev626_resumed_t3_threads_test, worktree tests (146)
+      result: passed
+    - command: npm run lint:backend
+      result: passed
+    - command: other lint parts (frontend, js, prettier, rustfmt, workflows, gates)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Linux test run
+      result: not_run
+      reason: only macOS here; the merge's GitHub Actions run covers it
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261228T091031.249Z-14
+- date: 2026-12-28T09:42:57.791393+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed `cf48c9f43` (`main..HEAD`, 8 files) against `DEV-2229`, related tickets (`DEV-1187`, `DEV-1712`, `DEV-2050`, `DEV-2227`), recent `main` commits, and `AGENTS.md`. No blocking or minor findings.
+
+    - **Implementation:** `crates/lotar-agent/src/services/agent_job_service/leftovers.rs` and `worktree.rs` end only orphans (parent pid 1) whose real executable path (`proc_pidpath` on macOS, `process.exe()` elsewhere) lies in the worktree or its `build_root` folder, plus their child trees, with PID `start_time()` checks and SIGTERM → 5 s grace → SIGKILL. Anything with a parent, an external binary, a busy job/caller PID, an open ticket, a queued job, or a running/waiting T3 Code thread keeps the worktree and ends nothing. `maybe_cleanup_worktree` now enforces the same check.
+    - **CLI & docs:** `crates/lotar-lib/src/cli/handlers/agent/worktree.rs` names the keeping process's pid and command, previews with `--dry-run`, and emits `ended_processes` in JSON. `docs/help/agent.md` matches the behavior and limits.
+    - **Tests & checks:** All "Done when" cases are covered in `crates/lotar-lib/tests/agent_safety_test.rs` and `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs` (both `#![cfg(unix)]`). Reran `worktree.ts create`, targeted `cargo nextest` (plus 5x `--retries 0` stress on the 5 new tests: 25/25 passed), `npm run lint`, and `npm run test:changed` (1 UI unit spec + 9 smoke specs, 76 tests). Working tree is clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest targeted (agent_safety_test, dev626_resumed_t3_threads_test, worktree)
+      result: passed
+      reason: rerun passed after one silent exit-100 under load; 5x stress on the 5 new tests passed 25/25
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: merge
+  job: job-20261228T093601.951Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4af547498590437554981a96debd9bb49bd21a51ed284aafeb84b7891e51a48a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80e88bc176414ed2eb23c2e53c1b7b224f58b6cdcaf02e78b74853c712ae5a45
+description: |-
+  An agent on a `t3` runner starts a test server in the background (here `target/debug/lotar serve` for review screenshots) and doesn't stop it. The server outlives the job. Done cleanup never removes a worktree a process runs in, so the worktree and its build stay until someone ends the server by hand. The retry at every job end doesn't help, because the server never exits by itself.
+
+  ## Evidence (2026-12-28, 08:40 UTC)
+
+  - 10 such `lotar serve` processes run with parent pid 1, 4 to 31 hours old, each from the worktree build of a ticket that is Done: DEV-1938, 2041, 2050, 2158, 2164, 2182, 2184, 2190, 2200, 2212.
+  - Six of them have their working directory in the worktree. `lotar agent worktree cleanup --dry-run` keeps all six with `a process runs in it`, and the server is the only process there: DEV-2050, 2158, 2184, 2190, 2200, 2212. Together they hold 9.3 GB on `/Volumes/Builds`.
+  - The other four run in a temp folder, so their worktrees were removed; the servers still run from deleted builds.
+  - The jobs of the four tickets looked up (DEV-1938, 2050, 2158, 2200) ran on `t3`, apart from one `command` job each. Which job started each server wasn't traced.
+
+  ## Cause
+
+  - `crates/lotar-agent/src/services/agent_job_service/worktree.rs`: `process_runs_in` treats every process with its working directory in the worktree the same, a live T3 session or a forgotten server.
+  - lotar ends what a `command` runner left in its process group (DEV-1187, `docs/help/agent.md`). A `t3` thread's commands run under T3 Code, outside lotar's processes, so nothing ends them.
+  - The message says only `a process runs in it`, not which one.
+
+  ## Proposal
+
+  - When a ticket is done, no job runs or is queued for it and no T3 Code thread on it runs or waits, Done cleanup ends orphaned processes (parent pid 1) whose program file lies in the ticket's worktree: SIGTERM, then SIGKILL, as at a cancelled job. Then it removes the worktree.
+  - A process whose program lies elsewhere still keeps the worktree. The message then names its pid and command.
+  - The program's path decides, not the name `lotar`, so it works for any repository. A server run through `node` or `python` from elsewhere isn't covered by this; the message makes it visible.
+
+  ## Done when
+
+  - A test with an orphaned process whose program is in a done ticket's worktree fails before the fix. After it, the process is ended and the worktree removed, also when the process's working directory is outside the worktree.
+  - Tests show these are never ended, and the worktree stays: a process of a running job or T3 Code thread, one that still has its parent, and one whose program lies outside the worktree.
+  - `lotar agent worktree cleanup` names the pid and command of the process that keeps a worktree, and `--dry-run` says what it would end without ending it.
+  - `docs/help/agent.md` describes it.
+tags:
+- spare
+history:
+- at: 2026-12-28T08:39:06.954751+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1938","DEV-2050"]}'
+- at: 2026-12-28T08:39:07.932698+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T08:39:19.605143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2227"]}'
+- at: 2026-12-28T08:39:42.371934+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T08:39:42.616235+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T09:12:41.077358+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T09:13:04.660430+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4af547498590437554981a96debd9bb49bd21a51ed284aafeb84b7891e51a48a
+- at: 2026-12-28T09:28:07.302902+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T09:36:21.629397+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80e88bc176414ed2eb23c2e53c1b7b224f58b6cdcaf02e78b74853c712ae5a45
+- at: 2026-12-28T09:43:34.320772+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T09:43:38.219303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
