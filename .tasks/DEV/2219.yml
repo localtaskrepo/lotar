@@ -1,0 +1,58 @@
+title: A merge starts the merge agent when GitHub refuses to start CI jobs over billing, instead of running the checks here
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T04:34:57.006263+00:00
+modified: 2026-12-28T04:35:26.412444+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1672
+  - DEV-2218
+  - DEV-1817
+description: |-
+  When GitHub refuses to start a job because of the account's payments or spending limit, lotar's merge reads it as a failed check and starts a merge agent. The agent then only runs the same checks on this machine, which lotar does itself when GitHub has no runner (DEV-1672).
+
+  **Seen**
+  - 55 merges in foundera between 2026-12-25 19:03Z and 2026-12-28 04:30Z, such as FND-450, FND-453, FND-455. In 54 of them the merge agent's next comment names the billing refusal; the other one's agent job failed (FND-391).
+  - The hand-off comment hides the cause: "Its failed jobs' log: ... `log not found: 161429790574`", and it reports the checks as `failed`, though none ran.
+  - The account itself is the owner's to fix (FND-421). This ticket is about what lotar does meanwhile.
+
+  **Cause** (read in the code, not reproduced in a test)
+  - GitHub's answer for run https://github.com/mallocator/foundera/actions/runs/52203236436: job `verify`, conclusion `failure`, 0 steps. Its note (`gh api repos/{owner}/{repo}/check-runs/<job>/annotations`): "The job was not started because recent account payments have failed or your spending limit needs to be increased. ..."
+  - `ci_unsuccessful_jobs` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` only takes a `cancelled` job with 0 steps as one that never ran, so this one counts as a real failure.
+
+  ## Done when
+  - [ ] A failing test first: a CI run whose only unsuccessful job is `failure` with 0 steps and the note "The job was not started because ..." makes the merge run the round's checks here, under the machine's check lock, and starts no merge agent when they pass.
+  - [ ] The merge comment says that GitHub didn't start the job and quotes GitHub's note, instead of `log not found`. The checks are reported with their result here, not as failed on CI.
+  - [ ] A job that ran a step and failed still hands off as today, also when another job of the same run was not started. A failure in the first attempt still counts when the rerun's job is not started (as DEV-1672 does for a missing runner).
+  - [ ] A `failure` job with 0 steps and another note, or whose note can't be read, still hands off; the comment quotes the note when there is one.
+  - [ ] When the checks fail here, the merge hands off as after any failed local check.
+  - [ ] A missing runner (DEV-1672) and a rerun something else started (DEV-1817) behave as before.
+  - [ ] "Merge checks on CI" in `docs/help/agent.md` names this case.
+tags:
+- spare
+history:
+- at: 2026-12-28T04:35:00.745526+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1817"]}'
+- at: 2026-12-28T04:35:04.598117+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T04:35:25.840976+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T04:35:26.412444+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

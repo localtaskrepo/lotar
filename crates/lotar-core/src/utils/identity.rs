@@ -19,7 +19,7 @@ fn cache_key(tasks_root: Option<&Path>, project: Option<&str>) -> String {
     let config = crate::config::resolution::config_cache_signature(tasks_root, project);
 
     // Include git config and HEAD mtimes so the key changes on updates/branch switches
-    let start = tasks_root.and_then(|r| r.parent().map(|p| p.to_path_buf())).or_else(|| std::env::current_dir().ok());
+    let start = tasks_root.and_then(crate::workspace::code_dir).or_else(|| std::env::current_dir().ok());
     let git_stamp = if let Some(start) = start
         && let Some(repo_root) = crate::utils::git::find_repo_root(&start)
     {

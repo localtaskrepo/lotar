@@ -57,7 +57,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 /// Repository that holds the tasks directory, `None` outside one.
 fn repo_root() -> Result<Option<std::path::PathBuf>, HttpResponse> {
     let resolver = resolve_tasks_dir()?;
-    Ok(crate::utils::git::find_repo_root(&resolver.path))
+    Ok(crate::workspace::code_repo_root(&resolver.path))
 }
 
 /// Images keep their type so the viewer can show them; any other text is

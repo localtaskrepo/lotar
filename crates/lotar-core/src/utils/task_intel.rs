@@ -55,7 +55,7 @@ impl BranchContext {
             return None;
         }
         let repo_root = match WORKSPACE_ROOT.get() {
-            Some(tasks_dir) => crate::utils::git::find_repo_root(tasks_dir)?,
+            Some(tasks_dir) => crate::workspace::code_repo_root(tasks_dir)?,
             None => crate::utils::git::find_repo_root(&std::env::current_dir().ok()?)?,
         };
         let branch = crate::utils::git::read_current_branch(&repo_root)?;
@@ -179,7 +179,7 @@ pub fn auto_tag_from_path(config: &ResolvedConfig) -> Option<String> {
     // The folder only means something when it is inside the workspace's
     // repository.
     if let Some(tasks_dir) = WORKSPACE_ROOT.get()
-        && let Some(repo_root) = crate::utils::git::find_repo_root(tasks_dir)
+        && let Some(repo_root) = crate::workspace::code_repo_root(tasks_dir)
         && let Ok(cwd) = std::env::current_dir()
         && !cwd.canonicalize().unwrap_or(cwd).starts_with(repo_root.canonicalize().unwrap_or(repo_root))
     {

@@ -50,7 +50,7 @@ pub fn detect_project_name_with_source() -> Option<(String, String)> {
     }
 
     // 3. Use git repo name when available
-    if let Some(repo_root) = crate::utils::git::find_repo_root(&std::env::current_dir().ok()?)
+    if let Some(repo_root) = crate::workspace::main_checkout_in_use().or_else(|| crate::utils::git::find_repo_root(&std::env::current_dir().ok()?))
         && let Some(repo_name) = repo_root.file_name().and_then(|s| s.to_str())
     {
         return Some((repo_name.to_string(), "the git repository folder name".to_string()));

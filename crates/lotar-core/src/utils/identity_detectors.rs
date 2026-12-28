@@ -106,7 +106,7 @@ pub struct GitConfigDetector;
 
 impl GitConfigDetector {
     fn git_context(tasks_root: Option<&Path>) -> Option<(PathBuf, PathBuf)> {
-        let start = tasks_root.and_then(|root| root.parent().map(|p| p.to_path_buf())).or_else(|| std::env::current_dir().ok())?;
+        let start = tasks_root.and_then(crate::workspace::code_dir).or_else(|| std::env::current_dir().ok())?;
         let repo_root = crate::utils::git::find_repo_root(&start)?;
         let (_, common_dir) = crate::utils::git::metadata_dirs(&repo_root.join(".git"))?;
         let config = common_dir.join("config");
@@ -341,7 +341,7 @@ impl ProjectManifestDetector {
     fn search_roots(tasks_root: Option<&Path>) -> Vec<PathBuf> {
         let mut roots = Vec::new();
         // Prefer repo root if available
-        if let Some(start) = tasks_root.and_then(|root| root.parent().map(|p| p.to_path_buf())).or_else(|| std::env::current_dir().ok()) {
+        if let Some(start) = tasks_root.and_then(crate::workspace::code_dir).or_else(|| std::env::current_dir().ok()) {
             if let Some(repo) = crate::utils::git::find_repo_root(&start) {
                 roots.push(repo);
             }

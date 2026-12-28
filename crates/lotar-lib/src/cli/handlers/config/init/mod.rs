@@ -7,7 +7,7 @@ mod wizard;
 #[cfg(test)]
 mod wizard_tests;
 
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 use std::fs;
 use std::io::IsTerminal;
 use std::path::Path;
@@ -22,7 +22,7 @@ use crate::config::validation::errors::ValidationResult;
 use crate::output::OutputRenderer;
 use crate::types::{Priority, TaskStatus, TaskType};
 use crate::utils::project::{check_generated_prefix_owner, generate_project_prefix, generate_unique_project_prefix, validate_explicit_prefix};
-use crate::workspace::TasksDirectoryResolver;
+use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 
 use builder::{InitOverrides, WorkflowPreset};
 use plan::InitPlan;
@@ -46,6 +46,12 @@ impl ConfigHandler {
         terminal: Option<&mut Terminal>,
     ) -> LoTaRResult<()> {
         let tasks_root = resolver.path.clone();
+        if matches!(resolver.source, TasksDirectorySource::MainCheckout) {
+            return Err(LoTaRError::ValidationError(format!(
+                "This git worktree uses the tasks folder of its main checkout: {}. Run init there, or add --tasks-dir <PATH> to set up another folder.",
+                tasks_root.display()
+            )));
+        }
 
         // Resolve workflow / template alias → workflow + implicit scaffolds.
         let raw_workflow = args.workflow.as_deref().unwrap_or("default");

@@ -64,6 +64,7 @@ Behavior:
 - `--force` overwrites existing config / scaffold files: the config is written fresh in canonical form, so its old comments and unknown keys are gone.
 - Without `--prefix`, init refuses a project name that shortens to the prefix of a project with another name (`team2` when `TEAM` belongs to `team`), also with `--force` and `--dry-run`. No file changes; the error names that project and a free `--prefix`. The same project name in any letter case is reinitialized with `--force`.
 - Prefix syntax and destination safety are checked even with `--force` and before creating a missing tasks directory. Absolute paths, traversal, and symlinked config destinations are rejected; force only bypasses the overwrite check and, with an explicit `--prefix`, the collision check: `--prefix=TEAM --force` overwrites whatever project `TEAM` holds.
+- In a linked git worktree that uses its main checkout's tasks folder ([step 5](./precedence.md#tasks-directory-resolution)), init stops, also with `--global`, `--force` and `--dry-run`, and names that folder. `--tasks-dir <PATH>` sets up another one.
 - Initialization preserves existing normalized global settings when setting the default project. An unreadable or malformed existing global config aborts initialization rather than being replaced with defaults.
 
 ### set

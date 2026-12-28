@@ -1,11 +1,11 @@
 title: lotar add --related A,B refuses a comma list of ticket IDs, though --tag a,b takes one
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T03:16:39.975892+00:00
-modified: 2026-12-28T03:18:04.268926+00:00
+modified: 2026-12-28T04:42:01.119059+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -23,6 +23,61 @@ relationships:
   - DEV-2077
   - DEV-2087
   - DEV-2149
+comments:
+- date: 2026-12-28T04:35:35.769035+00:00
+  author: claude
+  text: |-
+    `lotar add --related A,B` now works, and so do the other link options and `lotar show A,B`.
+
+    - **Lists:** `--related`, `--depends-on`, `--blocks`, `--fixes`, the targets of `lotar task relationships add` and the IDs of `lotar show` take a comma list, repeated values or both. `AUTH-12`, `12` and `lotar:DEV-374` all work in a list. Spaces and empty parts are dropped, and an ID named twice counts once.
+    - **One bad ID:** `add` and `relationships add` write nothing and name only that ID. `show` still prints the tickets it finds and exits 1, as `lotar show A B` does.
+    - **One ticket only:** `--parent` and `--duplicate-of` refuse a list with "takes one ticket, not a list".
+    - **Also changed:** with a mistyped tasks folder, the hint that names the right folder now reads IDs in lists too.
+    - **Tests:** `dev2217_ticket_lists_test.rs` has 5 tests; all failed before the change.
+    - **Docs:** updated the option help, `docs/help/add.md` and `docs/help/task.md`. There is no `docs/help/show.md`; `show` is described in `task.md`.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 67dd28f9d
+      what: comma lists of ticket IDs in add, task relationships add and show
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest, 442 tests on links, show, help and IDs
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261228T042847.468Z-24
+- date: 2026-12-28T04:41:35.944269+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `67dd28f9d` on `agent/DEV-2217` against `main` (`f09586de5`), `DEV-2217` and related tickets (`DEV-2209`, `DEV-1807`), touched files (`crates/lotar-lib/src/cli/args/task.rs`, `crates/lotar-lib/src/cli/handlers/relationships.rs`, `crates/lotar-lib/src/cli/handlers/task/show.rs`, `crates/lotar-lib/src/cli/handlers/task/elsewhere.rs`, `docs/help/add.md`, `docs/help/task.md`), and tests (`crates/lotar-lib/tests/dev2217_ticket_lists_test.rs`, `crates/lotar-lib/tests/dev2204_missing_tasks_dir_test.rs`).
+    - **Done when:** all 8 items verified — comma lists and repeated flags work on `add`/`task add` (`--related`, `--depends-on`, `--blocks`, `--fixes`), `task relationships add` targets and flags, and `show`; `AUTH-12`, `12`, and `lotar:DEV-374` work in lists; invalid/missing IDs fail without writing and name only the bad ID; blank/comma-only values stay refused; `--parent` and `--duplicate-of` refuse lists with "takes one ticket, not a list"; help text and `docs/help/add.md` + `docs/help/task.md` updated (no `docs/help/show.md`).
+    - **Checks:** `worktree.ts create`, `npm run lint`, 348 targeted Rust nextest tests, and `npm run test:changed` (`docLinks.spec.ts`, 4 tests) all passed; worktree clean.
+    - **Findings:** none. No follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest (348 tests: dev2217, dev2204, relationship, show, help)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge runs full suites
+  job: job-20261228T043818.378Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab50ab8746d315036db2a4a5d0fbe9e83624ba7897c1475629ec555ed6b963204
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55f7ebe75b3129b5fb2f9ea502458e29e8d507ea3553a7dc2a61c2252ee7c3
 description: |-
   Agents write `--related DEV-1,DEV-2`, because `--tag a,b`, `--status A,B` and `lotar list id:A,B` take comma lists. lotar refuses it and saves nothing, so the agent runs the whole `lotar add` again, long description included.
 
@@ -37,14 +92,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first.
-  - [ ] `lotar add`: `--related`, `--depends-on`, `--blocks` and `--fixes` take a comma list, a repeated flag, or both. Spaces around a comma are fine, and an ID named twice is stored once.
-  - [ ] `lotar task relationships add` takes a comma list for its targets, for the kinds that hold several tickets.
-  - [ ] `lotar show A,B` shows both, as `lotar show A B` does.
-  - [ ] Every form of an ID works inside a list: `AUTH-12`, `12` and `lotar:DEV-374`.
-  - [ ] One bad ID in a list refuses the whole command, writes nothing, and the error names that ID only.
-  - [ ] `--parent` still takes one ticket; with a list its error says so.
-  - [ ] The options' help text, `docs/help/add.md`, `docs/help/task.md` and `docs/help/show.md` (if it exists) say "repeatable or comma-separated", as `--tag` does.
+  - [x] A failing test comes first.
+  - [x] `lotar add`: `--related`, `--depends-on`, `--blocks` and `--fixes` take a comma list, a repeated flag, or both. Spaces around a comma are fine, and an ID named twice is stored once.
+  - [x] `lotar task relationships add` takes a comma list for its targets, for the kinds that hold several tickets.
+  - [x] `lotar show A,B` shows both, as `lotar show A B` does.
+  - [x] Every form of an ID works inside a list: `AUTH-12`, `12` and `lotar:DEV-374`.
+  - [x] One bad ID in a list refuses the whole command, writes nothing, and the error names that ID only.
+  - [x] `--parent` still takes one ticket; with a list its error says so.
+  - [x] The options' help text, `docs/help/add.md`, `docs/help/task.md` and `docs/help/show.md` (if it exists) say "repeatable or comma-separated", as `--tag` does.
 tags:
 - spare
 history:
@@ -79,3 +134,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T04:30:01.334347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T04:30:10.658298+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab50ab8746d315036db2a4a5d0fbe9e83624ba7897c1475629ec555ed6b963204
+- at: 2026-12-28T04:35:29.665797+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-28T04:35:43.465874+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T04:38:24.823181+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55f7ebe75b3129b5fb2f9ea502458e29e8d507ea3553a7dc2a61c2252ee7c3
+- at: 2026-12-28T04:41:36.567453+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T04:42:01.119059+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -57,8 +57,7 @@ fn parse_rules(content: &str) -> Vec<Rule> {
 }
 
 pub fn repo_root_from_tasks_root(tasks_root: &Path) -> Option<PathBuf> {
-    let start = tasks_root.parent().unwrap_or(tasks_root);
-    crate::utils::git::find_repo_root(start)
+    crate::utils::git::find_repo_root(&crate::workspace::code_dir(tasks_root).unwrap_or_else(|| tasks_root.to_path_buf()))
 }
 
 #[cfg(test)]

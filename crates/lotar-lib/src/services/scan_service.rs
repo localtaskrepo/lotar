@@ -142,7 +142,7 @@ impl ScanService {
         let mut info = Vec::new();
         let mut summary = ScanSummary::default();
 
-        let default_root = resolver.path.parent().map(|p| p.to_path_buf()).or_else(crate::project::get_project_path).unwrap_or_else(|| PathBuf::from("."));
+        let default_root = crate::workspace::code_dir(&resolver.path).or_else(crate::project::get_project_path).unwrap_or_else(|| PathBuf::from("."));
         let reanchor = request.reanchor;
         // DEV-119: anchor pruning only covers explicitly requested paths;
         // a request without paths covers the whole workspace.
@@ -457,7 +457,7 @@ impl ScanService {
         // remove dead ones within the requested paths. Without it the REST
         // scan only refreshes anchors at the findings it processed.
         if reanchor {
-            let repo_root = crate::utils::git::find_repo_root(&resolver.path);
+            let repo_root = crate::workspace::code_repo_root(&resolver.path);
             // Listed again: the scan may have started a project.
             let line_scanner = line_scanner_for(&crate::utils::project::workspace_prefixes(&resolver.path));
             // Tasks may exist by now: the response still lists them.

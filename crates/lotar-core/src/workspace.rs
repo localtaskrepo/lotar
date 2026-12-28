@@ -1,6 +1,7 @@
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::RwLock;
 
 #[derive(Debug, Clone)]
 pub struct TasksDirectoryResolver {
@@ -12,6 +13,9 @@ pub struct TasksDirectoryResolver {
 pub enum TasksDirectorySource {
     CommandLineFlag,
     FoundInParent(PathBuf), // The parent directory where it was found
+    /// The command runs in a linked git worktree without a tasks folder of
+    /// its own, so this is its main checkout's (DEV-2216).
+    MainCheckout,
     CurrentDirectory,
 }
 
@@ -143,7 +147,14 @@ impl TasksDirectoryResolver {
             }
         }
 
-        // 6. Default to current directory + folder name
+        // 6. A linked git worktree without one: its main checkout's
+        if let Some(found) = MainCheckoutTasks::find(&folder_name)? {
+            let path = found.tasks_dir.clone();
+            *MAIN_CHECKOUT_TASKS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(found);
+            return Ok(TasksDirectoryResolver { path, source: TasksDirectorySource::MainCheckout });
+        }
+
+        // 7. Default to current directory + folder name
         let current_dir = env::current_dir().map_err(|e| format!("Failed to get current directory: {}", e))?;
         let tasks_path = current_dir.join(&folder_name);
 
@@ -322,6 +333,68 @@ impl TasksDirectoryResolver {
     }
 }
 
+/// The main checkout's tasks folder, used in a linked worktree that has none.
+#[derive(Debug, Clone)]
+struct MainCheckoutTasks {
+    tasks_dir: PathBuf,
+    /// The worktree's folder in the place of the one that holds `tasks_dir`.
+    code_dir: PathBuf,
+}
+
+/// The one this process works on: its tickets are the main checkout's, its
+/// code is the worktree's.
+static MAIN_CHECKOUT_TASKS: RwLock<Option<MainCheckoutTasks>> = RwLock::new(None);
+
+impl MainCheckoutTasks {
+    /// The nearest initialized `folder_name` in the main checkout, from the
+    /// folder that corresponds to the current one up to its top.
+    fn find(folder_name: &str) -> Result<Option<Self>, String> {
+        let current_dir = env::current_dir().map_err(|e| format!("Failed to get current directory: {}", e))?;
+        let Some((top, main_top)) = linked_worktree(&current_dir) else {
+            return Ok(None);
+        };
+        let current_dir = current_dir.canonicalize().unwrap_or(current_dir);
+        let home_dir = dirs::home_dir().map(|home| home.canonicalize().unwrap_or(home));
+        Ok(current_dir.ancestors().take_while(|dir| dir.starts_with(&top)).find_map(|code_dir| {
+            let holder = main_top.join(code_dir.strip_prefix(&top).ok()?);
+            let tasks_dir = holder.join(folder_name);
+            // One directly in the home folder counts only there (DEV-267).
+            let found = tasks_dir.join("config.yml").exists() && home_dir.as_ref() != Some(&holder);
+            found.then(|| Self { tasks_dir, code_dir: code_dir.to_path_buf() })
+        }))
+    }
+
+    /// Set when `tasks_dir` is the main checkout's and the command runs in a worktree.
+    fn in_use(tasks_dir: &Path) -> Option<Self> {
+        let used = MAIN_CHECKOUT_TASKS.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()?;
+        let same = used.tasks_dir == tasks_dir || tasks_dir.canonicalize().is_ok_and(|dir| used.tasks_dir.canonicalize().is_ok_and(|used| used == dir));
+        same.then_some(used)
+    }
+}
+
+/// The folder whose code the tickets in `tasks_dir` are about: the one that
+/// holds it, or the worktree's when its main checkout's tasks folder is used.
+pub fn code_dir(tasks_dir: &Path) -> Option<PathBuf> {
+    worktree_code_dir(tasks_dir).or_else(|| tasks_dir.parent().map(Path::to_path_buf))
+}
+
+/// [`code_dir`] when it isn't the folder that holds `tasks_dir`: the command
+/// runs in a worktree and `tasks_dir` is its main checkout's.
+pub fn worktree_code_dir(tasks_dir: &Path) -> Option<PathBuf> {
+    MainCheckoutTasks::in_use(tasks_dir).map(|used| used.code_dir)
+}
+
+/// The checkout of [`code_dir`]: its branch and files are the ones to read.
+pub fn code_repo_root(tasks_dir: &Path) -> Option<PathBuf> {
+    crate::utils::git::find_repo_root(&worktree_code_dir(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf()))
+}
+
+/// The top of the main checkout when this process uses its tasks folder from a worktree.
+pub fn main_checkout_in_use() -> Option<PathBuf> {
+    let used = MAIN_CHECKOUT_TASKS.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()?;
+    crate::utils::git::find_repo_root(used.tasks_dir.parent()?)
+}
+
 // inline tests moved to tests/workspace_unit_test.rs (subset; env/cwd heavy tests remain elsewhere)
 
 /// The name in a relative path of one folder, with or without `./`.
@@ -369,9 +442,34 @@ pub fn linked_worktree(start: &Path) -> Option<(PathBuf, PathBuf)> {
     if top.join(".git").is_dir() {
         return None;
     }
+    // A submodule and a repository with its git directory elsewhere also have
+    // a `.git` file, but no `commondir`.
+    let (git_dir, _) = crate::utils::git::metadata_dirs(&top.join(".git"))?;
     let common = git_common_dir(top)?;
+    if !git_dir.join("commondir").exists() || is_bare(&common) {
+        return None;
+    }
     let main = common.parent().filter(|main| common.ends_with(".git") && *main != top)?;
     Some((top.to_path_buf(), main.to_path_buf()))
+}
+
+/// Whether the git directory's config says that it has no checkout. With
+/// `extensions.worktreeConfig` the setting is in `config.worktree`.
+fn is_bare(git_dir: &Path) -> bool {
+    let mut in_core = false;
+    let mut bare = false;
+    let config: String = ["config", "config.worktree"].iter().filter_map(|name| fs::read_to_string(git_dir.join(name)).ok()).collect();
+    for line in config.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_core = line.to_ascii_lowercase().starts_with("[core]");
+        } else if in_core
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim().eq_ignore_ascii_case("bare")
+        {
+            bare = value.trim().eq_ignore_ascii_case("true");
+        }
+    }
+    bare
 }
 
 /// `tasks_folder` from a home config file's YAML.

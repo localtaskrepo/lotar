@@ -26,7 +26,7 @@ lotar --format json verify     # the findings for scripts
 | `scan` | none | `untracked_todo`: a TODO comment without a task key, which `lotar scan` would turn into a task; `unknown_task`: a comment key of a project in this tasks directory that names no task; `partly_read`: a file that `lotar scan` [reads only in part](./scan.md#files-read-only-in-part), so a TODO in the rest may be missing; `unread`: a source file that `lotar scan` [can't read](./scan.md#files-scan-cant-read), such as one that isn't UTF-8 |
 | `git` (`--staged`) | `unmerged`: a path with an unresolved merge conflict | none |
 
-`--strict` makes warnings block as well, except `partly_read` and `unread`: the file can be valid source, so a commit doesn't have to change it. The scan covers the folder that holds the tasks directory and skips what the [ignore files](./scan.md#scope--filters) exclude, as `lotar scan` does, with and without `--staged`; files in the tasks directory are not scanned.
+`--strict` makes warnings block as well, except `partly_read` and `unread`: the file can be valid source, so a commit doesn't have to change it. The scan covers the folder that holds the tasks directory and skips what the [ignore files](./scan.md#scope--filters) exclude, as `lotar scan` does, with and without `--staged`; files in the tasks directory are not scanned. In a linked git worktree that uses its main checkout's tasks folder ([step 5](./precedence.md#tasks-directory-resolution)), it covers the worktree's code and index.
 
 ## Working tree and staged
 

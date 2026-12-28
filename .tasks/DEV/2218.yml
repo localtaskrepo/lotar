@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-25T07, round 8): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T03:18:29.563185+00:00
-modified: 2026-12-28T03:19:06.774310+00:00
+modified: 2026-12-28T04:35:28.625844+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2219
+  - DEV-2220
+comments:
+- date: 2026-12-28T04:35:14.657639+00:00
+  author: claude
+  text: |-
+    Two new tickets, both about lotar's merge. No code changed, so nothing to commit, review or merge.
+
+    - **DEV-2219 (Medium):** GitHub refuses to start foundera's CI over the account's payments or spending limit. lotar reads that as a failed check and starts a merge agent, which then runs the checks on this Mac. lotar could do that itself. 55 merges since 2026-12-25; still happening today (FND-456).
+    - **DEV-2220 (Low):** when `git push` is refused twice, the comment keeps only the last 30 lines, so the failing test's name can be missing (QIS-746, QIS-749, QIS-761). 42 merge comments in a month also contain raw colour codes.
+
+    **Yours, already ticketed:** the GitHub billing itself is [FND-421](https://standards.pyxzl.net/task/FND-421). FND-374 and FND-405 report the same problem.
+
+    Seen, not filed:
+    - `lotar` command errors outside this repo's own sessions: each remaining kind came up in a few sessions at most. "No tasks found" (98 sessions) is mostly searches for duplicates, as earlier passes found.
+    - Merges stopped by a rebase conflict: spread over many files.
+
+    Read: both evidence files, the scorecard, `lotar` calls in Claude and Codex sessions of the last 3 days (by text pattern), merge comments in all repos, and the merge code. Neither bug is reproduced in a test yet. Not read: Antigravity sessions, outside sources.
+
+    Filed: DEV-2219, DEV-2220
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2219 and DEV-2220 wait as Todo
+  job: job-20261228T042941.664Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bdbf5903a6d1a1a0f38f43438b5df788c7f8eafef1b8f6d81d28eda8665227a
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +69,33 @@ history:
   changes:
   - field: effort
     new: 1.68pt
+- at: 2026-12-28T04:32:01.114161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T04:32:22.415820+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bdbf5903a6d1a1a0f38f43438b5df788c7f8eafef1b8f6d81d28eda8665227a
+- at: 2026-12-28T04:34:59.630992+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2219"]}'
+- at: 2026-12-28T04:35:04.486120+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2220"]}'
+- at: 2026-12-28T04:35:28.625844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

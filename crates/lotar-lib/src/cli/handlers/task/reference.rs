@@ -6,8 +6,8 @@ use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::attachment_service::{AttachmentService, StoredUpload, UploadFile};
 use crate::services::reference_service::ReferenceService;
-use crate::utils::git::find_repo_root;
 use crate::workspace::TasksDirectoryResolver;
+use crate::workspace::code_repo_root;
 use serde_json::json;
 
 pub fn handle_reference(args: TaskReferenceArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
@@ -52,7 +52,7 @@ fn handle_add_code(task_id: &str, code: &str, project: Option<&str>, resolver: &
     let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
     let loaded = load_task(&mut ctx, task_id, project)?;
 
-    let repo_root = find_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
+    let repo_root = code_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
 
     let outcome = ReferenceService::attach_code_reference(&mut ctx.storage, &repo_root, &loaded.full_id, code)?;
     ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
@@ -82,7 +82,7 @@ fn handle_add_file(task_id: &str, path: &str, project: Option<&str>, resolver: &
     let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
     let loaded = load_task(&mut ctx, task_id, project)?;
 
-    let repo_root = find_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
+    let repo_root = code_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
 
     // Repository file references can never target the attachments store
     // (the service guard rejects store paths), so no store lock is taken.
@@ -96,7 +96,7 @@ fn handle_remove_file(task_id: &str, path: &str, project: Option<&str>, resolver
     let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
     let loaded = load_task(&mut ctx, task_id, project)?;
 
-    let repo_root = find_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
+    let repo_root = code_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
 
     // Repository file references can never target the attachments store
     // (the service guard rejects store paths), so no store lock is taken.

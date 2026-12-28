@@ -1,0 +1,51 @@
+title: Merge hand-off after a refused git push doesn't keep the full output, and quoted output contains colour codes
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T04:35:02.484047+00:00
+modified: 2026-12-28T04:35:32.735127+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1872
+  - DEV-2218
+description: |-
+  When `git push` is refused twice, lotar's hand-off comment quotes the last 30 lines of the second try and nothing else. The rest of the hook's output is not kept, and the first try's output is not mentioned. Colour codes stay in the quoted text.
+
+  **Seen**
+  - QIS-746, QIS-749 and QIS-761 on 2026-12-27: a flaky test in the pre-push hook refused both pushes. The comments show the end of the failure, not the failing test's name.
+  - 42 hand-off comments in all repos since 2026-11-28 contain raw colour codes such as `[33mtabindex[39m=[32m"-1"[39m`, 3 of them on 2026-12-27. They are hard to read on a phone and add noise for the merge agent. This also happens for failed checks.
+
+  **Cause** (read in the code)
+  - DEV-1872 saves a failed check's whole output to a file and links it, but only for checks (`run_check`). `push_once` and `FailedPush::printed` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` keep a tail only.
+  - Nothing in `merge.rs` removes colour codes from output it quotes.
+
+  ## Done when
+  - [ ] Failing tests first, for the kept push output and for the colour codes.
+  - [ ] After a failed `git push` try, all of its output is in a file in the job log folder, as for a failed check. The hand-off comment names the file of each try that printed something.
+  - [ ] This covers a refused try and one stopped at its time limit. A push that passes on the second try also names the first try's file. A try that passes, or prints nothing, leaves no file.
+  - [ ] With job logs off, or when the file can't be written, the push goes on and the comment is as today.
+  - [ ] Output quoted in merge comments (push, checks, install, CI log) has no terminal colour codes; other text, such as `[1/1]` or `✖`, stays as it was. The files keep the output unchanged.
+  - [ ] Push files are removed together with the job's other logs, as check files are.
+  - [ ] `docs/help/agent.md` describes it where it describes the check files.
+tags:
+- spare
+history:
+- at: 2026-12-28T04:35:08.145472+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T04:35:32.294347+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T04:35:32.735127+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

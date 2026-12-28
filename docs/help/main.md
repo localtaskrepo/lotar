@@ -78,7 +78,8 @@ LoTaR stores data in `.tasks/<PROJECT>` folders. Discovery order:
 2. `LOTAR_TASKS_DIR`
 3. Home config `tasks_folder` setting (`~/.lotar`), which changes the folder name to look for
 4. Parent directory search, up to the root of the current git repository
-5. Create `.tasks` in the current directory (only commands that write create it)
+5. In a linked git worktree without a tasks folder, the main checkout's
+6. Create `.tasks` in the current directory (only commands that write create it)
 
 Run `lotar config show` to see which folder was picked.
 

@@ -1,17 +1,17 @@
 title: lotar list --all-repos parent:<ID> matches every repo's ticket when the plain ID is ambiguous
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@merge'
 created: 2026-12-28T01:39:07.335033+00:00
-modified: 2026-12-28T03:51:21.954499+00:00
+modified: 2026-12-28T04:34:19.858902+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2202
   related:
   - DEV-2202
+  - DEV-1523
 comments:
 - date: 2026-12-28T03:47:53.183318+00:00
   author: claude
@@ -69,9 +69,45 @@ comments:
       reason: merge runs full suites
     next: Merge agent/DEV-2211 into main
   job: job-20261228T034806.583Z-34
+- date: 2026-12-28T04:29:23.227909+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2211` is in `main`.
+
+    - Rebased `agent/DEV-2211` onto `main` (`6eb88775d6bc`): `5864e10fc896`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `5864e10fc896`: https://github.com/localtaskrepo/lotar/actions/runs/52222281447
+    - Fast-forwarded `main` to `5864e10fc896`
+    - Amended the pending `.tasks` changes into the merged commit: `f09586de527f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f09586de5
+      what: DEV-2211 lotar list --all-repos parent:<ID> matches every repo's ticket when the plain ID is ambiguous
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52222281447'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52222281447'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52222281447'
+- date: 2026-12-28T04:33:26.091261+00:00
+  author: automation
+  text: DEV-2211 is on main (`@localtaskrepo/lotar` at `f09586de5`, `step lotar` at `f09586de5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f09586de527fba76a54234222b98462326f365c4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A667e77cfa8da4733f3796cf3b50df57f4f3f94bc8c96d5c0c67fe65ebcb368d8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01081572e1b9362b623931a8289d01236b3b26b33c620cbaa52867a5ad632b2f
+releases:
+- 34
 description: |-
   When a plain ID in `parent:<ID>` is ambiguous from the current repo (this repo does not hold the project, and two or more registered repos do), `lotar list parent:BET-1` returns nothing as documented, but `lotar list --all-repos parent:BET-1` lists children of `BET-1` from every registered repo that holds `BET`.
 
@@ -164,5 +200,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-28T04:29:36.163676+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-28T04:33:23.650965+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T04:33:30.096730+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T04:33:35.514970+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-28T04:33:41.375537+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T04:34:18.902861+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T04:34:19.858902+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

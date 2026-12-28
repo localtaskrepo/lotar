@@ -354,8 +354,10 @@ To search every registered repo at once, use
 All of this works in a linked git worktree too, without `--tasks-dir`: the repos
 registered by the [hub](./serve.md#hub) that serves its main checkout count there,
 after the worktree's own `repos` and before your home config's. This repo's own
-tickets are still read from the worktree's folder, and its other settings don't
-change.
+tickets and other settings come from the worktree's tasks folder, or, when git
+ignores that folder and the worktree has none, from the
+[main checkout's](./precedence.md#tasks-directory-resolution), also for commands
+that change a ticket.
 Commands that change a ticket (`status`, `assignee`, `comment`, `task edit`, ...)
 refuse one of another repo and write nothing; the error names the repo and the
 `--tasks-dir <folder>` to use.

@@ -90,7 +90,7 @@ pub fn verify(tasks_dir: &Path, mode: VerifyMode, strict: bool) -> Result<Verify
     }
     let mut findings = match mode {
         VerifyMode::WorkingTree => {
-            let source_root = tasks_dir.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
+            let source_root = crate::workspace::code_dir(tasks_dir).unwrap_or_else(|| PathBuf::from("."));
             let mut findings = task_findings(tasks_dir)?;
             findings.extend(scan_findings(tasks_dir, &workspace_prefixes(tasks_dir), &source_root, &source_root, None)?);
             findings
@@ -372,8 +372,17 @@ fn scan_findings(tasks_dir: &Path, projects: &[String], scan_root: &Path, displa
 /// Staged mode: the index's tasks and changed source files, with the
 /// findings HEAD already has marked pre-existing.
 fn staged_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
-    let git = Git::for_path(tasks_dir)?;
-    let tasks_rel = git.relative(tasks_dir)?;
+    // In a worktree that uses its main checkout's tasks folder, the index is
+    // the worktree's, where that folder has the same relative path.
+    let own_code = crate::workspace::worktree_code_dir(tasks_dir);
+    let git = Git::for_path(own_code.as_deref().unwrap_or(tasks_dir))?;
+    let tasks_rel = match (&own_code, tasks_dir.file_name()) {
+        (Some(code), Some(name)) => {
+            let (code, name) = (git.relative(code)?, name.to_string_lossy());
+            if code.is_empty() { name.into_owned() } else { format!("{code}/{name}") }
+        }
+        _ => git.relative(tasks_dir)?,
+    };
     let index = git.index_entries()?;
     let head = git.head_entries()?;
     let snapshot = TempDir::new()?;
@@ -403,7 +412,7 @@ fn staged_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     // As in the working tree, the scan covers the folder that holds the tasks
     // directory. Where that lies outside the repository (a linked tasks
     // directory), the index has no source of it.
-    let source_dir = tasks_dir.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let source_dir = own_code.as_deref().or_else(|| tasks_dir.parent()).filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let scope = git.relative(source_dir).ok();
     let in_scope = |path: &str| scope.as_ref().is_some_and(|scope| scope.is_empty() || path.starts_with(&format!("{scope}/")));
     let changed_sources: Vec<String> = index

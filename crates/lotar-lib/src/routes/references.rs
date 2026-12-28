@@ -10,7 +10,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let before = try_response!(context_lines(req, "before")).unwrap_or(context);
         let after = try_response!(context_lines(req, "after")).unwrap_or(context);
         let resolver = try_response!(resolve_tasks_dir());
-        let repo_root = match crate::utils::git::find_repo_root(&resolver.path) {
+        let repo_root = match crate::workspace::code_repo_root(&resolver.path) {
             Some(root) => root,
             None => return bad_request("Unable to locate git repository".into()),
         };
@@ -31,7 +31,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
 
         let resolver = try_response!(resolve_tasks_dir());
-        let repo_root = match crate::utils::git::find_repo_root(&resolver.path) {
+        let repo_root = match crate::workspace::code_repo_root(&resolver.path) {
             Some(root) => root,
             None => return bad_request("Unable to locate git repository".into()),
         };

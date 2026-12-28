@@ -17,8 +17,8 @@ use crate::services::task_list::{TaskQuery, TaskQueryError};
 use crate::services::task_service::TaskService;
 use crate::storage::identity::is_bare_number;
 use crate::storage::manager::Storage;
-use crate::utils::git::find_repo_root;
 use crate::workspace::TasksDirectoryResolver;
+use crate::workspace::code_repo_root;
 
 /// Strict `sprints` parsing for task_list (DEV-57): accepts the flexible
 /// MCP shapes (single number, '#<id>' string, or array) but every entry must
@@ -701,7 +701,7 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
     // code REMOVE matches stored values only and works outside Git (same
     // rule as the single-task handler). A missing root fails just the
     // items that need it instead of aborting the whole batch.
-    let repo_root = if kind == "code" || kind == "file" { find_repo_root(storage.root_path.as_path()) } else { None };
+    let repo_root = if kind == "code" || kind == "file" { code_repo_root(storage.root_path.as_path()) } else { None };
 
     let mut updated: Vec<Value> = Vec::new();
     let mut failed: Vec<Value> = Vec::new();
@@ -921,7 +921,7 @@ fn handle_task_reference_mutation(req: JsonRpcRequest, is_add: bool) -> JsonRpcR
             ("link", true) => ReferenceService::attach_link_reference(&mut storage, &full_id, &value),
             ("link", false) => ReferenceService::detach_link_reference(&mut storage, &full_id, &value),
             ("code", true) => {
-                let repo_root = match find_repo_root(storage.root_path.as_path()) {
+                let repo_root = match code_repo_root(storage.root_path.as_path()) {
                     Some(root) => root,
                     None => {
                         return err(req.id, -32000, "Task reference add failed", Some(json!({"message": "Unable to locate git repository"})));
@@ -931,7 +931,7 @@ fn handle_task_reference_mutation(req: JsonRpcRequest, is_add: bool) -> JsonRpcR
             }
             ("code", false) => ReferenceService::detach_code_reference(&mut storage, &full_id, &value),
             ("file", true) => {
-                let repo_root = match find_repo_root(storage.root_path.as_path()) {
+                let repo_root = match code_repo_root(storage.root_path.as_path()) {
                     Some(root) => root,
                     None => {
                         return err(req.id, -32000, "Task reference add failed", Some(json!({"message": "Unable to locate git repository"})));
@@ -940,7 +940,7 @@ fn handle_task_reference_mutation(req: JsonRpcRequest, is_add: bool) -> JsonRpcR
                 ReferenceService::attach_file_reference(&mut storage, &repo_root, &full_id, &value)
             }
             ("file", false) => {
-                let repo_root = match find_repo_root(storage.root_path.as_path()) {
+                let repo_root = match code_repo_root(storage.root_path.as_path()) {
                     Some(root) => root,
                     None => {
                         return err(req.id, -32000, "Task reference remove failed", Some(json!({"message": "Unable to locate git repository"})));
