@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T08:39:05.901557+00:00
-modified: 2026-12-28T10:13:56.040065+00:00
+modified: 2026-12-28T10:15:32.577505+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -141,7 +141,7 @@ description: |-
   - `docs/help/agent.md` describes it.
 tags:
 - spare
-- live-closing
+- live-pending
 history:
 - at: 2026-12-28T08:39:06.954751+00:00
   actor: claude
@@ -240,4 +240,10 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-28T10:15:32.577505+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare, live-pending
 fix_provider: claude

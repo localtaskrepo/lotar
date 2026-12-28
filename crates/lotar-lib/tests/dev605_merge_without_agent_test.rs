@@ -9,6 +9,7 @@ use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::config::AgentConfigExt;
 use lotar::services::agent_active_jobs;
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
+use lotar::services::agent_queue_service::{AgentQueueEntry, AgentQueueService};
 use lotar::services::task_service::TaskService;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -769,6 +770,160 @@ fn a_merge_elsewhere_that_ends_without_a_push_hands_off() {
     assert!(prompt.contains("unpushed commits that aren't this merge's") && prompt.contains("MRG-2 Another ticket"), "{prompt}");
     assert!(prompt.contains("- Waited ") && prompt.contains("for the merge of MRG-2 to push"), "the hand-off says it waited: {prompt}");
     assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+}
+
+/// Another project's ticket `OTH-<n>` in `status`. The project counts only
+/// `Shipped` as done, though it has a status named `Done` too.
+fn other_ticket(repo: &Repo, status: &str) -> String {
+    let project = repo.fixtures.tasks_root.join("OTH");
+    fs::create_dir_all(&project).expect("create project");
+    fs::write(project.join("config.yml"), "issue:\n  states: [Todo, Done, Shipped, Dropped]\n  done_states: [Shipped]\n").expect("write project config");
+    let mut storage = repo.fixtures.create_storage();
+    let create =
+        TaskCreate { title: "Another ticket".to_string(), project: Some("OTH".to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() };
+    let id = TaskService::create(&mut storage, create).expect("create ticket").id;
+    let update = TaskUpdate { status: Some(status.to_string()), ..Default::default() };
+    TaskService::update_with_context(&mut storage, &id, update, lotar::services::task_service::TaskUpdateContext::automation_disabled()).expect("set status");
+    id
+}
+
+/// An unpushed commit on main with this subject; its `<hash> <subject>`.
+fn unpushed_commit(repo: &Repo, subject: &str) -> String {
+    git(repo.root(), &["commit", "-q", "--allow-empty", "-m", subject]);
+    git(repo.root(), &["log", "-1", "--format=%h %s"])
+}
+
+/// Merge `MRG-1` over main's unpushed commits of others: lotar lands it,
+/// pushes nothing and hands off with `commit` in the list.
+fn assert_hands_off_over(repo: &Repo, commit: &str) {
+    repo.commit_fix("feature.txt", "feature\n");
+    let pushed = repo.remote_head();
+
+    let (progress, _, prompt) = repo.merge_job();
+
+    let prompt = prompt.unwrap_or_else(|| panic!("the merge agent didn't run: {progress:?}"));
+    assert!(prompt.contains("unpushed commits that aren't this merge's") && prompt.contains(commit), "{prompt}");
+    assert!(repo.on_main("feature.txt"), "the merge landed before the push");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+}
+
+/// DEV-2231: the other unpushed commits are finished work, their tickets are
+/// in a done status and have no job: the merge pushes them with its own.
+#[test]
+fn unpushed_commits_of_done_tickets_are_pushed_too() {
+    let repo = Repo::new(CHECKS);
+    let first = unpushed_commit(&repo, &format!("{} Another ticket", other_ticket(&repo, "Shipped")));
+    let second = unpushed_commit(&repo, &format!("{}: one more", other_ticket(&repo, "Shipped")));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Pushed 3 commits to"), "{}", merged.text);
+    assert!(merged.text.contains(&first) && merged.text.contains(&second), "{}", merged.text);
+    let landed: Vec<_> = merged.report.as_ref().expect("a report").commits.iter().filter_map(|commit| commit.what.as_deref()).collect();
+    assert_eq!(landed, vec!["MRG-1 Merge me"], "the report names only this ticket's");
+}
+
+/// DEV-2231: `Done` is only a name here: the ticket's project doesn't list it
+/// in `issue.done_states`. One such commit beside a finished one is enough.
+#[test]
+fn an_unpushed_commit_of_a_ticket_not_in_a_done_status_hands_off() {
+    let repo = Repo::new(CHECKS);
+    unpushed_commit(&repo, &format!("{} Finished", other_ticket(&repo, "Shipped")));
+    let open = unpushed_commit(&repo, &format!("{} Not finished", other_ticket(&repo, "Done")));
+    assert_hands_off_over(&repo, &open);
+}
+
+/// DEV-2231: without `issue.done_states`, which statuses are done is a guess
+/// from their names and order, not enough to push another ticket's work.
+#[test]
+fn an_unpushed_commit_of_a_project_without_done_states_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Done");
+    fs::write(repo.fixtures.tasks_root.join("OTH").join("config.yml"), "issue:\n  states: [Todo, Done]\n").expect("write project config");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    assert_hands_off_over(&repo, &commit);
+}
+
+#[test]
+fn an_unpushed_commit_of_a_done_ticket_with_a_running_job_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Shipped");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    let mut owner = Command::new("sleep").arg("120").spawn().expect("the other process");
+    let job = serde_json::json!({
+        "job_id": "job-elsewhere", "ticket_id": ticket, "runner": "command", "owner_pid": owner.id(), "child_pid": 0,
+        "started_at": "2026-01-01T00:00:00Z",
+    });
+    agent_active_jobs::register(&repo.fixtures.tasks_root, &serde_json::from_value(job).expect("record"));
+    assert_hands_off_over(&repo, &commit);
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+}
+
+#[test]
+fn an_unpushed_commit_of_a_done_ticket_with_a_waiting_job_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Shipped");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    let request = AgentJobCreateRequest { ticket_id: ticket, prompt: "Fix it".to_string(), agent: Some("fix".to_string()), ..Default::default() };
+    AgentQueueService::park(&repo.fixtures.tasks_root, &AgentQueueEntry::retry_of(&request, None, None), None).expect("park a job");
+    assert_hands_off_over(&repo, &commit);
+}
+
+#[test]
+fn an_unpushed_commit_of_a_missing_ticket_hands_off() {
+    let repo = Repo::new(CHECKS);
+    other_ticket(&repo, "Shipped");
+    let commit = unpushed_commit(&repo, "OTH-99 No such ticket");
+    assert_hands_off_over(&repo, &commit);
+}
+
+#[test]
+fn an_unpushed_commit_of_an_unreadable_ticket_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Shipped");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    fs::write(repo.fixtures.tasks_root.join("OTH").join("1.yml"), "status: [Shipped\n").expect("damage the ticket");
+    assert_hands_off_over(&repo, &commit);
+}
+
+/// The ID has to start the subject.
+#[test]
+fn an_unpushed_commit_that_only_mentions_a_done_ticket_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let commit = unpushed_commit(&repo, &format!("Revert {}", other_ticket(&repo, "Shipped")));
+    assert_hands_off_over(&repo, &commit);
+}
+
+/// DEV-2231: the other ticket's status is read after the wait for its merge:
+/// it went done meanwhile, and its merge ended without a push.
+#[test]
+fn a_ticket_that_goes_done_during_the_wait_is_pushed_too() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&pushing_ci_config(&fake_gh(state.path(), &["success"])));
+    fs::write(repo.fixtures.tasks_root.join("MRG").join("config.yml"), "issue:\n  done_states: [Done]\n").expect("write project config");
+    let mut storage = repo.fixtures.create_storage();
+    let create =
+        TaskCreate { title: "Another ticket".to_string(), project: Some("MRG".to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() };
+    assert_eq!(TaskService::create(&mut storage, create).expect("create ticket").id, "MRG-2");
+    let mut owner = merge_elsewhere(&repo);
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let job = repo.start("merge");
+    wait_for_the_other_merge(&job);
+    let done = TaskUpdate { status: Some("Done".to_string()), ..Default::default() };
+    TaskService::update_with_context(&mut storage, "MRG-2", done, lotar::services::task_service::TaskUpdateContext::automation_disabled()).expect("set status");
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+    let (progress, status, prompt) = repo.wait(&job);
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
 }
 
 /// DEV-1199: an untracked file in the main checkout (a screenshot, another

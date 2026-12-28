@@ -1,17 +1,18 @@
 title: lotar's merge starts the merge agent when main's other unpushed commits belong to Done tickets, instead of pushing them too
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-28T09:18:16.073978+00:00
-modified: 2026-12-28T10:10:23.001512+00:00
+modified: 2026-12-28T10:32:08.851925+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1792
   - DEV-1199
   - DEV-2230
+  - DEV-2228
 comments:
 - date: 2026-12-28T09:51:49.563281+00:00
   author: claude
@@ -46,9 +47,45 @@ comments:
       reason: full suites run in the merge
     next: Review, then merge
   job: job-20261228T091953.115Z-13
+- date: 2026-12-28T10:15:32.908895+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Read:** `f19acf8e1` (`crates/lotar-agent/src/services/agent_job_service/merge.rs`, `worktree.rs`, `task_hooks.rs`, `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`, `docs/help/agent.md`), `DEV-2231`, related `DEV-1792`/`DEV-1199`/`DEV-2230`, `~/Development/standards/docs/decisions/2026-11-12-push-finished-work.md`, `AGENTS.md`, and recent `main` commits (`7e7855a0f`, `26b7be186`).
+    - **Done when:** all items hold. `Merge::is_finished` parses the leading ticket ID, requires explicit `issue.done_states` on the ticket's own project (no guessing from status names, matching `AGENTS.md` and `DEV-1480`), verifies strict YAML status and no running/waiting/queued/parked job in either `tasks_dir` or the ticket's root, and runs after `wait_for_pushes` right before `push_head`. The merge comment lists the extra commits as `<hash> <subject>`, and `docs/help/agent.md` covers step 7 and the judgment list.
+    - **Tests:** failing-test-first confirmed in the fix session log; unit and integration tests cover pushing done commits, going done during the wait, and every hand-off case (not in `done_states`, missing `done_states`, running job, waiting/parked job, missing/unreadable ticket, non-leading ID).
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint:agent`, `cargo nextest run --cargo-profile dev -E 'test(/^dev605/) | test(/agent_job_service::merge/)'`, and `npm run test:changed` (1 UI unit spec / 4 tests, 9 smoke specs / 76 tests) all passed; working tree clean.
+    - **Rebase note for merge:** `7e7855a0f` (DEV-2228) landed on `main` after `f19acf8e1` and edits the adjacent bullet in `docs/help/agent.md` step 7; code files (`merge.rs`, `worktree.rs`) auto-merge cleanly.
+    - **Findings / tickets filed:** none.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605/) | test(/agent_job_service::merge/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites run in the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run in the merge
+    next: Merge
+  job: job-20261228T095234.960Z-34
+- date: 2026-12-28T10:32:07.499554+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2231` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service/merge.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2231` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8898c86fcedf92ef9116b0b43ad3ba52bb2580f47417da247c4c4c6a5dc0710f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e89f13a55026e1d50f0570502ce88cf8e0d3841870d6cf42ac5903cb822a9a8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc89d7fac2acb7e168dcb60dd7243265407e645ccec7f53db9b9667a591bec36
 description: |-
   With `agent.merge.push: true`, lotar's merge doesn't push when `main` holds an unpushed commit of another ticket, also when that ticket is Done. It starts a merge agent, which then only pushes. The merge agent's own rule already allows this push, so lotar is stricter than the agent it calls.
 
@@ -137,4 +174,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e89f13a55026e1d50f0570502ce88cf8e0d3841870d6cf42ac5903cb822a9a8
+- at: 2026-12-28T10:15:48.111799+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2228"]}'
+- at: 2026-12-28T10:16:00.602952+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T10:16:46.039759+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-28T10:32:08.851925+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc89d7fac2acb7e168dcb60dd7243265407e645ccec7f53db9b9667a591bec36
 fix_provider: claude

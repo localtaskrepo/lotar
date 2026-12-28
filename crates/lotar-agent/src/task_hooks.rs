@@ -172,7 +172,7 @@ fn running_job_id(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
 /// load supervisor, and the queue's waiting and parked entries, a paused
 /// job's retry or one held until a usage limit resets counting as paused,
 /// and the jobs a process holds in its memory until a slot frees.
-fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
+pub(crate) fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
     let mut states = Vec::new();
     let mut running: HashMap<String, String> = HashMap::new();
     for (job, _) in agent_active_jobs::list_still_running(tasks_dir) {

@@ -3,7 +3,8 @@
 //! branch, runs the repository's checks, fast-forwards, pushes and reruns a
 //! finding's check, the steps the merge agent's prompt names, before any
 //! agent starts. Only what needs judgment starts the merge agent: a
-//! conflict, a check that fails twice, others' unpushed commits, a refused push.
+//! conflict, a check that fails twice, others' unfinished unpushed commits, a
+//! refused push.
 //! A rebase or an amend that signing or a full disk fails starts none: an
 //! agent couldn't commit either, so the queue pauses and the merge runs again
 //! after it (DEV-2226).
@@ -25,9 +26,12 @@ use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig}
 use crate::errors::AgentResult;
 use crate::services::agent_active_jobs::{self, MergeCiPush};
 use crate::services::agent_log_service::{AgentLogService, OutputOf};
+use crate::services::agent_queue_service::AgentQueueService;
 use crate::services::check_gate::{CheckHold, ForJob};
 use crate::services::process_runner::BoundedTail;
 use crate::services::text::without_colour_codes;
+use crate::storage::identity::TaskId;
+use crate::task_hooks::agent_job_states;
 use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
 use std::path::{Path, PathBuf};
@@ -1499,9 +1503,32 @@ impl Merge<'_> {
         Some(tickets)
     }
 
+    /// Whether the unpushed commit `line` (`<hash> <subject>`) of another
+    /// ticket is finished work: its subject starts with the ID of a ticket in
+    /// a status its project lists in `issue.done_states`, without a running or
+    /// waiting job. What can't be read is not finished, and neither is a
+    /// status that counts as done only by inference.
+    fn is_finished(&self, line: &str) -> bool {
+        let Some(id) = leading_ticket(subject_of(line)) else {
+            return false;
+        };
+        let ticket = id.canonical();
+        let Some((root, config)) = super::ticket_root_config(self.tasks_dir, &ticket) else {
+            return false;
+        };
+        if config.issue_done_states.is_none() || super::ticket_done_state(self.tasks_dir, &ticket) != Some(true) {
+            return false;
+        }
+        [self.tasks_dir, root.as_path()].into_iter().all(|dir| {
+            AgentQueueService::list_pending(dir).is_ok()
+                && !agent_job_states(dir).iter().any(|(other, _)| TaskId::parse(other).is_ok_and(|other| other.same_in_any_case(&id)))
+        })
+    }
+
     /// Push only finished work (owner 2026-11-12): a clean main checkout
-    /// whose unpushed commits are all this ticket's, after a wait for merges
-    /// in other lotar processes that still push theirs (DEV-1792). Untracked files can't
+    /// whose unpushed commits are this ticket's or [finished](Self::is_finished)
+    /// ones of others, after a wait for merges in other lotar processes that
+    /// still push theirs (DEV-1792). Untracked files can't
     /// be in the pushed commits, so they don't count (DEV-1199), and neither
     /// do ticket changes, which other sessions write at any time (DEV-1659).
     fn push(&mut self, main_before: &str) -> Result<(), Stop> {
@@ -1535,7 +1562,7 @@ impl Merge<'_> {
             .map_err(|_| hand_off(format!("`{}` has no upstream, so lotar didn't push", self.main)))?;
         let ours = git(&root, &["rev-list", "@{u}..HEAD"]).map_err(hand_off)?;
         let others = self.others_unpushed(main_before)?;
-        if !others.is_empty() {
+        if !others.iter().all(|line| self.is_finished(line)) {
             return Err(hand_off(format!(
                 "`{}` holds unpushed commits that aren't this merge's, so lotar didn't push:\n```\n{}\n```",
                 self.main,
@@ -1547,6 +1574,9 @@ impl Merge<'_> {
         let count = ours.lines().count();
         let note = note.unwrap_or_default();
         self.done.push(format!("Pushed {count} commit{} to `{upstream}`{note}", if count == 1 { "" } else { "s" }));
+        if !others.is_empty() {
+            self.done.push(format!("The push included finished commits of other tickets:\n```\n{}\n```", others.join("\n")));
+        }
         Ok(())
     }
 
@@ -1670,6 +1700,12 @@ fn subject_of(line: &str) -> &str {
 fn names_ticket(subject: &str, ticket_id: &str) -> bool {
     subject.get(..ticket_id.len()).is_some_and(|start| start.eq_ignore_ascii_case(ticket_id))
         && !subject[ticket_id.len()..].starts_with(|ch: char| ch.is_ascii_alphanumeric())
+}
+
+/// The ticket ID a commit's subject starts with, as [`names_ticket`] reads it.
+fn leading_ticket(subject: &str) -> Option<TaskId> {
+    let ends = subject.char_indices().filter(|(_, ch)| !ch.is_ascii_alphanumeric()).map(|(at, _)| at).chain([subject.len()]);
+    ends.map(|end| &subject[..end]).find_map(|start| TaskId::parse(start).ok())
 }
 
 /// Fast-forward the main checkout to `branch`, waiting for another git
@@ -2374,6 +2410,23 @@ mod tests {
         let ran = run_shell("DEV-1190-test", "sleep 60", dir.path(), &[], Some(&mut watch));
         let Ok(Err(why)) = ran else { panic!("the step was not ended: {ran:?}") };
         assert_eq!(why, "it was ended after 1 s: it ran past LOTAR_CHECK_LOCK_MAX (1 s)");
+    }
+
+    #[test]
+    fn a_subject_names_the_ticket_it_starts_with() {
+        for (subject, ticket) in [
+            ("DEV-1 Title", Some("DEV-1")),
+            ("DEV-12: title", Some("DEV-12")),
+            ("DEV-1-fix", Some("DEV-1")),
+            ("DEV-1", Some("DEV-1")),
+            ("MY-APP-3 Title", Some("MY-APP-3")),
+            ("DEV-1x Title", None),
+            ("Fix DEV-1", None),
+            ("Übersetzung", None),
+            ("", None),
+        ] {
+            assert_eq!(leading_ticket(subject).map(|id| id.canonical()).as_deref(), ticket, "{subject}");
+        }
     }
 
     #[test]

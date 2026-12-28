@@ -234,7 +234,7 @@ pub(super) fn resolve_job_worktree(job_id: &str) -> Option<WorktreeCleanupTarget
 
 /// The config of the project that holds the ticket, read from the tasks root
 /// that actually holds it, with that root.
-fn ticket_root_config(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<(std::path::PathBuf, ResolvedConfig)> {
+pub(super) fn ticket_root_config(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<(std::path::PathBuf, ResolvedConfig)> {
     let (prefix, number) = ticket_id.rsplit_once('-')?;
     if crate::storage::safety::validate_project_prefix(prefix).is_err() || number.parse::<u64>().is_err() {
         return None;

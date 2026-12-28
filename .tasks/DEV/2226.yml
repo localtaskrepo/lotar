@@ -1,11 +1,10 @@
 title: A merge whose rebase can't sign its commit starts a merge agent that can't sign either, instead of pausing the queue
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T07:46:41.406861+00:00
-modified: 2026-12-28T09:52:35.118619+00:00
+modified: 2026-12-28T10:26:44.307257+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -16,6 +15,7 @@ relationships:
   - DEV-2224
   - DEV-2228
   - DEV-2230
+  - DEV-1523
 comments:
 - date: 2026-12-28T08:38:51.065614+00:00
   author: claude
@@ -71,9 +71,54 @@ comments:
 - date: 2026-12-28T09:52:35.118619+00:00
   author: claude
   text: 'Stalled since 2026-12-28T09:18Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-28T10:22:21.156885+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2226` is in `main`.
+
+    - Rebase onto `main` changed nothing (`553916975ec9`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `553916975ec9`: https://github.com/localtaskrepo/lotar/actions/runs/52270909834
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2226` onto `main` (`7e7855a0f255`): `fd714f3e7653`
+    - The CI run passed on `553916975ec9`, and the rebase onto `main` was clean: `fd714f3e7653` landed without a new run
+    - Fast-forwarded `main` to `fd714f3e7653`
+    - Amended the pending `.tasks` changes into the merged commit: `ff55590bb50e`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2228.yml
+     M .tasks/DEV/2229.yml
+     M .tasks/DEV/2231.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ff55590bb
+      what: DEV-2226 A merge whose rebase can't sign its commit starts a merge agent that can't sign either, instead of pausing the queue
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270909834, on `553916975ec9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270909834, on `553916975ec9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270909834, on `553916975ec9` before a clean rebase'
+- date: 2026-12-28T10:26:30.682830+00:00
+  author: automation
+  text: DEV-2226 is on main (`@localtaskrepo/lotar` at `ff55590bb`, `step lotar` at `ff55590bb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ff55590bb50e6d51f5bd8a05569555533d17b4bd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d018119ea6b042ce0a7a4a6751253bb805488dd52929d4f119c00017e01700
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac09335399eb3cabf4a369adf9d6a9089cb8599a501c319e9b23bb28b0f62ee02
+releases:
+- 34
 description: |-
   When commit signing is down, lotar's own merge can't rebase the branch. It then starts a merge agent, which can't sign either, instead of pausing the queue as other jobs do. Found by the spare pass DEV-2225.
 
@@ -201,4 +246,43 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-28T10:22:28.034295+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-28T10:26:30.083025+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T10:26:31.265317+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T10:26:32.436587+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-28T10:26:34.469233+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T10:26:43.849781+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T10:26:44.307257+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

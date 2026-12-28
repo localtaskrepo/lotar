@@ -1,11 +1,10 @@
 title: lotar's merge stops a slow but working pre-push hook after 10 minutes, twice, then starts the merge agent
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T08:38:15.016818+00:00
-modified: 2026-12-28T10:12:03.886307+00:00
+modified: 2026-12-28T10:20:35.718976+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -15,6 +14,8 @@ relationships:
   - DEV-2226
   - DEV-2230
   - DEV-2232
+  - DEV-2231
+  - DEV-1523
 comments:
 - date: 2026-12-28T08:57:34.834890+00:00
   author: claude
@@ -100,9 +101,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270349862, on `71a4f463e5f2` before a clean rebase'
+- date: 2026-12-28T10:18:22.751581+00:00
+  author: automation
+  text: DEV-2228 is on main (`@localtaskrepo/lotar` at `7e7855a0f`, `step lotar` at `ff55590bb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7e7855a0f25591f2d8fc5da1e60d560b2ab25cfb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69b1a8d2422a3bce607e7508317c907f350463da33fa85350546acf1368a19ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0716d7cfa6bc232141f85269b5f326ca1003d94271284d8a016a188acf33b339
+releases:
+- 34
 description: |-
   lotar's merge gives one `git push`, with the repository's pre-push hook, 10 minutes of wall clock. A hook that is slow but still working is stopped, tried again from the start, stopped again, and then a merge agent takes over. That costs 20 minutes of the repository's merge slot plus an agent run.
 
@@ -130,7 +143,6 @@ description: |-
   - [x] `docs/help/agent.md` describes the new push limit and its settings.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-28T08:38:24.180828+00:00
   actor: claude
@@ -222,4 +234,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-28T10:15:48.099255+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2231"]}'
+- at: 2026-12-28T10:18:20.700888+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T10:18:25.643455+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T10:18:44.091586+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-28T10:19:27.848156+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T10:20:32.068139+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T10:20:35.718976+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
