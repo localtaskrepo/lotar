@@ -1,0 +1,145 @@
+title: 'Agent instructions too long: AGENTS.md'
+status: Merging
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-12-28T18:22:04.761608+00:00
+modified: 2026-12-28T18:50:01.120708+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-979
+comments:
+- date: 2026-12-28T18:30:46.574969+00:00
+  author: claude
+  text: |-
+    `AGENTS.md` is under the limit: 8,043 → 7,693 bytes (limit 8,000), 119 → 113 lines.
+
+    - No rule was dropped. Four bullets are shorter, and their detail lives in the skill they name:
+      - Sandbox retries: already in `testing-strategy`
+      - Wall-clock tests: the hand-off rule moved to `testing-strategy`
+      - REST contract files: already listed in `api-contract-change-end-to-end`
+      - Why scratch `lotar` commands hit the real backlog: moved to `lotar-dev-tracking`. The command to avoid it stays in `AGENTS.md`
+    - Overlap with main: none, `git merge-tree` is clean
+
+    **Predicts:** `[instructions-size:AGENTS.md]` is no longer listed by `repos.ts` once this is on main.
+    **Must not change:** agents still retry sandbox blocks, use nextest, keep REST types in sync, and keep scratch commands out of the real backlog.
+    **Check on:** the merge, whose agent reruns the check. No follow-up ticket, because that settles it.
+  report:
+    commits:
+    - hash: 7727df4b8
+      what: AGENTS.md trimmed to 7,693 bytes, details moved to skills
+    checks:
+    - command: npm run lint (its steps, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: not_run
+      reason: it reads the main checkout, so it lists the finding until the merge
+    next: Review, then merge; the merge agent reruns the repos.ts check
+  job: job-20261228T182413.669Z-316
+- date: 2026-12-28T18:49:37.853779+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `7727df4b8`, the only commit on `main..HEAD`. It is based on main's tip `3dfc181a2`, and the ticket branch has no newer commits.
+    - `AGENTS.md` is now 113 lines and 7,693 bytes (`wc -lc`). The limits in `repos.ts` are 150 lines and 8,000 bytes (`AGENTS_BYTES = 8000`), so the finding goes away once this is on main. `repos.ts` still lists it now because it reads the main checkout.
+    - Every "Must not change" rule still holds:
+      - Sandbox retries, including `RUSTC_WRAPPER=`: `testing-strategy/SKILL.md:79`
+      - nextest: the `AGENTS.md` line is unchanged
+      - REST files: `api-contract-change-end-to-end/SKILL.md:16-24` lists all four DTO files and `openapi.json`
+      - Scratch lotar commands: the `env -u` / `--tasks-dir` command stays in `AGENTS.md`, and the why (DEV-979) moved to `lotar-dev-tracking/SKILL.md:15`
+    - The wall-clock rules (name the test in the hand-off comment, a test that also fails alone is a real failure) are now in `testing-strategy`, so nothing was lost.
+    - The fix comment has its Predicts, Must not change and Check on lines.
+    - Ran `npx prettier --check` on the changed files. It warns on `AGENTS.md` and `lotar-dev-tracking/SKILL.md`, but main's copies get the same warnings, and `fmt:js:check` doesn't cover Markdown, so this branch adds nothing. `worktree.ts create` ran without errors.
+    - Findings: none. No new tickets.
+  job: job-20261228T183106.638Z-320
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa343e0a96929f4a9e70f20ec0f26b5a29beb3f4461d4eb7f7e9c64bae1831981
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdf7e025a1f68331a7931dcf367d5a7e86cbdf99b4258c7284c31ece39f9fa7e
+description: |-
+  One finding of one check, open as health signals at the weekly repo-health review 2026-W53 (`node ~/Development/standards/scripts/signals.ts list --kind health --open`, STD-987): one cause, one ticket. Fix the cause the sections share, then each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Agent instructions too long: AGENTS.md
+
+  AGENTS.md has 119 lines and 8.0 KB, more than 150 lines or 8 KB (it is sent with every turn)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[instructions-size:AGENTS.md]` while the problem is there.
+
+  Done when: AGENTS.md has at most 150 lines and 8 KB: what the global file and the shared skills already say is gone (tickets: skill lotar-workflow), details live in skills or docs it points to (skill maintain-instructions).
+tags:
+- health
+- spare
+custom_fields:
+  finding: health:cause:instructions-size
+history:
+- at: 2026-12-28T18:22:08.886996+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-28T18:24:05.250580+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-28T18:24:08.313200+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T18:26:21.936150+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T18:26:30.936180+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa343e0a96929f4a9e70f20ec0f26b5a29beb3f4461d4eb7f7e9c64bae1831981
+- at: 2026-12-28T18:31:02.932086+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T18:47:32.030064+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdf7e025a1f68331a7931dcf367d5a7e86cbdf99b4258c7284c31ece39f9fa7e
+- at: 2026-12-28T18:49:43.821560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-979"]}'
+- at: 2026-12-28T18:49:58.839143+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-28T18:50:01.120708+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

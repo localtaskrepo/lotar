@@ -1,0 +1,57 @@
+title: In a linked worktree, tests that make their temp folder under target/tmp write tickets into the main checkout's real .tasks
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T19:19:42.823221+00:00
+modified: 2026-12-28T19:35:05.468242+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2216
+comments:
+- date: 2026-12-28T19:35:05.468242+00:00
+  author: claude
+  text: |-
+    Correction: one test leaks in a plain clone too, so there are two causes.
+
+    - `remove_rejects_unknown_ids_but_accepts_an_absent_link` writes `CLI-1` and `CLI-2` into the checkout's own `.tasks`, in a fresh clone of `main` at `3dfc181a2`. It uses one temp folder, not a nested pair like its neighbours: `find_tasks_folder_in_parents` looks for the `.tmp…` boundary only from the parent up, so it misses the folder the command runs in.
+    - The other tests of the file leak only in a linked worktree, through `MainCheckoutTasks::find` (DEV-2216).
+    - `npm run test:rust:agent` ends with "tests wrote into this checkout's .tasks (@sprints, CLI)" either way.
+description: |-
+  Found by the security pass 2026-W53 (STD-1544) on `main` at `3dfc181a2`; not caused by the dependency update.
+
+  Since DEV-2216 (`c9fb9d3ab`), `MainCheckoutTasks::find` (crates/lotar-core/src/workspace.rs) looks up the main checkout's `.tasks` from any folder below a linked worktree. It ignores the test boundary (`.tmp…` folders) that `find_tasks_folder_in_parents` keeps with LOTAR_TEST_MODE=1. `dev15_relationships_cli_test` puts its temp folder in CARGO_TARGET_TMPDIR, inside the worktree, so its `lotar` commands add CLI-* tickets to the main checkout and read each other's.
+
+  - `npm run test:rust:agent` in `~/.t3/worktrees/lotar/sec-2026-W53`: 7 tests of that file failed; 17 test tickets landed in `~/Development/@localtaskrepo/lotar/.tasks/CLI` (removed; all made by that run).
+  - `links_of_soft_deleted_tasks_are_warnings_and_survive_restore` also fails alone, 3 of 3.
+  - CI doesn't see it: a normal clone has no main checkout to fall back to.
+
+  ## Check
+
+  In a linked worktree: `mkdir -p target/tmp/.tmpA/.tmpB && cd target/tmp/.tmpA/.tmpB && LOTAR_TEST_MODE=1 <worktree>/target/debug/lotar --project CLI task list` must not use the main checkout's folder.
+
+  ## Done when
+
+  In test mode the fallback stops at the same boundary as the search in the parents (a failing test first), and `cargo nextest run -E 'test(dev15_relationships_cli_test)'` passes in a linked worktree without a new folder in the main checkout's `.tasks`.
+tags:
+- health
+custom_fields:
+  finding: tests:worktree-main-tasks-leak
+history:
+- at: 2026-12-28T19:19:44.613308+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2216"]}'
+- at: 2026-12-28T19:19:45.857850+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T19:19:46.864536+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

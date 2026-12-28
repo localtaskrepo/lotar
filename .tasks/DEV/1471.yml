@@ -3,15 +3,42 @@ status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-19T20:21:58.039798+00:00
-modified: 2026-12-26T09:21:06.859771+00:00
-due_date: 2026-12-28
+modified: 2026-12-28T18:37:11.880286+00:00
+due_date: 2026-12-30
 relationships:
   depends_on:
   - DEV-1415
+  - DEV-1523
   related:
   - DEV-1410
   - DEV-1860
+  - DEV-1523
+comments:
+- date: 2026-12-28T18:36:46.986164+00:00
+  author: claude
+  text: |-
+    Waits for v0.18.0 (DEV-1523): v0.17.0 passes, but it never needed the new release step.
+
+    - v0.17.0 (`aa3484d58`): no `[patch.crates-io]`, `harnessmux` 0.6.3 from crates.io in `Cargo.lock`; `Publish crates` is green in Release run `50756690852`
+    - That proves little about DEV-1415: main took harnessmux from git only on 2026-12-26 (`8a496ad54`, DEV-1860), after v0.17.0
+    - `origin/main` and `v0.18.0-next.80` still have the patch (rev `37e63011c`), so step 0 of the release skill must run before v0.18.0. DEV-1860 also leaves that check to this ticket
+    - Now depends on DEV-1523, due 2026-12-30: the soak of 24 hours starts only with a build without the patch
+    - No files changed, no commit
+  report:
+    checks:
+    - command: git show v0.17.0:Cargo.toml has no [patch.crates-io]
+      result: passed
+    - command: Publish crates job, Release run 50756690852 (v0.17.0)
+      result: passed
+    - command: same two checks on v0.18.0
+      result: not_run
+      reason: not released yet
+    next: When DEV-1523 is Done, run both checks on v0.18.0
+  job: job-20261228T183430.061Z-90
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab34db2a91d09b6959f9556dbd5f6ee2e1e25ef7929d7fd183e0f40d871764ea6
 description: |-
   ## Why
   DEV-1415 added release skill step 0 (release harnessmux, drop the `[patch.crates-io]` entry before a stable). Its effect shows only at the next stable (DEV-1410).
@@ -19,6 +46,8 @@ description: |-
   ## Done when
   - [ ] The stable's tag commit has no `[patch.crates-io]` in `Cargo.toml` (`git show vX.Y.Z:Cargo.toml`).
   - [ ] `publish-crates` in that Release run is green.
+
+  v0.17.0 passed both, but had no git harnessmux to drop. Check them on v0.18.0 (DEV-1523), the first stable that needs step 0.
 tags:
 - waits
 history:
@@ -32,3 +61,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1860"]}'
+- at: 2026-12-28T18:26:12.598046+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-28T18:26:12.790647+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T18:35:50.428291+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab34db2a91d09b6959f9556dbd5f6ee2e1e25ef7929d7fd183e0f40d871764ea6
+- at: 2026-12-28T18:36:53.211988+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T18:36:57.855242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1523"]}'
+- at: 2026-12-28T18:36:59.836790+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-28
+    new: 2026-12-30
+  - field: description
+    new: +2 -0 lines
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-28T18:37:11.880286+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

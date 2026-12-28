@@ -174,3 +174,7 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1003"]}'
+- at: 2026-12-28T18:27:03.404960+00:00
+  actor: claude
+  changes:
+  - field: archived

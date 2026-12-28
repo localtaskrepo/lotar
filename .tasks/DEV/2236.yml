@@ -1,0 +1,181 @@
+title: 'CI failing on the default branch: .github/workflows/performance.yml'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-28T18:20:36.005123+00:00
+modified: 2026-12-28T18:45:52.229757+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1151
+  - DEV-1411
+  - DEV-2235
+  - DEV-1086
+  - DEV-1825
+  - DEV-2238
+  - DEV-1104
+comments:
+- date: 2026-12-28T18:30:14.911810+00:00
+  author: claude
+  text: |-
+    Fixed on the branch: the weekly performance run failed on an outdated test, not on slowness. Merges now run these tests too.
+
+    - **Cause**: DEV-1825 (`032ad1ffb`) made `lotar list --project=<unknown>` answer "Project … not found" instead of "No tasks found". `test_error_recovery_performance` still expected the old answer. All 16 other budgets were met in [the red run](https://github.com/localtaskrepo/lotar/actions/runs/52341981089)
+    - **Why DEV-1411 didn't hold**: it fixed another cause (a hand-kept budget list), and that fix still works. What stayed open: only the weekly run executed `performance_test`, so a merge could break it unseen
+    - **Fix**: the test expects the new answer, and `.config/nextest.toml` no longer leaves `performance_test` out of ordinary runs. Time budgets stay off there, so a busy machine can't fail them; only the perf run enforces them. Docs updated
+    - **Reverses part of DEV-1086**: it took these tests out of merges because they cost 34 s of CPU. They now take 5.5 s here in parallel, 4.5 s one by one on CI
+    - **Overlap with main**: none (`git merge-tree` clean)
+    - `ci.yml` is red on main as well: that is DEV-2235, not touched here
+    - Tagged `continues`: the workflow can only turn green after the merge
+  report:
+    commits:
+    - hash: 6950c7ccc
+      what: correct the stale assertion; run performance_test in every merge with budgets off
+    checks:
+    - command: npm run test:rust:perf
+      result: passed
+      reason: 20/20 tests, 17 budgets, 0 problems
+    - command: cargo nextest run --cargo-profile dev --retries 0 -E 'binary(performance_test)' (default profile, budgets off)
+      result: passed
+      reason: 20/20 in 5.5 s; error_recovery failed before the fix
+    - command: scripts/check-test-coverage.py on the perf manifest and junit
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: node --test scripts/tests/rust-test-runner.test.mjs
+      result: passed
+    - command: actionlint .github/workflows/performance.yml
+      result: passed
+    - command: performance.yml on main
+      result: not_run
+      reason: needs the merge first
+    next: 'Review and merge, then: gh workflow run performance.yml -R localtaskrepo/lotar --ref main, and close when that run is green'
+  job: job-20261228T182038.982Z-314
+- date: 2026-12-28T18:45:20.325585+00:00
+  author: claude
+  text: |-
+    Review: passed. `6950c7ccc` fixes the outdated test and makes every merge run `performance_test` (budgets off), so the next behavior change can't break the weekly run unseen.
+
+    - **Read**: the diff (5 files), DEV-1411, DEV-1086, DEV-1104, DEV-1825, `.config/nextest.toml`, `ci.yml`, `performance.yml`, `scripts/perf-runner.mjs`, standards `2026-12-05-test-review.md`
+    - **Cause holds**: since DEV-1825, `list --project=<unknown>` fails with "Project … not found". The red run on main is the test failing before the fix
+    - **Owner decision**: the DEV-1086 perf move was the agent's plan inside a fast-track ticket. The owner's decision there (STD-619) doesn't mention perf, so undoing it isn't his call. DEV-1104 already named "CI running it with budgets off" as an option
+    - **CI picks it up**: `ci.yml` runs `--lib --bins --tests` with no filter, and its manifest gate now expects the 20 tests too
+    - **Reran**: `cargo nextest run -E 'binary(performance_test)'`: 20/20 passed in 5.0 s. `npm run test:rust:perf`: exit 0, 17/17 budgets met. `nextest list`: default and `gitless` profiles both list 20 `performance_test` tests. `rustfmt --check` on the test file is clean
+    - **Setup**: `worktree.ts create` ran without errors. The worktree is unchanged
+    - **Not rerun**: lint and the full suites; the merge runs them
+    - **Noise, not filed**: a comment at `scripts/tests/test_check_test_coverage.py:208` still uses DEV-1086's exclusion as its example of a filtered-out binary. It is only an example, and the test still holds
+    - **Done when** waits for `performance.yml` to run green on main after the merge. The ticket keeps its `continues` tag
+  job: job-20261228T183057.599Z-319
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d361a1e2567036fcd7aa7060fe0ce65a6ffb9fc9735c1f14b53e98c6dc9e84
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed32507bed7c7ccadd08c033e047bc682fe1069ed7770a24eebf459b6c78f822
+description: |-
+  Performance Budgets failing on main (gh run list -R localtaskrepo/lotar -b main -w performance.yml)
+
+  Recurs after DEV-1411 (closed 2026-12-15, commit `68b3e1c87fa98b91803e35be072b7ee9683765df`): read that fix first and why it didn't hold.
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `ci-red:.github/workflows/performance.yml`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[ci-red:.github/workflows/performance.yml]` while the problem is there.
+
+  ## Done when
+
+  The workflow's latest run on the default branch is green (one still running, cancelled or skipped doesn't count).
+tags:
+- health
+- recurring-fix
+- continues
+custom_fields:
+  finding: ci-red:.github/workflows/performance.yml
+history:
+- at: 2026-12-28T18:20:37.228810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1411"]}'
+- at: 2026-12-28T18:20:38.078428+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T18:20:39.069684+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T18:22:09.232612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T18:22:13.360989+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d361a1e2567036fcd7aa7060fe0ce65a6ffb9fc9735c1f14b53e98c6dc9e84
+- at: 2026-12-28T18:29:18.082753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2235"]}'
+- at: 2026-12-28T18:30:09.462163+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, continues
+- at: 2026-12-28T18:30:27.514790+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1086","DEV-1825"]}'
+- at: 2026-12-28T18:30:54.731564+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T18:40:26.127556+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2238"]}'
+- at: 2026-12-28T18:43:55.701174+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed32507bed7c7ccadd08c033e047bc682fe1069ed7770a24eebf459b6c78f822
+- at: 2026-12-28T18:45:28.873388+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1104"]}'
+- at: 2026-12-28T18:45:33.792403+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues
+    new: health, recurring-fix, continues, review-passed
+- at: 2026-12-28T18:45:52.229757+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, recurring-fix, continues, review-passed
+    new: health, recurring-fix, continues
+fix_provider: claude

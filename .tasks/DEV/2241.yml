@@ -1,0 +1,46 @@
+title: 'Flaky: a_verdict_in_the_run_a_background_task_started_counts fails often on a busy Mac'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T19:35:21.291193+00:00
+modified: 2026-12-28T19:38:26.567342+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2222
+description: |-
+  Found by the security pass 2026-W53 (STD-1544). `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:584` fails on unchanged `main` (`3dfc181a2`) in 7 of 10 runs alone, load average about 50 to 70; with the pass's dependency update 2 of 10. So the update isn't the cause.
+
+  The assertion `run_ends(..) == "completed"` for `comment TEST-1 "Review: passed"` gets another state. Not looked into further.
+
+  ## Check
+
+  `cargo nextest run --cargo-profile dev -E 'test(a_verdict_in_the_run_a_background_task_started_counts)'`, ten times.
+
+  ## Done when
+
+  The cause is found (a race in the code or only in the test) and it passes 20 of 20 under load.
+tags:
+- health
+- spare
+custom_fields:
+  finding: flaky:a_verdict_in_the_run_a_background_task_started_counts
+history:
+- at: 2026-12-28T19:35:56.318633+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T19:38:25.730473+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-28T19:38:26.567342+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -268,3 +268,7 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-28T18:27:02.803754+00:00
+  actor: claude
+  changes:
+  - field: archived

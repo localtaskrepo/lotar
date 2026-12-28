@@ -1,0 +1,96 @@
+title: 'Proposal: load reached 134 on 14 cores before WindowServer exited again; pause running jobs earlier'
+status: HelpNeeded
+priority: Medium
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2026-12-28T14:47:45.748131+00:00
+modified: 2026-12-28T14:51:44.482215+00:00
+relationships:
+  related:
+  - DEV-1233
+  - DEV-1885
+comments:
+- date: 2026-12-28T14:48:57.605967+00:00
+  author: claude
+  text: |-
+    Should an agent find what drove the load to 134 on 12-26 and make the supervisor pause running jobs before about 8 per core?
+
+    Options:
+    - yes: Find it and pause earlier (recommended)
+    - no: Not now
+  question:
+    options:
+    - key: yes
+      label: Find it and pause earlier
+    - key: no
+      label: Not now
+    recommended: yes
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab762540ed038edd7fd62d01832b70ddf04651651aa2ca4db4e942212b30d3d0a
+description: |-
+  WindowServer exited for the second time this month and took the desktop session, T3 Code and every app with it. Both times the load was far above what the Mac handles: 57 to 80 on 14 cores before 12-08, 134 before 12-26. DEV-1233 (load supervisor, pause running jobs under overload) and STD-762 (nice levels) are Done, yet the load still reached 134, and this morning 108. At this pace the next exit comes within weeks. Found by reliability (2026-12-28).
+
+  ## Evidence
+
+  - lotar log: "load average 133.9 over 5 minutes on 14 cores" at 2026-12-26 09:25 UTC, pressure warn with 29% free at 09:20; WindowServer exited about 09:48 UTC (chief of staff's outages.md), about 260 jobs failed with it (limits.json: 104 and 157 in the 09 and 10 UTC hours).
+  - 2026-12-08: WindowServer exited and the Mac restarted after a day of load 57 to 80 (postmortem in docs/evidence/reliability.md).
+  - 2026-12-28 12:02 UTC: load 108.5, the hold starts at 56; the gate only stops new starts, so running jobs keep it there for minutes.
+  - The follow-ups named in outages.md (DEV-1885, STAF-310) are about other things, so nothing tracks this cause.
+
+  ## Proposal
+
+  1. Find what ran at 12-26 09:00 to 09:48 UTC: the jobs and their processes (lotar job logs, about 45 Chrome processes, Docker at 4 GB).
+  2. Check why DEV-1233's pause of running jobs didn't bring load under 56 then, and today.
+  3. Make the supervisor pause or slow running jobs before load reaches about 8 per core (112 on 14), and log each pause.
+
+  ## Cost
+
+  One agent session to read the logs and one lotar change with tests.
+
+  ## Done when
+
+  - [ ] The 12-26 load is explained in a comment.
+  - [ ] Under a test of overload, the supervisor brings load under the limit within 10 minutes.
+  - [ ] A week without load over 8 per core in lotar's log.
+tags:
+- proposal
+- triaged
+history:
+- at: 2026-12-28T14:48:00.538565+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1233","DEV-1885"]}'
+- at: 2026-12-28T14:48:17.951238+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: proposal
+    new: proposal, triage-start
+- at: 2026-12-28T14:48:22.905169+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: proposal, triage-start
+    new: proposal
+- at: 2026-12-28T14:50:29.706910+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: proposal
+    new: proposal, triaged
+- at: 2026-12-28T14:50:57.583056+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab762540ed038edd7fd62d01832b70ddf04651651aa2ca4db4e942212b30d3d0a
+- at: 2026-12-28T14:51:44.482215+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox

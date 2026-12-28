@@ -1,0 +1,95 @@
+title: 'Tickets out of date: tickets'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-28T18:22:07.856103+00:00
+modified: 2026-12-28T18:40:47.408994+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-1528
+  - DEV-1423
+  - DEV-2235
+  - DEV-2236
+comments:
+- date: 2026-12-28T18:40:19.220173+00:00
+  author: claude
+  text: |-
+    Fixed: the repo check no longer lists `[stale:tickets]`. No code change, no commit.
+
+    - DEV-1423 is stuck (agents gave up), but kept the passed due date of its live check. I cleared the date; it stays Blocked with tag `stuck`.
+    - Why DEV-1528 didn't hold: it moved the date by hand, the live check later set a new one, and marking the ticket stuck left that one behind. Cause filed as STD-1551 in standards.
+    - The other findings the check still lists: red CI is DEV-2235 and DEV-2236; `AGENTS.md` size is left as is.
+    - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: 3 other findings, no `stale:tickets`.
+  job: job-20261228T182451.543Z-317
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af2daaf573f7cd9eb54afb8678ef393a6a78145278b72c69a119455804e4d7304
+description: |-
+  One finding of one check, open as health signals at the weekly repo-health review 2026-W53 (`node ~/Development/standards/scripts/signals.ts list --kind health --open`, STD-987): one cause, one ticket. Fix the cause the sections share, then each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Tickets out of date: tickets
+
+  1 tickets whose status may be out of date: DEV-1423 (due 2026-12-24) (lotar show <id>)
+
+  Recurs after DEV-1528 (closed 2026-12-21, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  Done when: Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+tags:
+- health
+- light
+- recurring-fix
+- spare
+custom_fields:
+  finding: health:cause:stale
+history:
+- at: 2026-12-28T18:22:09.616373+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-28T18:22:12.220080+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-28T18:24:39.013355+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, light, recurring-fix
+    new: health, light, recurring-fix, spare
+- at: 2026-12-28T18:24:42.591831+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-28T18:34:39.131608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T18:34:51.843008+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af2daaf573f7cd9eb54afb8678ef393a6a78145278b72c69a119455804e4d7304
+- at: 2026-12-28T18:40:26.128334+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2235","DEV-2236"]}'
+- at: 2026-12-28T18:40:47.408994+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'
+fix_provider: claude

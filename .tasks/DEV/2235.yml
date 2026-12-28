@@ -1,0 +1,166 @@
+title: 'CI failing on the default branch: .github/workflows/ci.yml'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-28T18:20:28.985969+00:00
+modified: 2026-12-28T18:40:26.112942+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-939
+  - DEV-1431
+  - DEV-2153
+  - DEV-2236
+  - DEV-2238
+comments:
+- date: 2026-12-28T18:29:08.920723+00:00
+  author: claude
+  text: |-
+    CI red on main is fixed in the branch: the same Rust test failed both times, because of a real bug in how lotar lists projects.
+
+    - **Failure:** runs `52279704547` and `52305416446` both failed only on `a_prefix_then_the_exact_name_win_over_a_name_in_another_letter_case` (from DEV-2153): `beta` gave `CC` instead of `BB`
+    - **Cause:** `list_visible_subdirs` returned folders in the disk's own order. With projects named `Beta` and `BETA`, `beta` took whichever came first. That order can differ between Linux disks, which fits merges passing and main then failing at random
+    - **Fix:** it now sorts by name, so every machine picks the same project. The new unit test failed before the fix
+    - **Why DEV-1431 didn't hold:** it did. That was a smoke test's MCP client; this is a different test, added on 2026-12-27
+    - **Also fixed:** `sse_events_with_kinds_and_project_filter` failed at random here (1 of 15 runs alone), as it gave events only 800 ms. It now waits for the last event: 25 of 25 passed
+    - **This Mac:** `fseventsd` is at 99% CPU with 8 GB memory again, as in STD-1270; a restart fixed it then. STD-1328's live check watches for it
+    - **Overlap with main:** none. `performance.yml` is also red: DEV-2236 has it
+  report:
+    commits:
+    - hash: a2577c5b2
+      what: list project folders sorted by name; SSE filter test waits for an event instead of 800 ms
+    checks:
+    - command: npm run lint, all parts run separately
+      result: passed
+    - command: 'cargo nextest: lotar-core plus project/config/prefix/stats tests'
+      result: passed
+      reason: 1189 passed, 1 flaky (the SSE test, then fixed)
+    - command: 'cargo nextest: web_api_integration_test, dev1694, new unit test, on the final code'
+      result: passed
+      reason: '55'
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    - command: Quality Assurance green on main
+      result: not_run
+      reason: needs the merge's push
+    next: Merge, then confirm the push's Quality Assurance run on main is green (tag continues)
+  job: job-20261228T182031.682Z-313
+- date: 2026-12-28T18:39:07.207430+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `a2577c5b2` (`crates/lotar-core/src/utils/filesystem.rs`, `crates/lotar-lib/tests/web_api_integration_test.rs`), the ticket, DEV-1431's context, `resolve_project_input` in `crates/lotar-core/src/utils/project.rs`, the callers of `list_visible_subdirs`
+    - **Cause confirmed:** `gh run view --log-failed` on `52279704547` and `52305416446`: both fail only at `dev1694_unknown_project_prefix_test.rs:301`, `beta` gave `CC`, not `BB`
+    - **Fix holds:** `find_project_in` takes the first case-insensitive name match in folder order; sorting makes it `BB` on every disk. No caller relies on disk order; `bootstrap.rs:50`'s `.next()` gets deterministic too
+    - **Test failed before:** on this Mac's APFS, `P41..P10` list as `P19, P26, P21, …`, so `visible_subdirs_are_sorted_by_name` fails without the sort
+    - **SSE test:** waits on the last TEST event with `WATCH_EVENT_DEADLINE` and still checks OTHER's is filtered out: 10 of 10 passed
+    - **Reran:** `cargo nextest run --cargo-profile dev` on the new unit test, `dev1694_unknown_project_prefix_test::*` and the SSE test (16 passed); `rustfmt --check` and `cargo clippy -p lotar-core -p lotar-lib --all-targets` clean
+    - **Not run:** full suites and smoke (the merge runs them). Tag `continues` already set: done once `main`'s ci.yml run is green
+    - **Findings:** none; no tickets filed
+  job: job-20261228T182957.584Z-318
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa03abbca12787eb1cf0ef89df3ed8afd62b6dd852dfa476cf642c993aec0a2c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3093581a58f1e2cadaa39b6d596e8132ab3699aea5842258f2f28cf6687f5f6b
+description: |-
+  Quality Assurance failing on main (gh run list -R localtaskrepo/lotar -b main -w ci.yml)
+
+  Recurs after DEV-1431 (closed 2026-12-17, commit `ea32a4747`): read that fix first and why it didn't hold.
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `ci-red:.github/workflows/ci.yml`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[ci-red:.github/workflows/ci.yml]` while the problem is there.
+
+  ## Done when
+
+  The workflow's latest run on the default branch is green (one still running, cancelled or skipped doesn't count).
+tags:
+- health
+- recurring-fix
+- continues
+custom_fields:
+  finding: ci-red:.github/workflows/ci.yml
+history:
+- at: 2026-12-28T18:20:30.553793+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431"]}'
+- at: 2026-12-28T18:20:31.253085+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T18:20:31.773380+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T18:21:05.497983+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T18:21:12.635541+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa03abbca12787eb1cf0ef89df3ed8afd62b6dd852dfa476cf642c993aec0a2c
+- at: 2026-12-28T18:29:03.614052+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, continues
+- at: 2026-12-28T18:29:18.082506+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2153","DEV-2236"]}'
+- at: 2026-12-28T18:29:48.312074+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T18:37:18.762620+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3093581a58f1e2cadaa39b6d596e8132ab3699aea5842258f2f28cf6687f5f6b
+- at: 2026-12-28T18:39:27.701229+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues
+    new: health, recurring-fix, continues, review-passed
+- at: 2026-12-28T18:39:32.141437+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, recurring-fix, continues, review-passed
+    new: health, recurring-fix, continues
+- at: 2026-12-28T18:40:26.112942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2238"]}'
+fix_provider: claude

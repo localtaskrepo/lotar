@@ -1175,18 +1175,21 @@ fn sse_events_with_kinds_and_project_filter() {
 
     let (mut sse, leftover) = open_sse(port, "debounce_ms=10&kinds=task_created&project=TEST&ready=1");
 
-    let (status, body) = http_post_json(port, "/api/tasks/add?project=TEST", &json!({"title": "A", "priority": "High"}).to_string());
-    assert_eq!(status, 201, "TEST task creation must succeed");
-    let created_task: Value = serde_json::from_slice(&body).expect("created task JSON");
-    let expected_id = created_task["data"]["id"].as_str().expect("created task ID");
-    let (status, _) = http_post_json(port, "/api/tasks/add?project=OTHER", &json!({"title": "B", "priority": "Low"}).to_string());
-    assert_eq!(status, 201, "OTHER task creation must succeed");
+    // The last TEST event ends the read: OTHER's would have come before it.
+    let create = |project: &str| {
+        let (status, body) = http_post_json(port, &format!("/api/tasks/add?project={project}"), &json!({"title": "A", "priority": "High"}).to_string());
+        assert_eq!(status, 201, "{project} task creation must succeed");
+        let created: Value = serde_json::from_slice(&body).expect("created task JSON");
+        created["data"]["id"].as_str().expect("created task ID").to_string()
+    };
+    let first = create("TEST");
+    create("OTHER");
+    let last = create("TEST");
 
-    let events = read_sse_events(&mut sse, 3, Duration::from_millis(800), leftover);
-    let created: Vec<_> = events.into_iter().filter(|(k, _)| k == "task_created").collect();
-    assert_eq!(created.len(), 1, "only the TEST event should pass: {created:?}");
-    let event: Value = serde_json::from_str(&created[0].1).expect("task_created event JSON");
-    assert_eq!(event["id"], expected_id);
+    let id = |data: &str| serde_json::from_str::<Value>(data).expect("event JSON")["id"].as_str().unwrap_or_default().to_string();
+    let events = read_sse_until(&mut sse, WATCH_EVENT_DEADLINE, leftover, |events| events.iter().any(|(_, data)| id(data) == last));
+    let created: Vec<_> = events.iter().filter(|(kind, _)| kind == "task_created").map(|(_, data)| id(data)).collect();
+    assert_eq!(created, [first, last], "only the TEST events should pass: {events:?}");
 
     // Restored by guard
     server.stop();

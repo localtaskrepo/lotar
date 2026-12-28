@@ -1,0 +1,50 @@
+title: 'Agent profile option to start jobs despite open prerequisites: a triage is parked Blocked'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T19:34:39.701062+00:00
+modified: 2026-12-28T19:35:40.891862+00:00
+effort: 3.77pt
+description: |-
+  An agent profile can't start on a ticket with an open prerequisite, even when its job doesn't need the prerequisite finished. The owner's triage (`@triage`) only looks at a question to him, but lotar holds it and sets the ticket Blocked, so the question leaves his list (`status:HelpNeeded assignee:mallox`).
+
+  ## Found
+
+  - `lotar task timeline QIS-35` in quarter-inch-studio, 2026-12-20 02:16Z: HelpNeeded on mallox with a question, assigned `@triage`, then Blocked with "The @triage job waits for its open prerequisites: QIS-24". The question stayed hidden for 8 days (standards STD-1557).
+  - Two places hold a job, both through `mark_task_blocked` in `crates/lotar-agent/src/services/automation_service.rs`:
+    - `prerequisites_route`, when the assignment starts the job
+    - `prerequisites_allow_start`, when the queue starts it
+  - No profile key turns this off (`AgentProfileDetail` in `crates/lotar-agent/src/agent_config/types.rs`, `docs/help/automation.md`).
+
+  ## Proposal
+
+  A boolean agent profile key, default as today, that lets the profile's jobs start with open prerequisites (for example `wait_for_prerequisites: false`; the name is the implementer's choice). Both places honour it, `extends` inherits it, and the ticket keeps its status.
+
+  ## Done when
+
+  - [ ] A failing test first: with the key set, a ticket with an open prerequisite assigned to the profile gets its job and keeps its status, both when started at once and through the queue.
+  - [ ] Without the key, the job is held and the ticket goes Blocked as before.
+  - [ ] The config reference, `docs/help/automation.md` and the config schema or web form describe the key where they list the other profile keys.
+tags:
+- health
+custom_fields:
+  finding: automation:triage-prerequisites
+history:
+- at: 2026-12-28T19:35:04.085141+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-28T19:35:33.068807+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+- at: 2026-12-28T19:35:40.891862+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

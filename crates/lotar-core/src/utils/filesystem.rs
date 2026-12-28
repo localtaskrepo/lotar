@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// List visible (non-dot, non-`@`) subdirectories under a directory.
+/// List visible (non-dot, non-`@`) subdirectories under a directory, sorted by name: `read_dir`'s order differs per disk.
 /// Returns tuples of (directory_name, full_path).
 pub fn list_visible_subdirs(dir: &Path) -> Vec<(String, PathBuf)> {
     let mut result = Vec::new();
@@ -20,6 +20,7 @@ pub fn list_visible_subdirs(dir: &Path) -> Vec<(String, PathBuf)> {
         }
     }
 
+    result.sort();
     result
 }
 
@@ -56,4 +57,19 @@ pub fn parse_numeric_stem(stem: &str) -> Option<u64> {
 /// Extract numeric stem from a file path if its stem is a u64.
 pub fn file_numeric_stem(path: &Path) -> Option<u64> {
     path.file_stem().and_then(|s| s.to_str()).and_then(parse_numeric_stem)
+}
+
+#[cfg(test)]
+mod tests {
+    /// DEV-2235: ext4 lists a directory in another order on each disk, so the first project that matched a name differed per machine.
+    #[test]
+    fn visible_subdirs_are_sorted_by_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let names: Vec<String> = (10..42).map(|number| format!("P{number}")).collect();
+        for name in names.iter().rev() {
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+        }
+        let listed: Vec<String> = super::list_visible_subdirs(dir.path()).into_iter().map(|(name, _)| name).collect();
+        assert_eq!(listed, names);
+    }
 }
