@@ -40,14 +40,11 @@ and report without edits, task mutations, or implementation gates.
   low-noise variants and targeting guidance in
   [testing-strategy](.github/skills/testing-strategy/SKILL.md). Repeat checks only
   when subsequent edits, failures, or unresolved risks justify it.
-- A check the agent sandbox stops before compiling (`sccache`, `Operation not
-  permitted`) has not failed: rerun it with approval, else with `RUSTC_WRAPPER=`,
-  as testing-strategy says, before handing the ticket back.
-- A test that waits on a wall-clock budget, or fails under load and passes
-  alone, joins the serial `wall-clock` group in the change that finds it (see
-  [testing-strategy](.github/skills/testing-strategy/SKILL.md)) and is named
-  in the hand-off comment, instead of getting a ticket of its own. A test that
-  also fails alone is a real failure.
+- A check the agent sandbox stops (`sccache`, `Operation not permitted`) has not
+  failed: retry it as testing-strategy says before handing the ticket back.
+- A test that waits on real time, or fails only under load, joins the serial
+  `wall-clock` group in the change that finds it, not a ticket of its own
+  (testing-strategy). A test that also fails alone is a real failure.
 - Lint requires warning-free Rust, frontend and smoke typechecking, oxlint, ESLint
   (Vue templates), and Rust plus Prettier formatting. Format only the files you changed (`rustfmt --edition 2024
   <files>`, `npx prettier --write <files>`), not the whole repo: other sessions' files are in progress. Rust tests use
@@ -63,10 +60,8 @@ and report without edits, task mutations, or implementation gates.
 - Documentation-only changes need link, example, and consistency checks, not a
   full application build. Embedded prompts, executable examples, and configuration
   that changes runtime behavior also need the relevant behavior checks.
-- REST shape changes require `crates/lotar-core/src/api_types.rs` (agent types:
-  `crates/lotar-agent/src/api_types.rs`), `view/api/types.ts` (agent types:
-  `view/api/agentTypes.ts`), `docs/openapi.json`,
-  and relevant help docs to agree.
+- REST shape changes keep the Rust DTOs, the TypeScript types, `docs/openapi.json`
+  and the help docs in agreement; files: skill `api-contract-change-end-to-end`.
 - lotar is a general tool: code and defaults never assume this repo's own setup.
   Status, type and priority names, members, agent names and project prefixes
   come from config. A feature that needs a status role (waiting for someone,
@@ -78,10 +73,9 @@ and report without edits, task mutations, or implementation gates.
   `.tasks/` is the tracked development backlog; other projects and `@sprints/`
   are local scenario data. Automated tests use isolated temporary workspaces;
   manual scenarios use `npm run seed:test-tasks`, never fake DEV tickets. In an
-  agent job, `LOTAR_TASKS_DIR` points at the real backlog and wins over a
-  folder without its own initialized `.tasks` (another repository's wins,
-  DEV-979): run other scratch `lotar` commands with
-  `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT` or `--tasks-dir <dir>/.tasks`.
+  agent job, scratch `lotar` commands write to the real backlog unless run with
+  `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT` or `--tasks-dir <dir>/.tasks`
+  (why: skill `lotar-dev-tracking`).
 - Verify UI behavior in a browser; prefer durable Playwright smoke coverage.
   Report failures, skipped checks, and environment limitations explicitly.
 

@@ -1,15 +1,44 @@
 title: 'Flaky: a_verdict_in_the_run_a_background_task_started_counts fails often on a busy Mac'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-28T19:35:21.291193+00:00
-modified: 2026-12-28T21:00:05.330758+00:00
+modified: 2026-12-28T21:06:01.165888+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2222
+comments:
+- date: 2026-12-28T21:05:25.196419+00:00
+  author: claude
+  text: |-
+    Fixed: the race was in lotar's code, not only in the test. A review's verdict could get lost while lotar was taking over its thread.
+
+    - **Cause:** when lotar takes over a thread that already runs, it saves which session the job follows. `mark_started` (`crates/lotar-agent/src/services/agent_job_service/finalize.rs`) then saved the job again without the session, until the start rules were done. A `Review: passed` comment posted in that moment didn't count as the job's, so the job ended `paused` and its review would have run again. A busy Mac makes that moment longer.
+    - **Fix:** the job keeps its session from the start. Other jobs have none yet at that point, so nothing changes for them.
+    - **Proof:** a new test posts the comment while the start rules run. Before the fix it failed with the same error (`paused` instead of `completed`), now it passes.
+    - **Load:** the flaky test passed 20 of 20 at load 105 to 120. It also passed 5 of 5 here before the fix, so the new test is the stronger proof.
+    - **Overlap with `main`:** none, a trial merge is clean.
+  report:
+    commits:
+    - hash: 4b91b67d6
+      what: keep the session in the job record while a taken-over job starts, with a test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run: dev626_resumed_t3_threads_test and the two job-start record tests (28)'
+      result: passed
+    - command: the flaky test and the new one, 20 runs at load 105-120
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261228T193829.136Z-372
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41e7105191525676f2d80c7ac31081ba5de698d48a2dc75d017033b8161b9692
 description: |-
@@ -57,3 +86,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41e7105191525676f2d80c7ac31081ba5de698d48a2dc75d017033b8161b9692
+- at: 2026-12-28T21:06:01.165888+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

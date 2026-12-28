@@ -12,6 +12,10 @@ harness memory. Read-only requests and tiny fixes do not require a new ticket.
   project. A shared external backlog is used only when the developer designates it.
 - Read the assigned fully qualified ID first. Otherwise search a small page for
   the outcome before creating a task; inspect likely matches and pagination.
+- In an agent job, `LOTAR_TASKS_DIR` points at the real backlog and wins over a
+  folder without its own initialized `.tasks` (another repository's `.tasks` wins,
+  DEV-979). Run scratch `lotar` commands with
+  `env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT` or `--tasks-dir <dir>/.tasks`.
 - Inspect configured states/types when unknown. Use installed command help or
   live MCP schemas rather than assuming every binary matches this checkout.
 

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T18:20:36.005123+00:00
-modified: 2026-12-28T18:45:52.229757+00:00
+modified: 2026-12-28T21:29:32.633644+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -70,9 +70,67 @@ comments:
     - **Noise, not filed**: a comment at `scripts/tests/test_check_test_coverage.py:208` still uses DEV-1086's exclusion as its example of a filtered-out binary. It is only an example, and the test still holds
     - **Done when** waits for `performance.yml` to run green on main after the merge. The ticket keeps its `continues` tag
   job: job-20261228T183057.599Z-319
+- date: 2026-12-28T21:18:28.900399+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` still lists `[ci-red:.github/workflows/performance.yml]`: localtaskrepo/lotar [ci-red:.github/workflows/performance.yml] Performance Budgets failing on main (gh run list -R localtaskrepo/lotar -b main -w performance.yml).
+
+    - Rebased `agent/DEV-2236` onto `main` (`15a62f1ba509`): `c4fb6e937853`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `c4fb6e937853`: https://github.com/localtaskrepo/lotar/actions/runs/52382490026
+    - Fast-forwarded `main` to `c4fb6e937853`
+    - Amended the pending `.tasks` changes into the merged commit: `8a490e319493`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c4fb6e937
+      what: 'DEV-2236 CI failing on the default branch: .github/workflows/performance.yml'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52382490026'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52382490026'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52382490026'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: still lists [ci-red:.github/workflows/performance.yml]
+    next: The merge agent takes over in a new session
+- date: 2026-12-28T21:29:02.409347+00:00
+  author: claude
+  text: |-
+    Merged and verified: Performance Budgets is green on main.
+
+    - lotar had already fast-forwarded and pushed `8a490e319`; the finding was still listed only because the weekly workflow hadn't run since
+    - Started `performance.yml` by hand on main (`8a490e319`): passed, https://github.com/localtaskrepo/lotar/actions/runs/52387708850
+    - `repos.ts localtaskrepo/lotar` no longer lists `ci-red:.github/workflows/performance.yml`. Still listed, other tickets: `ci-red:ci.yml` (DEV-2235), `ci-red:next.yml`, `drift:.tasks/DEV/automation.yml`, `instructions-size:AGENTS.md`
+    - No rule or config files changed: no `lotar trust` needed
+    - No follow-up ticket: the fix's only next step (green run after merge) is done
+  report:
+    commits:
+    - hash: 8a490e319
+      what: DEV-2236 fix (merged and pushed by lotar)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52382490026'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52382490026'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52382490026'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no longer lists ci-red:.github/workflows/performance.yml
+  job: job-20261228T184559.031Z-360
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d361a1e2567036fcd7aa7060fe0ce65a6ffb9fc9735c1f14b53e98c6dc9e84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed32507bed7c7ccadd08c033e047bc682fe1069ed7770a24eebf459b6c78f822
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2c9d6e771eb302a2a17d5145aaec4178f0dfde372b8270cbe9ce932579dc920
 description: |-
   Performance Budgets failing on main (gh run list -R localtaskrepo/lotar -b main -w performance.yml)
 
@@ -91,6 +149,7 @@ tags:
 - health
 - recurring-fix
 - continues
+- live-pending
 custom_fields:
   finding: ci-red:.github/workflows/performance.yml
 history:
@@ -178,4 +237,15 @@ history:
   - field: tags
     old: health, recurring-fix, continues, review-passed
     new: health, recurring-fix, continues
+- at: 2026-12-28T21:18:36.272277+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2c9d6e771eb302a2a17d5145aaec4178f0dfde372b8270cbe9ce932579dc920
+- at: 2026-12-28T21:29:32.633644+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues
+    new: health, recurring-fix, continues, live-pending
 fix_provider: claude

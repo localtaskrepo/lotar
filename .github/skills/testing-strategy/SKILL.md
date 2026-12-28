@@ -55,7 +55,9 @@ description: Choose meaningful behavior checks and run targeted Rust, UI, or smo
   `WALL_CLOCK_SPECS` lists in `view/vitest.config.ts` and `smoke/vitest.config.ts`
   (a `wall-clock` project that runs one file at a time after the parallel files).
   A test that waits on real time or flakes under load goes there: add its exact
-  name to the nextest filter, or its spec file to the list. A wait whose limit
+  name to the nextest filter, or its spec file to the list, in the change that
+  finds it, and name it in the hand-off comment instead of filing a ticket. A
+  test that also fails alone is a real failure. A wait whose limit
   only catches a hang (minutes, not seconds) keeps a test out of the group.
 - Pure documentation needs link/example/consistency checks. Run executable
   examples in isolated temporary workspaces. Embedded prompts and behavioral
