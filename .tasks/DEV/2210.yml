@@ -1,17 +1,68 @@
 title: 'Flaky smoke: ui.board-agent-filter sometimes keeps the card of an ended job on the board for over 15 s'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T01:14:55.197875+00:00
-modified: 2026-12-28T02:15:04.321831+00:00
+modified: 2026-12-28T02:39:12.140307+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2205
+comments:
+- date: 2026-12-28T02:24:10.745718+00:00
+  author: claude
+  text: |-
+    Fixed: a bug in lotar, not a slow test. The board could keep an ended job's card until something else refreshed it.
+
+    - **Cause:** the server sends the job's end event first, then runs the end rules and cleanup, and only then removes the job's running record. The `agent:` filter read that record. When the end work took longer than the board's short wait before it reloads, the board still got the card, and no later event corrected it.
+    - **Fix:** the `agent:` filter skips a job that this server knows has ended (`crates/lotar-agent/src/task_hooks.rs`). `lotar list agent:running` from another process still shows the job until its end work is done.
+    - **Proof:** the smoke spec now holds an end rule open while it checks the board. On the old build it failed with the ticket's error (expected 0 cards, got 1 after 15 s); now it passes in about 2 s. A new Rust test also failed before the fix.
+    - **No limit raised.** The spec leaves the serial `wall-clock` group, where it was only because of this bug.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: a8f783ec4
+      what: an ended job no longer counts as running while its end rules and cleanup still run
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its parts, in parallel
+    - command: cargo nextest run -p lotar-agent (task_hooks, agent_job_service)
+      result: passed
+      reason: 315 tests
+    - command: cargo nextest run --workspace (dev230_shared_task_query_test)
+      result: passed
+      reason: 10 tests
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 9 specs, 76 tests, on the build of this change
+    - command: ui.board-agent-filter smoke, 5 runs
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261228T021441.104Z-4
+- date: 2026-12-28T02:38:28.766207+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `a8f783ec4` (`crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/activity.rs`, `crates/lotar-agent/src/task_hooks.rs`, `smoke/tests/ui.board-agent-filter.smoke.spec.ts`, `smoke/vitest.config.ts`) against `finalize.rs`, `process.rs`, `events.rs`, `DEV-2210`, `DEV-2205`, and recent `main` history on the touched files.
+    - **Assessment:** cause and fix match the lifecycle (`update_job` transitions status and emits `agent_job_completed` before `apply_job_end_rules` / cleanup / `RunningJobSlot::drop` unregister). `ended_in_memory` cleanly excludes in-process ended jobs (`Completed`, `Failed`, `Cancelled`, `Paused`) from `agent_job_states` while preserving cross-process active-job visibility and load-supervisor pauses. Both the unit test and the gated `job_completed` smoke spec deterministically cover the race without raising timeouts, and leaving `WALL_CLOCK_SPECS` is justified.
+    - **Checks rerun:**
+      - `npm run lint`: passed
+      - `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(task_hooks) | test(agent_job_service)'`: passed
+      - `cargo nextest run --cargo-profile dev --workspace -E 'test(/^dev230_shared_task_query_test::/)'`: passed
+      - `npm run test:changed`: passed (9 smoke specs on fresh build)
+      - `npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.board-agent-filter.smoke.spec.ts` (5 runs): passed (5/5, ~2.0–2.2 s each)
+    - **Findings:** none; no follow-up tickets filed.
+  job: job-20261228T023447.094Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c7534894f664b3ee14352a286b7a2a0ebd6278cc76c9506cf7a9f5df08caa76
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6b0bf676bcba3467b06618ca16e292da19b8bdeda80c30c7620a88078b4e68f
 description: |-
   `smoke/tests/ui.board-agent-filter.smoke.spec.ts:48` fails at times: the job has ended, but the board filtered with `agent:running,queued` still shows its card after 15 s (expected 0 cards, got 1).
 
@@ -52,3 +103,36 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c7534894f664b3ee14352a286b7a2a0ebd6278cc76c9506cf7a9f5df08caa76
+- at: 2026-12-28T02:24:32.741225+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T02:35:01.193506+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6b0bf676bcba3467b06618ca16e292da19b8bdeda80c30c7620a88078b4e68f
+- at: 2026-12-28T02:38:32.732564+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-28T02:39:12.140307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

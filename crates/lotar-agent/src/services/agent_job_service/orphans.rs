@@ -491,6 +491,10 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
         );
         registry.running_count += 1;
     }
+    // Its merge slot is this process's from now on (DEV-2205).
+    if is_merge_job {
+        crate::services::agent_active_jobs::mark_merge_slot(tasks_dir, &job.job_id, &ticket_id);
+    }
     update_job(&job.job_id, |state| {
         let note =
             format!("The lotar process that ran this job (pid {}) exited before it ended; process {} took it over.", orphan.owner_pid, std::process::id());

@@ -623,6 +623,9 @@ fn adopt(
         // takes it over after this process died follows the same thread.
         if let Some(state) = registry.jobs.get(&job_id) {
             crate::services::agent_active_jobs::register(tasks_dir, &active_record_of(state, ticket_id, &started_at, Some(name.clone())));
+            if state.record.is_merge_job {
+                crate::services::agent_active_jobs::mark_merge_slot(tasks_dir, &job_id, ticket_id);
+            }
         }
     }
     let what = match assignee.as_deref() {

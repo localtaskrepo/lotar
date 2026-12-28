@@ -1,11 +1,10 @@
 title: 'lotar list parent: finds no children across repos: parent:beta:BET-1 is always empty, and --all-repos leaves out an epic''s children in other repos'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T23:36:56.320194+00:00
-modified: 2026-12-28T02:11:15.680623+00:00
+modified: 2026-12-28T02:16:54.649027+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2193
   - DEV-2197
   - DEV-2211
+  - DEV-1523
 comments:
 - date: 2026-12-28T01:06:41.670495+00:00
   author: claude
@@ -93,9 +93,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205078932'
+- date: 2026-12-28T02:16:47.306898+00:00
+  author: automation
+  text: DEV-2202 is on main (`@localtaskrepo/lotar` at `c6109a612`, `step lotar` at `d0960637f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c6109a61257e861c29e2ccda669b21e3b8bf0b1c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2281f0cfd555eb124b6c55da633ba9b5bc8a22592863c80f45500f354d8e297
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44fda4677546bf836fda025cc7a7cba6f1e77aac1a637ff7a90d91ff78f99043
+releases:
+- 34
 description: |-
   `parent:` finds no child whose epic is in another registered repo, although a ticket's `parent` and an epic's `children` may name one as `<repo>:<ID>` (DEV-1063, `docs/help/task.md`, "Tasks in another repo"). `docs/help/list.md` promises "tasks whose `parent` is one of them, or that one lists in its `children`" and names no exception. The answer is an empty list without a warning, and `-parent:` leaves nothing out.
 
@@ -126,7 +138,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T23:37:30.090546+00:00
   actor: claude
@@ -218,4 +229,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-28T02:16:46.482683+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T02:16:47.972893+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T02:16:49.608800+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-28T02:16:51.840282+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T02:16:54.337749+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T02:16:54.649027+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

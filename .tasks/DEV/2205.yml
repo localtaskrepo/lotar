@@ -1,11 +1,11 @@
 title: Merge agent reruns CI each time main moves, also after a clean rebase, and hands the ticket back unmerged
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T23:49:54.881797+00:00
-modified: 2026-12-28T02:13:42.566799+00:00
+modified: 2026-12-28T02:22:05.917177+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -64,6 +64,25 @@ comments:
       reason: needs the new version in both lotar processes
     next: review, then merge; the fix works once `lotar serve` and `lotar agent worker` both run the new version
   job: job-20261227T235745.619Z-5
+- date: 2026-12-28T02:20:14.681959+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `7387351d7` on `agent/DEV-2205` (12 files), ticket `DEV-2205` and its fix comment, `docs/help/agent.md`, and recent `main` history on the touched files.
+    - **Cross-process merge slot:** `.mergeslot` records in `crates/lotar-agent/src/services/agent_active_jobs.rs` are written/checked under `lock_mac_slots` across `api.rs`, `dispatch.rs`, `orphans.rs`, `crates/lotar-agent-t3/src/resumed.rs`, and `agent_queue_service.rs` (`dequeue_startable` holds `slots_lock` through `start_entry` and `HeldLook::now` tracks `merge_slots`). Separate repositories keep separate slots; waiting on CI clears the slot; a merge agent holds it until end rules (`mark_ending`/`unregister`).
+    - **Clean rebase on CI:** `ci_rerun_note` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` and `docs/help/agent.md` match lotar's own merge rule (fast-forward on a clean rebase with `on CI: <url>, on <sha> before a clean rebase`, new CI run on conflicts or edits, local checks still rerun after every rebase).
+    - **Tests & lint:** ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, targeted `cargo nextest` on the 6 new/updated merge/slot/queue/prompt tests plus `a_resumed_t3_or_amp_session_drops_its_saved_bans` (moved to `wall-clock` in `.config/nextest.toml`), and `cargo nextest run --cargo-profile dev -p lotar-agent-t3`. All passed; worktree is clean.
+    - **Findings:** none. No follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (targeted lotar-agent merge/slot/queue + wall-clock tests)
+      result: passed
+    - command: cargo nextest (lotar-agent-t3)
+      result: passed
+  job: job-20261228T021321.246Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d0620bf5b32d966d80b1c02f522e30dd878d85eb325108d6b0e2abe8aaf708
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dc41042075c7d4d100993468b100ad9b35f23b24cef098ab641ed3f3b164d6a
@@ -173,4 +192,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dc41042075c7d4d100993468b100ad9b35f23b24cef098ab641ed3f3b164d6a
+- at: 2026-12-28T02:20:15.325493+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-28T02:22:05.917177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

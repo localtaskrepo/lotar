@@ -1045,12 +1045,21 @@ fn a_runs_thread_name_wins_over_the_profiles() {
     assert_eq!(resolve_profile(&config, &req("  ")).unwrap().thread_name.as_deref(), Some("${{ticket.id}} fix"));
 }
 
+/// A queue directory of the test's own, for the job records it writes.
+fn own_queue_dir() -> tempfile::TempDir {
+    let queue = tempfile::tempdir().unwrap();
+    // SAFETY: nextest runs each test in a process of its own.
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path()) };
+    queue
+}
+
 /// DEV-1079: a merge job that waits for its CI run frees the merge slot,
 /// so the next merge starts and checks at once; after its run it takes
 /// the slot back only while no other merge job of its repository holds it, so
 /// they land one at a time. This tasks folder's repository can't be determined.
 #[test]
 fn a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other() {
+    let _queue = own_queue_dir();
     let merge = |id: &str| {
         let mut state = unit_job_state(id);
         state.record.is_merge_job = true;
@@ -1078,6 +1087,7 @@ fn a_merge_waiting_on_ci_frees_the_merge_slot_and_lands_after_the_other() {
 /// be determined shares every slot.
 #[test]
 fn merges_of_different_repositories_hold_separate_slots() {
+    let _queue = own_queue_dir();
     let temp = tempfile::tempdir().unwrap();
     let folder = |path: &str| {
         let dir = temp.path().join(path);
@@ -1111,13 +1121,69 @@ fn merges_of_different_repositories_hold_separate_slots() {
         assert_eq!(held_for(same).as_deref(), Some("ONE-1"), "{}", same.display());
     }
     assert_eq!(held_for(&two), None, "another repository's merge starts");
-    assert_eq!(take_merge_slot_back("dev1671-nested"), Err("ONE-1".to_string()), "another tasks folder of the repository");
-    assert_eq!(take_merge_slot_back("dev1671-linked"), Err("ONE-1".to_string()), "a linked worktree of the repository");
+    assert_eq!(take_merge_slot_back("dev1671-nested"), Err(Some("ONE-1".to_string())), "another tasks folder of the repository");
+    assert_eq!(take_merge_slot_back("dev1671-linked"), Err(Some("ONE-1".to_string())), "a linked worktree of the repository");
     assert_eq!(take_merge_slot_back("dev1671-two"), Ok(()), "another repository's merge lands");
 
     JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1671-one").unwrap().record.status = AgentJobStatus::Completed;
-    assert_eq!(take_merge_slot_back("dev1671-unknown"), Err("TWO-1".to_string()), "an undetermined repository waits for every merge");
+    assert_eq!(take_merge_slot_back("dev1671-unknown"), Err(Some("TWO-1".to_string())), "an undetermined repository waits for every merge");
     JOB_REGISTRY.lock().unwrap().jobs.get_mut("dev1671-two").unwrap().record.status = AgentJobStatus::Completed;
     assert_eq!(take_merge_slot_back("dev1671-unknown"), Ok(()));
-    assert_eq!(take_merge_slot_back("dev1671-linked"), Err("ANY-1".to_string()), "and every merge waits for it");
+    assert_eq!(take_merge_slot_back("dev1671-linked"), Err(Some("ANY-1".to_string())), "and every merge waits for it");
+}
+
+/// DEV-2205: `lotar serve` and the queue worker run merges side by side, so
+/// the merge slot is one for all lotar processes on the machine: a merge of
+/// another process holds it, and this process's merges show theirs.
+#[cfg(unix)]
+#[test]
+fn a_merge_of_another_lotar_process_holds_the_merge_slot() {
+    let _queue = own_queue_dir();
+    let temp = tempfile::tempdir().unwrap();
+    let folder = |path: &str| {
+        let dir = temp.path().join(path);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    };
+    folder("one/.git");
+    folder("two/.git");
+    let (one, nested, two, unknown) = (folder("one/.tasks"), folder("one/packages/app/.tasks"), folder("two/.tasks"), folder("plain/.tasks"));
+    let merge = |id: &str, ticket: &str, tasks_dir: &std::path::Path| {
+        let mut state = unit_job_state(id);
+        state.record.is_merge_job = true;
+        state.record.ticket_id = ticket.to_string();
+        state.record.tasks_dir = tasks_dir.to_path_buf();
+        state.waits_on_ci = true;
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+    };
+    merge("dev2205-nested", "APP-1", &nested);
+    merge("dev2205-two", "TWO-1", &two);
+    let release = other_process_merge(&one, "dev2205-one", "ONE-1");
+
+    assert_eq!(take_merge_slot_back("dev2205-nested"), Err(Some("ONE-1".to_string())), "its agent resolves a conflict in the other process");
+    assert_eq!(take_merge_slot_back("dev2205-two"), Ok(()), "another repository's merge lands");
+    assert_eq!(merge_slot_holder(&JOB_REGISTRY.lock().unwrap(), &unknown).as_deref(), Some("TWO-1"), "only this process's merges hold an unknown repository's");
+
+    release();
+    assert_eq!(take_merge_slot_back("dev2205-nested"), Ok(()));
+    let held =
+        |tasks_dir: &std::path::Path| crate::services::agent_active_jobs::merge_slots(tasks_dir).into_iter().map(|slot| slot.ticket_id).collect::<Vec<_>>();
+    assert_eq!(held(&one), ["APP-1", "TWO-1"], "the other processes see this one's merges");
+    free_merge_slot("dev2205-nested");
+    assert_eq!(held(&one), ["TWO-1"], "not while it waits on CI");
+}
+
+/// A merge job of another live process, the test's parent, that holds its
+/// repository's merge slot; the returned call frees it.
+#[cfg(unix)]
+fn other_process_merge(tasks_dir: &std::path::Path, job_id: &str, ticket: &str) -> impl Fn() + use<> {
+    use crate::services::agent_active_jobs;
+    agent_active_jobs::mark_merge_slot(tasks_dir, job_id, ticket);
+    let slot = agent_active_jobs::merge_slots(tasks_dir).into_iter().find(|slot| slot.job_id == job_id).unwrap();
+    let other = agent_active_jobs::MergeSlot { owner_pid: std::os::unix::process::parent_id(), owner_started: None, ..slot };
+    let queue = crate::services::agent_queue_service::queue_dir();
+    let hash = crate::services::agent_queue_service::queue_hash(&crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir));
+    std::fs::write(queue.join(format!("active-{hash}/{job_id}.mergeslot")), serde_json::to_string(&other).unwrap()).unwrap();
+    let (tasks_dir, job_id) = (tasks_dir.to_path_buf(), job_id.to_string());
+    move || agent_active_jobs::clear_merge_slot(&tasks_dir, &job_id)
 }

@@ -1,15 +1,126 @@
 title: 'Web UI: a ticket changed two days ago can say ''yesterday'', and relative times read ''60 minutes ago'' or ''24 hours ago'''
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-28T01:59:52.592032+00:00
-modified: 2026-12-28T02:11:02.977770+00:00
+modified: 2026-12-28T02:47:25.258477+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2207
+comments:
+- date: 2026-12-28T02:47:03.612384+00:00
+  author: claude
+  text: |-
+    Relative times now name the right day and never read "60 minutes ago", "24 hours ago" or "12 months ago".
+
+    - **Days** count local calendar days, also across a clock change: "yesterday" and "tomorrow" only for the day before and after.
+    - **Weeks, months and years** are counts: "1 week ago" where it said "last week", "1 month ago" where it said "last month".
+    - **Rounding** stays to the nearest count; one that would fill the next unit moves to it: 59 min 40 s reads "1 hour ago". On one calendar day hours stop at 23.
+    - **Changed:** `formatRelativeTime` in `view/utils/date.ts` only. All callers use it as before.
+    - **Tests:** new `view/__tests__/relativeTime.spec.ts`, 25 cases; 23 failed on the old code, all pass now.
+    - **Screenshots:** a scratch workspace with the clock set to 31 December 2026, 10:00 in Los Angeles; the Agents hosts are made up. On a phone the sprint table is scrolled right to its Updated column, the hover card is opened with a mouse.
+    - **Not screenshotted:** activity and deleted rows, the header's agent popover, open job details and queue rows. They call the same function.
+    - **Overlap:** none; `main` had no new commits, and no running thread works on these files.
+
+    **tasks**
+    - before: [light 1920](attachment:tasks-before-light-1920.9f3d5b9eca825aefeacd362f96cfcfbd.png), [light 1440](attachment:tasks-before-light-1440.d86fed400e7a5eb41c7f433b1714fcfd.png), [light 390](attachment:tasks-before-light-390.14c97c3b8cba1e2871ad4c3a19c0c387.png), [dark 1920](attachment:tasks-before-dark-1920.f56445c71fcb5041490caa8931ff39fc.png), [dark 1440](attachment:tasks-before-dark-1440.fa812cd954c5f74935b9fd7abf7f54a1.png), [dark 390](attachment:tasks-before-dark-390.75bc9eeadb64bf7b07afb209ac723ba6.png)
+    - after: [light 1920](attachment:tasks-after-light-1920.532bf2ff6f03acbd94f04d839dbf3ffa.png), [light 1440](attachment:tasks-after-light-1440.40f31e692b5601efb92db10c15bbbf5d.png), [light 390](attachment:tasks-after-light-390.018b4edefc8e5b850aa6d17bebcf2138.png), [dark 1920](attachment:tasks-after-dark-1920.cc33c0d5a0b2942584457753e708328e.png), [dark 1440](attachment:tasks-after-dark-1440.5049620c234a4d28884d6139b48b524f.png), [dark 390](attachment:tasks-after-dark-390.fc04cd1bff7708ef506712cd96092148.png)
+
+    **sprints**
+    - before: [light 1920](attachment:sprints-before-light-1920.f200eb6a0c0f12a45397d5e213fe3224.png), [light 1440](attachment:sprints-before-light-1440.55f9030ef0a041865da9d1ffcd0bbd1e.png), [light 390](attachment:sprints-before-light-390.baecc41ea841ac27000572721237ab5a.png), [dark 1920](attachment:sprints-before-dark-1920.48210a5bc1149c97ab21a3181bd2540f.png), [dark 1440](attachment:sprints-before-dark-1440.5a1e33ba9864522f311b9eb3f05e4fd6.png), [dark 390](attachment:sprints-before-dark-390.9a8264613867d60dd858b43a9e51f768.png)
+    - after: [light 1920](attachment:sprints-after-light-1920.d49937fce924e41c2542efdcb97ba1eb.png), [light 1440](attachment:sprints-after-light-1440.022b643106a41f333a69a119bf5b0042.png), [light 390](attachment:sprints-after-light-390.360af85e050a5bf4a9e7e5d12c48297c.png), [dark 1920](attachment:sprints-after-dark-1920.3db5990d015faeaa53535494ff3b1ca0.png), [dark 1440](attachment:sprints-after-dark-1440.754b81bddf8ff2fb434380faf87a31fe.png), [dark 390](attachment:sprints-after-dark-390.44a78110a6748ed0728735b8c9b250ee.png)
+
+    **dependencies**
+    - before: [light 1920](attachment:dependencies-before-light-1920.641f37c67de7dbc8af327137ad3d3490.png), [light 1440](attachment:dependencies-before-light-1440.955bfd4865d6407b27bf9c671c89b1f5.png), [light 390](attachment:dependencies-before-light-390.6f2fae37e1dbb124162d9f202ee70408.png), [dark 1920](attachment:dependencies-before-dark-1920.1688280ea51d3afcb184eea5e4a200cd.png), [dark 1440](attachment:dependencies-before-dark-1440.42a0d9f2b800faec5cf989fe8dd9006e.png), [dark 390](attachment:dependencies-before-dark-390.f068146868284f19d9c13c39c4bd21b6.png)
+    - after: [light 1920](attachment:dependencies-after-light-1920.345bcfb634d0882a068bee089a454191.png), [light 1440](attachment:dependencies-after-light-1440.d0235b5ec8df9d4c72491430028569ee.png), [light 390](attachment:dependencies-after-light-390.bb5942944df083325f5c9db3bb2eedbb.png), [dark 1920](attachment:dependencies-after-dark-1920.7dcb16c50f272c39a863c5d4073b537d.png), [dark 1440](attachment:dependencies-after-dark-1440.ef8bb46de2cf63e4358512f8f0ca3abb.png), [dark 390](attachment:dependencies-after-dark-390.293b1b70a6d5101fe035b7145ed668a0.png)
+
+    **calendar-hover**
+    - before: [light 1920](attachment:calendar-hover-before-light-1920.c0405e330a220b093376b9d64d0a0ba1.png), [light 1440](attachment:calendar-hover-before-light-1440.583c1177036a419f88b90baa8b8dcab1.png), [light 390](attachment:calendar-hover-before-light-390.12b00f130c05291c2130451222bde41f.png), [dark 1920](attachment:calendar-hover-before-dark-1920.7e483155dc751350aa9875adb2900b58.png), [dark 1440](attachment:calendar-hover-before-dark-1440.98895fc618593ee38870df81c3b15abf.png), [dark 390](attachment:calendar-hover-before-dark-390.0f95f2673d3e99da003c2771e96253bb.png)
+    - after: [light 1920](attachment:calendar-hover-after-light-1920.a84095b65bb62d0dce8fd405fad8f6cb.png), [light 1440](attachment:calendar-hover-after-light-1440.23179bc0c1ab20ccda81c22ce916d078.png), [light 390](attachment:calendar-hover-after-light-390.686792517ff6b24a9434f6d29f9270f4.png), [dark 1920](attachment:calendar-hover-after-dark-1920.1f31206c0d4dfdec26eb2b3813f39da3.png), [dark 1440](attachment:calendar-hover-after-dark-1440.295cdf3b099e28295963c8ceef8933e6.png), [dark 390](attachment:calendar-hover-after-dark-390.be905ba026353c1c991282020a9bf0cd.png)
+
+    **agents**
+    - before: [light 1920](attachment:agents-before-light-1920.3874fd900db5a70c084a0e3cef8c9c31.png), [light 1440](attachment:agents-before-light-1440.3d0f58b2e7a9daf74c6af2cc376f55aa.png), [light 390](attachment:agents-before-light-390.8cacdfbb611f1494b88c83be0184b233.png), [dark 1920](attachment:agents-before-dark-1920.b7757d2b97e61201eebdf73dec8b4cf0.png), [dark 1440](attachment:agents-before-dark-1440.c1f698bddfa5c7587d50f507fc531b5f.png), [dark 390](attachment:agents-before-dark-390.7ca50279aee540670287fa192120c84c.png)
+    - after: [light 1920](attachment:agents-after-light-1920.28d0455588064ba45cd21c368f783110.png), [light 1440](attachment:agents-after-light-1440.c29846ede7b7002e1ca44b7020236823.png), [light 390](attachment:agents-after-light-390.8290b4ba974a6f4e22d9dcceb9221892.png), [dark 1920](attachment:agents-after-dark-1920.c8b7b311ad4e595b908a17b6b8211c9a.png), [dark 1440](attachment:agents-after-dark-1440.03e9853befa53b194c17de930032fbe9.png), [dark 390](attachment:agents-after-dark-390.9a22c8a5b5dcfd52dfabb51020dc420f.png)
+  report:
+    commits:
+    - hash: 8d9be1fa3
+      what: relative times by calendar day, no full next unit; unit tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: its parts run side by side, 150 UI unit specs (2178 tests) and smoke perf.budgets, after npm run build:smoke
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261228T021105.686Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A859c3fd7ab2772c00112457e0992323780598365eeacdf6b28583c2de7f1f1db
+- attachment: agents-after-dark-1440.03e9853befa53b194c17de930032fbe9.png
+- attachment: agents-after-dark-1920.c8b7b311ad4e595b908a17b6b8211c9a.png
+- attachment: agents-after-dark-390.9a22c8a5b5dcfd52dfabb51020dc420f.png
+- attachment: agents-after-light-1440.c29846ede7b7002e1ca44b7020236823.png
+- attachment: agents-after-light-1920.28d0455588064ba45cd21c368f783110.png
+- attachment: agents-after-light-390.8290b4ba974a6f4e22d9dcceb9221892.png
+- attachment: agents-before-dark-1440.c1f698bddfa5c7587d50f507fc531b5f.png
+- attachment: agents-before-dark-1920.b7757d2b97e61201eebdf73dec8b4cf0.png
+- attachment: agents-before-dark-390.7ca50279aee540670287fa192120c84c.png
+- attachment: agents-before-light-1440.3d0f58b2e7a9daf74c6af2cc376f55aa.png
+- attachment: agents-before-light-1920.3874fd900db5a70c084a0e3cef8c9c31.png
+- attachment: agents-before-light-390.8cacdfbb611f1494b88c83be0184b233.png
+- attachment: calendar-hover-after-dark-1440.295cdf3b099e28295963c8ceef8933e6.png
+- attachment: calendar-hover-after-dark-1920.1f31206c0d4dfdec26eb2b3813f39da3.png
+- attachment: calendar-hover-after-dark-390.be905ba026353c1c991282020a9bf0cd.png
+- attachment: calendar-hover-after-light-1440.23179bc0c1ab20ccda81c22ce916d078.png
+- attachment: calendar-hover-after-light-1920.a84095b65bb62d0dce8fd405fad8f6cb.png
+- attachment: calendar-hover-after-light-390.686792517ff6b24a9434f6d29f9270f4.png
+- attachment: calendar-hover-before-dark-1440.98895fc618593ee38870df81c3b15abf.png
+- attachment: calendar-hover-before-dark-1920.7e483155dc751350aa9875adb2900b58.png
+- attachment: calendar-hover-before-dark-390.0f95f2673d3e99da003c2771e96253bb.png
+- attachment: calendar-hover-before-light-1440.583c1177036a419f88b90baa8b8dcab1.png
+- attachment: calendar-hover-before-light-1920.c0405e330a220b093376b9d64d0a0ba1.png
+- attachment: calendar-hover-before-light-390.12b00f130c05291c2130451222bde41f.png
+- attachment: dependencies-after-dark-1440.ef8bb46de2cf63e4358512f8f0ca3abb.png
+- attachment: dependencies-after-dark-1920.7dcb16c50f272c39a863c5d4073b537d.png
+- attachment: dependencies-after-dark-390.293b1b70a6d5101fe035b7145ed668a0.png
+- attachment: dependencies-after-light-1440.d0235b5ec8df9d4c72491430028569ee.png
+- attachment: dependencies-after-light-1920.345bcfb634d0882a068bee089a454191.png
+- attachment: dependencies-after-light-390.bb5942944df083325f5c9db3bb2eedbb.png
+- attachment: dependencies-before-dark-1440.42a0d9f2b800faec5cf989fe8dd9006e.png
+- attachment: dependencies-before-dark-1920.1688280ea51d3afcb184eea5e4a200cd.png
+- attachment: dependencies-before-dark-390.f068146868284f19d9c13c39c4bd21b6.png
+- attachment: dependencies-before-light-1440.955bfd4865d6407b27bf9c671c89b1f5.png
+- attachment: dependencies-before-light-1920.641f37c67de7dbc8af327137ad3d3490.png
+- attachment: dependencies-before-light-390.6f2fae37e1dbb124162d9f202ee70408.png
+- attachment: sprints-after-dark-1440.754b81bddf8ff2fb434380faf87a31fe.png
+- attachment: sprints-after-dark-1920.3db5990d015faeaa53535494ff3b1ca0.png
+- attachment: sprints-after-dark-390.44a78110a6748ed0728735b8c9b250ee.png
+- attachment: sprints-after-light-1440.022b643106a41f333a69a119bf5b0042.png
+- attachment: sprints-after-light-1920.d49937fce924e41c2542efdcb97ba1eb.png
+- attachment: sprints-after-light-390.360af85e050a5bf4a9e7e5d12c48297c.png
+- attachment: sprints-before-dark-1440.5a1e33ba9864522f311b9eb3f05e4fd6.png
+- attachment: sprints-before-dark-1920.48210a5bc1149c97ab21a3181bd2540f.png
+- attachment: sprints-before-dark-390.9a8264613867d60dd858b43a9e51f768.png
+- attachment: sprints-before-light-1440.55f9030ef0a041865da9d1ffcd0bbd1e.png
+- attachment: sprints-before-light-1920.f200eb6a0c0f12a45397d5e213fe3224.png
+- attachment: sprints-before-light-390.baecc41ea841ac27000572721237ab5a.png
+- attachment: tasks-after-dark-1440.5049620c234a4d28884d6139b48b524f.png
+- attachment: tasks-after-dark-1920.cc33c0d5a0b2942584457753e708328e.png
+- attachment: tasks-after-dark-390.fc04cd1bff7708ef506712cd96092148.png
+- attachment: tasks-after-light-1440.40f31e692b5601efb92db10c15bbbf5d.png
+- attachment: tasks-after-light-1920.532bf2ff6f03acbd94f04d839dbf3ffa.png
+- attachment: tasks-after-light-390.018b4edefc8e5b850aa6d17bebcf2138.png
+- attachment: tasks-before-dark-1440.fa812cd954c5f74935b9fd7abf7f54a1.png
+- attachment: tasks-before-dark-1920.f56445c71fcb5041490caa8931ff39fc.png
+- attachment: tasks-before-dark-390.75bc9eeadb64bf7b07afb209ac723ba6.png
+- attachment: tasks-before-light-1440.d86fed400e7a5eb41c7f433b1714fcfd.png
+- attachment: tasks-before-light-1920.9f3d5b9eca825aefeacd362f96cfcfbd.png
+- attachment: tasks-before-light-390.14c97c3b8cba1e2871ad4c3a19c0c387.png
 description: |-
   `formatRelativeTime` in `view/utils/date.ts` divides the elapsed time by the unit, rounds it, and lets `Intl.RelativeTimeFormat` (`numeric: 'auto'`) turn 1 into a calendar word. So a calendar word can name the wrong day or month, and a value just below a unit rounds up to 60 minutes or 24 hours.
 
@@ -28,12 +139,12 @@ description: |-
 
   ## Done when
 
-  - [ ] "yesterday" and "tomorrow" appear only when the time is on the previous or next local calendar day; the first two rows read as 2 days.
-  - [ ] "last/next week", "last/next month" and "last/next year" never name a week, month or year the time isn't in; the third row doesn't say "last month".
-  - [ ] A value never rounds up to a full next unit: no "60 seconds", "60 minutes", "24 hours" or "12 months", past or future. Either the smaller count (59 minutes) or the next unit (1 hour) is fine, the same way everywhere.
-  - [ ] An empty value still gives `opts.empty`, an unreadable one is returned unchanged, and `opts.now` still sets the current time.
-  - [ ] Unit tests with a fixed `now` cover the rows above, their future counterparts and a day with a clock change; they fail on the old code.
-  - [ ] All callers keep using the one function; no second formatter is added.
+  - [x] "yesterday" and "tomorrow" appear only when the time is on the previous or next local calendar day; the first two rows read as 2 days.
+  - [x] "last/next week", "last/next month" and "last/next year" never name a week, month or year the time isn't in; the third row doesn't say "last month".
+  - [x] A value never rounds up to a full next unit: no "60 seconds", "60 minutes", "24 hours" or "12 months", past or future. Either the smaller count (59 minutes) or the next unit (1 hour) is fine, the same way everywhere.
+  - [x] An empty value still gives `opts.empty`, an unreadable one is returned unchanged, and `opts.now` still sets the current time.
+  - [x] Unit tests with a fixed `now` cover the rows above, their future counterparts and a day with a clock change; they fail on the old code.
+  - [x] All callers keep using the one function; no second formatter is added.
 tags:
 - ui
 - spare
@@ -54,3 +165,59 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T02:36:49.340344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T02:37:03.091026+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A859c3fd7ab2772c00112457e0992323780598365eeacdf6b28583c2de7f1f1db
+- at: 2026-12-28T02:46:40.454550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.03e9853befa53b194c17de930032fbe9.png, attachment:agents-after-dark-1920.c8b7b311ad4e595b908a17b6b8211c9a.png, attachment:agents-after-dark-390.9a22c8a5b5dcfd52dfabb51020dc420f.png, attachment:agents-after-light-1440.c29846ede7b7002e1ca44b7020236823.png, attachment:agents-after-light-1920.28d0455588064ba45cd21c368f783110.png, attachment:agents-after-light-390.8290b4ba974a6f4e22d9dcceb9221892.png, attachment:agents-before-dark-1440.c1f698bddfa5c7587d50f507fc531b5f.png, attachment:agents-before-dark-1920.b7757d2b97e61201eebdf73dec8b4cf0.png, attachment:agents-before-dark-390.7ca50279aee540670287fa192120c84c.png, attachment:agents-before-light-1440.3d0f58b2e7a9daf74c6af2cc376f55aa.png, attachment:agents-before-light-1920.3874fd900db5a70c084a0e3cef8c9c31.png, attachment:agents-before-light-390.8cacdfbb611f1494b88c83be0184b233.png, attachment:calendar-hover-after-dark-1440.295cdf3b099e28295963c8ceef8933e6.png, attachment:calendar-hover-after-dark-1920.1f31206c0d4dfdec26eb2b3813f39da3.png, attachment:calendar-hover-after-dark-390.be905ba026353c1c991282020a9bf0cd.png, attachment:calendar-hover-after-light-1440.23179bc0c1ab20ccda81c22ce916d078.png, attachment:calendar-hover-after-light-1920.a84095b65bb62d0dce8fd405fad8f6cb.png, attachment:calendar-hover-after-light-390.686792517ff6b24a9434f6d29f9270f4.png, attachment:calendar-hover-before-dark-1440.98895fc618593ee38870df81c3b15abf.png, attachment:calendar-hover-before-dark-1920.7e483155dc751350aa9875adb2900b58.png, attachment:calendar-hover-before-dark-390.0f95f2673d3e99da003c2771e96253bb.png, attachment:calendar-hover-before-light-1440.583c1177036a419f88b90baa8b8dcab1.png, attachment:calendar-hover-before-light-1920.c0405e330a220b093376b9d64d0a0ba1.png, attachment:calendar-hover-before-light-390.12b00f130c05291c2130451222bde41f.png, attachment:dependencies-after-dark-1440.ef8bb46de2cf63e4358512f8f0ca3abb.png, attachment:dependencies-after-dark-1920.7dcb16c50f272c39a863c5d4073b537d.png, attachment:dependencies-after-dark-390.293b1b70a6d5101fe035b7145ed668a0.png, attachment:dependencies-after-light-1440.d0235b5ec8df9d4c72491430028569ee.png, attachment:dependencies-after-light-1920.345bcfb634d0882a068bee089a454191.png, attachment:dependencies-after-light-390.bb5942944df083325f5c9db3bb2eedbb.png, attachment:dependencies-before-dark-1440.42a0d9f2b800faec5cf989fe8dd9006e.png, attachment:dependencies-before-dark-1920.1688280ea51d3afcb184eea5e4a200cd.png, attachment:dependencies-before-dark-390.f068146868284f19d9c13c39c4bd21b6.png, attachment:dependencies-before-light-1440.955bfd4865d6407b27bf9c671c89b1f5.png, attachment:dependencies-before-light-1920.641f37c67de7dbc8af327137ad3d3490.png, attachment:dependencies-before-light-390.6f2fae37e1dbb124162d9f202ee70408.png, attachment:sprints-after-dark-1440.754b81bddf8ff2fb434380faf87a31fe.png, attachment:sprints-after-dark-1920.3db5990d015faeaa53535494ff3b1ca0.png, attachment:sprints-after-dark-390.44a78110a6748ed0728735b8c9b250ee.png, attachment:sprints-after-light-1440.022b643106a41f333a69a119bf5b0042.png, attachment:sprints-after-light-1920.d49937fce924e41c2542efdcb97ba1eb.png, attachment:sprints-after-light-390.360af85e050a5bf4a9e7e5d12c48297c.png, attachment:sprints-before-dark-1440.5a1e33ba9864522f311b9eb3f05e4fd6.png, attachment:sprints-before-dark-1920.48210a5bc1149c97ab21a3181bd2540f.png, attachment:sprints-before-dark-390.9a8264613867d60dd858b43a9e51f768.png, attachment:sprints-before-light-1440.55f9030ef0a041865da9d1ffcd0bbd1e.png, attachment:sprints-before-light-1920.f200eb6a0c0f12a45397d5e213fe3224.png, attachment:sprints-before-light-390.baecc41ea841ac27000572721237ab5a.png, attachment:tasks-after-dark-1440.5049620c234a4d28884d6139b48b524f.png, attachment:tasks-after-dark-1920.cc33c0d5a0b2942584457753e708328e.png, attachment:tasks-after-dark-390.fc04cd1bff7708ef506712cd96092148.png, attachment:tasks-after-light-1440.40f31e692b5601efb92db10c15bbbf5d.png, attachment:tasks-after-light-1920.532bf2ff6f03acbd94f04d839dbf3ffa.png, attachment:tasks-after-light-390.018b4edefc8e5b850aa6d17bebcf2138.png, attachment:tasks-before-dark-1440.fa812cd954c5f74935b9fd7abf7f54a1.png, attachment:tasks-before-dark-1920.f56445c71fcb5041490caa8931ff39fc.png, attachment:tasks-before-dark-390.75bc9eeadb64bf7b07afb209ac723ba6.png, attachment:tasks-before-light-1440.d86fed400e7a5eb41c7f433b1714fcfd.png, attachment:tasks-before-light-1920.9f3d5b9eca825aefeacd362f96cfcfbd.png, attachment:tasks-before-light-390.14c97c3b8cba1e2871ad4c3a19c0c387.png
+- at: 2026-12-28T02:46:42.056530+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T02:46:45.175445+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T02:46:49.289490+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T02:46:51.432136+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T02:46:52.396547+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T02:46:53.147317+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T02:47:25.258477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

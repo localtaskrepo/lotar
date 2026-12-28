@@ -408,7 +408,7 @@ impl AgentJobService {
                     None
                 }
             };
-            let merge_slot_busy = is_merge_job && has_active_merge_job(&registry, tasks_dir);
+            let merge_slot_busy = is_merge_job && (has_active_merge_job(&registry, tasks_dir) || merge_elsewhere(tasks_dir).is_some());
             // Asked only when nothing else queues the job, as asking keeps
             // its place in the lock's line (DEV-1192).
             let held_otherwise = slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy;
@@ -525,6 +525,9 @@ impl AgentJobService {
         }
         if let Some(record) = setup.as_ref() {
             crate::services::agent_active_jobs::register(tasks_dir, record);
+            if record.merge {
+                crate::services::agent_active_jobs::mark_merge_slot(tasks_dir, &record.job_id, &record.ticket_id);
+            }
         }
         drop(slots_lock);
 

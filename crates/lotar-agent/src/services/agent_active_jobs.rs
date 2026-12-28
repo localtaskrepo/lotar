@@ -333,6 +333,7 @@ pub fn unregister(tasks_dir: &Path, job_id: &str) {
     let _ = std::fs::remove_file(dir.join(format!("{name}.prompt")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.queued")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.macwait")));
+    let _ = std::fs::remove_file(dir.join(format!("{name}.mergeslot")));
     let _ = std::fs::remove_file(ending_path(&dir, name));
     let _lock = lock_outcome(&dir, name);
     mark_ended(&dir, name);
@@ -1189,6 +1190,87 @@ fn mac_waiting_in(dir: &Path) -> std::collections::HashSet<String> {
     jobs
 }
 
+/// A merge job that holds its repository's merge slot, for the merges of
+/// every lotar process on this machine (DEV-2205).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MergeSlot {
+    pub job_id: String,
+    pub ticket_id: String,
+    /// The job's tasks folder, whose repository the merge lands in.
+    pub tasks_dir: PathBuf,
+    pub owner_pid: u32,
+    /// When the owner started ([`ActiveJob::owner_started`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_started: Option<u64>,
+}
+
+/// Record that this process's merge job holds its repository's merge slot.
+/// Written under [`lock_mac_slots`] by a job that takes the slot. A record that
+/// can't be written only hides the merge from the other processes.
+pub fn mark_merge_slot(tasks_dir: &Path, job_id: &str, ticket_id: &str) {
+    let Some(name) = safe_name(job_id) else {
+        return;
+    };
+    let dir = dir(tasks_dir);
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let record = MergeSlot {
+        job_id: job_id.to_string(),
+        ticket_id: ticket_id.to_string(),
+        tasks_dir: crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir),
+        owner_pid: std::process::id(),
+        owner_started: own_started(),
+    };
+    if let Ok(json) = serde_json::to_string(&record) {
+        let _ = crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.mergeslot")), &json);
+    }
+}
+
+/// The merge job freed the slot: it waits for its CI run (DEV-1079).
+pub fn clear_merge_slot(tasks_dir: &Path, job_id: &str) {
+    if let Some(name) = safe_name(job_id) {
+        let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.mergeslot")));
+    }
+}
+
+/// The merge slots held on this machine, by any process and tasks folder.
+/// A merge that only runs its end rules landed or handed back already: it
+/// holds none. One whose process exited holds it for `tasks_dir` while its
+/// agent still runs ([`runs_without_owner`]): the next process of that folder
+/// takes the job over. Other folders don't wait for it, as nothing may
+/// ever do that.
+pub fn merge_slots(tasks_dir: &Path) -> Vec<MergeSlot> {
+    let own_dir = dir(tasks_dir);
+    let mut slots = Vec::new();
+    for dir in all_dirs() {
+        for path in &folder(&dir).paths {
+            if path.extension().is_none_or(|ext| ext != "mergeslot") {
+                continue;
+            }
+            let Some(slot) = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<MergeSlot>(&text).ok()) else {
+                continue;
+            };
+            let held = if owner_alive(slot.owner_pid, slot.owner_started) {
+                !path.with_extension("ending").exists()
+            } else {
+                match read_record(&path.with_extension("json")) {
+                    Some(job) => dir == own_dir && runs_without_owner(&job),
+                    None => {
+                        let _ = std::fs::remove_file(path);
+                        false
+                    }
+                }
+            };
+            if held {
+                slots.push(slot);
+            }
+        }
+    }
+    slots.sort_by(|one, two| one.job_id.cmp(&two.job_id));
+    slots
+}
+
 thread_local! {
     /// Whether this thread holds this machine's slot lock.
     static MAC_SLOTS_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -1277,6 +1359,44 @@ mod tests {
         assert_eq!((claimed.owner_pid, claimed.session_id.as_deref()), (std::process::id(), orphan.session_id.as_deref()));
         assert!(claim(tasks.path(), "job-2").is_none(), "a live owner keeps it");
         assert!(orphaned(tasks.path()).is_empty());
+    }
+
+    /// DEV-2205: a merge's slot goes with its end rules, its record or, for
+    /// other folders and agents that stopped too, its process.
+    #[test]
+    fn a_merge_slot_is_held_while_its_merge_can_land() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let (tasks, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let held = |folder: &Path| merge_slots(folder).len();
+        let job = |runner: &str, in_setup: bool| -> ActiveJob {
+            serde_json::from_value(serde_json::json!({
+                "job_id": "job-1", "ticket_id": "T-1", "runner": runner, "agent": "merge", "owner_pid": 0,
+                "child_pid": 0, "started_at": "2026-12-27T00:00:00Z", "merge": true, "in_setup": in_setup,
+            }))
+            .unwrap()
+        };
+        mark_merge_slot(tasks.path(), "job-1", "T-1");
+        assert_eq!((held(tasks.path()), held(elsewhere.path())), (1, 1));
+        mark_ending(tasks.path(), "job-1");
+        assert_eq!(held(tasks.path()), 0, "only its end rules run");
+        std::fs::remove_file(ending_path(&dir(tasks.path()), "job-1")).unwrap();
+
+        let path = dir(tasks.path()).join("job-1.mergeslot");
+        let exited = MergeSlot { owner_pid: 0, ..merge_slots(tasks.path()).remove(0) };
+        std::fs::write(&path, serde_json::to_string(&exited).unwrap()).unwrap();
+        register(tasks.path(), &job("t3", false));
+        assert_eq!((held(tasks.path()), held(elsewhere.path())), (1, 0), "its T3 Code thread goes on, and its folder's next process takes it over");
+        for stopped in [job("claude", false), job("t3", true)] {
+            register(tasks.path(), &stopped);
+            assert_eq!(held(tasks.path()), 0, "its agent stopped with the process");
+        }
+        unregister(tasks.path(), "job-1");
+        assert!(!path.exists());
+        std::fs::write(&path, serde_json::to_string(&exited).unwrap()).unwrap();
+        assert_eq!(held(tasks.path()), 0);
+        assert!(!path.exists(), "a leftover of a gone job is removed");
     }
 
     #[cfg(unix)]

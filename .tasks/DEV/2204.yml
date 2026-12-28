@@ -1,16 +1,16 @@
 title: A mistyped --tasks-dir creates an empty .tasks folder and answers 'No tasks found'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T23:48:55.141492+00:00
-modified: 2026-12-28T01:52:36.990661+00:00
+modified: 2026-12-28T02:25:04.290929+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1825
   - DEV-2203
+  - DEV-1523
 comments:
 - date: 2026-12-28T00:33:29.035736+00:00
   author: claude
@@ -127,11 +127,50 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-2204
   job: job-20261228T014816.745Z-36
+- date: 2026-12-28T02:16:04.499515+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2204` is in `main`.
+
+    - Rebased `agent/DEV-2204` onto `main` (`32118966b260`): `03c802efc998`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `03c802efc998`: https://github.com/localtaskrepo/lotar/actions/runs/52205991582
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2204` onto `main` (`12afcfb946cb`): `1e8d07571314`
+    - The CI run passed on `03c802efc998`, and the rebase onto `main` was clean: `1e8d07571314` landed without a new run
+    - Fast-forwarded `main` to `1e8d07571314`
+    - Amended the pending `.tasks` changes into the merged commit: `d0960637f3eb`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d0960637f
+      what: DEV-2204 A mistyped --tasks-dir creates an empty .tasks folder and answers 'No tasks found'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205991582, on `03c802efc998` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205991582, on `03c802efc998` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205991582, on `03c802efc998` before a clean rebase'
+- date: 2026-12-28T02:24:57.642468+00:00
+  author: automation
+  text: DEV-2204 is on main (`@localtaskrepo/lotar` at `d0960637f`, `step lotar` at `d0960637f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d0960637f3ebb5c5d66b8e4767b8802b216468fe
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21e0b39ad7d6ce55fc6506493f8dbde2dd4f0b1bd6ae83139f1a3a630ff10eb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac98b11bc4a7e8ec1b20b100cbaad98e2d7fcf59df8974a9405b13a395564b853
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c33a7b53a25cd73913e298a0d0c36ed5b5074499673e0e6a51c341ca8a83551
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44bff812d910bf4646744ed79a1541a31dc495ca82a2be039a15f428dd8fbe45
+releases:
+- 34
 description: |-
   A lotar command whose `--tasks-dir` or `LOTAR_TASKS_DIR` names a folder that doesn't exist creates it, empty, and then answers as if the project had no tickets. Agents that guess a repo's path wrong read "No tasks found" or "Task not found" as the truth, and may file a duplicate. The folder that is left behind misleads the next agent too. Found in the friction pass DEV-2203.
 
@@ -162,7 +201,6 @@ description: |-
 tags:
 - cli
 - spare
-- review-returned
 history:
 - at: 2026-12-27T23:49:44.400010+00:00
   actor: claude
@@ -299,4 +337,43 @@ history:
   - field: tags
     old: cli, spare, review-returned, review-passed
     new: cli, spare, review-returned
+- at: 2026-12-28T02:16:06.067935+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, review-returned
+    new: cli, spare, live-pending
+- at: 2026-12-28T02:24:57.040638+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T02:24:58.250021+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T02:24:59.696651+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-28T02:25:01.709900+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T02:25:03.951004+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T02:25:04.290929+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

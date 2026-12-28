@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: antigravity
+assignee: '@fix'
 created: 2026-12-28T01:39:07.335033+00:00
-modified: 2026-12-28T01:39:36.616526+00:00
+modified: 2026-12-28T02:20:01.626569+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -23,6 +24,7 @@ description: |-
   - [ ] Covered by a test in `crates/lotar-lib/tests/dev2202_parent_across_repos_test.rs`
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-28T01:39:16.879197+00:00
   actor: claude
@@ -34,3 +36,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2202"]}'
+- at: 2026-12-28T02:20:01.258136+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-28T02:20:01.626569+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

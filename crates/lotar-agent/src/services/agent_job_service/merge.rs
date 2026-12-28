@@ -250,7 +250,8 @@ pub(super) fn hand_off_prompt(summary: &Summary, settings: &AgentMergeConfig) ->
 }
 
 /// How the merge agent reruns the checks on GitHub Actions, as lotar's
-/// merge does (DEV-1079): this machine's check lock stays free for others.
+/// merge does (DEV-1079): this machine's check lock stays free for others. A
+/// run that passed holds over a clean rebase, as in `land` (DEV-2205).
 pub(super) fn ci_rerun_note(ci: &AgentMergeCiConfig, remote: &str, ticket_id: &str) -> String {
     let branch = ci_branch(ticket_id);
     let covered =
@@ -259,8 +260,12 @@ pub(super) fn ci_rerun_note(ci: &AgentMergeCiConfig, remote: &str, ticket_id: &s
         "\nThis repository runs {covered} on GitHub Actions (`agent.merge.ci`), not on this machine: rerun them there. Push the branch's commit with \
 `git push --force {remote} HEAD:refs/heads/{branch}`, find its run with `gh run list --workflow {workflow} --branch {branch} --commit <sha>`, wait with \
 `gh run watch <id> --exit-status`, read a failure with `gh run view <id> --log-failed`, and delete the branch after, pass or fail: \
-`git push {remote} --delete {branch}`. Report a check passed only when the run passed on the branch's current commit, and name the run's URL in the \
-check's reason. Only when GitHub can't be used, run them here.\n",
+`git push {remote} --delete {branch}`. Name the run's URL in the check's reason (`on CI: <url>`). Only when GitHub can't be used, run them here.\n\
+When main moves after a run passed, rebase onto it again. Clean, with no conflict and no other change since the run: fast-forward main at once, without \
+a new run, also where the steps below say to run the checks again, and name the run's URL, the commit it passed on and the clean rebase \
+(`on CI: <url>, on <sha> before a clean rebase`) in the check's reason. A rebase that conflicted, or any other change to the work, needs a new run on \
+the resulting commit. Checks you ran on this machine you run again after every rebase. The repository's other merges wait until this job ends: none of \
+them moves main meanwhile, other work can.\n",
         workflow = ci.workflow
     )
 }
@@ -847,8 +852,8 @@ impl Merge<'_> {
     fn take_merge_slot_back(&mut self) -> Result<(), Stop> {
         let waited = std::time::Instant::now();
         let mut behind: Vec<String> = Vec::new();
-        while let Err(ticket) = super::take_merge_slot_back(self.job_id) {
-            if !behind.contains(&ticket) {
+        while let Err(holder) = super::take_merge_slot_back(self.job_id) {
+            if let Some(ticket) = holder.filter(|ticket| !behind.contains(ticket)) {
                 self.progress(&format!("CI is done: waiting for the merge of {ticket} to land or hand off"));
                 behind.push(ticket);
             }
@@ -1247,7 +1252,9 @@ impl Merge<'_> {
 
     /// The tickets whose merges in other lotar processes account for every
     /// one of `others`; `None` when one has no such merge. A merge in this
-    /// process can't be pushing: this one holds the merge slot.
+    /// process can't be pushing: this one holds the merge slot. Another
+    /// process's can: an older lotar's, which records no slot, or one whose
+    /// end rules push.
     fn merges_pushing(&self, others: &[String]) -> Option<Vec<String>> {
         if others.is_empty() {
             return None;

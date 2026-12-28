@@ -88,6 +88,7 @@ mod verdict;
 mod worktree;
 pub(crate) use api::*;
 pub use build_root::*;
+pub(in crate::services) use dispatch::recorded_merge;
 use dispatch::*;
 use events::*;
 use finalize::*;

@@ -1113,6 +1113,18 @@ fn a_ci_merge_hand_off_reruns_the_checks_on_ci_without_the_lock() {
     ] {
         assert!(prompt.contains(part), "{part} in {prompt}");
     }
+    // DEV-2205: a run that passed holds over a clean rebase, as in lotar's own merge.
+    for part in [
+        "When main moves after a run passed, rebase onto it again. Clean, with no conflict and no other change since the run: fast-forward main at once, without a new run",
+        "also where the steps below say to run the checks again",
+        "name the run's URL, the commit it passed on and the clean rebase (`on CI: <url>, on <sha> before a clean rebase`)",
+        "A rebase that conflicted, or any other change to the work, needs a new run on the resulting commit",
+        "Checks you ran on this machine you run again after every rebase",
+        "The repository's other merges wait until this job ends",
+    ] {
+        assert!(prompt.contains(part), "{part} in {prompt}");
+    }
+    assert!(!prompt.contains("only when the run passed on the branch's current commit"), "{prompt}");
     assert!(!merge_agent_takes_check_lock(Some(&settings)));
     assert!(merge_agent_takes_check_lock(Some(&Default::default())));
     assert!(merge_agent_takes_check_lock(None));

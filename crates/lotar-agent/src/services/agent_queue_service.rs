@@ -2087,7 +2087,7 @@ fn waiting_text(hold: &Hold) -> String {
 /// What each of the `pending` entries waits for, in the order the worker's
 /// round checks it: a worker, memory, disk space, a usage limit's reset, the
 /// pause, the ticket's running job, the check lock for a merge (DEV-1076),
-/// a free slot (DEV-771). `taken` entries start. The folder's claims on the
+/// its repository's merge slot (DEV-2205), a free slot (DEV-771). `taken` entries start. The folder's claims on the
 /// next free places are made again entry by entry, as [`dequeue_startable`]
 /// does, so an entry waits only for those ahead of it (DEV-2152).
 fn entries_waits(
@@ -2114,6 +2114,10 @@ fn entries_waits(
     // read once; a merge that starts before it takes the lock first.
     let mut merge_waits: Option<Option<String>> = None;
     let mut merge_first: Option<String> = taken.iter().find(|item| item.takes_check_lock(tasks_dir)).map(|item| item.ticket_id.clone());
+    // The merge that holds the repository's merge slot, read once, and the
+    // first entry that starts and takes it (DEV-2205).
+    let mut merge_slot: Option<Option<String>> = None;
+    let mut slot_first: Option<String> = taken.iter().find(|item| item.starts_as_merge_job(tasks_dir)).map(|item| item.ticket_id.clone());
     let worker_failed = AgentQueueService::worker_error(tasks_dir);
     let slot_lock_wait = slot_lock_wait(tasks_dir);
     pending
@@ -2208,6 +2212,15 @@ fn entries_waits(
                         break 'waits reason.clone();
                     }
                 }
+                let takes_slot = entry.starts_as_merge_job(tasks_dir);
+                if takes_slot {
+                    if let Some(ticket) = merge_slot.get_or_insert_with(|| crate::services::agent_job_service::recorded_merge(tasks_dir)) {
+                        break 'waits format!("waiting for the merge of {ticket} to end: a repository's merges land one at a time");
+                    }
+                    if let Some(first) = &slot_first {
+                        break 'waits format!("waiting for the merge of {first}, which starts before it: a repository's merges land one at a time");
+                    }
+                }
                 // A provider full on the Mac leaves the profile's agent host (DEV-1101).
                 let mut host = None;
                 let project = entry_project(entry);
@@ -2248,6 +2261,9 @@ fn entries_waits(
                 }
                 if merge && (host.is_none() || lock_anywhere) {
                     merge_first = Some(entry.ticket_id.clone());
+                }
+                if takes_slot {
+                    slot_first = Some(entry.ticket_id.clone());
                 }
                 match host {
                     Some(host) => format!("starting on {host} with the worker's next round"),
@@ -2971,7 +2987,8 @@ struct HeldLook {
     /// The queue file and its usage holds' sidecar: their sizes and times.
     files: [Option<(u64, std::time::SystemTime)>; 2],
     /// This process's running and queued jobs, and every folder's job
-    /// records on this machine: a job that ends anywhere frees a slot.
+    /// records and merge slots on this machine: a job that ends anywhere
+    /// frees a slot, and a merge that waits on CI its merge slot.
     jobs: (usize, usize, Vec<String>),
 }
 
@@ -2982,6 +2999,7 @@ impl HeldLook {
             .map(|file| std::fs::metadata(file).ok().and_then(|meta| Some((meta.len(), meta.modified().ok()?))));
         let stats = AgentJobService::queue_stats();
         let mut records: Vec<String> = crate::services::agent_active_jobs::list_all().into_iter().map(|(_, job)| job.job_id).collect();
+        records.extend(crate::services::agent_active_jobs::merge_slots(tasks_dir).into_iter().map(|slot| format!("{} merges", slot.job_id)));
         records.sort_unstable();
         let gate = crate::services::provider_gate::usage_holds(tasks_dir);
         Self {
@@ -3124,6 +3142,7 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
             slots,
             provider_slots: &mut provider_slots,
             merge_waits: None,
+            merge_slot_taken: None,
             in_line: None,
             keys: pending.iter().map(entry_key).collect(),
         };
@@ -3177,6 +3196,9 @@ struct Round<'a> {
     /// Whether a merge job that started now would wait for the machine's
     /// check lock, read once a merge entry is first in line to start.
     merge_waits: Option<bool>,
+    /// Whether a merge holds the repository's merge slot, in any lotar
+    /// process or taken this round, read once a merge entry asks (DEV-2205).
+    merge_slot_taken: Option<bool>,
     /// The ticket whose merge waits only for the check lock, in its line.
     in_line: Option<String>,
     /// The queue's entries, in order.
@@ -3199,6 +3221,12 @@ impl Round<'_> {
         let light = !self.holds.is_empty() && entry.light(tasks_dir);
         let job = JobKind { light, merge: !self.holds.is_empty() && entry.starts_as_merge_job(tasks_dir) };
         if self.waits_unrouted(&entry, job) {
+            return Decision::Keep(entry);
+        }
+        // A merge waits for its repository's slot here, as its job starts at
+        // once and takes it (DEV-2205).
+        let takes_slot = entry.starts_as_merge_job(tasks_dir);
+        if takes_slot && *self.merge_slot_taken.get_or_insert_with(|| crate::services::agent_job_service::recorded_merge(tasks_dir).is_some()) {
             return Decision::Keep(entry);
         }
         let merge = entry.takes_check_lock(tasks_dir);
@@ -3232,6 +3260,9 @@ impl Round<'_> {
         self.busy.push(entry.ticket_id.clone());
         if merge && (on_mac || lock_anywhere) {
             self.merge_waits = Some(true);
+        }
+        if takes_slot {
+            self.merge_slot_taken = Some(true);
         }
         entry.taken_between = (self.keys[..index].to_vec(), self.keys[index + 1..].to_vec());
         mark_taken(&mut entry);
@@ -4512,6 +4543,49 @@ mod tests {
         assert_eq!(why_of("TEST-3"), "waiting for the machine's check lock: the merge of TEST-2 starts before it");
         let taken: Vec<String> = dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"], "one merge a round, in queue order");
+    }
+
+    /// DEV-2205: a merge whose checks run on GitHub Actions takes no check lock;
+    /// its entry waits queued for the repository's merge slot, whichever lotar
+    /// process holds it, and the entries after it start meanwhile. One
+    /// merge of the repository starts a round.
+    #[test]
+    fn a_merge_entry_waits_queued_while_a_merge_of_its_repository_holds_the_slot() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (tasks_dir, other) = (dir.path().join("one/.tasks"), dir.path().join("two/.tasks"));
+        for folder in [&tasks_dir, &other] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::create_dir_all(folder.with_file_name(".git")).unwrap();
+        }
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "agent:\n  merge:\n    checks: [npm test]\n    ci:\n      workflow: ci.yml\nagents:\n  merge:\n    runner: claude\n  implement:\n    runner: claude\n",
+        )
+        .unwrap();
+        for (ticket, agent) in [("TEST-1", "merge"), ("TEST-2", "merge"), ("TEST-3", "implement")] {
+            let req = AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), agent: Some(agent.into()), ..Default::default() };
+            assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        }
+        let waits = || {
+            let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+            entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], &[], true)
+        };
+        let taken = || dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect::<Vec<_>>();
+        crate::services::agent_active_jobs::mark_merge_slot(&other, "job-8", "TWO-1");
+        crate::services::agent_active_jobs::mark_merge_slot(&tasks_dir, "job-9", "TEST-9");
+        let slot = "waiting for the merge of TEST-9 to end: a repository's merges land one at a time";
+        assert_eq!(waits(), [slot, slot, "starting with the worker's next round"]);
+        assert_eq!(taken(), ["TEST-3"]);
+
+        crate::services::agent_active_jobs::clear_merge_slot(&tasks_dir, "job-9");
+        // TEST-3, taken, leads the list until its job runs.
+        assert_eq!(
+            waits()[1..],
+            ["starting with the worker's next round", "waiting for the merge of TEST-1, which starts before it: a repository's merges land one at a time"]
+        );
+        assert_eq!(taken(), ["TEST-1"]);
     }
 
     /// DEV-1326: the queue overview the Agents page reads names the check
