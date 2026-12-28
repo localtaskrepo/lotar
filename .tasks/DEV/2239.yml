@@ -1,15 +1,16 @@
 title: In a linked worktree, tests that make their temp folder under target/tmp write tickets into the main checkout's real .tasks
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T19:19:42.823221+00:00
-modified: 2026-12-28T22:44:01.117036+00:00
+modified: 2026-12-28T22:53:25.342524+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2216
+  - DEV-1523
+  - DEV-2240
 comments:
 - date: 2026-12-28T19:35:05.468242+00:00
   author: claude
@@ -86,9 +87,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52395148654'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-28T22:47:43.530680+00:00
+  author: automation
+  text: DEV-2239 is on main (`@localtaskrepo/lotar` at `3b37a21dc`, `step lotar` at `1fa3bd007`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3b37a21dcd0b33e2b79bd15a68e5c8fdf78ff561
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A698fc413d879e207789f963b2accd6ed108b42e7cd885450bd811eafafed9df8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e17778ac5a985545dd9ce775604a3104c46edaecf99e7a21e0d41917c49f5c8
+releases:
+- 34
 description: |-
   Found by the security pass 2026-W53 (STD-1544) on `main` at `3dfc181a2`; not caused by the dependency update.
 
@@ -107,7 +120,6 @@ description: |-
   In test mode the fallback stops at the same boundary as the search in the parents (a failing test first), and `cargo nextest run -E 'test(dev15_relationships_cli_test)'` passes in a linked worktree without a new folder in the main checkout's `.tasks`.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: tests:worktree-main-tasks-leak
 history:
@@ -175,4 +187,42 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-28T22:47:39.201343+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T22:47:47.952616+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T22:47:59.590033+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-28T22:48:04.846745+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T22:48:38.112969+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T22:48:39.679170+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-28T22:53:25.342524+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2240"]}'
 fix_provider: claude

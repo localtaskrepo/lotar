@@ -3,8 +3,9 @@ status: Todo
 priority: High
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-28T22:33:16.471585+00:00
-modified: 2026-12-28T22:33:50.161910+00:00
+modified: 2026-12-28T22:45:34.757413+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -26,9 +27,22 @@ description: |-
   - [ ] A failing ticket in a group goes back alone, and the others still land; a test covers it
   - [ ] A ticket whose rebase conflicts with the group leaves it and merges by itself later
   - [ ] A comment here compares the wait from Merging to Done for a week before and after
+tags:
+- spare
 history:
 - at: 2026-12-28T22:33:50.161910+00:00
   actor: claude
   changes:
   - field: effort
     new: 3.77pt
+- at: 2026-12-28T22:45:34.052277+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T22:45:34.757413+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

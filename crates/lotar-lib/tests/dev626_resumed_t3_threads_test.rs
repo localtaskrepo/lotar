@@ -5,6 +5,7 @@
 //! failed threads of the ticket's earlier jobs (DEV-876: every ended one), through a fake of T3 Code's internal WebSocket API.
 //! DEV-899: a cancelled job stops its thread, and no takeover adopts it as an earlier job's.
 //! DEV-2222: a run a background task started in a paused job's thread keeps the job's queued retry.
+//! DEV-2241: a verdict given while the job that takes the thread over still starts counts.
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
@@ -585,6 +586,40 @@ fn a_verdict_in_the_run_a_background_task_started_counts() {
         assert_eq!(harness.task().tags, ["review-passed"], "{given:?}");
         assert!(harness.queued().is_empty(), "{given:?}: no second review starts");
     }
+}
+
+/// DEV-2241: the thread runs already while the job that takes it over is still in its start rules: a verdict given then
+/// is the job's too.
+#[test]
+fn a_verdict_given_during_the_start_rules_of_the_job_that_takes_the_thread_over_counts() {
+    let harness = harness();
+    harness.run_job("review", "t1");
+    harness.serve_t3();
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    harness.queue_limit_retry("review", "2099-01-01T00:00:00Z");
+    harness.run_starts_with("t1", &[background_task()]);
+    let (starting, hold) = (harness.dir.join("starting"), harness.dir.join("hold"));
+    std::fs::write(&hold, "").unwrap();
+    let rules = harness.fixtures.tasks_root.join("automation.yml");
+    let mut text = std::fs::read_to_string(&rules).unwrap();
+    text.push_str(&format!(
+        "    - name: Any job starts\n      on:\n        job_started:\n          run: \"sh -c 'touch {}; while [ -f {} ]; do sleep 0.05; done'\"\n",
+        starting.display(),
+        hold.display()
+    ));
+    std::fs::write(rules, text).unwrap();
+    let job = harness.runs_again("t1");
+    wait_for("the start rules", || starting.exists());
+
+    let mut cmd = crate::common::lotar_cmd().unwrap();
+    cmd.current_dir(harness.fixtures.get_temp_path()).env("T3CODE_THREAD_ID", "t1").args(["comment", "TEST-1", "Review: passed"]);
+    let commented = cmd.output().unwrap();
+    std::fs::remove_file(&hold).unwrap();
+    assert!(commented.status.success(), "{commented:?}");
+
+    assert_eq!(harness.run_ends("t1", &job), "completed", "{}", harness.logs());
+    assert_eq!(harness.task().tags, ["review-passed"]);
+    assert!(harness.queued().is_empty(), "no second review starts");
 }
 
 /// DEV-2222: a person's message, also one written into the background task's run, and a turn T3 Code resumes itself

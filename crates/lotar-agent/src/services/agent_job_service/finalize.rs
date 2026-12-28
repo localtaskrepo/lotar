@@ -818,10 +818,12 @@ pub(super) fn recorded_assignee(assignee_at_start: Option<Option<String>>) -> Op
 /// logged, so a process killed from then on leaves the job to the next
 /// worker or server, which ends it (DEV-593). The record names no session
 /// yet: a takeover must not resume a continued session this job never reached.
+/// Only a job that follows a running thread has one already: what the thread's
+/// agent posts during the start rules is the job's (DEV-2241).
 pub(super) fn mark_started(state: &mut AgentJobState, tasks_dir: &std::path::Path, ticket_id: &str, started_at: &str) {
     state.record.status = AgentJobStatus::Running;
     state.record.started_at = Some(started_at.to_string());
-    crate::services::agent_active_jobs::register(tasks_dir, &active_record_of(state, ticket_id, started_at, None));
+    crate::services::agent_active_jobs::register(tasks_dir, &active_record_of(state, ticket_id, started_at, state.record.session_id.clone()));
     record_and_emit(state, "agent_job_started", None);
 }
 
