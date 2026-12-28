@@ -22,7 +22,7 @@ env:
   RUST_BACKTRACE: 1
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   # Kept in sync with rust-toolchain.toml by the workflow contract test.
-  RUST_TOOLCHAIN: '1.100.1'
+  RUST_TOOLCHAIN: '1.101.0'
   # sccache can't cache incremental builds; [profile.ci] keeps them for
   # local runs (DEV-496).
   CARGO_INCREMENTAL: '0'
@@ -145,7 +145,7 @@ jobs:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
 
     - name: Install sccache
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: sccache
 
@@ -257,7 +257,7 @@ jobs:
         components: rustfmt, clippy
         
     - name: Install sccache
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: sccache
 
@@ -278,7 +278,7 @@ jobs:
         save-if: true
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: nextest
 
@@ -319,7 +319,7 @@ jobs:
     # Dead dependencies and duplication (npm run lint:gates, DEV-1287): the
     # baselines are Cargo.toml's cargo-machete ignored lists and .jscpd.json.
     - name: Install cargo-machete
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: cargo-machete
 
@@ -585,7 +585,7 @@ jobs:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
 
     - name: Install sccache
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: sccache
 
@@ -670,7 +670,7 @@ jobs:
         Pop-Location
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: nextest
 
@@ -913,7 +913,7 @@ jobs:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
       
     - name: Install cargo-deny
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: cargo-deny
 
@@ -938,7 +938,7 @@ jobs:
         persist-credentials: false
 
     - name: Install zizmor
-      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
         tool: zizmor@1.33.1
 
