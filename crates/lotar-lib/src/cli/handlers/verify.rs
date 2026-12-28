@@ -31,16 +31,19 @@ impl VerifyHandler {
                 render(renderer, &report);
                 if report.passed { 0 } else { EXIT_BLOCKED }
             }
-            Err(error) => {
-                if matches!(renderer.format, OutputFormat::Json) {
-                    renderer.emit_json(&serde_json::json!({ "status": "error", "message": error }));
-                } else {
-                    renderer.emit_error(format_args!("Could not verify: {error}"));
-                }
-                EXIT_FAILED
-            }
+            Err(error) => fail(&error, renderer),
         }
     }
+}
+
+/// Say why the run could not verify; answers [`EXIT_FAILED`].
+pub fn fail(error: &str, renderer: &OutputRenderer) -> i32 {
+    if matches!(renderer.format, OutputFormat::Json) {
+        renderer.emit_json(&serde_json::json!({ "status": "error", "message": error }));
+    } else {
+        renderer.emit_error(format_args!("Could not verify: {error}"));
+    }
+    EXIT_FAILED
 }
 
 fn render(renderer: &OutputRenderer, report: &VerifyReport) {

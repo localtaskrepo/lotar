@@ -16,7 +16,7 @@ mod archive;
 pub(crate) mod context;
 mod delete;
 mod edit;
-pub(crate) mod elsewhere;
+pub mod elsewhere;
 pub(crate) mod errors;
 mod history;
 mod move_task;

@@ -1,15 +1,17 @@
 title: 'Flaky smoke: ui.board-agent-filter sometimes keeps the card of an ended job on the board for over 15 s'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-28T01:14:55.197875+00:00
-modified: 2026-12-28T01:30:23.505934+00:00
+modified: 2026-12-28T02:15:04.321831+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2205
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c7534894f664b3ee14352a286b7a2a0ebd6278cc76c9506cf7a9f5df08caa76
 description: |-
   `smoke/tests/ui.board-agent-filter.smoke.spec.ts:48` fails at times: the job has ended, but the board filtered with `agent:running,queued` still shows its card after 15 s (expected 0 cards, got 1).
 
@@ -39,3 +41,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T02:15:02.425270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T02:15:04.321831+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c7534894f664b3ee14352a286b7a2a0ebd6278cc76c9506cf7a9f5df08caa76

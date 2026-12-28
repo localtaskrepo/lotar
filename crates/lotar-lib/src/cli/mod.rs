@@ -1,4 +1,6 @@
+use crate::cli::args::release::{ReleaseAction, ReleaseArgs};
 use crate::output::{LogLevel, OutputFormat};
+use crate::workspace::MissingTasksDir;
 use clap::{CommandFactory, Parser, Subcommand};
 use std::sync::LazyLock;
 
@@ -309,6 +311,32 @@ impl Commands {
     /// job queue) instead of making one change and ending.
     pub fn serves_others(&self) -> bool {
         matches!(self, Self::Serve(_) | Self::Mcp | Self::Agent(AgentArgs { action: AgentAction::Worker(_) }))
+    }
+
+    /// What a missing `--tasks-dir` or `LOTAR_TASKS_DIR` means for the
+    /// command: only one that can start a workspace creates the folder, and
+    /// one that reads or changes what is there refuses it (DEV-2204).
+    pub fn missing_tasks_dir(&self) -> MissingTasksDir {
+        let starts = |preview: bool| if preview { MissingTasksDir::Keep } else { MissingTasksDir::Create };
+        match self {
+            Self::Add(args) => starts(args.dry_run),
+            Self::Init(args) => starts(args.dry_run),
+            Self::Config { action: Some(ConfigAction::Init(args)) } => starts(args.dry_run),
+            Self::Config { action: Some(ConfigAction::Set(args)) } => starts(args.dry_run),
+            Self::Scan(args) => starts(args.dry_run),
+            Self::Task { action: Some(TaskAction::Add(_)) }
+            | Self::Sprint(SprintArgs { action: Some(SprintAction::Create(_)) })
+            | Self::Release(ReleaseArgs { action: Some(ReleaseAction::Create(_)) }) => MissingTasksDir::Create,
+            // Their users add the first ticket.
+            Self::Serve(_) | Self::Mcp => MissingTasksDir::Create,
+            // Don't use the folder.
+            Self::Usage { .. }
+            | Self::Git { .. }
+            | Self::Completions(_)
+            | Self::Config { action: Some(ConfigAction::Templates) }
+            | Self::Agent(AgentArgs { action: AgentAction::CheckLock(_) }) => MissingTasksDir::Keep,
+            _ => MissingTasksDir::Refuse,
+        }
     }
 }
 

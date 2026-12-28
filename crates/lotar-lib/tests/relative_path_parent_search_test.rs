@@ -40,7 +40,7 @@ fn test_relative_path_creates_new_when_no_parent_exists() {
 
     // From the subdirectory, test that LOTAR_TASKS_DIR=.tasks creates new directory
     let mut cmd = crate::common::lotar_cmd().unwrap();
-    cmd.current_dir(&sub_dir).env("LOTAR_TASKS_DIR", ".tasks").arg("config").arg("show").assert().success();
+    cmd.current_dir(&sub_dir).env("LOTAR_TASKS_DIR", ".tasks").args(["config", "set", "default.project", "NEW"]).assert().success();
 
     // Verify .tasks directory was created in the subdirectory (current directory)
     let sub_tasks_dir = sub_dir.join(".tasks");
@@ -61,14 +61,7 @@ fn test_complex_relative_path_no_parent_search() {
 
     // From the subdirectory, test complex relative path doesn't trigger parent search
     let mut cmd = crate::common::lotar_cmd().unwrap();
-    cmd.current_dir(&sub_dir)
-        .env("LOTAR_TASKS_DIR", "../other/tasks")
-        .arg("config")
-        .arg("show")
-        .assert()
-        .success()
-        // Shown joined to the working folder (DEV-822).
-        .stdout(predicate::str::contains(format!("{}", std::path::Path::new("subproject").join("../other/tasks").display())));
+    cmd.current_dir(&sub_dir).env("LOTAR_TASKS_DIR", "../other/tasks").args(["config", "set", "default.project", "NEW"]).assert().success();
 
     // Verify the complex path directory was created
     let complex_path_dir = sub_dir.join("../other/tasks");

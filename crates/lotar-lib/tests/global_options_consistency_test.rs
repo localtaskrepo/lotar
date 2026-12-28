@@ -294,6 +294,7 @@ mod environment_variable_consistency {
             let fixtures = TestFixtures::new();
 
             // Set environment variable to relative path
+            fs::create_dir_all(fixtures.temp_dir.path().join("rel_tasks")).unwrap();
             let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", "./rel_tasks");
 
             // Commands should use relative path from current directory

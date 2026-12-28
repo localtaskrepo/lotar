@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use std::env;
 
 use lotar::cli::handlers::assignee::{AssigneeArgs, AssigneeHandler};
@@ -17,14 +17,6 @@ use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode}
 use lotar::services::sync_service::SyncDirection;
 use lotar::workspace::TasksDirectoryResolver;
 use lotar::{help, output};
-
-/// Resolve the tasks directory based on config and command line arguments
-fn resolve_tasks_directory_with_override(override_path: Option<&str>) -> Result<TasksDirectoryResolver, String> {
-    TasksDirectoryResolver::resolve(
-        override_path,
-        None, // Use default .tasks folder name
-    )
-}
 
 fn main() {
     // Automation and agent jobs react to task changes through these (DEV-634).
@@ -89,7 +81,7 @@ fn main() {
 
     // Parse with Clap
     let removed_hint = lotar::cli::preprocess::removed_flag_hint(&normalized_args);
-    let cli = match Cli::try_parse_from(normalized_args) {
+    let cli = match Cli::try_parse_from(&normalized_args) {
         Ok(cli) => cli,
         Err(mut e) => {
             lotar::cli::command_tip::name_working_command(&mut e, &args);
@@ -133,25 +125,26 @@ fn main() {
     }
 
     // Resolve tasks directory
-    let relationship_command = matches!(&cli.command, Commands::Task { action: Some(TaskAction::Relationships(_)) } | Commands::Verify(_));
     let verify_command = matches!(cli.command, Commands::Verify(_));
-    let tasks_dir = cli.tasks_dir.clone();
-    let resolver = std::cell::LazyCell::new(move || {
-        let resolved = if relationship_command {
-            TasksDirectoryResolver::resolve_read_only(tasks_dir.as_deref(), None)
-        } else {
-            resolve_tasks_directory_with_override(tasks_dir.as_deref())
-        };
-        match resolved {
-            Ok(resolver) => {
-                lotar::utils::task_intel::set_workspace_root(&resolver.path);
-                resolver
+    let missing = cli.command.missing_tasks_dir();
+    let (tasks_dir, format) = (cli.tasks_dir.clone(), cli.format.clone());
+    let resolver = std::cell::LazyCell::new(move || match TasksDirectoryResolver::resolve_for(tasks_dir.as_deref(), missing) {
+        Ok(resolver) => {
+            lotar::utils::task_intel::set_workspace_root(&resolver.path);
+            resolver
+        }
+        Err(error) => {
+            let holder = TasksDirectoryResolver::without_refused_path(tasks_dir.as_deref())
+                .ok()
+                .zip(Cli::command().try_get_matches_from(normalized_args).ok())
+                .and_then(|(found, command)| lotar::cli::handlers::task::elsewhere::holder_of_named_ticket(&command, &found.path));
+            let error = format!("{error}{}", holder.map(|holder| format!(" {holder}")).unwrap_or_default());
+            let renderer = output::OutputRenderer::new(format.clone(), output::LogLevel::Warn);
+            if verify_command {
+                std::process::exit(lotar::cli::handlers::verify::fail(&error, &renderer));
             }
-            Err(error) => {
-                let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
-                renderer.emit_error(format_args!("Error resolving tasks directory: {}", error));
-                std::process::exit(if verify_command { lotar::cli::handlers::verify::EXIT_FAILED } else { 1 });
-            }
+            renderer.emit_error(error);
+            std::process::exit(1);
         }
     });
     // `usage` is machine-wide, so it runs without a tasks directory (DEV-862).

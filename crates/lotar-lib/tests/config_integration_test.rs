@@ -516,20 +516,12 @@ mod custom_tasks_directory {
         // Ensure custom directory doesn't exist initially
         assert!(!custom_tasks_dir.exists());
 
-        // Test that using --tasks-dir with non-existent directory automatically creates it
+        // A command that reads refuses the missing directory (DEV-2204)
         let mut cmd = crate::common::lotar_cmd().unwrap();
-        cmd.current_dir(temp_dir)
-            .arg("--tasks-dir=custom-tasks")
-            .arg("config")
-            .arg("show")
-            .assert()
-            .success()
-            .stdout(predicate::str::contains("Global configuration – canonical YAML:"));
+        cmd.current_dir(temp_dir).args(["--tasks-dir=custom-tasks", "config", "show"]).assert().failure();
+        assert!(!custom_tasks_dir.exists());
 
-        // Verify the custom directory was created
-        assert!(custom_tasks_dir.exists());
-
-        // Test config set command with custom directory
+        // `config set` creates it
         let mut cmd = crate::common::lotar_cmd().unwrap();
         cmd.current_dir(temp_dir)
             .arg("--tasks-dir=custom-tasks")

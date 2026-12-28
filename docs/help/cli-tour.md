@@ -71,7 +71,7 @@ These flags work with every command:
 | Flag | Purpose |
 | --- | --- |
 | `--format text\|json` | Output style. Use `json` for scripts; `table`, `markdown`, and `md` are aliases for text, not separate renderers. |
-| `--tasks-dir <PATH>` | Use a different `.tasks` workspace (created if missing). |
+| `--tasks-dir <PATH>` | Use a different `.tasks` workspace. Only commands that can start a workspace, such as `add` and `init`, create a missing folder; the others fail and name the path ([details](precedence.md#tasks-directory-resolution)). |
 | `--project, -p <PREFIX>` | Force the project context. `lotar serve` refuses it (it serves every project); `-p` there is the port. |
 | `--log-level <level>`, `--verbose` | Diagnostic output. |
 

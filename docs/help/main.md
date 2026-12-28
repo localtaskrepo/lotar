@@ -50,7 +50,7 @@ See [Agent Jobs](./agent.md) for the full CLI workflow and wrapper requirements.
 | `--log-level <level>` / `--verbose` | Control how chatty the command should be. |
 | `--force-archived` | Let this command change archived tasks, which are read-only otherwise (see [task archive](./task.md#archive--unarchive)). |
 | `--project, -p <PREFIX>` | Force a project context when auto-detection isn’t enough. Note: the server serves every project, so `lotar serve --project` fails with a hint; use `--port`/`-p <PORT>` (after `serve`) to change the server port. |
-| `--tasks-dir <PATH>` | Point at a completely different workspace; the folder is created automatically when missing. |
+| `--tasks-dir <PATH>` | Point at a completely different workspace. Only commands that can start a workspace, such as `add` and `init`, create a missing folder; the others fail and name the path ([details](precedence.md#tasks-directory-resolution)). |
 
 These flags stack with command-specific options. Example:
 

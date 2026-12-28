@@ -1,6 +1,6 @@
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Debug, Clone)]
 pub struct TasksDirectoryResolver {
@@ -15,17 +15,64 @@ pub enum TasksDirectorySource {
     CurrentDirectory,
 }
 
+/// What to do when `--tasks-dir` or `LOTAR_TASKS_DIR` names a folder that doesn't exist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissingTasksDir {
+    /// Create it: the command may start a workspace there.
+    Create,
+    /// Answer the path and create nothing: the caller handles a missing folder.
+    Keep,
+    /// An error: the command needs a workspace that exists (DEV-2204).
+    Refuse,
+}
+
+impl MissingTasksDir {
+    fn apply(self, path: &Path, source: &str) -> Result<(), String> {
+        let problem = match (self, fs::metadata(path)) {
+            (Self::Create, Err(_)) => {
+                return fs::create_dir_all(path).map_err(|e| format!("Failed to create tasks directory from {source} {}: {e}", path.display()));
+            }
+            (Self::Create | Self::Keep, _) => return Ok(()),
+            (Self::Refuse, Ok(found)) if found.is_dir() => return Ok(()),
+            (Self::Refuse, Ok(_)) => "is not a folder".to_string(),
+            (Self::Refuse, Err(e)) if e.kind() == std::io::ErrorKind::NotFound => "does not exist".to_string(),
+            (Self::Refuse, Err(e)) => format!("can't be read: {e}"),
+        };
+        Err(format!(
+            "Tasks folder {} {problem} (from {source}); nothing was created. Check the path, or start a workspace there with `lotar init`.",
+            path.display()
+        ))
+    }
+}
+
 impl TasksDirectoryResolver {
     /// Resolve the tasks directory based on command line args, environment, config, and discovery
     pub fn resolve(explicit_path: Option<&str>, global_config_tasks_folder: Option<&str>) -> Result<Self, String> {
-        Self::resolve_internal(explicit_path, global_config_tasks_folder, None, true)
+        Self::resolve_internal(explicit_path, global_config_tasks_folder, None, MissingTasksDir::Create)
     }
 
     /// Resolve existing workspace context without creating explicit or
     /// environment-selected directories. Inspection callers decide how to report
     /// an absent workspace rather than initializing it as a side effect.
     pub fn resolve_read_only(explicit_path: Option<&str>, global_config_tasks_folder: Option<&str>) -> Result<Self, String> {
-        Self::resolve_internal(explicit_path, global_config_tasks_folder, None, false)
+        Self::resolve_internal(explicit_path, global_config_tasks_folder, None, MissingTasksDir::Keep)
+    }
+
+    /// The tasks directory of a command, which settles what a missing one means.
+    pub fn resolve_for(explicit_path: Option<&str>, missing: MissingTasksDir) -> Result<Self, String> {
+        Self::resolve_internal(explicit_path, None, None, missing)
+    }
+
+    /// The workspace the command would use without the refused path: the one
+    /// `LOTAR_TASKS_DIR` names when `--tasks-dir` was wrong, else the one of
+    /// the folder it runs in.
+    pub fn without_refused_path(explicit_path: Option<&str>) -> Result<Self, String> {
+        if explicit_path.is_some()
+            && let Ok(resolved) = Self::resolve_for(None, MissingTasksDir::Refuse)
+        {
+            return Ok(resolved);
+        }
+        Self::discover(None, &None)
     }
 
     /// Internal resolve with optional home config override (used in tests)
@@ -34,15 +81,12 @@ impl TasksDirectoryResolver {
         explicit_path: Option<&str>,
         global_config_tasks_folder: Option<&str>,
         home_config_override: Option<PathBuf>,
-        create_missing: bool,
+        missing: MissingTasksDir,
     ) -> Result<Self, String> {
         // 1. Command line flag takes highest priority
         if let Some(path) = explicit_path {
             let path_buf = absolute_from_cwd(PathBuf::from(path))?;
-            // Create directory if it doesn't exist (for --tasks-dir support)
-            if create_missing && !path_buf.exists() {
-                fs::create_dir_all(&path_buf).map_err(|e| format!("Failed to create tasks directory {}: {}", path, e))?;
-            }
+            missing.apply(&path_buf, "--tasks-dir")?;
             return Ok(TasksDirectoryResolver { path: path_buf, source: TasksDirectorySource::CommandLineFlag });
         }
 
@@ -55,22 +99,15 @@ impl TasksDirectoryResolver {
         {
             let path_buf = PathBuf::from(env_path.trim());
 
-            // Special handling for relative paths: simple directory names searched in parents
-            if path_buf.is_relative() {
-                // Extract the final directory name for simple cases
-                if let Some(dir_name) = path_buf.file_name() {
-                    let dir_name_str = dir_name.to_string_lossy();
-
-                    // For simple directory names (not complex paths), search parents first
-                    if (!env_path.trim().contains('/') || env_path.trim().starts_with("./"))
-                        && let Some((found_path, parent_dir)) = Self::find_tasks_folder_in_parents(&dir_name_str)?
-                    {
-                        return Ok(TasksDirectoryResolver { path: found_path, source: TasksDirectorySource::FoundInParent(parent_dir) });
-                    }
-                }
+            // One folder name (`.tasks`, `./.tasks`) is searched in the parents
+            // first; a longer path names one place only.
+            if let Some(name) = single_folder_name(&path_buf)
+                && let Some((found_path, parent_dir)) = Self::find_tasks_folder_in_parents(name)?
+            {
+                return Ok(TasksDirectoryResolver { path: found_path, source: TasksDirectorySource::FoundInParent(parent_dir) });
             }
 
-            // If no existing directory found in parents, create at the specified path
+            // No such directory in the parents: the path as it is given
             let path_buf = absolute_from_cwd(path_buf)?;
 
             // An agent job (or a `run` rule) sets the variable to its own
@@ -79,17 +116,20 @@ impl TasksDirectoryResolver {
             if let Some(found) = Self::other_workspace_than_job(&path_buf, &home_config_override, global_config_tasks_folder)? {
                 return Ok(found);
             }
-            if create_missing && !path_buf.exists() {
-                fs::create_dir_all(&path_buf).map_err(|e| format!("Failed to create tasks directory from LOTAR_TASKS_DIR {}: {}", path_buf.display(), e))?;
-            }
+            missing.apply(&path_buf, "LOTAR_TASKS_DIR")?;
             return Ok(TasksDirectoryResolver {
                 path: path_buf,
                 source: TasksDirectorySource::CommandLineFlag, // Treat env var like CLI
             });
         }
 
+        Self::discover(global_config_tasks_folder, &home_config_override)
+    }
+
+    /// The tasks directory of the folder the command runs in. Creates nothing.
+    fn discover(global_config_tasks_folder: Option<&str>, home_config_override: &Option<PathBuf>) -> Result<Self, String> {
         // 3. Load home config to get tasks folder preference
-        let home_tasks_folder = Self::get_home_config_tasks_folder(&home_config_override)?;
+        let home_tasks_folder = Self::get_home_config_tasks_folder(home_config_override)?;
 
         // 4. Determine the folder name to search for (home config takes precedence over parameter)
         let folder_name = Self::get_tasks_folder_name(home_tasks_folder.as_deref().or(global_config_tasks_folder));
@@ -283,6 +323,15 @@ impl TasksDirectoryResolver {
 }
 
 // inline tests moved to tests/workspace_unit_test.rs (subset; env/cwd heavy tests remain elsewhere)
+
+/// The name in a relative path of one folder, with or without `./`.
+fn single_folder_name(path: &Path) -> Option<&str> {
+    let mut parts = path.components().filter(|part| *part != Component::CurDir);
+    match (parts.next(), parts.next()) {
+        (Some(Component::Normal(name)), None) => name.to_str(),
+        _ => None,
+    }
+}
 
 /// A relative tasks dir joined to the working folder: `.tasks` has the empty
 /// path as its parent, which callers use as the workspace root (DEV-822).

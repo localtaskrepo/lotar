@@ -88,3 +88,43 @@ pub fn refusal(raw: &str, local_root: &Path) -> Option<String> {
     let first = repos.first()?;
     Some(format!("Task '{raw}' not found here: its project is in several registered repos ({}); name one, such as {first}:{raw}", repos.join(", ")))
 }
+
+/// The arguments that name tickets, by their clap ID: the ticket a command is
+/// about before the ones it is linked to or placed by.
+const TICKET_ARGS: [&str; 19] = [
+    "id",
+    "ids",
+    "ticket",
+    "task",
+    "task_id",
+    "items",
+    "issue_ids",
+    "root",
+    "query",
+    "target",
+    "targets",
+    "before",
+    "after",
+    "depends_on",
+    "blocks",
+    "related",
+    "parent",
+    "fixes",
+    "duplicate_of",
+];
+
+/// Which tasks folder holds the ticket that the parsed command names, for one
+/// whose own folder is missing (DEV-2204): `root` or a repo registered there.
+/// `None` without a ticket ID, or when nobody has its project.
+pub fn holder_of_named_ticket(command: &clap::ArgMatches, root: &Path) -> Option<String> {
+    let levels: Vec<_> = std::iter::successors(Some(command), |level| level.subcommand().map(|(_, below)| below)).collect();
+    let id = TICKET_ARGS
+        .iter()
+        .flat_map(|arg| levels.iter().filter_map(|level| level.try_get_raw(arg).ok().flatten()).flatten())
+        .filter_map(|value| value.to_str())
+        .find(|value| external_tasks::parse(value).is_some() || crate::storage::TaskId::parse(value).is_ok())?;
+    if external_tasks::is_local_id(root, id) {
+        return Some(format!("{id} belongs to {0}; use --tasks-dir {0}", crate::cli::handlers::trust::quote_word(&root.to_string_lossy())));
+    }
+    refusal(id, root)
+}

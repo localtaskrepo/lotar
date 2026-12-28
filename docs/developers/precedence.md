@@ -32,8 +32,8 @@ Anywhere a person field is accepted (assignee, reporter, default_reporter), the 
 ## Tasks directory resolution
 
 `crates/lotar-core/src/workspace.rs` (`TasksDirectoryResolver`) discovers the workspace root using these steps:
-1. `--tasks-dir <PATH>` (highest priority). The directory is created automatically when missing so initialization commands can run in fresh folders.
-2. `LOTAR_TASKS_DIR` environment variable (skipped when `LOTAR_TEST_MODE=1`, `RUST_TEST_THREADS` is set, or `LOTAR_IGNORE_ENV_TASKS_DIR=1`). Relative single-segment values first try to match parent directories before falling back to creating the path.
+1. `--tasks-dir <PATH>` (highest priority). `Commands::missing_tasks_dir` (`crates/lotar-lib/src/cli/mod.rs`) says what a missing directory means for a command: those that can start a workspace create it, previews and commands that don't use the folder leave it missing, and all others refuse it.
+2. `LOTAR_TASKS_DIR` environment variable (skipped when `LOTAR_TEST_MODE=1`, `RUST_TEST_THREADS` is set, or `LOTAR_IGNORE_ENV_TASKS_DIR=1`). Relative single-segment values first try to match parent directories, then name a path in the current directory. A missing path is handled as for `--tasks-dir`; the REST and MCP handlers (`TasksDirectoryResolver::resolve`) create it.
 3. Home config `tasks_folder` setting (in `~/.lotar` unless overridden by `LOTAR_IGNORE_HOME_CONFIG=1`). There is no workspace-level `tasks_folder`: `main.rs` passes `None` as the global folder name, and the setting could not work there anyway because `.tasks/config.yml` lives inside the folder being searched for.
 4. Parent directory search for an initialized tasks folder (matching the configured name and containing `config.yml`). The resolver returns the parent path so status output can explain where it was found.
 5. Current directory + configured folder name (created on demand).

@@ -51,6 +51,11 @@ pub fn candidates(local_root: &Path, raw: &str) -> Vec<String> {
     }
 }
 
+/// [`is_local`] for an ID as it was typed.
+pub fn is_local_id(local_root: &Path, raw: &str) -> bool {
+    TaskId::parse(raw.trim()).is_ok_and(|id| is_local(local_root, &id))
+}
+
 /// Whether a local tasks folder holds the ID's project, or its ticket under
 /// another letter case of the project.
 fn is_local(local_root: &Path, id: &TaskId) -> bool {

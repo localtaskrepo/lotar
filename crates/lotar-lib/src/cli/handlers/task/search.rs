@@ -75,6 +75,14 @@ struct Extras {
     warnings: Option<Vec<String>>,
     /// After an empty result: the command that finds any of the words (DEV-1584).
     any_word: Option<String>,
+    /// The listed tasks folder when it holds no project (DEV-2204).
+    without_project: Option<std::path::PathBuf>,
+}
+
+/// Whether the folder exists and neither it nor a workspace nested next to it, whose tickets listings hold too, has a
+/// project.
+fn holds_no_project(tasks_dir: &std::path::Path) -> bool {
+    tasks_dir.is_dir() && crate::utils::project::workspace_prefixes(tasks_dir).is_empty()
 }
 
 impl SearchHandler {
@@ -173,8 +181,10 @@ impl SearchHandler {
         let (offset, limit) = Self::resolve_pagination(args)?;
         let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
         let page = rows.into_iter().skip(start).take(end - start).collect();
-        let any_word = if total_matching == 0 && hints.is_empty() { Self::any_word_command(args, project, resolver) } else { None };
-        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings, any_word });
+        let without_project = (total_matching == 0 && warnings.is_none() && holds_no_project(&resolver.path)).then(|| resolver.path.clone());
+        let any_word =
+            if total_matching == 0 && hints.is_empty() && without_project.is_none() { Self::any_word_command(args, project, resolver) } else { None };
+        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings, any_word, without_project });
         for hint in hints {
             renderer.emit_warning(hint);
         }
@@ -401,6 +411,7 @@ impl SearchHandler {
         };
         if tasks.is_empty() {
             renderer.log_info("list: no results");
+            let no_project = extras.without_project.as_ref().map(|folder| format!("No tasks found: {} holds no project.", folder.display()));
             let current_page = offset.checked_div(limit).map(|q| q + 1).unwrap_or(1);
             let total_pages = if limit == 0 { 1 } else { total_matching.div_ceil(limit).max(1) };
             match renderer.format {
@@ -408,7 +419,7 @@ impl SearchHandler {
                     renderer.emit_raw_stdout(with_extras(serde_json::json!({
                             "status": "success",
                             "message": if total_matching == 0 {
-                                "No tasks found".to_string()
+                                no_project.unwrap_or_else(|| "No tasks found".to_string())
                             } else {
                                 format!(
                                     "Found {} task(s) matching filters, showing 0 (offset {}, limit {})",
@@ -429,7 +440,7 @@ impl SearchHandler {
                 }
                 _ => {
                     if total_matching == 0 {
-                        renderer.emit_warning("No tasks found matching the search criteria.");
+                        renderer.emit_warning(no_project.as_deref().unwrap_or("No tasks found matching the search criteria."));
                         if let Some(command) = &extras.any_word {
                             renderer.emit_warning(format_args!("Every word must match; for any of them: {command}"));
                         }
