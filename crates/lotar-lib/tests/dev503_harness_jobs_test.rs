@@ -2650,6 +2650,23 @@ fn t3_launch_uses_advertised_effort_for_claude_and_other_providers() {
     assert_eq!(launches[1]["modelSelection"]["options"], serde_json::json!([{"id": "thought_level", "value": "medium"}]));
 }
 
+/// DEV-2233: with T3 Code's catalog out of reach, only Claude gets the effort as `effort`; another provider's model may
+/// call it something else and refuse the launch.
+#[test]
+fn t3_launch_passes_effort_to_claude_only_when_the_catalog_lookup_fails() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "    effort: medium\n"), ("review", "", "    effort: medium\n")]);
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("ws-refuse"), "").unwrap();
+    run_t3_with(&fixtures, "fix", &["--provider", "claudeAgent", "--model", "sonnet"]).success();
+    run_t3_with(&fixtures, "review", &["--provider", "other", "--model", "custom-model"]).success();
+    let launches = mcp_calls(root, "t3_thread_launch");
+    assert_eq!(launches[0]["modelSelection"]["options"], serde_json::json!([{"id": "effort", "value": "medium"}]));
+    assert_eq!(launches[1]["modelSelection"], serde_json::json!({"instanceId": "other", "model": "custom-model"}));
+    let logs = job_logs(&fixtures);
+    assert!(logs.contains("option for claudeAgent/sonnet; passing effort medium as `effort`: "), "{logs}");
+    assert!(logs.contains("option for other/custom-model; skipping requested effort medium: "), "{logs}");
+}
+
 #[test]
 fn t3_launch_omits_effort_when_the_model_has_no_reasoning_option() {
     let (fixtures, _env) = t3_harness_with(&[("fix", "", "    effort: medium\n    options:\n      serviceTier: default\n")]);

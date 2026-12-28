@@ -430,7 +430,12 @@ pub(crate) fn settle_session(record: &harnessmux::SessionRecord, agent: Option<&
 pub(crate) const SETTLE_TIMEOUT: Duration = Duration::from_secs(2 * 60);
 
 /// Pass the resolved option through harnessmux's native options because its generic T3 effort always uses `effort`.
-pub(crate) fn resolve_t3_effort(launch: &SessionLaunch<'_>, table: &harnessmux::AgentTable, profile: &mut harnessmux::Profile) -> Option<String> {
+pub(crate) fn resolve_t3_effort(
+    launch: &SessionLaunch<'_>,
+    tasks_dir: &std::path::Path,
+    table: &harnessmux::AgentTable,
+    profile: &mut harnessmux::Profile,
+) -> Option<String> {
     let effort = profile.effort.take()?;
     let (Some(provider), Some(model)) = (&profile.provider, &profile.model) else {
         return Some(format!("T3 Code will use the project's default model and effort; skipping requested effort {effort} without a provider and model."));
@@ -455,9 +460,14 @@ pub(crate) fn resolve_t3_effort(launch: &SessionLaunch<'_>, table: &harnessmux::
         }
         Ok(None) => Some(format!("T3 Code's {provider} model {model} has no reasoning effort option; skipping requested effort {effort}.")),
         Err(err) => {
-            // Without the catalog, keep harnessmux's generic `effort`: it is right for Claude, the default provider.
-            let note = format!("Could not look up T3 Code's reasoning effort option for {provider}/{model}; passing effort {effort} as `effort`: {err}");
-            profile.effort = Some(effort);
+            // Without the catalog, harnessmux's generic `effort` is right for Claude only: T3 Code refuses a launch with
+            // an option the model doesn't have (DEV-2233).
+            let claude = crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(tasks_dir)).t3_agent(provider) == "claude";
+            let instead = if claude { format!("passing effort {effort} as `effort`") } else { format!("skipping requested effort {effort}") };
+            let note = format!("Could not look up T3 Code's reasoning effort option for {provider}/{model}; {instead}: {err}");
+            if claude {
+                profile.effort = Some(effort);
+            }
             Some(note)
         }
     }
@@ -550,11 +560,12 @@ impl RunnerBackend for T3 {
     fn launch_options(
         &self,
         launch: &SessionLaunch<'_>,
+        tasks_dir: &std::path::Path,
         prepared: &Launch,
         table: &harnessmux::AgentTable,
         session: &mut harnessmux::Profile,
     ) -> Option<String> {
-        if prepared.new_thread { resolve_t3_effort(launch, table, session) } else { None }
+        if prepared.new_thread { resolve_t3_effort(launch, tasks_dir, table, session) } else { None }
     }
 
     fn before_turn(

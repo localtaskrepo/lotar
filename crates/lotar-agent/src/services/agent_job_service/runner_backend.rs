@@ -93,6 +93,7 @@ pub trait RunnerBackend: Sync {
     fn launch_options(
         &self,
         _launch: &SessionLaunch<'_>,
+        _tasks_dir: &std::path::Path,
         _prepared: &Launch,
         _table: &harnessmux::AgentTable,
         _session: &mut harnessmux::Profile,

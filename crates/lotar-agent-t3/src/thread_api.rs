@@ -21,7 +21,7 @@
 //! its runtime state is read, and the session issued and revoked, over ssh,
 //! and the WebSocket goes through an ssh forward that lasts the command.
 
-use crate::errors::AgentResult;
+use crate::errors::{AgentError, AgentResult};
 use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -33,6 +33,7 @@ use super::local::CLI_TIMEOUT;
 use crate::services::agent_env::t3_limit;
 use lotar_agent::services::agent_job_service::ModelSelection;
 use tungstenite::client::IntoClientRequest;
+use tungstenite::handshake::HandshakeError;
 use tungstenite::{Message, http::HeaderValue};
 
 /// How long connecting and waiting for the server's answer may take.
@@ -289,7 +290,7 @@ fn read_value(
     tag: &str,
     payload: &serde_json::Value,
 ) -> AgentResult<serde_json::Value> {
-    let read = |origin: &str, token: &str| request_value(origin, token, tag, payload);
+    let read = |origin: &str, token: &str| request_on(connect_retrying(origin, token, TIMEOUT)?, tag, payload);
     #[cfg(feature = "machine")]
     if let Some(ssh) = ssh {
         return with_remote_session(ssh, "orchestration:read", read);
@@ -499,6 +500,24 @@ type Socket = tungstenite::WebSocket<TcpStream>;
 
 /// A WebSocket to the server's `/ws`, signed in with `token`.
 fn connect(origin: &str, token: &str) -> AgentResult<Socket> {
+    connect_within(origin, token, TIMEOUT)?.ok_or_else(|| handshake_timeout(TIMEOUT))
+}
+
+/// [`connect`], tried a second time when the server accepts the connection but doesn't answer the handshake within
+/// `timeout`: a busy server often answers the next one (DEV-2233).
+fn connect_retrying(origin: &str, token: &str, timeout: Duration) -> AgentResult<Socket> {
+    if let Some(socket) = connect_within(origin, token, timeout)? {
+        return Ok(socket);
+    }
+    connect_within(origin, token, timeout)?.ok_or_else(|| handshake_timeout(timeout))
+}
+
+fn handshake_timeout(timeout: Duration) -> AgentError {
+    format!("T3 Code's server didn't answer the WebSocket handshake within {}", crate::services::text::duration_text(timeout)).into()
+}
+
+/// The WebSocket, or `None` when the server didn't answer the handshake within `timeout`.
+fn connect_within(origin: &str, token: &str, timeout: Duration) -> AgentResult<Option<Socket>> {
     let url = format!("{}/ws?orchestrationProtocol=2", origin.trim_end_matches('/').replacen("http", "ws", 1));
     let mut request = url.as_str().into_client_request().map_err(|err| format!("bad T3 Code server address {url}: {err}"))?;
     let bearer = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|err| format!("unusable session token: {err}"))?;
@@ -510,10 +529,15 @@ fn connect(origin: &str, token: &str) -> AgentResult<Socket> {
     let host = uri.host().unwrap_or("127.0.0.1").to_string();
     let port = uri.port_u16().unwrap_or(80);
     let address = (host.as_str(), port).to_socket_addrs().ok().and_then(|mut addresses| addresses.next()).ok_or_else(|| format!("can't resolve {host}"))?;
-    let stream = TcpStream::connect_timeout(&address, TIMEOUT).map_err(|err| format!("can't reach T3 Code's server at {origin}: {err}"))?;
-    stream.set_read_timeout(Some(TIMEOUT)).and_then(|()| stream.set_write_timeout(Some(TIMEOUT))).map_err(|err| err.to_string())?;
-    let (socket, _) = tungstenite::client(request, stream).map_err(|err| format!("T3 Code's server refused the WebSocket: {err}"))?;
-    Ok(socket)
+    let stream = TcpStream::connect_timeout(&address, timeout).map_err(|err| format!("can't reach T3 Code's server at {origin}: {err}"))?;
+    stream.set_read_timeout(Some(timeout)).and_then(|()| stream.set_write_timeout(Some(timeout))).map_err(|err| err.to_string())?;
+    match tungstenite::client(request, stream) {
+        Ok((socket, _)) => Ok(Some(socket)),
+        // The read timeout: `WouldBlock` on Unix, which tungstenite calls interrupted, `TimedOut` on Windows.
+        Err(HandshakeError::Interrupted(_)) => Ok(None),
+        Err(HandshakeError::Failure(tungstenite::Error::Io(err))) if err.kind() == ErrorKind::TimedOut => Ok(None),
+        Err(err) => Err(format!("T3 Code's server refused the WebSocket: {err}").into()),
+    }
 }
 
 /// The next JSON message, `None` for a ping (answered) or other frame; a `Defect`, a close or a timeout is an error,
@@ -545,8 +569,11 @@ fn dispatch(origin: &str, token: &str, command: &serde_json::Value) -> AgentResu
 }
 
 fn request_value(origin: &str, token: &str, tag: &str, payload: &serde_json::Value) -> AgentResult<serde_json::Value> {
+    request_on(connect(origin, token)?, tag, payload)
+}
+
+fn request_on(mut socket: Socket, tag: &str, payload: &serde_json::Value) -> AgentResult<serde_json::Value> {
     let kind = payload.get("type").and_then(serde_json::Value::as_str).unwrap_or(tag);
-    let mut socket = connect(origin, token)?;
     let request = serde_json::json!({"_tag": "Request", "id": "1", "tag": tag, "payload": payload, "headers": []});
     socket.send(Message::text(request.to_string())).map_err(|err| format!("could not send {kind}: {err}"))?;
     let started = Instant::now();
@@ -739,6 +766,30 @@ mod tests {
         server.join().unwrap();
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
         assert!(dispatch(&format!("http://{closed}"), "secret", &rename_command("mcp:abc", "Title")).is_err_and(|err| err.to_string().contains("can't reach")));
+    }
+
+    /// DEV-2233: a server that takes the connection but leaves the handshake unanswered is asked once more.
+    #[test]
+    fn a_handshake_that_times_out_once_is_retried() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let _unanswered = listener.accept().unwrap();
+            let (stream, _) = listener.accept().unwrap();
+            tungstenite::accept(stream).map(drop).map_err(|err| err.to_string())
+        });
+        let connected = connect_retrying(&origin, "secret", Duration::from_secs(2)).map(drop).map_err(|err| err.to_string());
+        assert_eq!(connected, Ok(()));
+        assert_eq!(server.join().unwrap(), Ok(()));
+    }
+
+    #[test]
+    fn a_handshake_that_times_out_twice_is_called_a_timeout() {
+        // The backlog takes the connections; nobody answers them.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let failed = connect_retrying(&origin, "secret", Duration::from_secs(1)).map(drop).unwrap_err().to_string();
+        assert!(failed.contains("didn't answer the WebSocket handshake within"), "{failed}");
     }
 
     #[test]

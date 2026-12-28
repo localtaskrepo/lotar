@@ -1,0 +1,158 @@
+title: 't3 runner: one slow T3 Code handshake fails jobs on Gemini, because the fallback sends effort where the model wants thought_level'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-28T11:45:09.010448+00:00
+modified: 2026-12-28T12:52:22.446609+00:00
+effort: 2.28pt
+comments:
+- date: 2026-12-28T12:25:45.518610+00:00
+  author: claude
+  text: |-
+    A slow T3 Code handshake no longer fails jobs on Gemini or other non-Claude providers.
+
+    - **Retry:** a handshake that times out during T3 Code reads (the effort lookup, and the check of what started a run) is tried once more, up to 10 s each. If both fail, the log says it timed out, not "refused" (`crates/lotar-agent-t3/src/thread_api.rs`).
+    - **Fallback:** if the lookup still fails, only Claude gets `effort`. Other providers start on the model's default effort, and the job log says so (`crates/lotar-agent-t3/src/lib.rs`).
+    - **Unchanged:** renames, settles and the polled thread lists still try once, so a stalled server doesn't hold the queue longer.
+    - **Tests:** the new launch test failed before the fix with the same `effort` option on a non-Claude provider. Two more cover one and two handshake timeouts, against a local fake server, not the live T3 Code.
+    - `docs/help/agent.md` describes the new behaviour.
+    - No overlap with `main`.
+  report:
+    commits:
+    - hash: 93d0a9c59
+      what: retry and Claude-only effort fallback
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev503_harness_jobs_test, thread_api)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261228T121005.097Z-7
+- date: 2026-12-28T12:52:01.924231+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `93d0a9c59` on `agent/DEV-2233` (6 files: `crates/lotar-agent-t3/src/thread_api.rs`, `crates/lotar-agent-t3/src/lib.rs`, `crates/lotar-agent/src/services/agent_job_service/runner_backend.rs`, `crates/lotar-agent/src/services/agent_job_service/session.rs`, `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`, `docs/help/agent.md`) against `main` (`d3afdf2ba`), `ProviderRegistry::t3_agent`, and the ticket's Done when criteria.
+    - **Verified:** `connect_retrying` retries once on Unix (`HandshakeError::Interrupted`) and Windows (`ErrorKind::TimedOut`) handshake timeouts for `read_value` (`effort_option`, `woken_by_task`) and reports timeouts clearly; `resolve_t3_effort` falls back to `effort` only when `ProviderRegistry::t3_agent(provider) == "claude"` and skips it with a log note for other providers.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint` (0 warnings), `npm run test:changed` (1 UI spec / 4 tests, 9 smoke specs / 76 tests), and `cargo nextest run --cargo-profile dev --workspace -E 'test(t3_launch) | test(thread_api)'` (21/21 passed).
+    - **Findings:** None; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (t3_launch, thread_api)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261228T122721.175Z-25
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A693797c24609fe29a8765ea5b2cd270186eebbb0365f170d8e8271bcb465c567
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d2bd23b1ed755e630331adc82387fb5e67d743cc71d8d08faa5d7cba248f7b
+description: |-
+  One slow answer from T3 Code's server fails a t3 job on any provider whose effort option isn't called `effort`. It cost gairola G-427 its review on 2026-12-28 (`local` LOCA-1655).
+
+  ## Found
+
+  - `job-20261228T111623.666Z-24` (gairola, 11:17Z): `Could not look up T3 Code's reasoning effort option for antigravity/gemini-4-neon; passing effort medium as `effort`: T3 Code's server refused the WebSocket: Interrupted handshake (WouldBlock)`.
+  - Then T3 refused the launch: `Unknown option effort; supported options: thought_level`, and the runner exited 1.
+  - Same handshake failure 3 times on 2026-12-22 for `claudeAgent`, where the guess `effort` is right.
+
+  ## Cause
+
+  - `connect()` in `crates/lotar-agent-t3/src/thread_api.rs` has a 10 s read timeout. A server that accepts the connection but answers the handshake later than that gives `WouldBlock`, reported as "refused". There is no retry.
+  - `resolve_t3_effort()` in `crates/lotar-agent-t3/src/lib.rs` then passes `effort` for every provider, though its own comment says that is right only for Claude.
+
+  ## Possible fix
+
+  - Retry the lookup on a handshake timeout, and call it a timeout in the message.
+  - If it still fails, pass `effort` only for Claude; for other providers leave the effort out with a note, so the job starts on the model's default.
+
+  ## Done when
+
+  - [x] A test with a failed lookup on a non-Claude provider launches without `effort` (or with the right option), and fails without the fix.
+  - [x] With a failed lookup, Claude still gets `effort`.
+  - [x] A handshake that times out once is retried, covered by a test.
+
+  Check: `lotar --tasks-dir ~/Development/gairola/.tasks agent logs job-20261228T111623.666Z-24`
+tags:
+- health
+- spare
+custom_fields:
+  finding: t3-runner:effort-fallback
+history:
+- at: 2026-12-28T11:46:36.504850+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T12:10:04.471089+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-28T12:10:04.702835+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T12:16:09.050838+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T12:16:21.687299+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A693797c24609fe29a8765ea5b2cd270186eebbb0365f170d8e8271bcb465c567
+- at: 2026-12-28T12:25:41.413979+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-28T12:27:10.095883+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T12:49:22.602859+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d2bd23b1ed755e630331adc82387fb5e67d743cc71d8d08faa5d7cba248f7b
+- at: 2026-12-28T12:52:04.388346+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-28T12:52:22.446609+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

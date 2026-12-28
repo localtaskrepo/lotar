@@ -91,7 +91,7 @@ pub(super) fn run_session(
             session_profile.mcp_servers.insert("lotar".to_string(), server);
         }
     }
-    notes.extend(backend.launch_options(launch, &prepared, &table, &mut session_profile));
+    notes.extend(backend.launch_options(launch, tasks_dir, &prepared, &table, &mut session_profile));
     for note in notes {
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_progress", Some(note.clone()));

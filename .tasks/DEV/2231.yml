@@ -1,11 +1,10 @@
 title: lotar's merge starts the merge agent when main's other unpushed commits belong to Done tickets, instead of pushing them too
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T09:18:16.073978+00:00
-modified: 2026-12-28T10:32:08.851925+00:00
+modified: 2026-12-28T10:58:14.810507+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-1199
   - DEV-2230
   - DEV-2228
+  - DEV-2226
+  - DEV-1523
 comments:
 - date: 2026-12-28T09:51:49.563281+00:00
   author: claude
@@ -82,10 +83,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2231` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service/merge.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2231` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-28T10:52:29.035032+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `d3afdf2ba` is on `origin/main`.
+
+    - **Conflicts resolved** in `merge.rs` (module doc) and `docs/help/agent.md`. I kept both sides. From DEV-2226: the paused queue on a signing failure. From DEV-2228: the push-limit bullets. From DEV-2231: the finished-commits bullet and its wording in the judgment list.
+    - **Checks:** all CI jobs passed on the rebased `9e4907726` (lint, Rust, UI unit, smoke, builds): https://github.com/localtaskrepo/lotar/actions/runs/52277166924. I deleted `merge/DEV-2231` afterwards.
+    - **Main:** fast-forwarded, and the pending `.tasks` changes are amended into the merged commit. `git push` with its hook passed. No rules or config changed, so no `lotar trust` was needed.
+    - **Follow-ups:** none. The fix and review comments leave no open next steps.
+  report:
+    commits:
+    - hash: d3afdf2ba
+      what: DEV-2231 push other tickets' finished unpushed commits (rebased f19acf8e1, ticket files amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52277166924'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52277166924'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52277166924'
+    next: 'None: merged and pushed'
+  job: job-20261228T101706.872Z-50
+- date: 2026-12-28T10:58:05.538348+00:00
+  author: automation
+  text: DEV-2231 is on main (`@localtaskrepo/lotar` at `d3afdf2ba`, `step lotar` at `d3afdf2ba`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d3afdf2ba0d04a2f8d9ea3f1e84f1f9c5ecacc8d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8898c86fcedf92ef9116b0b43ad3ba52bb2580f47417da247c4c4c6a5dc0710f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e89f13a55026e1d50f0570502ce88cf8e0d3841870d6cf42ac5903cb822a9a8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc89d7fac2acb7e168dcb60dd7243265407e645ccec7f53db9b9667a591bec36
+releases:
+- 34
 description: |-
   With `agent.merge.push: true`, lotar's merge doesn't push when `main` holds an unpushed commit of another ticket, also when that ticket is Done. It starts a merge agent, which then only pushes. The merge agent's own rule already allows this push, so lotar is stricter than the agent it calls.
 
@@ -202,4 +240,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc89d7fac2acb7e168dcb60dd7243265407e645ccec7f53db9b9667a591bec36
+- at: 2026-12-28T10:52:29.811510+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2226"]}'
+- at: 2026-12-28T10:52:44.306609+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-28T10:58:04.347072+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T10:58:06.470666+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T10:58:07.991946+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-28T10:58:10.423176+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T10:58:14.267515+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T10:58:14.810507+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
