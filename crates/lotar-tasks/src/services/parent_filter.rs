@@ -33,11 +33,14 @@ impl ParentFilter {
         }
         let root = storage.root_path.as_path();
         let asked_from = if self.asked_from.is_empty() { &[root.to_path_buf()] } else { self.asked_from.as_slice() };
+        // An ID that names no ticket is read in this folder only when the query was asked from it:
+        // under `--all-repos`, each repo would take it for its own ticket (DEV-2211).
+        let unnamed_from = asked_from.iter().find(|dir| *dir == root).unwrap_or(&asked_from[0]);
         let local_roots = StorageLocator::candidate_task_roots(root);
         let epics: Vec<Epic> = self
             .ids
             .iter()
-            .filter_map(|raw| Ticket::named(asked_from, raw).or_else(|| Ticket::meant_in(root, raw)))
+            .filter_map(|raw| Ticket::named(asked_from, raw).or_else(|| Ticket::meant_in(unnamed_from, raw)))
             .map(|ticket| Epic::read(ticket, storage, &local_roots))
             .collect();
         // Many tasks name the same parent: look each up once.

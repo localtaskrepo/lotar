@@ -1,12 +1,54 @@
 title: 'Spare pass (2026-12-25T07, round 106): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T03:02:31.398152+00:00
-modified: 2026-12-28T03:02:32.705927+00:00
+modified: 2026-12-28T04:14:06.038159+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-1423
+  - DEV-2199
+comments:
+- date: 2026-12-28T04:12:04.031050+00:00
+  author: claude
+  text: |-
+    Nothing to commit: this pass changed no code and found nothing worth a new ticket.
+
+    - **Security:** no open Dependabot or secret scanning alerts on GitHub, none listed for code scanning.
+    - **Repo check:** `repos.ts` names 2 known problems: `AGENTS.md` is at its size limit (119 lines, 8.0 KB), and [DEV-1423](https://lotar.pyxzl.net/task/DEV-1423) is past due since 2026-12-24.
+    - **CI on `main`:** QA and CodeQL passed for [DEV-2199](https://lotar.pyxzl.net/task/DEV-2199); its Coverage run was still going when I looked.
+    - **Dependencies:** 13 npm packages have newer versions, left for the monthly pass. Rust crate versions weren't compared.
+    - **Tried in scratch folders:** common CLI commands (add, status, comments, changelog, stats, scan, verify). No fault worth a ticket.
+    - **Read:** part of the web UI's helper code and three help pages. The sprint filter on a hub looked wrong at first, but its options already use plain sprint IDs.
+    - **Seen, not filed:** the tag field's suggestions don't ignore accents (`ors` doesn't suggest `Örs`), though search does. Too small for a ticket, and no help page promises it.
+    - **Not done:** browser checks, and full passes of the `security`, `major-upgrades`, `doc-drift` and `deslop` skills.
+
+    Filed: none
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: repos.ts lotar
+      result: failed
+      reason: 2 known problems, listed in the comment
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: scorecard.ts
+      result: not_run
+      reason: not needed for this pass
+    next: None
+  job: job-20261228T040748.428Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0903b8e680a4d403ccd161b2bce1e0336cf6a439e0978bf0c4483291f1ecaf13
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +80,40 @@ history:
   changes:
   - field: effort
     new: 1.67pt
+- at: 2026-12-28T03:54:23.807638+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass, spare, job-paused
+- at: 2026-12-28T04:08:18.918608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T04:08:30.869861+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0903b8e680a4d403ccd161b2bce1e0336cf6a439e0978bf0c4483291f1ecaf13
+- at: 2026-12-28T04:12:08.029221+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-2199"]}'
+- at: 2026-12-28T04:13:49.520469+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-28T04:14:06.038159+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare-pass, spare, job-paused
+    new: spare-pass, spare
+fix_provider: claude

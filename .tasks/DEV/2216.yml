@@ -1,17 +1,79 @@
 title: 'In a worktree of a repo that ignores .tasks, lotar list finds nothing and lotar add files into the worktree: use the main checkout''s tasks folder'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T03:15:12.978413+00:00
-modified: 2026-12-28T03:16:55.963840+00:00
+modified: 2026-12-28T04:14:28.809165+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1728
   - DEV-2204
   - DEV-2209
+comments:
+- date: 2026-12-28T04:08:56.952873+00:00
+  author: claude
+  text: |-
+    In a git worktree without its own tasks folder, every command now reads and writes the main checkout's tickets.
+
+    - **Tests first**: 12 of the 14 new tests failed on the old code; the other 2 check cases that stay as before. All 14 pass now (`dev2216_worktree_main_tasks_dir_test.rs`).
+    - **Order**: `--tasks-dir`, `LOTAR_TASKS_DIR`, the worktree's own initialized folder, the main checkout's, then the current folder.
+    - **Code stays the worktree's**: `scan`, `verify` (also `--staged`), branch detection, CODEOWNERS, the git user and code references.
+    - **`lotar init`** there stops and names the main checkout's folder, also with `--global`, `--force` and `--dry-run`; `--tasks-dir` sets up another one.
+    - **Unchanged**: submodules, nested repos, bare or missing main checkouts, and main checkouts without an initialized folder.
+    - **Agent jobs**: `LOTAR_TASKS_DIR` still wins in another repo's worktree that has no tasks folder of its own, following the ticket's order. A finding filed there goes to the job's repo; `precedence.md` says so.
+    - **Flaky, passed on retry**: `agent_safety_test::...done_cleanup_leaves_the_job_registry_free_while_git_removes_the_worktree`. The Mac was under heavy load, and `.config/nextest.toml` already lists this test.
+    - **Docs**: precedence, task, main, config, verify.
+    - No overlap with main or the running threads. No durable guidance finding.
+  report:
+    commits:
+    - hash: 8735563d4
+      what: a linked worktree without a tasks folder uses its main checkout's
+    checks:
+    - command: cargo nextest run -E 'test(/^dev2216/)'
+      result: passed
+    - command: 'cargo nextest run (627 related tests: worktree, workspace, identity, scan, verify, init, references)'
+      result: passed
+      reason: 625 passed at first; the 2 failures were mistakes in the new tests, fixed and rerun
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent/DEV-2216
+  job: job-20261228T035333.856Z-66
+- date: 2026-12-28T04:13:55.786204+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: commit `8735563d4` on `agent/DEV-2216` (20 files against `main` `6eb88775d`), DEV-2216 and related tickets (`DEV-1728`, `DEV-2204`, `DEV-2209`), and recent `main` history on the touched files.
+    - **Done when**: all 10 criteria are met. Discovery order (`--tasks-dir`, `LOTAR_TASKS_DIR`, worktree's own initialized folder, main checkout's initialized folder, current folder) matches the ticket and preserves `LOTAR_TASKS_DIR` precedence for agent jobs; custom `tasks_folder`, hub-registered repos, `lotar init` refusal with `--tasks-dir` override, and unchanged fallbacks (no git, bare repo including `holder/.git`, missing/uninitialized main checkout, submodules, nested repos) are all handled cleanly in `crates/lotar-core/src/workspace.rs` and `crates/lotar-lib/src/cli/handlers/config/init/mod.rs`.
+    - **Code stays in the worktree**: `scan`, `verify` (working tree and `--staged`), branch detection, CODEOWNERS, git identity, and code/file references (CLI, MCP, REST) all use `code_dir` / `code_repo_root` / `worktree_code_dir`.
+    - **Docs**: `docs/help/precedence.md`, `docs/help/task.md`, `docs/help/main.md`, `docs/help/config.md`, and `docs/help/verify.md` agree with the implementation.
+    - **Reran**: `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^dev2216/)'` (14/14 passed), 588 related Rust tests (588/588 passed), `npm run lint` (passed), and `npm run test:changed` (`docLinks.spec.ts` and 2 smoke specs, 6/6 passed).
+    - **Findings**: none. No follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2216/)'
+      result: passed
+    - command: cargo nextest run (588 related tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261228T040917.488Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33ec147945d20d1c9ae6bcc1cf9f628292370389aaf48562101d82431224c15d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6546a311eccac5f7236a3b4bd07cec3984eed363a0dfc49c20d0323bbaf3dc6b
 description: |-
   Some repos keep `.tasks` out of git (here: mailgpg, harnessmux, opgate, autospec, curator). A linked git worktree of such a repo has no tasks folder, and lotar doesn't look in the main checkout. Agents work in worktrees, so they get wrong answers whenever they leave out `--tasks-dir`:
 
@@ -42,16 +104,16 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first: a main checkout whose `.tasks` is ignored by git, and a linked worktree without one.
-  - [ ] In that worktree, without `--tasks-dir`, every command uses the main checkout's tasks folder, for reads and writes: `list`, `show`, `status`, `comment`, `task edit`, `add`, `config show` and `lotar mcp`. This also works from a subfolder.
-  - [ ] `lotar add` there creates the ticket in the main checkout's project and leaves no `.tasks` in the worktree.
-  - [ ] `show` and `list --all-repos` there also find the tickets of other repos registered only on the hub that serves the main checkout.
-  - [ ] Order: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then an initialized tasks folder in the worktree (as today, so repos that track `.tasks` don't change), then the main checkout's initialized folder, then the current folder as today.
-  - [ ] A custom `tasks_folder` name from the home config is honoured in the main checkout too.
-  - [ ] As today, without a new error: no git repository, a bare or missing main checkout, a main checkout without an initialized tasks folder. A submodule or a nested repository doesn't get the outer repository's folder.
-  - [ ] `lotar init` in such a worktree doesn't silently make a second tasks folder: it names the main checkout's folder and stops, unless `--tasks-dir` is given.
-  - [ ] Commands that depend on the code folder (`scan`, branch detection, the actor from git) still use the worktree they run in, with a test for `scan`.
-  - [ ] `docs/help/precedence.md` and "Tasks in another repo" in `docs/help/task.md` describe it.
+  - [x] Failing tests come first: a main checkout whose `.tasks` is ignored by git, and a linked worktree without one.
+  - [x] In that worktree, without `--tasks-dir`, every command uses the main checkout's tasks folder, for reads and writes: `list`, `show`, `status`, `comment`, `task edit`, `add`, `config show` and `lotar mcp`. This also works from a subfolder.
+  - [x] `lotar add` there creates the ticket in the main checkout's project and leaves no `.tasks` in the worktree.
+  - [x] `show` and `list --all-repos` there also find the tickets of other repos registered only on the hub that serves the main checkout.
+  - [x] Order: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then an initialized tasks folder in the worktree (as today, so repos that track `.tasks` don't change), then the main checkout's initialized folder, then the current folder as today.
+  - [x] A custom `tasks_folder` name from the home config is honoured in the main checkout too.
+  - [x] As today, without a new error: no git repository, a bare or missing main checkout, a main checkout without an initialized tasks folder. A submodule or a nested repository doesn't get the outer repository's folder.
+  - [x] `lotar init` in such a worktree doesn't silently make a second tasks folder: it names the main checkout's folder and stops, unless `--tasks-dir` is given.
+  - [x] Commands that depend on the code folder (`scan`, branch detection, the actor from git) still use the worktree they run in, with a test for `scan`.
+  - [x] `docs/help/precedence.md` and "Tasks in another repo" in `docs/help/task.md` describe it.
 tags:
 - spare
 history:
@@ -76,3 +138,52 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2209"]}'
+- at: 2026-12-28T03:55:03.373737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T03:55:11.906453+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33ec147945d20d1c9ae6bcc1cf9f628292370389aaf48562101d82431224c15d
+- at: 2026-12-28T04:08:55.637005+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2026-12-28T04:09:12.332833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T04:09:32.711428+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6546a311eccac5f7236a3b4bd07cec3984eed363a0dfc49c20d0323bbaf3dc6b
+- at: 2026-12-28T04:13:44.595404+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T04:14:28.809165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

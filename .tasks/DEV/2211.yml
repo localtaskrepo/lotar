@@ -1,19 +1,77 @@
 title: lotar list --all-repos parent:<ID> matches every repo's ticket when the plain ID is ambiguous
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T01:39:07.335033+00:00
-modified: 2026-12-28T03:43:34.983562+00:00
+modified: 2026-12-28T03:51:21.954499+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2202
   related:
   - DEV-2202
+comments:
+- date: 2026-12-28T03:47:53.183318+00:00
+  author: claude
+  text: |-
+    `lotar list --all-repos parent:BET-1` now lists nothing when two registered repos hold `BET`, the same as without `--all-repos`.
+
+    - **Fix:** in `crates/lotar-tasks/src/services/parent_filter.rs`, an ID that names no single ticket is read from the folder you are in, no longer from each listed repo. `parent:b:BET-1` and `parent:c:BET-1` still list each repo's children.
+    - **Also changes:** under `--all-repos`, a plain ID whose project neither this folder nor any repo registered here holds now finds only the tasks in this folder that name it. Before, it also found those in other repos.
+    - **Unchanged:** `parent:UNKNOWN-1` in one repo still finds the local tasks that name it. On a hub, each served folder still reads such an ID itself.
+    - **Test:** `a_plain_id_two_repos_hold_names_neither_in_all_repos` in `dev2202_parent_across_repos_test.rs` failed before the fix (it listed `BET-2` and `BET-3`) and passes now.
+    - **Overlap with main:** none; `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: eb14883ad
+      what: 'an ambiguous plain ID in parent: names no ticket under --all-repos, with its test'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it maps no UI or smoke spec to these files
+    - command: 'cargo nextest run (153 tests: dev2202 file, parent, all_repos, hub, task_list, external_tasks, epic)'
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261228T022002.404Z-6
+- date: 2026-12-28T03:50:38.927318+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `eb14883ad` (`crates/lotar-tasks/src/services/parent_filter.rs`, `crates/lotar-lib/tests/dev2202_parent_across_repos_test.rs`), `DEV-2211`, `DEV-2202`, `docs/help/list.md`, and callers in `crates/lotar-lib/src/cli/handlers/task/all_repos.rs` and `crates/lotar-lib/src/routes/hub.rs`.
+    - **Correctness:** `unnamed_from` resolves fallback plain IDs against `root` only when `root` is in `asked_from` (single repo and every served hub folder), and against `asked_from[0]` (`self.here`) under `--all-repos`, so ambiguous plain IDs no longer match each listed repo's own ticket while `parent:b:BET-1`, `parent:c:BET-1`, `-parent:BET-1`, and local `parent:UNKNOWN-1` behave as required.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and 153 targeted nextest tests (including all 9 in `dev2202_parent_across_repos_test`) all passed; `git merge-tree` against `main` is clean and no stray files or duplicate branches exist.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 0 UI/smoke specs mapped
+    - command: 'cargo nextest run (153 tests: dev2202, parent, all_repos, hub, task_list, external_tasks, epic)'
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent/DEV-2211 into main
+  job: job-20261228T034806.583Z-34
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A667e77cfa8da4733f3796cf3b50df57f4f3f94bc8c96d5c0c67fe65ebcb368d8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01081572e1b9362b623931a8289d01236b3b26b33c620cbaa52867a5ad632b2f
 description: |-
   When a plain ID in `parent:<ID>` is ambiguous from the current repo (this repo does not hold the project, and two or more registered repos do), `lotar list parent:BET-1` returns nothing as documented, but `lotar list --all-repos parent:BET-1` lists children of `BET-1` from every registered repo that holds `BET`.
 
@@ -21,9 +79,9 @@ description: |-
   In `crates/lotar-tasks/src/services/parent_filter.rs:40`, `ParentFilter::apply` resolves each term with `Ticket::named(asked_from, raw).or_else(|| Ticket::meant_in(root, raw))`. Under `--all-repos`, `asked_from` is `[here]`; when `Ticket::named` returns `None` for an ambiguous plain ID, the fallback uses `root` (each listed repo's own folder) instead of `asked_from[0]`, so each repo holding `BET` resolves `BET-1` to its own ticket.
 
   ## Done when
-  - [ ] In a repo `a` (project `APP`) with two registered repos `b` and `c` that both hold project `BET` (each with `BET-1` and a child), `lotar list --all-repos parent:BET-1` lists nothing (matching `lotar list parent:BET-1`), while `parent:b:BET-1` and `parent:c:BET-1` list the respective repo's children
-  - [ ] A dangling plain ID in a single-repo listing (`parent:UNKNOWN-1`) still matches local tasks whose `parent` is `UNKNOWN-1`
-  - [ ] Covered by a test in `crates/lotar-lib/tests/dev2202_parent_across_repos_test.rs`
+  - [x] In a repo `a` (project `APP`) with two registered repos `b` and `c` that both hold project `BET` (each with `BET-1` and a child), `lotar list --all-repos parent:BET-1` lists nothing (matching `lotar list parent:BET-1`), while `parent:b:BET-1` and `parent:c:BET-1` list the respective repo's children
+  - [x] A dangling plain ID in a single-repo listing (`parent:UNKNOWN-1`) still matches local tasks whose `parent` is `UNKNOWN-1`
+  - [x] Covered by a test in `crates/lotar-lib/tests/dev2202_parent_across_repos_test.rs`
 tags:
 - cli
 - spare
@@ -60,3 +118,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A667e77cfa8da4733f3796cf3b50df57f4f3f94bc8c96d5c0c67fe65ebcb368d8
+- at: 2026-12-28T03:47:51.825618+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T03:47:52.434696+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T03:47:52.932779+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T03:48:05.772700+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T03:48:23.859169+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01081572e1b9362b623931a8289d01236b3b26b33c620cbaa52867a5ad632b2f
+- at: 2026-12-28T03:50:40.589882+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-28T03:51:21.954499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

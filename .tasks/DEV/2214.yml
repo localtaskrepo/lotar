@@ -1,15 +1,48 @@
 title: 'Web Configuration page splits list entries at commas: member ''Doe, Jane'' becomes two, and a ticket pattern like [A-Z]{2,}-\d+ can''t be saved'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-28T03:00:40.611796+00:00
-modified: 2026-12-28T03:02:29.535847+00:00
+modified: 2026-12-28T04:03:12.500825+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2213
+comments:
+- date: 2026-12-28T04:02:57.451548+00:00
+  author: claude
+  text: |-
+    The Configuration page now saves list settings as real lists, so an entry with a comma stays one entry.
+
+    - **Page:** `Doe, Jane` survives adding and removing other members, and `[A-Z]{2,}-\d+` saves as one ticket pattern. A browser test shows both in global and project scope. Lists that differ only in where a comma falls now count as a change.
+    - **Server, list equal to the global one:** a project list is dropped as a duplicate whether it arrives as a list or as comma text. An explicit "none" for tags or custom fields is kept.
+    - **Server, length limits:** brackets and quotes of a list no longer count towards an entry's length. Before, an entry at the maximum length was refused.
+    - **Side effect:** the Scan page already sent lists. A project list there that equals the global one is now dropped instead of stored.
+    - **Unchanged:** comma text over REST, MCP and `lotar config set` still splits at every comma. `docs/help/config.md` now says to use a JSON or YAML list for entries with a comma.
+    - **Tests first:** the payload tests and two of the five new REST tests failed before the fix. `ChipListField.vue` had no bug and is unchanged; it got five tests.
+    - **Overlap with main:** none; main has no commits beyond this branch's base.
+  report:
+    commits:
+    - hash: ac5faa630
+      what: config page saves lists as lists
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.config-coverage.smoke.spec.ts
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/config/) | test(/dev2214/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites run in the merge
+    next: Merge `agent/DEV-2214`
+  job: job-20261228T030229.807Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4656926419929186c6371e004a86d2f91d6724320ab41b69f908d78bf9ec74f2
 description: |-
   The web Configuration page joins every list setting with commas before it saves (`normalizeCsv` in `view/utils/configFieldRules.ts`), and the server splits that text at each comma. An entry that contains a comma is broken apart.
 
@@ -32,13 +65,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Configuration page, project and global scope: adding or removing an entry leaves every other entry as it was, also one with a comma. Shown for members and `scan.ticket_patterns`.
-  - [ ] `[A-Z]{2,}-\d+` can be added as a ticket pattern on that page and is saved as one entry.
-  - [ ] An entry typed with a comma is saved as the one entry its chip shows.
-  - [ ] Two lists that differ only in where a comma falls count as a change.
-  - [ ] Unchanged: clearing a list, "inherit", "any" and "none" for tags and custom fields, and the reset of done states save what they save today. A project list equal to the global one behaves the same whether it arrives as a list or as comma text.
-  - [ ] Comma text over REST, MCP and `lotar config set` still works as before.
-  - [ ] Failing tests first: UI unit tests for the form's payload and for adding and removing in `ChipListField`, and one REST or smoke test that a member with a comma survives another member being added.
+  - [x] Configuration page, project and global scope: adding or removing an entry leaves every other entry as it was, also one with a comma. Shown for members and `scan.ticket_patterns`.
+  - [x] `[A-Z]{2,}-\d+` can be added as a ticket pattern on that page and is saved as one entry.
+  - [x] An entry typed with a comma is saved as the one entry its chip shows.
+  - [x] Two lists that differ only in where a comma falls count as a change.
+  - [x] Unchanged: clearing a list, "inherit", "any" and "none" for tags and custom fields, and the reset of done states save what they save today. A project list equal to the global one behaves the same whether it arrives as a list or as comma text.
+  - [x] Comma text over REST, MCP and `lotar config set` still works as before.
+  - [x] Failing tests first: UI unit tests for the form's payload and for adding and removing in `ChipListField`, and one REST or smoke test that a member with a comma survives another member being added.
 tags:
 - web
 - spare
@@ -59,3 +92,59 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T03:51:28.370294+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T03:51:46.789703+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4656926419929186c6371e004a86d2f91d6724320ab41b69f908d78bf9ec74f2
+- at: 2026-12-28T04:02:49.958449+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:02:51.003120+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:02:52.023575+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:02:53.327775+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:02:54.450264+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:02:55.751362+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:02:56.808818+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T04:03:12.500825+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

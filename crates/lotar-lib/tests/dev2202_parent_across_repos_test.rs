@@ -164,6 +164,31 @@ fn a_repo_name_picks_the_folder_and_never_another_one() {
     assert_eq!(found(&a, &["parent:beta:BET-1"]), ["APP-2", "APP-6"]);
 }
 
+/// DEV-2211: the listed repos don't each read an ambiguous plain ID as their own ticket.
+#[test]
+fn a_plain_id_two_repos_hold_names_neither_in_all_repos() {
+    let sandbox = sandbox();
+    let a = folder(sandbox.path(), "a", "default:\n  project: APP\nrepos:\n  b: ../b\n  c: ../c\n");
+    ticket(&a, "APP-1", "");
+    ticket(&a, "APP-2", "parent: UNKNOWN-1");
+    for (repo, child) in [("b", "BET-2"), ("c", "BET-3")] {
+        let tasks = folder(sandbox.path(), repo, "default:\n  project: BET\n");
+        ticket(&tasks, "BET-1", "");
+        ticket(&tasks, child, "parent: BET-1");
+    }
+    for parent in ["BET-1", "bet-1"] {
+        assert_eq!(found(&a, &[&format!("parent:{parent}")]), Vec::<String>::new(), "parent:{parent}");
+        assert_eq!(found(&a, &["--all-repos", &format!("parent:{parent}")]), Vec::<String>::new(), "--all-repos parent:{parent}");
+    }
+    let left = found(&a, &["--all-repos", "--", "-parent:BET-1"]);
+    assert_eq!(left, ["APP-1", "APP-2", "BET-1", "BET-1", "BET-2", "BET-3"]);
+    assert_eq!(found(&a, &["--all-repos", "parent:b:BET-1"]), ["BET-2"]);
+    assert_eq!(found(&a, &["--all-repos", "parent:c:BET-1"]), ["BET-3"]);
+    // A parent no repo has still finds the tasks here that name it.
+    assert_eq!(found(&a, &["parent:UNKNOWN-1"]), ["APP-2"]);
+    assert_eq!(found(&a, &["--all-repos", "parent:UNKNOWN-1"]), ["APP-2"]);
+}
+
 #[test]
 fn a_parent_in_this_repo_opens_no_other() {
     let sandbox = sandbox();
