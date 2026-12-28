@@ -415,6 +415,49 @@ pub fn clear_takeover_reruns(tasks_dir: &Path, ticket_id: &str) {
         let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.takeovers")));
     }
     clear_setup_rerun(tasks_dir, ticket_id);
+    clear_merge_ci_push(tasks_dir, ticket_id);
+}
+
+/// The commit a ticket's merge pushed for its CI run, so the merge that runs
+/// again after its process exited waits for that run (DEV-2224).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct MergeCiPush {
+    pub commit: String,
+    pub workflow: String,
+    /// The checks the run stands for.
+    pub checks: Vec<String>,
+    /// RFC 3339.
+    pub pushed_at: String,
+}
+
+fn merge_ci_path(tasks_dir: &Path, ticket_id: &str) -> Option<PathBuf> {
+    safe_name(ticket_id).map(|name| dir(tasks_dir).join(format!("{name}.mergeci")))
+}
+
+/// Note `ticket_id`'s push for CI, in place of an earlier one. Without the
+/// note, a merge that runs again starts a new run.
+pub fn note_merge_ci_push(tasks_dir: &Path, ticket_id: &str, push: &MergeCiPush) {
+    if let (Some(path), Ok(text)) = (merge_ci_path(tasks_dir, ticket_id), serde_json::to_string(push)) {
+        let _ = std::fs::create_dir_all(dir(tasks_dir)).and_then(|()| std::fs::write(path, text));
+    }
+}
+
+/// The push a merge of `ticket_id` that didn't end made for CI, within
+/// [`TAKEOVER_WINDOW`].
+pub fn merge_ci_push(tasks_dir: &Path, ticket_id: &str) -> Option<MergeCiPush> {
+    let path = merge_ci_path(tasks_dir, ticket_id)?;
+    let recent = std::fs::metadata(&path).and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().unwrap_or_default() < TAKEOVER_WINDOW);
+    if !recent {
+        return None;
+    }
+    serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()
+}
+
+/// The merge is done with that push's run.
+pub fn clear_merge_ci_push(tasks_dir: &Path, ticket_id: &str) {
+    if let Some(path) = merge_ci_path(tasks_dir, ticket_id) {
+        let _ = std::fs::remove_file(path);
+    }
 }
 
 /// Note that `ticket_id`'s job for `agent` (a profile or runner), cut off in
@@ -706,7 +749,7 @@ fn read_records(paths: &[PathBuf]) -> Vec<Stamped> {
     for path in paths {
         let ttl = match path.extension().and_then(|ext| ext.to_str()) {
             Some("ended") => Some(ENDED_MARKER_TTL),
-            Some("takeovers" | "setups") => Some(TAKEOVER_WINDOW),
+            Some("takeovers" | "setups" | "mergeci") => Some(TAKEOVER_WINDOW),
             _ => None,
         };
         if let Some(ttl) = ttl {
@@ -1563,6 +1606,36 @@ mod tests {
         records(tasks.path());
         assert!(!counter.exists(), "an expired counter is removed like an end marker");
         assert!(fresh.exists(), "a recent one stays");
+    }
+
+    /// DEV-2224: the next push replaces the note; it goes with the job's end and after a day.
+    #[test]
+    fn a_merge_s_ci_push_is_noted_until_its_job_ends_or_a_day_passes() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let tasks = tempfile::tempdir().unwrap();
+        let push = |commit: &str| MergeCiPush {
+            commit: commit.into(),
+            workflow: "ci.yml".into(),
+            checks: vec!["test".into()],
+            pushed_at: "2026-01-01T00:00:00Z".into(),
+        };
+        let (first, second) = (push("a"), push("b"));
+        note_merge_ci_push(tasks.path(), "T-1", &first);
+        note_merge_ci_push(tasks.path(), "T-1", &second);
+        assert_eq!(merge_ci_push(tasks.path(), "T-1"), Some(second.clone()));
+        assert!(records(tasks.path()).is_empty(), "it isn't a job's record");
+        clear_takeover_reruns(tasks.path(), "T-1");
+        assert_eq!(merge_ci_push(tasks.path(), "T-1"), None, "its job ended in its own process");
+
+        note_merge_ci_push(tasks.path(), "T-1", &second);
+        let path = dir(tasks.path()).join("T-1.mergeci");
+        let day_old = std::time::SystemTime::now() - TAKEOVER_WINDOW - std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(day_old).unwrap();
+        assert_eq!(merge_ci_push(tasks.path(), "T-1"), None, "too old to wait for");
+        records(tasks.path());
+        assert!(!path.exists(), "an expired note is removed");
     }
 
     /// DEV-1835: a second cut-off in the setup of the same agent's job isn't rerun; the next job counts anew.

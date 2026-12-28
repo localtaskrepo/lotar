@@ -1482,8 +1482,10 @@ fn without_a_finding_check_a_finding_ticket_lands() {
 /// `rerun-elsewhere` something else starts the next attempt right after
 /// `gh run list` (DEV-1817), so `gh run rerun` is refused; the attempt is
 /// in progress for as many `gh run view` as the file says. `run-unknown`
-/// makes `gh run view` fail when asked for the run itself. It logs its
-/// arguments to `gh.log`.
+/// makes `gh run view` fail when asked for the run itself. While a file
+/// `cancelled` holds a count above 0, each `gh run list` counts it down and
+/// lists run 7 as cancelled, or no run with a file `no-run`; after that it
+/// lists run 8 (DEV-2224). It logs its arguments to `gh.log`.
 fn fake_gh(state: &Path, conclusions: &[&str]) -> PathBuf {
     fs::write(state.join("conclusions"), conclusions.join("\n") + "\n").expect("write conclusions");
     fs::write(state.join("attempt"), "1\n").expect("write attempt");
@@ -1498,13 +1500,22 @@ run() {{
   attempt=$(cat "{dir}/attempt")
   conclusion=$(sed -n "${{attempt}}p" "{dir}/conclusions")
   status=completed; [ -f "{dir}/in_progress" ] && {{ status=in_progress; conclusion=; }}
-  printf '{{"databaseId":7,"url":"https://github.com/o/r/actions/runs/7","status":"%s","conclusion":"%s","headSha":"%s","attempt":%s}}' "$status" "$conclusion" "$(cat "{dir}/sha")" "$attempt"
+  id=7; [ -f "{dir}/cancelled" ] && id=8
+  printf '{{"databaseId":'$id',"url":"https://github.com/o/r/actions/runs/'$id'","status":"%s","conclusion":"%s","headSha":"%s","attempt":%s}}' "$status" "$conclusion" "$(cat "{dir}/sha")" "$attempt"
 }}
 case "$1 $2" in
   "auth status") [ -f "{dir}/signed-out" ] && {{ echo "You are not logged into any GitHub hosts" >&2; exit 1; }}; exit 0 ;;
   "run list") others=$(cat "{dir}/others" 2>/dev/null || echo 0)
     if [ "$others" -gt 0 ]; then echo $(( others - 1 )) > "{dir}/others"; git -C "$(cat "{dir}/root")" commit -q --allow-empty -m "another merge landed during CI"; fi
-    while [ $# -gt 0 ]; do [ "$1" = --commit ] && echo "$2" > "{dir}/sha"; shift; done; printf '['; run; printf ']'
+    while [ $# -gt 0 ]; do [ "$1" = --commit ] && echo "$2" > "{dir}/sha"; shift; done
+    cancelled=$(cat "{dir}/cancelled" 2>/dev/null || echo 0)
+    if [ "$cancelled" -gt 0 ]; then
+      echo $(( cancelled - 1 )) > "{dir}/cancelled"
+      if [ -f "{dir}/no-run" ]; then echo '[]'
+      else printf '[{{"databaseId":7,"url":"https://github.com/o/r/actions/runs/7","status":"completed","conclusion":"cancelled","headSha":"%s","attempt":1}}]' "$(cat "{dir}/sha")"; fi
+      exit 0
+    fi
+    printf '['; run; printf ']'
     if [ -f "{dir}/rerun-elsewhere" ]; then echo 2 > "{dir}/attempt"; fi ;;
   "run view") attempt=$(cat "{dir}/attempt"); what="$4 $5"
     while [ $# -gt 0 ]; do [ "$1" = --attempt ] && attempt=$2; shift; done
@@ -1642,6 +1653,271 @@ fn a_merge_cancelled_during_the_ci_wait_deletes_its_branch() {
     assert_eq!(prompt, None, "no agent started");
     assert!(!repo.on_main("feature.txt"));
     assert!(!remote_has(&repo, "merge/MRG-1"), "the temporary branch is deleted after a cancel too");
+}
+
+/// `lotar <args>` in the repository's main checkout, its output dropped.
+fn lotar_in(repo: &Repo, args: &[&str]) -> std::process::Child {
+    Command::new(crate::common::lotar_bin())
+        .env_remove("RUST_TEST_THREADS")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env("LOTAR_TRUST_ALL", "1")
+        .current_dir(repo.root())
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("start lotar")
+}
+
+/// DEV-2224: start the ticket's merge in a lotar process of its own, and
+/// kill that once `reached` holds, as an upgrade that ends it does.
+fn kill_merge_once(repo: &Repo, reached: impl Fn() -> bool) {
+    let mut lotar = lotar_in(repo, &["agent", "run", &repo.ticket, "Merge the ticket", "--agent", "merge", "--wait"]);
+    wait_until("the merge never got to its CI run", reached);
+    lotar.kill().expect("kill lotar");
+    lotar.wait().expect("lotar ends");
+}
+
+fn gh_log(state: &Path) -> String {
+    fs::read_to_string(state.join("gh.log")).unwrap_or_default()
+}
+
+/// A repository whose merge agent has a session, as only such a job runs
+/// again after its lotar process exited; the checks `covers` run on CI.
+fn session_repo(gh: &Path, checks: &str, covers: &str) -> Repo {
+    let repo = Repo::new(&ci_config(gh, checks, covers));
+    let config = repo.fixtures.tasks_root.join("config.yml");
+    let text = fs::read_to_string(&config).expect("config");
+    fs::write(&config, text.replacen("runner: command", "runner: claude", 1)).expect("write config");
+    repo
+}
+
+/// [`kill_merge_once`] while it waits for its CI run, which then ends.
+fn kill_merge_during_the_ci_wait(repo: &Repo, state: &Path) {
+    fs::write(state.join("in_progress"), "").expect("write in_progress");
+    kill_merge_once(repo, || job_logs(repo).contains("Waiting for the CI run"));
+    fs::remove_file(state.join("in_progress")).expect("the run ends");
+}
+
+/// The next queue worker takes the merge over and runs it again to its end.
+fn run_again(repo: &Repo) {
+    assert!(lotar_in(repo, &["agent", "worker"]).wait().expect("the worker ends").success());
+}
+
+/// [`run_again`], and the comment that hands the merge to its agent.
+fn handed_off(repo: &Repo) -> String {
+    run_again(repo);
+    let comments = repo.comments();
+    let found = comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent"));
+    found.unwrap_or_else(|| panic!("no hand-off: {comments:?}\n{}", job_logs(repo))).text.clone()
+}
+
+/// Every job log of the repository's tickets.
+fn job_logs(repo: &Repo) -> String {
+    let mut text = String::new();
+    let logs = lotar::services::agent_log_service::effective_logs_dir(&repo.fixtures.tasks_root, None).expect("a log folder");
+    for entry in fs::read_dir(logs).into_iter().flatten().flatten() {
+        text.push_str(&fs::read_to_string(entry.path()).unwrap_or_default());
+    }
+    text
+}
+
+/// Whether a job of this test's queue holds a merge slot.
+fn holds_merge_slot() -> bool {
+    let queue = std::env::var("LOTAR_AGENT_QUEUE_DIR").expect("the test's queue");
+    let folders = fs::read_dir(queue).expect("queue").flatten().filter_map(|folder| fs::read_dir(folder.path()).ok());
+    folders.flat_map(Iterator::flatten).any(|file| file.path().extension().is_some_and(|extension| extension == "mergeslot"))
+}
+
+fn merged_comment(repo: &Repo) -> lotar::types::TaskComment {
+    let comments = repo.comments();
+    comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).unwrap_or_else(|| panic!("the outcome comment: {comments:?}")).clone()
+}
+
+/// DEV-2224: lotar exits during the CI wait and main moves on: the merge
+/// that runs again waits for the same run and lands after a clean rebase.
+#[test]
+fn a_merge_run_again_after_lotar_exited_waits_for_its_earlier_ci_run() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    let pushed = git(repo.root(), &["rev-parse", BRANCH]);
+    repo.commit_main("other.txt", "another merge\n");
+
+    run_again(&repo);
+
+    assert_eq!(fs::read_to_string(state.path().join("sha")).expect("sha").trim(), pushed, "it asks for the run of the commit pushed first");
+    assert!(repo.on_main("feature.txt") && repo.on_main("other.txt"));
+    assert!(!remote_has(&repo, "merge/MRG-1"), "the temporary branch is deleted");
+    let logs = job_logs(&repo);
+    assert!(logs.contains("Waiting again for the CI run https://github.com/o/r/actions/runs/7"), "{logs}");
+    assert_eq!(logs.matches("Pushing `").count(), 1, "one push for CI: {logs}");
+    let merged = merged_comment(&repo);
+    assert!(merged.text.contains(&format!("The CI run passed on `{}`", &pushed[..12])) && merged.text.contains("landed without a new run"), "{}", merged.text);
+    let reasons: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().filter_map(|check| check.reason.as_deref()).collect();
+    assert!(reasons.len() == 1 && reasons[0].contains("actions/runs/7") && reasons[0].contains("before a clean rebase"), "{reasons:?}");
+}
+
+/// DEV-2224: the run passed, but main moved into a conflict: hand-off, as
+/// in a merge that nothing interrupted.
+#[test]
+fn a_merge_run_again_whose_rebase_conflicts_hands_off() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    repo.commit_main("feature.txt", "someone else's\n");
+
+    let prompt = handed_off(&repo);
+
+    assert!(prompt.contains("conflicts in `feature.txt`") && prompt.contains("passed on CI in"), "{prompt}");
+}
+
+/// DEV-2224: the process that exited had asked for the one rerun of the
+/// failed jobs already: that attempt decides.
+#[test]
+fn a_merge_run_again_doesnt_rerun_the_failed_jobs_a_second_time() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "failure", "success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_once(&repo, || fs::read_to_string(state.path().join("attempt")).is_ok_and(|attempt| attempt.trim() == "2"));
+
+    let prompt = handed_off(&repo);
+
+    assert!(prompt.contains("the CI run https://github.com/o/r/actions/runs/7 failed") && prompt.contains("again when its failed jobs reran"), "{prompt}");
+    assert_eq!(gh_log(state.path()).matches("run rerun").count(), 1);
+    assert!(!repo.on_main("feature.txt"));
+}
+
+/// DEV-2224: the earlier run was cancelled: the merge pushes again and waits
+/// for the new run, also while GitHub still lists the old one for the commit.
+#[test]
+fn a_merge_run_again_starts_a_new_run_when_the_earlier_one_was_cancelled() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    fs::write(state.path().join("cancelled"), "2\n").expect("write cancelled");
+
+    run_again(&repo);
+
+    assert!(repo.on_main("feature.txt"));
+    let merged = merged_comment(&repo);
+    assert!(merged.text.contains("actions/runs/7 ended `cancelled`") && merged.text.contains("passed on CI in"), "{}", merged.text);
+    assert_eq!(merged.report.as_ref().expect("a report").checks[0].reason.as_deref(), Some("on CI: https://github.com/o/r/actions/runs/8"));
+}
+
+/// DEV-2224: GitHub has no run for the earlier push, minutes after it.
+#[test]
+fn a_merge_run_again_starts_a_new_run_when_the_earlier_one_cant_be_found() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    repo.commit_main("other.txt", "another merge\n");
+    let mut push = agent_active_jobs::merge_ci_push(&repo.fixtures.tasks_root, TICKET).expect("the push is noted");
+    push.pushed_at = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10)).to_string();
+    agent_active_jobs::note_merge_ci_push(&repo.fixtures.tasks_root, TICKET, &push);
+    fs::write(state.path().join("cancelled"), "1\n").expect("write cancelled");
+    fs::write(state.path().join("no-run"), "").expect("write no-run");
+
+    run_again(&repo);
+
+    assert!(repo.on_main("feature.txt"));
+    let merged = merged_comment(&repo);
+    assert!(merged.text.contains("no CI run within 5 min") && merged.text.contains("actions/runs/8"), "{}", merged.text);
+}
+
+/// DEV-2224: the branch got another commit meanwhile: the earlier run says
+/// nothing about it.
+#[test]
+fn a_merge_run_again_with_another_commit_starts_a_new_run() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    repo.commit_fix("more.txt", "more\n");
+
+    run_again(&repo);
+
+    assert!(repo.on_main("more.txt"));
+    let logs = job_logs(&repo);
+    assert!(!logs.contains("Waiting again") && logs.matches("Pushing `").count() == 2, "{logs}");
+}
+
+/// DEV-2224: the settings changed while lotar was gone: the earlier run
+/// doesn't count for a check it didn't cover, nor for another workflow.
+#[test]
+fn a_merge_run_again_with_changed_checks_starts_a_new_run() {
+    for (from, to) in [("checks: ['false']", "checks: ['false', 'exit 1']"), ("ci.yml", "other.yml")] {
+        let state = tempfile::tempdir().expect("tempdir");
+        let gh = fake_gh(state.path(), &["success"]);
+        let repo = session_repo(&gh, "['false']", "[]");
+        repo.commit_fix("feature.txt", "feature\n");
+        kill_merge_during_the_ci_wait(&repo, state.path());
+        let config = repo.fixtures.tasks_root.join("config.yml");
+        let text = fs::read_to_string(&config).expect("config");
+        assert!(text.contains(from));
+        fs::write(&config, text.replace(from, to)).expect("write config");
+
+        run_again(&repo);
+
+        assert!(repo.on_main("feature.txt"));
+        let logs = job_logs(&repo);
+        assert!(!logs.contains("Waiting again") && logs.matches("Pushing `").count() == 2, "{to}: {logs}");
+    }
+}
+
+/// DEV-2224: a check the workflow no longer covers runs here, though the
+/// earlier run had it; the ones it still covers count.
+#[test]
+fn a_check_ci_no_longer_covers_runs_here_when_the_merge_runs_again() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let ran = state.path().join("ran");
+    let local = format!("touch {}", ran.display());
+    let repo = session_repo(&gh, &format!("['false', '{local}']"), "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    let config = repo.fixtures.tasks_root.join("config.yml");
+    let text = fs::read_to_string(&config).expect("config");
+    fs::write(&config, text.replace("covers: []", "covers: ['false']")).expect("write config");
+
+    run_again(&repo);
+
+    assert!(repo.on_main("feature.txt") && ran.exists(), "the check ran here");
+    assert!(job_logs(&repo).contains("Waiting again"));
+}
+
+/// DEV-2224: the merge that waits again leaves the merge slot to others, and
+/// a merge whose process keeps exiting still runs again at most 3 times.
+#[test]
+fn a_merge_waiting_again_frees_its_slot_and_stops_after_three_reruns() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = session_repo(&gh, "['false']", "[]");
+    repo.commit_fix("feature.txt", "feature\n");
+    kill_merge_during_the_ci_wait(&repo, state.path());
+    fs::write(state.path().join("in_progress"), "").expect("write in_progress");
+    for again in 1..=3 {
+        let mut worker = lotar_in(&repo, &["agent", "worker"]);
+        wait_until("the merge didn't wait again", || job_logs(&repo).matches("\"message\":\"Waiting again").count() == again);
+        assert!(!holds_merge_slot(), "the merge slot is free");
+        worker.kill().expect("kill the worker");
+        worker.wait().expect("the worker ends");
+    }
+
+    run_again(&repo);
+
+    assert!(job_logs(&repo).contains("It ran again after 3 such takeovers already, so it doesn't run again by itself"));
+    assert!(!repo.on_main("feature.txt"));
 }
 
 #[test]

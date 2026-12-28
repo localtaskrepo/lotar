@@ -1,12 +1,48 @@
 title: 'Spare pass (2026-12-25T07, round 11): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T06:41:18.198694+00:00
-modified: 2026-12-28T07:41:41.371808+00:00
+modified: 2026-12-28T07:47:22.009462+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2226
+  - DEV-1862
+  - DEV-1871
+comments:
+- date: 2026-12-28T07:47:03.258149+00:00
+  author: claude
+  text: |-
+    One lotar bug filed: when commit signing is down, a merge starts an agent that can't sign either, instead of waiting.
+
+    - **DEV-2226** (Medium): on 2026-12-26, 31 merges on 27 tickets stopped because the rebase couldn't sign its commit. The merge agent then failed in all 31, and reviewed branches went back to fix agents or became questions.
+    - **Not the only cause:** the network or T3 Code was down at the same time. lotar pauses for that since DEV-1862 and DEV-1871, but not for signing in its own merge. Read in the code, not reproduced in a test.
+
+    Seen, not filed:
+
+    - `Directory not empty` when a finished worktree is removed: 46 warnings in the standards server's log. Only 2 leftover folders exist, both from the last few minutes, so lotar seems to clear them later.
+    - Mistyped `lotar` commands: a few sessions each, mostly agents testing lotar itself.
+    - Merges stopped by real rebase conflicts: spread over many files.
+
+    **Read:** both evidence files (`communication.md` in part), the scorecard, `lotar` errors in Claude sessions active in the last day, automation comments of all repos, server logs.
+    **Not covered:** Codex sessions (my scan recognised only 32 `lotar` calls), Antigravity sessions, outside sources.
+
+    No code changed, so there is nothing to commit.
+
+    Filed: DEV-2226
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: Nothing left here; DEV-2226 waits in Todo
+  job: job-20261228T074031.221Z-40
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae142b8c1f8e0c235b4a2e396f8fd0608477226ab4575f5ca328632b2c96dfd4
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -43,3 +79,27 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-28T07:42:51.028722+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae142b8c1f8e0c235b4a2e396f8fd0608477226ab4575f5ca328632b2c96dfd4
+- at: 2026-12-28T07:46:47.597248+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2226"]}'
+- at: 2026-12-28T07:47:05.337433+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862","DEV-1871"]}'
+- at: 2026-12-28T07:47:22.009462+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

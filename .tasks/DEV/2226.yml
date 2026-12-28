@@ -1,0 +1,62 @@
+title: A merge whose rebase can't sign its commit starts a merge agent that can't sign either, instead of pausing the queue
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-28T07:46:41.406861+00:00
+modified: 2026-12-28T07:47:02.723178+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2225
+  - DEV-1862
+  - DEV-1871
+  - DEV-2222
+  - DEV-2224
+description: |-
+  When commit signing is down, lotar's own merge can't rebase the branch. It then starts a merge agent, which can't sign either, instead of pausing the queue as other jobs do. Found by the spare pass DEV-2225.
+
+  ## Seen
+  - On 2026-12-26, 31 merges on 27 tickets stopped with ``rebasing `agent/X` onto `main` failed`` and a signing error (03:22 to 04:16 and 09:53 to 10:19 UTC; staff, gairola, mailgpg, standards, quarter-inch-studio).
+  - In all 31 the merge agent's job then failed, and the ticket went back to a fix agent or to a question, though the branch was reviewed and fine. Examples: STAF-295 (twice), G-313 (twice), STD-1451.
+  - The network or T3 Code was down at the same time, which made those agents fail. DEV-1862 and DEV-1871 pause the queue for that now. With only signing down, the merge still starts an agent that can't commit.
+
+  ## Cause (read in the code, not reproduced)
+  - `Merge::rebase` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` returns `hand_off(...)` for every rebase error without conflicts. It never asks `pause_cause_in`. The amend of pending ticket changes does ask, but hands off too.
+  - `SIGNING_FAILURES` in `agent_job_service/pause.rs` misses 12 of the 31 errors. Their text was:
+    ```text
+    opgate-ssh-sign: opgate's agent (...) holds no keys, so nothing can sign.
+    error: failed to write commit object
+    ```
+    `failed to write commit object` is git's own line and doesn't depend on the signer.
+
+  ## Done when
+  - [ ] A rebase in lotar's merge that fails on signing or a full disk starts no merge agent: the job ends `paused`, opens the queue pause (`signing` or `disk`) and runs the `job_paused` rules. The branch, status and assignee stay as they were.
+  - [ ] The merge runs again by itself once the pause ends, and lands without an agent when nothing else is wrong.
+  - [ ] The amend after the fast-forward does the same when signing or the disk fails it. The retry keeps the landed work and does only the steps that are left.
+  - [ ] A signing failure is recognised whatever the signer prints, with git's `failed to write commit object` as the last pattern tried. The pause quotes the signer's own line when a known one is there. A full disk still wins over signing. No tool of this Mac is named in the code.
+  - [ ] A rebase with conflicts, or one that fails for another reason, still goes to the merge agent.
+  - [ ] Tests, failing first: a rebase with a signing program that fails with an unknown text, the retry after signing works again, the amend, and a conflict.
+  - [ ] `docs/help/agent.md` agrees: "Paused queue" (what pauses it) and the merge steps, which now list a signing failure as a hand-off.
+
+  ## Notes
+  - DEV-2222 and DEV-2224 are being merged now; DEV-2224 is about `merge.rs` too. Start from a `main` that has them.
+tags:
+- agent
+history:
+- at: 2026-12-28T07:46:50.769224+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1871","DEV-2222","DEV-2224"]}'
+- at: 2026-12-28T07:46:56.884161+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T07:47:02.723178+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agent

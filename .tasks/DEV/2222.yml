@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T05:52:17.885694+00:00
-modified: 2026-12-28T07:19:29.296584+00:00
+modified: 2026-12-28T07:47:21.332053+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-584
   - DEV-2051
   - DEV-2224
+  - DEV-2226
 comments:
 - date: 2026-12-28T06:47:21.241125+00:00
   author: claude
@@ -70,6 +71,34 @@ comments:
 - date: 2026-12-28T07:19:29.296584+00:00
   author: claude
   text: 'Overlap with DEV-2224 (`766cc5961`, branch `agent/DEV-2224`): both change `agent_active_jobs.rs` and `docs/help/agent.md`. A trial merge of the two branches has no conflicts.'
+- date: 2026-12-28T07:47:18.209527+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2222` is in `main`.
+
+    - Rebased `agent/DEV-2222` onto `main` (`d3e01a4e0b6e`): `34602bbb3141`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `34602bbb3141`: https://github.com/localtaskrepo/lotar/actions/runs/52247534963
+    - Fast-forwarded `main` to `34602bbb3141`
+    - Amended the pending `.tasks` changes into the merged commit: `c2d86b0173df`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2225.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c2d86b017
+      what: DEV-2222 A paused review loses its scheduled retry when a background task briefly wakes its T3 thread, and ends completed without a verdict
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52247534963'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52247534963'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52247534963'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15432bcd32edc981c81eb007b3164c250d0806e870c17044090fe8e1d0b6cb92
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c2da05926508f8c31c43db69352adab9192fcb3a9acac0b198ba0807f6b67d6
@@ -112,6 +141,7 @@ description: |-
   - The takeover part of `docs/help/agent.md` says which runs are taken over.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-28T05:52:27.899519+00:00
   actor: claude
@@ -182,4 +212,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2224"]}'
+- at: 2026-12-28T07:46:50.767883+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2226"]}'
+- at: 2026-12-28T07:47:21.332053+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
