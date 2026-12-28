@@ -295,6 +295,11 @@ pub struct AgentProfileDetail {
     /// and disk still do (DEV-1266). Never for a merge job.
     #[serde(skip_serializing_if = "std::ops::Not::not", default)]
     pub light: bool,
+    /// `false`: the profile's jobs start while their ticket has open
+    /// prerequisites, and the ticket keeps its status (DEV-2240). Unset or
+    /// `true`: the job is held until they are done.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub wait_for_prerequisites: Option<bool>,
     /// `continue` runs the job in the ticket's session of this profile.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<AgentSession>,

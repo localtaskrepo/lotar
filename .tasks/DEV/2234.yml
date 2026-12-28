@@ -3,13 +3,14 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-28T14:47:45.748131+00:00
-modified: 2026-12-28T14:51:44.482215+00:00
+modified: 2026-12-28T22:38:23.491163+00:00
 relationships:
   related:
   - DEV-1233
   - DEV-1885
+  - DEV-2243
 comments:
 - date: 2026-12-28T14:48:57.605967+00:00
   author: claude
@@ -26,6 +27,13 @@ comments:
     - key: no
       label: Not now
     recommended: yes
+- date: 2026-12-28T22:35:58.911332+00:00
+  author: mallox
+  text: 'Answer: yes (Find it and pause earlier)'
+  answer:
+    to: 2026-12-28T14:48:57.605967+00:00
+    choice:
+    - yes
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab762540ed038edd7fd62d01832b70ddf04651651aa2ca4db4e942212b30d3d0a
 description: |-
@@ -55,7 +63,6 @@ description: |-
   - [ ] A week without load over 8 per core in lotar's log.
 tags:
 - proposal
-- triaged
 history:
 - at: 2026-12-28T14:48:00.538565+00:00
   actor: claude
@@ -94,3 +101,20 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-28T22:33:25.940918+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2243"]}'
+- at: 2026-12-28T22:36:48.915063+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-28T22:38:23.491163+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: proposal, triaged
+    new: proposal

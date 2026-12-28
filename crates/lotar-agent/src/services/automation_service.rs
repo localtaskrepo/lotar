@@ -4225,6 +4225,12 @@ fn loop_guard_refusal(tasks_dir: &Path, task: &TaskDTO, config: &ResolvedConfig,
     Some(reason)
 }
 
+/// Whether `agent`'s jobs start only once their ticket's prerequisites are
+/// done: `wait_for_prerequisites` of its profile, on unless set (DEV-2240).
+fn waits_for_prerequisites(config: &ResolvedConfig, agent: &str) -> bool {
+    config.agent().agent_profiles.get(agent).and_then(|profile| profile.wait_for_prerequisites).unwrap_or(true)
+}
+
 /// Hold `req` back while `task` has open prerequisites: park it and block
 /// the ticket, or queue it when it can't be parked or the check fails.
 /// `Ok` gives `req` back to start now; `Err` is what the assignment says
@@ -4236,6 +4242,9 @@ fn prerequisites_route(
     agent_name: &str,
     req: AgentJobCreateRequest,
 ) -> Result<AgentJobCreateRequest, Option<String>> {
+    if !waits_for_prerequisites(config, agent_name) {
+        return Ok(req);
+    }
     let mut storage = Storage::new(tasks_dir);
     let watch = step(&task.id, "the prerequisites check");
     let dependencies = find_blocked_dependencies(&storage, task);
@@ -4706,11 +4715,15 @@ pub(crate) fn prerequisites_allow_start(tasks_dir: &Path, entry: &AgentQueueEntr
         return Ok(true);
     };
     let agent = &entry.agent;
+    let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
+    let config = resolve_config_for_project(tasks_dir, Some(&project));
+    if config.as_ref().is_ok_and(|config| !waits_for_prerequisites(config, agent)) {
+        return Ok(true);
+    }
     match find_blocked_dependencies(&storage, &task) {
         Ok(blocked_by) if blocked_by.is_empty() => Ok(true),
         Ok(blocked_by) => {
-            let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
-            let config = resolve_config_for_project(tasks_dir, Some(&project))?;
+            let config = config?;
             mark_task_blocked(&mut storage, &task, &config, entry, &blocked_by)?;
             Ok(false)
         }
@@ -5213,6 +5226,54 @@ mod dev21_cross_root_dependency_tests {
         assert_eq!(pending.iter().map(|item| item.ticket_id.as_str()).collect::<Vec<_>>(), ["PX-2"], "queued instead");
         assert!(AgentQueueService::list_parked(&tasks).unwrap().is_empty(), "not parked");
         assert_eq!(TaskService::get(&storage, "PX-2", None).unwrap().status.as_str(), "Todo");
+    }
+
+    /// DEV-2240: a profile with `wait_for_prerequisites: false`, also through
+    /// `extends`, gets its job despite an open prerequisite, from the
+    /// assignment and from the queue, and the ticket keeps its status. A
+    /// profile without the key, or one that sets it back, still waits.
+    #[test]
+    fn a_profile_that_does_not_wait_for_prerequisites_gets_its_job() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks = tmp.path().join(".tasks");
+        std::fs::create_dir_all(tasks.join("PX")).unwrap();
+        std::fs::write(
+            tasks.join("config.yml"),
+            "issue:\n  states: [Todo, Asking, Parked, Done]\n  blocked_states: [Parked]\nagents:\n  fix:\n    runner: command\n    command: /usr/bin/true\n  triage:\n    extends: fix\n    wait_for_prerequisites: false\n  triage-light:\n    extends: triage\n  triage-waits:\n    extends: triage\n    wait_for_prerequisites: true\n",
+        )
+        .unwrap();
+        // nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        write_task(tmp.path(), "PX", 1, "Todo");
+        let storage = Storage::new(&tasks);
+        let config = resolve_config_for_project(&tasks, Some("PX")).unwrap();
+        for (number, agent, waits) in [(2, "triage", false), (3, "triage-light", false), (4, "fix", true), (5, "triage-waits", true)] {
+            let id = format!("PX-{number}");
+            let reset = || {
+                write_task(tmp.path(), "PX", number, "Asking");
+                let path = tasks.join(format!("PX/{number}.yml"));
+                let yaml = std::fs::read_to_string(&path).unwrap();
+                std::fs::write(&path, format!("{yaml}relationships:\n  depends_on: [PX-1]\n")).unwrap();
+            };
+            let status = || TaskService::get(&storage, &id, None).unwrap().status.to_string();
+            let expected = if waits { "Parked" } else { "Asking" };
+
+            reset();
+            let task = TaskService::get(&storage, &id, None).unwrap();
+            let note = maybe_queue_agent_on_assignment(&tasks, None, Some(&format!("@{agent}")), &task, &config, AgentRunSettings::default());
+            assert_eq!(note, waits.then(|| format!("{id} waits for PX-1")), "@{agent}");
+            let queued = AgentQueueService::list_pending(&tasks).unwrap().iter().any(|item| item.ticket_id == id);
+            let parked = AgentQueueService::list_parked(&tasks).unwrap().iter().any(|item| item.entry.ticket_id == id);
+            assert_eq!((queued, parked, status().as_str()), (!waits, waits, expected), "@{agent} on assignment");
+
+            reset();
+            let req = AgentJobCreateRequest { ticket_id: id.clone(), prompt: "Look".into(), agent: Some(agent.into()), ..Default::default() };
+            let starts = prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false).unwrap();
+            assert_eq!((starts, status().as_str()), (!waits, expected), "@{agent} from the queue");
+        }
     }
 
     /// DEV-1060: assigning an Epic to an agent queues no job and says why on

@@ -1,0 +1,34 @@
+title: 'Merges: several reviewed tickets of one repo share one check run when they pile up'
+status: Todo
+priority: High
+type: Feature
+reporter: claude
+created: 2026-12-28T22:33:16.471585+00:00
+modified: 2026-12-28T22:33:50.161910+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1079
+  - DEV-1192
+  - DEV-2234
+description: |-
+  Reviewed tickets wait hours for their merge, because each one runs the repo's full checks alone, one after the other.
+
+  Seen on 2026-12-28, 14:30 PST: 66 tickets in Merging over all repos, 31 of them in gairola and 18 in standards. The oldest gairola merge had waited since 13:44 UTC (about 9 hours). The 1-minute load was 114 on 14 cores and the load supervisor allowed 2 to 4 jobs. Claude's week was 60% used at 90% elapsed, so tokens weren't the limit. The private repos have no GitHub CI to take the checks (foundera's is refused over the Actions allowance until 2027-01-01).
+
+  ## Idea
+
+  When several merges of one repo wait, rebase them on each other, run the checks once on the result and land them all. If the checks fail, split the group in halves (or fall back to one by one) to find the ticket that breaks. Look first at how existing merge queues do it (GitHub's merge queue groups, bors, Mergify batches) and at DEV-1079 and DEV-1192.
+
+  ## Done when
+
+  - [ ] Several waiting merges of one repo land after one check run, each ticket still as its own commit with its own Done and comment
+  - [ ] A failing ticket in a group goes back alone, and the others still land; a test covers it
+  - [ ] A ticket whose rebase conflicts with the group leaves it and merges by itself later
+  - [ ] A comment here compares the wait from Merging to Done for a week before and after
+history:
+- at: 2026-12-28T22:33:50.161910+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
