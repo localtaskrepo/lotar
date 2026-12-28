@@ -265,6 +265,13 @@ fn signing_and_disk_failures_name_their_pause() {
         Some(PauseReason::Disk),
         "a full disk wins"
     );
+    // DEV-2226: git's own last line, whatever the signer prints.
+    let unknown = "error: the vault is locked\nfatal: failed to write commit object";
+    assert_eq!(pause_cause_in([unknown]), Some((PauseReason::Signing, "fatal: failed to write commit object".to_string())));
+    let known = "fatal: failed to write commit object\nerror: Couldn't find key in agent";
+    assert_eq!(pause_cause_in([known]).map(|(_, line)| line), Some("error: Couldn't find key in agent".to_string()), "the signer's own line first");
+    let full = "error: unable to write file: No space left on device\nfatal: failed to write commit object";
+    assert_eq!(pause_cause_in([full]).map(|(reason, _)| reason), Some(PauseReason::Disk), "a full disk wins");
     assert_eq!(pause_cause_in(["The command runner exited with code 1.", "test failed: expected 2"]), None);
 }
 use crate::config::types::{AgentInstructionsConfig, AgentProfileConfig, GlobalConfig};

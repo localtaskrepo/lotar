@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-28T09:18:16.073978+00:00
-modified: 2026-12-28T09:52:19.863865+00:00
+modified: 2026-12-28T10:10:23.001512+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -48,6 +48,7 @@ comments:
   job: job-20261228T091953.115Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8898c86fcedf92ef9116b0b43ad3ba52bb2580f47417da247c4c4c6a5dc0710f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e89f13a55026e1d50f0570502ce88cf8e0d3841870d6cf42ac5903cb822a9a8
 description: |-
   With `agent.merge.push: true`, lotar's merge doesn't push when `main` holds an unpushed commit of another ticket, also when that ticket is Done. It starts a merge agent, which then only pushes. The merge agent's own rule already allows this push, so lotar is stricter than the agent it calls.
 
@@ -131,4 +132,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-28T10:10:23.001512+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e89f13a55026e1d50f0570502ce88cf8e0d3841870d6cf42ac5903cb822a9a8
 fix_provider: claude

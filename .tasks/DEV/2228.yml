@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T08:38:15.016818+00:00
-modified: 2026-12-28T09:47:59.494872+00:00
+modified: 2026-12-28T10:12:03.886307+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -73,6 +73,33 @@ comments:
       reason: full suites run in the merge
     next: Merge
   job: job-20261228T085810.985Z-4
+- date: 2026-12-28T10:11:56.944516+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2228` is in `main`.
+
+    - Rebase onto `main` changed nothing (`71a4f463e5f2`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `71a4f463e5f2`: https://github.com/localtaskrepo/lotar/actions/runs/52270349862
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2228` onto `main` (`26b7be186b98`): `0b4734121c2e`
+    - The CI run passed on `71a4f463e5f2`, and the rebase onto `main` was clean: `0b4734121c2e` landed without a new run
+    - Fast-forwarded `main` to `0b4734121c2e`
+    - Amended the pending `.tasks` changes into the merged commit: `7e7855a0f255`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7e7855a0f
+      what: DEV-2228 lotar's merge stops a slow but working pre-push hook after 10 minutes, twice, then starts the merge agent
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270349862, on `71a4f463e5f2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270349862, on `71a4f463e5f2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52270349862, on `71a4f463e5f2` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69b1a8d2422a3bce607e7508317c907f350463da33fa85350546acf1368a19ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0716d7cfa6bc232141f85269b5f326ca1003d94271284d8a016a188acf33b339
@@ -103,6 +130,7 @@ description: |-
   - [x] `docs/help/agent.md` describes the new push limit and its settings.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-28T08:38:24.180828+00:00
   actor: claude
@@ -188,4 +216,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2232"]}'
+- at: 2026-12-28T10:12:03.886307+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

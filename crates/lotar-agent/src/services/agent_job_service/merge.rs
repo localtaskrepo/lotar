@@ -4,6 +4,9 @@
 //! finding's check, the steps the merge agent's prompt names, before any
 //! agent starts. Only what needs judgment starts the merge agent: a
 //! conflict, a check that fails twice, others' unpushed commits, a refused push.
+//! A rebase or an amend that signing or a full disk fails starts none: an
+//! agent couldn't commit either, so the queue pauses and the merge runs again
+//! after it (DEV-2226).
 //! A round's checks run under the machine's check lock (DEV-784); a hand-off
 //! frees it, also one from the checks, so the next merge's checks run while
 //! the merge agent reads and edits; the agent takes it again for each check
@@ -14,7 +17,8 @@
 
 use super::check_watch::{Limits, Watch};
 use super::{
-    JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job, update_job,
+    JOB_REGISTRY, git_command, landing, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job,
+    update_job,
 };
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
@@ -91,6 +95,8 @@ pub(super) enum Outcome {
     /// A step needs judgment: the merge agent takes over, without the check
     /// lock: it takes it for each check it reruns (DEV-1077).
     HandOff(Summary),
+    /// Signing or a full disk stopped it, as this says: the queue pauses.
+    Paused(String),
     /// The job was cancelled.
     Cancelled,
 }
@@ -108,6 +114,8 @@ pub(super) struct Summary {
 pub(super) enum Stop {
     Nothing(String),
     HandOff(String),
+    /// Signing or a full disk failed a commit.
+    Pause(String),
     Cancelled,
 }
 
@@ -153,6 +161,9 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
     if matches!(result, Err(Stop::HandOff(_))) {
         agent_active_jobs::clear_merge_ci_push(tasks_dir, ticket_id);
     }
+    if !matches!(result, Err(Stop::Pause(_) | Stop::Cancelled)) {
+        landing::forget_unfinished_landing(&merge.repo_root, &merge.branch);
+    }
     let steps = merge.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
     let report = CommentReport { commits: merge.landed.clone(), checks: merge.checks.clone(), ..CommentReport::default() };
     match result {
@@ -165,6 +176,16 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
             report: CommentReport { next: Some("The merge agent takes over in a new session".to_string()), ..report },
             ci_note: settings.ci.as_ref().map(|ci| ci_rerun_note(ci, &ci_remote(&merge.repo_root, &merge.main), ticket_id)),
         }),
+        Err(Stop::Pause(why)) => {
+            merge.progress(&format!("The merge pauses: {}\n{steps}", sentence(&why)));
+            // The retry's worktree, whose build output a disk pause deletes.
+            let worktree = linked_worktrees(&merge.repo_root).ok().and_then(|all| all.into_iter().find(|(_, on)| on.as_deref() == Some(&merge.branch)));
+            update_job(job_id, |state| {
+                state.record.worktree_path = worktree.as_ref().map(|(path, _)| path.display().to_string());
+                state.record.worktree_branch = Some(merge.branch.clone());
+            });
+            Outcome::Paused(why)
+        }
         Err(Stop::Cancelled) => Outcome::Cancelled,
     }
 }
@@ -174,8 +195,9 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
 /// (DEV-1199), else the commit stays unpushed and holds up every later
 /// merge's push. A stop in the amend, the trust or the push leaves main as
 /// it is and the job completes, the work is landed; the comment says why
-/// main isn't pushed. A finding check that still lists its finding fails
-/// the job. The note for the job log, or why the job fails.
+/// main isn't pushed. An amend that signing or a full disk fails pauses the
+/// job: its retry takes the steps left. A finding check that still lists its
+/// finding fails the job. The note for the job log, or why the job fails.
 pub(super) fn after_fast_forward(
     job_id: &str,
     tasks_dir: &Path,
@@ -211,7 +233,7 @@ pub(super) fn after_fast_forward(
     merge.done.push(format!("Fast-forwarded `{}` to `{}`", merge.main, short(&merged)));
     let mut after = || -> Result<(), Stop> {
         merge.install_main(main_before, &merged)?;
-        merge.amend_tasks(&merged)?;
+        merge.amend_landed(&merged, main_before, trusted_before)?;
         merge.trust(trusted_before)?;
         if merge.settings.push {
             merge.push(main_before)?;
@@ -220,12 +242,16 @@ pub(super) fn after_fast_forward(
     };
     let not_pushed = match after() {
         Ok(()) => None,
+        Err(Stop::Pause(why)) => {
+            merge.comment_pause(&why);
+            return Err(why.into());
+        }
         Err(Stop::HandOff(why) | Stop::Nothing(why)) => Some(why),
         Err(Stop::Cancelled) => return Ok(format!("Fast-forwarded the main checkout to {}; the job was cancelled after", merge.branch)),
     };
     let unfixed = match merge.finding_check() {
         Ok(()) => None,
-        Err(Stop::HandOff(why) | Stop::Nothing(why)) => Some(why),
+        Err(Stop::HandOff(why) | Stop::Nothing(why) | Stop::Pause(why)) => Some(why),
         Err(Stop::Cancelled) => return Ok(format!("Fast-forwarded the main checkout to {}; the job was cancelled after", merge.branch)),
     };
     merge.landed = landed_commits(&root, main_before);
@@ -547,8 +573,13 @@ impl Merge<'_> {
             )));
         }
         if landed {
+            if let Some(landed_on) = landing::unfinished_landing(&root, &branch) {
+                // What the paused merge landed counts as this job's.
+                update_job(self.job_id, |state| state.main_head_at_start = Some(landed_on.clone()));
+                return self.finish_landing(&landed_on, true);
+            }
             if let Some(landed_on) = unpushed_landing(self.settings, &root, self.ticket_id) {
-                return self.finish_landing(&landed_on);
+                return self.finish_landing(&landed_on, false);
             }
             return Err(Stop::Nothing(format!("`{branch}` is in `{}` already", self.main)));
         }
@@ -719,7 +750,12 @@ impl Merge<'_> {
         self.landed = landed_commits(&root, &landed_on);
 
         self.install_main(&main_before, &merged)?;
-        self.amend_tasks(&merged)?;
+        if let Err(stop) = self.amend_landed(&merged, &landed_on, trusted_before) {
+            if let Stop::Pause(why) = &stop {
+                self.comment_pause(why);
+            }
+            return Err(stop);
+        }
         self.trust(trusted_before)?;
         if self.settings.push {
             self.push(&landed_on)?;
@@ -734,24 +770,31 @@ impl Merge<'_> {
     /// the ticket's commits after `landed_on`; each may run twice. Trust isn't
     /// one: a merge that changed rules leaves the repository untrusted, and
     /// lotar's merge doesn't start there. Whether it was trusted before is
-    /// unknown by now, so that stays with the merge agent.
-    fn finish_landing(&mut self, landed_on: &str) -> Result<(), Stop> {
+    /// unknown by now, so that stays with the merge agent. `paused`: the
+    /// earlier merge noted `landed_on` when it paused (DEV-2226), so while
+    /// nothing landed since, every commit after it is this branch's, whatever
+    /// its subject.
+    fn finish_landing(&mut self, landed_on: &str, paused: bool) -> Result<(), Stop> {
         let root = self.repo_root.clone();
+        let tip = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
+        let all_ours = paused && rev_parse(&root, &format!("refs/heads/{}", self.branch)).as_deref() == Some(tip.as_str());
         let ours = |merge: &Self| {
             let mut commits = landed_commits(&root, landed_on);
-            commits.retain(|commit| commit.what.as_deref().is_some_and(|subject| names_ticket(subject, merge.ticket_id)));
+            commits.retain(|commit| all_ours || commit.what.as_deref().is_some_and(|subject| names_ticket(subject, merge.ticket_id)));
             commits
         };
-        let tip = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
-        self.done.push(format!("`{}` was in `{}` already, but not pushed: took the steps an earlier merge left", self.branch, self.main));
+        let state = if paused { "" } else { ", but not pushed" };
+        self.done.push(format!("`{}` was in `{}` already{state}: took the steps an earlier merge left", self.branch, self.main));
         self.landed = ours(self);
         self.install_main(landed_on, &tip)?;
         // Another ticket's commit may be main's tip by now: it isn't ours to amend.
-        if git(&root, &["log", "-1", "--format=%s", &tip]).is_ok_and(|subject| names_ticket(&subject, self.ticket_id)) {
+        if all_ours || git(&root, &["log", "-1", "--format=%s", &tip]).is_ok_and(|subject| names_ticket(&subject, self.ticket_id)) {
             self.amend_tasks(&tip)?;
         }
-        // Commits on top of the landed ones count as others' too.
-        self.push("HEAD")?;
+        if self.settings.push {
+            // Commits on top of the landed ones count as others' too.
+            self.push(if all_ours { landed_on } else { "HEAD" })?;
+        }
         self.finding_check()?;
         self.landed = ours(self);
         Ok(())
@@ -801,7 +844,8 @@ impl Merge<'_> {
             None => state,
         };
         if conflicts.is_empty() {
-            return Err(hand_off(format!("rebasing `{}` onto `{}` failed ({state}): {err}", self.branch, self.main)));
+            let why = format!("rebasing `{}` onto `{}` failed ({state}): {err}", self.branch, self.main);
+            return Err(if super::pauses_on(self.job_id, &err.to_string()) { Stop::Pause(why) } else { Stop::HandOff(why) });
         }
         let files = conflicts.split_terminator('\0').map(|file| format!("`{file}`")).collect::<Vec<_>>().join(", ");
         Err(hand_off(format!("rebasing `{}` onto `{}` conflicts in {files}; {state}", self.branch, self.main)))
@@ -1301,6 +1345,34 @@ impl Merge<'_> {
         }
     }
 
+    /// [`Self::amend_tasks`] right after the fast-forward from `landed_on`.
+    /// When it pauses, the note for the retry is left, and rules the merge
+    /// changed are trusted now: lotar's merge doesn't start in an untrusted
+    /// repository.
+    fn amend_landed(&mut self, merged: &str, landed_on: &str, trusted_before: bool) -> Result<(), Stop> {
+        let result = self.amend_tasks(merged);
+        if matches!(result, Err(Stop::Pause(_))) {
+            self.trust(trusted_before)?;
+            landing::note_unfinished_landing(&self.repo_root, &self.branch, landed_on).map_err(|err| hand_off(err.to_string()))?;
+            self.landed = landed_commits(&self.repo_root, landed_on);
+        }
+        result
+    }
+
+    /// Comment what a merge that pauses after landing did: its retry names
+    /// only the steps left.
+    fn comment_pause(&self, why: &str) {
+        let steps = self.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
+        let text = format!(
+            "`{}` is in `{}`, but the merge pauses before its last steps, which it takes once the queue runs again: {}\n{steps}",
+            self.branch,
+            self.main,
+            sentence(why)
+        );
+        let report = CommentReport { commits: self.landed.clone(), checks: self.checks.clone(), ..CommentReport::default() };
+        super::comment_merge(self.job_id, self.tasks_dir, self.ticket_id, &Summary { text, report, ci_note: None });
+    }
+
     /// Amend the main checkout's pending ticket changes into the commit
     /// just merged while it is still main's tip and unpushed: they belong to
     /// no ticket (owner 2026-11-12, the merge prompt's step 4; DEV-1393).
@@ -1344,7 +1416,9 @@ impl Merge<'_> {
             let failed = format!("amending the pending `{tasks}` changes into `{}` failed", short(merged));
             // Broken signing or a full disk stops the next commit too, and a
             // moved tip isn't the commit the checks passed on.
-            if super::pause_cause_in([err.as_str()]).is_some() || rev_parse(&root, "HEAD").as_deref() != Some(merged) {
+            let moved = rev_parse(&root, "HEAD").as_deref() != Some(merged);
+            let pauses = !moved && super::pauses_on(self.job_id, &err);
+            if moved || (!pauses && super::pause_cause_in([err.as_str()]).is_some()) {
                 return Err(hand_off(format!("{failed}: {err}")));
             }
             let unstaged = match staged {
@@ -1352,6 +1426,9 @@ impl Merge<'_> {
                 None => Ok(String::new()),
             };
             let still_staged = unstaged.err().map(|err| format!(" Unstaging them failed, so they are still staged: {err}.")).unwrap_or_default();
+            if pauses {
+                return Err(Stop::Pause(format!("{failed}.{still_staged} {err}")));
+            }
             self.done.push(format!(
                 "Kept the merged commit as it was: {failed}, so they stay in the working tree.{still_staged} The end of the output:\n```\n{}\n```",
                 last_lines(&err, OUTPUT_TAIL_LINES)

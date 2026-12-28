@@ -148,7 +148,7 @@ impl Repo {
         loop {
             let status = AgentJobService::get_job(id).map(|job| job.status).unwrap_or_default();
             // The end rules and cleanup run after the status is set; the job settles after them.
-            if matches!(status.as_str(), "completed" | "failed" | "cancelled") && AgentJobService::job_settled(id) {
+            if matches!(status.as_str(), "completed" | "failed" | "cancelled" | "paused") && AgentJobService::job_settled(id) {
                 let progress =
                     AgentJobService::events_for(id).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect();
                 return (progress, status, fs::read_to_string(self.outside.path().join("prompt")).ok());
@@ -2522,27 +2522,174 @@ fn a_failed_amend_leaves_what_others_staged() {
     assert!(untracked.contains(".tasks/MRG/4.yml"), "{untracked}");
 }
 
-/// DEV-1660: a signing failure or a full disk isn't the hook's verdict on the
-/// amend: the merge agent still takes over.
-#[test]
-fn an_amend_that_cant_be_signed_or_finds_the_disk_full_still_hands_off() {
-    let signing = Repo::new(CHECKS);
-    signing.commit_fix("feature.txt", "feature\n");
-    git(signing.root(), &["config", "commit.gpgsign", "true"]);
-    git(signing.root(), &["config", "gpg.format", "openpgp"]);
-    git(signing.root(), &["config", "gpg.program", "false"]);
-    let (_, prompt) = signing.merge();
-    let prompt = prompt.expect("the merge agent ran");
-    assert!(prompt.contains("amending the pending `.tasks` changes into") && prompt.contains("gpg failed to sign"), "{prompt}");
+/// Commits need a signature from now on, by a signing program that refuses
+/// while the returned file exists, with a text lotar doesn't know.
+fn broken_signing(repo: &Repo) -> PathBuf {
+    let broken = repo.outside.path().join("signing-broken");
+    let signer = repo.outside.path().join("signer.sh");
+    // As `ssh-keygen -Y sign ... <file>`: the signature goes to `<file>.sig`.
+    let script = format!(
+        "#!/bin/sh\nif [ -f '{}' ]; then echo 'the vault is locked' >&2; exit 1; fi\nfor file; do :; done\necho fake > \"$file.sig\"\n",
+        broken.display()
+    );
+    fs::write(&signer, script).expect("write signer");
+    fs::set_permissions(&signer, fs::Permissions::from_mode(0o755)).expect("chmod");
+    fs::write(&broken, "").expect("break signing");
+    let signer = signer.to_string_lossy().to_string();
+    for (key, value) in [("commit.gpgsign", "true"), ("gpg.format", "ssh"), ("gpg.ssh.program", signer.as_str()), ("user.signingkey", signer.as_str())] {
+        git(repo.root(), &["config", key, value]);
+    }
+    broken
+}
 
-    let disk = Repo::new(CHECKS);
-    disk.commit_fix("feature.txt", "feature\n");
-    failing_commit_hook(&disk);
-    let hook = disk.root().join(".git/hooks/pre-commit");
+/// The next try of a paused queue comes after a second.
+fn quick_retries() -> crate::common::env_mutex::EnvVarGuard {
+    crate::common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "1")
+}
+
+/// The reasons of the queue's open pauses.
+fn open_pauses(repo: &Repo) -> Vec<String> {
+    let pauses = lotar::services::agent_queue_service::AgentQueueService::pauses(&repo.fixtures.tasks_root);
+    pauses.iter().map(|pause| pause.reason.as_str().to_string()).collect()
+}
+
+/// The ticket's status and assignee.
+fn ticket_state(repo: &Repo) -> (String, Option<String>) {
+    let ticket = TaskService::get(&repo.fixtures.create_storage(), &repo.ticket, None).expect("ticket");
+    (ticket.status.to_string(), ticket.assignee)
+}
+
+/// DEV-2226: a rebase that can't sign its commit starts no merge agent, which
+/// couldn't sign either: the queue pauses, and the merge lands by itself once
+/// signing works again.
+#[test]
+fn a_rebase_that_cant_sign_pauses_the_queue_and_lands_once_signing_works() {
+    let _env = quick_retries();
+    let repo = Repo::new(CHECKS);
+    let rules = "automation:\n  rules:\n    - name: signing broke\n      when:\n        job:\n          pause: signing\n      on:\n        job_paused:\n          add:\n            tags: [signing-paused]\n";
+    fs::write(repo.fixtures.tasks_root.join("automation.yml"), rules).expect("write rules");
+    repo.commit_fix("feature.txt", "feature\n");
+    repo.commit_main("other.txt", "other\n");
+    git(repo.root(), &["push", "-q"]);
+    let broken = broken_signing(&repo);
+    let (branch, state) = (git(repo.root(), &["rev-parse", BRANCH]), ticket_state(&repo));
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!((status.as_str(), prompt), ("paused", None), "{progress:?}");
+    assert_eq!(open_pauses(&repo), ["signing"]);
+    assert_eq!(git(repo.root(), &["rev-parse", BRANCH]), branch, "the branch is as it was");
+    assert_eq!(ticket_state(&repo), state);
+    let ticket = TaskService::get(&repo.fixtures.create_storage(), TICKET, None).expect("ticket");
+    assert!(ticket.tags.iter().any(|tag| tag == "signing-paused"), "the job_paused rule ran: {:?}", ticket.tags);
+    assert!(progress.iter().any(|line| line.contains("the vault is locked")), "the job log has the signer's words: {progress:?}");
+
+    fs::remove_file(broken).expect("signing works again");
+    run_again(&repo);
+
+    assert!(repo.on_main("feature.txt") && repo.on_main("other.txt"), "{}", job_logs(&repo));
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    assert!(open_pauses(&repo).is_empty(), "the pause ended");
+    assert!(!repo.outside.path().join("prompt").exists(), "no agent started");
+    merged_comment(&repo);
+}
+
+/// DEV-2226: signing also fails on a branch that conflicts: the conflict
+/// still needs the merge agent.
+#[test]
+fn a_conflict_hands_off_while_signing_is_broken() {
+    let _env = quick_retries();
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("README.md", "the fix's readme\n");
+    repo.commit_main("README.md", "main's readme\n");
+    broken_signing(&repo);
+
+    let (_, prompt) = repo.merge();
+
+    assert!(prompt.expect("the merge agent ran").contains("conflicts in `README.md`"));
+    assert!(open_pauses(&repo).is_empty());
+}
+
+/// DEV-2226: the amend after landing can't be signed: the queue pauses, the
+/// landed work stays, and the retry takes only the steps left: with `push`
+/// and without, and for a commit that doesn't name the ticket.
+#[test]
+fn an_amend_that_cant_be_signed_pauses_and_the_retry_takes_the_steps_left() {
+    let _env = quick_retries();
+    for (push, subject) in [(true, "MRG-1 Merge me"), (true, "Feature"), (false, "Feature")] {
+        let repo = Repo::new(&format!("  merge:\n    checks: ['test -f feature.txt']\n    push: {push}\n"));
+        repo.commit_fix("feature.txt", "feature\n");
+        git(repo.fix_worktree(), &["commit", "-q", "--amend", "-m", subject]);
+        let broken = broken_signing(&repo);
+        let fix = git(repo.root(), &["rev-parse", BRANCH]);
+        let pushed = repo.remote_head();
+
+        let (progress, status, prompt) = repo.merge_job();
+
+        assert_eq!((status.as_str(), prompt), ("paused", None), "{progress:?}");
+        assert_eq!(open_pauses(&repo), ["signing"]);
+        assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), fix, "the work stays landed");
+        assert_eq!(git(repo.root(), &["diff", "--cached", "--name-only"]), "", "nothing stays staged");
+
+        fs::remove_file(broken).expect("signing works again");
+        run_again(&repo);
+
+        let logs = job_logs(&repo);
+        assert!(!repo.outside.path().join("prompt").exists(), "no agent started: {logs}");
+        assert!(open_pauses(&repo).is_empty(), "the pause ended: {logs}");
+        assert_eq!(git(repo.root(), &["log", "-1", "--format=%s"]), subject);
+        assert!(git(repo.root(), &["show", "--format=", "--name-only", "HEAD"]).contains(".tasks/MRG/"), "the ticket changes are amended: {logs}");
+        let head = git(repo.root(), &["rev-parse", "HEAD"]);
+        assert_eq!(repo.remote_head(), if push { head } else { pushed }, "{logs}");
+        assert_eq!(logs.matches("Running the check").count(), 1, "the checks ran once: {logs}");
+        let merged = merged_comment(&repo);
+        let commits = &merged.report.as_ref().expect("a report").commits;
+        assert_eq!(commits.iter().map(|commit| commit.what.as_deref()).collect::<Vec<_>>(), [Some(subject)]);
+        assert_eq!(git(repo.root(), &["for-each-ref", "refs/lotar/unfinished/"]), "", "the note is gone");
+    }
+}
+
+/// DEV-2226: a full disk pauses the queue too.
+#[test]
+fn an_amend_on_a_full_disk_pauses_the_queue() {
+    let _env = quick_retries();
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    failing_commit_hook(&repo);
+    let hook = repo.root().join(".git/hooks/pre-commit");
     fs::write(&hook, "#!/bin/sh\necho 'write failed: No space left on device' >&2\nexit 1\n").expect("write hook");
-    let (_, prompt) = disk.merge();
-    let prompt = prompt.expect("the merge agent ran");
-    assert!(prompt.contains("amending the pending `.tasks` changes into") && prompt.contains("No space left on device"), "{prompt}");
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!((status.as_str(), prompt), ("paused", None), "{progress:?}");
+    assert_eq!(open_pauses(&repo), ["disk"]);
+    assert!(repo.on_main("feature.txt"), "the work stays landed");
+}
+
+/// DEV-2226: the merge agent left the fast-forward to lotar, whose amend
+/// can't be signed: the job pauses, and its retry needs no agent.
+#[test]
+fn an_amend_after_the_agents_merge_that_cant_be_signed_pauses_too() {
+    let _env = quick_retries();
+    let repo = Repo::new("  merge:\n    push: true\n");
+    repo.commit_fix("feature.txt", "feature\n");
+    let draft = repo.fix_worktree().join("draft.txt");
+    fs::write(&draft, "draft\n").expect("write draft");
+    let broken = broken_signing(&repo);
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert!(prompt.is_some(), "the merge agent ran");
+    assert_eq!(status, "paused", "{progress:?}");
+    assert_eq!(open_pauses(&repo), ["signing"]);
+    assert!(repo.on_main("feature.txt"), "lotar fast-forwarded");
+
+    fs::remove_file(repo.outside.path().join("prompt")).expect("forget the prompt");
+    fs::remove_file(broken).expect("signing works again");
+    run_again(&repo);
+
+    assert!(!repo.outside.path().join("prompt").exists(), "no second agent: {}", job_logs(&repo));
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
 }
 
 /// Wait until `done`, 30 s at most.

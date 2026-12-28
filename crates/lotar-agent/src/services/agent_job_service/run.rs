@@ -170,6 +170,14 @@ pub(super) fn run_job(
             }
             let summary = match merge::run(&job_id, &tasks_dir, &ticket_id, &config, settings) {
                 merge::Outcome::Cancelled => return,
+                merge::Outcome::Paused(why) => {
+                    let full_disk = pause_cause_in([why.as_str()]).is_some_and(|(reason, _)| reason == PauseReason::Disk);
+                    update_job_failure(&job_id, &ticket_id, why, &tasks_dir);
+                    if full_disk {
+                        remove_build_output(&job_id, &ticket_id, &tasks_dir, &config);
+                    }
+                    return;
+                }
                 merge::Outcome::Completed(summary) => {
                     let branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id));
                     update_job(&job_id, |state| state.record.worktree_branch = Some(branch.clone()));

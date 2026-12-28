@@ -3,9 +3,18 @@
 use super::*;
 
 /// Output lines that show commit signing failing (DEV-604): the signer's
-/// own words first (an unreachable signing agent), then git's.
-pub(super) const SIGNING_FAILURES: [&str; 6] =
-    ["couldn't find key in agent", "agent refused operation", "cannot run gpg", "signing failed", "gpg failed to sign", "failed to sign the data"];
+/// own words first (an unreachable signing agent), then git's. The last one
+/// ends every commit git couldn't sign, whatever the signer printed
+/// (DEV-2226).
+pub(super) const SIGNING_FAILURES: [&str; 7] = [
+    "couldn't find key in agent",
+    "agent refused operation",
+    "cannot run gpg",
+    "signing failed",
+    "gpg failed to sign",
+    "failed to sign the data",
+    "failed to write commit object",
+];
 /// Output lines that show a full disk.
 pub(super) const DISK_FULL: [&str; 3] = ["no space left on device", "enospc", "os error 28"];
 
@@ -335,6 +344,19 @@ pub(super) fn keep_waiting_retry(job_id: &str, ticket_id: &str, tasks_dir: &std:
     Some((note, at))
 }
 
+/// Whether a pause for `reason` can hold this job and run it again: not a
+/// job taken over from another process, nor one that doesn't commit when
+/// signing failed.
+fn can_pause_for(state: &AgentJobState, reason: PauseReason) -> bool {
+    (state.request.is_some() || state.unrouted_request.is_some()) && (reason != PauseReason::Signing || state.scope.commits || state.commit_retry.is_some())
+}
+
+/// Whether a step of `job_id` that failed with `err` pauses the queue.
+pub(super) fn pauses_on(job_id: &str, err: &str) -> bool {
+    pause_cause_in([err])
+        .is_some_and(|(reason, _)| JOB_REGISTRY.lock().is_ok_and(|registry| registry.jobs.get(job_id).is_some_and(|state| can_pause_for(state, reason))))
+}
+
 /// Pause the queue for a job that failed on `reason` and queue its retry
 /// first: with `retry_commit` only its commit, in its worktree. The note
 /// for the job; `None` when it fails as before: it can't be retried (taken
@@ -344,7 +366,7 @@ pub(super) fn keep_waiting_retry(job_id: &str, ticket_id: &str, tasks_dir: &std:
 /// pause those on its runner. Also whether this job opened the pause, rather than joined an open one.
 pub(super) fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, line: &str, retry_commit: bool) -> Option<(String, bool)> {
     let (mut request, fallback_kept_off, ticket_id, worktree, branch, of, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
-        let state = registry.jobs.get(job_id).filter(|state| reason != PauseReason::Signing || state.scope.commits || state.commit_retry.is_some())?;
+        let state = registry.jobs.get(job_id).filter(|state| can_pause_for(state, reason))?;
         let of = match reason {
             PauseReason::Runner => Some(state.scope.runner.clone()),
             _ => reason.of_provider().then(|| state.scope.provider.clone()),

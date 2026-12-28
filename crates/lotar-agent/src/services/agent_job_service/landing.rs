@@ -451,8 +451,36 @@ pub(super) fn record_landing(repo_root: &std::path::Path, branch: &str) -> Optio
     Some(head)
 }
 
+/// Where a merge that paused after its fast-forward of `branch` notes main's
+/// commit before it (DEV-2226).
+fn unfinished_ref(branch: &str) -> String {
+    format!("refs/lotar/unfinished/{branch}")
+}
+
+/// Note that the merge that fast-forwarded main from `landed_on` to `branch`
+/// still has steps to take.
+pub(super) fn note_unfinished_landing(repo_root: &std::path::Path, branch: &str, landed_on: &str) -> LoTaRResult<()> {
+    run_git_command(repo_root, &["update-ref", &unfinished_ref(branch), landed_on])
+}
+
+/// Main's commit before the fast-forward of a merge of `branch` that has
+/// steps left, while main still holds it.
+pub(super) fn unfinished_landing(repo_root: &std::path::Path, branch: &str) -> Option<String> {
+    let landed_on = rev_parse(repo_root, &unfinished_ref(branch))?;
+    let on_main = git_command(repo_root).args(["merge-base", "--is-ancestor", &landed_on, "HEAD"]).current_dir(repo_root).status();
+    on_main.is_ok_and(|status| status.success()).then_some(landed_on)
+}
+
+/// The merge of `branch` has no steps left, or its agent takes them.
+pub(super) fn forget_unfinished_landing(repo_root: &std::path::Path, branch: &str) {
+    if rev_parse(repo_root, &unfinished_ref(branch)).is_some() {
+        let _ = run_git_command(repo_root, &["update-ref", "-d", &unfinished_ref(branch)]);
+    }
+}
+
 /// Drop the landing records of a deleted branch.
 pub(crate) fn forget_landings(repo_root: &std::path::Path, branch: &str) {
+    forget_unfinished_landing(repo_root, branch);
     let Ok(output) =
         git_command(repo_root).args(["for-each-ref", "--format=%(refname)", &format!("refs/lotar/landed/{branch}/")]).current_dir(repo_root).output()
     else {
