@@ -210,6 +210,22 @@ mod git_required {
         assert_eq!(used(&mut cmd), real(repos.at("app/.work")));
     }
 
+    /// DEV-2239: test runs keep their temp folders in the checkout's `target/tmp`.
+    #[test]
+    fn a_test_in_a_temp_folder_of_a_checkout_does_not_use_its_tickets() {
+        let repos = Repos::new();
+        let test_mode = |dir: &Path| used(lotar(dir).env("LOTAR_TEST_MODE", "1"));
+        for checkout in [repos.worktree(), repos.at("app")] {
+            for temp in ["target/tmp/.tmpA", "target/tmp/.tmpA/.tmpB", "target/tmp/.tmpA/src"] {
+                let dir = checkout.join(temp);
+                std::fs::create_dir_all(&dir).unwrap();
+                assert_eq!(test_mode(&dir), real(dir.clone()).join(".tasks"), "{}", dir.display());
+                assert_eq!(used(&mut lotar(&dir)), real(repos.at("app/.tasks")), "outside tests: {}", dir.display());
+            }
+            assert_eq!(test_mode(&checkout.join("src/deep")), real(repos.at("app/.tasks")));
+        }
+    }
+
     /// `list` finds nothing from `dir`, and `add` makes a folder there.
     fn as_without_a_main_checkout(dir: &Path) {
         let (_, text) = lotar(dir).text(&["list"]);

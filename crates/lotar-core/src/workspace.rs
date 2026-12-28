@@ -269,26 +269,7 @@ impl TasksDirectoryResolver {
     fn find_tasks_folder_in_parents(folder_name: &str) -> Result<Option<(PathBuf, PathBuf)>, String> {
         let mut current_dir = env::current_dir().map_err(|e| format!("Failed to get current directory: {}", e))?;
 
-        // In test environments, constrain search to the system temp directory boundary
-        let test_env = crate::env::test_mode();
-        // Determine a tighter boundary for Cargo tests within the test sandbox.
-        let temp_boundary = if test_env {
-            let mut probe = current_dir.clone();
-            let mut boundary: Option<PathBuf> = None;
-            while let Some(parent) = probe.parent() {
-                if let Some(name) = parent.file_name().and_then(|s| s.to_str())
-                    && (name.starts_with(".tmp") || name.starts_with("tmp."))
-                {
-                    boundary = Some(parent.to_path_buf());
-                    break;
-                }
-                probe = parent.to_path_buf();
-            }
-            boundary
-        } else {
-            None
-        };
-
+        let temp_boundary = test_boundary(&current_dir);
         let start_dir = current_dir.clone();
         let home_dir = dirs::home_dir().map(|home| home.canonicalize().unwrap_or(home));
         loop {
@@ -333,6 +314,14 @@ impl TasksDirectoryResolver {
     }
 }
 
+/// The folder a search from `start` must not leave while tests run: the
+/// nearest temp folder, `start` itself or one above it. Tests keep theirs in
+/// the checkout's `target/tmp`, below its real tickets (DEV-2239).
+fn test_boundary(start: &Path) -> Option<PathBuf> {
+    let is_temp = |dir: &&Path| dir.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with(".tmp") || name.starts_with("tmp."));
+    crate::env::test_mode().then(|| start.ancestors().find(is_temp).map(Path::to_path_buf)).flatten()
+}
+
 /// The main checkout's tasks folder, used in a linked worktree that has none.
 #[derive(Debug, Clone)]
 struct MainCheckoutTasks {
@@ -355,7 +344,9 @@ impl MainCheckoutTasks {
         };
         let current_dir = current_dir.canonicalize().unwrap_or(current_dir);
         let home_dir = dirs::home_dir().map(|home| home.canonicalize().unwrap_or(home));
-        Ok(current_dir.ancestors().take_while(|dir| dir.starts_with(&top)).find_map(|code_dir| {
+        let temp_boundary = test_boundary(&current_dir);
+        let in_reach = |dir: &&Path| dir.starts_with(&top) && temp_boundary.as_ref().is_none_or(|boundary| dir.starts_with(boundary));
+        Ok(current_dir.ancestors().take_while(in_reach).find_map(|code_dir| {
             let holder = main_top.join(code_dir.strip_prefix(&top).ok()?);
             let tasks_dir = holder.join(folder_name);
             // One directly in the home folder counts only there (DEV-267).

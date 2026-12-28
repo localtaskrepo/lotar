@@ -1,15 +1,15 @@
 title: 'Agent instructions too long: AGENTS.md'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T18:22:04.761608+00:00
-modified: 2026-12-28T18:50:01.120708+00:00
+modified: 2026-12-28T21:45:31.566600+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-979
+  - DEV-2236
 comments:
 - date: 2026-12-28T18:30:46.574969+00:00
   author: claude
@@ -57,6 +57,41 @@ comments:
     - Ran `npx prettier --check` on the changed files. It warns on `AGENTS.md` and `lotar-dev-tracking/SKILL.md`, but main's copies get the same warnings, and `fmt:js:check` doesn't cover Markdown, so this branch adds nothing. `worktree.ts create` ran without errors.
     - Findings: none. No new tickets.
   job: job-20261228T183106.638Z-320
+- date: 2026-12-28T21:39:38.139283+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2237` is in `main`.
+
+    - Rebased `agent/DEV-2237` onto `main` (`15a62f1ba509`): `f9cb7f0db74c`
+    - The install `npm ci` passed
+    - Waited 22 min after CI for the merge of DEV-2236 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `f9cb7f0db74c`: https://github.com/localtaskrepo/lotar/actions/runs/52383300044
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2237` onto `main` (`8a490e319493`): `e0ad13107516`
+    - The CI run passed on `f9cb7f0db74c`, and the rebase onto `main` was clean: `e0ad13107516` landed without a new run
+    - Fast-forwarded `main` to `e0ad13107516`
+    - Amended the pending `.tasks` changes into the merged commit: `07d13c25df8c`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[health:cause:instructions-size]`
+  report:
+    commits:
+    - hash: 07d13c25d
+      what: 'DEV-2237 Agent instructions too long: AGENTS.md'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52383300044, on `f9cb7f0db74c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52383300044, on `f9cb7f0db74c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52383300044, on `f9cb7f0db74c` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-28T21:44:55.245982+00:00
+  author: automation
+  text: DEV-2237 is on main (`@localtaskrepo/lotar` at `07d13c25d`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa343e0a96929f4a9e70f20ec0f26b5a29beb3f4461d4eb7f7e9c64bae1831981
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdf7e025a1f68331a7931dcf367d5a7e86cbdf99b4258c7284c31ece39f9fa7e
@@ -141,5 +176,39 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-28T21:40:32.249078+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2236"]}'
+- at: 2026-12-28T21:41:15.920755+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-28T21:45:09.985519+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-28T21:45:17.241192+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T21:45:29.417320+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T21:45:31.566600+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

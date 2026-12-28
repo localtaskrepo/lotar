@@ -1,11 +1,10 @@
 title: 'CI failing on the default branch: .github/workflows/performance.yml'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T18:20:36.005123+00:00
-modified: 2026-12-28T21:29:32.633644+00:00
+modified: 2026-12-28T21:40:32.163683+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -16,6 +15,8 @@ relationships:
   - DEV-1825
   - DEV-2238
   - DEV-1104
+  - DEV-1523
+  - DEV-2237
 comments:
 - date: 2026-12-28T18:30:14.911810+00:00
   author: claude
@@ -127,10 +128,41 @@ comments:
       result: passed
       reason: no longer lists ci-red:.github/workflows/performance.yml
   job: job-20261228T184559.031Z-360
+- date: 2026-12-28T21:34:29.431320+00:00
+  author: automation
+  text: 'DEV-2236 is on main (`@localtaskrepo/lotar` at `8a490e319`, `step lotar` at `8a490e319`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 8a490e3194934f7aa679273036fba0efa0c5b04a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-28T21:37:56.170549+00:00
+  author: claude
+  text: |-
+    Done: Performance Budgets is green on main, nothing left to do here.
+
+    - **Latest run on main**: [passed](https://github.com/localtaskrepo/lotar/actions/runs/52387708850) on the merged fix `8a490e319`, started by hand by the merge agent
+    - **Finding**: `repos.ts localtaskrepo/lotar` no longer lists `ci-red:.github/workflows/performance.yml`
+    - **Tag `continues` removed**: it only waited for that green run
+    - No files changed in this job
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no longer lists ci-red:.github/workflows/performance.yml
+    - command: live:lotar
+      result: not_run
+      reason: release ticket DEV-1523 runs it
+  job: job-20261228T213505.603Z-150
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d361a1e2567036fcd7aa7060fe0ce65a6ffb9fc9735c1f14b53e98c6dc9e84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed32507bed7c7ccadd08c033e047bc682fe1069ed7770a24eebf459b6c78f822
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2c9d6e771eb302a2a17d5145aaec4178f0dfde372b8270cbe9ce932579dc920
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6390eedb486b45735384cbca3759269c11bee68214d745e71665155de5c499e
+releases:
+- 34
 description: |-
   Performance Budgets failing on main (gh run list -R localtaskrepo/lotar -b main -w performance.yml)
 
@@ -148,8 +180,6 @@ description: |-
 tags:
 - health
 - recurring-fix
-- continues
-- live-pending
 custom_fields:
   finding: ci-red:.github/workflows/performance.yml
 history:
@@ -248,4 +278,56 @@ history:
   - field: tags
     old: health, recurring-fix, continues
     new: health, recurring-fix, continues, live-pending
+- at: 2026-12-28T21:34:28.033550+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T21:34:31.131483+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T21:34:35.079808+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues, live-pending
+    new: health, recurring-fix, continues, live-closing
+- at: 2026-12-28T21:34:37.607504+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues, live-closing
+    new: health, recurring-fix, continues
+- at: 2026-12-28T21:34:39.377455+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, recurring-fix, continues
+    new: health, recurring-fix
+- at: 2026-12-28T21:36:13.781800+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6390eedb486b45735384cbca3759269c11bee68214d745e71665155de5c499e
+- at: 2026-12-28T21:38:24.615894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-28T21:40:32.163683+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2237"]}'
 fix_provider: claude
