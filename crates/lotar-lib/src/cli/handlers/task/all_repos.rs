@@ -27,6 +27,7 @@ struct RepoFolder {
 
 /// The folders of a listing over every registered repo, this one first.
 pub(super) struct AllRepos {
+    here: PathBuf,
     names: Vec<String>,
     folders: Vec<QueryFolder>,
     roots: Vec<Vec<PathBuf>>,
@@ -47,7 +48,7 @@ impl AllRepos {
         if repos.len() == 1 && warnings.is_empty() {
             warnings.push("No other repo is registered in the repos setting: listing this folder only".to_string());
         }
-        let mut all = Self { names: Vec::new(), folders: Vec::new(), roots: Vec::new(), warnings };
+        let mut all = Self { here: here.path.clone(), names: Vec::new(), folders: Vec::new(), roots: Vec::new(), warnings };
         let holders = holders(&repos, project);
         if let Some(name) = project.filter(|_| holders.is_empty()) {
             let roots: Vec<&Path> = repos.iter().flat_map(|repo| &repo.roots).map(PathBuf::as_path).collect();
@@ -103,7 +104,8 @@ impl AllRepos {
 
     pub(super) fn run(&self, input: &TaskQueryInput) -> LoTaRResult<Vec<RepoTask>> {
         let now = Timestamp::now();
-        let found = task_list::run_in_folders(input, &self.folders, |index, mut query| {
+        let input = TaskQueryInput { asked_from: vec![self.here.clone()], ..input.clone() };
+        let found = task_list::run_in_folders(&input, &self.folders, |index, mut query| {
             query.filter.roots = Some(self.roots[index].clone());
             task_list::run(&Storage::open_read_only(&self.folders[index].root), &query, now)
         })

@@ -1,0 +1,41 @@
+title: 'Flaky smoke: ui.board-agent-filter sometimes keeps the card of an ended job on the board for over 15 s'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T01:14:55.197875+00:00
+modified: 2026-12-28T01:30:23.505934+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2205
+description: |-
+  `smoke/tests/ui.board-agent-filter.smoke.spec.ts:48` fails at times: the job has ended, but the board filtered with `agent:running,queued` still shows its card after 15 s (expected 0 cards, got 1).
+
+  - Found: CI logs quoted in tickets show the same failure on 2026-12-24 (in the `parallel` group) and 2026-12-27 04:09Z (already in the serial `wall-clock` group).
+  - Seen again on DEV-2205's branch on 2026-12-27, in one `npm run test:changed` that ran beside a Rust build.
+  - Checked: 5 of 5 runs alone passed, and so did the next full `npm run test:changed`.
+  - Not established: the cause. It fails in the serial group too, with a 15 s limit where a normal run takes 2 s, so the page may miss the event of the job's end rather than be slow. Check that before raising the limit.
+tags:
+- health
+- spare
+custom_fields:
+  finding: flaky-smoke:ui.board-agent-filter
+history:
+- at: 2026-12-28T01:16:55.670184+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T01:30:23.297995+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-28T01:30:23.505934+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

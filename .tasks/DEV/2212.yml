@@ -1,0 +1,43 @@
+title: 'Web UI: a ticket changed two days ago can say ''yesterday'', and relative times read ''60 minutes ago'' or ''24 hours ago'''
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-28T01:59:52.592032+00:00
+modified: 2026-12-28T02:02:47.076644+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2207
+description: |-
+  `formatRelativeTime` in `view/utils/date.ts` divides the elapsed time by the unit, rounds it, and lets `Intl.RelativeTimeFormat` (`numeric: 'auto'`) turn 1 into a calendar word. So a calendar word can name the wrong day or month, and a value just below a unit rounds up to 60 minutes or 24 hours.
+
+  Found by running the function on `main` at `32118966b` with fixed local times:
+
+  | Time | Now | Shown |
+  | --- | --- | --- |
+  | 2026-12-26 22:00 | 2026-12-28 08:00 | yesterday (it was two days ago) |
+  | 2026-12-30 07:00 | 2026-12-28 20:00 | tomorrow (it is in two days) |
+  | 2026-12-01 09:00 | 2026-12-31 10:00 | last month (it was this month) |
+  | 2026-12-28 08:00:20 | 2026-12-28 09:00:00 | 60 minutes ago |
+  | 2026-12-27 08:20 | 2026-12-28 08:00 | 24 hours ago |
+  | 2026-01-04 08:00 | 2026-12-31 08:00 | 12 months ago |
+
+  Callers include the task table's Modified column, activity and deleted rows, hover cards, the board and dependency cards, sprint tasks and the Agents page. No unit test calls the function directly today.
+
+  ## Done when
+
+  - [ ] "yesterday" and "tomorrow" appear only when the time is on the previous or next local calendar day; the first two rows read as 2 days.
+  - [ ] "last/next week", "last/next month" and "last/next year" never name a week, month or year the time isn't in; the third row doesn't say "last month".
+  - [ ] A value never rounds up to a full next unit: no "60 seconds", "60 minutes", "24 hours" or "12 months", past or future. Either the smaller count (59 minutes) or the next unit (1 hour) is fine, the same way everywhere.
+  - [ ] An empty value still gives `opts.empty`, an unreadable one is returned unchanged, and `opts.now` still sets the current time.
+  - [ ] Unit tests with a fixed `now` cover the rows above, their future counterparts and a day with a clock change; they fail on the old code.
+  - [ ] All callers keep using the one function; no second formatter is added.
+tags:
+- ui
+history:
+- at: 2026-12-28T02:02:47.076644+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

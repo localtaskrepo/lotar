@@ -93,6 +93,7 @@ pub(super) fn query_folders<T>(
 ) -> Result<FolderTasks<T>, HttpResponse> {
     use crate::services::task_list::QueryFolder;
     let now = Timestamp::now();
+    let input = &crate::services::task_list::TaskQueryInput { asked_from: hub::asked_from(), ..input.clone() };
     let Some(hub) = hub::unscoped() else {
         let config = load_merged_config(resolver)?;
         let query = input.clone().resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;

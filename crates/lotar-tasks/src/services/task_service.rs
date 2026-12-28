@@ -1031,7 +1031,8 @@ impl TaskService {
         Ok(dto)
     }
 
-    fn read(storage: &Storage, id: &str, project: Option<&str>, include_deleted: bool) -> LoTaRResult<TaskDTO> {
+    /// [`Self::get`] without an epic's progress, which may read other repos.
+    pub(crate) fn read(storage: &Storage, id: &str, project: Option<&str>, include_deleted: bool) -> LoTaRResult<TaskDTO> {
         let (id, project) = Self::follow_moves(storage, id, project)?;
         let (id, project) = (id.as_str(), project.as_deref());
         // Canonical parse: the project prefix is everything before the FINAL

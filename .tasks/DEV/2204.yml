@@ -1,11 +1,11 @@
 title: A mistyped --tasks-dir creates an empty .tasks folder and answers 'No tasks found'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T23:48:55.141492+00:00
-modified: 2026-12-28T00:34:03.271526+00:00
+modified: 2026-12-28T01:52:36.990661+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -43,8 +43,95 @@ comments:
       reason: the merge runs them
     next: Merge agent/DEV-2204
   job: job-20261227T235735.525Z-4
+- date: 2026-12-28T01:09:07.173410+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-core/src/workspace.rs:109-112` treats every path starting with `./` as a simple name. In a scratch repo with local `.tasks/APP`, `LOTAR_TASKS_DIR=./typo/.tasks lotar list` returned local APP-1 (exit 0). With the same variable, `lotar --format json comment APP-1 test` succeeded and local `show APP-1 --last 1` confirmed the write. Restrict parent lookup to a single folder component. Test that both commands refuse this missing path and leave APP-1 unchanged.
+    - `crates/lotar-lib/src/cli/handlers/task/elsewhere.rs:96` scans raw words. With a missing folder, `agent list-jobs --ticket=OTH-1` omitted the registered repo's folder while `--ticket OTH-1` named it. Read the parsed ticket value and test both forms.
+    - Reviewed `62858b745`, DEV-1825, DEV-2203, help and recent main history. Setup, lint, changed docs tests and targeted nextest passed. No UI changes or follow-up tickets.
+  report:
+    commits:
+    - hash: 62858b745
+      what: reviewed missing tasks directory handling
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (changed test modules and tasks-dir selection)
+      result: passed
+      reason: 58 focused and 1981 broader, overlapping
+    - command: scratch CLI checks
+      result: failed
+      reason: relative environment path and attached ticket option
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Fix both cases and add regression tests before re-review
+  job: job-20261228T010148.126Z-3
+- date: 2026-12-28T01:34:28.803237+00:00
+  author: claude
+  text: |-
+    Both review findings are fixed; each has a test that failed before the fix.
+
+    - **Wrong workspace read and written:** `LOTAR_TASKS_DIR=./typo/.tasks` is now refused by `list` and `comment`, and APP-1 stays unchanged. Only a single folder name (`.tasks`, `./.tasks`) is still looked up in the folders above. Fix in `crates/lotar-core/src/workspace.rs`.
+    - **Missing hint:** `agent list-jobs --ticket=OTH-1` now names the registered repo's folder, as `--ticket OTH-1` does. The ID comes from the parsed arguments that name tickets, so an ID in a comment's text no longer counts. Fix in `crates/lotar-lib/src/cli/handlers/task/elsewhere.rs`.
+    - **Side effect:** `LOTAR_TASKS_DIR=.tasks/` with a trailing slash now counts as a single folder name too.
+  report:
+    commits:
+    - hash: bc90366f4
+      what: the whole ticket, amended with both review fixes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (144 tests on the tasks folder, config, project and other repos)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review again
+  job: job-20261228T013122.110Z-17
+- date: 2026-12-28T01:52:12.207964+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Verified both prior blocking findings in `bc90366f4`: `single_folder_name` in `crates/lotar-core/src/workspace.rs` restricts parent lookup to a single folder component (refusing `./typo/.tasks` for `list` and `comment` while keeping `.tasks`, `./.tasks`, and `.tasks/`), and `holder_of_named_ticket` in `crates/lotar-lib/src/cli/handlers/task/elsewhere.rs` reads parsed ticket arguments so `--ticket=OTH-1` and `--ticket OTH-1` both name the registered repo's folder while comment text is ignored.
+    - Checked all "Done when" items across `workspace.rs`, `cli/mod.rs`, `src/main.rs`, `search.rs`, `verify.rs`, `external_tasks.rs`, `dev2204_missing_tasks_dir_test.rs`, and the help/developer docs; merges cleanly with `main` (including `815b9bec9` in `external_tasks.rs`).
+    - No UI changes, no stray files, and no follow-up tickets filed.
+  report:
+    commits:
+    - hash: bc90366f4
+      what: reviewed missing tasks directory handling and both rework fixes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts (4 passed)
+    - command: cargo nextest run --cargo-profile dev (dev2204_missing_tasks_dir_test, config_integration_test, global_options_consistency_test, project_integration_test, relative_path_parent_search_test, workspace_unit_test, dev1542, dev1729, home_tasks_folder)
+      result: passed
+      reason: 69 tests
+    - command: scratch CLI checks (./typo/.tasks, .tasks/, --ticket=OTH-1, init/scan --dry-run)
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-2204
+  job: job-20261228T014816.745Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21e0b39ad7d6ce55fc6506493f8dbde2dd4f0b1bd6ae83139f1a3a630ff10eb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac98b11bc4a7e8ec1b20b100cbaad98e2d7fcf59df8974a9405b13a395564b853
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c33a7b53a25cd73913e298a0d0c36ed5b5074499673e0e6a51c341ca8a83551
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44bff812d910bf4646744ed79a1541a31dc495ca82a2be039a15f428dd8fbe45
 description: |-
   A lotar command whose `--tasks-dir` or `LOTAR_TASKS_DIR` names a folder that doesn't exist creates it, empty, and then answers as if the project had no tickets. Agents that guess a repo's path wrong read "No tasks found" or "Task not found" as the truth, and may file a duplicate. The folder that is left behind misleads the next agent too. Found in the friction pass DEV-2203.
 
@@ -75,6 +162,7 @@ description: |-
 tags:
 - cli
 - spare
+- review-returned
 history:
 - at: 2026-12-27T23:49:44.400010+00:00
   actor: claude
@@ -148,4 +236,67 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-28T01:02:08.247541+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac98b11bc4a7e8ec1b20b100cbaad98e2d7fcf59df8974a9405b13a395564b853
+- at: 2026-12-28T01:09:11.633483+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-blocked
+- at: 2026-12-28T01:09:27.129504+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: cli, spare, review-blocked
+    new: cli, spare, review-returned
+- at: 2026-12-28T01:31:29.912430+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-28T01:31:31.520159+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c33a7b53a25cd73913e298a0d0c36ed5b5074499673e0e6a51c341ca8a83551
+- at: 2026-12-28T01:34:49.881298+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T01:48:31.747948+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44bff812d910bf4646744ed79a1541a31dc495ca82a2be039a15f428dd8fbe45
+- at: 2026-12-28T01:52:12.789385+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare, review-returned
+    new: cli, spare, review-returned, review-passed
+- at: 2026-12-28T01:52:36.990661+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-returned, review-passed
+    new: cli, spare, review-returned
 fix_provider: claude

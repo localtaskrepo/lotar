@@ -1,0 +1,36 @@
+title: lotar list --all-repos parent:<ID> matches every repo's ticket when the plain ID is ambiguous
+status: Todo
+priority: Low
+type: Bug
+reporter: antigravity
+created: 2026-12-28T01:39:07.335033+00:00
+modified: 2026-12-28T01:39:36.616526+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-2202
+  related:
+  - DEV-2202
+description: |-
+  When a plain ID in `parent:<ID>` is ambiguous from the current repo (this repo does not hold the project, and two or more registered repos do), `lotar list parent:BET-1` returns nothing as documented, but `lotar list --all-repos parent:BET-1` lists children of `BET-1` from every registered repo that holds `BET`.
+
+  ## Cause
+  In `crates/lotar-tasks/src/services/parent_filter.rs:40`, `ParentFilter::apply` resolves each term with `Ticket::named(asked_from, raw).or_else(|| Ticket::meant_in(root, raw))`. Under `--all-repos`, `asked_from` is `[here]`; when `Ticket::named` returns `None` for an ambiguous plain ID, the fallback uses `root` (each listed repo's own folder) instead of `asked_from[0]`, so each repo holding `BET` resolves `BET-1` to its own ticket.
+
+  ## Done when
+  - [ ] In a repo `a` (project `APP`) with two registered repos `b` and `c` that both hold project `BET` (each with `BET-1` and a child), `lotar list --all-repos parent:BET-1` lists nothing (matching `lotar list parent:BET-1`), while `parent:b:BET-1` and `parent:c:BET-1` list the respective repo's children
+  - [ ] A dangling plain ID in a single-repo listing (`parent:UNKNOWN-1`) still matches local tasks whose `parent` is `UNKNOWN-1`
+  - [ ] Covered by a test in `crates/lotar-lib/tests/dev2202_parent_across_repos_test.rs`
+tags:
+- cli
+history:
+- at: 2026-12-28T01:39:16.879197+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T01:39:36.616526+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2202"]}'

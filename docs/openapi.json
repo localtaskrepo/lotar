@@ -1268,7 +1268,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of task IDs: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). IDs match in any letter case; one that names no task matches nothing; in `query`, -parent:ID leaves its children out."
+            "description": "CSV of task IDs, or <repo>:<ID> for a ticket in a registered repo: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). A plain ID means the ticket of the folder read (on a hub, of any served folder), else of the only registered repo with its project. IDs match in any letter case; one that names no task matches nothing; in `query`, -parent:ID leaves its children out."
           },
           {
             "name": "q",
@@ -4446,7 +4446,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of task IDs: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). IDs match in any letter case; one that names no task matches nothing; in `query`, -parent:ID leaves its children out."
+            "description": "CSV of task IDs, or <repo>:<ID> for a ticket in a registered repo: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). A plain ID means the ticket of the folder read (on a hub, of any served folder), else of the only registered repo with its project. IDs match in any letter case; one that names no task matches nothing; in `query`, -parent:ID leaves its children out."
           },
           {
             "name": "sort_by",

@@ -8,9 +8,10 @@
 
 use crate::api_types::{TaskDTO, TaskListFilter};
 use crate::config::types::ResolvedConfig;
+use crate::services::parent_filter::ParentFilter;
 use crate::services::task_query::{self, SortKey, SortSpec, TaskQueryOptions};
 use crate::storage::DeletionFilter;
-use crate::storage::identity::{TaskId, aliases_match};
+use crate::storage::identity::aliases_match;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use jiff::Timestamp;
@@ -82,8 +83,12 @@ pub struct TaskQueryInput {
     /// A member name, `@me`, or `none`, `unassigned` or `__none__` for
     /// unassigned tasks.
     pub assignee: Option<String>,
-    /// Task IDs: only their children (DEV-1061).
+    /// Task IDs or `<repo>:<ID>`: only their children (DEV-1061, DEV-2202).
     pub parent: Vec<String>,
+    /// The tasks folders `parent` is read from, in this order: whose tickets
+    /// a plain ID means and whose `repos` a repo name is from. Empty: the
+    /// folder queried.
+    pub asked_from: Vec<PathBuf>,
     /// Other `key=value` filters: custom fields (declared, wildcard or
     /// `field:<name>`) and builtin fields such as `reporter`, matched loosely.
     pub fields: Vec<(String, String)>,
@@ -126,7 +131,7 @@ pub struct TaskQuery {
     /// The releases a task must be in (DEV-393).
     pub releases: Option<crate::services::release_service::ReleaseFilter>,
     /// A task must be a child of one of these (DEV-1061).
-    pub parents: Vec<String>,
+    pub parents: ParentFilter,
     /// Something must work on a task in one of these states (DEV-1292),
     /// named by [`crate::hooks::TaskHooks::work_states`].
     pub agent: BTreeSet<&'static str>,
@@ -220,6 +225,7 @@ impl TaskQueryInput {
             releases: list("releases"),
             assignee: query.get("assignee").cloned(),
             parent: list("parent"),
+            asked_from: Vec::new(),
             fields,
             deletion: parse_deletion(query.get("deletion").map(String::as_str))?,
             archived: query.get("archived").map(|raw| ArchiveFilter::parse(raw)).transpose()?.unwrap_or_default(),
@@ -452,6 +458,7 @@ impl TaskQueryInput {
         for mut exclusion in self.exclude {
             exclusion.deletion = DeletionFilter::All;
             exclusion.archived = filter.archived;
+            exclusion.asked_from.clone_from(&self.asked_from);
             exclude.push(exclusion.resolve_as(&config, tasks_root, true)?);
         }
 
@@ -462,7 +469,7 @@ impl TaskQueryInput {
             Some(crate::services::release_service::ReleaseFilter::resolve(&self.releases, &records)?)
         };
 
-        let parents = self.parent.iter().map(|raw| raw.trim().to_string()).filter(|raw| !raw.is_empty()).collect();
+        let parents = ParentFilter::new(&self.parent, self.asked_from);
         let agent = self.agent.as_deref().map(|raw| task_query::parse_agent(raw, crate::hooks::get().work_states())).transpose()?.unwrap_or_default();
         Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents, agent, waiting })
     }
@@ -695,7 +702,7 @@ pub fn run_shared(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(
 
 fn apply_query_pipeline<T: task_query::TaskQueryView + Clone>(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, T)>, now: Timestamp) {
     apply_release_filter(tasks, query.releases.as_ref());
-    apply_parent_filter(storage, tasks, &query.parents);
+    query.parents.apply(storage, tasks);
     apply_agent_filter(storage, tasks, &query.agent);
     apply_waiting_filter(tasks, query.waiting);
     apply_field_filters(tasks, &query.field_filters, &query.config);
@@ -708,28 +715,6 @@ fn apply_release_filter<T: task_query::TaskQueryView>(tasks: &mut Vec<(String, T
     if let Some(filter) = filter {
         tasks.retain(|(_, task)| filter.matches(task.releases()));
     }
-}
-
-/// Keep the children of the tasks a `parent:` term names (DEV-1061): tasks
-/// whose `parent` is one of them, or that one of them lists in `children`.
-/// The IDs match in any letter case, as `id:` does (DEV-1950). An ID that
-/// names no task keeps nothing.
-pub(crate) fn apply_parent_filter<T: task_query::TaskQueryView>(storage: &Storage, tasks: &mut Vec<(String, T)>, parents: &[String]) {
-    if parents.is_empty() {
-        return;
-    }
-    let parse = |id: &str| TaskId::parse(id.trim()).ok();
-    let parents: Vec<TaskId> = parents.iter().filter_map(|id| parse(id)).collect();
-    let listed: Vec<String> = parents
-        .iter()
-        .flat_map(|id| id.in_any_case(&storage.root_path))
-        .filter_map(|id| crate::services::task_service::TaskService::get_including_deleted(storage, &id.canonical(), None).ok())
-        .flat_map(|parent| parent.relationships.children)
-        .collect();
-    tasks.retain(|(id, task)| {
-        task.parent_ref().and_then(parse).is_some_and(|parent| parents.iter().any(|wanted| parent.same_in_any_case(wanted)))
-            || listed.iter().any(|child| aliases_match(child, id))
-    });
 }
 
 /// Keep the tasks something works on in one of `states` (DEV-1292): what
@@ -771,7 +756,7 @@ pub fn remove_matching<T: task_query::TaskQueryView + Clone>(storage: &Storage, 
             tasks.iter().filter(|(id, task)| !excluded.contains(id) && dto_matches_list_filter(storage, id, task, &exclusion.filter)).cloned().collect();
         crate::services::task_service::TaskService::filter_assignees(&mut matching, &exclusion.filter);
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
-        apply_parent_filter(storage, &mut matching, &exclusion.parents);
+        exclusion.parents.apply(storage, &mut matching);
         apply_agent_filter(storage, &mut matching, &exclusion.agent);
         apply_waiting_filter(&mut matching, exclusion.waiting);
         apply_field_filters(&mut matching, &exclusion.field_filters, &exclusion.config);

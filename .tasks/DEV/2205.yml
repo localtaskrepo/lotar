@@ -1,11 +1,11 @@
 title: Merge agent reruns CI each time main moves, also after a clean rebase, and hands the ticket back unmerged
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T23:49:54.881797+00:00
-modified: 2026-12-28T00:38:14.654902+00:00
+modified: 2026-12-28T01:17:32.927104+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,57 @@ relationships:
   - DEV-1986
   - DEV-2050
   - DEV-2203
+  - DEV-2210
+  - DEV-2042
+  - DEV-2049
+  - DEV-2193
+comments:
+- date: 2026-12-28T01:17:10.679389+00:00
+  author: claude
+  text: |-
+    **A merge agent now keeps other merges of its repository waiting, and lands a clean rebase on the CI run that already passed.**
+
+    - **Why others landed meanwhile:** `lotar serve` and `lotar agent worker` each had their own merge slot, and the worker started merges without asking for it. Details are in the description.
+    - **Slot:** all lotar processes on the machine now share one slot per repository. The next merge stays queued and names the one it waits for. The slot is still free while lotar's own merge waits for CI; a merge agent keeps it until its job ends.
+    - **Clean rebase after a passed run:** the agent lands at once and reports the run, the commit it passed on and the clean rebase.
+    - **Conflict or any other change:** needs a new CI run. Checks run on this machine are repeated after every rebase, as before.
+    - **Tests:** the prompt, slot and queue tests failed before the fix and pass now.
+    - **Limits:** a merge started by an older lotar process shows no slot. Commits that don't come from a merge can still move `main`.
+    - **Merge prompt in standards:** `configs/lotar/automation.yml` still says "Main moved on: back to step 2". lotar's hand-off note overrides it for CI, so I left it.
+    - **Flaky under load:** `a_resumed_t3_or_amp_session_drops_its_saved_bans` joined the `wall-clock` group. `hung_ssh_and_t3_calls_end_at_their_limit` passed on its second try and is already in it. The board filter smoke spec is an older flake: DEV-2210.
+    - **Overlap:** 5 newer commits on `main`, one in a file changed here (DEV-2193); they merge cleanly.
+
+    Predicts: no merge agent hands a ticket back only because other merges moved `main`; no second CI run after a clean rebase.
+    Must not change: a conflict still gets a new CI run; merges of different repositories run side by side.
+    Check on: 2027-01-10
+  report:
+    commits:
+    - hash: 7387351d7
+      what: merge slot shared by all lotar processes, clean rebase lands on the passed run, help page
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: before the last edit, one line in .config/nextest.toml that lint doesn't read
+    - command: npm run test:changed
+      result: passed
+      reason: 4 unit and 76 smoke tests; the first run had 1 failure, see DEV-2210
+    - command: cargo nextest run (lotar-agent, lotar-agent-t3, lotar)
+      result: failed
+      reason: 943 of 944; a_resumed_t3_or_amp_session_drops_its_saved_bans failed under load, passed in 3 later runs
+    - command: cargo nextest run (lotar-lib tests on agents, merges, queue)
+      result: passed
+      reason: 407 of 407
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: a real merge agent on GitHub Actions while main moves
+      result: not_run
+      reason: needs the new version in both lotar processes
+    next: review, then merge; the fix works once `lotar serve` and `lotar agent worker` both run the new version
+  job: job-20261227T235745.619Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d0620bf5b32d966d80b1c02f522e30dd878d85eb325108d6b0e2abe8aaf708
 description: |-
@@ -34,13 +85,23 @@ description: |-
 
   ## Done when
 
-  - [ ] The ticket says why merges of the same repository landed while HARN-310's and DEV-2050's merge agents ran, and the code or `docs/help/agent.md` is corrected so the two agree
-  - [ ] A merge agent whose branch passed CI lands it after a clean rebase onto a moved `main` without a new run, and its report names the run, the commit it passed on and the clean rebase, as lotar's own merge does
-  - [ ] A rebase that conflicts still needs a new CI run on the resolved commit
-  - [ ] Checks that ran on this machine, not on CI, keep today's rule
-  - [ ] A merge agent that resolved a conflict can land while other merges of the repository are queued, without racing them run after run
-  - [ ] Tests cover the prompt text and the slot behaviour, and fail before the fix
-  - [ ] `docs/help/agent.md` describes what the merge agent does when `main` moves
+  - [x] The ticket says why merges of the same repository landed while HARN-310's and DEV-2050's merge agents ran, and the code or `docs/help/agent.md` is corrected so the two agree
+  - [x] A merge agent whose branch passed CI lands it after a clean rebase onto a moved `main` without a new run, and its report names the run, the commit it passed on and the clean rebase, as lotar's own merge does
+  - [x] A rebase that conflicts still needs a new CI run on the resolved commit
+  - [x] Checks that ran on this machine, not on CI, keep today's rule
+  - [x] A merge agent that resolved a conflict can land while other merges of the repository are queued, without racing them run after run
+  - [x] Tests cover the prompt text and the slot behaviour, and fail before the fix
+  - [x] `docs/help/agent.md` describes what the merge agent does when `main` moves
+
+  ## Cause, established 2026-12-27
+
+  Why merges of the same repository landed while the merge agents of HARN-310 and DEV-2050 ran:
+
+  - The merge slot lived in the memory of one lotar process. `lotar agent worker` and `lotar serve` run side by side and both run merges, so each had a slot of its own. The job IDs show two processes counting at once: DEV-2050 `-17` and DEV-2049 `-20`, then DEV-2042 `-4`; HARN-310 `-47`, then HARN-311 `-5`. About 25 other HARN merges ran during HARN-310's.
+  - The queue worker starts its entries without asking for the slot. Its only merge gate was the machine's check lock, which a repository with `agent.merge.ci` doesn't take.
+  - `docs/help/agent.md` promised one merge per repository. The code now keeps that promise across processes.
+
+  On top of that, the hand-off note asked for a run on the branch's current commit, so each move of `main` cost a new run.
 tags:
 - agent
 - spare
@@ -77,3 +138,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d0620bf5b32d966d80b1c02f522e30dd878d85eb325108d6b0e2abe8aaf708
+- at: 2026-12-28T01:15:19.423945+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2210"]}'
+- at: 2026-12-28T01:16:43.518316+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +17 -7 lines
+- at: 2026-12-28T01:16:53.860282+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2042","DEV-2049"]}'
+- at: 2026-12-28T01:17:13.155949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2193"]}'
+- at: 2026-12-28T01:17:32.927104+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

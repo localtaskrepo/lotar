@@ -1,17 +1,45 @@
 title: 'Web ticket panel: skip retrying a stale-save field whose form took the outside value'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T23:31:02.834835+00:00
-modified: 2026-12-28T01:01:17.145637+00:00
+modified: 2026-12-28T01:16:54.677398+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2194
   related:
   - DEV-2194
+comments:
+- date: 2026-12-28T01:16:04.826589+00:00
+  author: claude
+  text: |-
+    A field put back while its refused save ran now takes the outside value without a second save.
+
+    - **Fix:** `reconcileStaleSave` in `view/composables/task-panel/useTaskPanelPersistence.ts` skips fields the merge replaced, both in the resend and in the queue behind it.
+    - **Also fixed, custom fields:** put back the same way, they overwrote the outside value, since the old check only looked at the plain form fields. It now compares what the panel would send before and after the merge.
+    - **Also fixed, a hang:** a save of several fields never settled when only some were resent. Fields now settle one by one; if any was refused, the save counts as not saved.
+    - **Tests:** 4 new cases in `view/__tests__/TaskPanel.staleSave.spec.ts` (title, status, one of two fields, custom fields) fail on the old code and pass now.
+    - `test:changed`: 285 unit tests and the page budget smoke spec passed. The budget run marked the dependencies page's first data `UNTIMED` (2446 ms, limit 2000 ms), without failing; lint and clippy ran beside it.
+    - No visual change, so no screenshots. No overlap with `main`, no running thread on these files.
+  report:
+    commits:
+    - hash: d3bcd7d7d
+      what: skip the resend of fields that took the outside value
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model
+  job: job-20261228T010117.385Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77c9223e95d574c54d101a011911d38fa0511dbfb4a9442116a652ffea7c99e6
 description: |-
   In `view/composables/task-panel/useTaskPanelPersistence.ts`, `reconcileStaleSave` drops queued edits for fields whose form took the outside value (`dropQueued(state, replaced)`), but the `retry` loop right below only skips `isHeld(field)`.
 
@@ -19,8 +47,8 @@ description: |-
 
   ## Done when
 
-  - [ ] `reconcileStaleSave` skips retrying fields in `snapshot` that were replaced by the server value during `mergeServerTask` (not just `isHeld(field)`).
-  - [ ] A unit test in `view/__tests__/TaskPanel.staleSave.spec.ts` asserts that `api.updateTask` is called only once (no redundant retry) when a field put back behind a 409 takes the outside value, and fails before the fix.
+  - [x] `reconcileStaleSave` skips retrying fields in `snapshot` that were replaced by the server value during `mergeServerTask` (not just `isHeld(field)`).
+  - [x] A unit test in `view/__tests__/TaskPanel.staleSave.spec.ts` asserts that `api.updateTask` is called only once (no redundant retry) when a field put back behind a 409 takes the outside value, and fails before the fix.
 tags:
 - web-ui
 - spare
@@ -46,3 +74,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T01:07:13.043165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T01:07:33.119685+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77c9223e95d574c54d101a011911d38fa0511dbfb4a9442116a652ffea7c99e6
+- at: 2026-12-28T01:15:42.068970+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-28T01:16:54.677398+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

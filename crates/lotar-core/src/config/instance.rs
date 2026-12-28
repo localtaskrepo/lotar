@@ -18,7 +18,7 @@
 use crate::config::persistence;
 use crate::config::types::{ConfigError, GlobalConfig, ServeFolders};
 use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
 /// Names the instance's tasks folder for a process the instance didn't run in.
@@ -523,17 +523,42 @@ pub fn repo_tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> 
     Ok(worktree.own_copy(&path).unwrap_or(path))
 }
 
+/// Where `name` is registered to be, also when nothing is there: a missing
+/// repo registered as its folder and as that folder's `.tasks` is one path.
+/// `None` when it isn't registered.
+pub fn registered_path(local_root: &Path, name: &str) -> Option<PathBuf> {
+    let entries = repo_entries(local_root, registry_root(local_root).as_deref(), cli_config());
+    let entry = entries.get(name)?;
+    let mut path = PathBuf::new();
+    for part in (RepoEntry { raw: entry.raw.clone(), base: canonical(&entry.base) }).path().ok()?.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                path.pop();
+            }
+            part => path.push(part),
+        }
+    }
+    if path.ends_with(".tasks") {
+        path.pop();
+    }
+    Some(path)
+}
+
 fn entry_tasks_dir(entries: &BTreeMap<String, RepoEntry>, name: &str) -> Result<PathBuf, String> {
     entries.get(name).ok_or_else(|| format!("repo '{name}' is not registered in the repos setting"))?.tasks_dir(name)
 }
 
 impl RepoEntry {
-    fn tasks_dir(&self, name: &str) -> Result<PathBuf, String> {
-        let path = match self.raw.strip_prefix("~/") {
+    fn path(&self) -> Result<PathBuf, String> {
+        Ok(match self.raw.strip_prefix("~/") {
             Some(rest) => dirs::home_dir().ok_or("home directory not found")?.join(rest),
-            None => PathBuf::from(&self.raw),
-        };
-        let path = if path.is_relative() { self.base.join(path) } else { path };
+            None => self.base.join(&self.raw),
+        })
+    }
+
+    fn tasks_dir(&self, name: &str) -> Result<PathBuf, String> {
+        let path = self.path()?;
         let nested = path.join(".tasks");
         if nested.is_dir() {
             return Ok(nested);

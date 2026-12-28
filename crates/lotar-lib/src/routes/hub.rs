@@ -258,6 +258,13 @@ pub(super) fn unscoped() -> Option<Arc<Hub>> {
     REQUEST.with_borrow(|req| req.as_ref().filter(|req| req.root.is_none()).map(|req| Arc::clone(&req.hub)))
 }
 
+/// On a hub, the folders the IDs of the request are read from: the one it is
+/// for, then every served one.
+pub(super) fn asked_from() -> Vec<PathBuf> {
+    REQUEST
+        .with_borrow(|req| req.as_ref().map(|req| req.root.as_deref().into_iter().chain(req.hub.roots()).map(Path::to_path_buf).collect()).unwrap_or_default())
+}
+
 /// On a hub, the folder the request reads or writes, as `?folder=` takes it.
 pub(super) fn request_folder() -> Option<String> {
     REQUEST.with_borrow(|req| req.as_ref().map(|req| req.root.as_deref().unwrap_or_else(|| req.hub.primary()).display().to_string()))

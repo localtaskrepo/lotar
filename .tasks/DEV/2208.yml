@@ -1,15 +1,72 @@
 title: A write during a lotar serve restart fails with 'Peer disconnected' though it may have been saved
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T00:41:11.615978+00:00
-modified: 2026-12-28T00:41:32.338639+00:00
+modified: 2026-12-28T01:37:08.664708+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2206
+comments:
+- date: 2026-12-28T01:31:05.602628+00:00
+  author: claude
+  text: |-
+    `lotar serve` now finishes the requests it has accepted before it exits, so a write during a restart succeeds and is saved once.
+
+    - **Stop:** on an upgrade exit or the first SIGTERM, SIGINT or SIGHUP it closes its port, answers open requests for up to 15 seconds, then exits. Event streams and idle connections don't hold it up; a second signal ends it at once.
+    - **Jobs:** they are handed on before the wait, and once more after it for jobs the last requests started.
+    - **Writes during the stop:** a refused connection means nothing was sent, so the command writes the files, also when the server stops right after the command found it.
+    - **Broken connection:** CLI, `--format json` and MCP say "The change may or may not have been saved: check the ticket before sending it again".
+    - **Remaining gap:** a connection that arrives in the instant the port closes can still be reset. Its write is not applied and gets that same message.
+    - **Tests:** against the old code 7 of the first 8 new tests failed as expected; the one for event streams and idle connections passed there. The ninth, for a job started by the last request, came after the fix and never ran on the old code.
+    - **Wall-clock group:** `dev2208_stop_finishes_requests_test` (all 9 tests) joined it; the limit test takes about 15 seconds.
+    - **First Rust run:** 24 tests failed because `test:changed` was rebuilding the `lotar` binary at the same time; run alone, all 78 passed without retries.
+    - **Overlap:** none; main has no new commits on these files and the merge is clean.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 0ce46fb41
+      what: a stopping server finishes its open requests; a broken connection says the change may be saved
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (78 tests: dev2208 and the related serve, instance write, MCP and job tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261228T010713.046Z-6
+- date: 2026-12-28T01:36:03.019539+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `0ce46fb41` on `agent/DEV-2208` (12 files against `main` at `32118966b`), `DEV-2208`, related `DEV-2206`, and recent `main` history on touched files.
+    - **Done when:** all items are covered and verified—`crates/lotar-agent/src/open_requests.rs` and `crates/lotar-lib/src/web_server/{http,mod}.rs` close listeners on upgrade/SIGTERM/SIGINT/SIGHUP, finish accepted requests up to 15 s without blocking on `/api/events` or idle sockets, and honor a second signal immediately; `crates/lotar-agent/src/services/agent_job_service/api.rs` hands jobs on before and after the wait without duplicating progress notes; `crates/lotar-lib/src/services/instance_writes.rs` falls back to local file writes on `ConnectionFailed`/`ConnectionRefused` across all write paths and reports the new may-be-saved message on broken connections for CLI, `--format json`, and MCP; `docs/help/serve.md` documents the stop behavior and limit.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, targeted `cargo nextest run` (all 14 tests including the 9 in `crates/lotar-lib/tests/dev2208_stop_finishes_requests_test.rs`), and `npm run test:changed` (76 smoke tests + `view/__tests__/docLinks.spec.ts`); all passed with a clean working tree.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (14 targeted tests: dev2208_stop_finishes_requests_test, open_requests, instance_writes, an_exit_leaves_started_jobs_for_the_next_process_and_queues_held_ones)'
+      result: passed
+    - command: npm run test:changed (1 UI unit spec + 9 smoke specs / 76 tests)
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: merge runs them
+    next: Merge commit 0ce46fb41
+  job: job-20261228T013117.417Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36c4ef0d4aabee9b50825ca023308bc80e4109a45d4c04e968c4ea46cb674390
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26f962ad9b7f3bf130d2bce42902c5465a135181b40b3545a148a6dfcd3e56fc
 description: |-
   When `lotar serve` stops (an upgrade with `--exit-on-upgrade`, or SIGTERM), it exits without finishing the requests it is working on. A `lotar` write at that moment fails with `the instance at <url>: io: Peer disconnected` and exit code 1. The message doesn't say whether the change was saved, and both happen. An agent that just retries `lotar add` or `lotar comment` can file the ticket or comment twice; one that doesn't check loses it. Found in the friction pass DEV-2206.
 
@@ -30,13 +87,13 @@ description: |-
 
   ## Done when
 
-  - [ ] On an upgrade exit and on the first SIGTERM, SIGINT or SIGHUP, `lotar serve` stops accepting connections, finishes the requests it has already accepted, answers them, then exits. In the reproduction above `lotar add` succeeds and exactly one ticket exists
-  - [ ] The wait has a limit, documented in `docs/help/serve.md`; open event streams (`/api/events`) and idle connections don't hold the exit up; a second signal still ends the process at once
-  - [ ] The jobs handed to the next process stay handed on as today, also those a rule starts while the last requests finish
-  - [ ] A write sent while the server is stopping, or before the new one listens, is applied exactly once: through the new server or to the files, as `instance_writes.rs` does today when the connection is refused
-  - [ ] If the connection still breaks after the request was sent (a crash, the limit reached), the CLI and MCP error says the change may or may not have been saved and to check the ticket before sending it again; the exit code stays non-zero, and `--format json` carries the same message
-  - [ ] Tests fail before the fix: SIGTERM during a slow `add` and a slow `comment` (one ticket, one comment, exit code 0), and a connection dropped after the request (the new message)
-  - [ ] `docs/help/serve.md` says what a stop does with requests in progress
+  - [x] On an upgrade exit and on the first SIGTERM, SIGINT or SIGHUP, `lotar serve` stops accepting connections, finishes the requests it has already accepted, answers them, then exits. In the reproduction above `lotar add` succeeds and exactly one ticket exists
+  - [x] The wait has a limit, documented in `docs/help/serve.md`; open event streams (`/api/events`) and idle connections don't hold the exit up; a second signal still ends the process at once
+  - [x] The jobs handed to the next process stay handed on as today, also those a rule starts while the last requests finish
+  - [x] A write sent while the server is stopping, or before the new one listens, is applied exactly once: through the new server or to the files, as `instance_writes.rs` does today when the connection is refused
+  - [x] If the connection still breaks after the request was sent (a crash, the limit reached), the CLI and MCP error says the change may or may not have been saved and to check the ticket before sending it again; the exit code stays non-zero, and `--format json` carries the same message
+  - [x] Tests fail before the fix: SIGTERM during a slow `add` and a slow `comment` (one ticket, one comment, exit code 0), and a connection dropped after the request (the new message)
+  - [x] `docs/help/serve.md` says what a stop does with requests in progress
 
   Not part of this: how often the standards server is upgraded.
 tags:
@@ -59,3 +116,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T01:08:02.938398+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T01:08:05.037640+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36c4ef0d4aabee9b50825ca023308bc80e4109a45d4c04e968c4ea46cb674390
+- at: 2026-12-28T01:31:05.410726+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-28T01:31:15.447672+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T01:31:26.186578+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26f962ad9b7f3bf130d2bce42902c5465a135181b40b3545a148a6dfcd3e56fc
+- at: 2026-12-28T01:36:12.095268+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-28T01:37:08.664708+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

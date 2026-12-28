@@ -1,17 +1,17 @@
 title: 'Insights: with a tag filter on the page, a click on another tag row drops that filter and lists too many tickets'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T23:21:02.767367+00:00
-modified: 2026-12-28T00:43:30.404116+00:00
+modified: 2026-12-28T01:17:00.587382+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2190
   - DEV-2184
   - DEV-2189
+  - DEV-2202
 comments:
 - date: 2026-12-27T23:39:09.104845+00:00
   author: claude
@@ -75,6 +75,46 @@ comments:
     - Reran: `npx vitest run --config view/vitest.config.ts` for ProjectInsights, useFilterGrammar and FilterBar (357 passed); `cargo nextest … test(/search_syntax/)` (6 passed); `npm run build:smoke` plus `smoke/tests/ui.insights.smoke.spec.ts` (9 passed); `npm run lint` passed; `npm run test:changed` (33 passed).
     - `worktree.ts create` ran without errors. No findings and no tickets filed.
   job: job-20261228T003851.213Z-19
+- date: 2026-12-28T01:07:05.131309+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2197` is in `main`.
+
+    - Rebased `agent/DEV-2197` onto `main` (`815b9bec9465`): `eabbc97c26f1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `eabbc97c26f1`: https://github.com/localtaskrepo/lotar/actions/runs/52197000856
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2197` onto `main` (`79f682ae352d`): `3e25e20a4585`
+    - The CI run passed on `eabbc97c26f1`, and the rebase onto `main` was clean: `3e25e20a4585` landed without a new run
+    - Fast-forwarded `main` to `3e25e20a4585`
+    - Amended the pending `.tasks` changes into the merged commit: `32118966b260`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[insights:tag-click-drops-tag-filter]`
+  report:
+    commits:
+    - hash: 32118966b
+      what: 'DEV-2197 Insights: with a tag filter on the page, a click on another tag row drops that filter and lists too many tickets'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52197000856, on `eabbc97c26f1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52197000856, on `eabbc97c26f1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52197000856, on `eabbc97c26f1` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-28T01:14:58.822258+00:00
+  author: automation
+  text: DEV-2197 is on main (`@localtaskrepo/lotar` at `32118966b`, `step lotar` at `32118966b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 32118966b2604ed4a39aced5fb7320c213cd92e8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c41fa8c6a565dda345b03b2cccf205c66aac0dbf207f44fd11f11feac95c1a
 - attachment: tag-row-list-after-dark-1440.188a7efb01a20b07f03c46613c97f185.png
@@ -90,6 +130,8 @@ references:
 - attachment: tag-row-list-before-light-1920.5d5cf72f8b481fdafedcb13a9b5f5962.png
 - attachment: tag-row-list-before-light-390.0c6dc3a559bbb0226ff0250cce574b54.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d9b68981be2fd08e83a3c1e3ac71eec14d6664c52f32881bdd84d3565fd2a1
+releases:
+- 34
 description: |-
   **Found** (DEV-2190, tried in a browser): three tickets, one tagged `guide`, one `ui`, one both. Type `tags:guide` in the Insights search. "Open tasks per tag" (Planning) then shows `ui` 1, but a click on it opens 2 tickets: the one tagged only `ui` too.
 
@@ -185,5 +227,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, ui, spare, review-passed
+    new: health, ui, spare
+- at: 2026-12-28T01:06:43.270207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2202"]}'
+- at: 2026-12-28T01:07:11.295863+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
+- at: 2026-12-28T01:14:55.899523+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T01:15:32.802995+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-28T01:16:29.427552+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T01:16:56.545450+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T01:17:00.587382+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
     new: health, ui, spare
 fix_provider: claude

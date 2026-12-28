@@ -110,6 +110,7 @@ pub struct ExternalTask {
     pub url: Option<String>,
 }
 
+pub(crate) use crate::config::instance::registered_path;
 pub use crate::config::instance::{repo_tasks_dir as tasks_dir, repos as registry};
 
 /// Read the task `raw` (`repo:ID`) names. Moved tasks are followed to their

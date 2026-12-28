@@ -1151,6 +1151,7 @@ pub(crate) fn task_list_input(params: &Value) -> Result<crate::services::task_li
         releases: strings(params, "releases")?,
         assignee: params.get("assignee").and_then(Value::as_str).map(str::to_string),
         parent: strings(params, "parent")?,
+        asked_from: Vec::new(),
         fields,
         deletion,
         archived: string(params, "archived")?.map(|raw| crate::storage::layout::ArchiveFilter::parse(&raw)).transpose()?.unwrap_or_default(),
