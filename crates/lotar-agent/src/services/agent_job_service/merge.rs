@@ -46,9 +46,6 @@ const LOCKFILES: &[&str] = &["package-lock.json", "pnpm-lock.yaml", "yarn.lock"]
 const CI_BRANCH_PREFIX: &str = "merge/";
 /// How long deleting that branch may take; it runs also after a cancel (DEV-1098).
 const CI_DELETE_LIMIT: Duration = Duration::from_secs(30);
-/// How long one try of the push after landing may take with its pre-push
-/// hook, not counting the hook's wait for the check lock (DEV-1673).
-const PUSH_LIMIT: Duration = crate::utils::git::GIT_LONG_TIMEOUT;
 /// How long the merge waits for another git process to release the main
 /// checkout's `index.lock` (DEV-1754).
 const INDEX_LOCK_LIMIT: Duration = Duration::from_mins(1);
@@ -1469,7 +1466,7 @@ impl Merge<'_> {
             )));
         }
         let waits = |pid| crate::services::check_gate::gate().waits_below(pid);
-        let note = push_head(Some(self.job_id), &root, PUSH_LIMIT, &waits, &|line| self.progress(line))?;
+        let note = push_head(Some(self.job_id), &root, Limits::for_push(), &waits, &|line| self.progress(line))?;
         let count = ours.lines().count();
         let note = note.unwrap_or_default();
         self.done.push(format!("Pushed {count} commit{} to `{upstream}`{note}", if count == 1 { "" } else { "s" }));
@@ -1684,17 +1681,18 @@ fn head_is_pushed(root: &Path) -> AgentResult<bool> {
     Ok(git(root, &["rev-list", "-n", "1", "@{u}..HEAD"])?.is_empty())
 }
 
-/// Push the main checkout's branch, each try within `limit`; time a process
+/// Push the main checkout's branch, each try within `limits`, as a check
+/// (DEV-2228): a hook that is slow but works goes on. Time a process
 /// of the push `waits` for the check lock doesn't count (DEV-1673). A try
-/// that runs past it is stopped with its hook's processes. After a failed
+/// that runs past them is stopped with its hook's processes. After a failed
 /// try, however it ended, the remote is asked: when it has the commit, it is
 /// pushed; when it has commits the local branch lacks, a second try can't
 /// help; else the push is tried once more (DEV-1709). What the comment says
 /// about a try that failed, with the file that holds all it printed (DEV-2220).
-fn push_head(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool, progress: &dyn Fn(&str)) -> Result<Option<String>, Stop> {
+fn push_head(job_id: Option<&str>, root: &Path, limits: Limits, waits: &dyn Fn(u32) -> bool, progress: &dyn Fn(&str)) -> Result<Option<String>, Stop> {
     let mut first: Option<FailedPush> = None;
     loop {
-        let Some(failed) = push_once(job_id, root, limit, waits)? else {
+        let Some(failed) = push_once(job_id, root, limits, waits)? else {
             return Ok(
                 first.map(|first| format!(" (on the second try; the first {}); the first try {}", first.why, first.printed(&[("all of it", &first.file)])))
             );
@@ -1735,7 +1733,7 @@ fn push_head(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(
 /// A try to push that failed.
 struct FailedPush {
     /// How it ended: refused by the hook, the remote or the connection,
-    /// stopped at its limit with every process it started, or not run.
+    /// stopped at its limits with every process it started, or not run.
     why: String,
     output: String,
     /// Holds all of its output; `None` when it printed nothing or job logs are off.
@@ -1752,9 +1750,9 @@ impl FailedPush {
 }
 
 /// One try to push: `None` when it got through.
-fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool) -> Result<Option<FailedPush>, Stop> {
+fn push_once(job_id: Option<&str>, root: &Path, limits: Limits, waits: &dyn Fn(u32) -> bool) -> Result<Option<FailedPush>, Stop> {
     let (path, copy) = job_id.and_then(|job_id| output_file(job_id, OutputOf::Push)).unzip();
-    let tried = try_push(job_id, root, limit, waits, copy);
+    let tried = try_push(job_id, root, limits, waits, copy);
     let file = keep_output(path, matches!(tried, Ok(Some(_))));
     Ok(tried?.map(|(why, output)| FailedPush { why, output, file }))
 }
@@ -1764,7 +1762,7 @@ fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(
 fn try_push(
     job_id: Option<&str>,
     root: &Path,
-    limit: Duration,
+    limits: Limits,
     waits: &dyn Fn(u32) -> bool,
     copy: Option<std::fs::File>,
 ) -> Result<Option<(String, String)>, Stop> {
@@ -1779,8 +1777,10 @@ fn try_push(
     };
     // Recorded while it runs, so a takeover ends it should this process die (DEV-1188).
     let _marked = job_id.map(|job_id| MarkedCheck::new(job_id, running.pid()));
+    let mut watch = Watch::without_lock(limits);
     let mut looked = std::time::Instant::now();
-    let (mut ran, mut waited) = (Duration::ZERO, Duration::ZERO);
+    let mut watched = looked;
+    let mut waited = Duration::ZERO;
     let finished = running.wait(|pid| {
         if job_id.is_some_and(should_stop_job) {
             return Some(Stop::Cancelled);
@@ -1790,10 +1790,18 @@ fn try_push(
             return None;
         }
         looked = std::time::Instant::now();
-        *(if waits(pid) { &mut waited } else { &mut ran }) += since;
-        (ran >= limit).then(|| {
+        if waits(pid) {
+            waited += since;
+            watch.skip(since);
+            return None;
+        }
+        if watched.elapsed() < watch.every() {
+            return None;
+        }
+        watched = looked;
+        watch.check(pid).map(|ended| {
             let besides = if waited.is_zero() { String::new() } else { format!(", besides {} waiting for the machine's check lock", duration_text(waited)) };
-            Stop::HandOff(format!("did not finish within {}{besides}", duration_text(limit)))
+            Stop::HandOff(format!("was stopped {ended}{besides}"))
         })
     });
     Ok(match finished {
@@ -2333,12 +2341,40 @@ mod tests {
         (remote == git(&dir.join("root"), &["rev-parse", "HEAD"]).expect("HEAD"), tries)
     }
 
+    /// The limits of a push that may go without CPU progress for `stall`.
     #[cfg(unix)]
-    fn push_within(dir: &Path, limit: Duration) -> Result<Option<String>, Stop> {
-        push_head(None, &dir.join("root"), limit, &|_| false, &|_| {})
+    fn stall_after(stall: Duration) -> Limits {
+        Limits::new(None, Some(stall), Duration::from_millis(50))
     }
 
-    /// DEV-1673: a push whose hook runs past the limit is stopped with every
+    #[cfg(unix)]
+    fn push_within(dir: &Path, stall: Duration) -> Result<Option<String>, Stop> {
+        push_head(None, &dir.join("root"), stall_after(stall), &|_| false, &|_| {})
+    }
+
+    /// DEV-2228: a hook that keeps working past the stall time isn't
+    /// stopped: the push lands on the first try.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_whose_hook_keeps_working_is_not_stopped() {
+        let dir = unpushed_checkout("end=$(($(date +%s) + 7)); while [ \"$(date +%s)\" -lt $end ]; do :; done");
+        let note = push_within(dir.path(), Duration::from_secs(3)).expect("the push gets through");
+        assert_eq!((note, pushed(dir.path())), (None, (true, 1)));
+    }
+
+    /// DEV-2228: a hook that works without end is stopped at the maximum.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_whose_hook_never_ends_is_stopped_at_the_maximum() {
+        let dir = unpushed_checkout("while :; do :; done");
+        let limits = Limits::new(Some(Duration::from_secs(1)), Some(Duration::from_secs(60)), Duration::from_millis(50));
+        let ended = push_head(None, &dir.path().join("root"), limits, &|_| false, &|_| {});
+        let Err(Stop::HandOff(why)) = ended else { panic!("the push didn't hand off: {ended:?}") };
+        assert!(why.contains("it ran past LOTAR_CHECK_LOCK_MAX (1 s) on the second"), "{why}");
+        assert_eq!(pushed(dir.path()), (false, 2));
+    }
+
+    /// DEV-1673: a push whose hook hangs is stopped with every
     /// process the hook started, then tried once more.
     #[test]
     #[cfg(unix)]
@@ -2346,10 +2382,10 @@ mod tests {
         let dir = unpushed_checkout(
             r#"d=$(git rev-parse --show-toplevel)/..
 if [ -e "$d/pid" ]; then kill -0 "$(cat "$d/pid")" 2>/dev/null && touch "$d/overlap"; exit 0; fi
-sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"#,
+sh -c 'trap "" TERM; echo $$ > "$0/pid"; sleep 60; :' "$d" & wait"#,
         );
         let note = push_within(dir.path(), Duration::from_secs(3)).expect("the second try pushes").expect("the comment says it was tried twice");
-        assert!(note.contains("second try") && note.contains("did not finish within 3 s"), "{note}");
+        assert!(note.contains("second try") && note.contains("the first was stopped after ") && note.contains("no CPU progress since "), "{note}");
         assert_eq!(pushed(dir.path()), (true, 2));
         assert!(!dir.path().join("overlap").exists(), "the first hook's process was gone before the second try");
     }
@@ -2371,7 +2407,7 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
         let dir = unpushed_checkout("echo 'running the suite'; echo 'test 7 of 90' >&2; exec sleep 60");
         let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(2)) else { panic!("the push didn't hand off") };
         // Stdout and stderr are separate pipes: either line can come first.
-        assert!(why.contains("did not finish within 2 s on the second") && why.contains("running the suite") && why.contains("test 7 of 90"), "{why}");
+        assert!(why.contains("(LOTAR_CHECK_LOCK_STALL: 2 s) on the second") && why.contains("running the suite") && why.contains("test 7 of 90"), "{why}");
         assert_eq!(pushed(dir.path()), (false, 2));
         let silent = unpushed_checkout("exec sleep 60");
         let Err(Stop::HandOff(why)) = push_within(silent.path(), Duration::from_secs(1)) else { panic!("the push didn't hand off") };
@@ -2407,7 +2443,7 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
         let dir = unpushed_checkout("");
         std::fs::rename(dir.path().join("remote.git"), dir.path().join("away.git")).expect("take the remote away");
         let back = |_: &str| std::fs::rename(dir.path().join("away.git"), dir.path().join("remote.git")).expect("bring the remote back");
-        let note = push_head(None, &dir.path().join("root"), Duration::from_secs(60), &|_| false, &back).expect("the second try pushes");
+        let note = push_head(None, &dir.path().join("root"), stall_after(Duration::from_secs(60)), &|_| false, &back).expect("the second try pushes");
         assert!(note.is_some_and(|note| note.contains("the first was refused")));
         assert!(pushed(dir.path()).0);
     }
@@ -2425,7 +2461,7 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
         run(&other, &commit);
         run(&other, &["push", "--quiet", "origin", "main"]);
         let retried = std::cell::Cell::new(false);
-        let ended = push_head(None, &dir.path().join("root"), Duration::from_secs(60), &|_| false, &|_| retried.set(true));
+        let ended = push_head(None, &dir.path().join("root"), stall_after(Duration::from_secs(60)), &|_| false, &|_| retried.set(true));
         let Err(Stop::HandOff(why)) = ended else { panic!("the push didn't hand off: {ended:?}") };
         assert!(why.contains("`git push` was refused") && why.contains("`origin/main` has commits the local branch lacks") && why.contains("theirs"), "{why}");
         assert!(!retried.get() && !pushed(dir.path()).0, "no second try");
@@ -2436,13 +2472,13 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
     #[cfg(unix)]
     fn a_push_that_times_out_and_is_refused_hands_off_after_two_tries() {
         let first = "[ \"$(wc -l < \"$(git rev-parse --show-toplevel)/../tries\")\" -gt 1 ]";
-        let timed_out = "did not finish within 3 s";
+        let timed_out = "(LOTAR_CHECK_LOCK_STALL: 3 s)";
         for (hook, one, two) in
             [(format!("{first} || exec sleep 60; exit 1"), timed_out, "was refused"), (format!("{first} || exit 1; exec sleep 60"), "was refused", timed_out)]
         {
             let dir = unpushed_checkout(&hook);
             let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(3)) else { panic!("the push didn't hand off") };
-            assert!(why.contains(&format!("{one} on the first try and {two} on the second")), "{why}");
+            assert!(why.contains(&format!("{one} on the first try")) && why.contains(&format!("{two} on the second")), "{why}");
             assert_eq!(pushed(dir.path()), (false, 2));
         }
     }
@@ -2450,14 +2486,14 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
     /// Push as a job whose log is in `dir`'s `logs`, and the names of the
     /// push files left there.
     #[cfg(unix)]
-    fn push_with_logs(dir: &Path, job: &str, limit: Duration) -> (Result<Option<String>, Stop>, Vec<String>) {
+    fn push_with_logs(dir: &Path, job: &str, stall: Duration) -> (Result<Option<String>, Stop>, Vec<String>) {
         let logs = dir.join("logs");
         std::fs::create_dir_all(&logs).expect("logs folder");
         std::fs::write(logs.join(format!("{job}.jsonl")), "").expect("job log");
         let mut state = super::super::test_support::unit_job_state(job);
         state.record.agent_logs_dir = Some(logs.display().to_string());
         JOB_REGISTRY.lock().expect("registry").jobs.insert(job.to_string(), state);
-        let ended = push_head(Some(job), &dir.join("root"), limit, &|_| false, &|_| {});
+        let ended = push_head(Some(job), &dir.join("root"), stall_after(stall), &|_| false, &|_| {});
         JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
         let entries = std::fs::read_dir(&logs).expect("logs").flatten().map(|entry| entry.file_name().to_string_lossy().into_owned());
         let mut files: Vec<_> = entries.filter(|name| name.contains(".push-")).collect();
@@ -2503,7 +2539,7 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
             let mut registry = JOB_REGISTRY.lock().expect("registry");
             registry.jobs.get_mut(job).expect("job").record.status = crate::services::agent_job_service::AgentJobStatus::Cancelled;
         };
-        let ended = push_head(Some(job), &dir.path().join("root"), Duration::from_secs(60), &|_| false, &cancel);
+        let ended = push_head(Some(job), &dir.path().join("root"), stall_after(Duration::from_secs(60)), &|_| false, &cancel);
         JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
         assert!(matches!(ended, Err(Stop::Cancelled)), "{ended:?}");
         assert_eq!(pushed(dir.path()), (false, 1));
@@ -2520,7 +2556,8 @@ f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
         );
         let queue = dir.path().join("line");
         let waits = |pid| super::super::check_lock::waits_below(&queue, pid);
-        let note = push_head(None, &dir.path().join("root"), Duration::from_secs(3), &waits, &|_| {}).expect("the push gets through");
+        let limits = Limits::new(Some(Duration::from_secs(3)), Some(Duration::from_secs(3)), Duration::from_millis(50));
+        let note = push_head(None, &dir.path().join("root"), limits, &waits, &|_| {}).expect("the push gets through");
         assert_eq!((note, pushed(dir.path())), (None, (true, 1)));
     }
 
@@ -2543,7 +2580,7 @@ f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
             })
         };
         let started = std::time::Instant::now();
-        let ended = push_head(Some(job), &dir.path().join("root"), Duration::from_secs(60), &|_| true, &|_| {});
+        let ended = push_head(Some(job), &dir.path().join("root"), stall_after(Duration::from_secs(60)), &|_| true, &|_| {});
         cancel.join().expect("cancelled");
         JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
         assert!(matches!(ended, Err(Stop::Cancelled)), "{ended:?}");

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T08:39:05.901557+00:00
-modified: 2026-12-28T09:43:38.219303+00:00
+modified: 2026-12-28T10:07:55.604974+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -71,6 +71,30 @@ comments:
       result: passed
     next: merge
   job: job-20261228T093601.951Z-31
+- date: 2026-12-28T10:07:53.456834+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2229` is in `main`.
+
+    - Rebase onto `main` changed nothing (`cf48c9f43e3d`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `cf48c9f43e3d`: https://github.com/localtaskrepo/lotar/actions/runs/52269764985
+    - Fast-forwarded `main` to `cf48c9f43e3d`
+    - Amended the pending `.tasks` changes into the merged commit: `26b7be186b98`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 26b7be186
+      what: DEV-2229 A test server an agent leaves running keeps its done ticket's worktree and build for good
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52269764985'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52269764985'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52269764985'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4af547498590437554981a96debd9bb49bd21a51ed284aafeb84b7891e51a48a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80e88bc176414ed2eb23c2e53c1b7b224f58b6cdcaf02e78b74853c712ae5a45
@@ -104,6 +128,7 @@ description: |-
   - `docs/help/agent.md` describes it.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-28T08:39:06.954751+00:00
   actor: claude
@@ -174,4 +199,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-28T10:07:55.604974+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

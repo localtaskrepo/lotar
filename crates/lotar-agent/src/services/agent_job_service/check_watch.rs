@@ -3,8 +3,10 @@
 //! `LOTAR_CHECK_LOCK_STALL` is ended with its process tree. They hold for
 //! every build: a check under the check gate ([`super::check_gate`]), each
 //! check of lotar's own merge round, a merge's install and a finding check.
-//! A watch that runs under a held gate puts how long it held and since when
-//! the check made no progress in the holder's line, so waiters can tell.
+//! Each try of the merge's push has them too (DEV-2228), with at least
+//! [`PUSH_STALL`]. A watch that runs under a held gate puts how long it held
+//! and since when the check made no progress in the holder's line, so waiters
+//! can tell.
 
 use crate::errors::AgentResult;
 use crate::services::check_gate::HolderLine;
@@ -20,6 +22,9 @@ pub(super) const STALL_ENV: &str = "LOTAR_CHECK_LOCK_STALL";
 const MAX: Duration = Duration::from_secs(90 * 60);
 /// [`STALL_ENV`] when unset.
 const STALL: Duration = Duration::from_secs(10 * 60);
+/// The least stall time of a merge's push (DEV-2228): a slow upload uses
+/// hardly any CPU.
+const PUSH_STALL: Duration = crate::utils::git::GIT_LONG_TIMEOUT;
 /// How often a holder looks at its check's CPU time.
 const SAMPLE: Duration = Duration::from_secs(10);
 /// The exit code of a check its limits ended, as `timeout(1)`'s.
@@ -67,6 +72,16 @@ impl Limits {
     pub(crate) fn from_env() -> Self {
         let read = |name: &str, default: Duration| std::env::var(name).ok().and_then(|value| limit(&value)).unwrap_or(Some(default));
         Self { max: read(MAX_ENV, MAX), stall: read(STALL_ENV, STALL), every: SAMPLE }
+    }
+
+    /// [`Limits::from_env`] for one try of a merge's push, which may go at
+    /// least [`PUSH_STALL`] without CPU progress.
+    pub(super) fn for_push() -> Self {
+        Self::from_env().with_push_stall()
+    }
+
+    fn with_push_stall(self) -> Self {
+        Self { stall: self.stall.map(|stall| stall.max(PUSH_STALL)), ..self }
     }
 
     /// A check's limits, looked at every `every`.
@@ -266,6 +281,14 @@ impl Watch {
         self.limits.every
     }
 
+    /// Leave the last `time` out of both limits: the watched process waited
+    /// for the check lock (DEV-1673).
+    pub(super) fn skip(&mut self, time: Duration) {
+        self.started += time;
+        self.last.at += time;
+        self.last.at_wall += time;
+    }
+
     /// Look at the check whose root process is `pid` (another than last
     /// time starts its stall clock): `Some("after <N>, which held the
     /// machine's check lock: <why>")` when it is to be ended.
@@ -346,6 +369,16 @@ mod tests {
         assert_eq!(ended, None);
         assert!(watch.last.cpu >= 50, "the children's CPU counts: {} ms", watch.last.cpu);
         assert!(watch.last.at > before, "the children's CPU is progress");
+    }
+
+    /// DEV-2228: a short stall time for checks doesn't cut off a push's upload.
+    #[test]
+    fn a_push_gets_at_least_ten_minutes_without_progress() {
+        let push = |stall| Limits::new(Some(Duration::from_secs(60)), stall, SAMPLE).with_push_stall();
+        assert_eq!(push(Some(Duration::from_secs(60))).stall, Some(Duration::from_secs(600)));
+        assert_eq!(push(Some(Duration::from_secs(1200))).stall, Some(Duration::from_secs(1200)));
+        assert_eq!(push(None).stall, None, "no limit stays none");
+        assert_eq!(push(None).max, Some(Duration::from_secs(60)));
     }
 
     #[test]

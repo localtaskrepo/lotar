@@ -86,7 +86,7 @@ pub trait CheckGate: Sync {
     fn pass_place(&self, tasks_dir: &Path, ticket_id: &str, queued: &[&str], started: &[String]);
 
     /// Whether the process `pid`, or one below it, waits in line for the
-    /// gate: a push's time limit stands still meanwhile (DEV-1673).
+    /// gate: a push's limits stand still meanwhile (DEV-1673).
     fn waits_below(&self, pid: u32) -> bool;
 
     /// What a merge agent reads about taking the gate for its checks, on
