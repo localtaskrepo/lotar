@@ -1294,6 +1294,15 @@ fn an_exit_leaves_started_jobs_for_the_next_process_and_queues_held_ones() {
             .any(|event| event.message.as_deref().is_some_and(|message| message.contains("stops on signal 15; the next lotar process takes this job over"))),
         "{events:?}"
     );
+
+    // DEV-2208: a rule of the last open request starts a job after the first pass.
+    let second = crate::storage::task::Task::new(tasks_dir.clone(), "Second".to_string(), crate::types::Priority::from("Medium"));
+    Storage::new(&tasks_dir).add(&second, "AJB", None).unwrap();
+    AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-2"), &tasks_dir).unwrap();
+    AgentJobService::leave_jobs_for_exit("stops on signal 15");
+    let entries = AgentQueueService::list_pending(&tasks_dir).unwrap();
+    assert_eq!(entries.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["AJB-1", "AJB-2"]);
+    assert_eq!(AgentJobService::events_for("job-release").len(), events.len(), "no second note");
 }
 
 /// DEV-1386: a queue that stays blocked was looked at every 500 ms, each pass

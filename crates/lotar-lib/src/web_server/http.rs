@@ -45,7 +45,7 @@ fn request_body_limit(path: &str) -> usize {
 
 pub(super) fn accept_loop<'scope, 'env>(
     api_server: &'env api_server::ApiServer,
-    listener: &'env TcpListener,
+    listener: TcpListener,
     config: &'env WebServerConfig,
     port: u16,
     active: &Arc<AtomicUsize>,
@@ -55,6 +55,7 @@ pub(super) fn accept_loop<'scope, 'env>(
     // Poll the listener instead of blocking in accept() so the stop flag is
     // observed promptly even when no further connection arrives.
     let _ = listener.set_nonblocking(true);
+    let listening = open_requests::Listening::start();
     loop {
         // Check for test-initiated shutdown before handling the next connection
         if STOP_FLAGS.lock().ok().and_then(|m| m.get(&port).copied()).unwrap_or(false) {
@@ -93,12 +94,21 @@ pub(super) fn accept_loop<'scope, 'env>(
                     tracked.push(Arc::downgrade(&stream));
                 }
                 active.fetch_add(1, Ordering::AcqRel);
+                let connection = open_requests::Connection::accepted();
                 let active = Arc::clone(active);
                 let peers = Arc::clone(peers);
                 scope.spawn(move || {
-                    handle_connection(api_server, &stream, config, port, &peers);
+                    handle_connection(api_server, &stream, connection, config, port, &peers);
                     active.fetch_sub(1, Ordering::Release);
                 });
+            }
+            // Everything that connected before the stop is accepted: close the
+            // socket, so a later connection is refused, and leave the open ones
+            // to finish (DEV-2208).
+            Err(_) if open_requests::stopping() => {
+                drop(listener);
+                drop(listening);
+                return;
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(ACCEPT_POLL_INTERVAL);
@@ -148,6 +158,7 @@ pub(super) fn read_body(reader: &mut impl Read, body: &mut Vec<u8>, content_leng
 fn handle_connection(
     api_server: &api_server::ApiServer,
     mut stream: &TcpStream,
+    mut connection: open_requests::Connection,
     config: &WebServerConfig,
     port: u16,
     peers: &Arc<Mutex<Vec<Weak<TcpStream>>>>,
@@ -166,6 +177,9 @@ fn handle_connection(
             };
             if n == 0 {
                 break;
+            }
+            if !connection.request() {
+                return;
             }
             head_buf.extend_from_slice(&buf[..n]);
             if head_buf.windows(4).any(|w| w == b"\r\n\r\n") {
@@ -258,6 +272,8 @@ fn handle_connection(
 
     // SSE endpoint
     if path == "/api/events" {
+        // A stream has no end a stopping server could wait for.
+        drop(connection);
         handle_sse_connection(stream, &query, config.hub.clone());
     } else if path == "/__test/stop" && std::env::var("LOTAR_ALLOW_TEST_STOP").as_deref() == Ok("1") {
         if let Ok(mut map) = STOP_FLAGS.lock() {

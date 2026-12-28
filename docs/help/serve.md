@@ -50,7 +50,7 @@ lotar serve --web-ui-embedded
 - `--open` - Automatically open browser after starting server
 - `--web-ui-path <PATH>` - Path to a directory containing custom web UI assets. When set and the directory exists, files are served from here first, falling back to the bundled UI if not found. When omitted, the `web_ui_path` that `lotar config show` prints applies: `--config web_ui_path=...`, then `LOTAR_WEB_UI_PATH`, then the tasks folder's config, then the home config.
 - `--web-ui-embedded` - Force serving only the embedded/bundled UI assets, ignoring any custom web UI path. Useful for CI testing to ensure the bundled UI works correctly.
-- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job it held for a free slot goes to the agent queue. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
+- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. It first [finishes the requests it accepted](#stopping-the-server). Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job it held for a free slot goes to the agent queue. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
 - `--format <FORMAT>` - Output format: text or json
 - `--verbose` - Enable verbose output
 - `--tasks-dir <PATH>` - Override tasks directory resolution
@@ -213,6 +213,18 @@ These still write the files directly: `sprint cleanup-refs` and `normalize`, whi
 
 `--format json` prints the same either way, and an error the instance answers with reads as the command's own. With no running instance, or one that refuses the connection within half a second, the command writes the files itself, as without a server; `--verbose` says once which way the writes go, also when no instance serves the folder. A request the instance received and failed is not written again locally, since that could apply it twice.
 
+When the connection breaks after the request was sent (the server crashed, or stopped at [its limit](#stopping-the-server)), the command fails with `the instance at <url> didn't answer: <reason>. The change may or may not have been saved: check the ticket before sending it again`. `--format json` and the MCP tools carry the same message.
+
+### Stopping the server
+
+On SIGTERM, SIGINT (Ctrl+C) or SIGHUP, and on an upgrade exit (`--exit-on-upgrade`), the server:
+
+1. Closes its port. A `lotar` command or MCP server that writes from then on writes the files itself, or goes through the next server once that listens.
+2. Finishes and answers the requests it already accepted, including the automation rules they run, for at most 15 seconds after the stop. Open event streams (`/api/events`) and connections that sent no request don't hold it up.
+3. Hands its agent jobs to the next `lotar` process, also those a rule started meanwhile: started ones to the next server's [takeover](agent.md#jobs-whose-process-died), waiting ones to the agent queue. This can wait longer than the 15 seconds for the agent queue's lock.
+
+A request still open at the limit is cut off, and the server's log says how many were. A second signal ends the server at once, without finishing requests or handing jobs on. A service manager that waits less than 15 seconds before it kills the server, as `docker stop` does by default (10 seconds), cuts a slow request off earlier.
+
 ### Capabilities
 
 `GET /api/capabilities` says what this build of lotar can do, so a client shows only the features it has:
@@ -312,7 +324,7 @@ To keep a server running for a repository, for example so a reverse proxy can al
 - **`PATH`.** Services start with a very short `PATH`. Agent jobs need the agent CLIs (`claude`, `codex`, ...) and `git`, so set `PATH` to what `echo $PATH` prints in your terminal. Tokens for sync or agents are not inherited either. Put them in the service only if you accept them being stored in that file.
 - **Upgrades.** Add `--exit-on-upgrade` so the server stops when `lotar` is upgraded and the service manager starts the new version. It watches the path the service runs, so a Homebrew upgrade (a new version behind the same symlink) counts.
 
-macOS: save as `~/Library/LaunchAgents/com.example.lotar.myrepo.plist`, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.lotar.myrepo.plist`. Stop it with `launchctl bootout gui/$(id -u)/com.example.lotar.myrepo`. A server stopped this way (SIGTERM, also SIGINT or SIGHUP) hands its agent jobs on as an upgrade exit does: started ones to the next server's takeover, waiting ones to the agent queue.
+macOS: save as `~/Library/LaunchAgents/com.example.lotar.myrepo.plist`, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.lotar.myrepo.plist`. Stop it with `launchctl bootout gui/$(id -u)/com.example.lotar.myrepo`. A server stopped this way finishes its open requests and hands its agent jobs on; see [Stopping the server](#stopping-the-server).
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

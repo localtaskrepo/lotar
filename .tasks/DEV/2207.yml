@@ -1,15 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 104): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T23:58:32.904921+00:00
-modified: 2026-12-28T02:00:53.400016+00:00
+modified: 2026-12-28T02:11:05.143219+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2212
+  - DEV-123
+  - DEV-1423
+  - DEV-2208
+comments:
+- date: 2026-12-28T02:10:23.865727+00:00
+  author: claude
+  text: |-
+    One small web bug filed. No code changed, so there is nothing to commit or merge.
+
+    - **[DEV-2212](https://lotar.pyxzl.net/task/DEV-2212)** (Low): relative times in the web UI can name the wrong day. A ticket changed on 26 December at 22:00 reads "yesterday" on 28 December at 08:00. Others read "60 minutes ago" or "24 hours ago". Reproduced by running `formatRelativeTime` from `view/utils/date.ts` with fixed times, not in a browser.
+
+    Looked at, not filed:
+
+    - **Repo health** (`repos.ts --offline`): three findings. `AGENTS.md` is at its 8 KB limit, DEV-1423 is past its due date, and `agent/DEV-2204` had one unpushed commit while it was being merged.
+    - **Tried in scratch workspaces** (`0.18.0-next.72`): due dates, effort, references, checkboxes, questions, reviews, links and renumbering. Nothing else worth a ticket.
+    - **Code read:** the calendar page's script, task sorting, manual order and part of the findings code. Nothing worth a ticket.
+    - **Dependencies:** `npm outdated` lists 13 packages, including `mermaid` 13 and TypeScript 7 (DEV-123), for the monthly pass. Rust crates weren't checked for newer versions.
+    - **CI on `main`:** QA, Coverage and CodeQL Advanced passed for `32118966b`.
+    - **Slow server:** filing DEV-2212 ended with `answered 201 without JSON: json: timeout: global`, though the ticket was saved, once. I didn't look into the cause. DEV-2208 (merging) is about a similar "may have been saved" case.
+
+    Not covered: the web UI in a browser, real sync, hubs, agent jobs, test coverage and `scorecard.ts`. I didn't do the skills `security`, `major-upgrades` or a pass of `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2212
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: AGENTS.md size, DEV-1423 past due, one unpushed commit on agent/DEV-2204
+    - command: npx knip
+      result: not_run
+      reason: earlier rounds ran it
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2212
+  job: job-20261228T015212.339Z-42
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02077130912c3fbffd7b9a9664f573de6aa86c095c96dc9ed956f5e2aa5e05f7
 description: |-
@@ -59,3 +103,17 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2212"]}'
+- at: 2026-12-28T02:10:39.538407+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-2208"]}'
+- at: 2026-12-28T02:11:05.143219+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

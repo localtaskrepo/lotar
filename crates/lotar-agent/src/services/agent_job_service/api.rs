@@ -3,6 +3,7 @@
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::errors::{AgentResult, TicketBusy};
+use crate::open_requests;
 use crate::services::agent_runner::ask_session;
 use harnessmux::ipc::Request;
 
@@ -1095,24 +1096,26 @@ impl AgentJobService {
     }
 
     /// The one upgrade reaction for long-running commands (`lotar mcp`, `lotar
-    /// serve --exit-on-upgrade`): once the binary is replaced, hand the agent
-    /// jobs to the next lotar process ([`Self::leave_jobs_for_exit`]) and
-    /// exit with status 0, so whatever started this process runs the new
-    /// version. The note goes to stderr; stdout may carry a protocol.
+    /// serve --exit-on-upgrade`): once the binary is replaced, finish the open
+    /// requests, hand the agent jobs to the next lotar process
+    /// ([`Self::finish_for_exit`]) and exit with status 0, so whatever started
+    /// this process runs the new version. The note goes to stderr; stdout may
+    /// carry a protocol.
     /// Returns false when there is nothing to watch.
     pub fn exit_when_binary_replaced() -> bool {
         crate::utils::binary_watch::spawn_watcher(|| {
             eprintln!("The lotar binary changed; exiting so the new version can start");
-            Self::leave_jobs_for_exit("exits for an upgrade");
+            Self::finish_for_exit("exits for an upgrade");
             std::process::exit(0);
         })
     }
 
     /// `lotar serve`'s reaction to SIGTERM, SIGINT and SIGHUP (a service
-    /// manager's stop, Ctrl-C, a closed terminal): hand the agent jobs to the
-    /// next lotar process as an upgrade exit does, then die of the signal as
-    /// before. Without it, a job the server held for a free slot was lost
-    /// with the process, with no log and no note (DEV-1454). The hand-back
+    /// manager's stop, Ctrl-C, a closed terminal): finish the open requests and
+    /// hand the agent jobs to the next lotar process as an upgrade exit does,
+    /// then die of the signal as before. Without it, a job the server held for
+    /// a free slot was lost with the process, with no log and no note
+    /// (DEV-1454). The hand-back
     /// waits for the agent queue's lock, which took minutes under load
     /// (DEV-1316), so a second stop signal ends the process at once
     /// (DEV-1455).
@@ -1141,13 +1144,34 @@ impl AgentJobService {
                     }
                     thread::sleep(Duration::from_millis(100));
                 };
-                eprintln!("lotar got signal {signal}; handing its agent jobs to the next lotar process (send it again to stop at once)");
-                Self::leave_jobs_for_exit(&format!("stops on signal {signal}"));
+                eprintln!(
+                    "lotar got signal {signal}; finishing its open requests and handing its agent jobs to the next lotar process (send it again to stop at once)"
+                );
+                Self::finish_for_exit(&format!("stops on signal {signal}"));
                 // SAFETY: the handler restored the default action; raising the
                 // signal again ends the process as it did without the handler.
                 unsafe { libc::raise(signal) };
             });
         }
+    }
+
+    /// Everything an exit leaves in order: the web server takes no more
+    /// connections and answers the requests it has, within
+    /// [`open_requests::FINISH_LIMIT`] (DEV-2208). The jobs go first, so
+    /// a slow request doesn't cost them when a service manager runs out of
+    /// patience, and once more for those the last requests' rules started.
+    fn finish_for_exit(why: &str) {
+        open_requests::stop_accepting();
+        Self::leave_jobs_for_exit(why);
+        let unfinished = open_requests::finish();
+        if unfinished > 0 {
+            eprintln!(
+                "lotar {why} with {unfinished} unfinished request{} after {} seconds",
+                if unfinished == 1 { "" } else { "s" },
+                open_requests::FINISH_LIMIT.as_secs()
+            );
+        }
+        Self::leave_jobs_for_exit(why);
     }
 
     /// Before this process exits (`why`, as in "lotar (pid 1) exits for an
@@ -1159,7 +1183,8 @@ impl AgentJobService {
     /// there (DEV-964); one that only this process held, such as an
     /// automation's start in `lotar serve`, goes to the agent queue, which
     /// the next worker or server runs (DEV-1454). One the agent queue
-    /// refuses is cancelled, so its `job_cancelled` rules still run.
+    /// refuses is cancelled, so its `job_cancelled` rules still run. A second
+    /// call adds no second note to a job.
     pub fn leave_jobs_for_exit(why: &str) {
         let (unqueued, started) = {
             let Ok(mut registry) = JOB_REGISTRY.lock() else {
@@ -1210,7 +1235,9 @@ impl AgentJobService {
         let note = format!("lotar (pid {}) {why}; the next lotar process takes this job over.", std::process::id());
         for id in &started {
             update_job(id, |state| {
-                record_and_emit(state, "agent_job_progress", Some(note.clone()));
+                if !state.events.iter().any(|event| event.message.as_deref() == Some(note.as_str())) {
+                    record_and_emit(state, "agent_job_progress", Some(note.clone()));
+                }
             });
         }
         flush_event_log();

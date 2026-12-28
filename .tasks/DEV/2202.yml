@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T23:36:56.320194+00:00
-modified: 2026-12-28T01:39:59.072660+00:00
+modified: 2026-12-28T02:11:15.680623+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -69,6 +69,30 @@ comments:
     - command: cargo nextest run (targeted parent/all_repos/hub/task_list/instance tests)
       result: passed
   job: job-20261228T013458.213Z-24
+- date: 2026-12-28T02:11:07.548590+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2202` is in `main`.
+
+    - Rebased `agent/DEV-2202` onto `main` (`32118966b260`): `e3f54f2b16a3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `e3f54f2b16a3`: https://github.com/localtaskrepo/lotar/actions/runs/52205078932
+    - Fast-forwarded `main` to `e3f54f2b16a3`
+    - Amended the pending `.tasks` changes into the merged commit: `c6109a61257e`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c6109a612
+      what: 'DEV-2202 lotar list parent: finds no children across repos: parent:beta:BET-1 is always empty, and --all-repos leaves out an epic''s children in other repos'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205078932'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205078932'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52205078932'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2281f0cfd555eb124b6c55da633ba9b5bc8a22592863c80f45500f354d8e297
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44fda4677546bf836fda025cc7a7cba6f1e77aac1a637ff7a90d91ff78f99043
@@ -102,6 +126,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T23:37:30.090546+00:00
   actor: claude
@@ -187,4 +212,10 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-28T02:11:15.680623+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

@@ -359,9 +359,9 @@ impl CommandHandler for ServeHandler {
         let mut api_server = api_server::ApiServer::new();
         routes::initialize(&mut api_server);
         // Serve on the pre-bound listener; API and UI served together
-        let mut listeners = vec![&bound.listener];
-        listeners.extend(bound.extra.iter());
-        web_server::serve_listeners(&api_server, &listeners, &web_config);
+        let mut listeners = vec![bound.listener];
+        listeners.extend(bound.extra);
+        web_server::serve_listeners(&api_server, listeners, &web_config);
 
         Ok(())
     }

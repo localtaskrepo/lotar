@@ -32,6 +32,7 @@ pub mod automation;
 pub mod capabilities;
 pub mod errors;
 pub mod job_env;
+pub mod open_requests;
 pub mod services;
 pub mod supervisor;
 mod task_hooks;

@@ -1,6 +1,7 @@
 use crate::api_server::{self, HttpRequest};
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
+use lotar_agent::open_requests;
 use notify::event::EventKind;
 use notify::{Config as NotifyConfig, PollWatcher, RecursiveMode, Watcher, recommended_watcher};
 use std::collections::{HashMap, HashSet};
@@ -111,8 +112,7 @@ pub fn serve_with_config(api_server: &api_server::ApiServer, host: &str, port: u
             return;
         }
     };
-    let refs: Vec<&TcpListener> = listeners.iter().collect();
-    serve_listeners(api_server, &refs, config);
+    serve_listeners(api_server, listeners, config);
 }
 
 /// Bind `host:port`. `localhost` binds both loopback addresses (127.0.0.1
@@ -146,13 +146,15 @@ pub fn bind_host(host: &str, port: u16) -> std::io::Result<Vec<TcpListener>> {
 /// actual local address, so a listener bound to port 0 (OS-assigned) is
 /// keyed and torn down correctly. Callers should advertise the actual port
 /// from `listener.local_addr()` only after the bind has succeeded.
-pub fn serve_listener(api_server: &api_server::ApiServer, listener: &TcpListener, config: &WebServerConfig) {
-    serve_listeners(api_server, &[listener], config);
+pub fn serve_listener(api_server: &api_server::ApiServer, listener: TcpListener, config: &WebServerConfig) {
+    serve_listeners(api_server, vec![listener], config);
 }
 
 /// Serve on several already-bound listeners that share one port (the IPv4
-/// and IPv6 loopback sockets of `localhost`), one accept loop each.
-pub fn serve_listeners(api_server: &api_server::ApiServer, listeners: &[&TcpListener], config: &WebServerConfig) {
+/// and IPv6 loopback sockets of `localhost`), one accept loop each. Each
+/// loop owns its listener, so a stopping process closes it while the
+/// accepted requests finish; this never returns then (DEV-2208).
+pub fn serve_listeners(api_server: &api_server::ApiServer, listeners: Vec<TcpListener>, config: &WebServerConfig) {
     let Some(first) = listeners.first() else {
         return;
     };
@@ -185,6 +187,10 @@ pub fn serve_listeners(api_server: &api_server::ApiServer, listeners: &[&TcpList
             });
         }
     });
+    // The thread that stops the process hands its jobs on and ends it.
+    while open_requests::stopping() {
+        std::thread::park();
+    }
     // Final sweep: a peer accepted in the last iteration before the stop
     // flag was observed missed the stop handler's own sweep.
     shutdown_peer_connections(&peers, None);

@@ -85,7 +85,7 @@ fn start_server_on(port: u16) -> Result<TestServer, String> {
     let handle = thread::spawn(move || {
         let mut api = ApiServer::new();
         routes::initialize(&mut api);
-        lotar::web_server::serve_listener(&api, &listener, &lotar::web_server::WebServerConfig::default());
+        lotar::web_server::serve_listener(&api, listener, &lotar::web_server::WebServerConfig::default());
         let _ = done_tx.send(());
     });
 

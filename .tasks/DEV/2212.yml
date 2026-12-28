@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-28T01:59:52.592032+00:00
-modified: 2026-12-28T02:02:47.076644+00:00
+modified: 2026-12-28T02:11:02.977770+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -35,9 +36,21 @@ description: |-
   - [ ] All callers keep using the one function; no second formatter is added.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-28T02:02:47.076644+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-28T02:11:01.317670+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-28T02:11:02.977770+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

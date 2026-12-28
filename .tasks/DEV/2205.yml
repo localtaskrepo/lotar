@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T23:49:54.881797+00:00
-modified: 2026-12-28T01:17:32.927104+00:00
+modified: 2026-12-28T02:13:42.566799+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -66,6 +66,7 @@ comments:
   job: job-20261227T235745.619Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4d0620bf5b32d966d80b1c02f522e30dd878d85eb325108d6b0e2abe8aaf708
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dc41042075c7d4d100993468b100ad9b35f23b24cef098ab641ed3f3b164d6a
 description: |-
   When a merge hands off to the merge agent, for example after a rebase conflict, the agent has to pass CI on the exact commit it lands. If `main` moves during the run, it rebases and starts another run, even when that rebase is clean. lotar's own merge doesn't: it lands a clean rebase on the earlier passing run. In a busy repository the agent never catches up. Found in the friction pass DEV-2203.
 
@@ -167,4 +168,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-28T02:13:42.566799+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dc41042075c7d4d100993468b100ad9b35f23b24cef098ab641ed3f3b164d6a
 fix_provider: claude

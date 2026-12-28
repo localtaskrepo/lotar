@@ -5,9 +5,11 @@
 //! rules, live events and queue see each change once, in one process. The
 //! instance's record beside the queue names its address
 //! ([`crate::services::instance::instance_url`]). No running instance, or
-//! one that refuses the connection: the change is written to the files here,
-//! as before. A request the instance received and failed is not written
-//! again here: that could apply it twice. Only a refusal over a busy storage
+//! one that refuses the connection, also between two requests: the change is
+//! written to the files here, as before. A request the instance received and
+//! failed is not written again here: that could apply it twice. When the
+//! connection breaks before the answer, the error says the change may have
+//! been saved (DEV-2208). Only a refusal over a busy storage
 //! lock, which says nothing was written, is sent again by a command (DEV-1614).
 
 use crate::api_types::{
@@ -88,11 +90,13 @@ fn reachable(url: &str) -> bool {
 }
 
 impl Instance {
-    /// POST `body` to `path`; the answer's JSON, or the error it names. The
-    /// instance waits only briefly for a busy storage lock, to keep its
-    /// request threads free; a command sends the refused request again until
-    /// its own wait is over (DEV-1614).
-    fn post(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<serde_json::Value> {
+    /// POST `body` to `path`; the answer's JSON, or the error it names.
+    /// `Ok(None)`: the instance refused the connection, as one that stopped
+    /// since [`instance_for`] does, so nothing was sent. The instance waits
+    /// only briefly for a busy storage lock, to keep its request threads free;
+    /// a command sends the refused request again until its own wait is over
+    /// (DEV-1614).
+    fn post(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<Option<serde_json::Value>> {
         let start = Instant::now();
         loop {
             let answer = self.post_once(path, body);
@@ -110,7 +114,7 @@ impl Instance {
         }
     }
 
-    fn post_once(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<serde_json::Value> {
+    fn post_once(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<Option<serde_json::Value>> {
         let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(REQUEST_TIMEOUT)).http_status_as_error(false).build().into();
         let mut request = agent.post(format!("{}{path}", self.url));
         if let Some(actor) = &self.actor {
@@ -130,23 +134,37 @@ impl Instance {
                 request = request.header(crate::api_server::job_header(var), value);
             }
         }
-        let mut response = request.send_json(body).map_err(|err| LoTaRError::IoError(std::io::Error::other(format!("the instance at {}: {err}", self.url))))?;
+        let mut response = match request.send_json(body) {
+            Ok(response) => response,
+            Err(ureq::Error::ConnectionFailed) => return Ok(None),
+            Err(ureq::Error::Io(err)) if err.kind() == std::io::ErrorKind::ConnectionRefused => return Ok(None),
+            Err(err) => return Err(self.unanswered(&err)),
+        };
         let status = response.status().as_u16();
-        let mut json: serde_json::Value = response
-            .body_mut()
-            .read_json()
-            .map_err(|err| LoTaRError::SerializationError(format!("the instance at {} answered {status} without JSON: {err}", self.url)))?;
+        let mut json: serde_json::Value = response.body_mut().read_json().map_err(|err| match status {
+            // Refused, so nothing was saved.
+            400..500 => LoTaRError::SerializationError(format!("the instance at {} answered {status} without JSON: {err}", self.url)),
+            _ => self.unanswered(&err),
+        })?;
         // What the instance's rules changed, for this command to print (DEV-1779).
         if let Some(changes) = json.as_object_mut().and_then(|answer| answer.remove(crate::rule_changes::KEY)) {
             crate::rule_changes::record(serde_json::from_value::<Vec<crate::rule_changes::RuleChange>>(changes).unwrap_or_default());
         }
         if (200..300).contains(&status) {
-            return Ok(json);
+            return Ok(Some(json));
         }
         Err(error_from(status, &json["error"]))
     }
 
-    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>, keep_assignee: bool) -> LoTaRResult<UpdateAnswer> {
+    /// The request was sent and its answer didn't arrive whole.
+    fn unanswered(&self, err: &ureq::Error) -> LoTaRError {
+        LoTaRError::IoError(std::io::Error::other(format!(
+            "the instance at {} didn't answer: {err}. The change may or may not have been saved: check the ticket before sending it again",
+            self.url
+        )))
+    }
+
+    fn update(&self, id: &str, patch: &TaskUpdate, expected_modified: Option<&str>, keep_assignee: bool) -> LoTaRResult<Option<UpdateAnswer>> {
         let mut body = serde_json::to_value(patch).map_err(json_error)?;
         if let Some(fields) = body.as_object_mut() {
             // A null clears a field over REST; a field the patch leaves alone is left out.
@@ -159,18 +177,23 @@ impl Instance {
                 fields.insert("keep_assignee".into(), true.into());
             }
         }
-        let mut json = self.post("/api/tasks/update", &body)?;
+        let Some(mut json) = self.post("/api/tasks/update", &body)? else {
+            return Ok(None);
+        };
         let dto = serde_json::from_value(json["data"].take()).map_err(json_error)?;
         let deferred = serde_json::from_value(json["deferred"].take()).map_err(json_error)?;
         let dropped_job = serde_json::from_value(json["dropped_job"].take()).map_err(json_error)?;
-        Ok(UpdateAnswer { dto, deferred, dropped_job })
+        Ok(Some(UpdateAnswer { dto, deferred, dropped_job }))
     }
 
-    fn comment(&self, id: &str, request: &CommentRequest) -> LoTaRResult<AddedComment> {
+    fn comment(&self, id: &str, request: &CommentRequest) -> LoTaRResult<Option<AddedComment>> {
         let mut body = request.to_json();
         body["id"] = id.into();
-        let response: TaskCommentResponse = serde_json::from_value(self.post("/api/tasks/comment", &body)?).map_err(json_error)?;
-        Ok(AddedComment { dto: response.data, identical_open: response.open_question })
+        let Some(answer) = self.post("/api/tasks/comment", &body)? else {
+            return Ok(None);
+        };
+        let response: TaskCommentResponse = serde_json::from_value(answer).map_err(json_error)?;
+        Ok(Some(AddedComment { dto: response.data, identical_open: response.open_question }))
     }
 }
 
@@ -215,9 +238,9 @@ fn error_from(status: u16, error: &serde_json::Value) -> LoTaRError {
 pub fn send(root: &Path, project: Option<&str>, note: &dyn Fn(&str), path: &str, body: &serde_json::Value) -> Option<LoTaRResult<serde_json::Value>> {
     let instance = instance_for(root, project, note)?;
     if path.starts_with("/api/sprints/") || path.starts_with("/api/releases/") {
-        return Some(instance.post(&with_folder(path, root), body));
+        return instance.post(&with_folder(path, root), body).transpose();
     }
-    Some(instance.post(path, body))
+    instance.post(path, body).transpose()
 }
 
 /// The `data` of the instance's answer to `body` at `path`, or what `local`
@@ -258,7 +281,10 @@ fn forward_receipt(
     };
     // Archiving keeps `modified`: the whole task tells whether anything changed.
     let before = TaskService::get_including_deleted(storage, id, project.as_deref()).ok().and_then(|task| serde_json::to_value(task).ok());
-    let dto: TaskDTO = data(instance.post(path, body)?)?;
+    let Some(answer) = instance.post(path, body)? else {
+        return local(storage);
+    };
+    let dto: TaskDTO = data(answer)?;
     let changed = before != serde_json::to_value(&dto).ok();
     Ok(TaskUpdateReceipt { dto, changed, deferred: None, dropped_job: None })
 }
@@ -369,7 +395,9 @@ pub fn add(storage: &mut Storage, mut request: TaskCreate, mut options: AddOptio
     if let Some(bundle) = &options.bundle {
         body["bundle"] = bundle.as_str().into();
     }
-    let mut answer = instance.post(&with_folder("/api/tasks/add", &root), &body)?;
+    let Some(mut answer) = instance.post(&with_folder("/api/tasks/add", &root), &body)? else {
+        return FindingService::add(storage, request, options);
+    };
     let finding = serde_json::from_value(answer["finding"].take()).map_err(json_error)?;
     let similar = serde_json::from_value::<Option<_>>(answer["similar"].take()).map_err(json_error)?.unwrap_or_default();
     Ok(Added { task: data(answer)?, finding, similar })
@@ -441,13 +469,14 @@ pub fn update(storage: &mut Storage, id: &str, patch: TaskUpdate, note: &dyn Fn(
 /// another assignee than the patch's (DEV-1596).
 pub fn update_as_named(storage: &mut Storage, id: &str, patch: TaskUpdate, keep_assignee: bool, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
     let project = project_of(&storage.root_path, id);
-    let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) else {
-        return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { keep_assignee, ..TaskUpdateContext::default() });
-    };
-    let before = TaskService::get(storage, id, project.as_deref()).ok().map(|task| task.modified);
-    let UpdateAnswer { dto, deferred, dropped_job } = instance.update(id, &patch, None, keep_assignee)?;
-    let changed = before.as_deref() != Some(dto.modified.as_str());
-    Ok(TaskUpdateReceipt { dto, changed, deferred, dropped_job })
+    if let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) {
+        let before = TaskService::get(storage, id, project.as_deref()).ok().map(|task| task.modified);
+        if let Some(UpdateAnswer { dto, deferred, dropped_job }) = instance.update(id, &patch, None, keep_assignee)? {
+            let changed = before.as_deref() != Some(dto.modified.as_str());
+            return Ok(TaskUpdateReceipt { dto, changed, deferred, dropped_job });
+        }
+    }
+    TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { keep_assignee, ..TaskUpdateContext::default() })
 }
 
 /// [`update`] that also makes `edit` on the description as it is stored when
@@ -462,14 +491,18 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
     let instance = if patch.description.is_none() { instance_for(&storage.root_path, project.as_deref(), note) } else { None };
     let Some(instance) = instance else {
         // Also refuses an edit next to a new description.
-        return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { description_edit: Some(edit), ..TaskUpdateContext::default() });
+        return edit_here(storage, id, patch, edit);
     };
     let mut before = TaskService::get(storage, id, project.as_deref())?;
     let mut attempt = 1;
     loop {
         patch.description = Some(edit.apply(before.description.as_deref())?);
         match instance.update(id, &patch, Some(&before.modified), false) {
-            Ok(UpdateAnswer { dto, deferred, dropped_job }) => {
+            Ok(None) => {
+                patch.description = None;
+                return edit_here(storage, id, patch, edit);
+            }
+            Ok(Some(UpdateAnswer { dto, deferred, dropped_job })) => {
                 return Ok(TaskUpdateReceipt { changed: before.modified != dto.modified, dto, deferred, dropped_job });
             }
             Err(LoTaRError::Conflict(message)) => {
@@ -485,14 +518,21 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
     }
 }
 
+/// Make `edit` in the files here.
+fn edit_here(storage: &mut Storage, id: &str, patch: TaskUpdate, edit: DescriptionEdit) -> LoTaRResult<TaskUpdateReceipt> {
+    TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { description_edit: Some(edit), ..TaskUpdateContext::default() })
+}
+
 /// [`TaskService::add_comment_request`], through the running instance when
 /// one serves the folder.
 pub fn comment(storage: &mut Storage, id: &str, request: CommentRequest, note: &dyn Fn(&str)) -> LoTaRResult<AddedComment> {
     let project = project_of(&storage.root_path, id);
-    match instance_for(&storage.root_path, project.as_deref(), note) {
-        Some(instance) => instance.comment(id, &request),
-        None => TaskService::add_comment_request(storage, id, request),
+    if let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note)
+        && let Some(added) = instance.comment(id, &request)?
+    {
+        return Ok(added);
     }
+    TaskService::add_comment_request(storage, id, request)
 }
 
 #[cfg(test)]
@@ -510,6 +550,16 @@ mod tests {
         assert_eq!(read(404, serde_json::json!({"message": "Project 'x' not found"})).to_string(), "Project 'x' not found");
         assert_eq!(read(409, serde_json::json!({"message": "changed"})).to_string(), "Conflict: changed");
         assert_eq!(read(500, serde_json::json!({"message": "broken"})).to_string(), "Serialization error: broken");
+    }
+
+    /// The instance stopped after [`instance_for`] found it (DEV-2208).
+    #[test]
+    fn a_connection_refused_after_the_check_sent_nothing() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        drop(listener);
+        let instance = Instance { url, actor: None, project_is_prefix: false };
+        assert!(matches!(instance.post("/api/tasks/add", &serde_json::json!({"title": "x"})), Ok(None)));
     }
 
     #[test]
