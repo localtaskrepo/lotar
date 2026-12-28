@@ -116,20 +116,15 @@ export function formatDateTime(value?: string | Date | null, opts?: { empty?: st
     return date.toLocaleString()
 }
 
-const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-
-const relativeUnits: Array<{ unit: Intl.RelativeTimeFormatUnit; ms: number }> = [
-    { unit: 'year', ms: 1000 * 60 * 60 * 24 * 365 },
-    { unit: 'month', ms: 1000 * 60 * 60 * 24 * 30 },
-    { unit: 'week', ms: 1000 * 60 * 60 * 24 * 7 },
-    { unit: 'day', ms: 1000 * 60 * 60 * 24 },
-    { unit: 'hour', ms: 1000 * 60 * 60 },
-    { unit: 'minute', ms: 1000 * 60 },
-    { unit: 'second', ms: 1000 },
-]
+// Only a day gets a calendar word ("yesterday"): "last week" or "last month" would claim a week or month the time may
+// not be in.
+const calendarFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+const countFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'always' })
 
 /**
  * Format a timestamp as a localized relative time ("3 days ago", "in 2 hours").
+ * Days count local calendar days. A count that rounds up to a full next unit
+ * moves to that unit ("1 hour ago", not "60 minutes ago").
  * Unparseable values are returned unchanged; empty values yield `opts.empty`
  * (default '').
  */
@@ -137,12 +132,24 @@ export function formatRelativeTime(value?: string | null, opts?: { empty?: strin
     if (!value) return opts?.empty ?? ''
     const timestamp = safeTimestamp(value)
     if (timestamp === null) return value
-    const diff = timestamp - (opts?.now ?? Date.now())
-    for (const { unit, ms } of relativeUnits) {
-        if (Math.abs(diff) >= ms || unit === 'second') {
-            const amount = Math.round(diff / ms)
-            return relativeTimeFormatter.format(amount, unit)
-        }
-    }
-    return new Date(timestamp).toLocaleString()
+    const now = opts?.now ?? Date.now()
+    const sign = timestamp < now ? -1 : 1
+    const elapsed = Math.abs(timestamp - now)
+
+    const seconds = Math.round(elapsed / 1000)
+    if (seconds < 60) return calendarFormatter.format(sign * seconds, 'second')
+    const minutes = Math.round(elapsed / (60 * 1000))
+    if (minutes < 60) return countFormatter.format(sign * minutes, 'minute')
+    // Rounded, because a day with a clock change has 23 or 25 hours.
+    const days = Math.round(
+        Math.abs(startOfLocalDay(new Date(timestamp)).getTime() - startOfLocalDay(new Date(now)).getTime()) /
+            MS_PER_DAY,
+    )
+    const hours = Math.round(elapsed / (60 * 60 * 1000))
+    if (hours < 24 || days === 0) return countFormatter.format(sign * Math.min(hours, 23), 'hour')
+    if (days < 7) return calendarFormatter.format(sign * days, 'day')
+    if (days < 30) return countFormatter.format(sign * Math.round(days / 7), 'week')
+    const months = Math.round(days / (365 / 12))
+    if (months < 12) return countFormatter.format(sign * months, 'month')
+    return countFormatter.format(sign * Math.round(days / 365), 'year')
 }
