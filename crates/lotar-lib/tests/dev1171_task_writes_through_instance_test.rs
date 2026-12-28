@@ -208,70 +208,74 @@ fn mcp_task_writes_go_through_the_running_instance() {
     assert_eq!(task(&ws, "OTHE/2.yml")["reporter"], "tester", "the MCP server's identity, not the instance's");
 }
 
-/// MCP `task_create` takes type, priority and status from the MCP server's
-/// branch and the tag from its folder, also through an instance that runs
-/// elsewhere in the checkout.
-#[test]
-fn mcp_task_create_infers_from_its_own_branch_and_folder() {
-    crate::common::require_git();
-    let ws = workspace();
-    std::fs::write(
-        ws.fixtures.tasks_root.join("config.yml"),
-        "default.project: TEST\nissue.states: [Todo, InProgress, Done]\nissue.types: [Feature, Bug, Chore]\nissue.priorities: [Low, Medium, High]\nissue.tags: ['*']\nbranch:\n  priority_aliases: { fix: High }\n  status_aliases: { fix: InProgress }\n",
-    )
-    .unwrap();
-    for args in [&["init", "-q"][..], &["checkout", "-q", "-b", "fix/crash"]] {
-        assert!(Command::new("git").current_dir(&ws.root).args(args).status().unwrap().success());
+mod git_required {
+    use super::*;
+
+    /// MCP `task_create` takes type, priority and status from the MCP server's
+    /// branch and the tag from its folder, also through an instance that runs
+    /// elsewhere in the checkout.
+    #[test]
+    fn mcp_task_create_infers_from_its_own_branch_and_folder() {
+        crate::common::require_git();
+        let ws = workspace();
+        std::fs::write(
+            ws.fixtures.tasks_root.join("config.yml"),
+            "default.project: TEST\nissue.states: [Todo, InProgress, Done]\nissue.types: [Feature, Bug, Chore]\nissue.priorities: [Low, Medium, High]\nissue.tags: ['*']\nbranch:\n  priority_aliases: { fix: High }\n  status_aliases: { fix: InProgress }\n",
+        )
+        .unwrap();
+        for args in [&["init", "-q"][..], &["checkout", "-q", "-b", "fix/crash"]] {
+            assert!(Command::new("git").current_dir(&ws.root).args(args).status().unwrap().success());
+        }
+        let api = ws.root.join("packages/api");
+        std::fs::create_dir_all(&api).unwrap();
+        let inferred = |path: &str| {
+            let ticket = task(&ws, path);
+            (ticket["type"].clone(), ticket["priority"].clone(), ticket["status"].clone(), ticket["tags"].clone())
+        };
+
+        mcp(&ws, &api, &[("task_create", serde_json::json!({"title": "alone", "project": "TEST"}))]);
+        let alone = inferred("TEST/2.yml");
+        assert_eq!(alone.0, "Bug", "{alone:?}");
+        assert_eq!(alone.1, "High", "{alone:?}");
+        assert_eq!(alone.2, "InProgress", "{alone:?}");
+        assert_eq!(alone.3, serde_yaml_ng::to_value(["api"]).unwrap(), "{alone:?}");
+
+        let _server = serve(&ws);
+        mcp(&ws, &api, &[("task_create", serde_json::json!({"title": "through", "project": "TEST"}))]);
+        assert_eq!(inferred("TEST/3.yml"), alone, "the same through the instance");
+        let log = std::fs::read_to_string(&ws.log).unwrap_or_default();
+        assert!(log.contains("created TEST-3 server"), "{log}");
     }
-    let api = ws.root.join("packages/api");
-    std::fs::create_dir_all(&api).unwrap();
-    let inferred = |path: &str| {
-        let ticket = task(&ws, path);
-        (ticket["type"].clone(), ticket["priority"].clone(), ticket["status"].clone(), ticket["tags"].clone())
-    };
 
-    mcp(&ws, &api, &[("task_create", serde_json::json!({"title": "alone", "project": "TEST"}))]);
-    let alone = inferred("TEST/2.yml");
-    assert_eq!(alone.0, "Bug", "{alone:?}");
-    assert_eq!(alone.1, "High", "{alone:?}");
-    assert_eq!(alone.2, "InProgress", "{alone:?}");
-    assert_eq!(alone.3, serde_yaml_ng::to_value(["api"]).unwrap(), "{alone:?}");
+    /// DEV-2195: a branch alias to a priority the project doesn't have is
+    /// ignored, by MCP `task_create` and `lotar add`, alone and through an instance.
+    #[test]
+    fn a_branch_alias_to_a_priority_the_project_lacks_is_ignored() {
+        crate::common::require_git();
+        let ws = workspace();
+        std::fs::write(
+            ws.fixtures.tasks_root.join("config.yml"),
+            "default.project: TEST\nissue.priorities: [Low, High, Urgent]\nbranch:\n  priority_aliases: { hotfix: Urgent }\n",
+        )
+        .unwrap();
+        std::fs::write(ws.fixtures.tasks_root.join("TEST/config.yml"), "issue.priorities: [Low, High]\n").unwrap();
+        for args in [&["init", "-q"][..], &["checkout", "-q", "-b", "hotfix/crash"]] {
+            assert!(Command::new("git").current_dir(&ws.root).args(args).status().unwrap().success());
+        }
+        let create = || {
+            mcp(&ws, &ws.root, &[("task_create", serde_json::json!({"title": "from MCP", "project": "TEST"}))]);
+            lotar(&ws, "cli").succeeds(&["add", "from the CLI"]);
+        };
 
-    let _server = serve(&ws);
-    mcp(&ws, &api, &[("task_create", serde_json::json!({"title": "through", "project": "TEST"}))]);
-    assert_eq!(inferred("TEST/3.yml"), alone, "the same through the instance");
-    let log = std::fs::read_to_string(&ws.log).unwrap_or_default();
-    assert!(log.contains("created TEST-3 server"), "{log}");
-}
-
-/// DEV-2195: a branch alias to a priority the project doesn't have is
-/// ignored, by MCP `task_create` and `lotar add`, alone and through an instance.
-#[test]
-fn a_branch_alias_to_a_priority_the_project_lacks_is_ignored() {
-    crate::common::require_git();
-    let ws = workspace();
-    std::fs::write(
-        ws.fixtures.tasks_root.join("config.yml"),
-        "default.project: TEST\nissue.priorities: [Low, High, Urgent]\nbranch:\n  priority_aliases: { hotfix: Urgent }\n",
-    )
-    .unwrap();
-    std::fs::write(ws.fixtures.tasks_root.join("TEST/config.yml"), "issue.priorities: [Low, High]\n").unwrap();
-    for args in [&["init", "-q"][..], &["checkout", "-q", "-b", "hotfix/crash"]] {
-        assert!(Command::new("git").current_dir(&ws.root).args(args).status().unwrap().success());
+        create();
+        let _server = serve(&ws);
+        create();
+        for number in 2..=5 {
+            assert_eq!(task(&ws, &format!("TEST/{number}.yml"))["priority"], "Low", "TEST-{number}");
+        }
+        let log = std::fs::read_to_string(&ws.log).unwrap_or_default();
+        assert!(log.contains("created TEST-4 server") && log.contains("created TEST-5 server"), "{log}");
     }
-    let create = || {
-        mcp(&ws, &ws.root, &[("task_create", serde_json::json!({"title": "from MCP", "project": "TEST"}))]);
-        lotar(&ws, "cli").succeeds(&["add", "from the CLI"]);
-    };
-
-    create();
-    let _server = serve(&ws);
-    create();
-    for number in 2..=5 {
-        assert_eq!(task(&ws, &format!("TEST/{number}.yml"))["priority"], "Low", "TEST-{number}");
-    }
-    let log = std::fs::read_to_string(&ws.log).unwrap_or_default();
-    assert!(log.contains("created TEST-4 server") && log.contains("created TEST-5 server"), "{log}");
 }
 
 /// DEV-1679: a folder tag the project doesn't allow is left out, by MCP
