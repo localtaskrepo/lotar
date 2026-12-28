@@ -1,16 +1,53 @@
 title: Merge hand-off after a refused git push doesn't keep the full output, and quoted output contains colour codes
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-28T04:35:02.484047+00:00
-modified: 2026-12-28T04:35:32.735127+00:00
+modified: 2026-12-28T05:47:49.163343+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1872
   - DEV-2218
+comments:
+- date: 2026-12-28T05:47:23.094453+00:00
+  author: claude
+  text: |-
+    A failed `git push` try now keeps all its output in a file the comment names, and quoted output has no colour codes.
+
+    - **Push files:** `<JOB_ID>.push-<n>.log` next to the job's log, for a refused try and one stopped at its limit. Try 1's file is also named when try 2 passes, and a try's own when the remote took the commit anyway.
+    - **No file:** the try passed or printed nothing, job logs are off, or the file can't be written. The push goes on.
+    - **Clean-up:** push files count to the job log's size and go with it, as check files do.
+    - **Colour codes:** removed from quoted push, check, install, finding check, CI log and commit hook output. `gh` prints them as `^[[33m`; that form goes too. `[1/1]` and `✖` stay, and the files are unchanged.
+    - **Tests:** the new merge tests for push files and colour codes failed on the old code first. The logs-off test passed there too, as it guards today's behaviour.
+    - **One test fix on the way:** my colour code test read files after its temporary repo was gone; it passes since.
+    - **Overlap with main:** none.
+    - **Docs:** `docs/help/agent.md`.
+  report:
+    commits:
+    - hash: 77f17c6d5507712c76963c25bf42a58b077384c8
+      what: keep each failed push try's output in a file, quote output without colour codes
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately
+    - command: cargo nextest run (dev605_merge_without_agent_test, merge, agent_log_service, text, process_runner)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261228T053518.974Z-37
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c741e57257fa224bbdbac72cada36d67feec403caeb734c9633a48c135b6b0d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a85ce0cb88a270c5f5bbc39d0df597d775864ffd7c7172cbec41b6d2609745
 description: |-
   When `git push` is refused twice, lotar's hand-off comment quotes the last 30 lines of the second try and nothing else. The rest of the hook's output is not kept, and the first try's output is not mentioned. Colour codes stay in the quoted text.
 
@@ -23,13 +60,13 @@ description: |-
   - Nothing in `merge.rs` removes colour codes from output it quotes.
 
   ## Done when
-  - [ ] Failing tests first, for the kept push output and for the colour codes.
-  - [ ] After a failed `git push` try, all of its output is in a file in the job log folder, as for a failed check. The hand-off comment names the file of each try that printed something.
-  - [ ] This covers a refused try and one stopped at its time limit. A push that passes on the second try also names the first try's file. A try that passes, or prints nothing, leaves no file.
-  - [ ] With job logs off, or when the file can't be written, the push goes on and the comment is as today.
-  - [ ] Output quoted in merge comments (push, checks, install, CI log) has no terminal colour codes; other text, such as `[1/1]` or `✖`, stays as it was. The files keep the output unchanged.
-  - [ ] Push files are removed together with the job's other logs, as check files are.
-  - [ ] `docs/help/agent.md` describes it where it describes the check files.
+  - [x] Failing tests first, for the kept push output and for the colour codes.
+  - [x] After a failed `git push` try, all of its output is in a file in the job log folder, as for a failed check. The hand-off comment names the file of each try that printed something.
+  - [x] This covers a refused try and one stopped at its time limit. A push that passes on the second try also names the first try's file. A try that passes, or prints nothing, leaves no file.
+  - [x] With job logs off, or when the file can't be written, the push goes on and the comment is as today.
+  - [x] Output quoted in merge comments (push, checks, install, CI log) has no terminal colour codes; other text, such as `[1/1]` or `✖`, stays as it was. The files keep the output unchanged.
+  - [x] Push files are removed together with the job's other logs, as check files are.
+  - [x] `docs/help/agent.md` describes it where it describes the check files.
 tags:
 - spare
 history:
@@ -49,3 +86,64 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T05:36:34.851104+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T05:36:41.788304+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c741e57257fa224bbdbac72cada36d67feec403caeb734c9633a48c135b6b0d
+- at: 2026-12-28T05:47:19.946449+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:20.382208+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:20.943183+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:21.403811+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:21.890432+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:22.349287+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:22.776847+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T05:47:33.590879+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T05:47:49.163343+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a85ce0cb88a270c5f5bbc39d0df597d775864ffd7c7172cbec41b6d2609745
+fix_provider: claude

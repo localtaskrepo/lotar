@@ -1,15 +1,15 @@
 title: 'Web Configuration page splits list entries at commas: member ''Doe, Jane'' becomes two, and a ticket pattern like [A-Z]{2,}-\d+ can''t be saved'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T03:00:40.611796+00:00
-modified: 2026-12-28T04:53:23.906606+00:00
+modified: 2026-12-28T05:21:12.709480+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2213
+  - DEV-1523
 comments:
 - date: 2026-12-28T04:02:57.451548+00:00
   author: claude
@@ -62,9 +62,45 @@ comments:
     - command: cargo nextest run --cargo-profile dev -E 'test(/config/) | test(/dev2214/)'
       result: passed
   job: job-20261228T040314.331Z-4
+- date: 2026-12-28T05:18:13.161205+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2214` is in `main`.
+
+    - Rebased `agent/DEV-2214` onto `main` (`eab1e30066e1`): `cfa573d280a5`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `cfa573d280a5`: https://github.com/localtaskrepo/lotar/actions/runs/52228018047
+    - Fast-forwarded `main` to `cfa573d280a5`
+    - Amended the pending `.tasks` changes into the merged commit: `8035a39de216`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8035a39de
+      what: 'DEV-2214 Web Configuration page splits list entries at commas: member ''Doe, Jane'' becomes two, and a ticket pattern like [A-Z]{2,}-\d+ can''t be saved'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52228018047'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52228018047'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52228018047'
+- date: 2026-12-28T05:20:58.766760+00:00
+  author: automation
+  text: DEV-2214 is on main (`@localtaskrepo/lotar` at `8035a39de`, `step lotar` at `8035a39de`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8035a39de216fc7f493f3685963e7f21c5ea9cbe
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4656926419929186c6371e004a86d2f91d6724320ab41b69f908d78bf9ec74f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd6b5cb21d8801037a3ac344dcbe3aefc61e9857f61c437c3c3512d82f73d49e
+releases:
+- 34
 description: |-
   The web Configuration page joins every list setting with commas before it saves (`normalizeCsv` in `view/utils/configFieldRules.ts`), and the server splits that text at each comma. An entry that contains a comma is broken apart.
 
@@ -97,7 +133,6 @@ description: |-
 tags:
 - web
 - spare
-- job-paused
 history:
 - at: 2026-12-28T03:00:42.358808+00:00
   actor: claude
@@ -199,4 +234,43 @@ history:
   - field: tags
     old: web, spare
     new: web, spare, job-paused
+- at: 2026-12-28T05:18:14.699013+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web, spare, job-paused
+    new: web, spare, live-pending
+- at: 2026-12-28T05:20:58.323101+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T05:20:59.133156+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T05:20:59.921841+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, spare, live-pending
+    new: web, spare, live-closing
+- at: 2026-12-28T05:21:01.417617+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T05:21:12.327460+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T05:21:12.709480+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, spare, live-closing
+    new: web, spare
 fix_provider: claude

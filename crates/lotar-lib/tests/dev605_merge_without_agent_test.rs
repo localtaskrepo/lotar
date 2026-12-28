@@ -1419,7 +1419,8 @@ fn without_a_finding_check_a_finding_ticket_lands() {
 /// another merge on main first (an empty commit) and counts down. A file
 /// `in_progress` keeps the run going. `jobs-<attempt>` holds what the jobs
 /// question prints; without it GitHub doesn't answer. `log-<attempt>`
-/// replaces the failed jobs' log, `annotations-<job id>` holds a job's
+/// replaces the failed jobs' log, `no-log` makes that question fail as for
+/// a job that never started, `annotations-<job id>` holds a job's
 /// annotations, and `rerun-refused` makes `gh run rerun` fail. With a file
 /// `rerun-elsewhere` something else starts the next attempt right after
 /// `gh run list` (DEV-1817), so `gh run rerun` is refused; the attempt is
@@ -1451,7 +1452,8 @@ case "$1 $2" in
   "run view") attempt=$(cat "{dir}/attempt"); what="$4 $5"
     while [ $# -gt 0 ]; do [ "$1" = --attempt ] && attempt=$2; shift; done
     set -- run view 7 $what
-    if [ "$4" = --log-failed ]; then cat "{dir}/log-$attempt" 2>/dev/null || echo "rust_checks  Run tests  FAIL lotar::flaky_test"
+    if [ "$4" = --log-failed ] && [ -f "{dir}/no-log" ]; then echo "log not found: 1" >&2; exit 1
+    elif [ "$4" = --log-failed ]; then cat "{dir}/log-$attempt" 2>/dev/null || echo "rust_checks  Run tests  FAIL lotar::flaky_test"
     elif [ "$5" = jobs ]; then cat "{dir}/jobs-$attempt"
     elif [ -f "{dir}/run-unknown" ]; then echo "HTTP 502" >&2; exit 1
     else
@@ -1839,6 +1841,142 @@ fn a_failed_ci_job_whose_rerun_gets_no_runner_hands_off_with_the_first_log() {
     let prompt = prompt.expect("the merge agent started");
     assert!(prompt.contains("GitHub had no runner for `test (macos-latest)`"), "{prompt}");
     assert!(prompt.contains("Failed: `test (macos-latest)`") && prompt.contains("FAIL lotar::flaky_test"), "{prompt}");
+}
+
+/// DEV-2219: GitHub refuses to start a job over the account's billing. The
+/// job ends as `failure` without a step, and only its note says why.
+const REFUSED: &[(&str, &str, usize)] = &[("verify", "failure", 0), ("publish", "skipped", 0)];
+const REFUSED_NOTE: &str = "The job was not started because recent account payments have failed or your spending limit needs to be increased.";
+
+/// Every attempt ends with `jobs`, and GitHub has no log for them.
+fn refuse_jobs(state: &Path, jobs: &[(&str, &str, usize)], note: &str) {
+    for attempt in 1..=2 {
+        set_jobs(state, attempt, jobs);
+    }
+    fs::write(state.join("no-log"), "").expect("write no-log");
+    fs::write(state.join("annotations-1"), format!("{note}\n")).expect("write annotations");
+}
+
+#[test]
+fn a_ci_job_github_refuses_to_start_runs_the_checks_here() {
+    for rerun_refused in [false, true] {
+        let (repo, status, prompt, log) = merge_with_failed_ci("test -f feature.txt", |state| {
+            refuse_jobs(state, REFUSED, REFUSED_NOTE);
+            if rerun_refused {
+                fs::write(state.join("rerun-refused"), "").expect("write rerun-refused");
+            }
+        });
+
+        assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+        assert_eq!(log.matches("run rerun 7 --failed").count(), 1, "{log}");
+        let comments = repo.comments();
+        let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+        let why = format!(
+            "Ran the checks here, under the machine's check lock: GitHub didn't start `verify` (its note: \"{REFUSED_NOTE}\") in the CI run https://github.com/o/r/actions/runs/7, "
+        );
+        assert!(merged.text.contains(&why), "{}", merged.text);
+        assert!(merged.text.contains(if rerun_refused { "run 7 cannot be rerun" } else { "also when it reran" }), "{}", merged.text);
+        assert!(!merged.text.contains("log not found"), "{}", merged.text);
+        assert_eq!(check_results(merged), vec![("test -f feature.txt", "passed")]);
+    }
+}
+
+/// Fail-fast cancels the jobs that wait next to a refused one: they had no
+/// missing runner, and nothing failed.
+#[test]
+fn a_ci_job_cancelled_next_to_a_refused_one_runs_the_checks_here() {
+    let (repo, status, prompt, _) = merge_with_failed_ci("test -f feature.txt", |state| {
+        refuse_jobs(state, &[("verify", "failure", 0), ("test", "cancelled", 0)], REFUSED_NOTE);
+        fs::write(state.join("annotations-2"), "The operation was canceled.\n").expect("write annotations");
+    });
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("GitHub didn't start `verify`") && !merged.text.contains("no runner"), "{}", merged.text);
+}
+
+#[test]
+fn a_refused_ci_job_whose_checks_fail_here_hands_off() {
+    let (repo, _, prompt, _) = merge_with_failed_ci("echo broken here; false", |state| refuse_jobs(state, REFUSED, REFUSED_NOTE));
+
+    let prompt = prompt.expect("the merge agent started");
+    assert!(prompt.contains("broken here"), "{prompt}");
+    assert!(!repo.on_main("feature.txt"));
+    let comments = repo.comments();
+    let handed = comments.iter().find(|comment| comment.text.contains("needs the merge agent")).expect("the hand-off comment");
+    let checks = &handed.report.as_ref().expect("a report").checks;
+    assert!(checks.iter().any(|check| check.result == "failed"), "{checks:?}");
+    assert!(checks.iter().all(|check| !check.reason.as_deref().unwrap_or_default().contains("on CI")), "{checks:?}");
+}
+
+#[test]
+fn a_ci_job_refused_on_the_first_attempt_lands_when_the_rerun_passes() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["failure", "success"]);
+    refuse_jobs(state.path(), REFUSED, REFUSED_NOTE);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains(REFUSED_NOTE) && !merged.text.contains("log not found"), "{}", merged.text);
+}
+
+#[test]
+fn a_failed_ci_job_next_to_a_refused_one_hands_off() {
+    let (repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+        refuse_jobs(state, &[("verify", "failure", 0), ("test", "failure", 8)], REFUSED_NOTE);
+        fs::remove_file(state.join("no-log")).expect("a log");
+    });
+
+    let prompt = prompt.expect("the merge agent started");
+    assert!(prompt.contains(&format!("Failed: `test`. GitHub didn't start `verify` (its note: \"{REFUSED_NOTE}\").")), "{prompt}");
+    assert!(prompt.contains("FAIL lotar::flaky_test"), "{prompt}");
+    let comments = repo.comments();
+    let handed = comments.iter().find(|comment| comment.text.contains("needs the merge agent")).expect("the hand-off comment");
+    assert_eq!(check_results(handed), vec![("true", "failed")]);
+}
+
+/// The rerun didn't disprove the failure: GitHub refused the job itself, or
+/// fail-fast cancelled it next to a refused one.
+#[test]
+fn a_failed_ci_job_that_never_runs_again_next_to_a_refusal_hands_off() {
+    let refused: &[(&str, &str, usize)] = &[("test", "failure", 0)];
+    let cancelled: &[(&str, &str, usize)] = &[("verify", "failure", 0), ("test", "cancelled", 0)];
+    for rerun in [refused, cancelled] {
+        let (_repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+            set_jobs(state, 1, &[("test", "failure", 8)]);
+            set_jobs(state, 2, rerun);
+            fs::write(state.join("annotations-1"), REFUSED_NOTE).expect("write annotations");
+            fs::write(state.join("annotations-2"), "The operation was canceled.\n").expect("write annotations");
+        });
+
+        let prompt = prompt.expect("the merge agent started");
+        assert!(prompt.contains("Its first attempt: Failed: `test`.") && prompt.contains(REFUSED_NOTE), "{prompt}");
+    }
+}
+
+#[test]
+fn a_ci_job_without_a_step_and_with_another_or_no_note_hands_off() {
+    for note in [Some("The self-hosted runner lost communication with the server."), None] {
+        let (repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+            refuse_jobs(state, REFUSED, note.unwrap_or_default());
+            if note.is_none() {
+                fs::remove_file(state.join("annotations-1")).expect("no answer about the note");
+            }
+        });
+
+        let prompt = prompt.expect("the merge agent started");
+        let failed = note.map_or("Failed: `verify`.".to_string(), |note| format!("Failed: `verify` (GitHub's note: \"{note}\")."));
+        assert!(prompt.contains(&failed), "{prompt}");
+        let comments = repo.comments();
+        let handed = comments.iter().find(|comment| comment.text.contains("needs the merge agent")).expect("the hand-off comment");
+        assert_eq!(check_results(handed), vec![("true", "failed")]);
+    }
 }
 
 #[test]

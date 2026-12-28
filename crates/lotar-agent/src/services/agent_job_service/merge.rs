@@ -75,6 +75,9 @@ const CI_MAX_ERRORS: usize = 10;
 const CI_JOBS_FILTER: &str = "[.jobs[] | {databaseId, name, conclusion, steps: (.steps | length)}]";
 /// GitHub's note on a job it found no runner for.
 const CI_NO_RUNNER_NOTE: &str = "not acquired by Runner";
+/// GitHub's note on a job it refused to start, such as over the account's
+/// payments or spending limit (DEV-2219).
+const CI_NOT_STARTED_NOTE: &str = "The job was not started because";
 /// Lines of a failed run's log (`gh run view --log-failed`) a hand-off quotes.
 const CI_LOG_LINES: usize = 60;
 
@@ -284,7 +287,7 @@ fn ci_remote(root: &Path, main: &str) -> String {
 enum CiRun {
     /// The run passed on the pushed commit: its URL and how long the merge waited.
     Passed { url: String, took: Duration, note: Option<String> },
-    /// GitHub couldn't be used, or had no runner: the checks run here, under the lock.
+    /// GitHub couldn't be used, had no runner or refused to start a job: the checks run here, under the lock.
     Unavailable(String),
 }
 
@@ -316,9 +319,12 @@ struct GhJob {
     name: String,
     #[serde(default)]
     conclusion: String,
-    /// How many steps it has: none when it never got a runner.
+    /// How many steps it has: none when it never ran.
     #[serde(default)]
     steps: usize,
+    /// GitHub's note on a failed job without a step.
+    #[serde(skip)]
+    note: Option<String>,
 }
 
 /// The jobs of a failed run's attempt that didn't pass (DEV-1672).
@@ -328,28 +334,47 @@ struct UnsuccessfulJobs {
     failed: Vec<GhJob>,
     /// GitHub found no runner for them, and cancelled them.
     no_runner: Vec<GhJob>,
+    /// GitHub refused to start them, as its note says (DEV-2219).
+    refused: Vec<GhJob>,
     /// Cancelled while they waited for a runner, because another job failed.
     never_started: Vec<GhJob>,
 }
 
 impl UnsuccessfulJobs {
-    /// Whether missing runners are all that kept the run from passing.
-    fn only_lacked_runners(&self) -> bool {
-        self.failed.is_empty() && !self.no_runner.is_empty()
+    /// Whether jobs GitHub didn't run are all that kept the run from passing.
+    fn only_unrun(&self) -> bool {
+        self.failed.is_empty() && !(self.no_runner.is_empty() && self.refused.is_empty())
+    }
+
+    /// Which jobs GitHub didn't run, and why; empty when there are none.
+    fn unrun_text(&self) -> String {
+        let mut parts = Vec::new();
+        if !self.no_runner.is_empty() {
+            parts.push(format!("GitHub had no runner for {}", job_names(&self.no_runner)));
+        }
+        if !self.refused.is_empty() {
+            let mut notes: Vec<_> = self.refused.iter().filter_map(|job| job.note.as_deref()).map(|note| format!("\"{note}\"")).collect();
+            notes.sort();
+            notes.dedup();
+            parts.push(format!("GitHub didn't start {} (its note: {})", job_names(&self.refused), notes.join(", ")));
+        }
+        parts.join(", and ")
     }
 
     /// A sentence per kind of job: what failed, and what never ran.
     fn text(&self) -> String {
         let mut parts = Vec::new();
         if !self.failed.is_empty() {
-            let failed = self.failed.iter().map(|job| match job.conclusion.as_str() {
-                "failure" => format!("`{}`", job.name),
-                other => format!("`{}` ({other})", job.name),
+            let failed = self.failed.iter().map(|job| match (job.conclusion.as_str(), &job.note) {
+                ("failure", Some(note)) => format!("`{}` (GitHub's note: \"{note}\")", job.name),
+                ("failure", None) => format!("`{}`", job.name),
+                (other, _) => format!("`{}` ({other})", job.name),
             });
             parts.push(format!("Failed: {}.", failed.collect::<Vec<_>>().join(", ")));
         }
-        if !self.no_runner.is_empty() {
-            parts.push(format!("GitHub had no runner for {}.", job_names(&self.no_runner)));
+        let unrun = self.unrun_text();
+        if !unrun.is_empty() {
+            parts.push(format!("{unrun}."));
         }
         if !self.never_started.is_empty() {
             parts.push(format!("Cancelled before it started: {}.", job_names(&self.never_started)));
@@ -373,18 +398,19 @@ struct CiFailure {
 }
 
 impl CiFailure {
-    /// The jobs when only missing runners kept the attempt from passing.
-    fn lacked_runners(&self) -> Option<&UnsuccessfulJobs> {
-        self.jobs.as_ref().filter(|jobs| jobs.only_lacked_runners())
+    /// The jobs when only ones GitHub didn't run kept the attempt from passing.
+    fn only_unrun(&self) -> Option<&UnsuccessfulJobs> {
+        self.jobs.as_ref().filter(|jobs| jobs.only_unrun())
     }
 
-    /// Whether a job without a runner in this attempt failed in `earlier`,
+    /// Whether a job that didn't run in this attempt failed in `earlier`,
     /// or may have: its failure still stands.
     fn leaves_failure_of(&self, earlier: &Self) -> bool {
         let (Some(jobs), Some(before)) = (&self.jobs, &earlier.jobs) else {
             return true;
         };
-        jobs.no_runner.iter().any(|job| before.failed.iter().any(|failed| failed.name == job.name))
+        let mut unrun = jobs.no_runner.iter().chain(&jobs.refused).chain(&jobs.never_started);
+        unrun.any(|job| before.failed.iter().any(|failed| failed.name == job.name))
     }
 
     /// The jobs and their log, for the merge comment.
@@ -923,8 +949,8 @@ impl Merge<'_> {
                 self.progress(&format!("The CI run {url} is being rerun already: waiting for its attempt {}", newer.attempt));
                 self.done.push(format!("Didn't rerun the CI run {url}, but {waits}: {refused}"));
             } else if let Some(refused) = refused {
-                if let Some(jobs) = failure.lacked_runners() {
-                    return Ok(CiRun::Unavailable(format!("GitHub had no runner for {} in the CI run {url}, and {refused}", job_names(&jobs.no_runner))));
+                if let Some(jobs) = failure.only_unrun() {
+                    return Ok(CiRun::Unavailable(format!("{} in the CI run {url}, and {refused}", jobs.unrun_text())));
                 }
                 return Err(self.ci_failed(checks, &url, format!("the CI run {url} failed, and {refused}\n\n{}", failure.text())));
             }
@@ -942,31 +968,31 @@ impl Merge<'_> {
         }
         match done.conclusion.as_str() {
             "success" => {
-                let note = first.map(|first| match first.lacked_runners() {
-                    Some(jobs) => format!("GitHub had no runner for {} in its first attempt; the rerun got one.", job_names(&jobs.no_runner)),
+                let note = first.map(|first| match first.only_unrun() {
+                    Some(jobs) => format!("{} in its first attempt; the rerun passed.", jobs.unrun_text()),
                     None => format!("Its first attempt failed, then its failed jobs passed when rerun. The first attempt: {}", first.text()),
                 });
                 Ok(CiRun::Passed { url, took: started.elapsed(), note })
             }
             "failure" | "timed_out" => {
                 let last = self.ci_failure(gh, dir, &done)?;
-                // A job that failed and then got no runner still counts as failed.
+                // A job that failed and then didn't run again still counts as failed.
                 let unproven = first.as_ref().filter(|first| last.leaves_failure_of(first));
-                if let (Some(jobs), None) = (last.lacked_runners(), unproven) {
-                    let names = job_names(&jobs.no_runner);
+                if let (Some(jobs), None) = (last.only_unrun(), unproven) {
+                    let unrun = jobs.unrun_text();
                     let before = match &first {
-                        Some(first) if first.lacked_runners().is_none() => {
+                        Some(first) if first.only_unrun().is_none() => {
                             format!(" when its failed jobs reran. Its first attempt failed on other jobs, which passed since: {}", first.text())
                         }
                         Some(_) => ", also when it reran".to_string(),
                         None => String::new(),
                     };
-                    return Ok(CiRun::Unavailable(format!("GitHub had no runner for {names} in the CI run {url}{before}")));
+                    return Ok(CiRun::Unavailable(format!("{unrun} in the CI run {url}{before}")));
                 }
                 let again = if first.is_some() { ", and again when its failed jobs reran" } else { "" };
                 // Without a failed job of its own, the last attempt says nothing about the failure.
                 let earlier =
-                    unproven.filter(|_| last.lacked_runners().is_some()).map(|first| format!("\n\nIts first attempt: {}", first.text())).unwrap_or_default();
+                    unproven.filter(|_| last.only_unrun().is_some()).map(|first| format!("\n\nIts first attempt: {}", first.text())).unwrap_or_default();
                 Err(self.ci_failed(checks, &url, format!("the CI run {url} failed on `{}`{again}. {}{earlier}", short(head), last.text())))
             }
             other => Ok(CiRun::Unavailable(format!("the CI run {url} ended `{}`", if other.is_empty() { "without a conclusion" } else { other }))),
@@ -1026,7 +1052,9 @@ impl Merge<'_> {
     /// when GitHub doesn't answer. GitHub cancels a job it finds no runner
     /// for, which then has no steps, and the run ends as `failure`
     /// (DEV-1672). A matrix's fail-fast cancels a waiting job the same way,
-    /// so next to a failed job only GitHub's note tells them apart.
+    /// so next to a failed or refused job only GitHub's note tells them
+    /// apart. A job it refuses to start ends as `failure` without a step,
+    /// with a note that says so (DEV-2219).
     fn ci_unsuccessful_jobs(&mut self, gh: &str, dir: &Path, id: u64, attempt: u64) -> Result<Option<UnsuccessfulJobs>, Stop> {
         let args = ["run", "view", &id.to_string(), "--json", "jobs", "--jq", CI_JOBS_FILTER, "--attempt", &attempt.to_string()];
         let Ok((true, output)) = self.gh(gh, dir, &args, Some(Duration::from_secs(60)))? else {
@@ -1036,10 +1064,21 @@ impl Merge<'_> {
             return Ok(None);
         };
         let unsuccessful = all.into_iter().filter(|job| !matches!(job.conclusion.as_str(), "success" | "skipped" | "neutral"));
-        let (waiting, failed): (Vec<_>, Vec<_>) = unsuccessful.partition(|job| job.conclusion == "cancelled" && job.steps == 0);
-        let mut jobs = UnsuccessfulJobs { failed, ..UnsuccessfulJobs::default() };
+        let (waiting, ended): (Vec<_>, Vec<_>) = unsuccessful.partition(|job| job.conclusion == "cancelled" && job.steps == 0);
+        let mut jobs = UnsuccessfulJobs::default();
+        for mut job in ended {
+            if job.conclusion == "failure" && job.steps == 0 {
+                job.note = self.ci_job_note(gh, dir, job.database_id)?;
+            }
+            if job.note.as_deref().is_some_and(|note| note.contains(CI_NOT_STARTED_NOTE)) {
+                jobs.refused.push(job);
+            } else {
+                jobs.failed.push(job);
+            }
+        }
+        let alone = jobs.failed.is_empty() && jobs.refused.is_empty();
         for job in waiting {
-            if jobs.failed.is_empty() || self.ci_job_lacked_runner(gh, dir, job.database_id)? {
+            if alone || self.ci_job_note(gh, dir, job.database_id)?.is_some_and(|note| note.contains(CI_NO_RUNNER_NOTE)) {
                 jobs.no_runner.push(job);
             } else {
                 jobs.never_started.push(job);
@@ -1048,11 +1087,15 @@ impl Merge<'_> {
         Ok(Some(jobs))
     }
 
-    /// Whether GitHub notes on job `id` that it found no runner for it.
-    fn ci_job_lacked_runner(&mut self, gh: &str, dir: &Path, id: u64) -> Result<bool, Stop> {
+    /// GitHub's notes on job `id`, on one line; `None` when it has none or
+    /// GitHub doesn't answer.
+    fn ci_job_note(&mut self, gh: &str, dir: &Path, id: u64) -> Result<Option<String>, Stop> {
         let path = format!("repos/{{owner}}/{{repo}}/check-runs/{id}/annotations");
         let notes = self.gh(gh, dir, &["api", &path, "--jq", ".[].message"], Some(Duration::from_secs(60)))?;
-        Ok(matches!(notes, Ok((true, output)) if output.contains(CI_NO_RUNNER_NOTE)))
+        Ok(match notes {
+            Ok((true, output)) => Some(output.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|note| !note.is_empty()),
+            Ok((false, _)) | Err(_) => None,
+        })
     }
 
     /// The tail of the failed jobs' log of `attempt` of run `id`.

@@ -1,12 +1,14 @@
 title: 'Spare pass (2026-12-25T07, round 9): lotar improvements from agent friction'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-28T04:35:36.064301+00:00
-modified: 2026-12-28T04:35:38.364244+00:00
+modified: 2026-12-28T05:48:02.065977+00:00
 effort: 1.67pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51b1500ec4da5428fd5085adb1274035f2a6e0efe9062e6d254ce60938138872
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +39,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T05:47:59.509349+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T05:48:02.065977+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51b1500ec4da5428fd5085adb1274035f2a6e0efe9062e6d254ce60938138872
