@@ -1,15 +1,16 @@
 title: 'Flaky smoke: ui.board-agent-filter sometimes keeps the card of an ended job on the board for over 15 s'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T01:14:55.197875+00:00
-modified: 2026-12-28T03:30:13.774713+00:00
+modified: 2026-12-28T03:32:05.488169+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2205
+  - DEV-2198
+  - DEV-1523
 comments:
 - date: 2026-12-28T02:24:10.745718+00:00
   author: claude
@@ -87,9 +88,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52213796739'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-28T03:32:00.706529+00:00
+  author: automation
+  text: DEV-2210 is on main (`@localtaskrepo/lotar` at `04f5fcd2d`, `step lotar` at `53c87315e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 04f5fcd2d8ad050c18fb283566060e5481c493fb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c7534894f664b3ee14352a286b7a2a0ebd6278cc76c9506cf7a9f5df08caa76
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6b0bf676bcba3467b06618ca16e292da19b8bdeda80c30c7620a88078b4e68f
+releases:
+- 34
 description: |-
   `smoke/tests/ui.board-agent-filter.smoke.spec.ts:48` fails at times: the job has ended, but the board filtered with `agent:running,queued` still shows its card after 15 s (expected 0 cards, got 1).
 
@@ -100,7 +113,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: flaky-smoke:ui.board-agent-filter
 history:
@@ -169,4 +181,42 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-28T03:30:36.729257+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2198"]}'
+- at: 2026-12-28T03:32:00.405004+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T03:32:00.989915+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T03:32:01.666634+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-28T03:32:02.751301+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T03:32:05.196695+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T03:32:05.488169+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

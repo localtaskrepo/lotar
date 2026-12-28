@@ -110,7 +110,10 @@ export interface SaveOutcome {
 
 interface SaveWaiter {
     revision: number
+    /** Fields not settled yet. */
     fields: string[]
+    /** Set once one of the fields was not saved. */
+    failed?: SaveOutcome
     resolve: (outcome: SaveOutcome) => void
 }
 
@@ -221,8 +224,9 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
     }
 
     /**
-     * Resolve waiters whose fields the completed snapshot carried at their
-     * revision or newer. Older-revision waiters whose fields were coalesced
+     * Settle the fields the completed snapshot carried at their waiter's
+     * revision or newer, and resolve waiters with none left: one save's fields
+     * can settle apart, when only some of them are sent again (DEV-2199). Older-revision waiters whose fields were coalesced
      * into a newer value resolve with that snapshot's outcome (their intent
      * was superseded and is durably covered by it); waiters whose fields have
      * not yet been sent keep waiting for their own request.
@@ -230,15 +234,14 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
     function resolveWaiters(state: SaveQueueState, snapshotRevisions: Record<string, number>, outcome: SaveOutcome) {
         const remaining: SaveWaiter[] = []
         for (const waiter of state.waiters) {
-            const covered = waiter.fields.every((field) => {
+            const open = waiter.fields.filter((field) => {
                 const revision = snapshotRevisions[field]
-                return revision !== undefined && revision >= waiter.revision
+                return revision === undefined || revision < waiter.revision
             })
-            if (covered) {
-                waiter.resolve(outcome)
-            } else {
-                remaining.push(waiter)
-            }
+            if (open.length < waiter.fields.length && !outcome.ok) waiter.failed ??= outcome
+            waiter.fields = open
+            if (open.length) remaining.push(waiter)
+            else waiter.resolve(waiter.failed ?? outcome)
         }
         state.waiters = remaining
     }
@@ -366,18 +369,22 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             return null
         }
         if (!stillCurrent()) return null
-        const beforeMerge = formValues(Object.keys(state.pending ?? {}))
+        const saving = Object.keys({ ...snapshot, ...state.pending })
+        const beforeMerge = currentIntents(saving)
         if (options.mergeServerTask) {
             options.mergeServerTask(server)
         } else {
             applyServerTask(server)
         }
-        dropQueued(state, new Set(changedInForm(beforeMerge)))
+        const afterMerge = currentIntents(saving)
+        // Put back by the user, so the panel took the outside value (DEV-2199).
+        const replaced = new Set(saving.filter((field) => !valuesEqual(afterMerge[field], beforeMerge[field])))
+        dropQueued(state, replaced)
         options.emit('updated', server)
         if (isDeletedTask(server)) return null
         const retry: Record<string, unknown> = {}
         for (const field of Object.keys(snapshot)) {
-            if (isHeld(field)) continue
+            if (isHeld(field) || replaced.has(field)) continue
             const intent = currentIntentFor(field)
             retry[field] = intent === undefined ? snapshot[field] : intent
         }
@@ -386,8 +393,8 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
 
     /**
      * DEV-2194: edits queued behind a refused save don't overwrite the outside
-     * change either: fields now in conflict, and `replaced` ones, put back by
-     * the user, so that the form took the outside value.
+     * change either: fields now in conflict, and `replaced` ones, for which the
+     * panel took the outside value.
      */
     function dropQueued(state: SaveQueueState, replaced: Set<string>) {
         const dropped: Record<string, number> = {}
@@ -490,6 +497,12 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             default:
                 return undefined
         }
+    }
+
+    /** A copy of what the panel would send for each of `fields` right now. */
+    function currentIntents(fields: string[]): Record<string, unknown> {
+        const intents = Object.fromEntries(fields.map((field) => [field, currentIntentFor(field)]))
+        return JSON.parse(JSON.stringify(intents)) as Record<string, unknown>
     }
 
     function formIntentChanged(field: string, sentValue: unknown): boolean {

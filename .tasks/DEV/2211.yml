@@ -1,17 +1,19 @@
 title: lotar list --all-repos parent:<ID> matches every repo's ticket when the plain ID is ambiguous
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: antigravity
 assignee: '@fix'
 created: 2026-12-28T01:39:07.335033+00:00
-modified: 2026-12-28T02:20:01.626569+00:00
+modified: 2026-12-28T03:43:34.983562+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2202
   related:
   - DEV-2202
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A667e77cfa8da4733f3796cf3b50df57f4f3f94bc8c96d5c0c67fe65ebcb368d8
 description: |-
   When a plain ID in `parent:<ID>` is ambiguous from the current repo (this repo does not hold the project, and two or more registered repos do), `lotar list parent:BET-1` returns nothing as documented, but `lotar list --all-repos parent:BET-1` lists children of `BET-1` from every registered repo that holds `BET`.
 
@@ -47,3 +49,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T03:43:33.443177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T03:43:34.983562+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A667e77cfa8da4733f3796cf3b50df57f4f3f94bc8c96d5c0c67fe65ebcb368d8

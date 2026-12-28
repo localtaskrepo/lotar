@@ -24,6 +24,7 @@ vi.mock('../api/client', () => ({ api }))
 vi.mock('../components/toast', () => ({ showToast: vi.fn() }))
 
 import TaskPanel from '../components/TaskPanel.vue'
+import { showToast } from '../components/toast'
 import { _resetTaskStore } from '../composables/useTaskStore'
 
 const LOADED = '2026-10-01T10:00:00Z'
@@ -169,6 +170,63 @@ describe('TaskPanel stale saves (DEV-301)', () => {
         expect(server.title).toBe('Agent title')
         expect(vm.form.title).toBe(shown)
         expect(wrapper.find('[data-testid="task-panel-conflict"]').exists()).toBe(conflict)
+    })
+
+    it.each([
+        ['title', 'My title', 'Original title', 'Agent title'],
+        ['status', 'Done', 'Open', 'Review'],
+    ])('does not resend a %s put back behind a refused save (DEV-2199)', async (field, mine, original, agent) => {
+        const wrapper = await openPanel()
+        const vm = wrapper.vm as any
+        silentOutsideEdit({ [field]: agent })
+
+        vm.form[field] = mine
+        const save = () => (field === 'status' ? vm.updateStatus(vm.form.status) : vm.onFieldBlur(field))
+        const saves = [save()]
+        vm.form[field] = original
+        saves.push(save())
+        await Promise.all(saves)
+        await flushPromises()
+
+        expect(api.updateTask).toHaveBeenCalledTimes(1)
+        expect(vm.form[field]).toBe(agent)
+        expect(server).toMatchObject({ [field]: agent, modified: LATER })
+        expect(showToast).not.toHaveBeenCalled()
+    })
+
+    it('resends the other fields of a refused save without the one put back (DEV-2199)', async () => {
+        const wrapper = await openPanel()
+        const vm = wrapper.vm as any
+        silentOutsideEdit({ title: 'Agent title' })
+
+        vm.form.title = 'My title'
+        vm.form.priority = 'High'
+        const saved = vm.applyPatch({ title: 'My title', priority: 'High' })
+        vm.form.title = 'Original title'
+        await saved
+        await flushPromises()
+
+        expect(api.updateTask).toHaveBeenCalledTimes(2)
+        expect(api.updateTask.mock.calls[1]![1]).toEqual({ priority: 'High', expected_modified: LATER })
+        expect(server).toMatchObject({ title: 'Agent title', priority: 'High' })
+    })
+
+    it('does not save custom fields put back over an outside change to them (DEV-2199)', async () => {
+        server = task({ custom_fields: { team: 'Original' } })
+        const wrapper = await openPanel()
+        const vm = wrapper.vm as any
+        silentOutsideEdit({ custom_fields: { team: 'Agent' } })
+
+        vm.updateCustomFieldValue('team', 'Mine')
+        const saves = [vm.commitCustomFields()]
+        vm.updateCustomFieldValue('team', 'Original')
+        saves.push(vm.commitCustomFields())
+        await Promise.all(saves)
+        await flushPromises()
+
+        expect(api.updateTask).toHaveBeenCalledTimes(1)
+        expect(server.custom_fields).toEqual({ team: 'Agent' })
+        expect(vm.customFields.team).toBe('Agent')
     })
 
     it('keeps text typed in another field when a save response arrives', async () => {
