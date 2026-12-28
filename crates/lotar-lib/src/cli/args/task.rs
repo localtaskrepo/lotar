@@ -5,6 +5,7 @@ use serde_json::Value as JsonValue;
 use std::collections::BTreeSet;
 
 use super::common::parse_key_value;
+use crate::utils::tags::split_tag_list;
 
 pub(super) fn parse_positive_usize(s: &str) -> Result<usize, String> {
     let parsed: usize = s.parse().map_err(|_| format!("Invalid number: '{}'", s))?;
@@ -116,35 +117,63 @@ where
 #[derive(Args, Deserialize, Debug, Default)]
 #[command(next_help_heading = "Relationships")]
 pub struct AddRelationshipArgs {
-    /// A task this one waits for (repeatable)
+    /// A task this one waits for (repeatable or comma-separated)
     #[arg(long, value_name = "ID")]
     #[serde(default)]
     pub depends_on: Vec<String>,
 
-    /// A task this one blocks (repeatable)
+    /// A task this one blocks (repeatable or comma-separated)
     #[arg(long, value_name = "ID")]
     #[serde(default)]
     pub blocks: Vec<String>,
 
-    /// A related task (repeatable)
+    /// A related task (repeatable or comma-separated)
     #[arg(long, value_name = "ID")]
     #[serde(default)]
     pub related: Vec<String>,
 
     /// The parent task
-    #[arg(long, value_name = "ID")]
+    #[arg(long, value_name = "ID", value_parser = parse_one_id)]
     #[serde(default)]
     pub parent: Option<String>,
 
-    /// A task this one fixes (repeatable)
+    /// A task this one fixes (repeatable or comma-separated)
     #[arg(long, value_name = "ID")]
     #[serde(default)]
     pub fixes: Vec<String>,
 
     /// The task this one duplicates
-    #[arg(long, value_name = "ID")]
+    #[arg(long, value_name = "ID", value_parser = parse_one_id)]
     #[serde(default)]
     pub duplicate_of: Option<String>,
+}
+
+impl AddRelationshipArgs {
+    /// Each ID of the comma lists as a value of its own.
+    pub fn split_lists(mut self) -> Self {
+        for ids in [&mut self.depends_on, &mut self.blocks, &mut self.related, &mut self.fixes] {
+            *ids = split_ids(ids);
+        }
+        self
+    }
+}
+
+/// The ticket IDs of values that may each be a comma list. A value without any
+/// ID stays as given, so that it is refused like any other invalid ID.
+pub fn split_ids(values: &[String]) -> Vec<String> {
+    let mut ids = Vec::new();
+    for value in values {
+        let before = ids.len();
+        ids.extend(split_tag_list(value).map(str::to_string));
+        if ids.len() == before {
+            ids.push(value.clone());
+        }
+    }
+    ids
+}
+
+fn parse_one_id(value: &str) -> Result<String, String> {
+    if value.contains(',') { Err("takes one ticket, not a list".into()) } else { Ok(value.to_string()) }
 }
 
 #[derive(Args, Deserialize, Debug)]
@@ -679,7 +708,7 @@ pub enum TaskRelationshipsAction {
     Add {
         /// The task whose relationships change (with or without project prefix)
         id: String,
-        /// Tasks to link with --kind
+        /// Tasks to link with --kind (repeatable or comma-separated)
         #[arg(value_name = "TARGET")]
         #[serde(default)]
         targets: Vec<String>,
@@ -813,7 +842,7 @@ pub struct TaskAddArgs {
 
 #[derive(Args, Debug)]
 pub struct TaskShowArgs {
-    /// Task IDs (with or without project prefix)
+    /// Task IDs, with or without project prefix (repeatable or comma-separated)
     #[arg(required = true, value_name = "ID")]
     pub ids: Vec<String>,
     /// Each comment as one line, cut at 200 characters, and no history

@@ -151,6 +151,7 @@ fn the_error_names_the_folder_that_holds_the_ticket() {
             &["agent", "list-jobs", "--ticket=OTH-1"][..],
             &["agent", "list-jobs", "--ticket", "OTH-1"],
             &["sprint", "add", "1", "OTH-1"],
+            &["show", "OTH-1,OTH-2"],
             &["comment", "--message", "APP-1", "OTH-1"],
         ] {
             let (ok, text) = start(here, &missing).text(command);

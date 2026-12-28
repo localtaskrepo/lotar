@@ -1,4 +1,4 @@
-use crate::cli::args::task::{AddRelationshipArgs, RelationshipKind};
+use crate::cli::args::task::{AddRelationshipArgs, RelationshipKind, split_ids};
 use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::ReadTarget;
@@ -24,6 +24,12 @@ pub fn execute_action(
 
     let storage = crate::storage::manager::Storage::try_open(&resolver.path).ok_or("Relationship snapshot unavailable: tasks directory does not exist")?;
     let project = project.map(|value| crate::utils::project::resolve_project_input(value, &resolver.path));
+    let action = match action {
+        Action::Add { id, targets, kind, expected_current, links } => {
+            Action::Add { id, targets: split_ids(&targets), kind, expected_current, links: links.split_lists() }
+        }
+        other => other,
+    };
     match action {
         Action::Check => {
             let report = relationships::check(&storage, project.as_deref())?;
@@ -212,6 +218,7 @@ pub(crate) fn repair(
 /// The links `lotar add` stores with a new task, its IDs resolved as
 /// `relationships add` resolves them (DEV-494).
 pub(crate) fn new_task_relationships(args: AddRelationshipArgs, scope: NumberScope, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskRelationships> {
+    let args = args.split_lists();
     let one = |raw: String| resolve_target(&raw, scope, resolver);
     let list = |values: Vec<String>| -> LoTaRResult<Vec<String>> {
         let mut ids = Vec::new();

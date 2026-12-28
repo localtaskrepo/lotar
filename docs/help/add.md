@@ -62,14 +62,16 @@ A title that starts with a dash and contains a space is saved as given (`lotar a
 Types and priorities are whatever your configuration defines, so there are no shortcuts such as `--bug` or `--high`: use `--type bug` or `--priority high` (matched case-insensitively against the configured values).
 
 ### Relationships
-- `--depends-on <ID>` - A task this one waits for (can be used multiple times)
-- `--blocks <ID>` - A task this one blocks (can be used multiple times)
-- `--related <ID>` - A related task (can be used multiple times)
+- `--depends-on <ID>` - A task this one waits for (repeatable or comma-separated)
+- `--blocks <ID>` - A task this one blocks (repeatable or comma-separated)
+- `--related <ID>` - A related task (repeatable or comma-separated)
 - `--parent <ID>` - The parent task
-- `--fixes <ID>` - A task this one fixes (can be used multiple times)
+- `--fixes <ID>` - A task this one fixes (repeatable or comma-separated)
 - `--duplicate-of <ID>` - The task this one duplicates
 
-IDs take the forms of [`lotar task relationships add`](./task.md#edit-categories): `AUTH-12`, `12` in the new task's project, or `lotar:DEV-374` for a task in another repo (`--depends-on`, `--related` and `--parent` only); a plain `DEV-374` is stored as `lotar:DEV-374` when its project is in no tasks folder here, nor the new task's, and in exactly one registered repo. The links are stored in the write that creates the task, together with the other side on the linked task (`AUTH-12` gets `blocks`, unless `auto.reciprocal_relationships` is off or `AUTH-12` is archived), so automation rules on `created` already see them, in their [conditions](./automation.md#relationship-conditions) too. A missing task or an invalid ID fails the command, also with `--dry-run`, and nothing is created. REST (`/api/tasks/add`) and MCP (`task_create`) take the same links as `relationships`.
+`--related AUTH-12,AUTH-15` is `--related AUTH-12 --related AUTH-15`: spaces around a comma and empty parts are dropped, and a task named twice is linked once. `--parent` and `--duplicate-of` take one task and refuse a list.
+
+IDs take the forms of [`lotar task relationships add`](./task.md#edit-categories): `AUTH-12`, `12` in the new task's project, or `lotar:DEV-374` for a task in another repo (`--depends-on`, `--related` and `--parent` only); a plain `DEV-374` is stored as `lotar:DEV-374` when its project is in no tasks folder here, nor the new task's, and in exactly one registered repo. The links are stored in the write that creates the task, together with the other side on the linked task (`AUTH-12` gets `blocks`, unless `auto.reciprocal_relationships` is off or `AUTH-12` is archived), so automation rules on `created` already see them, in their [conditions](./automation.md#relationship-conditions) too. A missing task or an invalid ID, also one in a list, is named and fails the command, also with `--dry-run`, and nothing is created. REST (`/api/tasks/add`) and MCP (`task_create`) take the same links as `relationships`.
 
 ### Planning and diagnostics
 - `--dry-run` - Preview the task that would be created without writing

@@ -1,6 +1,7 @@
 //! `lotar show <id>...` (DEV-18): tasks with everything on them.
 
 use crate::api_types::TaskDTO;
+use crate::cli::args::task::split_ids;
 use crate::cli::args::{CommentNumbers, TaskShowArgs};
 use crate::cli::handlers::comment::numbered_comment_json;
 use crate::cli::handlers::task::context::TaskCommandContext;
@@ -19,11 +20,12 @@ const BRIEF_COMMENT_CHARS: usize = 200;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let view = View { brief: args.brief, last: args.last };
-    let [id] = args.ids.as_slice() else {
+    let ids = split_ids(&args.ids);
+    let [id] = ids.as_slice() else {
         if args.comment.is_some() {
             return Err("--comment reads the comments of one ticket; name only one".into());
         }
-        return show_several(&args.ids, view, project, resolver, renderer);
+        return show_several(&ids, view, project, resolver, renderer);
     };
     let found = Found::load(id, project, resolver)?;
     match (&args.comment, args.last) {

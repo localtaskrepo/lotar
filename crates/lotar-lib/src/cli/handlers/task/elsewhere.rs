@@ -122,6 +122,7 @@ pub fn holder_of_named_ticket(command: &clap::ArgMatches, root: &Path) -> Option
         .iter()
         .flat_map(|arg| levels.iter().filter_map(|level| level.try_get_raw(arg).ok().flatten()).flatten())
         .filter_map(|value| value.to_str())
+        .flat_map(crate::utils::tags::split_tag_list)
         .find(|value| external_tasks::parse(value).is_some() || crate::storage::TaskId::parse(value).is_ok())?;
     if external_tasks::is_local_id(root, id) {
         return Some(format!("{id} belongs to {0}; use --tasks-dir {0}", crate::cli::handlers::trust::quote_word(&root.to_string_lossy())));
