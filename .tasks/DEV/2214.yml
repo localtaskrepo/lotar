@@ -1,0 +1,61 @@
+title: 'Web Configuration page splits list entries at commas: member ''Doe, Jane'' becomes two, and a ticket pattern like [A-Z]{2,}-\d+ can''t be saved'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T03:00:40.611796+00:00
+modified: 2026-12-28T03:02:29.535847+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2213
+description: |-
+  The web Configuration page joins every list setting with commas before it saves (`normalizeCsv` in `view/utils/configFieldRules.ts`), and the server splits that text at each comma. An entry that contains a comma is broken apart.
+
+  ## What happens (0.18.0-next.72, scratch workspaces)
+
+  Reproduced over REST with the text the form builds, not in a browser:
+
+  - **Members, changed silently:** a project has the members `Doe, Jane` and `bob`. Adding `carl` sends `Doe, Jane,bob,carl`. The server answers `updated: true` without a warning and the config now lists `Doe`, `Jane`, `bob`, `carl`. With `strict_members: true`, `lotar assignee APP-1 "Doe, Jane"` is refused afterwards.
+  - **Ticket patterns, can't be saved:** with `[A-Z]{2,10}-[0-9]+` in `scan.ticket_patterns`, adding a second pattern fails with `unclosed counted repetition`, because the first one is cut at `{2`. The example in `docs/help/config-reference.md`, `[A-Z]{2,}-\d+`, is cut the same way.
+
+  The server already takes a real list: `POST /api/config/set` with `"scan_ticket_patterns": ["[A-Z]{2,10}-[0-9]+", "X-[0-9]+"]` saves both patterns unchanged, and so does `lotar config set` with a YAML list.
+
+  ## Where
+
+  - `list`, `restrictedList` and `doneStates` in `view/utils/configFieldRules.ts` build the text; `arraysEqual` compares the joined text too, so `["a,b", "c"]` and `["a", "b,c"]` count as equal.
+  - `setConfig` in `view/api/client.ts` types the values as `Record<string, string>`.
+  - An empty list has a meaning of its own today (`''` clears or resets, `[]` is an explicit "none" for tags and custom fields). That must stay.
+  - `value_matches_global` in `crates/lotar-lib/src/services/config_service.rs` splits lists at commas as well: check that a list and comma text give the same result there.
+  - `ChipListField.vue`, the control for these lists, has 35 % line coverage in the CI coverage run of `d0960637f`.
+
+  ## Done when
+
+  - [ ] Configuration page, project and global scope: adding or removing an entry leaves every other entry as it was, also one with a comma. Shown for members and `scan.ticket_patterns`.
+  - [ ] `[A-Z]{2,}-\d+` can be added as a ticket pattern on that page and is saved as one entry.
+  - [ ] An entry typed with a comma is saved as the one entry its chip shows.
+  - [ ] Two lists that differ only in where a comma falls count as a change.
+  - [ ] Unchanged: clearing a list, "inherit", "any" and "none" for tags and custom fields, and the reset of done states save what they save today. A project list equal to the global one behaves the same whether it arrives as a list or as comma text.
+  - [ ] Comma text over REST, MCP and `lotar config set` still works as before.
+  - [ ] Failing tests first: UI unit tests for the form's payload and for adding and removing in `ChipListField`, and one REST or smoke test that a member with a comma survives another member being added.
+tags:
+- web
+- spare
+history:
+- at: 2026-12-28T03:00:42.358808+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T03:02:29.197983+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web
+    new: web, spare
+- at: 2026-12-28T03:02:29.535847+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

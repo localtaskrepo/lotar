@@ -1,0 +1,78 @@
+title: 'In a worktree of a repo that ignores .tasks, lotar list finds nothing and lotar add files into the worktree: use the main checkout''s tasks folder'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T03:15:12.978413+00:00
+modified: 2026-12-28T03:16:55.963840+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1728
+  - DEV-2204
+  - DEV-2209
+description: |-
+  Some repos keep `.tasks` out of git (here: mailgpg, harnessmux, opgate, autospec, curator). A linked git worktree of such a repo has no tasks folder, and lotar doesn't look in the main checkout. Agents work in worktrees, so they get wrong answers whenever they leave out `--tasks-dir`:
+
+  - `lotar list` answers "No tasks found matching the search criteria", so a search for duplicates looks clean when it isn't.
+  - `lotar show <ID>` answers "not found", also for the repo's own tickets.
+  - `lotar add` creates a new project inside the worktree. The ticket is ignored by git and goes when the worktree is removed.
+
+  **Seen:** in Claude sessions of 2026-12-16 to 12-27, calls without `--tasks-dir` came back empty in over 10 worktrees of these repos. The list is from a text filter and not each one was checked. Clear cases: HARN-113 (`list harnessmux -status:Done,WontDo`), HARN-297 (`show HARN-297`), MGP-100 (`show LOCA-1595`). No stranded ticket was found in the worktrees that exist now.
+
+  **Reproduce** (0.18.0-next.72, scratch folder, no `LOTAR_TASKS_DIR`):
+
+  ```text
+  main checkout a: .tasks in .gitignore, holds AAA-1; git worktree add ../wa
+  $ cd ../wa && lotar list
+  No tasks found matching the search criteria.
+  $ lotar status AAA-1
+  No tasks found. Use 'lotar add' to create tasks first.
+  $ lotar add "from worktree"
+  No default project is set, so this creates a new project WA
+  Created task: WA-1          # in wa/.tasks
+  ```
+
+  With the repo in the home config's `repos`, `show AAA-1` works and `comment` names the right folder. With `repos` only on a hub (mailgpg), `show` fails for every ticket: DEV-1728 covered worktrees that have their own `.tasks`.
+
+  ## Where
+
+  The search is described in `docs/help/precedence.md` ("Tasks directory resolution", steps 4 and 5). `crates/lotar-core/src/workspace.rs` already reads a worktree's `commondir`. Not debugged further.
+
+  ## Done when
+
+  - [ ] Failing tests come first: a main checkout whose `.tasks` is ignored by git, and a linked worktree without one.
+  - [ ] In that worktree, without `--tasks-dir`, every command uses the main checkout's tasks folder, for reads and writes: `list`, `show`, `status`, `comment`, `task edit`, `add`, `config show` and `lotar mcp`. This also works from a subfolder.
+  - [ ] `lotar add` there creates the ticket in the main checkout's project and leaves no `.tasks` in the worktree.
+  - [ ] `show` and `list --all-repos` there also find the tickets of other repos registered only on the hub that serves the main checkout.
+  - [ ] Order: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then an initialized tasks folder in the worktree (as today, so repos that track `.tasks` don't change), then the main checkout's initialized folder, then the current folder as today.
+  - [ ] A custom `tasks_folder` name from the home config is honoured in the main checkout too.
+  - [ ] As today, without a new error: no git repository, a bare or missing main checkout, a main checkout without an initialized tasks folder. A submodule or a nested repository doesn't get the outer repository's folder.
+  - [ ] `lotar init` in such a worktree doesn't silently make a second tasks folder: it names the main checkout's folder and stops, unless `--tasks-dir` is given.
+  - [ ] Commands that depend on the code folder (`scan`, branch detection, the actor from git) still use the worktree they run in, with a test for `scan`.
+  - [ ] `docs/help/precedence.md` and "Tasks in another repo" in `docs/help/task.md` describe it.
+tags:
+- spare
+history:
+- at: 2026-12-28T03:15:18.978543+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T03:16:24.622750+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T03:16:24.834921+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T03:16:55.963840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2209"]}'

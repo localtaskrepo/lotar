@@ -1,12 +1,56 @@
 title: 'Spare pass (2026-12-25T07, round 105): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T02:11:47.459287+00:00
-modified: 2026-12-28T02:46:17.500304+00:00
+modified: 2026-12-28T03:02:17.711757+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2214
+  - DEV-123
+comments:
+- date: 2026-12-28T03:02:08.193758+00:00
+  author: claude
+  text: |-
+    One web bug filed. No code changed, so there is nothing to commit or merge.
+
+    - **[DEV-2214](https://lotar.pyxzl.net/task/DEV-2214)** (Medium): the web Configuration page splits list entries at commas. Adding a member to a project that has `Doe, Jane` turns that person into two members, without a warning. A ticket pattern such as `[A-Z]{2,}-\d+`, the docs' own example, can't be saved there. Reproduced over REST with the text the form builds, not in a browser.
+
+    Looked at, not filed:
+
+    - **Test coverage** (CI run of `d0960637f`): lines are 87 % covered in the web UI and 93 % in Rust. `ChipListField.vue`, the control for these lists, is at 35 %; its tests are part of DEV-2214.
+    - **Tried in scratch workspaces** (`0.18.0-next.72`): 37 MCP calls to the sprint and agent tools, and duplicate values in the config. Nothing else worth a ticket.
+    - **Code read:** the ticket panel's reference and sprint editing, the tag colours editor and the MCP sprint and agent handlers.
+    - **Dependencies:** `npm outdated` lists 13 packages, including `mermaid` 13 and TypeScript 7 (DEV-123). Rust crates have updates too, such as `tokio` 1.55 and `ureq` 3.6. All left for the monthly pass.
+    - **CI on `main`:** QA, Coverage and CodeQL Advanced passed for `d0960637f`; those for `56dd609b2` were still running when I last looked.
+
+    Not covered: the web UI in a browser, real sync, hubs, real agent jobs and `scorecard.ts`. I ran no full pass of the skills `security`, `major-upgrades` or `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2214
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: AGENTS.md size and DEV-1423 past due, both known
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2214
+  job: job-20261228T021210.869Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9de9e9862e9501048912d3504eec994e464e19c64b12ab1309a0a4f92f0e9c91
 description: |-
@@ -51,3 +95,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9de9e9862e9501048912d3504eec994e464e19c64b12ab1309a0a4f92f0e9c91
+- at: 2026-12-28T03:00:41.306660+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2214"]}'
+- at: 2026-12-28T03:02:08.422582+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-28T03:02:17.711757+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

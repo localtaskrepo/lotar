@@ -1,0 +1,81 @@
+title: lotar add --related A,B refuses a comma list of ticket IDs, though --tag a,b takes one
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T03:16:39.975892+00:00
+modified: 2026-12-28T03:18:04.268926+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-2209
+  - DEV-1807
+  - DEV-1655
+  - DEV-1719
+  - DEV-1766
+  - DEV-1908
+  - DEV-1923
+  - DEV-1952
+  - DEV-1959
+  - DEV-1964
+  - DEV-1967
+  - DEV-2077
+  - DEV-2087
+  - DEV-2149
+description: |-
+  Agents write `--related DEV-1,DEV-2`, because `--tag a,b`, `--status A,B` and `lotar list id:A,B` take comma lists. lotar refuses it and saves nothing, so the agent runs the whole `lotar add` again, long description included.
+
+  **Seen:** 14 Claude sessions in the 7 days to 2026-12-28 made such a call and got this error: 13 with `--related` (G-370, DEV-1655, DEV-1719, DEV-1766, DEV-1908, DEV-1923, DEV-1952, DEV-1959, DEV-1964, DEV-1967, DEV-2077, DEV-2087, DEV-2149), HARN-277 with `lotar show`. DEV-1807 left it unfiled at 3 sessions.
+
+  ```text
+  $ lotar add x --related BBB-1,BBB-2        # 0.18.0-next.72
+  Invalid task ID format: 'BBB-1,BBB-2'. Expected format: PROJECT-NUMBER (e.g., AUTH-123) or NUMBER (e.g., 123)
+  ```
+
+  `--depends-on`, `lotar task relationships add --kind related BBB-3 BBB-1,BBB-2` and `lotar show BBB-1,BBB-2` answer the same.
+
+  ## Done when
+
+  - [ ] A failing test comes first.
+  - [ ] `lotar add`: `--related`, `--depends-on`, `--blocks` and `--fixes` take a comma list, a repeated flag, or both. Spaces around a comma are fine, and an ID named twice is stored once.
+  - [ ] `lotar task relationships add` takes a comma list for its targets, for the kinds that hold several tickets.
+  - [ ] `lotar show A,B` shows both, as `lotar show A B` does.
+  - [ ] Every form of an ID works inside a list: `AUTH-12`, `12` and `lotar:DEV-374`.
+  - [ ] One bad ID in a list refuses the whole command, writes nothing, and the error names that ID only.
+  - [ ] `--parent` still takes one ticket; with a list its error says so.
+  - [ ] The options' help text, `docs/help/add.md`, `docs/help/task.md` and `docs/help/show.md` (if it exists) say "repeatable or comma-separated", as `--tag` does.
+tags:
+- spare
+history:
+- at: 2026-12-28T03:16:41.034301+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1655","DEV-1719","DEV-1766","DEV-1908","DEV-1923","DEV-1952","DEV-1959","DEV-1964","DEV-1967","DEV-2077","DEV-2087"]}'
+- at: 2026-12-28T03:16:41.966738+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-28T03:16:53.119749+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-28T03:16:54.337553+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2149"]}'
+- at: 2026-12-28T03:18:03.346596+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T03:18:04.268926+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

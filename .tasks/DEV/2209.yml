@@ -1,12 +1,45 @@
 title: 'Spare pass (2026-12-25T07, round 7): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T00:41:51.366178+00:00
-modified: 2026-12-28T00:41:53.232547+00:00
+modified: 2026-12-28T03:17:11.272911+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2217
+  - DEV-1728
+  - DEV-1807
+  - DEV-2204
+  - DEV-2216
+comments:
+- date: 2026-12-28T03:16:55.291704+00:00
+  author: claude
+  text: |-
+    Two new tickets for lotar problems that agents keep running into. No code changed, so nothing to commit, review or merge.
+
+    - **DEV-2216 (Medium):** in a worktree of a repo that keeps `.tasks` out of git (mailgpg, harnessmux, opgate), `lotar list` says "No tasks found" and `lotar add` puts the ticket in the worktree, where it goes when the worktree is removed. Reproduced on `0.18.0-next.72`. Empty answers turned up in over 10 worktrees since 2026-12-16; I found no lost ticket in the worktrees that exist now.
+    - **DEV-2217 (Low):** `lotar add --related A,B` is refused, so the agent runs the whole command again. 14 sessions in 7 days, up from the 3 for which DEV-1807 left it unfiled.
+
+    Seen, not filed:
+    - Wrong `--tasks-dir` paths (STD-1502, STD-1508): DEV-2204 fixed that.
+    - In a worktree that tracks `.tasks`, `lotar show` misses tickets newer than its branch. DEV-1728 chose to read the worktree's own copy.
+
+    Read: both evidence files (`communication.md` in part), the scorecard, and `lotar` calls in Claude sessions (last 30 hours in full, up to 14 days for these two). Not read: Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-2216, DEV-2217
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2216 and DEV-2217 wait as Todo
+  job: job-20261228T031209.305Z-40
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac596bba029f7ddcc40a0b68ce6dd63bb7430228f2a179f36ca273ee258875950
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +70,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T03:12:23.472996+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T03:12:24.926298+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac596bba029f7ddcc40a0b68ce6dd63bb7430228f2a179f36ca273ee258875950
+- at: 2026-12-28T03:16:40.356104+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2217"]}'
+- at: 2026-12-28T03:16:55.963369+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1728","DEV-1807","DEV-2204","DEV-2216"]}'
+- at: 2026-12-28T03:17:11.272911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

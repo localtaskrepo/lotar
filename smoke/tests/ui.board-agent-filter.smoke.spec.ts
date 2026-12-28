@@ -1,15 +1,17 @@
 import { describe, it } from 'vitest';
-import { createFixtureAgents, createGateFixture } from '../helpers/agent-fixtures.js';
+import { createFixtureAgents, createGateFixture, indentBlock, nodeRunActionYaml } from '../helpers/agent-fixtures.js';
 import { startLotarServer } from '../helpers/server.js';
 import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-1292: `agent:running,queued` on the all-projects board shows only the
-// tasks an agent works on, and a task leaves once its job ends.
+// tasks an agent works on, and a task leaves once its job ends, also while the
+// job's end rules still run (DEV-2210).
 
 describe.concurrent('UI board agent filter (DEV-1292)', () => {
     it('shows only the task with a job and drops it when the job ends', async ({ expect }) => {
         const gate = await createGateFixture('lotar-smoke-gate-agentfilter-');
+        const endRule = await createGateFixture('lotar-smoke-gate-agentfilter-end-');
         const agents = await createFixtureAgents(
             { worker: { script: gate.script, args: gate.agentArgs({ mode: 'hold', label: 'filter' }) } },
             'lotar-smoke-agents-agentfilter-',
@@ -17,6 +19,13 @@ describe.concurrent('UI board agent filter (DEV-1292)', () => {
         const workspace = await SmokeWorkspace.create({
             seedFiles: {
                 '.tasks/config.yml': `issue:\n  states: [Todo, InProgress, Done]\nagent:\n  logs_dir: .logs\n  worktree:\n    enabled: false\n\n${agents.yaml}\n`,
+                '.tasks/automation.yml': `automation:
+  rules:
+    - name: Slow end rule
+      on:
+        job_completed:
+${indentBlock(nodeRunActionYaml([endRule.script, ...endRule.agentArgs({ mode: 'plain', label: 'end-rule', holdMs: 60_000 })]), 10)}
+`,
             },
         });
         try {
@@ -45,15 +54,19 @@ describe.concurrent('UI board agent filter (DEV-1292)', () => {
 
                     await gate.release();
                     await gate.waitForCompleted('filter', 20_000);
+                    await endRule.waitForStarted('end-rule', 20_000);
                     await expect.poll(() => cards.count(), { timeout: 15_000 }).toBe(0);
+                    expect(endRule.completedExists('end-rule')).toBe(false);
                 });
             } finally {
+                await endRule.drain(10_000);
                 await server.stop();
             }
         } finally {
             await gate.drain(10_000);
             await workspace.dispose();
             await gate.dispose();
+            await endRule.dispose();
             await agents.dispose();
         }
     });

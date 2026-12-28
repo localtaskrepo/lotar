@@ -99,6 +99,13 @@ pub fn running_jobs_in_memory(tasks_dir: &Path) -> Vec<AgentJob> {
         .collect()
 }
 
+/// Whether this process ran the job and it ended. Its running record stays
+/// until its end rules and cleanup are done (DEV-2210).
+pub fn ended_in_memory(job_id: &str) -> bool {
+    let registry = JOB_REGISTRY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    registry.jobs.get(job_id).is_some_and(|state| !matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running))
+}
+
 pub fn job_activity(tasks_dir: &Path, base: &str, now: Timestamp) -> StatusJobActivity {
     let mut activity = Activity { result: StatusJobActivity::default(), failed: Vec::new(), now, since: now - SignedDuration::from_hours(24), base };
     let mut seen = HashSet::new();

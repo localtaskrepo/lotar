@@ -61,7 +61,7 @@ mod tools;
 mod transcript;
 mod watch;
 
-pub use activity::{job_activity, running_jobs_in_memory};
+pub use activity::{ended_in_memory, job_activity, running_jobs_in_memory};
 pub use follow::LogFollower;
 
 pub use crate::api_types::AgentJobEvent;

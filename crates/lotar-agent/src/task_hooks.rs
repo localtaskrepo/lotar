@@ -8,7 +8,7 @@ use crate::hooks::{TaskEvent, TaskHooks};
 use crate::job_env;
 use crate::services::agent_active_jobs;
 use crate::services::agent_context_service::AgentContextService;
-use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree, running_jobs_in_memory};
+use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree, ended_in_memory, running_jobs_in_memory};
 use crate::services::agent_queue_service::AgentQueueService;
 use crate::services::automation_service::{AutomationEvent, AutomationService, option_set_patch};
 use crate::storage::manager::Storage;
@@ -176,7 +176,10 @@ fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
     let mut states = Vec::new();
     let mut running: HashMap<String, String> = HashMap::new();
     for (job, _) in agent_active_jobs::list_still_running(tasks_dir) {
-        running.insert(job.job_id, job.ticket_id);
+        // Lists reload on the event of a job's end, sent before its record goes.
+        if !ended_in_memory(&job.job_id) {
+            running.insert(job.job_id, job.ticket_id);
+        }
     }
     for job in running_jobs_in_memory(tasks_dir) {
         if job.question.is_some() {
@@ -206,4 +209,41 @@ fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
     states.extend(AgentJobService::queued_tickets(tasks_dir).into_iter().map(|ticket| (ticket, AgentJobState::Queued)));
     states.extend(agent_active_jobs::queued_elsewhere(tasks_dir).into_iter().map(|job| (job.ticket_id, AgentJobState::Queued)));
     states
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::agent_job_service::{AgentJobStatus, JOB_REGISTRY, test_support::unit_job_state};
+
+    /// DEV-2210: a job's end is announced before its end rules and cleanup
+    /// run, and its record stays until they are done. A list that reloads on
+    /// that event must not find the job running.
+    #[test]
+    fn an_ended_job_does_not_run_while_its_end_work_does() {
+        let workspace = tempfile::tempdir().unwrap();
+        let tasks_dir = workspace.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let job_id = "job-dev2210";
+        let record = serde_json::json!({
+            "job_id": job_id, "ticket_id": "TEST-1", "runner": "command", "owner_pid": std::process::id(),
+            "child_pid": 0, "started_at": crate::utils::time::now_rfc3339(),
+        });
+        agent_active_jobs::register(&tasks_dir, &serde_json::from_value(record).unwrap());
+        let mut state = unit_job_state(job_id);
+        state.record.tasks_dir = tasks_dir.clone();
+        JOB_REGISTRY.lock().unwrap().jobs.insert(job_id.to_string(), state);
+        let running = [("TEST-1".to_string(), AgentJobState::Running)];
+        assert_eq!(agent_job_states(&tasks_dir), running);
+
+        for status in [AgentJobStatus::Completed, AgentJobStatus::Failed, AgentJobStatus::Cancelled, AgentJobStatus::Paused] {
+            JOB_REGISTRY.lock().unwrap().jobs.get_mut(job_id).unwrap().record.status = status;
+            assert_eq!(agent_job_states(&tasks_dir), [], "{status:?}");
+        }
+
+        // A job of another process: only its record tells.
+        JOB_REGISTRY.lock().unwrap().jobs.remove(job_id);
+        assert_eq!(agent_job_states(&tasks_dir), running);
+        agent_active_jobs::unregister(&tasks_dir, job_id);
+    }
 }
