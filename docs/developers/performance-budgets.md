@@ -10,15 +10,14 @@ CI runs on every Rust, web or smoke change: see [Endpoint and page budget](#endp
 
 | Mode | Command | Budgets | Execution |
 | --- | --- | --- | --- |
-| Correctness (default) | `npm run test:rust` | Not run: `profile.default` leaves out `binary(performance_test)` | `profile.default` (`num-cpus`, configured retries) |
+| Correctness (default) | `npm run test:rust` | Off: each logs `[perf-budget] SKIP`, the other assertions count | `profile.default` (`num-cpus`, configured retries) |
 | Perf (opt-in) | `npm run test:rust:perf` | Enforced; failure fails the run | `profile.perf`: serial (`test-threads = 1`), `--retries 0`, no fail-fast |
 
-Only the perf profile runs `crates/lotar-lib/tests/performance_test.rs` (its
-`default-filter` selects that binary; the default and `gitless` profiles leave it
-out, DEV-1086): with budgets off its tests only check that commands work on big
-data, which took 34 s of CPU in every full run. There are no ignored or
-cfg-compiled-out performance tests. Run without `LOTAR_TEST_PERF_BUDGETS`
-(`cargo nextest run --profile perf`), each budget logs
+Every profile runs `crates/lotar-lib/tests/performance_test.rs`; the perf
+profile's `default-filter` selects only that binary. Merges run it with budgets
+off, so a change to what a command answers fails there and not in the weekly
+run (DEV-2236). There are no ignored or cfg-compiled-out performance tests.
+Without `LOTAR_TEST_PERF_BUDGETS`, each budget logs
 `[perf-budget] SKIP ... reason=flag-unset` instead of failing.
 
 ## Mode rationale
@@ -53,8 +52,8 @@ profile, runs `npm run test:rust:perf` with budgets explicitly enabled, checks
 with `scripts/check-test-coverage.py` that every `performance_test` test the
 perf selection lists ran and passed, and uploads
 `target/nextest/perf/perf-junit.xml`, `target/nextest/perf-run.log` and the
-list manifest as baseline artifacts. It is the only automatic run of
-`performance_test` (DEV-1104): `ci.yml` and `test:agent` leave it out.
+list manifest as baseline artifacts. It is the only automatic run that enforces
+the budgets (DEV-1104): `ci.yml` and `test:agent` run the tests with budgets off.
 
 ## Endpoint and page budget (smoke)
 

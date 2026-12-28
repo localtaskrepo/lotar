@@ -1,15 +1,17 @@
 title: 'Flaky: a_verdict_in_the_run_a_background_task_started_counts fails often on a busy Mac'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-28T19:35:21.291193+00:00
-modified: 2026-12-28T19:38:26.567342+00:00
+modified: 2026-12-28T21:00:05.330758+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2222
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41e7105191525676f2d80c7ac31081ba5de698d48a2dc75d017033b8161b9692
 description: |-
   Found by the security pass 2026-W53 (STD-1544). `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:584` fails on unchanged `main` (`3dfc181a2`) in 7 of 10 runs alone, load average about 50 to 70; with the pass's dependency update 2 of 10. So the update isn't the cause.
 
@@ -44,3 +46,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T21:00:02.707962+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T21:00:05.330758+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41e7105191525676f2d80c7ac31081ba5de698d48a2dc75d017033b8161b9692

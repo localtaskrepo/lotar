@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-06T18:33:05.714038+00:00
-modified: 2026-12-07T07:12:23.753288+00:00
+modified: 2026-12-28T20:59:58.770015+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -237,8 +237,6 @@ description: |-
   - [ ] Docs: `docs/help/agent.md` (provider gate, agent hosts placement) and `docs/help/config-reference.md`.
   - [ ] Test: full Mac gate + free host slot starts the job on the host (`dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot`).
   - Not in scope: a per-provider cap per host ("optionally"); `max_jobs` is the host's limit.
-tags:
-- live-pending
 history:
 - at: 2026-12-06T18:33:07.127875+00:00
   actor: claude
@@ -412,3 +410,15 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-28T20:59:55.945887+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-28T20:59:58.770015+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''

@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-07T22:25:08.474909+00:00
-modified: 2026-12-08T01:21:22.891798+00:00
+modified: 2026-12-28T20:59:52.262378+00:00
 relationships:
   blocks:
   - DEV-1161
@@ -133,7 +132,6 @@ description: |-
   Check: `lotar agent queue` shows no merge waiting over the limit behind one holder; STD-729 closes when this ships.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: standards:STD-729
 history:
@@ -222,3 +220,20 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-28T20:59:47.112999+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-28T20:59:48.613296+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:52.262378+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health

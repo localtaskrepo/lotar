@@ -12,10 +12,9 @@ name: Performance Budgets
 # uploaded measurements as baselines and do NOT raise budgets to make a run
 # pass; justify any threshold change in DEV-78 first.
 #
-# The weekly schedule is the only automatic run of performance_test: the
-# nextest default and gitless profiles, and so ci.yml and test:agent, leave
-# it out (DEV-1086), so a big-data regression would otherwise merge unseen
-# (DEV-1104).
+# The weekly schedule is the only automatic run that enforces the budgets
+# (DEV-1104): ci.yml and test:agent run performance_test with budgets off
+# (DEV-2236).
 
 on:
   schedule:

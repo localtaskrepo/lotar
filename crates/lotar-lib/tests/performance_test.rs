@@ -7,8 +7,8 @@
 //! - Experimental features testing
 //!
 //! Budgets are opt-in and separated from ordinary correctness (DEV-78):
-//! only the nextest `perf` profile runs this binary (DEV-1086), and every
-//! test keeps its success and data assertions. Absolute wall-clock budgets
+//! ordinary nextest runs, and so every merge, run this binary with budgets off
+//! (DEV-2236), and every test keeps its success and data assertions. Absolute wall-clock budgets
 //! are additionally enforced only when [`perf_budget::ENV_FLAG`] is explicitly set to `1` or
 //! `true` — normally via `npm run test:rust:perf`, which runs this binary
 //! under the serial nextest `perf` profile with `--retries 0`. Without the
@@ -614,9 +614,14 @@ mod experimental_features {
         // Test error conditions and recovery
         let start = Instant::now();
 
-        // Invalid project name - this should succeed but find no tasks
+        // Unknown project name - named as the mistake (DEV-1825)
         let mut cmd = crate::common::lotar_cmd().unwrap();
-        cmd.current_dir(temp_dir).arg("list").arg("--project=NonExistentProject").assert().success().stderr(predicate::str::contains("No tasks found"));
+        cmd.current_dir(temp_dir)
+            .arg("list")
+            .arg("--project=NonExistentProject")
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("Project 'NonExistentProject' not found"));
 
         // Invalid task ID with status command
         let mut cmd = crate::common::lotar_cmd().unwrap();

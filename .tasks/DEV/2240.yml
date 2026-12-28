@@ -1,12 +1,43 @@
 title: 'Agent profile option to start jobs despite open prerequisites: a triage is parked Blocked'
-status: Todo
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-28T19:34:39.701062+00:00
-modified: 2026-12-28T19:35:40.891862+00:00
+modified: 2026-12-28T21:00:28.919985+00:00
 effort: 3.77pt
+comments:
+- date: 2026-12-28T20:59:58.497172+00:00
+  author: claude
+  text: |-
+    An agent profile with `wait_for_prerequisites: false` now starts its jobs despite open prerequisites, and the ticket keeps its status.
+
+    - Default `true`: without the key, the job is held and the ticket goes Blocked as before
+    - Both places honour it: the assignment (`prerequisites_route`) and the queue (`prerequisites_allow_start`). `extends` passes it on; `true` in a child sets it back
+    - The new test failed first ("PX-2 waits for PX-1") and covers four profiles: key set, inherited, unset, set back
+    - Tried with the built binary in a scratch folder: `@triage` got queued and its ticket kept its status; `@fix` was held and its ticket went to the blocked status
+    - Described in `docs/help/config-reference.md` and `docs/help/automation.md`. No web form or schema file lists profile keys; the config check takes the key from the profile type
+    - No overlap with main (`15a62f1ba`)
+    - Nothing changes for your triage until STD-1557 sets the key in standards
+  report:
+    commits:
+    - hash: b56f39de1
+      what: profile key wait_for_prerequisites, tests, docs
+    checks:
+    - command: npm run lint (each part on its own)
+      result: passed
+    - command: 'cargo nextest: lotar-agent, agent_automation_integration_test, config_validate_integration_test (990 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; STD-1557 sets the key on triage and triage-codex once the new lotar is installed
+  job: job-20261228T193548.611Z-370
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbeadc1ea2c7f779ec1b740b8f57b0750cb6f7e4294fc47712cfc6076643698f
 description: |-
   An agent profile can't start on a ticket with an open prerequisite, even when its job doesn't need the prerequisite finished. The owner's triage (`@triage`) only looks at a question to him, but lotar holds it and sets the ticket Blocked, so the question leaves his list (`status:HelpNeeded assignee:mallox`).
 
@@ -24,9 +55,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: with the key set, a ticket with an open prerequisite assigned to the profile gets its job and keeps its status, both when started at once and through the queue.
-  - [ ] Without the key, the job is held and the ticket goes Blocked as before.
-  - [ ] The config reference, `docs/help/automation.md` and the config schema or web form describe the key where they list the other profile keys.
+  - [x] A failing test first: with the key set, a ticket with an open prerequisite assigned to the profile gets its job and keeps its status, both when started at once and through the queue.
+  - [x] Without the key, the job is held and the ticket goes Blocked as before.
+  - [x] The config reference, `docs/help/automation.md` and the config schema or web form describe the key where they list the other profile keys.
 tags:
 - health
 custom_fields:
@@ -48,3 +79,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T20:48:52.314079+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T20:48:57.505617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbeadc1ea2c7f779ec1b740b8f57b0750cb6f7e4294fc47712cfc6076643698f
+- at: 2026-12-28T20:59:57.288836+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-28T21:00:28.919985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

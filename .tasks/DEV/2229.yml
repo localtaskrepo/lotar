@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T08:39:05.901557+00:00
-modified: 2026-12-28T10:15:32.577505+00:00
+modified: 2026-12-28T20:59:21.019519+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -141,7 +140,6 @@ description: |-
   - `docs/help/agent.md` describes it.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-28T08:39:06.954751+00:00
   actor: claude
@@ -246,4 +244,21 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare, live-pending
+- at: 2026-12-28T20:59:19.074199+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-28T20:59:20.295953+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:21.019519+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

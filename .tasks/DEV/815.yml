@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-11-22T22:13:05.166729+00:00
-modified: 2026-12-23T02:13:57.502736+00:00
+modified: 2026-12-28T20:59:37.673724+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -831,7 +831,6 @@ description: |-
   - [x] npm run lint, npm test and npm run smoke pass.
   - [ ] After the install (merge/release check, not this job): the flock probe on standards shows no hold over 1 s under load.
 tags:
-- live-pending
 - live-confirmed
 history:
 - at: 2026-11-22T22:13:05.495443+00:00
@@ -1383,3 +1382,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1614"]}'
+- at: 2026-12-28T20:59:36.166946+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, live-confirmed
+    new: live-confirmed, live-closing
+- at: 2026-12-28T20:59:37.673724+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-confirmed, live-closing
+    new: live-confirmed

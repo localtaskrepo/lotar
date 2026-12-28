@@ -3,9 +3,8 @@ status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T22:04:26.606064+00:00
-modified: 2026-12-09T12:47:47.927634+00:00
+modified: 2026-12-28T20:59:43.561483+00:00
 relationships:
   related:
   - DEV-1074
@@ -117,8 +116,6 @@ description: |-
   - [ ] A worker clears an old error only on folders it holds: on its first round, and on a folder it takes over later (its own worker exited), on the first round after that.
   - [ ] A worker that handed its queue on (upgrade) and then fails records the error nowhere: the next worker runs those queues.
   - [ ] Test: instance folders `first` and `second`, `second` locked by its own worker, the instance worker fails on `first`'s config: `first` has the error, `second` has none and an older `second` error stays untouched.
-tags:
-- live-pending
 history:
 - at: 2026-12-08T22:04:28.279980+00:00
   actor: claude
@@ -222,3 +219,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1240"]}'
+- at: 2026-12-28T20:59:41.506253+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-28T20:59:42.589306+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:43.561483+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''

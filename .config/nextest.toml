@@ -34,9 +34,9 @@ profile.default.slow-timeout = { period = "60s", terminate-after = 6 }
 # unless one blew it under load (DEV-1311).
 # A new timing test, or one that flakes under load, joins this filter in the
 # change that finds it, not a ticket of its own (AGENTS.md).
-# `performance_test` runs only in the perf profile: with budgets off it only
-# checks that commands work on big data (DEV-1086).
-profile.default.default-filter = "not binary(performance_test)"
+# `performance_test` runs here too, with its budgets off: a merge that changes
+# what a command answers must see those tests fail, not the weekly perf run
+# (DEV-2236).
 
 [test-groups.wall-clock]
 max-threads = 1
@@ -166,5 +166,5 @@ junit = { path = "perf-junit.xml" }
 # are reported by nextest as skipped via this filter - never as passes.
 # JUnit lands at target/nextest/gitless/junit.xml.
 [profile.gitless]
-default-filter = 'not test(/(^|::)git_required::/) and not binary(performance_test)'
+default-filter = 'not test(/(^|::)git_required::/)'
 junit = { path = "junit.xml" }

@@ -1,11 +1,11 @@
 title: In a linked worktree, tests that make their temp folder under target/tmp write tickets into the main checkout's real .tasks
-status: Todo
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-28T19:19:42.823221+00:00
-modified: 2026-12-28T19:35:05.468242+00:00
+modified: 2026-12-28T20:37:19.211873+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -19,6 +19,38 @@ comments:
     - `remove_rejects_unknown_ids_but_accepts_an_absent_link` writes `CLI-1` and `CLI-2` into the checkout's own `.tasks`, in a fresh clone of `main` at `3dfc181a2`. It uses one temp folder, not a nested pair like its neighbours: `find_tasks_folder_in_parents` looks for the `.tmp…` boundary only from the parent up, so it misses the folder the command runs in.
     - The other tests of the file leak only in a linked worktree, through `MainCheckoutTasks::find` (DEV-2216).
     - `npm run test:rust:agent` ends with "tests wrote into this checkout's .tasks (@sprints, CLI)" either way.
+- date: 2026-12-28T20:36:47.273262+00:00
+  author: claude
+  text: |-
+    Tests with a temp folder inside a checkout no longer reach its real `.tasks`, in a linked worktree or a plain clone.
+
+    - **Both causes fixed** in `crates/lotar-core/src/workspace.rs`: the fallback to the main checkout now keeps the test boundary, and the boundary also counts the folder the command runs in (the plain-clone leak of `remove_rejects_unknown_ids…`).
+    - **Outside test mode** nothing changes.
+    - **Test first:** `a_test_in_a_temp_folder_of_a_checkout_does_not_use_its_tickets` failed before the fix (it got the main checkout's `.tasks`) and passes now, for a worktree and a main checkout.
+    - **Ticket's check:** in `.tmpA` and `.tmpA/.tmpB` inside this worktree, `lotar` names the temp folder's own `.tasks`.
+    - **`dev15_relationships_cli_test`** passes with the build folder inside the worktree; no new folder in the main checkout's `.tasks` or the worktree's. This job's `target` links outside the worktree, which would have hidden the leak, so I used a temporary one inside (removed).
+    - **Overlap with `main`:** none.
+  report:
+    commits:
+    - hash: bcc7b0396
+      what: test-mode searches for .tasks stop at the nearest temp folder, also in the main-checkout fallback
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: 'cargo nextest run: 293 workspace and worktree tests'
+      result: passed
+    - command: 'cargo nextest run: 244 tests of the files with temp folders in target/tmp, build folder inside the linked worktree'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm run test:rust:agent
+      result: not_run
+      reason: full suite, the merge runs it
+    next: Review, then merge
+  job: job-20261228T191946.610Z-365
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A698fc413d879e207789f963b2accd6ed108b42e7cd885450bd811eafafed9df8
 description: |-
   Found by the security pass 2026-W53 (STD-1544) on `main` at `3dfc181a2`; not caused by the dependency update.
 
@@ -55,3 +87,24 @@ history:
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-28T20:30:32.907604+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T20:30:51.895616+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A698fc413d879e207789f963b2accd6ed108b42e7cd885450bd811eafafed9df8
+- at: 2026-12-28T20:37:19.211873+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: 'CI failing on the default branch: .github/workflows/ci.yml'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T18:20:28.985969+00:00
-modified: 2026-12-28T18:40:26.112942+00:00
+modified: 2026-12-28T20:54:24.731312+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2153
   - DEV-2236
   - DEV-2238
+  - DEV-1523
 comments:
 - date: 2026-12-28T18:29:08.920723+00:00
   author: claude
@@ -65,9 +65,72 @@ comments:
     - **Not run:** full suites and smoke (the merge runs them). Tag `continues` already set: done once `main`'s ci.yml run is green
     - **Findings:** none; no tickets filed
   job: job-20261228T182957.584Z-318
+- date: 2026-12-28T20:42:49.659165+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2235` is in `main`.
+
+    - Rebased `agent/DEV-2235` onto `main` (`2ea59965f5f7`): `2ceec8c6662e`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `2ceec8c6662e`: https://github.com/localtaskrepo/lotar/actions/runs/52374091824
+    - Fast-forwarded `main` to `2ceec8c6662e`
+    - Amended the pending `.tasks` changes into the merged commit: `15a62f1ba509`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ci-red:.github/workflows/ci.yml]`
+  report:
+    commits:
+    - hash: 15a62f1ba
+      what: 'DEV-2235 CI failing on the default branch: .github/workflows/ci.yml'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52374091824'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52374091824'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52374091824'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-28T20:47:12.116354+00:00
+  author: automation
+  text: 'DEV-2235 is on main (`@localtaskrepo/lotar` at `15a62f1ba`, `step lotar` at `15a62f1ba`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 15a62f1ba5098955291a69ad194aae8e194528d1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-28T20:53:29.434177+00:00
+  author: claude
+  text: |-
+    CI on `main` is green with the fix merged, so this ticket is done.
+
+    - **Latest run on `main`:** `52377934694` on `15a62f1ba` succeeded, including the Rust tests that failed before and the smoke tests
+    - **Skipped in that run:** the UI Unit Tests and Workflow Lint jobs
+    - **Ticket's check:** `repos.ts` no longer lists `[ci-red:.github/workflows/ci.yml]`
+    - **Still listed for this repo, not part of this ticket:** `performance.yml` red (DEV-2236), `AGENTS.md` at its size limit, `.tasks/DEV/automation.yml` behind the shared copy
+    - **Release:** the fix ships in v0.18.0 (DEV-1523)
+    - No files changed in this job
+  report:
+    commits:
+    - hash: 15a62f1ba
+      what: sorted project folders, steadier SSE test (merged)
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: ci-red:ci.yml no longer listed
+    - command: ci.yml on main, run 52377934694
+      result: passed
+  job: job-20261228T204834.146Z-140
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa03abbca12787eb1cf0ef89df3ed8afd62b6dd852dfa476cf642c993aec0a2c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3093581a58f1e2cadaa39b6d596e8132ab3699aea5842258f2f28cf6687f5f6b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06429cc5dba790fa6bbb2e0e68b20286f6a4756534b8de3e995243352bc73d64
+releases:
+- 34
 description: |-
   Quality Assurance failing on main (gh run list -R localtaskrepo/lotar -b main -w ci.yml)
 
@@ -85,7 +148,6 @@ description: |-
 tags:
 - health
 - recurring-fix
-- continues
 custom_fields:
   finding: ci-red:.github/workflows/ci.yml
 history:
@@ -163,4 +225,57 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2238"]}'
+- at: 2026-12-28T20:42:52.976434+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues
+    new: health, recurring-fix, continues, live-pending
+- at: 2026-12-28T20:47:10.204293+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T20:47:14.375331+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T20:47:25.159019+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues, live-pending
+    new: health, recurring-fix, continues, live-closing
+- at: 2026-12-28T20:47:28.525465+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, continues, live-closing
+    new: health, recurring-fix, continues
+- at: 2026-12-28T20:47:29.955104+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, recurring-fix, continues
+    new: health, recurring-fix
+- at: 2026-12-28T20:51:20.059489+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06429cc5dba790fa6bbb2e0e68b20286f6a4756534b8de3e995243352bc73d64
+- at: 2026-12-28T20:54:24.731312+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

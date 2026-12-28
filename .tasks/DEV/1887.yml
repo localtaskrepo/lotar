@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T15:13:13.551780+00:00
-modified: 2026-12-26T18:51:23.282435+00:00
+modified: 2026-12-28T20:59:33.101702+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -144,7 +143,6 @@ description: |-
 tags:
 - automation
 - spare
-- live-pending
 history:
 - at: 2026-12-26T15:13:26.894974+00:00
   actor: claude
@@ -264,4 +262,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1888"]}'
+- at: 2026-12-28T20:59:31.307912+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation, spare, live-pending
+    new: automation, spare, live-closing
+- at: 2026-12-28T20:59:32.232599+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:33.101702+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation, spare, live-closing
+    new: automation, spare
 fix_provider: claude

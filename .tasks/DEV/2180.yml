@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:29:56.682594+00:00
-modified: 2026-12-28T00:29:41.269247+00:00
+modified: 2026-12-28T20:59:25.898256+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -272,7 +271,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T22:29:58.078895+00:00
   actor: claude
@@ -458,4 +456,21 @@ history:
   - field: tags
     old: ui, spare, live-closing
     new: ui, spare, live-pending
+- at: 2026-12-28T20:59:24.633963+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-28T20:59:25.294322+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:25.898256+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

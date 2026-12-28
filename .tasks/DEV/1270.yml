@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T08:54:29.629958+00:00
-modified: 2026-12-09T11:21:44.292449+00:00
+modified: 2026-12-28T20:59:46.169457+00:00
 relationships:
   related:
   - DEV-1266
@@ -100,7 +99,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 history:
 - at: 2026-12-09T08:54:31.061386+00:00
   actor: claude
@@ -190,3 +188,20 @@ history:
   - field: tags
     old: health, small-diff
     new: health, small-diff, live-pending
+- at: 2026-12-28T20:59:44.486955+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2026-12-28T20:59:45.569026+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:46.169457+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
+    new: health, small-diff

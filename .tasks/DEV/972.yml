@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-01T17:11:22.778092+00:00
-modified: 2026-12-09T20:21:59.785537+00:00
+modified: 2026-12-28T20:59:40.607844+00:00
 relationships:
   depends_on:
   - standards:STD-493
@@ -1283,7 +1283,6 @@ tags:
 - health
 - agents
 - small-diff
-- live-pending
 custom_fields:
   finding: fresh-credits:dev892-test-stale
 history:
@@ -2294,3 +2293,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1287"]}'
+- at: 2026-12-28T20:59:38.942565+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff, live-pending
+    new: health, agents, small-diff, live-closing
+- at: 2026-12-28T20:59:40.607844+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents, small-diff, live-closing
+    new: health, agents, small-diff

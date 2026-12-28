@@ -3,9 +3,8 @@ status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:11.115217+00:00
-modified: 2026-12-28T08:39:06.443580+00:00
+modified: 2026-12-28T20:59:23.871727+00:00
 relationships:
   related:
   - DEV-1175
@@ -158,7 +157,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:12.148566+00:00
   actor: claude
@@ -277,3 +275,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2229"]}'
+- at: 2026-12-28T20:59:21.922044+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent, live-closing
+- at: 2026-12-28T20:59:22.821377+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T20:59:23.871727+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, live-closing
+    new: backend, agent
