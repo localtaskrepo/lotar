@@ -335,6 +335,7 @@ pub fn unregister(tasks_dir: &Path, job_id: &str) {
     let _ = std::fs::remove_file(dir.join(format!("{name}.macwait")));
     let _ = std::fs::remove_file(dir.join(format!("{name}.mergeslot")));
     let _ = std::fs::remove_file(ending_path(&dir, name));
+    let _ = std::fs::remove_file(woken_path(&dir, name));
     let _lock = lock_outcome(&dir, name);
     mark_ended(&dir, name);
     let _ = std::fs::remove_file(dir.join(format!("{name}.outcome.json")));
@@ -359,6 +360,26 @@ pub fn mark_ending(tasks_dir: &Path, job_id: &str) {
 /// Whether the job only runs its end rules ([`mark_ending`]).
 pub fn is_ending(tasks_dir: &Path, job_id: &str) -> bool {
     safe_name(job_id).is_some_and(|name| ending_path(&dir(tasks_dir), name).exists())
+}
+
+fn woken_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.woken"))
+}
+
+/// The job follows the thread's run `run`, which a background task started
+/// while the job's retry after a usage limit waits in the queue (DEV-2222).
+pub fn mark_woken(tasks_dir: &Path, job_id: &str, run: &str) {
+    if let Some(name) = safe_name(job_id) {
+        let dir = dir(tasks_dir);
+        if std::fs::create_dir_all(&dir).is_ok() {
+            let _ = std::fs::write(woken_path(&dir, name), run);
+        }
+    }
+}
+
+/// The run a background task started that the job follows ([`mark_woken`]).
+pub fn woken_run(tasks_dir: &Path, job_id: &str) -> Option<String> {
+    std::fs::read_to_string(woken_path(&dir(tasks_dir), safe_name(job_id)?)).ok()
 }
 
 /// How long an ended job's marker stays: far longer than any update that

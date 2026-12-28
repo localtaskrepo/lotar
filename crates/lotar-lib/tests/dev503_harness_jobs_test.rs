@@ -1561,6 +1561,12 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                         let _ = socket.read();
                         continue;
                     }
+                    if request["tag"] == "orchestration.getThreadProjection" {
+                        let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Failure", "cause": [{"_tag": "Fail", "error": {"message": "no projection"}}]}});
+                        let _ = socket.send(tungstenite::Message::text(answer.to_string()));
+                        let _ = socket.read();
+                        continue;
+                    }
                     if payload["type"] == "thread.settle" {
                         settle_delay(&dir);
                         let _ = std::fs::write(threads.join(payload["threadId"].as_str().unwrap_or_default()).join("settled"), "");

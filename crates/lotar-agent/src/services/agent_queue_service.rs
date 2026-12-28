@@ -1493,6 +1493,37 @@ impl AgentQueueService {
         Self::ensure_worker(tasks_dir)
     }
 
+    /// The ticket's retry after a usage limit ([`AgentQueueEntry::not_before`]).
+    pub(crate) fn limit_retry(tasks_dir: &Path, ticket_id: &str) -> Option<AgentQueueEntry> {
+        Self::list_pending(tasks_dir).ok()?.into_iter().find(|entry| is_limit_retry(entry, ticket_id))
+    }
+
+    /// Take the ticket's retries after a usage limit out of the queue; its
+    /// other entries stay.
+    pub(crate) fn drop_limit_retries(tasks_dir: &Path, ticket_id: &str) -> LoTaRResult<()> {
+        with_locked_queue(tasks_dir, |state| {
+            state.pending.retain(|entry| !is_limit_retry(entry, ticket_id));
+            state.taken.retain(|entry| !is_limit_retry(entry, ticket_id));
+        })
+    }
+
+    /// Give the ticket's retry after a usage limit the status and assignee
+    /// change its job recorded since; its time, request and place stay
+    /// (DEV-2222). An error when it left the queue.
+    pub(crate) fn keep_limit_retry(tasks_dir: &Path, ticket_id: &str, carried: Option<&CarriedOutcome>) -> LoTaRResult<()> {
+        let mut found = false;
+        with_locked_queue(tasks_dir, |state| {
+            if let Some(entry) = state.taken.iter_mut().chain(&mut state.pending).find(|entry| is_limit_retry(entry, ticket_id)) {
+                entry.carried_outcome = carried.cloned();
+                found = true;
+            }
+        })?;
+        if !found {
+            return Err(LoTaRError::ValidationError(format!("{ticket_id} has no retry after a usage limit in the queue")));
+        }
+        Self::ensure_worker(tasks_dir)
+    }
+
     /// The entry that starts a job for `req` again, cut off in the setup it
     /// began at `started_at` (DEV-1835). `Err` says why its ticket doesn't want
     /// it any more: it is gone, went to a done status or to someone else since.
@@ -3870,6 +3901,10 @@ fn starts_next_worker(folders: &[PathBuf], retry_of_unreadable: bool, backoff: [
 
 fn pending_count(tasks_dir: &Path) -> LoTaRResult<usize> {
     Ok(read_queue(tasks_dir)?.map_or(0, |state| state.pending.len()))
+}
+
+fn is_limit_retry(entry: &AgentQueueEntry, ticket_id: &str) -> bool {
+    entry.not_before.is_some() && crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id)
 }
 
 fn with_locked_queue<F>(tasks_dir: &Path, mut apply: F) -> LoTaRResult<()>

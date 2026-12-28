@@ -242,6 +242,12 @@ pub trait RunnerBackend: Sync {
         true
     }
 
+    /// Whether a background task started the run `run` of `thread` and no
+    /// person wrote in it since; `None` when that can't be read.
+    fn woken_by_task(&self, _tasks_dir: &std::path::Path, _ticket_id: &str, _agent: Option<&str>, _thread: &str, _run: &str) -> Option<bool> {
+        None
+    }
+
     /// The name the runner knows `provider` by: T3 Code's provider instance
     /// (`providers.<name>.t3_instance`).
     fn provider_instance(&self, _providers: &crate::services::provider_registry::ProviderRegistry, provider: String) -> String {

@@ -97,6 +97,34 @@ fn round_verdict(task: &crate::api_types::TaskDTO, tasks_dir: &std::path::Path, 
     })
 }
 
+/// Whether review job `job_id` gave its verdict, in a comment
+/// ([`round_verdict`]) or as a tag set while it ran. One that didn't
+/// complete only blocks.
+pub(super) fn gave_verdict(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, completed: bool) -> bool {
+    let Some(record) = job_record(job_id).filter(|record| is_review_job(tasks_dir, ticket_id, record.agent_profile.as_deref())) else {
+        return false;
+    };
+    let Ok(task) = TaskService::get(&Storage::new(tasks_dir), ticket_id, None) else {
+        return false;
+    };
+    let counts = |verdict: Verdict| completed || verdict == Verdict::Blocking;
+    round_verdict(&task, tasks_dir, job_id).is_some_and(counts)
+        || [Verdict::Passed, Verdict::Blocking].into_iter().any(|verdict| counts(verdict) && tagged_since(&task, verdict.tag(), &record.created_at))
+}
+
+/// Whether the ticket has the tag and got it at `since` (RFC 3339) or later.
+fn tagged_since(task: &crate::api_types::TaskDTO, tag: &str, since: &str) -> bool {
+    let names = |tags: &str| tags.split(',').any(|name| name.trim().eq_ignore_ascii_case(tag));
+    let Ok(since) = crate::utils::time::parse_rfc3339(since) else {
+        return false;
+    };
+    task.tags.iter().any(|name| names(name))
+        && task.history.iter().filter(|entry| crate::utils::time::parse_rfc3339(&entry.at).is_ok_and(|at| at >= since)).any(|entry| {
+            let mut changes = entry.changes.iter().filter(|change| change.field == "tags");
+            changes.any(|change| change.new.as_deref().is_some_and(names) && !change.old.as_deref().is_some_and(names))
+        })
+}
+
 /// The ticket's comments since its status last changed: a move ends the
 /// review round, also when a person did the rework without a job.
 fn since_last_move(task: &crate::api_types::TaskDTO) -> Vec<crate::types::TaskComment> {

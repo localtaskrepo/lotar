@@ -1,12 +1,50 @@
 title: 'Spare pass (2026-12-25T07, round 10): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-28T05:54:18.801819+00:00
-modified: 2026-12-28T06:24:02.702993+00:00
+modified: 2026-12-28T06:32:04.914908+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2224
+  - DEV-1862
+  - DEV-1871
+  - DEV-2219
+  - DEV-2220
+comments:
+- date: 2026-12-28T06:29:55.040577+00:00
+  author: claude
+  text: |-
+    Filed one ticket: an upgrade restart makes merges that wait for CI start CI over when `main` has moved.
+
+    - **DEV-2224** (Bug, Medium): of 71 merges interrupted this way since 2026-12-24, 43 started a new CI run after waiting 497 minutes in total. The cause is read in `merge.rs`, not reproduced in a test.
+    - **Read:** both evidence docs, the scorecard, lotar command errors in Claude transcripts of the last 2 days, ticket comments and job logs of all repos.
+    - **Not read:** outside sources and Antigravity sessions. My scan found almost nothing in Codex transcripts, so treat those as not covered.
+
+    Seen, not filed:
+
+    - The burst of failed jobs that round 9 left open (523 jobs, "The t3 runner exited with code 1") came from a network outage and T3 Code being off on 2026-12-26. Both are covered by Done tickets, such as DEV-1862 and DEV-1871.
+    - Merge handoffs over GitHub billing are fixed in DEV-2219; refused pushes are in DEV-2220.
+    - 68 "Live step incomplete" comments come from 1Password rate limits, not from lotar.
+    - Command mistakes such as `agent queue list` or `--question` with comment text each occurred in only a few sessions.
+
+    No code changed, so there is nothing to commit.
+
+    Filed: DEV-2224
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None; DEV-2224 is in the backlog
+  job: job-20261228T055446.160Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f5ba2c64a94f5318346b30edde79c7bef3d0d3111f7eab241ba8adbb6c6ffe1
 description: |-
@@ -50,3 +88,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f5ba2c64a94f5318346b30edde79c7bef3d0d3111f7eab241ba8adbb6c6ffe1
+- at: 2026-12-28T06:29:43.646200+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2224"]}'
+- at: 2026-12-28T06:29:55.663291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862","DEV-1871","DEV-2219","DEV-2220"]}'
+- at: 2026-12-28T06:32:04.914908+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

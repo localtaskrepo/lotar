@@ -686,6 +686,11 @@ impl RunnerBackend for T3 {
         providers.t3_instance(provider)
     }
 
+    fn woken_by_task(&self, tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, thread: &str, run: &str) -> Option<bool> {
+        let cli = job_t3_cli(tasks_dir, ticket_id, agent)?;
+        thread_api::woken_by_task(&cli, thread, run).ok()
+    }
+
     fn thread_busy(&self, tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, thread: &str) -> bool {
         job_t3_cli(tasks_dir, ticket_id, agent).and_then(|cli| t3_thread_show(&cli, thread)).is_some_and(|shown| t3_thread_busy(&shown))
     }

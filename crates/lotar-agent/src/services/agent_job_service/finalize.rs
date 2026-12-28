@@ -364,12 +364,20 @@ pub(super) fn finalize_job(
     // A runner that reported a failure fails the job even when it exits 0.
     let runner_failed = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.runner_failed)).unwrap_or(false);
     let mut success = exit_code.unwrap_or(1) == 0 && !runner_failed;
+    // A job that handed its ticket back runs again only when someone starts it.
+    let handed_back = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.handed_back)).unwrap_or(false);
+    // A background task's run in a paused job's thread leaves the work to
+    // the job's retry: nothing is committed or merged for it (DEV-2222).
+    let kept_retry = keep_waiting_retry(job_id, ticket_id, tasks_dir, success, handed_back || exit_code == Some(WAITS_FOR_ANSWER));
+    if kept_retry.is_some() {
+        success = false;
+    }
     // A merge job whose runner failed after its branch reached main did its
     // work (DEV-465): it completes, so automation doesn't retry a merged fix.
     // Not while main is unpushed (DEV-1870). The runner still caused that
     // failure, so it is no `failure_note` of LoTaR's own steps.
     let mut unpushed = None;
-    if !success {
+    if !success && kept_retry.is_none() {
         match merged_despite_failure(job_id, tasks_dir, config, exit_code, runner_failed) {
             Some(Ok(message)) => {
                 update_job(job_id, |state| {
@@ -440,9 +448,7 @@ pub(super) fn finalize_job(
     });
     // A provider's usage limit pauses the job until the reset; it wins over
     // any other failure in the same output (DEV-584).
-    // A job that handed its ticket back runs again only when someone starts it.
-    let handed_back = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.handed_back)).unwrap_or(false);
-    let limit_pause = if success || handed_back { None } else { usage_limit_pause(job_id, tasks_dir, config) };
+    let limit_pause = if success || handed_back { None } else { kept_retry.or_else(|| usage_limit_pause(job_id, tasks_dir, config)) };
     let resumes_at = limit_pause.as_ref().map(|(_, at)| at.clone());
     // The paused job's session closes, so its retry or usage fallback can open it from another process (DEV-1451). A
     // t3 one stays: its retry continues the paused thread (DEV-832).
@@ -658,6 +664,10 @@ pub fn update_job_failure(job_id: &str, ticket_id: &str, message: String, tasks_
         .lock()
         .ok()
         .is_some_and(|registry| registry.jobs.get(job_id).is_some_and(|state| matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running)));
+    if active && let Some((note, _)) = keep_waiting_retry(job_id, ticket_id, tasks_dir, false, false) {
+        end_unfinished_job(job_id, ticket_id, &format!("{message} {note}"), true, None, tasks_dir);
+        return;
+    }
     // A worktree that can't be made on a full disk pauses the queue (DEV-604).
     let pause = active
         .then(|| pause_cause_in([message.as_str()]))
@@ -671,12 +681,15 @@ pub fn update_job_failure(job_id: &str, ticket_id: &str, message: String, tasks_
 /// Queue a taken-over job whose session can't be resumed to run again
 /// first, in a new session (DEV-734), with the status and assignee change it
 /// recorded. The job's note; `None` when it can't (no request: a record of
-/// an older build).
+/// an older build), or a retry after a usage limit waits already.
 pub(super) fn run_again_in_new_session(job_id: &str, tasks_dir: &std::path::Path) -> Option<String> {
     let (mut request, ticket_id) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((state.request.clone()?, state.record.ticket_id.clone()))
     })?;
+    if crate::services::agent_active_jobs::woken_run(tasks_dir, job_id).is_some() && AgentQueueService::limit_retry(tasks_dir, &ticket_id).is_some() {
+        return None;
+    }
     request.ticket_id = ticket_id;
     // `continue` would try the same session again.
     request.session = Some(crate::config::types::AgentSession::Fresh);

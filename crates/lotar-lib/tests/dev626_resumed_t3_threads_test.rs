@@ -4,6 +4,7 @@
 //! DEV-836: lotar stops a second running thread, and every thread of a Blocked ticket, and a new job settles the
 //! failed threads of the ticket's earlier jobs (DEV-876: every ended one), through a fake of T3 Code's internal WebSocket API.
 //! DEV-899: a cancelled job stops its thread, and no takeover adopts it as an earlier job's.
+//! DEV-2222: a run a background task started in a paused job's thread keeps the job's queued retry.
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
@@ -12,6 +13,7 @@ use crate::common::fake_t3_code::FakeT3Code;
 use lotar::api_types::TaskCreate;
 use lotar::services::agent_job_service::AgentJobService;
 use lotar::services::agent_log_service::is_job_log;
+use lotar::services::agent_queue_service::{AgentQueueEntry, AgentQueueService};
 use lotar::services::task_service::TaskService;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -48,7 +50,7 @@ struct Harness {
     _env: Vec<EnvVarGuard>,
 }
 
-/// Profiles `fixer` and `other` on t3; a `job_completed` rule for tickets assigned to `@fixer` appends to `rule-ran`.
+/// Profiles `fixer`, `other` and `review` on t3; a `job_completed` rule for tickets assigned to `@fixer` appends to `rule-ran`.
 fn harness() -> Harness {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
@@ -62,7 +64,7 @@ fn harness() -> Harness {
     std::fs::write(home.join("config/agents.toml"), format!("[agents.t3]\nkind = \"t3\"\ncommand = [\"{}\"]\n", script.display())).unwrap();
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, OnHold, Done]\n  waiting_states: [HelpNeeded]\n  blocked_states: [Blocked, OnHold]\nagents:\n  fixer:\n    runner: t3\n  other:\n    runner: t3\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, OnHold, Done]\n  waiting_states: [HelpNeeded]\n  blocked_states: [Blocked, OnHold]\nagents:\n  fixer:\n    runner: t3\n  other:\n    runner: t3\n  review:\n    runner: t3\n",
     );
     // T3 Code's server: its internal API answers only where a test serves it ([`Harness::serve_t3`]).
     let t3_home = root.join("t3-home");
@@ -118,10 +120,11 @@ impl Harness {
     }
 
     /// Serve T3 Code's internal API: its `/ws` answers each command with success and logs its payload in `commands`;
-    /// it refuses the thread list, so lotar falls back to `t3 thread list`.
+    /// it refuses the thread list, so lotar falls back to `t3 thread list`. A thread's turn items come from
+    /// `items-<thread>.json` ([`Self::run_starts_with`]).
     fn serve_t3(&self) {
         use std::io::Write as _;
-        let log = self.dir.join("commands");
+        let (log, dir) = (self.dir.join("commands"), self.dir.clone());
         self.t3.serve_ws(move |stream| {
             let Ok(mut socket) = tungstenite::accept(stream) else { return };
             if let Ok(tungstenite::Message::Text(text)) = socket.read() {
@@ -132,6 +135,14 @@ impl Harness {
                     let _ = socket.send(tungstenite::Message::text(refused.to_string()));
                     return;
                 }
+                if request["tag"] == "orchestration.getThreadProjection" {
+                    let thread = request["payload"]["threadId"].as_str().unwrap();
+                    let items: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(format!("items-{thread}.json"))).unwrap()).unwrap();
+                    let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Success", "value": {"turnItems": items}}});
+                    let _ = socket.send(tungstenite::Message::text(answer.to_string()));
+                    let _ = socket.read();
+                    return;
+                }
                 let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&log).unwrap();
                 writeln!(file, "{}", request["payload"]).unwrap();
                 let answer = serde_json::json!({"_tag": "Exit", "requestId": request["id"], "exit": {"_tag": "Success", "value": {"sequence": 1}}});
@@ -139,6 +150,55 @@ impl Harness {
                 let _ = socket.read();
             }
         });
+    }
+
+    /// The turn items of the thread's run `r2`, after an earlier run a person's message started.
+    fn run_starts_with(&self, thread: &str, items: &[serde_json::Value]) {
+        let earlier = [serde_json::json!({"type": "user_message", "runId": "r1", "ordinal": 1_000_001})];
+        let run = items.iter().enumerate().map(|(at, item)| {
+            let mut item = item.clone();
+            item["runId"] = "r2".into();
+            item["ordinal"] = (2_000_001 + at).into();
+            item
+        });
+        let items: Vec<_> = earlier.into_iter().chain(run).collect();
+        std::fs::write(self.dir.join(format!("items-{thread}.json")), serde_json::Value::Array(items).to_string()).unwrap();
+    }
+
+    /// Queue the retry of a job of `agent` that a usage limit paused until `not_before`.
+    fn queue_limit_retry(&self, agent: &str, not_before: &str) -> AgentQueueEntry {
+        let request = lotar::api_types::AgentJobCreateRequest {
+            ticket_id: "TEST-1".into(),
+            prompt: "Go on after the limit".into(),
+            agent: Some(agent.into()),
+            session: Some(lotar::config::types::AgentSession::Continue),
+            ..Default::default()
+        };
+        AgentQueueService::enqueue(&self.fixtures.tasks_root, request).unwrap();
+        let mut retry = self.queued().remove(0);
+        retry.not_before = Some(not_before.into());
+        AgentQueueService::requeue_first(&self.fixtures.tasks_root, &retry).unwrap();
+        self.queued().remove(0)
+    }
+
+    fn queued(&self) -> Vec<AgentQueueEntry> {
+        AgentQueueService::list_pending(&self.fixtures.tasks_root).unwrap()
+    }
+
+    /// T3 Code runs the thread again and lotar looks: the job that takes it over.
+    fn runs_again(&self, thread: &str) -> String {
+        self.list(&[(thread, "running")]);
+        self.show(thread, "running", Some("r2"), 0, "Working.");
+        AgentJobService::adopt_resumed_t3_threads(&self.fixtures.tasks_root);
+        lotar::services::agent_active_jobs::for_ticket(&self.fixtures.tasks_root, "TEST-1").expect("a job follows the thread").job_id
+    }
+
+    /// The thread's run ends, and with it the job that follows it: the job's status.
+    fn run_ends(&self, thread: &str, job_id: &str) -> String {
+        self.show(thread, "completed", None, 0, "Finished.");
+        self.list(&[(thread, "completed")]);
+        wait_for_end(job_id);
+        AgentJobService::get_job(job_id).unwrap().status
     }
 
     /// The commands the fake T3 Code server took, as `<type> <thread>`.
@@ -204,7 +264,7 @@ fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
 fn wait_for_end(job_id: &str) {
     wait_for("the job to end", || {
         AgentJobService::job_settled(job_id)
-            && AgentJobService::get_job(job_id).is_some_and(|job| matches!(job.status.as_str(), "completed" | "failed" | "cancelled"))
+            && AgentJobService::get_job(job_id).is_some_and(|job| matches!(job.status.as_str(), "completed" | "failed" | "cancelled" | "paused"))
     });
 }
 
@@ -389,7 +449,6 @@ fn worktree_run_runs_nothing_while_the_ticket_thread_runs_or_waits_for_an_answer
 /// job's own turn after that reset, the thread is taken over and the retry goes, so the work doesn't run twice.
 #[test]
 fn a_thread_t3_code_resumes_after_a_usage_limit_is_taken_over_instead_of_its_queued_retry() {
-    use lotar::services::agent_queue_service::AgentQueueService;
     let harness = harness();
     harness.run_job("fixer", "t1");
     let tasks_dir = harness.fixtures.tasks_root.clone();
@@ -414,10 +473,127 @@ fn a_thread_t3_code_resumes_after_a_usage_limit_is_taken_over_instead_of_its_que
     assert_eq!(harness.calls().matches("thread start").count(), 1, "the work ran once: {}", harness.calls());
 }
 
+/// What T3 Code adds to a thread when a task the agent left in the background ends, which starts a run.
+fn background_task() -> serde_json::Value {
+    serde_json::json!({"type": "notification", "source": {"kind": "background_task"}})
+}
+
+/// DEV-2222: a background task that ends while the job waits for the limit's reset starts a short run in its thread.
+/// That run isn't the paused work: the retry stays as it is, and the job that follows the run doesn't complete.
+#[test]
+fn a_run_a_background_task_started_keeps_the_paused_jobs_retry() {
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    harness.serve_t3();
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let retry = harness.queue_limit_retry("fixer", "2099-01-01T00:00:00Z");
+    harness.run_starts_with("t1", &[background_task()]);
+
+    let job = harness.runs_again("t1");
+    assert_eq!(serde_json::to_value(harness.queued()).unwrap(), serde_json::json!([retry]), "the retry waits while the run goes on");
+    assert_eq!(harness.comments_with("a background task"), 1, "{:?}", harness.task().comments);
+
+    assert_eq!(harness.run_ends("t1", &job), "paused", "{}", harness.logs());
+    assert_eq!(serde_json::to_value(harness.queued()).unwrap(), serde_json::json!([retry]), "the retry keeps its time and request");
+    assert_eq!(harness.rule_runs(), 0, "no job_completed rule ran");
+    assert_eq!(harness.calls().matches("thread send").count(), 0, "{}", harness.calls());
+}
+
+/// DEV-2222: a retry that comes due while the background task's run goes on waits for its end, then runs in the thread.
+#[test]
+fn a_due_retry_waits_for_the_run_a_background_task_started() {
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    harness.serve_t3();
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    harness.queue_limit_retry("fixer", "2020-01-01T00:00:00Z");
+    harness.run_starts_with("t1", &[background_task()]);
+    let job = harness.runs_again("t1");
+
+    let tasks_dir = harness.fixtures.tasks_root.clone();
+    let queue = std::thread::spawn(move || AgentQueueService::run_worker(&tasks_dir).unwrap());
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(harness.calls().matches("thread send").count(), 0, "two runs would work on the ticket: {}", harness.calls());
+
+    assert_eq!(harness.run_ends("t1", &job), "paused", "{}", harness.logs());
+    wait_for("the retry's turn", || harness.calls().contains("thread send"));
+    queue.join().unwrap();
+    wait_for("the retry to end", || harness.rule_runs() > 0);
+    assert_eq!(harness.rule_runs(), 1, "only the retry completed");
+    assert_eq!(harness.calls().matches("thread send").count(), 1, "{}", harness.calls());
+    assert_eq!(harness.calls().matches("thread start").count(), 1, "{}", harness.calls());
+}
+
+/// DEV-2222: a review that gives its verdict in the background task's run is done, so its retry goes.
+#[test]
+fn a_verdict_in_the_run_a_background_task_started_counts() {
+    for given in [["comment", "TEST-1", "Review: passed"].as_slice(), &["task", "edit", "TEST-1", "--tag", "review-passed"]] {
+        let harness = harness();
+        harness.run_job("review", "t1");
+        harness.serve_t3();
+        let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        harness.queue_limit_retry("review", "2099-01-01T00:00:00Z");
+        harness.run_starts_with("t1", &[background_task()]);
+        let job = harness.runs_again("t1");
+
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(harness.fixtures.get_temp_path()).env("T3CODE_THREAD_ID", "t1").args(given);
+        cmd.assert().success();
+
+        assert_eq!(harness.run_ends("t1", &job), "completed", "{given:?}: {}", harness.logs());
+        assert_eq!(harness.task().tags, ["review-passed"], "{given:?}");
+        assert!(harness.queued().is_empty(), "{given:?}: no second review starts");
+    }
+}
+
+/// DEV-2222: a person's message, also one written into the background task's run, and a turn T3 Code resumes itself
+/// take the retry's place, as without a background task.
+#[test]
+fn a_run_a_person_or_t3_code_itself_started_replaces_the_retry() {
+    let message = serde_json::json!({"type": "user_message"});
+    let resumed = serde_json::json!({"type": "notification", "source": {"kind": "system"}});
+    for (what, items) in
+        [("a message", vec![message.clone()]), ("a resumed turn", vec![resumed]), ("a message in the task's run", vec![background_task(), message])]
+    {
+        let harness = harness();
+        harness.run_job("fixer", "t1");
+        harness.serve_t3();
+        let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        harness.queue_limit_retry("fixer", "2099-01-01T00:00:00Z");
+        harness.run_starts_with("t1", &items);
+        let job = harness.runs_again("t1");
+        assert!(harness.queued().is_empty(), "{what}: the thread's run replaces the retry");
+        assert_eq!(harness.run_ends("t1", &job), "completed", "{what}: {}", harness.logs());
+        wait_for("the job_completed rule", || harness.rule_runs() > 0);
+    }
+}
+
+/// DEV-2222: a person who writes while lotar already follows the background task's run takes the work up as well. Only the
+/// retry goes: another job queued for the ticket stays.
+#[test]
+fn a_message_during_the_run_a_background_task_started_replaces_the_retry() {
+    let harness = harness();
+    harness.run_job("fixer", "t1");
+    harness.serve_t3();
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    harness.queue_limit_retry("fixer", "2099-01-01T00:00:00Z");
+    harness.run_starts_with("t1", &[background_task()]);
+    let job = harness.runs_again("t1");
+    assert_eq!(harness.queued().len(), 1);
+    let other =
+        lotar::api_types::AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "Look".into(), agent: Some("other".into()), ..Default::default() };
+    AgentQueueService::enqueue(&harness.fixtures.tasks_root, other).unwrap();
+
+    harness.run_starts_with("t1", &[background_task(), serde_json::json!({"type": "user_message"})]);
+    assert_eq!(harness.run_ends("t1", &job), "completed", "{}", harness.logs());
+    let left: Vec<_> = harness.queued().into_iter().map(|entry| entry.agent).collect();
+    assert_eq!(left, ["other"], "only the retry is dropped");
+    wait_for("the job_completed rule", || harness.rule_runs() > 0);
+}
+
 /// A retry the owner or a rule queued (no `not_before`) still waits for the thread (DEV-600).
 #[test]
 fn a_thread_t3_code_resumes_is_left_to_a_queued_job_that_is_no_usage_limit_retry() {
-    use lotar::services::agent_queue_service::AgentQueueService;
     let harness = harness();
     harness.run_job("fixer", "t1");
     let tasks_dir = harness.fixtures.tasks_root.clone();
@@ -437,7 +613,6 @@ fn a_thread_t3_code_resumes_is_left_to_a_queued_job_that_is_no_usage_limit_retry
 /// DEV-836: with a queued job, the newest resumed thread is left for the job to wait on and the others are stopped.
 #[test]
 fn a_queued_job_waits_for_the_newest_resumed_thread_and_the_others_are_stopped() {
-    use lotar::services::agent_queue_service::AgentQueueService;
     let harness = harness();
     harness.run_job("other", "t1");
     harness.run_job("fixer", "t2");

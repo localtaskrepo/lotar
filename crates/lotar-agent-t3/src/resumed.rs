@@ -5,7 +5,9 @@
 //! one of a ticket over as a job, which ends like any other, and stops the
 //! others through T3 Code's internal API (DEV-836): at a usage limit's reset
 //! T3 Code resumes every limited thread, and a ticket's threads share one
-//! worktree. A Blocked ticket's threads are all stopped.
+//! worktree. A Blocked ticket's threads are all stopped. A run a background
+//! task started in a paused job's thread leaves the work to the job's retry
+//! after the usage limit (DEV-2222).
 
 use super::thread_api::T3Cli;
 use super::{
@@ -57,6 +59,11 @@ struct Resumed {
 impl Resumed {
     fn shown(&self) -> &str {
         self.link.as_deref().unwrap_or(&self.thread)
+    }
+
+    /// Whether a background task started the run; not when T3 Code can't say.
+    fn woken_by_task(&self, tasks_dir: &Path) -> bool {
+        self.cli(tasks_dir).and_then(|cli| super::thread_api::woken_by_task(&cli, &self.thread, &self.run).ok()).unwrap_or(false)
     }
 
     /// T3's CLI for the T3 Code server the job's profile ran the thread on.
@@ -328,7 +335,9 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>) {
     // A queued job waits for the newest thread (DEV-600), and the others are
     // stopped; the owner or a rule chose it. A job's retry after a usage
     // limit doesn't: T3 Code resumed the paused job's own turn after the
-    // reset, so the thread is taken over and the retry goes (DEV-584).
+    // reset, so the thread is taken over and the retry goes (DEV-584). A run
+    // a background task started isn't that turn: the job that follows it
+    // keeps the retry, which waits for the job (DEV-2222).
     let limit_retries = if busy { None } else { limit_retries(tasks_dir, ticket_id) };
     let waited_for = !busy && limit_retries.is_none() && queued(tasks_dir, ticket_id);
     let mut threads = threads.into_iter();
@@ -349,9 +358,10 @@ fn on_ticket(tasks_dir: &Path, ticket_id: &str, threads: Vec<Resumed>) {
         }
         let carried = limit_retries.as_ref().and_then(|entries| entries.iter().find_map(|entry| entry.carried_outcome.clone()));
         let retried = limit_retries.as_ref().and_then(|entries| entries.first()).map(crate::services::agent_queue_service::AgentQueueEntry::request);
-        match adopt(tasks_dir, ticket_id, &first, retried, carried) {
+        let woken = limit_retries.is_some() && first.woken_by_task(tasks_dir);
+        match adopt(tasks_dir, ticket_id, &first, retried, carried, woken) {
             Ok(job_id) => {
-                for entry in limit_retries.iter().flatten() {
+                for entry in limit_retries.iter().flatten().filter(|_| !woken) {
                     let _ = crate::services::agent_queue_service::AgentQueueService::remove(tasks_dir, &entry.ticket_id);
                 }
                 beside = Some(format!("the thread {} that the job {job_id} took over", first.shown()));
@@ -504,13 +514,15 @@ fn earlier_request(workspace_root: &Path, logs_dir: Option<&str>, job_id: &str) 
 
 /// Take the thread over as a new job of its job's profile: the ticket goes
 /// back to that profile, the `job_started` rules run, and the job follows the
-/// thread's run and ends like any job. The new job's id, or why not.
+/// thread's run and ends like any job; `woken`: a background task started the
+/// run while a retry waits. The new job's id, or why not.
 fn adopt(
     tasks_dir: &Path,
     ticket_id: &str,
     resumed: &Resumed,
     retried: Option<crate::api_types::AgentJobCreateRequest>,
     carried_outcome: Option<crate::services::agent_queue_service::CarriedOutcome>,
+    woken: bool,
 ) -> AgentResult<String> {
     let parsed = crate::storage::TaskId::parse(ticket_id).map_err(|err| err.to_string())?;
     let config = crate::config::resolution::config_for_project(tasks_dir, Some(&parsed.project))?;
@@ -619,6 +631,9 @@ fn adopt(
         );
         // It counts toward max_parallel_jobs, so queued jobs wait for it.
         registry.running_count += 1;
+        if woken {
+            crate::services::agent_active_jobs::mark_woken(tasks_dir, &job_id, &resumed.run);
+        }
         // Other processes see it before the ticket's lock goes; one that
         // takes it over after this process died follows the same thread.
         if let Some(state) = registry.jobs.get(&job_id) {
@@ -632,8 +647,14 @@ fn adopt(
         Some(assignee) => format!("{ticket_id} goes back to {assignee}, and the job's end rules run when the thread's run ends"),
         None => "the job's end rules run when the thread's run ends".to_string(),
     };
+    let cause = if woken {
+        "a background task the paused job left running woke it"
+    } else {
+        "it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread"
+    };
+    let retry = if woken { " The retry after the usage limit stays queued and waits for that end." } else { "" };
     let text = format!(
-        "T3 Code runs the thread {} of the job {} again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job {job_id}: {what}.",
+        "T3 Code runs the thread {} of the job {} again, with no lotar job ({cause}). lotar takes it over as the job {job_id}: {what}.{retry}",
         resumed.shown(),
         resumed.job_id
     );

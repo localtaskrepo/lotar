@@ -1,0 +1,184 @@
+title: A lotar upgrade during a merge's CI wait throws the CI run away when main has moved
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-28T06:29:38.294960+00:00
+modified: 2026-12-28T07:31:48.862431+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2223
+  - DEV-1178
+  - DEV-2205
+  - DEV-2137
+  - DEV-2140
+  - DEV-2141
+  - DEV-2144
+  - DEV-2147
+  - DEV-2148
+  - DEV-2222
+comments:
+- date: 2026-12-28T07:19:21.290936+00:00
+  author: claude
+  text: |-
+    A merge that runs again after its lotar process exited now waits for the CI run it already had, also when `main` has moved.
+
+    - **How:** lotar notes the pushed commit, its workflow, checks and push time per ticket. The next process waits for that run before it rebases. If the run passes, a clean rebase lands without a new run.
+    - **New run, as before:** when the old run was cancelled or can't be found, the branch has another commit, or the settings name another workflow or a CI check the run didn't cover.
+    - **Also a new run:** when `main` moved and some checks run on this machine, since those must run on the new base anyway, or when the push is over a day old.
+    - **Reruns:** if the exited process had already asked for a rerun of failed jobs, the next one doesn't ask again. The limit of 3 restarts stays, and the merge slot is free while it waits.
+    - **Tests:** 9 new merge tests and a unit test. Before the fix, 7 of the 10 failed, including the main case. The others cover behaviour that stays. GitHub is a fake `gh` in these tests; no real CI run was interrupted.
+    - **Overlap:** `main` hasn't moved. DEV-2222 also changes `agent_active_jobs.rs` and `docs/help/agent.md`; the two branches merge without conflicts, and its thread knows.
+  report:
+    commits:
+    - hash: 766cc5961
+      what: DEV-2224, the fix with its tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E dev605_merge_without_agent_test + agent_active_jobs + agent_job_service
+      result: passed
+      reason: 437 of 438 in one run; the last one failed on a wrong expected sentence in the test and passed after that was fixed, with the other 8 new merge tests
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261228T065525.815Z-3
+- date: 2026-12-28T07:31:10.096080+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `766cc5961` against `main` (`d3e01a4e0`): `crates/lotar-agent/src/services/agent_active_jobs.rs`, `crates/lotar-agent/src/services/agent_job_service/merge.rs`, `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`, and `docs/help/agent.md`.
+    - **Coverage:** All 8 `Done when` criteria are met and covered by the 10 new tests (9 merge integration tests and 1 unit test), including clean rebase after moved `main`, conflict/failure hand-off without a second rerun, cancelled/missing/different-commit fallback, `checks`/`ci.workflow`/`ci.covers` changes, free merge slot and 3-rerun cap, job log message, and docs.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed` (1 UI unit spec / 4 tests, 9 smoke specs / 76 tests), and targeted `cargo nextest` (438 tests) all passed cleanly with no modified files left behind.
+    - **Findings:** None.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/) | test(/agent_active_jobs::/) | test(/agent_job_service::/)'
+      result: passed
+  job: job-20261228T072611.261Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6c5aac29354f5e1b344610d302ff776881d3bdf0ddf24fd1b793ea455f5f051
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6904a07e9732da79430bda5a288b4b8878fe4a5413bcdf4f8b1aebfbb24637e7
+description: |-
+  When lotar restarts for an upgrade while a merge waits for its CI run, the merge runs again in the next process. If `main` moved in between, it rebases first, pushes the new commit and starts a second CI run. The first run, often nearly finished, is thrown away. A merge that isn't interrupted doesn't do this: it waits for its run, then lands a clean rebase without a new one. Found in the spare pass DEV-2223.
+
+  ## Evidence
+
+  From the merge job logs, 2026-12-24 12Z to 2026-12-28 05Z:
+
+  - 71 merges with a CI run were interrupted by an upgrade restart. In the ticket's next merge job, 43 started a new run, 18 waited for the same run, and 10 had no run to compare.
+  - The 43 had already waited 497 minutes in total (median 11, longest 29). 35 were in DEV, 6 in HARN, 2 in FND. 42 of them then landed without an agent, so what was lost is time and CI minutes.
+  - DEV-2137: waited from 19:32Z on run 52160281906. lotar exited at 19:53:14Z. The next job rebased `643826ce6465` to `450dacf8c3fb`, started run 52162780935 and landed at 20:23Z.
+  - The same restart also made DEV-2140, DEV-2141, DEV-2144 and DEV-2148 start over. DEV-2147 kept its run.
+  - `next` builds come out hourly while `main` changes, so a busy repository meets this restart often.
+
+  ## Cause
+
+  Read in the code, not reproduced in a test:
+
+  - In `crates/lotar-agent/src/services/agent_job_service/merge.rs`, each merge starts by rebasing onto the main checkout's `HEAD`. Only then does `ci` push that commit, and `ci_wait` looks for a run with `--commit <head>`.
+  - `passed_on_ci`, which lets a clean rebase land on an earlier run, exists only in the process's memory. The next process doesn't know which commit was pushed or which run it waited for.
+  - `docs/help/agent.md` ("Jobs whose process died") describes the limit: the merge waits for the same run again "when its commit is unchanged (main didn't move)".
+
+  ## Fix
+
+  Proposal: keep the pushed commit and its CI run with the job. When the job runs again after its process exited, and the ticket's branch is still on that commit, wait for that run before rebasing. After that, the normal rules apply.
+
+  ## Done when
+
+  - [x] A test fails before the fix: a merge's process exits during its CI wait, `main` moves, and the job that runs again waits for the first run instead of pushing a new commit
+  - [x] When that run passes and the rebase onto the moved `main` is clean, the merge lands without a new run, and its comment names the run and the commit it passed on, as for an uninterrupted merge
+  - [x] When that run fails, or the rebase after it conflicts, the merge does what an uninterrupted one does
+  - [x] When the run was cancelled, can't be found, or the ticket's branch has a different commit, the merge rebases and starts a new run, as today
+  - [x] A changed `agent.merge` setting (checks, `ci.workflow`, `ci.covers`) never lets the old run count for a check it didn't cover
+  - [x] While it waits again, the merge leaves the repository's merge slot free, and the limit of 3 reruns stays
+  - [x] The job log says that the merge waits again for the earlier run, with its URL
+  - [x] `docs/help/agent.md` describes the new behaviour in "Jobs whose process died"
+tags:
+- spare
+history:
+- at: 2026-12-28T06:29:45.983451+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2137","DEV-2140","DEV-2141","DEV-2144","DEV-2147","DEV-2148"]}'
+- at: 2026-12-28T06:29:49.470645+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T06:40:32.760480+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-28T06:40:33.454854+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-28T06:56:01.735035+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T06:56:06.384623+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6c5aac29354f5e1b344610d302ff776881d3bdf0ddf24fd1b793ea455f5f051
+- at: 2026-12-28T07:19:19.955383+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-28T07:19:26.232688+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2222"]}'
+- at: 2026-12-28T07:19:46.041277+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T07:26:25.757209+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6904a07e9732da79430bda5a288b4b8878fe4a5413bcdf4f8b1aebfbb24637e7
+- at: 2026-12-28T07:31:15.149123+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T07:31:48.862431+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

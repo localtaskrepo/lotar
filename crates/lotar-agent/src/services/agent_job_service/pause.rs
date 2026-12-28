@@ -310,6 +310,31 @@ pub(super) fn save_retry<T, E>(
     saved
 }
 
+/// End a job that followed a run a background task started, for whose ticket
+/// a retry after a usage limit still waits: that run wasn't the paused work,
+/// so the job pauses until the retry, whose time and request stay. The job's
+/// note and that time. `None` when the job ends like any other: it is no such
+/// job, or the run was the paused work after all, and the retry goes: it gave
+/// the review's verdict, it handed the ticket back (`handed_back`), or a
+/// person wrote in it (DEV-2222).
+pub(super) fn keep_waiting_retry(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, completed: bool, handed_back: bool) -> Option<(String, String)> {
+    let run = crate::services::agent_active_jobs::woken_run(tasks_dir, job_id)?;
+    let at = AgentQueueService::limit_retry(tasks_dir, ticket_id)?.not_before?;
+    let record = job_record(job_id).filter(|record| record.status != AgentJobStatus::Cancelled)?;
+    let person_wrote = || {
+        let thread = AgentJobService::job_thread(tasks_dir, job_id)?;
+        let woken = runner_backend_named(&record.runner).woken_by_task(tasks_dir, ticket_id, record.agent_profile.as_deref(), &thread, &run)?;
+        Some(!woken)
+    };
+    if handed_back || gave_verdict(job_id, ticket_id, tasks_dir, completed) || person_wrote() == Some(true) {
+        let _ = AgentQueueService::drop_limit_retries(tasks_dir, ticket_id);
+        return None;
+    }
+    save_retry(tasks_dir, job_id, ticket_id, |carried| AgentQueueService::keep_limit_retry(tasks_dir, ticket_id, carried.as_ref()))?;
+    let note = format!("Paused, not completed: a background task woke the thread while the job waits for its usage limit. Its retry stays queued for {at}.");
+    Some((note, at))
+}
+
 /// Pause the queue for a job that failed on `reason` and queue its retry
 /// first: with `retry_commit` only its commit, in its worktree. The note
 /// for the job; `None` when it fails as before: it can't be retried (taken

@@ -1,11 +1,11 @@
 title: A paused review loses its scheduled retry when a background task briefly wakes its T3 thread, and ends completed without a verdict
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T05:52:17.885694+00:00
-modified: 2026-12-28T06:19:54.210679+00:00
+modified: 2026-12-28T07:19:29.296584+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,8 +13,66 @@ relationships:
   - DEV-1838
   - DEV-584
   - DEV-2051
+  - DEV-2224
+comments:
+- date: 2026-12-28T06:47:21.241125+00:00
+  author: claude
+  text: |-
+    A background task that wakes a paused job's thread no longer costs the job its scheduled retry.
+
+    - **The fix:** when a paused job's thread runs again, lotar asks T3 Code what started the run. If it was a background task, lotar follows the run as a job but leaves the retry in the queue, with its time and request.
+    - **How that job ends:** `paused`, so no `job_completed` or `job_failed` rule runs, and nothing is committed or merged for it.
+    - **Retry due during the run:** it waits until the run ends, so the two never work on the ticket together.
+    - **The run does the work after all:** a verdict given in it counts and the retry is dropped. The same goes when it hands the ticket back, stops for an answer, or a person writes in the thread.
+    - **As before:** a run T3 Code resumes itself, or one a person starts, replaces the retry. So does a run T3 Code can't explain.
+    - **Tests:** 5 new ones in `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs`. The ones for the lost retry failed before the fix. They use a fake T3 Code server; the fix hasn't run against a real usage limit yet.
+    - **Docs:** `docs/help/agent.md`, under "T3 Code threads" and "Usage limits", says which runs are taken over.
+
+    All "Done when" points are met (they are plain bullets, so there is nothing to tick). No overlap with other tickets; `main` merges without conflict. No guidance correction needed.
+  report:
+    commits:
+    - hash: d68c6b200
+      what: keep a paused job's retry when a background task wakes its thread
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'cargo nextest run: dev626, dev503, usage-limit tests, lotar-agent, lotar-agent-t3 (1102 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    - command: a real usage limit in T3 Code
+      result: not_run
+      reason: can't be triggered on demand
+    next: review
+  job: job-20261228T055405.419Z-1
+- date: 2026-12-28T07:08:18.513488+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d68c6b200` on `agent/DEV-2222` (12 files), DEV-2222 and related tickets (DEV-2221, DEV-1838, DEV-584, DEV-2051), recent `main` commits on the touched files, and the fix session's live `orchestration.getThreadProjection` query confirming `turnItems` uses `type: "notification"` with `source.kind: "background_task"` vs `source.kind: "system"` and `type: "user_message"`.
+    - **Implementation:** `resumed.rs`, `thread_api.rs`, `agent_active_jobs.rs`, `finalize.rs`, `pause.rs`, `verdict.rs`, `agent_queue_service.rs`, and `docs/help/agent.md` meet all "Done when" points: background-task wakes keep the queued retry (time, request, and carried outcome), end `paused` without committing/merging or running `job_completed`/`job_failed` rules, block due retries until the run finishes, and drop the retry when the run gives a verdict, hands back, waits for an answer, or receives a user message.
+    - **Checks:** `npm run lint`, targeted Rust nextest suites (`lotar-agent-t3`, `lotar-agent`, `dev626_resumed_t3_threads_test`, `dev503_harness_jobs_test`, `dev584_usage_limit_pause_test`), and `npm run test:changed` (1 UI unit spec / 4 tests, 9 smoke specs / 76 tests) all passed; worktree is clean.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent-t3 -p lotar-agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev626_resumed_t3_threads_test::/) | test(/^dev503_harness_jobs_test::/) | test(/^dev584_usage_limit_pause_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261228T065426.232Z-1
+- date: 2026-12-28T07:19:29.296584+00:00
+  author: claude
+  text: 'Overlap with DEV-2224 (`766cc5961`, branch `agent/DEV-2224`): both change `agent_active_jobs.rs` and `docs/help/agent.md`. A trial merge of the two branches has no conflicts.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15432bcd32edc981c81eb007b3164c250d0806e870c17044090fe8e1d0b6cb92
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c2da05926508f8c31c43db69352adab9192fcb3a9acac0b198ba0807f6b67d6
 description: |-
   ## Problem
 
@@ -87,3 +145,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15432bcd32edc981c81eb007b3164c250d0806e870c17044090fe8e1d0b6cb92
+- at: 2026-12-28T06:47:43.005912+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-28T06:55:07.944483+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c2da05926508f8c31c43db69352adab9192fcb3a9acac0b198ba0807f6b67d6
+- at: 2026-12-28T07:08:36.567015+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-28T07:09:17.157050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-28T07:19:26.223876+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2224"]}'
+fix_provider: claude

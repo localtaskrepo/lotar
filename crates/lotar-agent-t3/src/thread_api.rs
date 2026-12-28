@@ -13,7 +13,9 @@
 //! snapshot: every unsettled thread and the recently settled ones, where
 //! `t3 thread list` pages through every thread the project ever had and starts
 //! T3 Code's Electron binary each time. The catalog comes from
-//! `server.getConfig`. Both reads reuse a local read-only session.
+//! `server.getConfig`, and what started a thread's run from the turn items of
+//! `orchestration.getThreadProjection` (DEV-2222). These reads reuse a local
+//! read-only session.
 //!
 //! A thread of a job on an agent host (DEV-901) is on that host's T3 Code:
 //! its runtime state is read, and the session issued and revoked, over ssh,
@@ -269,24 +271,62 @@ pub(crate) fn effort_option(
     provider: &str,
     model: &str,
 ) -> AgentResult<Option<String>> {
-    let config = |origin: &str, token: &str| request_value(origin, token, "server.getConfig", &serde_json::json!({}));
-    #[cfg(feature = "machine")]
-    let remote = ssh.map(|ssh| with_remote_session(ssh, "orchestration:read", config)).transpose()?;
-    #[cfg(not(feature = "machine"))]
-    let remote = None;
-    let catalog = if let Some(catalog) = remote {
-        catalog
-    } else {
-        let home = t3_home(&cli.env)?;
-        let origin = server_origin(&cli.env)?;
-        let token = list_session(cli, &home)?;
-        config(&origin, &token).inspect_err(|_| {
-            if let Ok(mut sessions) = LIST_SESSIONS.lock() {
-                sessions.remove(&home);
-            }
-        })?
-    };
+    let catalog = read_value(
+        cli,
+        #[cfg(feature = "machine")]
+        ssh,
+        "server.getConfig",
+        &serde_json::json!({}),
+    )?;
     model_effort_option(&catalog, provider, model).map(|option| option.map(str::to_string))
+}
+
+/// The answer to a read of the T3 Code server: this machine's, or with
+/// feature `machine` the agent host's behind `ssh`.
+fn read_value(
+    cli: &T3Cli,
+    #[cfg(feature = "machine")] ssh: Option<&crate::services::agent_hosts::Ssh>,
+    tag: &str,
+    payload: &serde_json::Value,
+) -> AgentResult<serde_json::Value> {
+    let read = |origin: &str, token: &str| request_value(origin, token, tag, payload);
+    #[cfg(feature = "machine")]
+    if let Some(ssh) = ssh {
+        return with_remote_session(ssh, "orchestration:read", read);
+    }
+    let home = t3_home(&cli.env)?;
+    let origin = server_origin(&cli.env)?;
+    let token = list_session(cli, &home)?;
+    read(&origin, &token).inspect_err(|_| {
+        if let Ok(mut sessions) = LIST_SESSIONS.lock() {
+            sessions.remove(&home);
+        }
+    })
+}
+
+/// Whether a background task started the run `run` of `thread` and no person
+/// wrote in it since.
+pub(crate) fn woken_by_task(cli: &T3Cli, thread: &str, run: &str) -> AgentResult<bool> {
+    let projection = read_value(
+        cli,
+        #[cfg(feature = "machine")]
+        super::host::thread_route(thread).as_ref(),
+        "orchestration.getThreadProjection",
+        &serde_json::json!({"threadId": thread, "fields": ["turnItems"]}),
+    )?;
+    run_woken_by_task(&projection, run)
+}
+
+/// The run's first turn item says what started it: a person's
+/// `user_message`, or a `notification` from a background task, or from the
+/// `system` when T3 Code resumes a turn itself.
+fn run_woken_by_task(projection: &serde_json::Value, run: &str) -> AgentResult<bool> {
+    let items = projection["turnItems"].as_array().ok_or("T3 Code's thread projection has no turn items")?;
+    let of_run = || items.iter().filter(|item| item["runId"].as_str() == Some(run));
+    let first =
+        of_run().min_by_key(|item| item["ordinal"].as_u64().unwrap_or(u64::MAX)).ok_or_else(|| format!("T3 Code's thread has no items of run {run}"))?;
+    let by_task = first["type"].as_str() == Some("notification") && first.pointer("/source/kind").is_some_and(|kind| kind.as_str() != Some("system"));
+    Ok(by_task && !of_run().any(|item| item["type"].as_str() == Some("user_message")))
 }
 
 fn model_effort_option<'a>(catalog: &'a serde_json::Value, provider: &str, model: &str) -> AgentResult<Option<&'a str>> {
@@ -709,6 +749,31 @@ mod tests {
         std::fs::create_dir_all(home.path().join("userdata")).unwrap();
         std::fs::write(home.path().join("userdata/server-runtime.json"), r#"{"origin":"http://127.0.0.1:3773","port":3773}"#).unwrap();
         assert_eq!(server_origin(&env).unwrap(), "http://127.0.0.1:3773");
+    }
+
+    #[test]
+    fn a_runs_first_item_says_whether_a_background_task_started_it() {
+        let item = |run: &str, ordinal: u64, kind: &str, source: Option<&str>| {
+            let mut item = serde_json::json!({"type": kind, "runId": run, "ordinal": ordinal});
+            if let Some(source) = source {
+                item["source"] = serde_json::json!({"kind": source});
+            }
+            item
+        };
+        let projection = serde_json::json!({"turnItems": [
+            item("woken", 7, "assistant_message", None),
+            item("woken", 6, "notification", Some("background_task")),
+            item("person", 1, "user_message", None),
+            item("person", 2, "notification", Some("background_task")),
+            item("restart", 3, "notification", Some("system")),
+            item("joined", 4, "notification", Some("background_task")),
+            item("joined", 5, "user_message", None),
+        ]});
+        for (run, woken) in [("woken", true), ("person", false), ("restart", false), ("joined", false)] {
+            assert_eq!(run_woken_by_task(&projection, run).unwrap(), woken, "{run}");
+        }
+        assert!(run_woken_by_task(&projection, "other").is_err());
+        assert!(run_woken_by_task(&serde_json::json!({}), "woken").is_err());
     }
 
     /// A shell snapshot with a project, one nested in it, and threads of both: settled, running, a subagent, and one
