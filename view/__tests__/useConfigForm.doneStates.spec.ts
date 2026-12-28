@@ -269,13 +269,13 @@ describe('useConfigForm done states (DEV-21)', () => {
             return f
         }
 
-        it('sends a CSV when going automatic -> explicit', () => {
+        it('sends a list when going automatic -> explicit', () => {
             form = projectForm()
             form.form.issueDoneStates = ['Done', 'Closed']
-            expect(form.buildPayload().issue_done_states).toBe('Done,Closed')
+            expect(form.buildPayload().issue_done_states).toEqual(['Done', 'Closed'])
         })
 
-        it('sends an empty CSV when clearing an explicit override back to inherit/automatic', () => {
+        it('sends a blank value when clearing an explicit override back to inherit/automatic', () => {
             form = projectForm()
             form.form.issueDoneStates = ['Done']
             form.baseline.value = form.snapshotForm()

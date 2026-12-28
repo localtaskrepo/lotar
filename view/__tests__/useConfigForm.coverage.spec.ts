@@ -108,7 +108,7 @@ describe('useConfigForm restricted lists (DEV-146)', () => {
         expect(form.buildPayload()).toEqual({ custom_fields: '' })
     })
 
-    it('stores the wildcard for any value and a CSV for listed values', () => {
+    it('stores the wildcard for any value and a list for listed values', () => {
         const form = load('', inspectFor('', null, { tags: ['frontend'], custom_fields: [] }))
         expect(form.form.tagsMode).toBe('list')
         expect(form.form.tags).toEqual(['frontend'])
@@ -117,7 +117,7 @@ describe('useConfigForm restricted lists (DEV-146)', () => {
         form.form.tagsMode = 'any'
         form.form.customFieldsMode = 'list'
         form.form.customFields = ['Category', 'Environment']
-        expect(form.buildPayload()).toEqual({ tags: '*', custom_fields: 'Category,Environment' })
+        expect(form.buildPayload()).toEqual({ tags: '*', custom_fields: ['Category', 'Environment'] })
     })
 
     it('requires at least one value in "only these" mode', () => {
@@ -125,6 +125,53 @@ describe('useConfigForm restricted lists (DEV-146)', () => {
         form.form.customFieldsMode = 'list'
         form.validateField('custom_fields')
         expect(form.errors.custom_fields).toMatch(/at least one custom field/)
+    })
+})
+
+describe('useConfigForm list entries with a comma (DEV-2214)', () => {
+    const PATTERN = '[A-Z]{2,}-\\d+'
+
+    it.each(['', 'TEST'])('keeps the other entries when one is added or removed (scope "%s")', (project) => {
+        const lists = { members: ['Doe, Jane', 'bob'], scan_ticket_patterns: [PATTERN, 'X-1'] }
+        const open = () =>
+            load(
+                project,
+                inspectFor(project, project ? { project_name: 'Test', ...lists } : null, project ? {} : lists),
+            )
+
+        const added = open()
+        added.form.members = [...added.form.members, 'carl']
+        added.form.scanTicketPatterns = [...added.form.scanTicketPatterns, 'Y{1,3}']
+        expect(added.buildPayload()).toEqual({
+            members: ['Doe, Jane', 'bob', 'carl'],
+            scan_ticket_patterns: [PATTERN, 'X-1', 'Y{1,3}'],
+        })
+
+        const removed = open()
+        removed.form.members = ['Doe, Jane']
+        removed.form.scanTicketPatterns = [PATTERN]
+        expect(removed.buildPayload()).toEqual({ members: ['Doe, Jane'], scan_ticket_patterns: [PATTERN] })
+    })
+
+    it('sees a change when only the place of a comma differs', () => {
+        const form = load('', inspectFor('', null, { members: ['a,b', 'c'], tags: ['a,b', 'c'] }))
+        form.form.members = ['a', 'b,c']
+        form.form.tags = ['a', 'b,c']
+        form.form.issueDoneStates = ['a,b', 'c']
+        form.baseline.value = { ...form.baseline.value!, issueDoneStates: ['a', 'b,c'] }
+        expect(form.buildPayload()).toEqual({
+            members: ['a', 'b,c'],
+            tags: ['a', 'b,c'],
+            issue_done_states: ['a,b', 'c'],
+        })
+    })
+
+    it('trims entries, drops blank ones and clears a list with a blank value', () => {
+        const form = load('', inspectFor('', null))
+        form.form.members = [' alice ', ' ', 'carl']
+        expect(form.buildPayload()).toEqual({ members: ['alice', 'carl'] })
+        form.form.members = []
+        expect(form.buildPayload()).toEqual({ members: '' })
     })
 })
 
@@ -147,7 +194,7 @@ describe('useConfigForm newly represented fields (DEV-146)', () => {
         form.form.webUiPath = '/srv/ui'
 
         expect(form.buildPayload()).toEqual({
-            members: 'alice,bob,carol',
+            members: ['alice', 'bob', 'carol'],
             strict_members: 'true',
             sync_write_reports: 'false',
             agent_context_extension: '.ctx',
@@ -187,7 +234,7 @@ describe('useConfigForm newly represented fields (DEV-146)', () => {
 
         expect(form.buildPayload()).toEqual({
             members: '',
-            review_reviewers: 'dana,erin',
+            review_reviewers: ['dana', 'erin'],
             auto_codeowners_assign: '',
             auto_tags_from_path: 'false',
             agent_instructions: '',
@@ -240,7 +287,7 @@ describe('useConfigForm tag colours (DEV-20)', () => {
         form.form.tagColors.splice(0, 1)
         form.addTagColor('docs')
         form.form.tagColors[1]!.color = 'violet'
-        expect(JSON.parse(form.buildPayload().tag_properties!)).toEqual({
+        expect(JSON.parse(String(form.buildPayload().tag_properties))).toEqual({
             docs: { color: 'violet' },
             ui: { color: '#22c55e', icon: 'brush' },
         })
@@ -290,13 +337,13 @@ describe('useConfigForm version fields (DEV-373)', () => {
         expect(form.buildPayload()).toEqual({})
 
         form.form.versionFields = ['affects', 'fixed_in']
-        expect(JSON.parse(form.buildPayload().custom_field_properties!)).toEqual({
+        expect(JSON.parse(String(form.buildPayload().custom_field_properties))).toEqual({
             affects: { type: 'version' },
             build: { type: 'text', unit: 'n' },
             fixed_in: { type: 'version' },
         })
         form.form.versionFields = []
-        expect(JSON.parse(form.buildPayload().custom_field_properties!)).toEqual({
+        expect(JSON.parse(String(form.buildPayload().custom_field_properties))).toEqual({
             build: { type: 'text', unit: 'n' },
         })
     })

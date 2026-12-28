@@ -107,7 +107,7 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
                     const response = await saved;
                     expect(response.ok()).toBe(true);
                     expect(response.request().postDataJSON().values).toEqual({
-                        members: 'alice',
+                        members: ['alice'],
                         sync_write_reports: 'false',
                         agent_context_extension: '.ctx',
                         sprints_defaults_length: '2w',
@@ -125,6 +125,62 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
                         })
                         .toEqual([['alice'], false, '.ctx', { length: '2w', capacity_points: 30 }]);
                 });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    // DEV-2214: an entry with a comma is one entry, also after another one is added or removed.
+    it('keeps list entries that contain a comma', async ({ expect }) => {
+        const pattern = '[A-Z]{2,}-\\d+';
+        const lists = { members: ['Doe, Jane', 'bob'], scan: { ticket_patterns: ['[A-Z]{2,10}-[0-9]+'] } };
+        const workspace = await SmokeWorkspace.create({
+            name: 'dev2214-config-',
+            seedFiles: {
+                '.tasks/config.yml': stringify({ default: { project: 'ALPHA' }, ...lists }),
+                '.tasks/ALPHA/config.yml': stringify({ project: { name: 'Alpha' }, ...lists }),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                for (const [scope, file] of [
+                    // ALPHA first: a project list equal to the global one is dropped.
+                    ['ALPHA', '.tasks/ALPHA/config.yml'],
+                    ['', '.tasks/config.yml'],
+                ] as const) {
+                    await withPage(
+                        `${server.url}/config?section=people${scope ? `&project=${scope}` : ''}`,
+                        async (page) => {
+                            const save = async () => {
+                                const saved = page.waitForResponse(
+                                    (r) => new URL(r.url()).pathname === '/api/config/set',
+                                );
+                                await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+                                expect((await saved).ok()).toBe(true);
+                            };
+                            const members = page.getByTestId('config-members');
+                            await members.getByRole('button', { name: 'Remove Doe, Jane' }).waitFor();
+                            await members.getByRole('button', { name: /add member/i }).click();
+                            await members.getByRole('textbox').fill('Roe, Sam');
+                            await members.getByRole('textbox').press('Enter');
+                            await members.getByRole('button', { name: 'Remove bob' }).click();
+                            await page.locator('[data-section-link="git"]').click();
+                            const scanning = page.getByTestId('config-scanning');
+                            await scanning.getByRole('button', { name: /add pattern/i }).click();
+                            await scanning.getByRole('textbox').fill(pattern);
+                            await scanning.getByRole('textbox').press('Enter');
+                            await save();
+                            expect(parse(await workspace.read(file)), scope).toMatchObject({
+                                members: ['Doe, Jane', 'Roe, Sam'],
+                                scan: { ticket_patterns: ['[A-Z]{2,10}-[0-9]+', pattern] },
+                            });
+                        },
+                    );
+                }
             } finally {
                 await server.stop();
             }

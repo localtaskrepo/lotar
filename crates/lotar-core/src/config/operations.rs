@@ -164,7 +164,8 @@ pub(crate) fn parse_review_reviewers(value: &str) -> Result<Vec<String>, ConfigE
     crate::config::types::normalize_review_reviewers(&values)
 }
 
-pub(crate) fn parse_simple_csv(value: &str) -> Vec<String> {
+/// A list setting's entries, from a YAML/JSON list or comma-separated text.
+pub fn parse_simple_csv(value: &str) -> Vec<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Vec::new();

@@ -372,8 +372,8 @@ impl ConfigService {
     fn value_matches_global(global: &crate::config::types::ResolvedConfig, key: &str, raw_value: &str) -> bool {
         let value = raw_value;
         let value_trim = value.trim();
-        let csv = |s: &str| -> Vec<String> { s.split(',').map(|p| p.trim()).filter(|p| !p.is_empty()).map(|p| p.to_string()).collect() };
-        let join = |v: &Vec<String>| -> String { v.join(",") };
+        // The setter's own reading, so a list and comma text compare alike (DEV-2214).
+        let entries = crate::config::operations::parse_simple_csv(value);
         let parse_bool = |raw: &str| -> Option<bool> {
             match raw.trim().to_lowercase().as_str() {
                 "true" => Some(true),
@@ -405,6 +405,8 @@ impl ConfigService {
         };
 
         match key {
+            // `[]` is an explicit "none", never a copy of an empty global list.
+            "tags" | "custom_fields" if entries.is_empty() && value_trim.starts_with('[') => false,
             // An explicit project issue.done_states pin is preserved even
             // when it equals the global list: the pin expresses intent and
             // must survive unrelated global changes (DEV-21), so it is
@@ -418,22 +420,22 @@ impl ConfigService {
             "issue_bug_types" => false,
             // enum list overrides
             "issue_states" => {
-                let local: Vec<String> = csv(value).into_iter().filter_map(|s| s.parse::<crate::types::TaskStatus>().ok()).map(|e| e.to_string()).collect();
+                let local: Vec<String> = entries.iter().filter_map(|s| s.parse::<crate::types::TaskStatus>().ok()).map(|e| e.to_string()).collect();
                 let global_values: Vec<String> = global.issue_states.values.iter().map(|x| x.to_string()).collect();
                 local == global_values
             }
             "issue_types" => {
-                let local: Vec<String> = csv(value).into_iter().filter_map(|s| s.parse::<crate::types::TaskType>().ok()).map(|e| e.to_string()).collect();
+                let local: Vec<String> = entries.iter().filter_map(|s| s.parse::<crate::types::TaskType>().ok()).map(|e| e.to_string()).collect();
                 let global_values: Vec<String> = global.issue_types.values.iter().map(|x| x.to_string()).collect();
                 local == global_values
             }
             "issue_priorities" => {
-                let local: Vec<String> = csv(value).into_iter().filter_map(|s| s.parse::<crate::types::Priority>().ok()).map(|e| e.to_string()).collect();
+                let local: Vec<String> = entries.iter().filter_map(|s| s.parse::<crate::types::Priority>().ok()).map(|e| e.to_string()).collect();
                 let global_values: Vec<String> = global.issue_priorities.values.iter().map(|x| x.to_string()).collect();
                 local == global_values
             }
-            "tags" => csv(value) == global.tags.values,
-            "custom_fields" => csv(value) == global.custom_fields.values,
+            "tags" => entries == global.tags.values,
+            "custom_fields" => entries == global.custom_fields.values,
             // scalar defaults
             "default_priority" => match value_trim.parse::<crate::types::Priority>() {
                 Ok(p) => global.default_priority.to_string() == p.to_string(),
@@ -445,20 +447,15 @@ impl ConfigService {
             },
             "default_assignee" => global.default_assignee.as_ref().map(|s| s.to_string()).unwrap_or_default() == value_trim,
             "default_reporter" => global.default_reporter.as_ref().map(|s| s.to_string()).unwrap_or_default() == value_trim,
-            "default_tags" => {
-                let global_value: String = join(&global.default_tags);
-                let local = csv(value);
-                join(&local) == global_value
-            }
+            "default_tags" => entries == global.default_tags,
             "auto_set_reporter" => parse_bool(value_trim) == Some(global.auto_set_reporter),
             "auto_reciprocal_relationships" => parse_bool(value_trim) == Some(global.auto_reciprocal_relationships),
             "auto_link_mentions" => parse_bool(value_trim) == Some(global.auto_link_mentions),
             "auto_assign_on_status" => parse_bool(value_trim) == Some(global.auto_assign_on_status),
-            "scan_signal_words" => csv(value) == global.scan_signal_words,
+            "scan_signal_words" => entries == global.scan_signal_words,
             "scan_ticket_patterns" => {
-                let local = csv(value);
                 let global_value = global.scan_ticket_patterns.clone().unwrap_or_default();
-                local == global_value
+                entries == global_value
             }
             "scan_enable_ticket_words" => parse_bool(value_trim) == Some(global.scan_enable_ticket_words),
             "scan_enable_mentions" => parse_bool(value_trim) == Some(global.scan_enable_mentions),

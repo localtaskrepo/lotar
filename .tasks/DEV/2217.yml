@@ -1,11 +1,10 @@
 title: lotar add --related A,B refuses a comma list of ticket IDs, though --tag a,b takes one
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T03:16:39.975892+00:00
-modified: 2026-12-28T04:42:01.119059+00:00
+modified: 2026-12-28T05:01:48.706424+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -23,6 +22,7 @@ relationships:
   - DEV-2077
   - DEV-2087
   - DEV-2149
+  - DEV-1523
 comments:
 - date: 2026-12-28T04:35:35.769035+00:00
   author: claude
@@ -75,9 +75,48 @@ comments:
       result: not_run
       reason: merge runs full suites
   job: job-20261228T043818.378Z-31
+- date: 2026-12-28T04:58:51.860782+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2217` is in `main`.
+
+    - Rebase onto `main` changed nothing (`67dd28f9dd05`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `67dd28f9dd05`: https://github.com/localtaskrepo/lotar/actions/runs/52226082790
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2217` onto `main` (`a8442b253b8b`): `140b8034c216`
+    - The CI run passed on `67dd28f9dd05`, and the rebase onto `main` was clean: `140b8034c216` landed without a new run
+    - Fast-forwarded `main` to `140b8034c216`
+    - Amended the pending `.tasks` changes into the merged commit: `eab1e30066e1`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: eab1e3006
+      what: DEV-2217 lotar add --related A,B refuses a comma list of ticket IDs, though --tag a,b takes one
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52226082790, on `67dd28f9dd05` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52226082790, on `67dd28f9dd05` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52226082790, on `67dd28f9dd05` before a clean rebase'
+- date: 2026-12-28T05:01:34.099718+00:00
+  author: automation
+  text: DEV-2217 is on main (`@localtaskrepo/lotar` at `eab1e3006`, `step lotar` at `eab1e3006`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: eab1e30066e1db1af813a27c764eb1f99fe7c37c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab50ab8746d315036db2a4a5d0fbe9e83624ba7897c1475629ec555ed6b963204
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf55f7ebe75b3129b5fb2f9ea502458e29e8d507ea3553a7dc2a61c2252ee7c3
+releases:
+- 34
 description: |-
   Agents write `--related DEV-1,DEV-2`, because `--tag a,b`, `--status A,B` and `lotar list id:A,B` take comma lists. lotar refuses it and saves nothing, so the agent runs the whole `lotar add` again, long description included.
 
@@ -181,5 +220,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-28T04:58:55.258488+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-28T05:01:33.417079+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T05:01:34.633803+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T05:01:35.523590+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-28T05:01:37.009877+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T05:01:48.436544+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T05:01:48.706424+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

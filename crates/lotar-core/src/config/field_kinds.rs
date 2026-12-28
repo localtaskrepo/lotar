@@ -488,17 +488,17 @@ pub fn check_name_length(field: &str, value: &str) -> Result<(), ConfigError> {
     Ok(())
 }
 
-/// Comma-separated values of at most `MAX` characters each.
+/// Values (a list or comma-separated) of at most `MAX` characters each.
 pub fn check_values_within<const MAX: usize>(_field: &str, value: &str) -> Result<(), ConfigError> {
-    match value.split(',').map(str::trim).find(|part| part.len() > MAX) {
+    match parse_simple_csv(value).iter().find(|part| part.len() > MAX) {
         Some(part) => Err(ConfigError::ParseError(format!("Value '{}' is too long (max {MAX} chars)", part))),
         None => Ok(()),
     }
 }
 
-/// Comma-separated members of at most 100 characters each.
+/// Members (a list or comma-separated) of at most 100 characters each.
 pub fn check_members(_field: &str, value: &str) -> Result<(), ConfigError> {
-    match value.split(',').map(str::trim).find(|part| part.len() > 100) {
+    match parse_simple_csv(value).iter().find(|part| part.len() > 100) {
         Some(member) => Err(ConfigError::ParseError(format!("Member '{}' is too long (max 100 chars)", member))),
         None => Ok(()),
     }

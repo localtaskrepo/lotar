@@ -1905,6 +1905,9 @@ export interface ConfigInspectResult {
     sources: Record<string, ConfigSource>
 }
 
+/** Settings to save: a list as an array, everything else as text; a blank text clears the setting. */
+export type ConfigSetValues = Record<string, string | string[]>
+
 export interface ConfigSetResponse {
     updated: boolean
     warnings: string[]

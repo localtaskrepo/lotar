@@ -7865,8 +7865,12 @@
         "properties": {
           "values": {
             "type": "object",
+            "description": "Settings by name. A list setting takes an array, whose entries may contain commas, or comma-separated text; an empty string clears a setting.",
             "additionalProperties": {
-              "type": "string"
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" } }
+              ]
             }
           },
           "global": {

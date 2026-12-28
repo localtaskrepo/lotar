@@ -1,5 +1,5 @@
 import { computed, reactive, ref, watch, type ComputedRef, type Ref } from 'vue'
-import type { ConfigInspectResult, ConfigSource, ProjectDTO } from '../api/types'
+import type { ConfigInspectResult, ConfigSetValues, ConfigSource, ProjectDTO } from '../api/types'
 import type { BuildContext, CheckContext, LoadedProperties, PopulateContext } from '../utils/configFieldRules'
 import { featureConfigSections } from '../features/registry'
 import { configSections, type ConfigSectionDefinition } from '../utils/configSections'
@@ -174,7 +174,7 @@ type UseConfigFormReturn = {
     clearErrors: () => void
     populateForm: (data: ConfigInspectResult) => void
     resetForm: () => void
-    buildPayload: () => Record<string, string>
+    buildPayload: () => ConfigSetValues
 }
 
 export function useConfigForm({ project, projects, inspectData, saving }: UseConfigFormOptions): UseConfigFormReturn {
@@ -581,7 +581,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         clearErrors()
     }
 
-    function buildPayload(): Record<string, string> {
+    function buildPayload(): ConfigSetValues {
         const base = baseline.value
         if (!base) return {}
         const ctx: BuildContext = { current: snapshotForm(), base, isGlobal: isGlobal.value, loaded, payload: {} }

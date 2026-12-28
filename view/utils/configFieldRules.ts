@@ -1,5 +1,6 @@
 import type {
     ConfigInspectResult,
+    ConfigSetValues,
     CustomFieldProperties,
     ProjectConfigRaw,
     ResolvedConfigDTO,
@@ -46,7 +47,7 @@ export interface BuildContext {
     base: ConfigFormState
     isGlobal: boolean
     loaded: LoadedProperties
-    payload: Record<string, string>
+    payload: ConfigSetValues
 }
 
 export interface CheckContext {
@@ -88,16 +89,18 @@ export function toTriToggle(value: boolean | undefined | null): ToggleValue {
     return value ? 'true' : 'false'
 }
 
-export function normalizeCsv(values: string[]): string {
-    return values
-        .map((v) => v.trim())
-        .filter((v) => v.length > 0)
-        .join(',')
+function trimmedEntries(values: string[]): string[] {
+    return values.map((value) => value.trim()).filter(Boolean)
 }
 
-export function arraysEqual(a: string[], b: string[]): boolean {
-    if (a.length !== b.length) return false
-    return normalizeCsv(a) === normalizeCsv(b)
+/** A list as saved: its entries as they are (they may contain commas, DEV-2214), or blank to clear it. */
+function listValue(values: string[]): string | string[] {
+    const entries = trimmedEntries(values)
+    return entries.length ? entries : ''
+}
+
+function listsEqual(a: string[], b: string[]): boolean {
+    return JSON.stringify(trimmedEntries(a)) === JSON.stringify(trimmedEntries(b))
 }
 
 /**
@@ -130,7 +133,7 @@ type ListField = {
     [K in keyof ConfigFormState]: ConfigFormState[K] extends string[] ? K : never
 }[keyof ConfigFormState]
 
-/** A list setting, saved as CSV when it changed. */
+/** A list setting, saved when it changed. */
 export function list(
     field: ListField,
     key: string,
@@ -144,8 +147,8 @@ export function list(
             form[field] = [...read(ctx)]
         },
         build: ({ current, base, payload }) => {
-            if (arraysEqual(current[field], base[field])) return
-            payload[key] = normalizeCsv(current[field])
+            if (listsEqual(current[field], base[field])) return
+            payload[key] = listValue(current[field])
         },
     }
 }
@@ -245,7 +248,7 @@ export function restrictedList(
             case 'none':
                 return '[]'
             case 'list':
-                return normalizeCsv(values)
+                return listValue(values)
         }
     }
     return {
@@ -265,7 +268,7 @@ export function restrictedList(
         },
         build: ({ current, base, payload }) => {
             const next = saved(current[modeField], current[field])
-            if (next !== saved(base[modeField], base[field])) payload[key] = next
+            if (JSON.stringify(next) !== JSON.stringify(saved(base[modeField], base[field]))) payload[key] = next
         },
     }
 }
@@ -277,8 +280,8 @@ function normalizeDoneStatesRaw(value: unknown): string[] | null {
 
 /**
  * Done states are tri-state: null (automatic in global scope, inherit in a
- * project) or an explicit list. Clearing an explicit list sends an empty CSV
- * so the server resets it; a project list equal to the global one stays an
+ * project) or an explicit list. Clearing an explicit list sends a blank
+ * value so the server resets it; a project list equal to the global one stays an
  * explicit override.
  */
 export const doneStates: ConfigFieldRule = {
@@ -290,8 +293,8 @@ export const doneStates: ConfigFieldRule = {
         const currentDone = current.issueDoneStates ?? null
         const baseDone = base.issueDoneStates ?? null
         const samePresence = (currentDone === null) === (baseDone === null)
-        if (!samePresence || !arraysEqual(currentDone ?? [], baseDone ?? [])) {
-            payload.issue_done_states = currentDone === null ? '' : normalizeCsv(currentDone)
+        if (!samePresence || !listsEqual(currentDone ?? [], baseDone ?? [])) {
+            payload.issue_done_states = currentDone === null ? '' : listValue(currentDone)
         }
     },
 }

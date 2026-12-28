@@ -1,17 +1,55 @@
 title: A merge starts the merge agent when GitHub refuses to start CI jobs over billing, instead of running the checks here
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-28T04:34:57.006263+00:00
-modified: 2026-12-28T04:35:26.412444+00:00
+modified: 2026-12-28T05:15:23.519265+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1672
   - DEV-2218
   - DEV-1817
+comments:
+- date: 2026-12-28T05:15:02.196538+00:00
+  author: claude
+  text: |-
+    When GitHub refuses to start a CI job over billing, lotar's merge now runs the checks on this machine and starts no merge agent if they pass.
+
+    - **How it tells:** the job ended as `failure` with 0 steps and GitHub's note says `The job was not started because ...`. The real run `52203236436` in foundera has exactly that.
+    - **The merge comment** says `GitHub didn't start <job> (its note: "...") in the CI run <url>`. The checks show their result from here. As before, the run is rerun once first.
+    - **Still goes to the merge agent:**
+      - a job that ran and failed, also next to a refused one
+      - a job that failed first and didn't run again on the rerun
+      - a job with 0 steps and another note (now quoted), or a note that can't be read
+      - checks that fail here
+    - **Tests:** 7 new ones in `dev605_merge_without_agent_test.rs`, all failing before the fix. The tests for a missing runner (DEV-1672) and a rerun started elsewhere (DEV-1817) pass unchanged.
+    - **Docs:** "Merge checks on CI" in `docs/help/agent.md` names the case.
+    - **Not changed:** when one job really failed and another was refused, `gh run view --log-failed` can stop at the refused job with `log not found` (read in gh's source, not seen in a run). The hand-off then names the failed job and GitHub's note, but its log may be missing.
+    - **Overlap:** none; main has no newer commits to these files, and the trial merge is clean.
+  report:
+    commits:
+    - hash: e8ca0017e
+      what: a CI job GitHub refuses to start makes the merge check here
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/merge/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run separately
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    next: review, then merge
+  job: job-20261228T050649.418Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4dc88451ce7f170af02824a921d7314782a0dc8343cfdae94c632f775cc0f3f
 description: |-
   When GitHub refuses to start a job because of the account's payments or spending limit, lotar's merge reads it as a failed check and starts a merge agent. The agent then only runs the same checks on this machine, which lotar does itself when GitHub has no runner (DEV-1672).
 
@@ -25,13 +63,13 @@ description: |-
   - `ci_unsuccessful_jobs` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` only takes a `cancelled` job with 0 steps as one that never ran, so this one counts as a real failure.
 
   ## Done when
-  - [ ] A failing test first: a CI run whose only unsuccessful job is `failure` with 0 steps and the note "The job was not started because ..." makes the merge run the round's checks here, under the machine's check lock, and starts no merge agent when they pass.
-  - [ ] The merge comment says that GitHub didn't start the job and quotes GitHub's note, instead of `log not found`. The checks are reported with their result here, not as failed on CI.
-  - [ ] A job that ran a step and failed still hands off as today, also when another job of the same run was not started. A failure in the first attempt still counts when the rerun's job is not started (as DEV-1672 does for a missing runner).
-  - [ ] A `failure` job with 0 steps and another note, or whose note can't be read, still hands off; the comment quotes the note when there is one.
-  - [ ] When the checks fail here, the merge hands off as after any failed local check.
-  - [ ] A missing runner (DEV-1672) and a rerun something else started (DEV-1817) behave as before.
-  - [ ] "Merge checks on CI" in `docs/help/agent.md` names this case.
+  - [x] A failing test first: a CI run whose only unsuccessful job is `failure` with 0 steps and the note "The job was not started because ..." makes the merge run the round's checks here, under the machine's check lock, and starts no merge agent when they pass.
+  - [x] The merge comment says that GitHub didn't start the job and quotes GitHub's note, instead of `log not found`. The checks are reported with their result here, not as failed on CI.
+  - [x] A job that ran a step and failed still hands off as today, also when another job of the same run was not started. A failure in the first attempt still counts when the rerun's job is not started (as DEV-1672 does for a missing runner).
+  - [x] A `failure` job with 0 steps and another note, or whose note can't be read, still hands off; the comment quotes the note when there is one.
+  - [x] When the checks fail here, the merge hands off as after any failed local check.
+  - [x] A missing runner (DEV-1672) and a rerun something else started (DEV-1817) behave as before.
+  - [x] "Merge checks on CI" in `docs/help/agent.md` names this case.
 tags:
 - spare
 history:
@@ -56,3 +94,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T05:07:49.928653+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T05:07:54.766295+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4dc88451ce7f170af02824a921d7314782a0dc8343cfdae94c632f775cc0f3f
+- at: 2026-12-28T05:15:01.657919+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-28T05:15:23.519265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
