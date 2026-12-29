@@ -1,12 +1,58 @@
 title: A rule's agent provider and model use the ticket's fields from before the event
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T11:06:20.667681+00:00
-modified: 2026-12-29T11:20:32.638336+00:00
+modified: 2026-12-29T12:34:19.132613+00:00
 effort: 2.29pt
+relationships:
+  related:
+  - DEV-2293
+  - DEV-2287
+comments:
+- date: 2026-12-29T12:13:58.095552+00:00
+  author: claude
+  text: |-
+    Plan: jobs that an event starts wait until all of the event's rules ran
+
+    - Cause: `apply_action` and the implicit assignment start the job at once, so a later rule's `set` comes too late.
+    - Fix: each event collects its starts and makes them after its last rule, in the same order as today (the first one wins, as now). `provider`, `model` and `effort` then read `${{ticket.…}}` from the ticket as it is; `comment`, `previous`, `job` stay as the rule saw them.
+    - Covers assignments (also `lotar add --assignee @fix`), rules, `tell_agent`, manual runs and job ends (kept in their checkpoint, so an exit doesn't lose the start).
+    - A rule that fails doesn't stop the event's other starts.
+    - Overlap: DEV-2293 is in review and changes `config` and `task_service.rs`, not `automation_service.rs`.
+  job: job-20261229T112033.505Z-12
+- date: 2026-12-29T12:34:02.781426+00:00
+  author: claude
+  text: |-
+    **Fixed: an agent job now takes provider, model and effort from the ticket as the event's rules left it.**
+
+    - lotar now runs all rules of an event first, then starts the jobs. This covers assignments (also `lotar add --assignee @fix`), `tell_agent`, manual rule runs and job ends.
+    - If rules assign the ticket to different agents, the last one wins and only that agent gets a job. My plan comment said the first one wins; that is no longer so. The ticket's log says why the other job did not start.
+    - A rule that fails does not stop the event's jobs. A rule with a long `run` command delays them.
+    - `lotar automation simulate` shows the settings the job will get. A manual run with `--dry-run` still shows the ticket's current fields.
+    - `docs/help/automation.md` has a table of when each agent setting is filled in.
+    - Overlap: main has one newer commit (DEV-2287, web UI only). It touches none of these files and the merge is clean.
+    - Not checked: the test in standards that this ticket names. It is not on standards' main yet (STD-1587 is merging). The new tests here cover the same case. STD-1609 in standards removes the workaround rules and runs that test.
+  report:
+    commits:
+    - hash: 0c7ee7901
+      what: the fix, its tests and the docs
+    checks:
+    - command: cargo nextest run (automation, agent queue and agent job tests, 1416)
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: standards scripts/outside-issues.test.ts
+      result: not_run
+      reason: not on standards main yet
+    next: Review and merge
+  job: job-20261229T112033.505Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
 description: |-
   Found (STD-1587, 2026-12-29, 0.18.0-next.87): a `created` or `updated` rule sets `custom_fields.provider: claudeAgent`; a later rule in the same event starts @fix with `agent: { provider: "${{ticket.field:provider}}" }`. The ticket gets the field, the queued job gets no provider and runs on the profile's. `AgentRunSettings::from_action` expands provider and model from the ticket as the event fired; `prompt` keeps `${{ticket.*}}` for the job's start (DEV-843). The same for `lotar add --assignee @fix`, whose settings are filled in before the created rules run.
 
@@ -15,9 +61,9 @@ description: |-
   Check: the paths of `scripts/outside-issues.test.ts` in standards, test "a ticket that needs the host queues its first job on the normal instance".
 
   Done when:
-  - [ ] a job a rule or an assignment starts takes provider and model from the ticket's fields after the event's rules ran
-  - [ ] also for `lotar add --assignee @fix`
-  - [ ] docs/help/automation.md says when each agent setting is filled in
+  - [x] a job a rule or an assignment starts takes provider and model from the ticket's fields after the event's rules ran
+  - [x] also for `lotar add --assignee @fix`
+  - [x] docs/help/automation.md says when each agent setting is filled in
 tags:
 - spare
 history:
@@ -37,3 +83,49 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T12:12:11.593270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T12:12:13.817908+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
+- at: 2026-12-29T12:14:00.347958+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2293"]}'
+- at: 2026-12-29T12:33:38.438507+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:33:39.419489+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:33:41.677601+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:34:03.739157+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T12:34:19.132613+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

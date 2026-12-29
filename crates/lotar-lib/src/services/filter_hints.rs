@@ -1,17 +1,20 @@
 //! What `lotar list` and the MCP lists say about a misspelled filter in a
 //! query, so it doesn't look like a real "nothing found" (DEV-1644, DEV-1957,
 //! DEV-2057), and its refusal where the query picks tickets to change
-//! (DEV-2063, DEV-2068).
+//! (DEV-2063, DEV-2068). Also what they say when most results match only in a
+//! comment (DEV-2291).
 
 use crate::api_types::TaskDTO;
 use crate::cli::handlers::stats::common::scope_configs;
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::task_list::{self, TaskQuery, TaskQueryError, TaskQueryInput};
+use crate::services::task_query::{SortKey, SortSpec};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use crate::utils::search_syntax::{UnknownKey, undeclared_fields, unknown_keys};
+use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
 use std::collections::BTreeSet;
@@ -133,6 +136,27 @@ fn absent_fields(
         absent.retain(|unknown| !used.contains(&unknown.key));
     }
     Ok(absent)
+}
+
+/// How to narrow a search whose results don't fit on a page and mostly match
+/// only in a comment (DEV-2291). `by_relevance` is how the caller asks for the
+/// best matches first; `None` when `sort` already does or there is nothing to say.
+pub fn comment_matches_hint<'a>(
+    tasks: impl ExactSizeIterator<Item = &'a TaskDTO>,
+    page_size: usize,
+    search: Option<&SearchQuery>,
+    sort: &SortSpec,
+    by_relevance: &str,
+) -> Option<String> {
+    let total = tasks.len();
+    let search = search.filter(|search| search.searches_every_field())?;
+    if total <= page_size || *sort == SortSpec::Builtin(SortKey::Relevance) {
+        return None;
+    }
+    let only_comments = search.count_only_in_comments(&tasks.map(|task| task.search_document(&task.id)).collect::<Vec<_>>());
+    (only_comments * 2 > total).then(|| {
+        format!("{only_comments} of {total} match only in a comment. Leave those out with title: or desc:, or put the best matches first with {by_relevance}.")
+    })
 }
 
 fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {

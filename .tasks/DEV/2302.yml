@@ -1,11 +1,11 @@
 title: A failed group of merges is halved and rechecked up to 8 times, though the first log names the tickets at fault
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T11:57:29.738773+00:00
+modified: 2026-12-29T12:23:21.130236+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -51,6 +51,18 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261229T110226.589Z-8
+- date: 2026-12-29T12:21:58.508329+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b4ae4d99b78ae40b09df95830fcfb8cdc0ce69f3e12dab81607894b3c879a8d of the job job-20261229T114618.325Z-22 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261229T122158.309Z-34: DEV-2302 goes back to @review, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-29T12:22:49.874819+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `c1a0f49d9` on `agent/DEV-2302` (`crates/lotar-agent/src/services/agent_job_service/merge/named.rs`, `merge/group.rs`, `merge.rs`, `crates/lotar-lib/tests/dev2243_merge_group_test.rs`, `docs/help/agent.md`), against `main` (`bf5080859`), DEV-2302's "Done when", and related tickets (`DEV-2243`, `DEV-2297`, `DEV-2278`).
+    - **Checks rerun:** `npm run lint` (passed), `cargo nextest run --cargo-profile dev -E 'test(/^dev2243_merge_group_test::/) | test(/services::agent_job_service::merge::/)'` (48 passed), `cargo nextest run --cargo-profile dev -E 'test(/merge::named::/) | test(/merge::group::/)'` (9 passed), `cargo nextest run --cargo-profile dev -E 'test(/docs|help/)'` (51 passed).
+    - **Findings:** none. All "Done when" criteria are met, path matching and boundary checks handle whole/relative/suffix paths cleanly without assuming any test runner or repo, rerun skipping applies only when a proper subset of the group is named, and docs match the implementation.
+  job: job-20261229T122158.309Z-34
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b4ae4d99b78ae40b09df95830fcfb8cdc0ce69f3e12dab81607894b3c879a8d
@@ -178,4 +190,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2312"]}'
+- at: 2026-12-29T12:23:17.603810+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare, job-paused
+    new: agent-jobs, spare, job-paused, review-passed
+- at: 2026-12-29T12:23:21.130236+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, spare, job-paused, review-passed
+    new: agent-jobs, spare, job-paused
 fix_provider: claude

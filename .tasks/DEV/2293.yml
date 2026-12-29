@@ -1,11 +1,11 @@
 title: The first new assignee copies the shared or personal members list into the project's config, so later changes to the shared list no longer apply
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-29T09:50:34.342322+00:00
-modified: 2026-12-29T12:11:29.998776+00:00
+modified: 2026-12-29T12:33:59.822022+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -15,6 +15,8 @@ relationships:
   - DEV-2290
   - DEV-2285
   - DEV-2301
+  - DEV-2287
+  - DEV-2307
 comments:
 - date: 2026-12-29T10:24:11.153551+00:00
   author: claude
@@ -155,12 +157,104 @@ comments:
       reason: runs at the merge
     next: Review the change to yaml_patch.rs, then merge
   job: job-20261229T120253.848Z-25
+- date: 2026-12-29T12:14:22.432810+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **Crash retry breaks strict membership.** `crates/lotar-tasks/src/services/task_service.rs:846,864,3031` reads members before recovery. In a scratch process with strict members `[ann, zoe]`, I exited via `fault::on_publish` just after writing shared config for a create assigned to bob. Retrying the same create returned success and wrote `DEMO/1.yml` with `assignee: bob`, but recovery restored `[ann, zoe]`. Refresh membership after recovery under lock before computing missing names and validating. Test a retry with the same name.
+    - **Comments lost.** `crates/lotar-core/src/config/members.rs:132` sorts existing entries. At `crates/lotar-core/src/config/yaml_patch.rs:438,404` the reordered list falls back to rewriting the block. I called `plan_new_members` with shared lines `- zoe # design`, `- ann # lead` and added bob. Both comments disappeared. Preserve existing order when unsorted or carry the original commented lines through sorting. Test that case.
+    - Reviewed `65a7e58b3` against `main` (`2fd3b0de3`), ticket history, related work, precedence, transactions, docs and smoke assertions. Lint and `npm run test:changed` passed, including `ui.members`. No worktree edits or new tickets.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'package(lotar-core) | test(/dev2293|dev407|dev2046|member|transaction|config|scan/)'
+      result: passed
+      reason: 1036 on unchanged rerun after test:changed built assets. Five config tests failed during the concurrent build
+    - command: Scratch crash retry and unsorted list probes
+      result: failed
+      reason: both reproduced
+    - command: 114-spec smoke selection
+      result: not_run
+      reason: reran the changed members spec via test:changed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge only
+    next: Rework both cases with failing regressions, then review again
+  job: job-20261229T121109.737Z-26
+- date: 2026-12-29T12:19:42.448409+00:00
+  author: claude
+  text: |-
+    Both blocking findings are fixed; each has a test that failed before the fix.
+
+    - Crash retry breaks strict membership: fixed. A create now reads the config again once its transaction has begun, so after recovery has rolled back a crashed write. Retrying the create for bob adds bob to the shared list again and saves the ticket; tested with the same name for all seven ways to set an assignee. Moving a ticket to another project had the same flaw: it checked the assignee against the list from before the rollback. Fixed and tested too. Updates already read the config after recovery.
+    - Comments lost: fixed. A sorted list stays sorted. In a list that isn't sorted, new names go at the end, so the existing order and comments stay. `- zoe # design`, `- ann # lead` plus bob keeps both lines unchanged and adds `- bob` below them.
+
+    A trial merge with main has no conflicts.
+  report:
+    commits:
+    - hash: e76ea77c8
+      what: DEV-2293, amended with the fixes for both review findings
+    dropped:
+    - hash: 65a7e58b3
+      what: replaced by the amended commit
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (lotar-core; config, member, yaml, scan, move, create and transaction tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke cli.members and mcp.members
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: review e76ea77c8, then merge
+  job: job-20261229T121440.745Z-31
+- date: 2026-12-29T12:24:37.552136+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **Shared config loses comments.** With a nested `default:` containing `project: DEMO` and `reporter: ann`, plus top-level `default.members: [ann, zoe] # team`, adding bob rewrote the entire file. `crates/lotar-core/src/config/yaml_patch.rs:281` matches the parent first and misses the existing dotted key. Prefer the full matching key before descending. All-dotted settings worked.
+    - **Multiline lists also lose comments.** With `members: [`, indented `ann, # lead` and `zoe, # design`, then `]` at column one, the same add erased both notes. At `crates/lotar-core/src/config/yaml_patch.rs:350,407` the closing bracket falls outside the entry and replacement flattens the list. Track the whole sequence and insert the new name without dropping comments.
+    - Reproduced both with the branch smoke helper in isolated workspaces using `add test --assignee bob`. Both dropped `# shared` and changed unrelated `states: [Todo, Done] # keep` into a block without its comment via `crates/lotar-core/src/config/normalization.rs:416`. Test exact file contents.
+    - Reviewed `e76ea77c8` against main `2fd3b0de3`, history, related tickets, precedence, transactions, docs and smoke assertions. Prior crash retry and unsorted block regressions pass. No new tickets or checkout changes.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: includes ui.members
+    - command: npm run test:smoke:quick:agent -- smoke/tests/cli.members.smoke.spec.ts smoke/tests/mcp.members.smoke.spec.ts
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'package(lotar-core) | test(/dev2293|dev407|dev2046|member|transaction|config|scan|yaml|move|create/)'
+      result: passed
+      reason: '1336'
+    - command: Scratch shared config preservation
+      result: failed
+      reason: mixed dotted and nested keys, multiline flow list
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge only
+    next: Add byte-preservation regressions for both layouts, fix patching and review again
+  job: job-20261229T122046.680Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A172127803af7d9a1cf78be940d6c6c340a093ad0fabfab9f6e63b7c286155118
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28005ec7552950919fca7aa0b6ee38ef5b891a6be95ef4e7a8c156573ba312ab
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbf1857fd7d0ee13bffa7bda0b56f40765acaadb749c05f39cf5a72a8b28759
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad726de80f9612c917447feee35a61ea7ce0f6863d798942d3f676f332717e896
 description: |-
   When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
 
@@ -187,6 +281,8 @@ description: |-
 tags:
 - spare
 - live-pending
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-29T09:50:39.674072+00:00
   actor: claude
@@ -311,4 +407,70 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2301"]}'
+- at: 2026-12-29T12:13:19.538455+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T12:14:00.346675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2307"]}'
+- at: 2026-12-29T12:14:23.256309+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, review-blocked
+- at: 2026-12-29T12:14:34.210902+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, live-pending, review-blocked
+    new: spare, live-pending, review-returned
+- at: 2026-12-29T12:15:13.480606+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-29T12:20:09.627075+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T12:21:25.119756+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad726de80f9612c917447feee35a61ea7ce0f6863d798942d3f676f332717e896
+- at: 2026-12-29T12:24:40.518718+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare, live-pending, review-returned
+    new: spare, live-pending, review-returned, review-blocked
+- at: 2026-12-29T12:24:56.822655+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, live-pending, review-returned, review-blocked
+    new: spare, live-pending, review-returned, review-returned-twice
+- at: 2026-12-29T12:33:59.822022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:40:31.343572+00:00
-modified: 2026-12-29T10:40:27.680885+00:00
+modified: 2026-12-29T12:14:19.624391+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -70,10 +70,17 @@ comments:
 - date: 2026-12-29T10:32:04.061733+00:00
   author: claude
   text: 'DEV-2290 is committed as `856d0eb4a` on `agent/DEV-2290` and conflicts with this ticket''s commit in `text_search.rs`. Nothing to do here: DEV-2290 lands second and its last comment has the tested change that keeps this hint working.'
+- date: 2026-12-29T12:14:16.972620+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2291` onto `main` conflicts in `crates/lotar-core/src/utils/text_search.rs`; lotar aborted the rebase, `agent/DEV-2291` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - file: crates/lotar-lib/src/cli/handlers/task/search.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff288c7131e2a429ecb0d19c4f7bdff84bfa7c8337168ea0598333f811a5f0af
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bcb19354f4db3e15e98a619cbfb8516289dae0286893cecec6e26733334f63d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7719999dafb8c7ce1acc45d18ba3c03cf75548d9a56dab0f09401fc3f971202e
 description: |-
   Text search also reads comments, and merge and review comments repeat the same words on most tickets. A search for such a word returns hundreds of tickets, newest change first, and nothing says that almost all of them matched only in a comment. Found in the spare pass DEV-2288 (2026-12-29).
 
@@ -235,4 +242,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2297"]}'
+- at: 2026-12-29T12:14:19.624391+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7719999dafb8c7ce1acc45d18ba3c03cf75548d9a56dab0f09401fc3f971202e
 fix_provider: claude

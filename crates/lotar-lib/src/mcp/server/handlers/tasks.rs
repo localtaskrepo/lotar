@@ -11,7 +11,7 @@ use crate::cli::project::ProjectResolver;
 use crate::config::manager::ConfigManager;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::description_edit::DescriptionEdit;
-use crate::services::filter_hints::workspace_hints;
+use crate::services::filter_hints::{comment_matches_hint, workspace_hints};
 use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
 use crate::services::task_list::{TaskQuery, TaskQueryError};
 use crate::services::task_service::TaskService;
@@ -1293,7 +1293,8 @@ pub(crate) fn handle_task_list(req: JsonRpcRequest) -> JsonRpcResponse {
     } else {
         format!("Showing all {} matching task(s).", total)
     };
-    if let Some(hint) = query_hint(&req.params, total == 0, &query, &resolver) {
+    let by_comments = comment_matches_hint(tasks.iter(), limit, query.options.search.as_ref(), &query.options.sort, "sort_by=relevance");
+    for hint in query_hint(&req.params, total == 0, &query, &resolver).into_iter().chain(by_comments) {
         message = format!("{message} {hint}");
     }
 

@@ -1,11 +1,10 @@
 title: 'Flaky smoke test: a tab opens no event stream within 15 s where the shared worker''s script does not load'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T10:39:51.750677+00:00
-modified: 2026-12-29T12:11:32.964698+00:00
+modified: 2026-12-29T12:17:14.832075+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-2286
   - DEV-2290
   - DEV-2293
+  - DEV-2287
+  - DEV-1523
 comments:
 - date: 2026-12-29T11:08:16.075772+00:00
   author: claude
@@ -96,9 +97,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52510998901, on `b1a436c0af27` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-29T12:17:04.342215+00:00
+  author: automation
+  text: DEV-2301 is on main (`@localtaskrepo/lotar` at `8eb8ed72a`, `step lotar` at `2fd3b0de3`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8eb8ed72a8a8eebbace64c8d7f1d7e4971f798e3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f71e5d376c1cc88fa930f9e7181b412bee44e7eb5c80a920a4a1387a14e5ba9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fa120562b96881a2ae0ff9960513d0f31c6bee71a486eb6c39d63430baf1e38
+releases:
+- 34
 description: |-
   The smoke test failed once in the merge checks of DEV-2262, whose changes are only in `lotar push`. The other 521 smoke tests passed.
 
@@ -119,7 +132,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: smoke:ui.many-tabs:worker-script-does-not-load
 history:
@@ -198,4 +210,42 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-29T12:13:19.541182+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T12:17:02.848286+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T12:17:05.524014+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T12:17:07.366163+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-29T12:17:09.243836+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T12:17:13.429720+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T12:17:14.832075+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

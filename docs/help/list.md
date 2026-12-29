@@ -131,6 +131,14 @@ Words that are not filters are the search text. The same rules apply in the web 
 
 Results keep the usual order, except that a search for a full task ID (`lotar list DEV-5`) lists that task first and then every task that mentions the ID. To read one task, use [`lotar show DEV-5`](./task.md#show). Add `--sort-by relevance` (or `sort_by=relevance`) to list the best matches first: an exact ID, then an exact title, then matches in the title, subtitle, description, tags and comments. `--reverse` lists the weakest matches first.
 
+A common word often turns up in comments only. When the results don't fit on one page and more than half of them would not match without their comments, `lotar list` says so on stderr, also with `--all-repos`:
+
+```text
+941 of 951 match only in a comment. Leave those out with title: or desc:, or put the best matches first with --sort-by relevance.
+```
+
+The list itself stays the same. With `--format json` this is a JSON warning on stderr, so stdout stays one valid document. The hint is left out when every search word is limited to a field (`title:`, `comment:`) and when the results are sorted by relevance. The MCP tool `task_list` gives it in `message`.
+
 ## Flags
 
 Flags set the same filters as the query and combine with it: list filters add up, and the query wins for single values.

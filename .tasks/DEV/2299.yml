@@ -5,15 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:30:48.279432+00:00
-modified: 2026-12-29T11:40:14.822202+00:00
+modified: 2026-12-29T12:23:15.518787+00:00
 effort: 2.29pt
 relationships:
   blocks:
   - DEV-2309
+  - DEV-2308
   related:
   - DEV-2295
   - DEV-2308
   - DEV-2309
+  - DEV-2287
 comments:
 - date: 2026-12-29T10:57:44.342706+00:00
   author: claude
@@ -250,4 +252,14 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T12:13:19.540017+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T12:23:15.518787+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2308"]}'
 fix_provider: claude

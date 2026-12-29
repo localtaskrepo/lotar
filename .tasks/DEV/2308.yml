@@ -1,15 +1,60 @@
 title: task history leaves out an edit made on a branch that still had the ticket outside the archive
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T11:13:51.780808+00:00
-modified: 2026-12-29T11:20:49.621141+00:00
+modified: 2026-12-29T12:23:34.379469+00:00
 effort: 2.29pt
 relationships:
+  depends_on:
+  - DEV-2299
   related:
   - DEV-2299
+comments:
+- date: 2026-12-29T12:16:42.339094+00:00
+  author: claude
+  text: |-
+    Plan: after following the ticket's file, look once more at all branches for edits of the same ticket that the walk skipped.
+
+    - Only when a merge touched the ticket; other tickets keep today's path.
+    - Same ticket means the same `created` time, as DEV-2299 does it.
+    - Built on DEV-2299's commit `89b18a2b0`, which is merging and changes the same functions. No running thread touches these files.
+  job: job-20261229T112050.710Z-14
+- date: 2026-12-29T12:23:20.075553+00:00
+  author: claude
+  text: |-
+    Fixed and tested, waiting for DEV-2299 to land: `task history` now lists an edit made on a branch where the ticket wasn't archived yet.
+
+    - **Your example:** the commit on `br` is listed, and `task diff --fields --commit br` shows `priority` `Low` to `High`.
+    - **Also fixed:** the same gap after a move to another project; a renamed project is tested too.
+    - **Still left out:** merge commits, and another ticket that had the same path (told apart by its `created` time).
+    - **Cost:** one more `git log`, only for tickets whose files a merge touched.
+    - **Tests:** 3 added to `dev2299_merged_branches_test.rs`. The two for the bug failed before the fix; the third guards the other ticket.
+    - **Code:** `add_edits_at_earlier_paths` in `crates/lotar-lib/src/services/git_history/commits.rs`; one line in `docs/help/history.md`.
+    - **Why it waits:** DEV-2299 is still merging and changes the same functions. This branch holds a copy of its commit (`175a738dd`, same as `89b18a2b0`), which must not land from here.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 8b7b8b14f
+      what: task history and task diff find edits made at the ticket's earlier paths
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: all parts, run separately
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks only
+    - command: cargo nextest, 255 tests of history, diff, archive, timeline, time-in-status and effort
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: 'When DEV-2299 is on main: git rebase --onto main 175a738dd, rerun the checks, then review'
+  job: job-20261229T112050.710Z-14
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1edec210020739134fcf3348e09a1bc56c20885c895ba5c004c09039afe08228
 description: |-
   `lotar task history` misses a commit, and `lotar task diff --commit` refuses it, when a ticket was archived on one branch and edited later on another branch that was then merged.
 
@@ -26,11 +71,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, with the history above.
-  - [ ] `task history` lists the commit on `br`, and `task diff --fields --commit` shows `priority` `Low` to `High`.
-  - [ ] Merge commits stay out of both, and another ticket that had the same path is still not taken for this one.
+  - [x] A failing test comes first, with the history above.
+  - [x] `task history` lists the commit on `br`, and `task diff --fields --commit` shows `priority` `Low` to `High`.
+  - [x] Merge commits stay out of both, and another ticket that had the same path is still not taken for this one.
 tags:
 - spare
+- waits
 history:
 - at: 2026-12-29T11:13:53.745477+00:00
   actor: claude
@@ -48,3 +94,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T12:15:49.646017+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T12:15:53.047693+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1edec210020739134fcf3348e09a1bc56c20885c895ba5c004c09039afe08228
+- at: 2026-12-29T12:23:15.519419+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2299"]}'
+- at: 2026-12-29T12:23:18.716880+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-29T12:23:34.379469+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

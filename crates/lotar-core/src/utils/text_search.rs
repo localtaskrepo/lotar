@@ -285,6 +285,24 @@ impl SearchQuery {
         })
     }
 
+    /// Whether a term that must match may match in any field, so that a
+    /// comment can bring in a task nobody searched the comments for.
+    pub fn searches_every_field(&self) -> bool {
+        self.terms.iter().any(|term| !term.negated && term.scope.is_none())
+    }
+
+    /// How many of the tasks this query found would not match without their
+    /// comments (DEV-2291). The comments still count for which words tolerate
+    /// typos.
+    pub fn count_only_in_comments(&self, found: &[SearchDocument<'_>]) -> usize {
+        let tolerant = self.tolerant_words(&map_docs(found, |doc| self.exact_points(doc)));
+        let without_comments = map_docs(found, |doc| {
+            let doc = SearchDocument { comments: &[], ..*doc };
+            self.total(&doc, &self.exact_points(&doc)?, &tolerant)
+        });
+        without_comments.iter().filter(|score| score.is_none()).count()
+    }
+
     /// Whether the whole query is the task's ID, or one it had before a move.
     pub fn is_exact_id(&self, doc: &SearchDocument<'_>) -> bool {
         !self.whole.is_empty() && (fold(doc.id) == self.whole || doc.moved_from.iter().any(|old| fold(old) == self.whole))

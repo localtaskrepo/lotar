@@ -7,8 +7,9 @@ use crate::cli::handlers::{CommandHandler, custom_field_key};
 use crate::cli::project::ProjectResolver;
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::filter_hints::{filter_hints, workspace_hints};
+use crate::services::filter_hints::{comment_matches_hint, filter_hints, workspace_hints};
 use crate::services::task_list::{FieldSum, QueryFolder, TaskQueryInput, sum_field};
+use crate::services::task_query::{SortSpec, TaskQueryOptions, parse_sort_by};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::utils::project::{existing_project, find_project_here_or_nested};
@@ -56,7 +57,8 @@ impl CommandHandler for SearchHandler {
             Ok(tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect())
         };
         Self::warn_missing_ids(query.options.search.as_ref(), &rows, renderer, find);
-        let hints = Self::hints(&args, renderer, |text, on_error| workspace_hints(text, rows.is_empty(), &query, resolver, on_error));
+        let mut hints = Self::hints(&args, renderer, |text, on_error| workspace_hints(text, rows.is_empty(), &query, resolver, on_error));
+        hints.extend(Self::comment_hint(&args, &rows, query.options.search.as_ref(), &query.options.sort));
         Self::print_page(&args, project, resolver, renderer, rows, hints, None)
     }
 }
@@ -120,10 +122,12 @@ impl SearchHandler {
         let search = input.text.as_deref().map(SearchQuery::parse);
         // Every repo again, also those a `project` filter left out.
         Self::warn_missing_ids(search.as_ref(), &rows, renderer, |input| rows_of(&AllRepos::open(resolver, None)?, &input));
-        let hints = Self::hints(&args, renderer, |text, on_error| {
+        let mut hints = Self::hints(&args, renderer, |text, on_error| {
             let find = |input| Ok(rows_of(&repos, &input)?.into_iter().map(|row| row.task).collect());
             filter_hints(text, rows.is_empty(), &repos.configs(), || repos.project_configs(), find, on_error)
         });
+        let sort = input.sort_by.as_deref().and_then(|key| parse_sort_by(key).ok()).unwrap_or_else(|| TaskQueryOptions::default().sort);
+        hints.extend(Self::comment_hint(&args, &rows, search.as_ref(), &sort));
         let warnings = std::mem::take(&mut repos.warnings);
         Self::print_page(&args, project, resolver, renderer, rows, hints, Some(warnings))
     }
@@ -198,6 +202,11 @@ impl SearchHandler {
             return Vec::new();
         }
         work_out(&Self::query_text(args), &|err| renderer.log_debug(format_args!("list: could not check the fields of the query: {err}")))
+    }
+
+    /// What to say when most results match only in a comment (DEV-2291), also in JSON.
+    fn comment_hint(args: &TaskSearchArgs, rows: &[ListRow], search: Option<&SearchQuery>, sort: &SortSpec) -> Option<String> {
+        comment_matches_hint(rows.iter().map(|row| &row.task), args.page_size, search, sort, "--sort-by relevance")
     }
 
     /// The shared query input: the value flags, then the search text in the
