@@ -117,14 +117,7 @@ impl Merge<'_> {
     /// then land without a run. `false` when nothing can join, or each group
     /// failed: this merge runs the checks alone. `head` is the branch before
     /// and after its rebase onto `target`.
-    pub(super) fn check_group(
-        &mut self,
-        worktree: &Path,
-        target: &str,
-        (before, head): (&str, &str),
-        checks: &[&str],
-        env: &[(&str, &str)],
-    ) -> Result<bool, Stop> {
+    pub(super) fn check_group(&mut self, worktree: &Path, target: &str, (before, head): (&str, &str), checks: &[&str]) -> Result<bool, Stop> {
         let size = self.settings.group_size.unwrap_or(DEFAULT_GROUP_SIZE);
         if size < 2 {
             return Ok(false);
@@ -144,11 +137,12 @@ impl Merge<'_> {
             let left_out = if conflicts.is_empty() { String::new() } else { format!("; {} would conflict and merges by itself", conflicts.join(", ")) };
             self.progress(&format!("Checking {} waiting merges at once: {reason}{left_out}", tickets.len()));
             let steps = self.done.len();
-            let ran = self.run_on_group(worktree, (head, &checked), checks, env);
+            let ran = self.run_on_group(worktree, (head, &checked), checks);
             // Also after a cancel: the worktree goes back to its branch.
             let back = self.end_group(worktree);
             match (ran, back) {
-                (Err(Stop::HandOff(why)), Ok(())) => {
+                // The network's failure isn't the group's (DEV-2286).
+                (Err(Stop::HandOff(why)), Ok(())) if !self.network_stop => {
                     self.done.truncate(steps);
                     self.checks.clear();
                     let why = why.lines().next().unwrap_or_default().trim_end_matches(':');
@@ -160,7 +154,7 @@ impl Merge<'_> {
                     waiting.retain(|merge| tickets.contains(&merge.ticket));
                     self.start_watch();
                 }
-                (Err(stop), _) | (Ok(()), Err(stop)) => return Err(stop),
+                (Err(Stop::Rebase(_)) | Ok(()), Err(stop)) | (Err(stop), _) => return Err(stop),
                 (Ok(()), Ok(())) => {
                     self.done.push(format!("The checks passed in {reason}{left_out}"));
                     for check in self.checks.iter_mut().filter(|check| check.result == "passed") {
@@ -305,13 +299,13 @@ impl Merge<'_> {
 
     /// Check the group's last commit out in the worktree, in place of the
     /// branch at `head`, and run the checks on it.
-    fn run_on_group(&mut self, worktree: &Path, (head, checked): (&str, &str), checks: &[&str], env: &[(&str, &str)]) -> Result<(), Stop> {
+    fn run_on_group(&mut self, worktree: &Path, (head, checked): (&str, &str), checks: &[&str]) -> Result<(), Stop> {
         let marker = group_marker(worktree)?;
         std::fs::write(&marker, &self.branch).map_err(|err| hand_off(format!("`{}` can't be written: {err}", marker.display())))?;
         switch(worktree, &["--detach", checked])?;
         self.install_for(worktree, checked)?;
         for check in checks {
-            self.check(check, worktree, env)?;
+            self.check(check, worktree)?;
         }
         let changes = git(worktree, &["status", "--porcelain"]).map_err(hand_off)?;
         if !changes.is_empty() {

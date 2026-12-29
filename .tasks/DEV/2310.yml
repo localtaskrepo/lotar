@@ -1,0 +1,70 @@
+title: 'Web ticket panel: saving a comment edit overwrites a newer version of the comment without a warning, even when you typed nothing'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T11:52:01.919201+00:00
+modified: 2026-12-29T11:53:14.116138+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2300
+  - DEV-2283
+  - DEV-2266
+description: |-
+  Editing a comment in the web ticket panel overwrites a newer version of that comment without a warning. If someone (an agent, the CLI, another tab) edits the comment while your editor is open, Save writes your text over theirs and reports success. Their text remains only in the ticket's history.
+
+  It happens even when you typed nothing: the editor still holds the old text, `saveCommentEdit` compares it with the comment as it is now, finds a difference and sends the old text.
+
+  Title, description and the other panel fields are already guarded (DEV-263, DEV-301: `expected_modified`, "Keep mine" banner). Automation rules got a guard in DEV-2266, the sprint form in DEV-2283. Comments have none.
+
+  ## Found (DEV-2300, 2026-12-29, on `bf5080859`)
+
+  - `view/composables/useTaskComments.ts`: `startEditComment` keeps no copy of the text the editor opened with; `saveCommentEdit` reads `options.task.comments[index]` at save time.
+  - `POST /api/tasks/comment/update` takes only `id`, `index`, `text`, so the server can't notice either (`crates/lotar-lib/src/routes/tasks/comments.rs`).
+  - Reproduced over REST in a scratch project: comment "old text", edited by the CLI to "newer text from an agent", then an update with "old text plus mine" answered 200 and replaced it.
+  - Reproduced in a temporary unit test of `useTaskComments` with a mocked API: both an untouched and an edited editor sent their text after the comment had changed. Not tried in a browser.
+
+  ## Proposal (not an owner decision)
+
+  - The editor remembers the text it opened with. Save with that text unchanged closes the editor and sends nothing.
+  - The update request takes an optional `expected_text`. The server compares it with the stored text inside the locked change (`TaskService::update_comment_with_receipt`) and answers 409 without writing when they differ, as `expected_modified` does. Compare the comment's text, not the ticket's `modified`: a new comment or status change must not block the save.
+  - On a 409 the editor stays open with the typed text and shows the newer text, with a choice to keep mine or take the newer one, in the wording of the panel's existing banner.
+
+  ## Done when
+
+  - [ ] A failing test first, for each of the two cases below.
+  - [ ] Web panel: opening the editor and saving without typing sends no request and closes the editor, also when the comment changed meanwhile; the newer text shows.
+  - [ ] Web panel: saving a changed text over a comment edited meanwhile writes nothing at first, keeps the typed text and offers both choices. "Keep mine" saves the typed text; taking the newer one drops it.
+  - [ ] If the comment changes again before "Keep mine" is sent, the choice shows again with the newest text. If it was deleted meanwhile, the typed text stays and the server's message shows.
+  - [ ] A change to another part of the ticket (new comment, status) while the editor is open doesn't block the save.
+  - [ ] REST: `expected_text` that differs answers 409 and leaves file and history unchanged; without the field the endpoint works as today, so CLI and MCP edits don't change.
+  - [ ] Question, answer and review comments compare the text as the API returns it, so an unchanged one never gives a false 409.
+  - [ ] The Rust request handling, TypeScript types, `docs/openapi.json` and the help pages that describe the endpoint agree.
+  - [ ] A smoke test edits a comment through the CLI while the editor is open and checks that the newer text isn't lost.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-29T11:52:07.272417+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2266"]}'
+- at: 2026-12-29T11:52:11.703298+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T11:53:13.369898+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-29T11:53:14.116138+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

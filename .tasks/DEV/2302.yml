@@ -5,13 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T11:26:01.093472+00:00
+modified: 2026-12-29T11:57:29.738773+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-2243
   - DEV-2297
   - DEV-2278
+  - DEV-2312
 comments:
 - date: 2026-12-29T11:25:36.581875+00:00
   author: claude
@@ -52,6 +53,7 @@ comments:
   job: job-20261229T110226.589Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b4ae4d99b78ae40b09df95830fcfb8cdc0ce69f3e12dab81607894b3c879a8d
 description: |-
   When merges share one check run (DEV-2243) and it fails, lotar halves the group blindly and runs each size twice. On 2026-12-29 the first log already named the files at fault each time in gairola, and four merges still spent 96 minutes on 20 check runs under the machine's check lock. Found in DEV-2297.
 
@@ -107,6 +109,7 @@ description: |-
 tags:
 - agent-jobs
 - spare
+- job-paused
 history:
 - at: 2026-12-29T10:40:24.272357+00:00
   actor: claude
@@ -159,4 +162,20 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T11:46:48.415303+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b4ae4d99b78ae40b09df95830fcfb8cdc0ce69f3e12dab81607894b3c879a8d
+- at: 2026-12-29T11:48:02.749453+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, job-paused
+- at: 2026-12-29T11:57:29.738773+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2312"]}'
 fix_provider: claude

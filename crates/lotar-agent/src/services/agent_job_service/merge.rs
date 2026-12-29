@@ -15,9 +15,11 @@
 //! `agent.merge.ci` the checks it covers run on GitHub Actions instead, from
 //! a temporary `merge/<ticket>` branch, and take no share of the lock
 //! (DEV-1079). Merges that wait while one checks on this machine share its
-//! run (DEV-2243, [`group`]).
+//! run (DEV-2243, [`group`]). A check that fails because the network is down
+//! waits for it and runs again (DEV-2286, [`network`]).
 
 mod group;
+mod network;
 
 pub(super) use group::checked_in_group;
 
@@ -128,6 +130,8 @@ pub(super) enum Stop {
     HandOff(String),
     /// Signing or a full disk failed a commit.
     Pause(String),
+    /// Main moved while a check waited for the network: rebase and check again.
+    Rebase(String),
     Cancelled,
 }
 
@@ -168,6 +172,8 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         watch: None,
         past_run: None,
         installed_for: None,
+        lock_held: false,
+        network_stop: false,
     };
     let result = merge.land();
     // The merge agent takes over: its own runs count from now on.
@@ -185,7 +191,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
             Outcome::Completed(Summary { text: format!("Merged without an agent: `{}` is in `{}`.\n{steps}", merge.branch, merge.main), report, ci_note: None })
         }
         Err(Stop::Nothing(why)) => Outcome::Completed(Summary { text: format!("Nothing to merge: {why}.\n{steps}"), report, ci_note: None }),
-        Err(Stop::HandOff(why)) => Outcome::HandOff(Summary {
+        Err(Stop::HandOff(why) | Stop::Rebase(why)) => Outcome::HandOff(Summary {
             text: format!("lotar's merge needs the merge agent: {}\n{steps}", sentence(&why)),
             report: CommentReport { next: Some("The merge agent takes over in a new session".to_string()), ..report },
             ci_note: settings.ci.as_ref().map(|ci| ci_rerun_note(ci, &ci_remote(&merge.repo_root, &merge.main), ticket_id)),
@@ -241,6 +247,8 @@ pub(super) fn after_fast_forward(
         watch: None,
         past_run: None,
         installed_for: None,
+        lock_held: false,
+        network_stop: false,
     };
     let root = merge.repo_root.clone();
     merge.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|_| "HEAD".to_string());
@@ -261,12 +269,12 @@ pub(super) fn after_fast_forward(
             merge.comment_pause(&why);
             return Err(why.into());
         }
-        Err(Stop::HandOff(why) | Stop::Nothing(why)) => Some(why),
+        Err(Stop::HandOff(why) | Stop::Nothing(why) | Stop::Rebase(why)) => Some(why),
         Err(Stop::Cancelled) => return Ok(format!("Fast-forwarded the main checkout to {}; the job was cancelled after", merge.branch)),
     };
     let unfixed = match merge.finding_check() {
         Ok(()) => None,
-        Err(Stop::HandOff(why) | Stop::Nothing(why) | Stop::Pause(why)) => Some(why),
+        Err(Stop::HandOff(why) | Stop::Nothing(why) | Stop::Pause(why) | Stop::Rebase(why)) => Some(why),
         Err(Stop::Cancelled) => return Ok(format!("Fast-forwarded the main checkout to {}; the job was cancelled after", merge.branch)),
     };
     merge.landed = landed_commits(&root, main_before);
@@ -530,6 +538,11 @@ struct Merge<'a> {
     /// The commit whose dependencies the worktree has; `None` before its
     /// first install, or after one that failed.
     installed_for: Option<String>,
+    /// Whether the checks' own scripts are told that the check lock is held.
+    lock_held: bool,
+    /// The merge stopped in a wait for the network, which says nothing about
+    /// the tickets whose checks it ran (DEV-2286).
+    network_stop: bool,
 }
 
 /// The CI run an earlier process of this merge pushed for and still waited
@@ -718,26 +731,39 @@ impl Merge<'_> {
                 }
             }
             let local: Vec<&str> = to_run.iter().copied().filter(|check| !(ran_on_ci && on_ci.contains(check))).collect();
-            let held = !local.is_empty() && self.check_lock(&worktree)?;
-            let env: &[(&str, &str)] = if held { &[(crate::services::agent_env::CHECK_LOCK_HELD, "1")] } else { &[] };
-            let in_group = in_group || (!local.is_empty() && !ran_on_ci && self.check_group(&worktree, &target, (&before, &after), &checks, env)?);
-            for check in checks.into_iter().filter(|_| !in_group) {
-                if passed_on_head.iter().any(|passed| passed == check) {
-                    self.checks.push(ReportCheck {
-                        command: check.to_string(),
-                        result: "not_run".to_string(),
-                        reason: Some(format!("skipped: passed on `{}`, which the rebase left unchanged", short(&after))),
-                        ..ReportCheck::default()
-                    });
-                    continue;
+            let mut check_here = || -> Result<(), Stop> {
+                if !local.is_empty() {
+                    self.check_lock(&worktree)?;
                 }
-                if local.contains(&check) {
-                    self.check(check, &worktree, env)?;
+                let in_group = in_group || (!local.is_empty() && !ran_on_ci && self.check_group(&worktree, &target, (&before, &after), &checks)?);
+                for check in checks.iter().copied().filter(|_| !in_group) {
+                    if passed_on_head.iter().any(|passed| passed == check) {
+                        self.checks.push(ReportCheck {
+                            command: check.to_string(),
+                            result: "not_run".to_string(),
+                            reason: Some(format!("skipped: passed on `{}`, which the rebase left unchanged", short(&after))),
+                            ..ReportCheck::default()
+                        });
+                        continue;
+                    }
+                    if local.contains(&check) {
+                        self.check(check, &worktree)?;
+                    }
                 }
-            }
+                Ok(())
+            };
+            let checked = check_here();
             // A check that hands off frees the lock with the merge, before the agent starts.
             self.lock = None;
             self.watch = None;
+            match checked {
+                Err(Stop::Rebase(why)) if round < MAX_CI_ROUNDS => {
+                    self.network_stop = false;
+                    self.done.push(format!("{why}: rebasing again"));
+                    continue;
+                }
+                checked => checked?,
+            }
             let changes = git(&worktree, &["status", "--porcelain"]).map_err(hand_off)?;
             if !changes.is_empty() {
                 return Err(hand_off(format!("the checks left changes in `{}`:\n```\n{}\n```", worktree.display(), first_lines(&changes, 10))));
@@ -921,10 +947,11 @@ impl Merge<'_> {
     /// next check starts, and the merge goes on when that run passes: most
     /// failures of lotar's own merge were tests that pass alone (DEV-783).
     /// The comment quotes a failed run's last lines and names the file with
-    /// all of its output: the failure can come first (DEV-1872).
-    fn check(&mut self, command: &str, dir: &Path, env: &[(&str, &str)]) -> Result<(), Stop> {
+    /// all of its output: the failure can come first (DEV-1872). A failure
+    /// for want of a network goes to [`Self::check_without_network`].
+    fn check(&mut self, command: &str, dir: &Path) -> Result<(), Stop> {
         self.progress(&format!("Running the check `{command}` in {}", dir.display()));
-        let (ran, first_file) = run_check(self.job_id, command, dir, env, self.watch.as_mut())?;
+        let (ran, first_file) = run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut())?;
         let output = match ran {
             Ok((true, _)) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "passed".to_string(), ..ReportCheck::default() });
@@ -939,7 +966,7 @@ impl Merge<'_> {
         };
         let first = last_lines(&output, OUTPUT_TAIL_LINES);
         self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed"));
-        let (rerun, rerun_file) = run_check(self.job_id, command, dir, env, self.watch.as_mut())?;
+        let (rerun, rerun_file) = run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut())?;
         let passed = matches!(rerun, Ok((true, _)));
         self.checks.push(ReportCheck {
             command: command.to_string(),
@@ -961,11 +988,7 @@ impl Merge<'_> {
                 ));
                 Ok(())
             }
-            Ok((false, output)) => Err(hand_off(format!(
-                "the check `{command}` failed, and again when rerun on its own{}:\n```\n{}\n```",
-                output_note(&[("full output", &rerun_file), ("first run", &first_file)]),
-                last_lines(&output, OUTPUT_TAIL_LINES)
-            ))),
+            Ok((false, output)) => self.check_without_network(command, dir, network::FailedRun { output, file: rerun_file }, &first_file),
             Err(err) => Err(hand_off(format!(
                 "the check `{command}` failed, and its rerun could not run or finish: {err}{}",
                 output_note(&[("its output", &rerun_file), ("first run", &first_file)])
@@ -1037,26 +1060,27 @@ impl Merge<'_> {
         if matches!(result, Err(Stop::Cancelled)) {
             return result;
         }
-        self.take_merge_slot_back()?;
+        self.take_merge_slot_back("CI is done", "CI")?;
         result
     }
 
     /// Wait until no other merge job holds the repository's merge slot, then
     /// take it: its merges land, check locally and hand off one at a time
-    /// (DEV-1079, DEV-1671).
-    fn take_merge_slot_back(&mut self) -> Result<(), Stop> {
+    /// (DEV-1079, DEV-1671). `over` tells the job log what ended, `after`
+    /// names it in the comment.
+    fn take_merge_slot_back(&mut self, over: &str, after: &str) -> Result<(), Stop> {
         let waited = std::time::Instant::now();
         let mut behind: Vec<String> = Vec::new();
         while let Err(holder) = super::take_merge_slot_back(self.job_id) {
             if let Some(ticket) = holder.filter(|ticket| !behind.contains(ticket)) {
-                self.progress(&format!("CI is done: waiting for the merge of {ticket} to land or hand off"));
+                self.progress(&format!("{over}: waiting for the merge of {ticket} to land or hand off"));
                 behind.push(ticket);
             }
             self.pause(Duration::from_secs(2))?;
         }
         if !behind.is_empty() {
             self.done.push(format!(
-                "Waited {} after CI for the merge of {} to land or hand off",
+                "Waited {} after {after} for the merge of {} to land or hand off",
                 crate::services::text::duration_text(waited.elapsed()),
                 behind.join(", then ")
             ));
@@ -1329,19 +1353,25 @@ impl Merge<'_> {
     }
 
     /// Take the machine's check lock for this round's checks (DEV-784),
-    /// `agent.merge.check_cores` of it (DEV-1078);
-    /// whether the checks' own scripts are to be told it is held. Under a
+    /// `agent.merge.check_cores` of it (DEV-1078), and note whether the
+    /// checks' own scripts are to be told it is held. Under a
     /// run that holds it already (`LOTAR_CHECK_LOCK_HELD=1`) the checks run
     /// in it; when the port can't be opened, without it. The merge comment
     /// says how long the merge waited, or that it ran without it (DEV-797).
     /// The round's checks get the limits of `lotar agent check-lock`
     /// (DEV-1161), one hold from now, also without a lock of their own (DEV-1190).
-    fn check_lock(&mut self, worktree: &Path) -> Result<bool, Stop> {
+    fn check_lock(&mut self, worktree: &Path) -> Result<(), Stop> {
         let held = self.take_check_lock(worktree);
         if !matches!(held, Err(Stop::Cancelled)) {
             self.start_watch();
         }
-        held
+        self.lock_held = held?;
+        Ok(())
+    }
+
+    /// What a check's scripts are told about the check lock (DEV-784).
+    fn check_env(&self) -> &'static [(&'static str, &'static str)] {
+        if self.lock_held { &[(crate::services::agent_env::CHECK_LOCK_HELD, "1")] } else { &[] }
     }
 
     /// The limits of one run of the checks, from now.

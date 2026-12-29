@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-25T07, round 124): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T10:33:51.789569+00:00
-modified: 2026-12-29T10:34:00.958599+00:00
+modified: 2026-12-29T11:52:33.390832+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2310
+  - DEV-123
+  - DEV-1473
+  - DEV-1523
+comments:
+- date: 2026-12-29T11:52:18.607781+00:00
+  author: claude
+  text: |-
+    Nothing to commit: this pass only looks and files tickets. It found one bug worth a ticket.
+
+    - **[DEV-2310](https://lotar.pyxzl.net/task/DEV-2310) (Medium):** saving a comment edit in the web ticket panel overwrites a newer version of that comment without a warning, even when you typed nothing. Reproduced over REST in a scratch project and in a temporary unit test, not in a browser. How the fix should ask you is my proposal.
+
+    Looked at, not filed:
+
+    - **Repo health** (`repos.ts`): the worktree of DEV-1473 can be removed, `.tasks/DEV/automation.yml` is 2 commits behind the standard copy, and DEV-1523 is past its due date. I changed none of them.
+    - **Dependencies:** `jsdom`, `vue-router`, `vue-tsc` and `mermaid` 13 wait for the monthly pass, TypeScript 7 for DEV-123. Newer Rust crates weren't looked up.
+    - **CI on `main`:** Quality Assurance and CodeQL passed for `bf5080859`; Coverage was still running when I looked.
+    - **Read in the code, no bug worth a ticket:** Jira text conversion, push to GitHub and Jira, CODEOWNERS, effort, sprint velocity, and the release form, which sends only what you changed.
+
+    Not covered: test coverage, the web UI in a browser, hubs and agent jobs. I didn't run the skills `security`, `major-upgrades` or `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2310
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx --no-install knip
+      result: failed
+      reason: 8 unused exported types, the number lint:gates allows
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 housekeeping findings, listed in the comment
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: only its first lines read
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2310
+  job: job-20261229T114821.024Z-23
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af42335ce10f297f351f87b5b859bcd0f21e8602ee50fd83105c0e1036fe1a164
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +88,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T11:48:52.567912+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T11:48:55.850742+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af42335ce10f297f351f87b5b859bcd0f21e8602ee50fd83105c0e1036fe1a164
+- at: 2026-12-29T11:52:04.538930+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2310"]}'
+- at: 2026-12-29T11:52:20.301781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1473","DEV-1523"]}'
+- at: 2026-12-29T11:52:33.390832+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -488,7 +488,7 @@ impl AgentJobService {
                     antigravity_usage: None,
                     handed_back: false,
                     queue_entry,
-                    waits_on_ci: false,
+                    merge_slot_freed: false,
                 },
             );
 

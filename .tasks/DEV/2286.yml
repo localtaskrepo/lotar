@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:30:41.585252+00:00
-modified: 2026-12-29T10:40:27.680252+00:00
+modified: 2026-12-29T11:57:42.291063+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-2312
   related:
   - DEV-2282
   - DEV-1862
@@ -17,6 +19,8 @@ relationships:
   - DEV-2288
   - DEV-2285
   - DEV-2297
+  - DEV-2312
+  - DEV-2303
 comments:
 - date: 2026-12-29T09:48:22.837103+00:00
   author: claude
@@ -77,9 +81,30 @@ comments:
       result: passed
       reason: 470 tests
   job: job-20261229T095439.421Z-3
+- date: 2026-12-29T11:36:32.940393+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2286` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2286` is unchanged.
+
+    - Rebased `agent/DEV-2286` onto `main` (`ccdeefd8e7e8`): `9d65e8810d8f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `9d65e8810d8f`: https://github.com/localtaskrepo/lotar/actions/runs/52509246596
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509246596'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509246596'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509246596'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d757a3b772aed17cafb8be898ea4f5986e14b91dbf2d3eac784173420d41455
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4599688b4c2f1be260c7e9a44af3b3efd09ca8a96accdc4f31cec2cccc27c913
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3141649f570c3a9e19b2277ba30279864ab8594580eb7c790adee67798574857
 description: |-
   When the machine has no network or DNS, a merge check that downloads something fails, its immediate rerun fails too, and lotar hands the merge to a merge agent as if the work were broken. The work is fine: the same check passes later on the same code. The agent run is wasted, and if the provider's API is unreachable too, the merge job fails or pauses on top.
 
@@ -204,4 +229,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2297"]}'
+- at: 2026-12-29T11:36:36.983649+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3141649f570c3a9e19b2277ba30279864ab8594580eb7c790adee67798574857
+- at: 2026-12-29T11:57:29.738475+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2312"]}'
+- at: 2026-12-29T11:57:40.320267+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2312"]}'
+- at: 2026-12-29T11:57:42.291063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2303"]}'
 fix_provider: claude

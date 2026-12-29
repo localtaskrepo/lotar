@@ -285,3 +285,60 @@ fn the_record_goes_with_the_merge() {
     assert_eq!(repo.merge("GRI-2"), "completed");
     assert_eq!(record("GRI-2"), None);
 }
+
+/// The checks need a network until the file `up` exists, and it is down.
+fn cut_network(repo: &Repo) -> PathBuf {
+    let up = repo.outside.path().join("up");
+    let config = repo.fixtures.tasks_root.join("config.yml");
+    let text = fs::read_to_string(&config).expect("config");
+    let needs = format!("test -e {} || {{ echo \"Could not resolve host: files.example\"; exit 1; }}", up.display());
+    assert!(text.contains("test ! -f bad.txt"));
+    fs::write(&config, text.replace("test ! -f bad.txt", &needs)).expect("write config");
+    git(repo.root(), &["remote", "add", "origin", "git://127.0.0.1:1/gone"]);
+    up
+}
+
+/// DEV-2286: a group's run that fails without a network says nothing about
+/// its tickets: it runs again, whole.
+#[test]
+fn a_group_checked_without_a_network_runs_again_whole() {
+    let repo = Repo::new("GRJ", "", &[("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n")]);
+    repo.queue(&["GRJ-2", "GRJ-3"]);
+    let up = cut_network(&repo);
+    let root = repo.root().to_path_buf();
+    let runs = root.join(".git/runs");
+    let back = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while fs::read_to_string(&runs).unwrap_or_default().lines().count() < 2 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        // The merge has asked the remote and waits.
+        std::thread::sleep(Duration::from_secs(2));
+        fs::write(up, "").expect("write up");
+        git(&root, &["remote", "set-url", "origin", &root.to_string_lossy()]);
+    });
+
+    assert_eq!(repo.merge("GRJ-1"), "completed");
+    back.join().expect("the network is back");
+
+    let all = "a.txt b.txt c.txt";
+    assert_eq!(repo.runs(), [all, all, all]);
+    assert!(!repo.agent_ran() && repo.checked("GRJ-2"));
+}
+
+/// DEV-2286: nor does it when the wait reaches its limit: the merge hands
+/// off without trying a smaller group.
+#[test]
+fn a_group_whose_network_stays_down_is_not_halved() {
+    let _limit = crate::common::env_mutex::EnvVarGuard::set("LOTAR_MERGE_NETWORK_WAIT", "1s");
+    let repo = Repo::new("GRK", "", &[("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n")]);
+    repo.queue(&["GRK-2", "GRK-3"]);
+    cut_network(&repo);
+
+    repo.merge("GRK-1");
+
+    let all = "a.txt b.txt c.txt";
+    assert_eq!(repo.runs(), [all, all]);
+    assert!(repo.agent_ran());
+    assert_eq!(agent_active_jobs::failed_merge_groups(&repo.fixtures.tasks_root), Vec::<agent_active_jobs::FailedMergeGroup>::new());
+}

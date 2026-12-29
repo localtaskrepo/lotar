@@ -3378,3 +3378,188 @@ fn a_rerun_leaves_a_commit_of_others_on_top_of_the_landed_one_alone() {
     assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), tip, "the other commit is still main's tip");
     assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
 }
+
+/// Fails like a program without a network until `up` exists.
+const NEEDS_NETWORK: &str = "test -e up || { echo \"fatal: Could not resolve host: files.example\"; exit 1; }";
+
+/// Checks `first`, `net` and `last`, run in `state`, where each notes its
+/// runs in `ran`; `net` also runs the shell command `net`.
+fn outage_config(state: &Path, net: &str) -> String {
+    let check = |name: &str, then: &str| format!("'cd {}; echo {name} >> ran; {then}'", state.display());
+    format!("  merge:\n    checks: [{}, {}, {}]\n", check("first", "true"), check("net", net), check("last", "true"))
+}
+
+/// The checks that ran in `state`, in order.
+fn checks_run(state: &Path) -> String {
+    fs::read_to_string(state.join("ran")).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// No server answers at `origin` any more.
+fn cut_network(repo: &Repo) {
+    git(repo.root(), &["remote", "set-url", "origin", "git://127.0.0.1:1/gone"]);
+}
+
+fn restore_network(repo: &Repo) {
+    git(repo.root(), &["remote", "set-url", "origin", &repo.remote().to_string_lossy()]);
+}
+
+/// Start the merge of a repository whose network is down, up to its wait.
+fn start_until_offline(repo: &Repo) -> String {
+    cut_network(repo);
+    let id = repo.start("merge");
+    wait_until("the merge never waited for the network", || progress_of(&id).iter().any(|line| line.contains("Waiting up to")));
+    id
+}
+
+/// DEV-2286: a check that fails because the network is down waits for it,
+/// without the check lock and the merge slot, and then goes on from there.
+#[test]
+fn a_check_that_fails_without_a_network_waits_for_it_and_goes_on() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("a port").local_addr().expect("its number").port();
+    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
+    repo.commit_fix("feature.txt", "feature\n");
+    let ticket = || {
+        let ticket = TaskService::get(&repo.fixtures.create_storage(), TICKET, None).expect("ticket");
+        (ticket.status.to_string(), ticket.assignee, ticket.tags)
+    };
+    let before = ticket();
+
+    let id = start_until_offline(&repo);
+
+    assert!(!holds_merge_slot(), "the merge slot is free");
+    drop(std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).expect("the check lock is free"));
+    assert_eq!(ticket(), before);
+    let log = progress_of(&id).join("\n");
+    assert!(log.contains("Could not resolve host: files.example") && log.contains("`origin` can't be reached"), "{log}");
+    fs::write(state.path().join("up"), "").expect("write up");
+    restore_network(&repo);
+    let (progress, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress:?}");
+    assert!(repo.on_main("feature.txt"));
+    assert_eq!(checks_run(state.path()), "first net net net last");
+    let merged = merged_comment(&repo);
+    assert!(merged.text.contains("for the network"), "{}", merged.text);
+    let results: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().map(|check| check.result.as_str()).collect();
+    assert_eq!(results, ["passed", "failed", "failed", "passed", "passed"]);
+}
+
+/// DEV-2286: the network is back by the time lotar looks: one more run decides.
+#[test]
+fn a_check_that_failed_without_a_network_that_is_back_runs_once_more() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), &format!("test $(grep -c net ran) = 3 && touch up; {NEEDS_NETWORK}")));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress:?}");
+    assert_eq!(checks_run(state.path()), "first net net net last");
+}
+
+/// DEV-2286: the output names a network error, but the network works and the
+/// check still fails: a hand-off.
+#[test]
+fn a_check_that_only_mentions_the_network_hands_off_after_one_more_run() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (_, _, prompt) = repo.merge_job();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("failed, and again when rerun on its own") && prompt.contains("`origin` can be reached"), "{prompt}");
+    assert_eq!(checks_run(state.path()), "first net net net");
+}
+
+/// DEV-2286: without a remote to ask, and with a full disk in the output, a
+/// failed check hands off after its rerun.
+#[test]
+fn a_failed_check_without_a_remote_or_on_a_full_disk_doesnt_wait_for_the_network() {
+    for (project, disk) in [("NRM", ""), ("DSK", "echo No space left on device; ")] {
+        let state = tempfile::tempdir().expect("tempdir");
+        let repo = Repo::of_project(project, &outage_config(state.path(), &format!("{disk}{NEEDS_NETWORK}")));
+        repo.commit_fix("feature.txt", "feature\n");
+        if disk.is_empty() {
+            git(repo.root(), &["remote", "remove", "origin"]);
+        } else {
+            cut_network(&repo);
+        }
+
+        let (progress, _, prompt) = repo.merge_job();
+
+        assert!(prompt.is_some_and(|prompt| prompt.contains("again when rerun on its own")), "{progress:?}");
+        assert_eq!(checks_run(state.path()), "first net net", "{project}");
+    }
+}
+
+/// DEV-2286: the wait ends at its limit, and the comment says so.
+#[test]
+fn a_network_that_stays_down_hands_off_after_the_limit() {
+    let _limit = crate::common::env_mutex::EnvVarGuard::set("LOTAR_MERGE_NETWORK_WAIT", "1s");
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
+    repo.commit_fix("feature.txt", "feature\n");
+    cut_network(&repo);
+
+    let (_, _, prompt) = repo.merge_job();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("`origin` still couldn't be reached after a wait of") && prompt.contains("LOTAR_MERGE_NETWORK_WAIT"), "{prompt}");
+    assert!(prompt.contains("Could not resolve host: files.example"), "{prompt}");
+    assert_eq!(checks_run(state.path()), "first net net");
+    assert!(repo.comments().iter().any(|comment| comment.text.contains("after a wait of")));
+}
+
+#[test]
+fn cancelling_the_merge_ends_its_wait_for_the_network() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
+    repo.commit_fix("feature.txt", "feature\n");
+    let id = start_until_offline(&repo);
+
+    AgentJobService::cancel_job(&id).expect("cancel");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("cancelled", None));
+    assert!(!repo.on_main("feature.txt"));
+}
+
+/// DEV-2286: main moved during the wait, so what passed before it no longer
+/// counts: the merge rebases and runs every check.
+#[test]
+fn main_moved_during_the_wait_for_the_network_starts_a_new_round() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
+    repo.commit_fix("feature.txt", "feature\n");
+    let id = start_until_offline(&repo);
+
+    repo.commit_main("other.txt", "other\n");
+    fs::write(state.path().join("up"), "").expect("write up");
+    restore_network(&repo);
+    let (progress, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress:?}");
+    assert!(repo.on_main("feature.txt") && repo.on_main("other.txt"));
+    assert_eq!(checks_run(state.path()), "first net net first net last");
+}
+
+/// DEV-2286: a commit that came onto the branch during the wait wasn't checked.
+#[test]
+fn a_branch_that_moved_during_the_wait_for_the_network_hands_off() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
+    repo.commit_fix("feature.txt", "feature\n");
+    let id = start_until_offline(&repo);
+
+    repo.commit_fix("more.txt", "more\n");
+    fs::write(state.path().join("up"), "").expect("write up");
+    restore_network(&repo);
+    let (_, _, prompt) = repo.wait(&id);
+
+    assert!(prompt.expect("the merge agent ran").contains("moved during the wait for the network"));
+    assert!(!repo.on_main("feature.txt"));
+}

@@ -1,0 +1,35 @@
+title: GitHistory::value_history scans the whole repo when an uncommitted ticket shares trailing digits with a merged ticket
+status: Todo
+priority: Low
+type: Bug
+reporter: antigravity
+created: 2026-12-29T11:39:02.633822+00:00
+modified: 2026-12-29T11:39:32.820163+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2299
+  related:
+  - DEV-2299
+description: |-
+  When a ticket file is uncommitted (`events` is empty) and another ticket in the same project whose number ends with the same digits (e.g. `TEST-11` for `TEST-1`) had a merge commit, `GitHistory::follow_ticket` sets `merged = true` because its glob pathspec (`**/*1.[yY][mM][lL]`) matches the other ticket's merge.
+
+  In `crates/lotar-lib/src/services/git_history/values.rs`, `GitHistory::value_history` then skips the `if !merged` fast path and calls `commit_graph(repo_root, &events)` with an empty `events` slice. Because `paths` is empty, `git log --parents ... HEAD --` runs with no pathspec and returns every commit in the repository, spawning `git ls-tree` (`path_at_commit`) for each commit.
+
+  Output is unaffected (all values are `None`), so this is a performance bug only.
+
+  ## Done when
+
+  - [ ] `GitHistory::value_history` returns an empty `ValueHistory` when `events.is_empty()` (e.g. `if !merged || events.is_empty()`), without invoking `commit_graph`.
+  - [ ] A test covers an uncommitted ticket (e.g. `TEST-1`) in a repository where a same-suffix ticket (`TEST-11`) was merged, verifying `history-by-field`, `time-in-status`, and `effort --transitions` return empty results without scanning unrelated commits.
+history:
+- at: 2026-12-29T11:39:29.918083+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T11:39:32.820163+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2299"]}'

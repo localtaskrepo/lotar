@@ -1,15 +1,17 @@
 title: The commit lotar makes of an agent's leftover changes uses the ticket title as its message
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:50:11.453979+00:00
-modified: 2026-12-29T10:56:32.142028+00:00
+modified: 2026-12-29T11:58:33.748330+00:00
 effort: 3.77pt
 relationships:
   related:
   - standards:STD-1587
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5ecf1117546485cce97fa256e3b6ed388362d65c9c6034b74272e10405372
 description: |-
   **Found:** a sandboxed job can't sign, so lotar commits its work when the job ends (`finalize.rs`, "Committed changes the agent left uncommitted"). The message is `<ID>: changes from the <profile> agent`; our repos want `<ID> <title>` (standards STD-1587). With the sandbox trial this becomes the usual commit, not the exception.
 
@@ -35,3 +37,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T11:58:31.228800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T11:58:33.748330+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5ecf1117546485cce97fa256e3b6ed388362d65c9c6034b74272e10405372

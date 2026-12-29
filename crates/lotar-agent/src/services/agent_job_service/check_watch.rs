@@ -93,7 +93,7 @@ impl Limits {
 
 /// A limit's setting: minutes, or a number with `s`, `m` or `h`; `0` is no
 /// limit (`Some(None)`); `None` when it doesn't read as one.
-fn limit(value: &str) -> Option<Option<Duration>> {
+pub(super) fn limit(value: &str) -> Option<Option<Duration>> {
     let value = value.trim();
     let (number, unit) = match value.char_indices().last()? {
         (at, 's') => (&value[..at], 1),

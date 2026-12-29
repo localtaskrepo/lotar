@@ -1,12 +1,42 @@
 title: 'Spare pass (2026-12-25T07, round 19): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T10:41:03.423043+00:00
-modified: 2026-12-29T10:41:12.400232+00:00
+modified: 2026-12-29T11:57:55.444703+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2312
+  - DEV-2286
+  - DEV-2297
+comments:
+- date: 2026-12-29T11:57:41.344179+00:00
+  author: claude
+  text: |-
+    One new ticket filed: merges whose checks fail only because the Mac is overloaded start an agent for nothing. No code changed.
+
+    - **DEV-2312:** lotar reruns a failed merge check at once, under the same load. In about 19 merges from 12-24 to 12-28, the merge agent then only ran the check again and merged the branch unchanged. The proposed fix waits for the load to fall and tries once more. It depends on DEV-2286, which adds the same kind of wait for a missing network.
+    - **The 327 restarts of stalled tickets in the scorecard**, left open by DEV-2297: 243 were on 12-23, and 224 of those came from one rule, "Answered in the thread: review after Claude". Since then it is 3 to 15 a day, with several causes, so no ticket.
+    - **Failed lotar commands** in 2,424 Claude sessions of 3.5 days: mostly agents testing lotar, or problems already fixed or filed.
+    - **Not covered:** Codex and Antigravity sessions, and outside sources. The cause in DEV-2312 is read in the code, not reproduced.
+
+    Filed: DEV-2312
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2312 starts once DEV-2286 has landed
+  job: job-20261229T115234.900Z-24
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa001c6fb2af1c6731add46e3a2c667f1b0cf4cd78c9aad164077f692bd71303f
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +67,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T11:53:06.842032+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T11:53:11.234653+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa001c6fb2af1c6731add46e3a2c667f1b0cf4cd78c9aad164077f692bd71303f
+- at: 2026-12-29T11:57:29.739009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2312"]}'
+- at: 2026-12-29T11:57:42.296759+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286","DEV-2297"]}'
+- at: 2026-12-29T11:57:55.444703+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

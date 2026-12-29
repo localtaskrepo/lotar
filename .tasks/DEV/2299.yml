@@ -1,16 +1,19 @@
 title: 'history-by-field, time-in-status and effort --transitions show status changes that never happened after a branch merge: a Done ticket counts as Todo'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T10:30:48.279432+00:00
-modified: 2026-12-29T11:14:14.253840+00:00
+modified: 2026-12-29T11:40:14.822202+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-2309
   related:
   - DEV-2295
   - DEV-2308
+  - DEV-2309
 comments:
 - date: 2026-12-29T10:57:44.342706+00:00
   author: claude
@@ -56,8 +59,32 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261229T105448.884Z-3
+- date: 2026-12-29T11:39:46.680697+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `ff4463a06` on `agent/DEV-2299` (`values.rs`, `commits.rs`, `history.rs`, `status.rs`, `effort.rs`, `moves.rs`, `dev2299_merged_branches_test.rs`, `docs/help/history.md`, `docs/help/stats.md`), plus `DEV-2295` and `DEV-2308`. All `Done when` items are met, merge commits remain excluded from `task history` and `task diff`, and the shared `ValueHistory` helper cleanly serves all three commands.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and targeted Rust `nextest` suites (`dev2299_merged_branches_test`, `history`, `time_in_status`, `effort`); all passed with a clean worktree.
+    - **Minor finding filed:** [DEV-2309](https://lotar.pyxzl.net/task/DEV-2309) (`depends-on` `DEV-2299`) — when an uncommitted ticket (`events.is_empty()`) shares trailing digits with a merged ticket, `GitHistory::value_history` calls `commit_graph` with an empty path list and scans the whole repo (no wrong output, performance only).
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: '(docLinks.spec.ts: 4 passed)'
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2299_merged_branches_test::/) | test(/history/) | test(/time_in_status/) | test(/effort/)'
+      result: passed
+      reason: (11/11 in dev2299_merged_branches_test + related suites)
+    - command: full suites and smoke
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261229T113513.503Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d336ad871e2c24c50978e8d9ebe3d93a4797ffa839dcff37702c6abf2c6ac5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a67d667b0c29a091517c6dbc004dbbe4aabd167625b8e0cf7fd980b5209d03b
 description: |-
   When a ticket was changed on two git branches that were later merged, three commands report status changes that never happened. A ticket that is Done can count as Todo from then on.
 
@@ -190,4 +217,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T11:35:31.222994+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a67d667b0c29a091517c6dbc004dbbe4aabd167625b8e0cf7fd980b5209d03b
+- at: 2026-12-29T11:39:14.576772+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2309"]}'
+- at: 2026-12-29T11:39:32.819519+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2309"]}'
+- at: 2026-12-29T11:39:49.707208+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T11:40:14.822202+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

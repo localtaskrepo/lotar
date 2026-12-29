@@ -395,17 +395,17 @@ pub(super) fn merge_wait_reason(registry: &JobRegistry, pending: &PendingJob) ->
         .map(|first| format!("it waits in the job queue: the merge of {} starts before it", first.ticket_id))
 }
 
-/// A queued or running merge job, unless it waits for its CI run.
+/// A queued or running merge job, unless it waits for its CI run or the network.
 pub(super) fn holds_merge_slot(state: &AgentJobState) -> bool {
-    state.record.is_merge_job && !state.waits_on_ci && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running)
+    state.record.is_merge_job && !state.merge_slot_freed && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running)
 }
 
-/// The merge job `job_id` waits for its CI run: it frees the merge slot for
-/// the next merge (DEV-1079).
+/// The merge job `job_id` waits for its CI run (DEV-1079) or the network
+/// (DEV-2286): it frees the merge slot for the next merge.
 pub(in crate::services) fn free_merge_slot(job_id: &str) {
     let mut tasks_dir = None;
     update_job(job_id, |state| {
-        state.waits_on_ci = true;
+        state.merge_slot_freed = true;
         tasks_dir = Some(state.record.tasks_dir.clone());
     });
     if let Some(tasks_dir) = tasks_dir {
@@ -414,7 +414,7 @@ pub(in crate::services) fn free_merge_slot(job_id: &str) {
     process_pending_queue();
 }
 
-/// The merge job `job_id` takes the merge slot back after its CI run, so
+/// The merge job `job_id` takes the merge slot back after that wait, so
 /// merges of one repository land one at a time, whichever lotar process
 /// runs them (DEV-2205): the ticket of the merge that holds it while another
 /// does, `None` while another start keeps this machine's slot lock.
@@ -428,12 +428,12 @@ pub(in crate::services) fn take_merge_slot_back(job_id: &str) -> Result<(), Opti
     let Some((tasks_dir, ticket_id)) = registry.jobs.get(job_id).map(|state| (state.record.tasks_dir.clone(), state.record.ticket_id.clone())) else {
         return Ok(());
     };
-    // Its own job doesn't count: it waits on CI.
+    // Its own job doesn't count: it freed the slot.
     if let Some(ticket) = merge_slot_holder(&registry, &tasks_dir) {
         return Err(Some(ticket));
     }
     if let Some(state) = registry.jobs.get_mut(job_id) {
-        state.waits_on_ci = false;
+        state.merge_slot_freed = false;
     }
     drop(registry);
     crate::services::agent_active_jobs::mark_merge_slot(&tasks_dir, job_id, &ticket_id);

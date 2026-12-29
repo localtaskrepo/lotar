@@ -1105,7 +1105,7 @@ fn merges_of_different_repositories_hold_separate_slots() {
         state.record.is_merge_job = true;
         state.record.ticket_id = ticket.to_string();
         state.record.tasks_dir = tasks_dir.to_path_buf();
-        state.waits_on_ci = true;
+        state.merge_slot_freed = true;
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
     };
     let held_for = |tasks_dir: &std::path::Path| dispatched_merge(&JOB_REGISTRY.lock().unwrap(), tasks_dir).map(|record| record.ticket_id.clone());
@@ -1153,7 +1153,7 @@ fn a_merge_of_another_lotar_process_holds_the_merge_slot() {
         state.record.is_merge_job = true;
         state.record.ticket_id = ticket.to_string();
         state.record.tasks_dir = tasks_dir.to_path_buf();
-        state.waits_on_ci = true;
+        state.merge_slot_freed = true;
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
     };
     merge("dev2205-nested", "APP-1", &nested);

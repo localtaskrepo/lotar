@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-29T07:25:38.940419+00:00
-modified: 2026-12-29T09:37:34.518059+00:00
+modified: 2026-12-29T11:52:07.271370+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -23,6 +23,7 @@ relationships:
   - DEV-2287
   - DEV-2276
   - DEV-1523
+  - DEV-2310
 comments:
 - date: 2026-12-29T07:46:06.512728+00:00
   author: claude
@@ -531,4 +532,9 @@ history:
   - field: tags
     old: automation, web-ui, spare, ui, live-closing
     new: automation, web-ui, spare, ui
+- at: 2026-12-29T11:52:07.271370+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2310"]}'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: Saving a list on the web Configuration page removes entries added since the page loaded, such as a new member, without a warning
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T11:24:44.487049+00:00
+modified: 2026-12-29T11:45:50.790046+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -187,6 +187,31 @@ comments:
   author: automation
   text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
   job: job-20261229T112425.116Z-16
+- date: 2026-12-29T11:45:19.446259+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `e8f7dcee9` against `DEV-2271` "Done when", related tickets (`DEV-2266`, `DEV-2284`, `DEV-2287`, `DEV-2305`), and recent `main` history on touched files.
+    - Backend: `file_version` helper shared with automation persistence; `ConfigScope::version` read before config on `GET /api/config/show` and `GET /api/config/inspect`; `POST /api/config/set` checks `expected_version` and writes under one `with_config_lock`, returning `409 CONFLICT` when changed/created/deleted/unparseable and preserving existing behavior when omitted; response returns the new `version`.
+    - Frontend & docs: `ConfigView.vue`, `ScanView.vue`, and `useSyncRemoteDialog.ts` (all `api.setConfig` callers) send `expected_version`, keep unsaved edits on `409`, show `SettingsChangedNotice` (shared `ChangedSinceLoadNotice.vue`), report partial outcomes when settings and rules save together, and support consecutive saves without manual reload. Rust/TS types, `docs/openapi.json`, and help/developer docs agree.
+    - UI review: inspected the ticket's before/after screenshots (light/dark, 1920/1440/390) and ran the app locally in this worktree to capture and inspect fresh after screenshots for both Configuration and Scan pages across light/dark and 1920/1440/390 (`scrollWidth === 390` at 390 px, no overflow or layout issues).
+    - No blocking or minor findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace --cargo-profile dev -E 'test(/^dev2271_config_stale_save_test::/)'
+      result: passed
+      reason: 9/9
+    - command: npm run test:ui -- view/__tests__/ConfigView.sections.spec.ts view/__tests__/ScanView.spec.ts view/__tests__/SyncHub.spec.ts
+      result: passed
+      reason: 79/79
+    - command: npm run build:smoke && npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.config-stale-save.smoke.spec.ts smoke/tests/ui.scan-settings.smoke.spec.ts smoke/tests/ui.automation.smoke.spec.ts
+      result: passed
+      reason: 16/16
+    next: merge
+  job: job-20261229T114031.008Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
 - attachment: config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png
@@ -237,6 +262,7 @@ references:
 - attachment: viewport-scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png
 - attachment: viewport-scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png
 - attachment: viewport-scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af194c6fc1e15b5e37bc33d83cf4d6d35ab7397d35ab3afac6439067acf68e6fc
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -681,5 +707,28 @@ history:
     new: '@review'
   - field: tags
     old: web-ui, spare, ui, shots-returned
+    new: web-ui, spare, ui
+- at: 2026-12-29T11:41:43.696339+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af194c6fc1e15b5e37bc33d83cf4d6d35ab7397d35ab3afac6439067acf68e6fc
+- at: 2026-12-29T11:45:22.173154+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui, spare, ui
+    new: web-ui, spare, ui, review-passed
+- at: 2026-12-29T11:45:50.790046+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, ui, review-passed
     new: web-ui, spare, ui
 fix_provider: claude

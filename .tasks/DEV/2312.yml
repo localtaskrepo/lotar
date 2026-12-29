@@ -1,0 +1,88 @@
+title: A merge check that fails twice because the machine is overloaded starts a merge agent, which only reruns it
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T11:57:27.830527+00:00
+modified: 2026-12-29T11:57:40.321099+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2286
+  related:
+  - DEV-2243
+  - DEV-2286
+  - DEV-2302
+  - DEV-2303
+description: |-
+  On a busy Mac, a merge check can time out, and lotar reruns it at once under the same load. When that fails too, lotar starts a merge agent, though the work is fine: the agent runs the same check again, it passes, and the branch merges unchanged. That costs an agent run each time. Found in DEV-2303 (2026-12-29).
+
+  ## Evidence
+
+  Ticket comments of all repos, 2026-12-24 to 12-28. In about 19 merges the merge agent itself named load or timeouts, reran the check and merged without changing the branch. The load figures are the agents' own, on 14 cores.
+
+  | Merges | Load or run time they reported |
+  | --- | --- |
+  | G-274, G-261 | load 25 to 44, about 30 |
+  | G-259, G-272, G-273 | about 43, 45 and 60 |
+  | G-248 | 45 to 140 |
+  | FND-490, FND-511 | about 50 and 100 |
+  | STAF-329 | about 75 |
+  | G-412 | 219 s, against 9 s in a quiet run |
+  | FND-472, FND-474 | 152 s against 31 s, 255 s against 35 s |
+
+  - Also G-213, G-249, G-258, G-260, G-264, G-373 and STAF-341.
+  - G-424's two failed runs were timeouts in a different test each time.
+  - About 8 of these were on 12-28 alone.
+  - The count comes from a text search and reading the comments. Other failed checks in the same days were real failures or flaky tests and are not counted.
+
+  ## Cause (read in the code, not reproduced)
+
+  - `Merge::check` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` reruns a failed check "right away" and hands off when that fails. It doesn't look at the load.
+  - The check lock shares cores between check runs only. Agents' builds, browsers and other programs load the machine beside it.
+  - `crates/lotar-agent/src/services/memory_gate.rs` already reads the load average, for job starts and the load supervisor.
+
+  ## Proposed fix
+
+  An agent's proposal, not an owner decision:
+
+  - Note the load during both runs. When both fail and the machine was overloaded, wait until the load falls, with a limit, then run the check once more. Its result decides.
+  - Reuse the wait that DEV-2286 adds for a missing network (`merge/network.rs` on its branch), so no second mechanism appears. That ticket is in Merging, so start after it has landed.
+  - Choose the threshold from data. The start gate's default (4 per core, 56 here) would miss several of the merges above, which failed at 25 to 45. Other signs may help: a different test fails in each run, or a run takes far longer than the check usually does.
+
+  ## Done when
+
+  - [ ] A failing test first: a check fails twice under a simulated high load and passes once the load has fallen; the merge completes without a merge agent.
+  - [ ] A check that fails again after the wait hands off as today. So does one that failed twice while the machine was not overloaded, without any wait.
+  - [ ] The wait has a limit, written in the docs. When the load doesn't fall in time, lotar hands off, and the comment says how long it waited.
+  - [ ] The comment and job log name the load during each failed run, also on a hand-off, so the merge agent sees it.
+  - [ ] While it waits, the merge holds neither the check lock nor the merge slot. Cancelling the job ends the wait.
+  - [ ] Main or the branch moving during the wait is handled as in DEV-2286.
+  - [ ] A shared check run (DEV-2243) that fails this way doesn't count as a failed group, and this fits with DEV-2302.
+  - [ ] Where the load can't be read, merges behave as today.
+  - [ ] The threshold and why it was chosen are in the ticket; no repo, test runner or tool name is hard-coded.
+  - [ ] `docs/help/agent.md` ("lotar's own merge", step 2) describes it.
+tags:
+- agent
+history:
+- at: 2026-12-29T11:57:29.739206+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2243","DEV-2286","DEV-2302","DEV-2303"]}'
+- at: 2026-12-29T11:57:32.395932+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T11:57:39.389332+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: agent
+- at: 2026-12-29T11:57:40.321099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2286"]}'

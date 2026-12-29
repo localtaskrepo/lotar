@@ -486,7 +486,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
-                waits_on_ci: false,
+                merge_slot_freed: false,
             },
         );
         registry.running_count += 1;
