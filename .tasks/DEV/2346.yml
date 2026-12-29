@@ -1,11 +1,11 @@
 title: 'Configuration page on phones: a long suggestion in a list field sticks out of its box'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T21:58:22.879023+00:00
-modified: 2026-12-29T23:32:49.870326+00:00
+modified: 2026-12-29T23:37:47.190677+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -92,6 +92,72 @@ comments:
       reason: not installed or pinned
     next: Wrap the field error and assert the page width after selection.
   job: job-20261229T232905.322Z-22
+- date: 2026-12-29T23:35:10.671772+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: the error quoting a long word now wraps, and the page stays 390 px wide.
+
+    - **Reproduced:** with the 70-character word chosen, the page grew to 608 px, as the review measured.
+    - **Fix:** `.config-page .field-error` in `view/pages/config-form.css` has `overflow-wrap: anywhere`, so every error on the Configuration page wraps.
+    - **Test:** the smoke case now waits for the error and checks that the page is 390 px wide. It failed with 608 before the fix and passes now.
+    - **Commit:** `d3641ecac` replaces `6502f5ce4` (amended).
+    - **Overlap with main:** none; it merges without conflicts.
+
+    **New screenshots** (long word chosen, error shown); the earlier 32 show no error, so they still apply
+
+    - before, 390 phone screen: [light](attachment:viewport-config-scanning-word-error-before-light-390.a2615423c3dc10895189d0bc225bd7c3.png), [dark](attachment:viewport-config-scanning-word-error-before-dark-390.e00861cd6c79c196101fcad6f01af9f0.png)
+    - before, 390 full page: [light](attachment:config-scanning-word-error-before-light-390.a63bbbd6f4d9ae943730f29733005bf7.png), [dark](attachment:config-scanning-word-error-before-dark-390.bbb7ed3958782ee8e144624a5e65a0d8.png)
+    - before, 1440 full page: [light](attachment:config-scanning-word-error-before-light-1440.46cfa8c062ed425c2bb3cea6095ca1d3.png), [dark](attachment:config-scanning-word-error-before-dark-1440.38aa8623082fb8a62f6f17fabe9987c9.png)
+    - before, 1920 full page: [light](attachment:config-scanning-word-error-before-light-1920.69298e0a32b275ead77070cba78e6e86.png), [dark](attachment:config-scanning-word-error-before-dark-1920.168b99cc80241a68d03bb0c561d8965c.png)
+    - after, 390 phone screen: [light](attachment:viewport-config-scanning-word-error-after-light-390.5a8ba2b565ccf4e185462bb9626a9da1.png), [dark](attachment:viewport-config-scanning-word-error-after-dark-390.8b53eff0194dabdc2b7f412fd17bc43a.png)
+    - after, 390 full page: [light](attachment:config-scanning-word-error-after-light-390.54b77c192884d93881e2ff47baad825b.png), [dark](attachment:config-scanning-word-error-after-dark-390.c3112cc07c7e08cdb301af669afecf79.png)
+    - after, 1440 full page: [light](attachment:config-scanning-word-error-after-light-1440.46cfa8c062ed425c2bb3cea6095ca1d3.png), [dark](attachment:config-scanning-word-error-after-dark-1440.38aa8623082fb8a62f6f17fabe9987c9.png)
+    - after, 1920 full page: [light](attachment:config-scanning-word-error-after-light-1920.69298e0a32b275ead77070cba78e6e86.png), [dark](attachment:config-scanning-word-error-after-dark-1920.168b99cc80241a68d03bb0c561d8965c.png)
+
+    Identical files, as expected on wide screens: `config-scanning-word-error` before = after at 1440 and at 1920, light and dark.
+  report:
+    commits:
+    - hash: d3641ecac
+      what: wrap long suggestions and errors, keep the remove button visible, smoke test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T233243.567Z-23
+- date: 2026-12-29T23:35:25.900996+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261229T233521.519Z-24
+- date: 2026-12-29T23:37:38.100368+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - The previous blocker is fixed. At 390 px in both themes, the error quoting the 70-character word wraps and the page stays 390 px wide through selection and removal. Confirmed the earlier failing assertions, including 608 px before the error fix.
+    - In project Git & scanning, opened Add word and Add pattern by name. A 41-character word and a long regex fit their suggestion boxes. Both remove buttons worked.
+    - Inspected all 48 ticket views (eight identical desktop pairs) and 24 fresh Playwright screenshots across both themes and all three widths. Waited for inherited data after network idle timed out.
+    - Reviewed `d3641ecac` against `main`, file history, related tickets and the smoke regression. Worktree setup, `npm run lint` and `npm run test:changed` passed. No findings or follow-ups.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Playwright light and dark at 390, 1440 and 1920
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: Lighthouse
+      result: not_run
+      reason: not installed or pinned
+    next: Merge d3641ecac
+  job: job-20261229T233528.097Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa386cd3756dc4442e63e51152ff72a6f54498b268a53ce4bce190f06170ff020
 - attachment: config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
@@ -127,6 +193,23 @@ references:
 - attachment: viewport-config-scanning-suggestions-before-dark-390.50270e51505fede4d2e67a35e608c6eb.png
 - attachment: viewport-config-scanning-suggestions-before-light-390.89788e598dc7707df75724b5ad854a78.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A534a99b7faddc0a1b18afc7058a22ffecff7be499936b61eea757e98e71fa186
+- attachment: config-scanning-word-error-after-dark-1440.38aa8623082fb8a62f6f17fabe9987c9.png
+- attachment: config-scanning-word-error-after-dark-1920.168b99cc80241a68d03bb0c561d8965c.png
+- attachment: config-scanning-word-error-after-dark-390.c3112cc07c7e08cdb301af669afecf79.png
+- attachment: config-scanning-word-error-after-light-1440.46cfa8c062ed425c2bb3cea6095ca1d3.png
+- attachment: config-scanning-word-error-after-light-1920.69298e0a32b275ead77070cba78e6e86.png
+- attachment: config-scanning-word-error-after-light-390.54b77c192884d93881e2ff47baad825b.png
+- attachment: config-scanning-word-error-before-dark-1440.38aa8623082fb8a62f6f17fabe9987c9.png
+- attachment: config-scanning-word-error-before-dark-1920.168b99cc80241a68d03bb0c561d8965c.png
+- attachment: config-scanning-word-error-before-dark-390.bbb7ed3958782ee8e144624a5e65a0d8.png
+- attachment: config-scanning-word-error-before-light-1440.46cfa8c062ed425c2bb3cea6095ca1d3.png
+- attachment: config-scanning-word-error-before-light-1920.69298e0a32b275ead77070cba78e6e86.png
+- attachment: config-scanning-word-error-before-light-390.a63bbbd6f4d9ae943730f29733005bf7.png
+- attachment: viewport-config-scanning-word-error-after-dark-390.8b53eff0194dabdc2b7f412fd17bc43a.png
+- attachment: viewport-config-scanning-word-error-after-light-390.5a8ba2b565ccf4e185462bb9626a9da1.png
+- attachment: viewport-config-scanning-word-error-before-dark-390.e00861cd6c79c196101fcad6f01af9f0.png
+- attachment: viewport-config-scanning-word-error-before-light-390.a2615423c3dc10895189d0bc225bd7c3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8a96b1f76a74cef0a88bf8551f70e6c8022928a0b890fa0099f15e3f3985a4
 description: |-
   Found in the review of DEV-2340. At 390 px, open **Add word** or **Add pattern** in a project (Git & scanning): a suggestion longer than the box runs past its right edge. DEV-2340 made this easier to reach, because inherited ticket patterns are now offered there and regular expressions are often long. The page itself doesn't scroll sideways.
 
@@ -396,4 +479,122 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-29T23:34:58.141163+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-after-dark-1440.38aa8623082fb8a62f6f17fabe9987c9.png
+- at: 2026-12-29T23:34:58.317647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-after-dark-1920.168b99cc80241a68d03bb0c561d8965c.png
+- at: 2026-12-29T23:34:58.489155+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-after-dark-390.c3112cc07c7e08cdb301af669afecf79.png
+- at: 2026-12-29T23:34:58.653883+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-after-light-1440.46cfa8c062ed425c2bb3cea6095ca1d3.png
+- at: 2026-12-29T23:34:58.820537+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-after-light-1920.69298e0a32b275ead77070cba78e6e86.png
+- at: 2026-12-29T23:34:58.981305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-after-light-390.54b77c192884d93881e2ff47baad825b.png
+- at: 2026-12-29T23:34:59.145197+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-before-dark-1440.38aa8623082fb8a62f6f17fabe9987c9.png
+- at: 2026-12-29T23:34:59.302531+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-before-dark-1920.168b99cc80241a68d03bb0c561d8965c.png
+- at: 2026-12-29T23:34:59.467836+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-before-dark-390.bbb7ed3958782ee8e144624a5e65a0d8.png
+- at: 2026-12-29T23:34:59.630750+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-before-light-1440.46cfa8c062ed425c2bb3cea6095ca1d3.png
+- at: 2026-12-29T23:34:59.786620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-before-light-1920.69298e0a32b275ead77070cba78e6e86.png
+- at: 2026-12-29T23:34:59.953541+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-word-error-before-light-390.a63bbbd6f4d9ae943730f29733005bf7.png
+- at: 2026-12-29T23:35:00.125793+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-word-error-after-dark-390.8b53eff0194dabdc2b7f412fd17bc43a.png
+- at: 2026-12-29T23:35:00.294078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-word-error-after-light-390.5a8ba2b565ccf4e185462bb9626a9da1.png
+- at: 2026-12-29T23:35:00.466344+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-word-error-before-dark-390.e00861cd6c79c196101fcad6f01af9f0.png
+- at: 2026-12-29T23:35:00.635819+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-word-error-before-light-390.a2615423c3dc10895189d0bc225bd7c3.png
+- at: 2026-12-29T23:35:21.041646+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T23:35:27.385991+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T23:35:34.257628+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8a96b1f76a74cef0a88bf8551f70e6c8022928a0b890fa0099f15e3f3985a4
+- at: 2026-12-29T23:37:46.894778+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, review-returned
+    new: ui, health, spare, review-returned, review-passed
+- at: 2026-12-29T23:37:47.190677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, health, spare, review-returned, review-passed
+    new: ui, health, spare, review-returned
 fix_provider: claude
