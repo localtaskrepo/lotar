@@ -928,14 +928,9 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, layer: GlobalConfig, ke
 }
 
 /// Overlay fields from a GlobalConfig onto a ResolvedConfig using the same
-/// non-default override semantics as merge_global_config. This is used when
-/// applying higher-priority scopes (home, env) after project-specific values.
-pub fn overlay_global_into_resolved(resolved: &mut ResolvedConfig, override_config: GlobalConfig) {
-    overlay_global_into_resolved_with(resolved, override_config, &LayerKeys::default());
-}
-
-/// [`overlay_global_into_resolved`] with explicitly set keys winning by
-/// presence (see [`merge_global_config_with`]).
+/// override semantics as [`merge_global_config_with`]: non-default values win,
+/// and so do the fields listed in `keys`. This is used when applying
+/// higher-priority scopes (home, env) after project-specific values.
 pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, layer: GlobalConfig, keys: &LayerKeys) {
     let defaults = GlobalConfig::default();
     let ui = &mut resolved.ui;

@@ -175,12 +175,8 @@ pub struct Layers<'a> {
     pub tasks_dir: Option<&'a std::path::Path>,
 }
 
-pub fn build_global_source_labels(resolved: &ResolvedConfig, global_cfg: &Option<GlobalConfig>, home_cfg: &Option<GlobalConfig>) -> HashMap<String, String> {
-    build_global_source_labels_with_port(resolved, Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false, tasks_dir: None }, false)
-}
-
-/// Like [`build_global_source_labels`], with the global config FILE's
-/// explicit `server.port` presence supplied by the caller so an explicit
+/// The source of each setting in the global scope, by label key. The caller
+/// supplies whether the global config FILE sets `server.port`, so an explicit
 /// request for the built-in default port is credited to `global` instead of
 /// being mislabeled `default` (which would contradict fallback eligibility).
 pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: Layers<'_>, global_port_explicit: bool) -> HashMap<String, String> {
@@ -294,24 +290,8 @@ pub fn folder_setting(tasks_dir: &std::path::Path, flat: &str) -> Option<Value> 
     folder_settings(layers).into_iter().find(|setting| setting.flat == flat).map(|setting| setting.value)
 }
 
-pub fn build_project_source_labels(
-    resolved_project: &ResolvedConfig,
-    base_config: &ResolvedConfig,
-    project_cfg: Option<&ProjectConfig>,
-    global_cfg: &Option<GlobalConfig>,
-    home_cfg: &Option<GlobalConfig>,
-) -> HashMap<String, String> {
-    build_project_source_labels_with_port(
-        resolved_project,
-        base_config,
-        project_cfg,
-        Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false, tasks_dir: None },
-        false,
-    )
-}
-
-/// Like [`build_project_source_labels`], with global-file `server.port`
-/// presence supplied by the caller (see
+/// The source of each setting in a project's scope, by label key. The caller
+/// supplies whether the global config file sets `server.port` (see
 /// [`build_global_source_labels_with_port`]).
 pub fn build_project_source_labels_with_port(
     resolved_project: &ResolvedConfig,

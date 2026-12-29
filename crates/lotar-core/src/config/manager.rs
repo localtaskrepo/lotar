@@ -21,16 +21,6 @@ impl ConfigManager {
         &self.resolved_config
     }
 
-    /// Create a ConfigManager instance that ensures global config exists (for write operations)
-    pub fn new_manager_with_tasks_dir_ensure_config(tasks_dir: &Path) -> Result<Self, ConfigError> {
-        crate::config::persistence::ensure_global_config_exists(Some(tasks_dir))?;
-        // The ensure step above may have created the file; drop any cached
-        // entry computed before it existed.
-        crate::config::resolution::invalidate_config_cache_for(Some(tasks_dir));
-        let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_dir))?;
-        Ok(Self { resolved_config, tasks_dir: tasks_dir.to_path_buf() })
-    }
-
     /// Create a ConfigManager instance for read-only operations (does not create config files)
     pub fn new_manager_with_tasks_dir_readonly(tasks_dir: &Path) -> Result<Self, ConfigError> {
         let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_dir))?;
@@ -113,11 +103,6 @@ impl ConfigManager {
     /// Delegate to persistence module
     pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
         crate::config::persistence::load_home_config()
-    }
-
-    /// Delegate to persistence module
-    pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result<GlobalConfig, ConfigError> {
-        crate::config::persistence::load_home_config_with_override(home_config_path)
     }
 }
 

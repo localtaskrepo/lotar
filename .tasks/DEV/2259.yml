@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 112): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T06:59:43.689402+00:00
-modified: 2026-12-29T07:00:32.481051+00:00
+modified: 2026-12-29T07:05:01.791230+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2260
+  - DEV-123
+  - DEV-2255
+comments:
+- date: 2026-12-29T07:04:18.469107+00:00
+  author: claude
+  text: |-
+    Nothing to commit: this pass only looks and files tickets. It found one bug worth a ticket, [DEV-2260](https://lotar.pyxzl.net/task/DEV-2260).
+
+    - **Bug:** `lotar status` started together with `lotar assignee <ID> bob` on an unassigned `Todo` ticket replaces `bob` with the current user, and both report success. Lost in 18 of 20 tries without a server, 5 of 10 with one. One after the other, `bob` stays.
+    - **Not covered by DEV-2255:** its branch changes the same file, but not this decision.
+
+    Looked at, not filed:
+
+    - **Docs:** a script compared the CLI's options, the REST paths in `docs/openapi.json` and the `LOTAR_*` variables with the docs and the code. No drift worth a ticket.
+    - **Tried in scratch workspaces, no loss:** `sprint update`, priority, effort, due date, title, relationships and `lotar add`, several at once. Delete and restore, ticket history, `verify` and `changelog` one at a time gave no problem.
+    - **Dependencies:** `jsdom`, `vue-router` and `mermaid` 13 wait for the monthly pass, TypeScript 7 for DEV-123. Newer Rust crates weren't looked up.
+    - **Repo health** (`repos.ts`): one commit on `main` wasn't pushed at that moment, the worktree of `DEV-1473` can be removed, and `.tasks/DEV/automation.yml` is 2 commits behind the standard copy. I changed none of them.
+    - **CI on `main`:** still running for `d2a3518c2`.
+
+    Not covered: moving tickets between projects, test coverage, the web UI, sync, hubs and running agent jobs. I didn't run the skills `security`, `major-upgrades`, `doc-drift` or `deslop`.
+
+    Filed: DEV-2260
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 3 findings, listed in the comment
+    - command: npx knip, cargo machete, secret scanning alerts
+      result: not_run
+      reason: not repeated after the earlier rounds
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: not needed for this finding
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2260
+  job: job-20261229T065947.787Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A261816b829df16ae3656af46f4765280649bf91388428041ce2e6ee5e202d19b
 description: |-
@@ -51,3 +98,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A261816b829df16ae3656af46f4765280649bf91388428041ce2e6ee5e202d19b
+- at: 2026-12-29T07:04:03.622005+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2260"]}'
+- at: 2026-12-29T07:04:21.949027+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-2255"]}'
+- at: 2026-12-29T07:05:01.791230+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

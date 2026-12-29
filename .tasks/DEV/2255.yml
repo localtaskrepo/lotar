@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T04:59:31.165396+00:00
-modified: 2026-12-29T06:58:37.149709+00:00
+modified: 2026-12-29T07:07:50.848253+00:00
 effort: 2.29pt
 relationships:
   blocks:
   - DEV-2257
+  - DEV-2260
   related:
   - DEV-1553
   - DEV-2254
@@ -17,6 +18,8 @@ relationships:
   - DEV-2249
   - DEV-2258
   - DEV-2256
+  - DEV-2260
+  - DEV-2259
 comments:
 - date: 2026-12-29T06:50:43.551694+00:00
   author: claude
@@ -190,4 +193,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2256"]}'
+- at: 2026-12-29T07:04:03.621696+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2260"]}'
+- at: 2026-12-29T07:04:21.948466+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2259"]}'
+- at: 2026-12-29T07:07:50.848253+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2260"]}'
 fix_provider: claude

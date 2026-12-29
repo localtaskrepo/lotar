@@ -1,9 +1,9 @@
 //! One validated candidate per config-set operation (DEV-71).
 //!
 //! Every mutation path (CLI `config set`, REST/MCP `ConfigService::set`, and
-//! the `update_config_field`/`clear_project_field` compatibility wrappers)
-//! builds a single candidate here: field names are canonicalized through the
-//! shared dotted-to-flat table, all requested entries are applied, schema,
+//! the `update_config_field` compatibility wrapper) builds a single candidate
+//! here: field names are canonicalized through the shared dotted-to-flat table,
+//! all requested entries are applied, schema,
 //! config, resolved, and real-task validations run against a
 //! precedence-faithful in-memory resolution snapshot, and exactly one atomic
 //! write persists the result. Dry runs execute the identical pipeline and omit

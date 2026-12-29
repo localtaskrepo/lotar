@@ -1,4 +1,3 @@
-use crate::config::env_overrides::{self, EnvOverrideReport};
 use crate::config::types::*;
 use std::fs;
 use std::path::Path;
@@ -7,20 +6,6 @@ use std::path::Path;
 use std::os::unix::fs::PermissionsExt;
 #[cfg(unix)]
 use std::sync::OnceLock;
-
-/// Ensure global config exists, creating default if necessary
-pub fn ensure_global_config_exists(tasks_dir: Option<&Path>) -> Result<(), ConfigError> {
-    let config_path = match tasks_dir {
-        Some(dir) => crate::utils::paths::global_config_path(dir),
-        None => crate::utils::paths::global_config_path(&crate::utils::paths::tasks_root_from(Path::new("."))),
-    };
-
-    if !config_path.exists() {
-        create_default_global_config(tasks_dir)?;
-    }
-
-    Ok(())
-}
 
 /// Load global configuration from tasks_dir/config.yml
 pub fn load_global_config(tasks_dir: Option<&Path>) -> Result<GlobalConfig, ConfigError> {
@@ -81,25 +66,6 @@ pub(crate) fn warn_ignored_config(what: &str, path: &Path, err: &ConfigError) {
         return;
     }
     crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn).emit_warning(warning);
-}
-
-/// Load home configuration with optional path override
-pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result<GlobalConfig, ConfigError> {
-    if !home_config_honored() {
-        return Err(ConfigError::FileNotFound("Home config ignored in test mode".to_string()));
-    }
-    let path = match home_config_path {
-        Some(override_path) => override_path.to_path_buf(),
-        None => {
-            crate::utils::paths::home_config_path().ok_or(ConfigError::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "Home directory not found")))?
-        }
-    };
-    warn_insecure_home_config_permissions(&path);
-    let mut loaded = load_config_file(&path);
-    if let Ok(config) = &mut loaded {
-        crate::config::section::resolve_repo_names(config);
-    }
-    loaded
 }
 
 /// Whether config content sets the server port under any accepted spelling
@@ -188,63 +154,6 @@ fn load_config_file(path: &Path) -> Result<GlobalConfig, ConfigError> {
 
     // Prefer normalization-aware parse so dotted/nested canonical YAML is supported everywhere
     crate::config::normalization::parse_global_from_yaml_str(&content).map_err(|err| err.in_file(path))
-}
-
-/// Apply environment variable overrides to configuration
-pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
-    env_overrides::apply_env_overrides(config)
-}
-
-/// Create default global configuration file
-fn create_default_global_config(tasks_dir: Option<&Path>) -> Result<(), ConfigError> {
-    let config_path = match tasks_dir {
-        Some(dir) => crate::utils::paths::global_config_path(dir),
-        None => crate::utils::paths::global_config_path(&crate::utils::paths::tasks_root_from(Path::new("."))),
-    };
-
-    // Create tasks directory if it doesn't exist
-    if let Some(parent) = config_path.parent()
-        && !parent.exists()
-    {
-        fs::create_dir_all(parent).map_err(|e| ConfigError::io("Failed to create tasks directory", &e))?;
-    }
-
-    // Create default config with auto-detected prefix
-    let mut default_config = GlobalConfig::default();
-
-    // Auto-detect the default prefix from the tasks directory structure
-    // This only happens during initial global config creation
-    if let Some(tasks_dir_path) = tasks_dir
-        && let Some(detected_prefix) = auto_detect_prefix(tasks_dir_path)
-    {
-        default_config.default_project = detected_prefix;
-    }
-    // If no existing projects found, leave default_project empty
-    // It will be set when the first project is created
-
-    // Write in canonical nested format
-    let config_yaml = crate::config::normalization::to_canonical_global_yaml(&default_config);
-
-    fs::write(&config_path, config_yaml).map_err(|e| ConfigError::io("Failed to write default global config", &e))?;
-
-    // Invalidate cache for this tasks_dir after creation
-    if let Some(dir) = tasks_dir {
-        crate::config::resolution::invalidate_config_cache_for(Some(dir));
-        crate::utils::identity::invalidate_identity_cache(Some(dir));
-    } else {
-        crate::config::resolution::invalidate_config_cache_for(None);
-        crate::utils::identity::invalidate_identity_cache(None);
-    }
-
-    // Be quiet by default during tests; only log when explicitly verbose
-    let quiet = crate::env::test_silent();
-    let verbose = std::env::var("LOTAR_VERBOSE").unwrap_or_default() == "1";
-    if !quiet && verbose {
-        // Use standard renderer path to ensure logs go to stderr
-        let renderer = crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn);
-        renderer.log_warn(format_args!("Created default global configuration at: {}", config_path.display()));
-    }
-    Ok(())
 }
 
 /// The first existing project, alphabetically.

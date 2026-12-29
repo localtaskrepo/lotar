@@ -1,0 +1,77 @@
+title: 'lotar push: one ticket deleted, archived or read-only during the run stops the whole push, and an archived one blocks every later push'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T07:12:38.043622+00:00
+modified: 2026-12-29T07:14:03.869424+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2261
+  - DEV-2170
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbbaab195740ec8c1f3806d1bd5dd46003e5c7780817b5fcfb108cfa25c3dccf
+description: |-
+  One ticket that is deleted, archived or read-only while `lotar push` runs can stop the whole push, or block every later one. `docs/help/sync.md` promises: "A failed task or issue does not stop the run". Found in the spare pass DEV-2261.
+
+  ## Seen
+  Installed `0.18.0-next.83`, scratch workspaces, `lotar push gh -p TEST` against a local mock GitHub. Four new tickets each; for the first three cases the mock changed a ticket while it answered the first create. One try each; without a change all four are created.
+
+  - **Deleted during the push** (`TEST-2`, `TEST-3`): stops with `Task not found: TEST-2`, exit 1. `TEST-4` is never sent. No summary and no report, though the issue for `TEST-1` was created.
+  - **Archived during the push** (`TEST-3`): the issue is still created, but its reference can't be saved. The entry stays in `.tasks/.sync-pending.json`, and the next push stops at once with `Task 'TEST-3' is archived and read-only`, sending nothing.
+  - **Moved to project OPS during the push** (`TEST-3`): a push of `TEST` creates an issue for `OPS-2`. OPS has no such remote.
+  - **Read-only ticket file** (`chmod 444 TEST/3.yml`, nothing else running): stops with `IO error: Permission denied (os error 13)`, which names no ticket. `TEST-4` is never sent, no report. The same on every push.
+
+  A push of many tickets takes minutes, and agents archive, move and delete tickets meanwhile.
+
+  ## Cause (read in the source at `2ab6c2cda`)
+  - `perform_push` in `crates/lotar-lib/src/services/sync_service/push.rs` lists the tickets once, then uses `?` inside the loop: `canonical_sync_task_id`, `get_without_progress`, `sync_task_path`, `OpenOptions::open` and the read-only folder check. Such an error leaves `perform_push`, and `mod.rs` then returns before it writes the report.
+  - The ticket is read again before it is sent, but nobody checks whether it is archived by now. `get_without_progress` follows a move into the other project.
+  - `reconcile` in `journal.rs` returns the error of the one ticket it can't link, so the run ends there.
+
+  ## Do
+  - In a push without `--task`, skip a ticket that is deleted, archived or moved to another project by now, with a message, as a pull does ("Local task is deleted; skipped"). Check it right before the create.
+  - Any other error of a single ticket before its create counts as failed, names the ticket, and the push goes on. Errors that concern the whole run (credentials, the journal can't be saved, a rate limit) still stop it.
+  - The remaining gap: a ticket archived between that check and saving the reference. A push that finds such an entry with both `task_id` and `reference` must not stop for the other tickets. Keep the entry, report that ticket as failed with what to do, and never create its issue twice.
+  - `push --task <ID>` keeps its errors, and still follows a moved ticket.
+
+  ## Done when
+  - [ ] Tests that failed before change a ticket while the mock remote answers an earlier create: deleted, archived, moved to another project. Each time the other tickets are pushed, no issue is created for the changed one, and the report lists it as skipped with the reason
+  - [ ] A read-only ticket file counts as failed with its ID in the message, the other tickets are pushed, and the command exits 1 with status `partial` and a report
+  - [ ] A pending entry of an archived ticket doesn't stop a project push: the other tickets are sent, the entry stays, no second issue is created
+  - [ ] After that ticket is unarchived, the next push links it and removes the entry
+  - [ ] An entry without a `reference` or `task_id` still stops the run as `docs/help/sync.md` says
+  - [ ] `push --task` on a deleted, archived or moved ticket answers as before
+  - [ ] `docs/help/sync.md` says what happens to a ticket that is deleted, archived or moved during a push
+tags:
+- spare
+history:
+- at: 2026-12-29T07:12:44.385969+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:13:40.721593+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T07:13:41.217988+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:14:02.337377+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:14:03.869424+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbbaab195740ec8c1f3806d1bd5dd46003e5c7780817b5fcfb108cfa25c3dccf

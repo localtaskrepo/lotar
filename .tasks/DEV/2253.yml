@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T04:51:12.504561+00:00
-modified: 2026-12-29T06:58:22.607813+00:00
+modified: 2026-12-29T07:12:55.904156+00:00
 effort: 1.68pt
 relationships:
   related:
@@ -70,6 +70,9 @@ comments:
       reason: merge runs them
     next: Merge
   job: job-20261229T065345.955Z-54
+- date: 2026-12-29T07:12:55.904156+00:00
+  author: claude
+  text: 'Overlap with `DEV-2258` (`0b57ee0a8`, about to merge): it edits `create_default_global_config` in `crates/lotar-core/src/config/persistence.rs`, which this ticket deletes. Whichever merges second gets a conflict there: keep the deletion. The other files merge cleanly.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18aab4ab887a47f549168505037dc8d86d38ac31e57e41c5d998ef261345e028
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A092b2619a12d489a042c84b2f4365a851020e5a250951d6d489b99e62e0f5640

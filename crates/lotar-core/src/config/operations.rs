@@ -651,20 +651,6 @@ pub fn clear_project_override_field(config: &mut ProjectConfig, field: &str) -> 
     setter(field).and_then(|setter| setter.clear_project(config)).ok_or_else(|| ConfigError::ParseError(format!("Unknown project config field: {}", field)))
 }
 
-/// Clear a specific override in a project configuration and save it.
-///
-/// Compatibility wrapper routed through the shared DEV-71 candidate pipeline
-/// (validation before a single atomic write).
-pub fn clear_project_field(tasks_dir: &Path, project_prefix: &str, field: &str) -> Result<(), ConfigError> {
-    let scope = crate::config::candidate::ConfigScope::Project(project_prefix.to_string());
-    crate::config::candidate::apply_config_set(
-        tasks_dir,
-        &scope,
-        &crate::config::candidate::ConfigSetRequest { entries: vec![(field.to_string(), String::new())], force: false, dry_run: false },
-    )?;
-    Ok(())
-}
-
 #[cfg(any(test, feature = "test-support"))]
 #[path = "set_golden_tests.rs"]
 pub(crate) mod set_golden_tests;

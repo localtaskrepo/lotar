@@ -1,19 +1,51 @@
 title: lotar config set loses changes made at the same time, also to a lotar add with a new assignee, though each command reports success
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T06:58:19.916433+00:00
-modified: 2026-12-29T07:00:07.877491+00:00
+modified: 2026-12-29T07:13:25.997617+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2256
   - DEV-2255
   - DEV-2253
+comments:
+- date: 2026-12-29T07:12:55.419853+00:00
+  author: claude
+  text: |-
+    Config changes made at the same time are now all saved, also next to a `lotar add` with a new assignee.
+
+    - **How:** a command holds a lock from reading the config to writing it. A project's config uses the lock ticket writes take; the global config has its own (`crates/lotar-core/src/config/lock.rs`).
+    - **Same field twice:** the last write wins.
+    - **Lock stays busy:** the command fails with the ticket-write message and changes nothing, after 30 s (a server: 2 s).
+    - **"Not tried" commands:** `config init` and `config normalize --write` lost changes too; fixed. The member writes in `storage/operations.rs` already read the config under the lock; no change needed.
+    - **Also lost changes, fixed:** `POST /api/agents/profiles`, creating the first global config, and setting the default project.
+    - **Not covered:** a text editor doesn't take the lock; `docs/help/config.md` says so.
+    - **Tests:** `crates/lotar-lib/tests/dev2258_parallel_config_writes_test.rs`, 9 tests. Before the fix, 7 of the 8 written by then failed; the eighth guards `--dry-run`.
+    - **Overlap:** `DEV-2253` (`4e7bec2be`, waiting to merge) deletes `create_default_global_config`, which this commit edits in `persistence.rs`. Whichever merges second gets a conflict there; the deletion is right. `DEV-2255` merges cleanly.
+    - No durable finding for the agent instructions.
+  report:
+    commits:
+    - hash: 0b57ee0a8
+      what: config writes take turns
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run, dev2258 tests plus config, init, storage, members, agents, add, mcp, cli (2164 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge job runs them
+    next: Merge. If DEV-2253 landed first, delete create_default_global_config in persistence.rs (keep its side of the conflict)
+  job: job-20261229T065940.790Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A834ef3f331b62655b68d0279c8814f539ee5b1e587712eb67f41844d548081dc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21f68312df325aa84c318eac8cf4b2f2de9c93669cfb67f8f5ae7792cc6bb76a
 description: |-
   Config changes made at the same time overwrite each other. Every command prints `Successfully updated` and exits 0, so nobody notices. Creating a ticket can also undo a config change, because a new assignee is added to the project's `members`. Found in the spare pass DEV-2256.
 
@@ -35,14 +67,14 @@ description: |-
   - DEV-2253 removes unused functions from the same files: start from a `main` that has it.
 
   ## Done when
-  - [ ] A test that failed before runs parallel `config set` of different fields, on a project and with `--global`, and finds every change saved
-  - [ ] The same holds through a running server (`POST /api/config/set`)
-  - [ ] A test runs `config set` beside `lotar add` with a new assignee, and finds both the setting and the new member
-  - [ ] When two commands set the same field, the last write wins
-  - [ ] When the lock stays busy, `config set` fails with the message ticket writes use and changes nothing
-  - [ ] `--dry-run` and a set that changes nothing still write no file
-  - [ ] The commands named under "Not tried" are checked, and the result is in a comment
-  - [ ] The header of `transaction.rs` describes the new state
+  - [x] A test that failed before runs parallel `config set` of different fields, on a project and with `--global`, and finds every change saved
+  - [x] The same holds through a running server (`POST /api/config/set`)
+  - [x] A test runs `config set` beside `lotar add` with a new assignee, and finds both the setting and the new member
+  - [x] When two commands set the same field, the last write wins
+  - [x] When the lock stays busy, `config set` fails with the message ticket writes use and changes nothing
+  - [x] `--dry-run` and a set that changes nothing still write no file
+  - [x] The commands named under "Not tried" are checked, and the result is in a comment
+  - [x] The header of `transaction.rs` describes the new state
 tags:
 - spare
 history:
@@ -73,3 +105,58 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A834ef3f331b62655b68d0279c8814f539ee5b1e587712eb67f41844d548081dc
+- at: 2026-12-29T07:12:43.054769+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:43.674991+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:44.228276+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:44.716741+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:45.223803+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:45.825604+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:46.355422+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:12:46.916913+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:13:08.232720+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T07:13:25.997617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21f68312df325aa84c318eac8cf4b2f2de9c93669cfb67f8f5ae7792cc6bb76a
+fix_provider: claude

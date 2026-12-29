@@ -1,0 +1,110 @@
+title: lotar status replaces an assignee set at the same moment with the current user, though both commands report success
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T07:03:59.087849+00:00
+modified: 2026-12-29T07:08:06.680871+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2255
+  related:
+  - DEV-2259
+  - DEV-2255
+comments:
+- date: 2026-12-29T07:07:54.032980+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2255: the ticket says to start from a `main` that has it, and it is still merging. No code changed yet.
+
+    - **State:** `main` is at `2ab6c2cda`; DEV-2255 is `9df600967` on `agent/DEV-2255`, reviewed and passed.
+    - **Its way fits (read, not built):** `TaskEdit` in `task_edit.rs` is applied to the stored ticket under the lock, and `update_with_edit` makes it again when a server reports a conflict.
+    - **Plan:** add a suggested assignee to `TaskEdit`. `compose` sets it only when the stored ticket has no assignee and the patch names none. `lotar status` sends the `CODEOWNERS` owner, else the current user, that way.
+    - **Stays:** `--assignee` goes through `update_as_named` as now, so a named person always wins. REST, MCP and `task edit` don't change.
+    - **Tests to write first:** another command assigns between the read and the write of `lotar status`, with and without a server; checks the saved assignee, the history and the output.
+  report:
+    next: 'when DEV-2255 is on main: rebase, write the failing test, build the plan above'
+  job: job-20261229T070633.691Z-25
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf527455b2ab6ad082f8bf26d885b1984368005884cc20dbed87b8413d31ba78
+description: |-
+  When someone assigns an unassigned ticket while `lotar status` moves it out of its first status, the named person is replaced by the current user. Both commands print success and exit 0, so nobody notices. Found in the spare pass DEV-2259.
+
+  ## Seen
+  Installed `0.18.0-next.83`, scratch workspace, default settings, a new `Todo` ticket each try. `lotar status <ID> InProgress` and `lotar assignee <ID> bob` started together; the ticket should end with `bob`:
+  - `lotar status`, no server: `bob` lost in 18 of 20 tries. The history shows `assignee: bob`, then `status: Todo -> InProgress` with `assignee: bob -> claude`.
+  - `lotar task status`, no server: lost in 10 of 10.
+  - `lotar status` with `lotar serve` running: lost in 5 of 10.
+  - `lotar task edit --status` (no server) and `POST /api/tasks/status`: lost in 0 of 10 each.
+  - One after the other, in either order: `bob` stays.
+
+  ## Cause (read in the source at `d2a3518c2`)
+  `handle_set_status` in `crates/lotar-lib/src/cli/handlers/status.rs` checks `task.assignee.is_none()` on the ticket it loaded without a lock, picks the owner, and sends it as `patch.assignee`. The write then treats it as an assignee the user named, and replaces the one saved in between.
+
+  `apply_fields` in `crates/lotar-tasks/src/services/task_service.rs` makes the same decision on the stored ticket, so the other ways above don't lose it. It knows only the current user, not the `CODEOWNERS` owner that the CLI prefers.
+
+  ## Do
+  - Decide on the stored ticket, under the lock, whether the auto-assigned owner applies. A named `--assignee` still wins always.
+  - Keep today's result for a single command, `CODEOWNERS` first included. The help says that only the CLI prefers `CODEOWNERS` (`docs/help/identity.md`, `config.md`, `status.md`): changing REST, MCP or `task edit` is not part of this ticket.
+  - With a server running, the change goes through `update_as_named` in `services/instance_writes.rs`, so the server must learn that the owner is only a suggestion, or the CLI must retry on a conflict as `update_with_edit` does.
+  - DEV-2255 changes the same files and leaves this decision as it is: start from a `main` that has it, and reuse its way of applying edits under the lock if it fits.
+
+  ## Done when
+  - [ ] A test that failed before has another command assign the ticket between the read and the write of `lotar status`, and finds the named assignee kept and the new status saved
+  - [ ] The same holds with a running server
+  - [ ] The history has no change from the named assignee to the auto-assigned one
+  - [ ] An unassigned ticket still gets the `CODEOWNERS` default owner, else the current user, with and without a server
+  - [ ] `lotar status --assignee <name>` still sets that name, also when another command assigned someone in between
+  - [ ] The text and JSON output name the assignee that was saved
+  - [ ] `--dry-run` and `--explain` answer as before
+tags:
+- spare
+- waits
+history:
+- at: 2026-12-29T07:04:14.777852+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:06:31.123754+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T07:06:32.450152+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:07:09.976844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:07:14.631271+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf527455b2ab6ad082f8bf26d885b1984368005884cc20dbed87b8413d31ba78
+- at: 2026-12-29T07:07:50.848989+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2255"]}'
+- at: 2026-12-29T07:07:53.295022+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-29T07:08:06.680871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
