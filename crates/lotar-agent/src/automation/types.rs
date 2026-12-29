@@ -562,10 +562,24 @@ pub struct AutomationAction {
     /// every other part of the action, since archived tasks are read-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archive: Option<bool>,
+    /// Moves the ticket's waiting agent jobs to the front of the queue once
+    /// the event's own jobs are queued (DEV-2335).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue: Option<AutomationQueuePlace>,
     /// Turns the update down with this text (DEV-955); only on `updating`.
     /// Takes the same `${{...}}` templates as comments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuse: Option<String>,
+}
+
+/// Where an action's `queue` puts the ticket's waiting jobs.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AutomationQueuePlace {
+    /// First in the queue of its tasks folder.
+    First,
+    /// That, and before the jobs of the machine's other tasks folders.
+    Machine,
 }
 
 /// How the agent job started by an action's assignment should run. Each

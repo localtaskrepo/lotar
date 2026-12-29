@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: claude
 created: 2026-11-29T20:38:30.768917+00:00
-modified: 2026-12-01T16:11:44.805965+00:00
+modified: 2026-12-29T18:47:48.324819+00:00
 relationships:
   related:
   - DEV-949
   - DEV-961
   - DEV-963
+  - DEV-2338
 comments:
 - date: 2026-11-29T20:57:04.097004+00:00
   author: claude
@@ -89,3 +90,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-963"]}'
+- at: 2026-12-29T18:47:48.324819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2338"]}'

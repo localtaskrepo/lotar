@@ -1,15 +1,18 @@
 title: Docs describe LOTAR_VERBOSE, which lotar no longer reads
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T18:31:48.907513+00:00
-modified: 2026-12-29T18:31:52.121145+00:00
+modified: 2026-12-29T19:57:54.697941+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2329
   - DEV-2253
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5533daae0a9318be80991f84ee323987db1a560d6fb4e6d33c5fb7f7a07ede1
 description: |-
   Three docs pages describe the environment variable `LOTAR_VERBOSE`, but lotar no longer reads it: setting it does nothing. The last code that used it was removed as dead code in `dfd76abaf` (DEV-2253). Found in the spare pass DEV-2329 on 2026-12-29.
 
@@ -26,9 +29,32 @@ description: |-
   - [ ] The other variables in the same tables and sentence are still read by the code; any that aren't are removed too
 tags:
 - docs
+- spare
 history:
 - at: 2026-12-29T18:31:52.121145+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.68pt
+- at: 2026-12-29T18:51:54.178436+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-29T18:51:57.939063+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T19:57:52.636310+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T19:57:54.697941+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5533daae0a9318be80991f84ee323987db1a560d6fb4e6d33c5fb7f7a07ede1

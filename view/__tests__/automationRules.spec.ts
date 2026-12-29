@@ -171,6 +171,17 @@ describe('automationRules utilities', () => {
         ])
     })
 
+    it('describes queue actions and keeps them yaml-only (DEV-2335)', () => {
+        const rule = { name: 'Owner first', on: { commented: { queue: 'machine' } } }
+        expect(getEditableRuleState(rule).editable).toBe(false)
+        expect(describeActionSteps(rule.on.commented)).toEqual([
+            'put the ticket’s waiting agent job first on this machine',
+        ])
+        expect(describeActionSteps({ queue: 'first' })).toEqual([
+            'put the ticket’s waiting agent job first in the queue',
+        ])
+    })
+
     it('describes a note on the event log next to a comment (DEV-1027)', () => {
         expect(describeActionSteps({ comment: 'Done', note: 'Job ${{agent.job_id}} started' })).toEqual([
             'comment “Done”',

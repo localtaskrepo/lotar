@@ -1,12 +1,45 @@
 title: 'Spare pass (2026-12-29, round 2): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T16:38:09.682248+00:00
-modified: 2026-12-29T16:38:13.887271+00:00
+modified: 2026-12-29T18:48:36.822574+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2338
+  - DEV-2203
+  - DEV-2223
+comments:
+- date: 2026-12-29T18:48:06.636993+00:00
+  author: claude
+  text: |-
+    One small ticket filed; the other friction I found is covered, rare or not lotar's. No code changed, nothing to commit.
+
+    - **[DEV-2338](https://lotar.pyxzl.net/task/DEV-2338)** (Feature, Low): agents send the background and the question in one `lotar comment --question` call, and lotar refuses all of it. 13 sessions in 8 repos from 12-18 to 12-29. Reproduced in a scratch workspace. Rounds that saw it earlier (DEV-2203, DEV-2223) found only a few sessions and filed nothing.
+
+    **Looked at, not filed**
+    - **`No tasks found`:** 147 sessions in 3 days; the searches I looked at were mostly ordinary ones with no match, such as checks for duplicates.
+    - **`Operation not permitted` on a lock file:** 12 sessions, the last at 15:29 UTC, before the sandbox fix STD-1613.
+    - **`--comment` with numbers a ticket doesn't have:** 5 sessions; the error already names the valid numbers.
+    - **`config validate` warns about an unknown type in shared rules:** 8 sessions, mostly in standards; I saw no failure from it.
+
+    **Read:** both evidence files, the scorecard, the errors of `lotar` calls in Claude and Codex sessions of 3 days (14 days for DEV-2338).
+    **Not read:** Antigravity sessions, outside sources. My scan found the DEV-2338 error only in Claude sessions; it may miss errors in Codex's log format.
+
+    Filed: DEV-2338
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2338 waits as an unassigned Todo
+  job: job-20261229T184140.468Z-105
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70626b3e3ef7b57f21291d12a25779c20c59dd8ad819e6ec03de9c0553c17f7d
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -43,3 +76,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T18:43:23.301744+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T18:43:58.242348+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70626b3e3ef7b57f21291d12a25779c20c59dd8ad819e6ec03de9c0553c17f7d
+- at: 2026-12-29T18:47:36.917728+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2338"]}'
+- at: 2026-12-29T18:48:12.545995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2203","DEV-2223"]}'
+- at: 2026-12-29T18:48:36.822574+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

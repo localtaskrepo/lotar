@@ -4,12 +4,22 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-29T18:23:02.447940+00:00
+modified: 2026-12-29T18:50:33.598664+00:00
 due_date: 2027-01-05
 relationships:
   depends_on:
   - DEV-2332
   related:
   - DEV-2332
+comments:
+- date: 2026-12-29T18:50:33.598664+00:00
+  author: claude
+  text: |-
+    Partly answered by the DEV-2332 review: the branch's build keeps a real MailGPG test run alive past the stall limit.
+
+    - Scratch clone of mailgpg `1a08d8f` with a 50 s busy test added, `LOTAR_CHECK_LOCK_STALL=20s`: exit 0 after 52 s. The installed `lotar` without the fix ended the same run with 124 after 31 s.
+    - The test app's parent process is `1` (`launchd`).
+    - Still to do: the full suite with a `lotar` that has DEV-2332. The review ran one test with `test-without-building`.
 description: |-
   DEV-2332 makes the check lock count the CPU time of the apps `xcodebuild test` runs its tests in. Its tests use stand-ins; the fix agent's sandbox refuses Xcode builds and `ps`.
 

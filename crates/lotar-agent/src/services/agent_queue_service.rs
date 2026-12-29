@@ -1098,6 +1098,25 @@ impl AgentQueueService {
         moved
     }
 
+    /// Move every waiting entry of `ticket_id` to the front, in their order
+    /// (DEV-2335). A job that starts, runs or is parked doesn't move, and
+    /// nothing is kept for a later one.
+    pub(crate) fn move_waiting_first(tasks_dir: &Path, ticket_id: &str, machine: bool) -> LoTaRResult<()> {
+        if !queue_file_path(tasks_dir).exists() {
+            return Ok(());
+        }
+        with_locked_queue(tasks_dir, |state| {
+            let (mut first, rest): (Vec<_>, Vec<_>) =
+                std::mem::take(&mut state.pending).into_iter().partition(|entry| crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id));
+            for entry in &mut first {
+                entry.pinned = true;
+                entry.machine = machine;
+            }
+            first.extend(rest);
+            state.pending = first;
+        })
+    }
+
     /// Check if the worker process is running.
     pub fn is_worker_running(tasks_dir: &Path) -> bool {
         let Some(lock_path) = worker_lock_path(tasks_dir) else {

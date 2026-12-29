@@ -1,0 +1,54 @@
+title: Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T19:05:40.974865+00:00
+modified: 2026-12-29T19:08:18.520700+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2333
+description: |-
+  Found in DEV-2333: in a project, `scanSignalWords`, `scanTicketPatterns`, `attachmentsDir` and `attachmentsMaxUploadMb` (`view/utils/configSections.ts`) still load the inherited value when the project stores none. Saving the same value is no change, so it can't be stored without first saving another value. DEV-2333 fixed this for reporter, assignee, default tags and branch aliases.
+
+  Check: in a project without overrides, retype the inherited attachments folder; Save stays disabled.
+
+  ## Done when
+  - [ ] These four fields show only the project's own value, name the inherited one, and can store it in one save.
+  - [ ] Clearing them restores inheritance; form and smoke tests cover it.
+tags:
+- health
+- ui
+- spare
+custom_fields:
+  finding: config-form:cannot-pin-scan-attachments
+  provider: claudeAgent
+history:
+- at: 2026-12-29T19:05:41.603744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2333"]}'
+- at: 2026-12-29T19:05:42.141208+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T19:05:43.017084+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T19:08:13.708099+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-29T19:08:18.520700+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

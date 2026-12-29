@@ -1,0 +1,23 @@
+title: A 'Ticket uploads' commit makes a merge with nothing built count as landed
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T19:55:59.423730+00:00
+relationships:
+  related:
+  - DEV-2339
+description: |-
+  Found while fixing DEV-2339, by reading only, not reproduced.
+
+  **Found:** `built_anywhere` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` takes any commit on main named after the ticket as proof that something was built. A `<ID> Ticket uploads` commit, which holds only ticket files, counts too. A merge of a ticket whose fix job wrote nothing would then complete with "Nothing to merge" instead of failing (the DEV-680 guard).
+
+  **Open point:** some tickets really land only files in the tasks folder (such as `.tasks/config.yml`), so not every tasks-only commit is an upload.
+
+  ## Done when
+  - [ ] A test: the ticket branch is empty and main has only a commit of attachments named for the ticket; the merge job fails as it does without that commit.
+  - [ ] A ticket whose landed work is a tasks folder config file still completes with "Nothing to merge".
+tags:
+- health
+custom_fields:
+  finding: built-anywhere:uploads-commit

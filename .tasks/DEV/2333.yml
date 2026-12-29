@@ -1,27 +1,115 @@
 title: Configuration page cannot pin an inherited reporter, assignee, default tags or branch aliases without an intermediate save
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: codex
+assignee: '@review'
 created: 2026-12-29T17:45:34.038745+00:00
-modified: 2026-12-29T17:46:05.521310+00:00
+modified: 2026-12-29T19:54:43.620960+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2328
   related:
   - DEV-2328
+  - DEV-2340
+comments:
+- date: 2026-12-29T19:05:57.745271+00:00
+  author: claude
+  text: |-
+    **A project can now keep the inherited reporter, assignee, default tags and branch aliases in one save.**
+
+    - In a project these fields show only what the project itself stores. An empty field names what it inherits, e.g. `Inherit global (release-bot)`.
+    - Typing the inherited value stores it. Alias lists have a small **Copy inherited** button. Untouched fields stay out of the file.
+    - Clearing a field inherits again; later changes to shared settings reach only the cleared ones.
+    - Also fixed at 390 px: long inherited tags stay inside their box, and alias titles no longer squeeze beside their buttons. The alias buttons now have unique names for screen readers and agents.
+    - Help page `docs/help/config.md` updated.
+
+    **Checks**
+    - The new form test fails with the old field rules and passes with the fix.
+    - The smoke test saves in the browser and reads the project file.
+    - No sideways scroll at 390, 1440 or 1920, also with very long names and 30 tags or aliases.
+    - Control names read from Playwright's accessibility tree, not `agent-browser`; Lighthouse not run.
+
+    **Limits**
+    - A project that stores an explicitly empty list (`tags: []`) still can't go back to inheriting from this page, as before; the CLI can do it.
+    - Signal words, ticket patterns and the attachment settings have the same fault: filed as DEV-2340.
+
+    **Overlap**: none, `main` has no newer commits.
+
+    **Screenshots**
+    - `config-defaults` before: [dark 1440](attachment:config-defaults-before-dark-1440.9380321ef38ce18630bcf2f322cd66b8.png) · [dark 1920](attachment:config-defaults-before-dark-1920.f2e3fd099938aae5dc13dc9e872080cd.png) · [dark 390](attachment:config-defaults-before-dark-390.950c5df960543cec82d7be046005d1c4.png) · [light 1440](attachment:config-defaults-before-light-1440.360df8771e41025c1b7f60607e404341.png) · [light 1920](attachment:config-defaults-before-light-1920.9a556bbeb3bddcd1cc51d847f0daf17c.png) · [light 390](attachment:config-defaults-before-light-390.9571da01276183514d82d081606daed6.png)
+    - `config-defaults` after: [dark 1440](attachment:config-defaults-after-dark-1440.d89d8a304dd47e1a9ae75fd8e3c9c100.png) · [dark 1920](attachment:config-defaults-after-dark-1920.54f3619d7c822ce99723cefda0915816.png) · [dark 390](attachment:config-defaults-after-dark-390.1e88b3eb63da33a490e06ec7a3aa2526.png) · [light 1440](attachment:config-defaults-after-light-1440.8ee96186c7518d113376c7bd64495928.png) · [light 1920](attachment:config-defaults-after-light-1920.3ef9d6ba2b75848ee4e7313914bd13c8.png) · [light 390](attachment:config-defaults-after-light-390.871a6b056b358cf1f9de5a929b2bd4ca.png)
+    - `config-aliases` before: [dark 1440](attachment:config-aliases-before-dark-1440.35b7bdf4a5d3bffcf992eff4d3050d94.png) · [dark 1920](attachment:config-aliases-before-dark-1920.320082a8fd74e6f5cf096d93330f3e7d.png) · [dark 390](attachment:config-aliases-before-dark-390.7013fcb0102fe86bf8de5c56a50402a3.png) · [light 1440](attachment:config-aliases-before-light-1440.cc68f04e132954ba2f760d098896df4d.png) · [light 1920](attachment:config-aliases-before-light-1920.d77ebef68ab3b1f664e9ed550d848da7.png) · [light 390](attachment:config-aliases-before-light-390.622216b1bbb383b2bc3ec2920f78f214.png)
+    - `config-aliases` after: [dark 1440](attachment:config-aliases-after-dark-1440.77de2e5cc1de41faa1a37df1a3a0e196.png) · [dark 1920](attachment:config-aliases-after-dark-1920.6b6f8dbf312e8855e9dea0b4ade7ceee.png) · [dark 390](attachment:config-aliases-after-dark-390.4569cb474b7181b2c86f568f6ece5a36.png) · [light 1440](attachment:config-aliases-after-light-1440.55c65669764928df91c7b9d9947d6d18.png) · [light 1920](attachment:config-aliases-after-light-1920.3448033dc12d90ae125890db8e766252.png) · [light 390](attachment:config-aliases-after-light-390.dd493dd8c5819b899d0080184e7f0c17.png)
+    - `viewport-config-defaults` before: [dark 390](attachment:viewport-config-defaults-before-dark-390.c442e22f3d214b932079818bd656a1f0.png) · [light 390](attachment:viewport-config-defaults-before-light-390.66bf12c980a4039f6c058050b21749ca.png)
+    - `viewport-config-defaults` after: [dark 390](attachment:viewport-config-defaults-after-dark-390.3379b0a46ccb94c5c114e179b364437c.png) · [light 390](attachment:viewport-config-defaults-after-light-390.cd971c126ee34f163a3b6009ddde62c2.png)
+    - `viewport-config-aliases` before: [dark 390](attachment:viewport-config-aliases-before-dark-390.ff21ed39c06b0d462644ebee07b5b2ed.png) · [light 390](attachment:viewport-config-aliases-before-light-390.fbe5972e511fec08f684e275f68d4398.png)
+    - `viewport-config-aliases` after: [dark 390](attachment:viewport-config-aliases-after-dark-390.1e88a28a10ddf73252fd08eb0832fea4.png) · [light 390](attachment:viewport-config-aliases-after-light-390.cc81c279eef550262f4d199ba3da6de0.png)
+  report:
+    commits:
+    - hash: 7150587b21140e0d135ee342e5aece870d6226c7
+      what: project form shows overrides only, names inherited values, Copy inherited for aliases
+    checks:
+    - command: npm run lint (each part run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: control names checked in the accessibility tree instead
+    next: Review the branch agent/DEV-2333
+  job: job-20261229T185545.553Z-1
+- date: 2026-12-29T19:54:38.699393+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261229T190613.541Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae920d099c270df71c8cba10445adaa14b699841b3a836fa44b51743a260654bc
+- attachment: config-aliases-after-dark-1440.77de2e5cc1de41faa1a37df1a3a0e196.png
+- attachment: config-aliases-after-dark-1920.6b6f8dbf312e8855e9dea0b4ade7ceee.png
+- attachment: config-aliases-after-dark-390.4569cb474b7181b2c86f568f6ece5a36.png
+- attachment: config-aliases-after-light-1440.55c65669764928df91c7b9d9947d6d18.png
+- attachment: config-aliases-after-light-1920.3448033dc12d90ae125890db8e766252.png
+- attachment: config-aliases-after-light-390.dd493dd8c5819b899d0080184e7f0c17.png
+- attachment: config-aliases-before-dark-1440.35b7bdf4a5d3bffcf992eff4d3050d94.png
+- attachment: config-aliases-before-dark-1920.320082a8fd74e6f5cf096d93330f3e7d.png
+- attachment: config-aliases-before-dark-390.7013fcb0102fe86bf8de5c56a50402a3.png
+- attachment: config-aliases-before-light-1440.cc68f04e132954ba2f760d098896df4d.png
+- attachment: config-aliases-before-light-1920.d77ebef68ab3b1f664e9ed550d848da7.png
+- attachment: config-aliases-before-light-390.622216b1bbb383b2bc3ec2920f78f214.png
+- attachment: config-defaults-after-dark-1440.d89d8a304dd47e1a9ae75fd8e3c9c100.png
+- attachment: config-defaults-after-dark-1920.54f3619d7c822ce99723cefda0915816.png
+- attachment: config-defaults-after-dark-390.1e88b3eb63da33a490e06ec7a3aa2526.png
+- attachment: config-defaults-after-light-1440.8ee96186c7518d113376c7bd64495928.png
+- attachment: config-defaults-after-light-1920.3ef9d6ba2b75848ee4e7313914bd13c8.png
+- attachment: config-defaults-after-light-390.871a6b056b358cf1f9de5a929b2bd4ca.png
+- attachment: config-defaults-before-dark-1440.9380321ef38ce18630bcf2f322cd66b8.png
+- attachment: config-defaults-before-dark-1920.f2e3fd099938aae5dc13dc9e872080cd.png
+- attachment: config-defaults-before-dark-390.950c5df960543cec82d7be046005d1c4.png
+- attachment: config-defaults-before-light-1440.360df8771e41025c1b7f60607e404341.png
+- attachment: config-defaults-before-light-1920.9a556bbeb3bddcd1cc51d847f0daf17c.png
+- attachment: config-defaults-before-light-390.9571da01276183514d82d081606daed6.png
+- attachment: viewport-config-aliases-after-dark-390.1e88a28a10ddf73252fd08eb0832fea4.png
+- attachment: viewport-config-aliases-after-light-390.cc81c279eef550262f4d199ba3da6de0.png
+- attachment: viewport-config-aliases-before-dark-390.ff21ed39c06b0d462644ebee07b5b2ed.png
+- attachment: viewport-config-aliases-before-light-390.fbe5972e511fec08f684e275f68d4398.png
+- attachment: viewport-config-defaults-after-dark-390.3379b0a46ccb94c5c114e179b364437c.png
+- attachment: viewport-config-defaults-after-light-390.cd971c126ee34f163a3b6009ddde62c2.png
+- attachment: viewport-config-defaults-before-dark-390.c442e22f3d214b932079818bd656a1f0.png
+- attachment: viewport-config-defaults-before-light-390.66bf12c980a4039f6c058050b21749ca.png
 description: |-
   With no project override, the web form fills these controls with inherited values. Retyping the same value produces no change, so a user who wants the project to keep it has to save a different value first. DEV-2328 handles explicit requests once sent.
 
   Reproduced with Vite loading the project rules in `view/utils/configSections.ts:155-157,405`. With empty project_raw and inherited bot, ann, [ops] and feat: Feature, each rule populated that value and built {} for the same input. See `view/utils/configFieldRules.ts:124,150,222` and `view/pages/ConfigView.vue:1249`. Priority already distinguishes absent overrides.
 
   ## Done when
-  - [ ] With no override, users can explicitly store the inherited reporter, assignee, default tags and branch aliases in one project save. Untouched fields stay absent.
-  - [ ] Clearing a stored override restores inheritance. Changing shared settings later affects only inherited fields.
-  - [ ] Form tests and a Configuration page smoke test cover the request and saved project file. Attach UI evidence for changed controls.
+  - [x] With no override, users can explicitly store the inherited reporter, assignee, default tags and branch aliases in one project save. Untouched fields stay absent.
+  - [x] Clearing a stored override restores inheritance. Changing shared settings later affects only inherited fields.
+  - [x] Form tests and a Configuration page smoke test cover the request and saved project file. Attach UI evidence for changed controls.
 tags:
 - ui
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -40,3 +128,68 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2328"]}'
+- at: 2026-12-29T18:50:40.314235+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-29T18:55:40.248831+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui
+- at: 2026-12-29T18:55:42.118490+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-29T18:55:43.055285+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T18:56:24.393796+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T18:56:38.945323+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae920d099c270df71c8cba10445adaa14b699841b3a836fa44b51743a260654bc
+- at: 2026-12-29T19:05:30.482930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-aliases-after-dark-1440.77de2e5cc1de41faa1a37df1a3a0e196.png, attachment:config-aliases-after-dark-1920.6b6f8dbf312e8855e9dea0b4ade7ceee.png, attachment:config-aliases-after-dark-390.4569cb474b7181b2c86f568f6ece5a36.png, attachment:config-aliases-after-light-1440.55c65669764928df91c7b9d9947d6d18.png, attachment:config-aliases-after-light-1920.3448033dc12d90ae125890db8e766252.png, attachment:config-aliases-after-light-390.dd493dd8c5819b899d0080184e7f0c17.png, attachment:config-aliases-before-dark-1440.35b7bdf4a5d3bffcf992eff4d3050d94.png, attachment:config-aliases-before-dark-1920.320082a8fd74e6f5cf096d93330f3e7d.png, attachment:config-aliases-before-dark-390.7013fcb0102fe86bf8de5c56a50402a3.png, attachment:config-aliases-before-light-1440.cc68f04e132954ba2f760d098896df4d.png, attachment:config-aliases-before-light-1920.d77ebef68ab3b1f664e9ed550d848da7.png, attachment:config-aliases-before-light-390.622216b1bbb383b2bc3ec2920f78f214.png, attachment:config-defaults-after-dark-1440.d89d8a304dd47e1a9ae75fd8e3c9c100.png, attachment:config-defaults-after-dark-1920.54f3619d7c822ce99723cefda0915816.png, attachment:config-defaults-after-dark-390.1e88b3eb63da33a490e06ec7a3aa2526.png, attachment:config-defaults-after-light-1440.8ee96186c7518d113376c7bd64495928.png, attachment:config-defaults-after-light-1920.3ef9d6ba2b75848ee4e7313914bd13c8.png, attachment:config-defaults-after-light-390.871a6b056b358cf1f9de5a929b2bd4ca.png, attachment:config-defaults-before-dark-1440.9380321ef38ce18630bcf2f322cd66b8.png, attachment:config-defaults-before-dark-1920.f2e3fd099938aae5dc13dc9e872080cd.png, attachment:config-defaults-before-dark-390.950c5df960543cec82d7be046005d1c4.png, attachment:config-defaults-before-light-1440.360df8771e41025c1b7f60607e404341.png, attachment:config-defaults-before-light-1920.9a556bbeb3bddcd1cc51d847f0daf17c.png, attachment:config-defaults-before-light-390.9571da01276183514d82d081606daed6.png, attachment:viewport-config-aliases-after-dark-390.1e88a28a10ddf73252fd08eb0832fea4.png, attachment:viewport-config-aliases-after-light-390.cc81c279eef550262f4d199ba3da6de0.png, attachment:viewport-config-aliases-before-dark-390.ff21ed39c06b0d462644ebee07b5b2ed.png, attachment:viewport-config-aliases-before-light-390.fbe5972e511fec08f684e275f68d4398.png, attachment:viewport-config-defaults-after-dark-390.3379b0a46ccb94c5c114e179b364437c.png, attachment:viewport-config-defaults-after-light-390.cd971c126ee34f163a3b6009ddde62c2.png, attachment:viewport-config-defaults-before-dark-390.c442e22f3d214b932079818bd656a1f0.png, attachment:viewport-config-defaults-before-light-390.66bf12c980a4039f6c058050b21749ca.png
+- at: 2026-12-29T19:05:41.603488+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2340"]}'
+- at: 2026-12-29T19:05:42.737684+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-29T19:06:09.979329+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T19:54:43.620960+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

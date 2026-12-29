@@ -1,15 +1,95 @@
 title: A comment rule cannot move the job it starts to the front after DEV-2307
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T18:26:37.291246+00:00
-modified: 2026-12-29T18:27:07.151053+00:00
+modified: 2026-12-29T19:42:54.107899+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2307
+comments:
+- date: 2026-12-29T19:28:13.255164+00:00
+  author: claude
+  text: |-
+    A matching rule can now move the job its event starts to the front, after that job is queued.
+
+    **Syntax for STD-1638**: in "Owner: the job his comment starts goes first", replace the `run` block with:
+
+    ```yaml
+    on:
+      commented:
+        queue: machine
+    ```
+
+    - `queue: machine` works like `queue move --first --machine`; `queue: first` covers this tasks folder only.
+    - The move comes after all rules of the event ran, so rule order doesn't matter and the job keeps its final model and settings.
+    - It also moves a job that already waits, such as one an answer queued.
+    - With no waiting job, or when another rule reassigned the ticket, nothing happens, and no later job is moved.
+    - After a job ends, the move is saved with the other steps, so a restart doesn't lose it.
+    - **Limit**: a job `lotar serve` holds only in its own memory doesn't move, the same as with `lotar agent queue move`.
+    - Help: `docs/help/automation.md`, section "Moving the job to the front". `simulate` and the web UI show the move; the rule editor edits it as YAML only.
+
+    **Tests**: 7 new ones in `dev2335_queue_after_rules_test.rs`; 6 failed before the change, all pass now. They cover machine-first order, final settings, unmatched comments and an already queued job.
+
+    **6 other tests fail in the sandbox**, and also on a clean copy of the branch's base:
+    - 4 merge-line tests in `agent_queue_service`: `/tmp/lotar-check-lock-*` can't be written here.
+    - `run_timeout_stops_nested_process_groups`: `ps` is refused here.
+    - `cancel_stops_commands_the_agent_started_in_their_own_session`: cause not traced.
+
+    The merge's full suite has to confirm them. There is no conflict with main. The work is uncommitted because signing is refused here; lotar commits it when this job ends. The ticket stays open until the installed next build has the change; the standards repo is untouched.
+  report:
+    checks:
+    - command: 'cargo nextest: automation, queue, DEV-2335 and docs tests'
+      result: not_run
+      reason: all pass except 6 that the sandbox stops, which fail on the base too
+    - command: UI unit specs of npm run test:changed (11 files, 106 tests)
+      result: passed
+    - command: smoke specs of npm run test:changed (21 files)
+      result: not_run
+      reason: no browser in the sandbox
+    - command: npm run lint:backend, lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, zizmor (uvx) is refused in the sandbox; no workflow file changed
+    next: 'Merge, ship it in the installed next build, then STD-1638 switches the rule to queue: machine'
+- date: 2026-12-29T19:42:46.130339+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `queue: first` / `queue: machine` does what the ticket asks. No findings, no tickets filed.
+
+    - **Standards test, end to end**: in a scratch copy of standards with this branch's build, `the job his answer` fails with the old `run` rule (`STD-1 is not in the queue`) and passes with `queue: machine`. Its expectations are unchanged. That covers his answer, his comment, his yes to an outside issue, and the triage that must not move.
+    - **Read**: `0be96d81f`, DEV-2307, STD-1638. The move runs once, after the event's jobs are queued: no delay, no polling, and nothing kept for a later job. Final settings and cancelling on reassignment stay as DEV-2307 left them.
+    - **After a restart**: the move is saved with a job end's other steps, and dropped when someone moved the ticket meanwhile.
+    - **The 6 tests that failed in the fix agent's sandbox** are in the sets I ran; everything passed here (613 automation, queue and docs tests).
+    - **No conflict** with main.
+    - **Still open after the merge**: the installed next build, then the rule change in STD-1638. Tag `continues` is set, so the merge doesn't close the ticket.
+  report:
+    checks:
+    - command: 'standards outside-issues.test.ts ''the job his answer'' in a scratch copy with the branch build and queue: machine'
+      result: passed
+    - command: 'cargo nextest: automation, queue, docs and DEV-2335 tests'
+      result: passed
+    - command: npm run lint:backend, lint:frontend, lint:js, lint:gates
+      result: passed
+    - command: vitest automationRules.spec.ts
+      result: passed
+    - command: smoke specs
+      result: not_run
+      reason: left to the merge; the UI change is two lines of rule text
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    next: 'Merge, ship it in the installed next build, then STD-1638 switches the rule to queue: machine'
+  job: job-20261229T193211.324Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cf87c7cf6849995247deeab481df2242444453c045c278e2d131254f8084ae3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf0d8e93f8e611d77b9283ce558cb30679368741b9467d222572b36673fd9437
 description: |-
   Blocks standards:STD-1638 and every standards merge and push. Reproduced on 0.18.0-next.92. In ~/Development/standards run node --test --test-name-pattern='the job his answer' scripts/outside-issues.test.ts. Case "his own words" assigns @fix, then the same commented event runs agent queue move STD-1 --first --machine before enqueue. It reports "STD-1 is not in the queue" and leaves STD-2 false before STD-1 false.
 
@@ -18,6 +98,7 @@ description: |-
   Done when a focused LoTaR regression proves machine-first order for a comment that starts a job, preserves final settings and leaves unmatched comments alone. Document the supported rule syntax for STD-1638 and make it available in the installed next build so Standards can use it. Keep Standards test expectations unchanged.
 tags:
 - health
+- continues
 custom_fields:
   finding: test:comment-queue-after-rules
 history:
@@ -31,3 +112,53 @@ history:
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-29T18:55:16.500173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T18:55:30.413076+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cf87c7cf6849995247deeab481df2242444453c045c278e2d131254f8084ae3
+- at: 2026-12-29T19:28:14.222586+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, continues
+- at: 2026-12-29T19:28:41.145097+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T19:32:53.701859+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf0d8e93f8e611d77b9283ce558cb30679368741b9467d222572b36673fd9437
+- at: 2026-12-29T19:42:53.272627+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, continues
+    new: health, continues, review-passed
+- at: 2026-12-29T19:42:54.107899+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, continues, review-passed
+    new: health, continues
+fix_provider: claude

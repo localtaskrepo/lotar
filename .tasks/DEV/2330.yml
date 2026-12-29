@@ -1,17 +1,18 @@
 title: lotar agent queue list and lotar task relationships list <ID> are refused without naming the command that works
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T16:36:42.620020+00:00
-modified: 2026-12-29T17:40:57.857817+00:00
+modified: 2026-12-29T18:47:10.784359+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-1764
   - DEV-2327
   - DEV-2223
+  - DEV-2328
+  - DEV-1523
 comments:
 - date: 2026-12-29T16:50:32.690016+00:00
   author: claude
@@ -67,9 +68,49 @@ comments:
       reason: reserved for merge
     next: Merge DEV-2330
   job: job-20261229T173408.160Z-39
+- date: 2026-12-29T18:39:23.811383+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2330` is in `main`.
+
+    - Rebased `agent/DEV-2330` onto `main` (`7e2c20ef9cfe`): `f9217adcf72a`
+    - Waited 4 min after CI for the merge of DEV-2328 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `f9217adcf72a`: https://github.com/localtaskrepo/lotar/actions/runs/52584156086
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2330` onto `main` (`449edda32aed`): `ecf96928ebe4`
+    - The CI run passed on `f9217adcf72a`, and the rebase onto `main` was clean: `ecf96928ebe4` landed without a new run
+    - Fast-forwarded `main` to `ecf96928ebe4`
+    - Amended the pending `.tasks` changes into the merged commit: `1dcd1fa8a9ab`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1dcd1fa8a
+      what: 'DEV-2330: changes from the fix agent'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52584156086, on `f9217adcf72a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52584156086, on `f9217adcf72a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52584156086, on `f9217adcf72a` before a clean rebase'
+- date: 2026-12-29T18:44:39.110436+00:00
+  author: automation
+  text: DEV-2330 is on main (`@localtaskrepo/lotar` at `1dcd1fa8a`, `step lotar` at `1dcd1fa8a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1dcd1fa8a9abaa1b3da80e723f0d66bff90a46a0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abef5018aa014017e9c9e65ee3671e61431f17d139d1abf9ecf87072975af01ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada0de367fe08f2ef7ee47133b50694c0a581814b99e5bee2f7a6b4f12a9eb241
+releases:
+- 34
 description: |-
   Two commands show their list when run bare, but agents type `list` or `show` after them. The error doesn't say that the bare command is the answer, so they open the help or guess again. Tried on `0.18.0-next.90`:
 
@@ -98,6 +139,8 @@ description: |-
   - [x] CLI tests cover each case above; the ones for the new tips fail before the fix.
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-29T16:36:56.859856+00:00
   actor: claude
@@ -202,5 +245,54 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-29T18:39:25.485195+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2328"]}'
+- at: 2026-12-29T18:39:31.133354+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-29T18:44:23.397889+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T18:44:33.326465+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T18:45:03.706773+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T18:45:19.766987+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T18:45:37.377679+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T18:47:03.918035+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T18:47:10.784359+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

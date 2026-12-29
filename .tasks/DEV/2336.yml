@@ -1,15 +1,18 @@
 title: lotar pull puts back the old value of a custom field someone changes while it runs
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T18:31:45.946395+00:00
-modified: 2026-12-29T18:31:49.968041+00:00
+modified: 2026-12-29T19:57:54.145986+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2329
   - DEV-2255
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b95e0c51a875e248c5d40a674f3e1870cd4e0955a480027c76e3ba0443db031
 description: |-
   When someone changes a custom field while `lotar pull` runs, the pull writes the old value back, even for a field the mapping doesn't name. The edit was reported as saved, so nobody notices the loss. Found in the spare pass DEV-2329 on 2026-12-29.
 
@@ -45,9 +48,32 @@ description: |-
 tags:
 - sync
 - backend
+- spare
 history:
 - at: 2026-12-29T18:31:49.968041+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-29T18:42:26.243960+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync, backend
+    new: sync, backend, spare
+- at: 2026-12-29T18:42:35.926316+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T19:57:52.014444+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T19:57:54.145986+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b95e0c51a875e248c5d40a674f3e1870cd4e0955a480027c76e3ba0443db031

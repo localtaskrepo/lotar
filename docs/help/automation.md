@@ -385,7 +385,7 @@ A status or assignee someone sets while the job runs (an agent handing the ticke
 
 A review job that comments its verdict (`Review: passed`, `Review: blocking`) but forgets the tag gets `review-passed` or `review-blocked` from that comment before its `job_completed` rules run; only comments the job's own agent posted count, or those of the paused job whose session it continues. See [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
 
-Actions support `set`, `add`, `remove`, `comment`, `run`, `agent`, `tell_agent`, and `archive`; `updating` supports only `refuse`.
+Actions support `set`, `add`, `remove`, `comment`, `run`, `agent`, `tell_agent`, `queue`, and `archive`; `updating` supports only `refuse`.
 
 ```yaml
 on:
@@ -416,6 +416,7 @@ on:
 - `note`: add a line to the ticket's event log, outside git, instead of a comment in the ticket file (see [Comments and the event log](#comments-and-the-event-log)). Takes the same `${{...}}` variables as `comment`; a rule with both writes both.
 - `agent`: `model`, `effort` and `prompt` for the agent job this action starts by assigning the ticket to an agent profile (see below)
 - `tell_agent`: a message for the ticket's agent, queued to its running job or starting the agent (see [Telling the ticket's agent](#telling-the-tickets-agent))
+- `queue`: `first` or `machine`: put the ticket's waiting agent job at the front of the queue (see [Moving the job to the front](#moving-the-job-to-the-front))
 - `refuse`: only on `updating`: turn the change down with this text (see [Refusing a change](#refusing-a-change))
 - `archive`: `true` moves the task into its project's `@archive` folder, `false` brings it back (see `lotar task archive`). It runs after every other part of the action, because archived tasks are read-only. To archive tasks some time after they finish, use a manual rule run from cron (below), or `lotar task archive --select 'status:done -recent:30d'`.
 
@@ -546,6 +547,28 @@ A merge that runs in the fix agent's thread, with its context, instead of a thre
 ```
 
 `lotar automation simulate` lists these settings next to the job it would queue, with the ticket's fields as all rules of the event leave them. `lotar automation run --dry-run` shows them with the ticket's fields as they are now.
+
+### Moving the job to the front
+
+`queue` puts the ticket's waiting agent job at the front of the queue, as `lotar agent queue move` does: `first` like `--first`, `machine` like `--first --machine`, which also goes before the jobs of this machine's other tasks folders ([queue order](agent.md#queue-order)).
+
+```yaml
+- name: The job the owner's comment starts goes first
+  when:
+    comment: { author: mallox }
+  on:
+    commented:
+      queue: machine
+```
+
+LoTaR moves the job after all rules of the event ran and their jobs are queued, so the rule may stand before or after the one that starts the job, and the job keeps the [settings](#agent-run-settings) it got. A `run` with `lotar agent queue move` comes too early for that: the event's job isn't queued yet.
+
+- It also moves a job that was already waiting, for example one an answer queued. Several waiting jobs of the ticket all move, in their order.
+- Without a waiting job nothing happens and the rule doesn't fail: the job runs already, waits for prerequisites, or another rule took the ticket from the agent. A job queued by a later event isn't moved.
+- When several rules of an event have a `queue`, the last one counts.
+- A job that `lotar serve` holds in its own memory isn't in the queue file and doesn't move.
+
+`lotar automation simulate` lists the move. The web UI shows it; its rule editor edits these rules only in YAML.
 
 ### Telling the ticket's agent
 

@@ -1,11 +1,10 @@
 title: Web, REST and MCP config set drop a project setting that equals your personal or environment default, so colleagues get another value
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T16:29:06.243481+00:00
-modified: 2026-12-29T18:37:39.211374+00:00
+modified: 2026-12-29T18:48:23.249315+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -14,6 +13,8 @@ relationships:
   - DEV-2326
   - DEV-2293
   - DEV-2333
+  - DEV-2330
+  - DEV-1523
 comments:
 - date: 2026-12-29T17:40:15.167682+00:00
   author: claude
@@ -101,9 +102,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52583192037'
+- date: 2026-12-29T18:47:37.109247+00:00
+  author: automation
+  text: DEV-2328 is on main (`@localtaskrepo/lotar` at `449edda32`, `step lotar` at `1dcd1fa8a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 449edda32aed3ff2e323b1add6d43eca440e0798
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef2078c8f15fb549672eb291519de3f6817fffac14e2c4f604897fd2eea9ebb9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94399358c16751278c512a3af30a250b22012cb8cd141594a5a14e759f2346e6
+releases:
+- 34
 description: |-
   Saving a project setting over REST (which the web Configuration page uses) or MCP stores nothing when the value equals the saver's own default from `~/.lotar` or a `LOTAR_*` variable. A stored project value is even deleted. The project's file is shared, the personal default isn't, so everyone else gets another value.
 
@@ -135,7 +148,6 @@ description: |-
   Dropping the comparison altogether, as the CLI does, also meets this and is simpler; check first what the web page's inherit display and the existing tests (`dev102_config_noop_test.rs`, `config_integration_test.rs`) rely on. This choice is a proposal by the agent, not the owner's decision.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-29T16:30:25.058974+00:00
   actor: claude
@@ -242,4 +254,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-29T18:39:25.484225+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2330"]}'
+- at: 2026-12-29T18:47:28.213678+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T18:47:42.532671+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T18:47:51.873749+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T18:47:59.976458+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T18:48:21.828331+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T18:48:23.249315+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

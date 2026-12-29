@@ -260,6 +260,8 @@ export function describeActionSteps(action: unknown): string[] {
                 : ''
         steps.push(`tell the ticket’s agent${fallback} ${quote(displayText(tell.message ?? ''))}`)
     }
+    if (record.queue === 'first') steps.push('put the ticket’s waiting agent job first in the queue')
+    if (record.queue === 'machine') steps.push('put the ticket’s waiting agent job first on this machine')
     if (record.archive === true) steps.push('archive the task')
     if (record.archive === false) steps.push('bring the task back from the archive')
     return steps

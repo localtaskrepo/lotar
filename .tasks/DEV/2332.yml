@@ -1,11 +1,11 @@
 title: 'Check lock ends a running xcodebuild test after 10 minutes: it doesn''t see the test app''s CPU time'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T16:41:15.507693+00:00
-modified: 2026-12-29T18:32:20.142084+00:00
+modified: 2026-12-29T18:51:08.133269+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -103,6 +103,50 @@ comments:
       result: not_run
       reason: Xcode builds are refused here, see DEV-2334
     next: Review; on a Mac outside the sandbox run node --test scripts/tests/check-lock.test.mjs
+- date: 2026-12-29T18:50:40.958530+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Read `7491ea15c` (and `621f090af`) against main, the ticket, DEV-1189, DEV-2334 and the last review. All three of its findings are fixed, and the fix works with real Xcode tests.
+
+    **Real runs** (Xcode 27.3, scratch clone of mailgpg with a 50 s busy and a 50 s idle test added, stall limit 20 s, JS 16 s)
+    - Busy test in the MailGPG app, this branch: runs to its end, exit `0` after 52 s. Same with `scripts/check-lock.mjs`.
+    - Same test, installed `lotar` without the fix: ended with `124` after 31 s. That reproduces the bug.
+    - Idle test in the app, this branch: still ended with `124`, though a MailGPG app from another worktree (`MGP-253`) was open.
+    - The ticket's guess is right: the test app's parent is `launchd` (pid 1). Its command names `Build/Products`, which the fix looks for.
+    - Swift package tests: `xctest` is a child of `xcodebuild`, so those already counted before.
+
+    **Read in the code**
+    - Only apps that name this run's own products folder count. Both tests include another project's busy app, which must end with `124`.
+    - The timed Rust test is in the `wall-clock` group, checked with `nextest show-config`.
+    - Predicts / Must not change / Check on are there. The 90-minute limit and the `sccache` rule are unchanged.
+    - Merges with main without conflicts. `worktree.ts create` ran without error.
+
+    **Known limits, fine to merge:** a build folder set in Xcode's settings isn't found, nor is a path with spaces in the JS version. Such a run can still end with `124`, as today.
+
+    I ticked the first "Done when" box. No tickets filed.
+  report:
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 20 of 20
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (check_watch, check_lock)
+      result: passed
+      reason: 39 of 39
+    - command: npm run lint parts (frontend, js, fmt:js:check, backend, fmt, gates)
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: unit 4 of 4, smoke 76 of 76, on a fresh build
+    - command: lint:workflows
+      result: not_run
+      reason: no workflow changed
+    - command: full mailgpg suite over 10 min
+      result: not_run
+      reason: one real test with a 20 s limit instead, DEV-2334 covers the suite
+    next: Merge
+  job: job-20261229T183212.601Z-92
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79ef18e4c06a5b4f895ec6d34defbd40a5101f32b23ed61b36915a6f65806b79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fb8cbcf4a8916c342adcc9eaac4d16ac9e27962cfea80452a27baceb17eae2e
@@ -119,7 +163,7 @@ description: |-
   - The 27 test classes the ended run had not finished then passed on their own in about a minute, so no test hangs.
 
   ## Done when
-  - [ ] A check whose work runs in a process outside its tree, as with `xcodebuild test`, isn't ended while that work goes on (test in Rust, and in `scripts/check-lock.mjs` if it still has its own copy)
+  - [x] A check whose work runs in a process outside its tree, as with `xcodebuild test`, isn't ended while that work goes on (test in Rust, and in `scripts/check-lock.mjs` if it still has its own copy)
   - [x] A check that really stands still is still ended after `LOTAR_CHECK_LOCK_STALL`
 tags:
 - health
@@ -219,4 +263,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a9b7b190ee694b8b33b6dab2887e375e0c8eed68c9945918b8a0cbc34ce495
+- at: 2026-12-29T18:50:31.343932+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T18:51:02.697614+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-passed
+- at: 2026-12-29T18:51:08.133269+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-passed
+    new: health, spare, review-returned
 fix_provider: claude

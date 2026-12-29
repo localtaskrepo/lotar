@@ -1,0 +1,64 @@
+title: 'lotar comment --question refuses background text in the same call: save it as a comment before the question'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T18:47:26.021491+00:00
+modified: 2026-12-29T18:52:42.404027+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-2331
+  - DEV-2203
+  - DEV-2223
+  - DEV-948
+description: |-
+  Agents give `lotar comment` the background as text and the question with `--question` in one call. lotar refuses the whole comment: `--question takes the question; leave out the comment text`. The agent then has to send both again as two comments.
+
+  Seen in 13 agent sessions in 8 repos from 2026-12-18 to 2026-12-29 (Claude sessions; none in Codex), three of them on 12-29: GLIT-10, GLIT-203, GLIT-308, STD-1162, LOCA-1475, LOCA-1559, QIS-575, MGP-192, HARN-310, FND-516, FND-523, STAF-355 and one staff thread. Two earlier spare passes (DEV-2203, DEV-2223) saw it in only a few sessions and filed nothing. Most of these calls also set `HelpNeeded` in the same script, after the comment: when the comment is refused, the ticket can reach the person without a question.
+
+  Reproduce in a scratch workspace: `echo "Background" | lotar comment DEMO-1 --question "Go?" --option "a: Yes" --option "b: No" -F -` exits 1 and saves nothing.
+
+  Code: `CommentKind::from_args` in `crates/lotar-lib/src/cli/handlers/comment.rs`. The report options (`--commit`, `--dropped`, `--check`, `--next`) are refused with `--question` too, by a separate message; two of the three calls on 12-29 had them.
+
+  This is not the `lotar ask` command of DEV-948 (WontDo, owner 2026-11-29): no new command, and no status or assignee change.
+
+  ## Proposal
+
+  With `--question`, save a given text as its own comment first, then the question as the next comment, as the skill `lotar-workflow` tells agents to do by hand.
+
+  ## Done when
+
+  - [ ] `lotar comment <ID> --question "<q>" --option "<key>: <label>" -F -` saves two comments in this order: the text, then the question. Text given as an argument or with `-m` does the same.
+  - [ ] The question stays the ticket's last open question: `lotar comment <ID> --answer <key>` without `--to` answers it.
+  - [ ] `--commit`, `--dropped`, `--check` and `--next` with a text and `--question` go on the text comment. Without a text they are still refused, and the message says a text is needed.
+  - [ ] Both comments are saved or neither: an invalid option, `--set` or `--recommend`, or a failed write, saves nothing and exits 1.
+  - [ ] `--question` without a text works as before; an empty text (`-F -` with no input) is still refused and saves nothing.
+  - [ ] `--dry-run` shows both comments and saves neither. The text and JSON output name both saved comments; for a question alone the JSON keeps its shape.
+  - [ ] Automation rules on comments see each of the two comments once, in order.
+  - [ ] Tests cover the points above; `docs/help/comment.md` and `lotar comment --help` describe it.
+tags:
+- spare
+history:
+- at: 2026-12-29T18:47:48.324718+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2203","DEV-2223","DEV-948"]}'
+- at: 2026-12-29T18:48:09.071914+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-29T18:52:40.012864+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T18:52:42.404027+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

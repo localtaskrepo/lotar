@@ -1,0 +1,122 @@
+title: A 'Ticket uploads' commit on main makes lotar drop the ticket's unmerged fix from its branch
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-29T18:58:13.202984+00:00
+modified: 2026-12-29T19:56:51.630358+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1437
+  - DEV-2341
+comments:
+- date: 2026-12-29T19:56:02.787060+00:00
+  author: claude
+  text: |-
+    A "Ticket uploads" commit on main no longer makes lotar drop the ticket's unmerged fix.
+
+    - **Fix:** `superseded_removal` (`worktree.rs`) now counts a later commit named for the ticket only when it changes something outside the tasks folder. The next job's start, the landed check and the cleanup at Done all use it, so all three are fixed. If git can't tell, the fix stays.
+    - **Tests:** 3 new ones, each failed before the fix and passes now: next job, landed check, cleanup at Done (automatic and by command). The first two also check that a really reworked landing still counts.
+    - **Not run here:** the DEV-1437 tests, so that box stays open. They need a fake T3 session, which this sandbox blocks; the merge runs them.
+    - **Side effect:** a fix that changes only the tasks folder (such as `.tasks/config.yml`) and lands reworked no longer counts as superseded by its commit alone. Its branch stays unless a merge job recorded the landing.
+    - **Docs:** `docs/help/agent.md` states the new rule.
+    - **Overlap with main:** none. The work is uncommitted; lotar commits it when this job ends.
+    - **Also found:** the merge's "was anything built" check counts such commits too. Filed as its own ticket, related to this one.
+  report:
+    checks:
+    - command: 'cargo nextest: the 3 new tests'
+      result: passed
+    - command: 'cargo nextest: agent_safety_test, dev955_refuse_done_test, agent_job_service'
+      result: failed
+      reason: 376 passed, 47 failed; the same 47 fail without the fix in this sandbox
+    - command: DEV-1437 tests (dev503_harness_jobs_test)
+      result: not_run
+      reason: the sandbox refuses /tmp/harnessmux-*
+    - command: npm run lint
+      result: failed
+      reason: only zizmor, the sandbox refuses ~/.cache/uv; every other step passed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 smoke tests passed, 25 failed; no browser starts in the sandbox and one mkdtemp in /tmp is refused
+    next: Review; the merge runs the DEV-1437, T3 and browser tests outside the sandbox
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bde8cd5cfd3392b45b6241f314c6b52bb665ecf0a9a602d2e7531d4f246a7b0
+description: |-
+  A review job started on FND-523 (foundera, 2026-12-29) with its fix gone from the ticket branch. The fix never landed. A review that follows its prompt ("No commits: Review: nothing to review") would pass it, and the ticket would close with the bug still on main.
+
+  **Seen**
+  - `agent/FND-523` held the fix `bd2056c1` (07:05 PST). `main` got `27b4df00 FND-523 Ticket uploads` (10:44), which adds only 12 screenshots under `.tasks/@attachments`.
+  - At 10:57:09, as the review job started, the branch was reset to `27b4df00` (`git reflog agent/FND-523`). The fix survives only as `refs/archive/FND-523/agent/FND-523/bd2056c12be52c82f7b462cd462487375a66faee`.
+
+  **Cause, by reading:** `superseded_removal` in `crates/lotar-agent/src/services/agent_job_service/worktree.rs` takes any later commit on main whose subject starts with the ticket ID as the ticket's work landed reworked. It doesn't look at what the commit changes. `leave_superseded_tip` (`orphans.rs`, DEV-1437) then moves the branch.
+
+  **It will happen again:** the standards skill `worktrees` tells agents to commit uploads on main as "<ID> Ticket uploads". `ticket_work_landed`, `unlanded_ticket_branch` and the cleanup at Done use the same function, so they may also count such a fix as landed (not tested).
+
+  ## Done when
+  - [x] A test that fails before the fix: the ticket branch holds an unmerged fix, main gets a later commit named for the ticket that changes only the tasks folder, and the next job still starts from the fix.
+  - [x] The same commit doesn't make the landed check or the cleanup at Done treat the fix as superseded.
+  - [ ] A fix the merge really landed reworked still moves the branch to main (the DEV-1437 tests stay green).
+tags:
+- spare
+custom_fields:
+  finding: superseded-removal:uploads-commit
+history:
+- at: 2026-12-29T18:58:15.820505+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1437"]}'
+- at: 2026-12-29T18:58:17.177062+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T18:59:00.725948+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T18:59:01.190915+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T19:44:42.280595+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T19:44:50.342382+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bde8cd5cfd3392b45b6241f314c6b52bb665ecf0a9a602d2e7531d4f246a7b0
+- at: 2026-12-29T19:56:00.331996+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2341"]}'
+- at: 2026-12-29T19:56:01.969380+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T19:56:02.476705+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T19:56:51.630358+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

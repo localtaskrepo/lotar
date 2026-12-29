@@ -164,6 +164,8 @@ fn every_documented_event_action_key_and_alias_loads() {
         "agent: { model: m, effort: high, provider: p, session: fresh, prompt: p, thread_name: t }",
         "tell_agent: { message: hi, agent: fix }",
         "archive: true",
+        "queue: first",
+        "queue: machine",
         "refuse: no",
     ];
     for on in events.iter().map(|event| format!("{{ {event}: {{ note: hi }} }}")).chain(actions.iter().map(|action| format!("{{ created: {{ {action} }} }}"))) {
