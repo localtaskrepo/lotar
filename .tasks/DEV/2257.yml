@@ -3,7 +3,10 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T06:50:16.635011+00:00
+modified: 2026-12-29T06:52:23.405040+00:00
+effort: 2.29pt
 relationships:
   related:
   - DEV-2255
@@ -20,3 +23,22 @@ description: |-
   - [ ] A test that failed before runs parallel `release add` and `release remove` on one ticket and finds every change saved
   - [ ] The same holds through a running server
   - [ ] An automation rule that adds or removes a release keeps a release added meanwhile
+tags:
+- spare
+history:
+- at: 2026-12-29T06:50:35.443677+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T06:52:22.519899+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T06:52:23.405040+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,19 +1,50 @@
 title: lotar edit --tag, --untag and --field lose changes made at the same time, though each command reports success
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T04:59:31.165396+00:00
-modified: 2026-12-29T06:50:21.668444+00:00
+modified: 2026-12-29T06:51:38.124896+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1553
   - DEV-2254
   - DEV-2257
+  - DEV-2249
+comments:
+- date: 2026-12-29T06:50:43.551694+00:00
+  author: claude
+  text: |-
+    Tag and field edits made at the same time now all stay, with and without a running server.
+
+    - **Fix:** `--tag`, `--untag` and `--field` are sent as add, remove and set (`TaskEdit` in `task_edit.rs`) and made on the stored ticket under its lock. Through a server, the edit is made again when the ticket changed meanwhile.
+    - **Test:** `dev2255_parallel_edits_test.rs` starts 8 edits together. On the old code both tests failed, with 1 of 8 tags left. Both pass now.
+    - **Automation and planner, checked:** both wrote whole lists from an earlier read, so they could lose changes too. Fixed in `apply_action_steps`, `loop_guard_refusal` and the planner's `start`. A rule with `set: tags` still replaces the whole list.
+    - **Not tested for the race:** `loop_guard_refusal` and the planner's `start`. Rules have a test for it; these two only pass their existing tests.
+    - **Docs:** `docs/help/task.md` says such edits both stay, and that the last write wins on the same field.
+    - **Overlap:** nothing new on `main`. DEV-2249 also changes `automation_service.rs`, without a conflict.
+    - **Found:** `lotar release add` has the same fault (6 at once, 1 kept): DEV-2257.
+  report:
+    commits:
+    - hash: '780840404'
+      what: tag and field edits made on the stored ticket
+    checks:
+    - command: 'cargo nextest run (789 tests: changed and related)'
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review
+  job: job-20261229T063753.865Z-40
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0256ebefc5bfde8ded5eb66669c0bb73d6d73862747e883f3410f90693f044a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A578911de180a047bdd1c9979b88487ac189a4fc65fa73faac28da2a13c8ff63e
 description: |-
   Two `lotar edit` commands that change tags or custom fields of the same ticket at the same time overwrite each other. Both print `updated successfully` and exit 0, so nobody notices. Found in the spare pass DEV-2254.
 
@@ -83,3 +114,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2257"]}'
+- at: 2026-12-29T06:50:41.099712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2249"]}'
+- at: 2026-12-29T06:51:03.389081+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T06:51:38.124896+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A578911de180a047bdd1c9979b88487ac189a4fc65fa73faac28da2a13c8ff63e
+fix_provider: claude

@@ -1768,7 +1768,7 @@ impl AgentQueueService {
 
     /// The queue worker run in process, as tests do: it keeps PATH as it is.
     pub fn run_worker(tasks_dir: &Path) -> LoTaRResult<()> {
-        Self::run_worker_with(tasks_dir, false).map(|_| ())
+        Self::run_worker_with(tasks_dir, None).map(|_| ())
     }
 
     /// The `lotar agent worker` process: before it starts any thread it adds
@@ -1777,17 +1777,20 @@ impl AgentQueueService {
     /// (DEV-746).
     /// False: another worker runs the queue, and this one did not start.
     pub fn run_worker_process(tasks_dir: &Path) -> LoTaRResult<bool> {
-        // In macOS's background class it leaves the queue to a server's worker (DEV-1753).
+        // In macOS's background class, or once its login session has ended, it
+        // leaves the queue to a server's worker (DEV-1753, DEV-2244).
         let folders = crate::services::instance::worker_folders(tasks_dir);
+        let next_login = worker_priority::NextLogin::new(&folders[0]);
         // An unreadable queue may hold entries.
         let needed = || !Self::is_worker_running(&folders[0]) && folders.iter().any(|folder| pending_count(folder).map_or(true, |count| count > 0));
         if !worker_priority::runs_here(&folders[0], needed) {
             return Ok(!Self::is_worker_running(&folders[0]));
         }
-        Self::run_worker_with(tasks_dir, true)
+        Self::run_worker_with(tasks_dir, Some(next_login))
     }
 
-    fn run_worker_with(tasks_dir: &Path, login_path: bool) -> LoTaRResult<bool> {
+    /// `next_login`: only for a process of its own, which also completes its PATH.
+    fn run_worker_with(tasks_dir: &Path, next_login: Option<worker_priority::NextLogin>) -> LoTaRResult<bool> {
         // A `lotar serve` instance's folders share this one worker, its own
         // folder's lock first: who holds that runs them all (DEV-1145).
         let folders = crate::services::instance::worker_folders(tasks_dir);
@@ -1810,15 +1813,20 @@ impl AgentQueueService {
         // The folders it runs now: only their queues show its error and have
         // it cleared, not those their own worker still runs (DEV-1239).
         let running = Arc::new(Mutex::new(held_folders(&held)));
-        if login_path {
+        if next_login.is_some() {
             install_panic_hook(Arc::clone(&running));
             complete_path_from_login_shell();
         }
 
         // After an upgrade, take no new entries and hand the queue to a
         // worker from the new build at once (DEV-361, DEV-806): this one
-        // only finishes its running jobs, then exits.
+        // only finishes its running jobs, then exits. The same once its login
+        // session has ended and the next login's server runs (DEV-2244).
         let upgraded = Arc::new(AtomicBool::new(false));
+        if let Some(next_login) = next_login {
+            let flag = Arc::clone(&upgraded);
+            next_login.spawn_watcher(move || flag.store(true, Ordering::SeqCst));
+        }
         let flag = Arc::clone(&upgraded);
         crate::utils::binary_watch::spawn_watcher(move || flag.store(true, Ordering::SeqCst));
         let mut handed_off = false;
@@ -8076,7 +8084,7 @@ agents:
         // The instance's worker holds its folder's lock: no worker starts for the other folder.
         let lock = try_worker_lock(&first).unwrap().expect("first lock");
         assert!(!worker_slot_free(&second).unwrap());
-        assert!(!AgentQueueService::run_worker_with(&second, false).unwrap(), "a second worker refuses to start");
+        assert!(!AgentQueueService::run_worker_with(&second, None).unwrap(), "a second worker refuses to start");
         assert!(!AgentQueueService::is_worker_running(&second), "it took no lock");
         lock.unlock().unwrap();
         drop(lock);
@@ -8102,7 +8110,7 @@ agents:
         let own = try_worker_lock(&second).unwrap().expect("second lock");
         record_worker_error(&second, "its own worker's old error");
 
-        let failed = AgentQueueService::run_worker_with(&first, false).expect_err("the instance worker fails on its config");
+        let failed = AgentQueueService::run_worker_with(&first, None).expect_err("the instance worker fails on its config");
 
         assert!(AgentQueueService::worker_error(&first).is_some_and(|error| error == failed.to_string()), "{failed}");
         assert_eq!(AgentQueueService::worker_error(&second).as_deref(), Some("its own worker's old error"), "neither recorded nor cleared");

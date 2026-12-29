@@ -64,7 +64,8 @@ pub fn watched_path() -> Option<PathBuf> {
     }
 }
 
-fn interval() -> Duration {
+/// How often a watcher looks.
+pub fn interval() -> Duration {
     crate::utils::time::env_millis(INTERVAL_ENV, DEFAULT_INTERVAL)
 }
 

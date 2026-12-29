@@ -975,6 +975,10 @@ The worker runs at the priority of the process that starts it, and so do its job
 
 Give `lotar serve` itself a normal priority: in its launchd job, `ProcessType` `Standard`, or no `ProcessType`.
 
+#### Worker after a logout on macOS
+
+A worker keeps running when you log out, but macOS then refuses it and everything it starts its services, also after the next login: `xcodebuild test`, for example, fails at once with `Failed to prevent system sleep during UI testing`. So once a `lotar serve` started after the logout runs for the tasks directory at normal priority, as a launchd agent does at login, the worker hands its queue to it: it takes no new entries, finishes its running jobs (which still lack those services) and exits, and the server starts the next worker within 30 seconds. Without such a server it keeps the queue; once no job runs, stop it with `kill <pid>` and run `lotar agent queue resume` in a terminal. Unloading or restarting the server's launchd job within one login does no harm.
+
 ### Agent hosts
 
 A `t3`, `claude` or `codex` profile with `host` runs its jobs on a second machine over ssh when this one has no free slot, or while the [memory gate](#memory-gate) (memory or CPU load) holds new jobs here; a `light` profile's jobs start here under a CPU load hold alone. While the [disk gate](#disk-gate) holds, the job waits: its worktree is set up here first. A `t3` job runs as a thread of the host's T3 Code; a `claude` or `codex` job runs its agent there over ssh. The host is set in your home config only; a repository can name it in a profile but not define it. Agent hosts come with the `lotar-agent` cargo feature `machine`, on by default; a build without it runs every job on this machine.

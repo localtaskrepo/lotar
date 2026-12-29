@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T04:22:51.558568+00:00
-modified: 2026-12-29T04:43:10.548823+00:00
+modified: 2026-12-29T06:53:39.731501+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -66,6 +66,36 @@ comments:
     - command: npx prettier --check .github/scripts/next-prerelease.mjs scripts/tests/next-prerelease.test.mjs
       result: passed
   job: job-20261229T044102.718Z-35
+- date: 2026-12-29T06:53:35.738964+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2247` is in `main`.
+
+    - Rebased `agent/DEV-2247` onto `main` (`f885fea9a9a2`): `8124ba708000`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `8124ba708000`: https://github.com/localtaskrepo/lotar/actions/runs/52465430934
+    - Fast-forwarded `main` to `8124ba708000`
+    - Amended the pending `.tasks` changes into the merged commit: `26290a80523d`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2249.yml
+     M .tasks/DEV/2255.yml
+     M .tasks/DEV/2257.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 26290a805
+      what: 'DEV-2247 Next prerelease: tagging fails with 403 when main changed a workflow file after the newest green commit'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465430934'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465430934'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465430934'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada54e609a708b4b059b17b6b41c018dcdda5b80becb5dd6a325ab19c6a423416
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb9f8e4ff1ba40bfeacf217df4034778534be2ee9708d0bdaa9665a7d6bad07c
@@ -95,6 +125,7 @@ description: |-
   - [x] `docs/release-guide.md` says when a green commit gets no next build for this reason.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T04:23:01.600871+00:00
   actor: claude
@@ -165,4 +196,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T06:53:39.731501+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

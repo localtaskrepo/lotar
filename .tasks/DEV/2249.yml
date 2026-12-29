@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T04:43:22.031292+00:00
-modified: 2026-12-29T06:41:03.587204+00:00
+modified: 2026-12-29T06:50:41.099073+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2248
   - DEV-2250
   - DEV-2243
+  - DEV-2255
 comments:
 - date: 2026-12-29T04:55:49.056674+00:00
   author: claude
@@ -67,6 +68,13 @@ comments:
       reason: merge runs them
     next: Merge
   job: job-20261229T063619.576Z-36
+- date: 2026-12-29T06:50:38.079319+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2255 (`780840404`, `agent/DEV-2255`): both change `automation_service.rs`, in different places.
+
+    - DEV-2255 touches `apply_action_steps` and `loop_guard_refusal`
+    - `git merge-tree` of the two branches shows no conflict
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1c041281a7d44ff412c7e0d81efcf0a239d0b90ffdf776044cd77c19a7272e9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a51516cfefc1254701a93f8ac6815f848f9819cda342c91833c5f1ef21f338c
@@ -170,4 +178,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T06:50:41.099073+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2255"]}'
 fix_provider: claude

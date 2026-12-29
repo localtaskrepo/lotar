@@ -1,10 +1,18 @@
-//! Which process starts the queue worker, by its macOS priority (DEV-1753).
+//! Which process starts the queue worker, by what it would inherit on macOS:
+//! the priority (DEV-1753) and the login session (DEV-2244).
+//!
 //! A process in macOS's background class hands that class to every process it
 //! starts and can't leave it, so a worker started from one runs its jobs,
 //! checks and pushes several times slower, and so does the worker it hands
 //! its queue to after an upgrade. Such a worker first leaves the start to a
 //! `lotar serve` at normal priority, and runs the queue itself when that
-//! server doesn't start one. On other systems no process counts as in the class.
+//! server doesn't start one.
+//!
+//! A worker also outlives a logout. macOS then refuses it and all it starts
+//! its services (`xcodebuild test` fails at once), for good: the next login
+//! is another session. Such a worker leaves its queue to the next login's server.
+//!
+//! On other systems neither happens.
 use crate::services::instance;
 use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};
@@ -61,11 +69,36 @@ fn this_process_in_background() -> bool {
     in_background_class(std::process::id()) == Some(true)
 }
 
+/// Whether macOS refuses what this process starts its services, as once the
+/// login session it came from has ended. `None`: the look itself failed.
+///
+/// `getconf` asks a service for the user's cache folder, with the access a
+/// job would have, and fails without an answer.
+#[cfg(target_os = "macos")]
+fn session_ended() -> Option<bool> {
+    use std::process::{Command, Stdio};
+    let mut look = Command::new("/usr/bin/getconf");
+    look.arg("DARWIN_USER_CACHE_DIR").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    // Without an exit code a signal ended it, which says nothing.
+    look.status().ok()?.code().map(|code| code != 0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn session_ended() -> Option<bool> {
+    Some(false)
+}
+
+/// Whether a worker this process starts would do its jobs badly.
+fn unfit_to_start() -> bool {
+    this_process_in_background() || session_ended() == Some(true)
+}
+
 /// The running server that starts the worker of `tasks_dir` instead of this
-/// process: this one is in the background class and the server is not. A
-/// server whose class can't be read doesn't count.
+/// process: this one is in the background class or its login session has
+/// ended, and the server is at normal priority. A server whose class can't
+/// be read doesn't count.
 pub(crate) fn starting_server(tasks_dir: &Path) -> Option<u32> {
-    if !this_process_in_background() {
+    if !unfit_to_start() {
         return None;
     }
     normal_server(tasks_dir)
@@ -79,10 +112,63 @@ fn normal_server(tasks_dir: &Path) -> Option<u32> {
 /// the queue itself, false when it is no longer `needed` (another worker
 /// runs, or nothing waits).
 pub(crate) fn runs_here(tasks_dir: &Path, needed: impl FnMut() -> bool) -> bool {
-    if !this_process_in_background() {
+    if !unfit_to_start() || started_by_server(tasks_dir) {
         return true;
     }
     leave_to_server(|| normal_server(tasks_dir).is_some(), needed, SERVER_START_LIMIT, SERVER_RESTART_GRACE, POLL)
+}
+
+/// Whether the server itself started this worker: its next one would be no better.
+#[cfg(unix)]
+fn started_by_server(tasks_dir: &Path) -> bool {
+    instance::running_server(tasks_dir) == Some(std::os::unix::process::parent_id())
+}
+
+#[cfg(not(unix))]
+fn started_by_server(_tasks_dir: &Path) -> bool {
+    false
+}
+
+/// Looks for the server that takes the queue over from a worker whose login
+/// session has ended: one that started after the worker, as a server from
+/// before the logout is no better off.
+pub(crate) struct NextLogin {
+    tasks_dir: PathBuf,
+    /// The server the worker needs no look for.
+    known: Option<u32>,
+}
+
+impl NextLogin {
+    /// Made before the worker waits or runs, so no server is missed.
+    pub(crate) fn new(tasks_dir: &Path) -> Self {
+        Self { tasks_dir: tasks_dir.to_path_buf(), known: instance::running_server(tasks_dir) }
+    }
+
+    /// Run `on_server` once, on a background thread, when that server runs.
+    pub(crate) fn spawn_watcher(mut self, on_server: impl FnOnce() + Send + 'static) {
+        if cfg!(target_os = "macos") {
+            std::thread::spawn(move || {
+                while !self.takes_over(normal_server(&self.tasks_dir), session_ended) {
+                    std::thread::sleep(crate::utils::binary_watch::interval());
+                }
+                on_server();
+            });
+        }
+    }
+
+    /// Whether `server` takes the queue over. It looks at the session once
+    /// per server: the one that runs while the session lasts ends with it.
+    fn takes_over(&mut self, server: Option<u32>, session_ended: impl FnOnce() -> Option<bool>) -> bool {
+        if server.is_none() || server == self.known {
+            return false;
+        }
+        match session_ended() {
+            Some(true) => return true,
+            Some(false) => self.known = server,
+            None => {}
+        }
+        false
+    }
 }
 
 /// Wait while a server at normal priority may start the worker: up to
@@ -107,11 +193,11 @@ fn leave_to_server(mut server: impl FnMut() -> bool, mut needed: impl FnMut() ->
     }
 }
 
-/// Before a worker in the background class hands its queue on after an
+/// Before a worker that leaves the start to a server hands its queue on after an
 /// upgrade: the server restarts for the same upgrade, so when it is gone just
 /// now, give it a moment to come back. The next worker then finds it.
 pub(crate) fn await_restarting_server(tasks_dir: &Path) {
-    if !this_process_in_background() || !instance::had_server(tasks_dir) {
+    if !instance::had_server(tasks_dir) || !unfit_to_start() {
         return;
     }
     let start = Instant::now();
@@ -188,6 +274,17 @@ mod tests {
             looks < 3
         };
         assert!(leave_to_server(server, || true, LONG, 20 * MS, MS));
+    }
+
+    #[test]
+    fn a_server_newer_than_the_worker_takes_over_once_the_session_ended() {
+        let mut next = NextLogin { tasks_dir: PathBuf::new(), known: Some(1) };
+        assert!(!next.takes_over(Some(1), || panic!("no look for the server it started with")));
+        assert!(!next.takes_over(None, || panic!("no look without a server")));
+        assert!(!next.takes_over(Some(2), || None), "a failed look decides nothing");
+        assert!(!next.takes_over(Some(2), || Some(false)), "a server restarted within the session");
+        assert!(!next.takes_over(Some(2), || panic!("one look per server")));
+        assert!(next.takes_over(Some(3), || Some(true)));
     }
 
     #[cfg(target_os = "macos")]
