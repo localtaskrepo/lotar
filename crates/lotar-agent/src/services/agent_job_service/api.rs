@@ -375,6 +375,15 @@ impl AgentJobService {
             if has_active_job(&registry) {
                 return Err(busy(None));
             }
+            // Nobody would hand over a job this process takes now (DEV-2296).
+            if registry.exiting && queue_entry.is_none() {
+                drop(registry);
+                let req = AgentJobCreateRequest { ticket_id: ticket_id.clone(), ..req };
+                if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &created_at)? {
+                    return Err(busy(None));
+                }
+                return Ok(queued_job(job_id, req, profile, created_at, Some("the next lotar process, as this one exits".to_string())));
+            }
 
             // The limits are the queue worker's, counting every process's jobs (DEV-646).
             // The Mac first; when it is full, the profile's agent host (DEV-901).
@@ -1185,7 +1194,8 @@ impl AgentJobService {
     /// waiting in this process's queue that came from the agent queue stays
     /// there (DEV-964); one that only this process held, such as an
     /// automation's start in `lotar serve`, goes to the agent queue, which
-    /// the next worker or server runs (DEV-1454). One the agent queue
+    /// the next worker or server runs (DEV-1454), as does one started from now
+    /// on (DEV-2296). One the agent queue
     /// refuses is cancelled, so its `job_cancelled` rules still run. A second
     /// call adds no second note to a job.
     pub fn leave_jobs_for_exit(why: &str) {
@@ -1193,6 +1203,7 @@ impl AgentJobService {
             let Ok(mut registry) = JOB_REGISTRY.lock() else {
                 return;
             };
+            registry.exiting = true;
             let waiting: Vec<(String, bool)> = registry.pending_queue.iter().map(|pending| (pending.job_id.clone(), pending.queued_as.for_assignee)).collect();
             // Out of this process's queue first, so no freed slot starts it meanwhile.
             let mut unqueued = Vec::new();

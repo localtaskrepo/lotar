@@ -1,11 +1,11 @@
 title: A merge check that fails twice because the machine is overloaded starts a merge agent, which only reruns it
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T11:57:27.830527+00:00
-modified: 2026-12-29T13:05:44.679224+00:00
+modified: 2026-12-29T13:18:11.121953+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -16,6 +16,37 @@ relationships:
   - DEV-2302
   - DEV-2303
   - DEV-2313
+comments:
+- date: 2026-12-29T13:17:54.287642+00:00
+  author: claude
+  text: |-
+    A check that fails twice on an overloaded machine now waits for the load to fall and runs once more, without a merge agent.
+
+    - **When:** the 1-minute load went over 2 per core (28 on 14 cores) in both failed runs. The reasons are in the description.
+    - **Limit:** 1 hour, then the hand-off names the wait and the loads. `LOTAR_MERGE_LOAD_WAIT` changes it, `0` turns it off.
+    - **One wait:** the network and load waits share `merge/rerun.rs`; the load part is `merge/load.rs`.
+    - **Red first:** the main test and both group tests failed on the old code.
+    - **Not tested end to end:** a really overloaded Mac. The tests set the load through `LOTAR_MEMORY_READING`; "only one of the two runs overloaded" is a unit test.
+    - **Overlap:** built on DEV-2302 (`07719b412`), which changed the same function. On an overloaded machine the first failed run now reruns even when its output names tickets.
+    - **After the last rebase** the code was identical to what lint and `test:changed` checked, so only 24 of the merge tests ran again.
+    - The new tests wait for events, not fixed times, so none joined the `wall-clock` group. The DEV-2286 group test lost its 2-second sleep.
+    - No durable finding for the guidance.
+  report:
+    commits:
+    - hash: 4c0c6c069
+      what: a merge check that fails twice on an overloaded machine waits for the load to fall and runs again
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: dev605, dev2243, merge and memory_gate unit tests (202)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review the commit
+  job: job-20261229T120313.842Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af46e5a32f18437de56013b1833eb9eb83f26b112399492596df81e29478a1b5f
 description: |-
@@ -131,3 +162,13 @@ history:
   changes:
   - field: description
     new: +18 -10 lines
+- at: 2026-12-29T13:18:11.121953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

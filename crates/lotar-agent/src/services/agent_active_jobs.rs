@@ -692,6 +692,7 @@ pub fn end_and_take_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, kee
         owner_pid: std::process::id(),
         owner_started: own_started(),
         deferred: false,
+        before: None,
     };
     if write_pending(&dir, name, &pending).is_ok() {
         let _ = std::fs::remove_file(&path);
@@ -739,15 +740,46 @@ pub fn leave_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, outcome: O
     std::fs::create_dir_all(&dir)?;
     let _lock = lock_outcome(&dir, name)?;
     if let Some(outcome) = outcome {
-        let pending = PendingOutcome { ticket_id: ticket_id.to_string(), outcome, owner_pid: std::process::id(), owner_started: own_started(), deferred: true };
+        let pending = PendingOutcome {
+            ticket_id: ticket_id.to_string(),
+            outcome,
+            owner_pid: std::process::id(),
+            owner_started: own_started(),
+            deferred: true,
+            before: None,
+        };
         write_pending(&dir, name, &pending)?;
     }
     let _ = std::fs::remove_file(dir.join(format!("{name}.outcome.json")));
     Ok(())
 }
 
+/// The ticket right before a job's end changes it, saved first (DEV-2296): a
+/// process that finds it knows the change was cut off, and tells what that
+/// change did from what happened to the ticket since.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TicketBefore {
+    pub ticket: Box<crate::api_types::TaskDTO>,
+    pub at: String,
+}
+
+impl TicketBefore {
+    pub fn of(ticket: crate::api_types::TaskDTO) -> Self {
+        Self { ticket: Box::new(ticket), at: crate::utils::time::now_rfc3339() }
+    }
+
+    /// The changes of status or assignee since, one list per update.
+    pub fn moves<'a>(&self, ticket: &'a crate::api_types::TaskDTO) -> Vec<Vec<&'a crate::types::TaskChange>> {
+        let moves = ticket.history.iter().skip(self.ticket.history.len());
+        moves
+            .map(|entry| entry.changes.iter().filter(|change| matches!(change.field.as_str(), "status" | "assignee")).collect::<Vec<_>>())
+            .filter(|changes| !changes.is_empty())
+            .collect()
+    }
+}
+
 /// An outcome its job's end took but hasn't applied yet (DEV-467).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PendingOutcome {
     pub ticket_id: String,
     pub outcome: JobOutcome,
@@ -759,6 +791,10 @@ pub struct PendingOutcome {
     /// The owner couldn't apply it and left it to a later worker or server.
     #[serde(default)]
     pub deferred: bool,
+    /// Set once the outcome is being applied, until the agent it assigns has
+    /// its job (DEV-2296).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<TicketBefore>,
 }
 
 fn pending_path(dir: &Path, name: &str) -> PathBuf {
@@ -783,11 +819,41 @@ pub fn defer_outcome(tasks_dir: &Path, job_id: &str) {
         return;
     };
     let dir = dir(tasks_dir);
-    let path = pending_path(&dir, name);
-    if let Some(mut pending) = std::fs::read_to_string(&path).ok().and_then(|json| serde_json::from_str::<PendingOutcome>(&json).ok()) {
-        pending.deferred = true;
-        let _ = write_pending(&dir, name, &pending);
+    if let Some(pending) = read_pending(&dir, name) {
+        let _ = write_pending(&dir, name, &PendingOutcome { deferred: true, before: None, ..pending });
     }
+}
+
+/// The outcome is about to change `ticket`: a process that takes it over
+/// after an exit goes on from there (DEV-2296).
+pub fn note_applying(tasks_dir: &Path, job_id: &str, ticket: &crate::api_types::TaskDTO) -> std::io::Result<()> {
+    let dir = dir(tasks_dir);
+    match safe_name(job_id).and_then(|name| Some((name, read_pending(&dir, name)?))) {
+        Some((name, pending)) => write_pending(&dir, name, &PendingOutcome { before: Some(TicketBefore::of(ticket.clone())), ..pending }),
+        None => Ok(()),
+    }
+}
+
+/// Lock a pending outcome and read it again: `None` when another process
+/// settled it meanwhile, or applies it now (DEV-2296).
+pub fn lock_pending(tasks_dir: &Path, job_id: &str) -> Option<(crate::storage::safety::StorageLock, PendingOutcome)> {
+    let name = safe_name(job_id)?;
+    let dir = dir(tasks_dir);
+    let lock = crate::storage::safety::acquire_storage_lock(&dir, &format!("{name}.pending")).ok()?;
+    Some((lock, read_pending(&dir, name)?))
+}
+
+/// Leave the outcome as an exit of its job's process would.
+#[cfg(test)]
+pub(crate) fn orphan_pending_outcome(tasks_dir: &Path, job_id: &str) {
+    let dir = dir(tasks_dir);
+    if let Some(pending) = read_pending(&dir, job_id) {
+        write_pending(&dir, job_id, &PendingOutcome { owner_pid: 0, owner_started: None, ..pending }).expect("pending outcome");
+    }
+}
+
+fn read_pending(dir: &Path, name: &str) -> Option<PendingOutcome> {
+    std::fs::read_to_string(pending_path(dir, name)).ok().and_then(|json| serde_json::from_str(&json).ok())
 }
 
 /// Outcomes left to this process: deferred, or their owner exited first.
@@ -1615,8 +1681,10 @@ mod tests {
         assert!(pending_outcomes(tasks.path()).is_empty(), "its live owner still applies it");
 
         defer_outcome(tasks.path(), "job-1");
-        let pending = PendingOutcome { ticket_id: "T-1".into(), outcome, owner_pid: std::process::id(), owner_started: own_started(), deferred: true };
-        assert_eq!(pending_outcomes(tasks.path()), vec![pending.clone()], "kept past the job's end");
+        let pending =
+            PendingOutcome { ticket_id: "T-1".into(), outcome, owner_pid: std::process::id(), owner_started: own_started(), deferred: true, before: None };
+        let json = |pending: &[PendingOutcome]| serde_json::to_value(pending).unwrap();
+        assert_eq!(json(&pending_outcomes(tasks.path())), json(std::slice::from_ref(&pending)), "kept past the job's end");
         assert!(list(tasks.path()).is_empty() && orphaned(tasks.path()).is_empty(), "not a job record");
 
         write_pending(&dir(tasks.path()), "job-1", &PendingOutcome { owner_pid: 0, deferred: false, ..pending }).unwrap();

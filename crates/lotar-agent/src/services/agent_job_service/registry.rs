@@ -17,6 +17,7 @@ pub static JOB_REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
         pending_queue: VecDeque::new(),
         running_count: 0,
         max_parallel_jobs: None,
+        exiting: false,
     }))
 });
 
@@ -280,6 +281,9 @@ pub struct JobRegistry {
     pub pending_queue: VecDeque<PendingJob>,
     pub running_count: usize,
     pub max_parallel_jobs: Option<usize>,
+    /// This process handed its jobs over and exits: a new one goes to the
+    /// agent queue (DEV-2296).
+    pub exiting: bool,
 }
 
 pub struct AgentJobService;

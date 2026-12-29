@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-29T10:53:44.295630+00:00
-modified: 2026-12-29T12:11:10.376007+00:00
+modified: 2026-12-29T13:18:07.566460+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -75,6 +75,10 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261229T105700.532Z-6
+- date: 2026-12-29T13:18:01.860672+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261229T131749.024Z-16
 references:
 - file: view/pages/ScanView.vue
 - file: view/pages/ConfigView.vue
@@ -396,4 +400,10 @@ history:
   changes:
   - field: relationships
     old: 'removed: {"related":["DEV-2306"]}'
+- at: 2026-12-29T13:18:07.566460+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

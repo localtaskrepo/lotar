@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T13:17:46.580274+00:00
+modified: 2026-12-29T13:18:10.704102+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2278
   - DEV-2312
   - DEV-2286
+  - DEV-2294
 comments:
 - date: 2026-12-29T11:25:36.581875+00:00
   author: claude
@@ -269,4 +270,9 @@ history:
   - field: tags
     old: agent-jobs, spare, job-paused
     new: agent-jobs, spare, live-pending
+- at: 2026-12-29T13:18:10.704102+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2294"]}'
 fix_provider: claude

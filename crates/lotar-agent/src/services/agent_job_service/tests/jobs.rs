@@ -1310,7 +1310,9 @@ fn an_exit_leaves_started_jobs_for_the_next_process_and_queues_held_ones() {
     // DEV-2208: a rule of the last open request starts a job after the first pass.
     let second = crate::storage::task::Task::new(tasks_dir.clone(), "Second".to_string(), crate::types::Priority::from("Medium"));
     Storage::new(&tasks_dir).add(&second, "AJB", None).unwrap();
+    // DEV-2296: it goes to the agent queue at once, as nothing may collect it before the exit.
     AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-2"), &tasks_dir).unwrap();
+    assert_eq!(AgentQueueService::list_pending(&tasks_dir).unwrap().len(), 2, "queued before any second pass");
     AgentJobService::leave_jobs_for_exit("stops on signal 15");
     let entries = AgentQueueService::list_pending(&tasks_dir).unwrap();
     assert_eq!(entries.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["AJB-1", "AJB-2"]);

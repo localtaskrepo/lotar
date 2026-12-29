@@ -280,6 +280,139 @@ fn end_rules_an_exit_cut_off_run_once_in_the_next_process() {
     }
 }
 
+/// DEV-2296: an exit between a job end's ticket change and queueing the agent it names leaves that job to the next
+/// process, which queues it once with the rule's `agent` settings, also when it exits on the way itself, and not on a
+/// ticket someone moved meanwhile. The same goes for the agent recorded during the job.
+#[test]
+fn an_agent_a_job_end_assigned_gets_its_job_from_the_next_process() {
+    use crate::services::agent_active_jobs;
+    use crate::services::automation_service::checkpoint_fault;
+    let (tmp, tasks_dir) = dev56_workspace();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        std::env::set_var("LOTAR_AUTOMATION_STATE_DIR", tmp.path().join("state"));
+    }
+    let global = crate::utils::paths::global_config_path(&tasks_dir);
+    let yaml = fs::read_to_string(&global).expect("config");
+    fs::write(&global, format!("{yaml}agents:\n  review:\n    runner: command\n    command: \"true\"\n")).expect("profiles");
+    let settings = "          agent:\n            prompt: Review ${{agent.job_id}}\n            session: continue\n";
+    let rule = |name: &str, action: &str| format!("    - name: {name}\n      when:\n        reporter: {name}\n      on:\n        job_completed:\n{action}");
+    let rules = [
+        rule("set", &format!("          set:\n            status: InProgress\n            assignee: \"@review\"\n{settings}          comment: handed over\n")),
+        rule("tell", "          tell_agent:\n            message: Look again\n            agent: review\n          comment: handed over\n"),
+        "    - name: Told\n      when:\n        assignee: \"@review\"\n      on:\n        assigned:\n          comment: handed over\n".to_string(),
+    ];
+    fs::write(tasks_dir.join("automation.yml"), format!("automation:\n  rules:\n{}", rules.concat())).expect("rules");
+    let config = crate::config::resolution::config_for_project(&tasks_dir, Some("AJB")).expect("config");
+    let workspace = tasks_dir.parent().expect("workspace").to_path_buf();
+    let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+    let init_log = |job_id: &str, ticket: &str, agent: Option<&str>| {
+        let header = crate::services::agent_log_service::JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: ticket.to_string(),
+            runner: "command".to_string(),
+            created_at: time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: None,
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: agent.map(str::to_string),
+            host: Default::default(),
+        };
+        AgentLogService::init_log(&workspace, Some(&logs_dir), header).expect("init log");
+    };
+
+    // Who hands the ticket over, the exits of the first and the next processes, what happens to the ticket between
+    // them, and whether it has a queued job in the end.
+    let mut cases = Vec::new();
+    for by in ["set", "tell", "outcome"] {
+        cases.extend([
+            (by, vec!["assigned"], "", true),
+            (by, vec!["queued"], "", true),
+            (by, vec!["assigned", "assigned", "queued"], "", true),
+            (by, vec!["queued"], "ran", false),
+            (by, vec!["assigned"], "reassigned", false),
+            (by, vec!["assigned"], "closed", false),
+        ]);
+    }
+    for (number, (by, exits, meanwhile, queued)) in cases.into_iter().enumerate() {
+        let case = format!("{by}, exits: {exits:?}, meanwhile: {meanwhile:?}");
+        let task = crate::api_types::TaskCreate { title: case.clone(), project: Some("AJB".into()), reporter: Some(by.into()), ..Default::default() };
+        let ticket = TaskService::create(&mut Storage::new(&tasks_dir), task).expect("ticket").id;
+        let job_id = format!("job-dev2296-{number}");
+        let mut state = unit_job_state(&job_id);
+        state.record.ticket_id = ticket.clone();
+        state.record.tasks_dir = tasks_dir.clone();
+        state.record.workspace_root = workspace.clone();
+        state.record.agent_logs_dir = Some(logs_dir.clone());
+        init_log(&job_id, &ticket, None);
+        JOB_REGISTRY.lock().expect("registry").jobs.insert(job_id.clone(), state);
+        let record =
+            agent_active_jobs::ActiveJob { ticket_id: ticket.clone(), runner: "command".into(), session_id: None, ..orphan_record(&job_id, None, false) };
+        agent_active_jobs::register(&tasks_dir, &record);
+        if by == "outcome" {
+            let outcome = crate::api_types::JobOutcome { holder: job_id.clone(), assignee: Some("@review".into()), ..Default::default() };
+            agent_active_jobs::record_outcome(&tasks_dir, &outcome).expect("outcome");
+        }
+        let exits_at = |point: &'static str, work: &dyn Fn()| {
+            checkpoint_fault::set_exits_at(Some(point));
+            let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
+            checkpoint_fault::set_exits_at(None);
+            ended.is_err()
+        };
+        assert!(exits_at(exits[0], &|| finalize_job(&job_id, &ticket, Some(0), &[], &tasks_dir, &config)), "{case}: the exit");
+        JOB_REGISTRY.lock().expect("registry").jobs.remove(&job_id);
+        let mut pending = agent_active_jobs::pending_outcomes(&tasks_dir);
+        pending.retain(|pending| pending.outcome.holder == job_id);
+        assert!(pending.is_empty(), "{case}: its owner still lives");
+        agent_active_jobs::orphan_pending_outcome(&tasks_dir, &job_id);
+
+        let task = || TaskService::get(&Storage::new(&tasks_dir), &ticket, None).expect("ticket");
+        assert_eq!(task().assignee.as_deref(), Some("@review"), "{case}: the ticket has its next agent");
+        let patch = |patch: crate::api_types::TaskUpdate| {
+            let context = crate::services::task_service::TaskUpdateContext::automation_disabled();
+            TaskService::update_with_context(&mut Storage::new(&tasks_dir), &ticket, patch, context).expect("update");
+        };
+        match meanwhile {
+            "ran" => {
+                assert!(AgentQueueService::remove(&tasks_dir, &ticket).expect("remove"), "{case}");
+                init_log(&format!("{job_id}-next"), &ticket, Some("review"));
+            }
+            "reassigned" => patch(crate::api_types::TaskUpdate { assignee: Some("ann".into()), ..Default::default() }),
+            "closed" => patch(crate::api_types::TaskUpdate { status: Some("Done".into()), ..Default::default() }),
+            _ => {}
+        }
+        let (before, moved) = (task().status, task().assignee);
+        for exit in &exits[1..] {
+            assert!(exits_at(exit, &|| AgentJobService::recover_orphaned_jobs(&tasks_dir)), "{case}: the replay's exit");
+        }
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+        let entries: Vec<_> = AgentQueueService::list_pending(&tasks_dir).expect("queue").into_iter().filter(|entry| entry.ticket_id == ticket).collect();
+        assert_eq!(entries.len(), usize::from(queued), "{case}: {entries:?}");
+        if let Some(entry) = entries.first() {
+            let (prompt, session) = match by {
+                "set" => (format!("Review {job_id}"), Some(AgentSession::Continue)),
+                "tell" => ("Look again".to_string(), Some(AgentSession::Continue)),
+                // The settings of the rule that assigns the same agent, as for an assignment by hand.
+                _ => (entry.prompt.clone(), Some(AgentSession::Continue)),
+            };
+            assert_eq!((entry.agent.as_str(), &entry.prompt, entry.session), ("review", &prompt, session), "{case}");
+        }
+        assert_eq!((task().status, task().assignee), (before, moved), "{case}: the ticket stays as it was");
+        let comments = task().comments.iter().filter(|comment| comment.text == "handed over").count();
+        // Someone's own change ends what the recorded one set off.
+        assert_eq!(comments, usize::from(by != "outcome" || meanwhile.is_empty() || meanwhile == "ran"), "{case}: {:?}", task().comments);
+        let events = AgentLogService::load_events(&workspace, &logs_dir, &job_id).expect("events");
+        let said = events.iter().filter(|event| event.message.as_deref().is_some_and(|text| text.contains("queued the @review job"))).count();
+        assert_eq!(said, usize::from(exits == ["assigned"] && meanwhile.is_empty()), "{case}: {events:?}");
+    }
+}
+
 #[test]
 fn a_job_saves_its_record_before_its_start_is_logged() {
     let queue = tempdir().expect("queue dir");
