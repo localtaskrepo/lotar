@@ -182,7 +182,7 @@ fn edit_one(
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
     let LoadedTask { full_id, project_prefix, mut task } = load_task(&mut ctx, id, project)?;
 
-    let autop_members_enabled = ctx.config.auto_populate_members;
+    let new_names_join = crate::config::members::new_names_join(&ctx.config, &ctx.tasks_dir.path, Some(&project_prefix));
     let stored = task.clone();
     let validator = CliValidator::new(&ctx.config).with_people(&ctx.tasks_dir.path, Some(&project_prefix), Some(&stored));
 
@@ -215,7 +215,7 @@ fn edit_one(
             task.reporter = None;
             patch.reporter = Some(String::new());
         } else {
-            let validation = if autop_members_enabled { validator.validate_reporter_allow_unknown(trimmed) } else { validator.validate_reporter(trimmed) };
+            let validation = if new_names_join { validator.validate_reporter_allow_unknown(trimmed) } else { validator.validate_reporter(trimmed) };
             let validated = validation.map_err(|e| format!("Reporter validation failed: {}", e))?;
             let resolved = resolve_me_alias_for_project(&validated, Some(ctx.tasks_dir.path.as_path()), Some(&project_prefix));
             task.reporter = resolved.clone();
@@ -229,7 +229,7 @@ fn edit_one(
             task.assignee = None;
             patch.assignee = Some(String::new());
         } else {
-            let validation = if autop_members_enabled { validator.validate_assignee_allow_unknown(trimmed) } else { validator.validate_assignee(trimmed) };
+            let validation = if new_names_join { validator.validate_assignee_allow_unknown(trimmed) } else { validator.validate_assignee(trimmed) };
             let validated = validation.map_err(|e| format!("Assignee validation failed: {}", e))?;
             let resolved = resolve_me_alias_for_project(&validated, Some(ctx.tasks_dir.path.as_path()), Some(&project_prefix));
             task.assignee = resolved.clone();
@@ -273,7 +273,7 @@ fn edit_one(
     #[expect(clippy::drop_non_drop, reason = "marks where the validator's borrow ends before the configuration is used again")]
     drop(validator);
 
-    plan_auto_populate_members(&mut ctx, &task);
+    plan_auto_populate_members(&mut ctx, &task, &project_prefix);
     ensure_membership(&ctx, &task, &project_prefix)?;
 
     if dry_run {

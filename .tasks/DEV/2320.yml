@@ -1,0 +1,64 @@
+title: 'lotar comment --check "npm test: passed" refuses the whole hand-off comment: accept a colon before the result'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T13:28:16.454844+00:00
+modified: 2026-12-29T13:28:58.398371+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1626
+  - DEV-2318
+  - DEV-1945
+  - DEV-1968
+  - DEV-2216
+  - DEV-2257
+  - DEV-2262
+  - DEV-2279
+description: |-
+  Agents write a check result as `<command>: passed` instead of `<command>=passed`. lotar then refuses the whole hand-off comment, and the agent has to send all of it again. The colon is an easy slip: the other hand-off options, `--commit` and `--dropped`, take `<sha>: <text>`.
+
+  **Evidence**
+  - 7 jobs from 2026-12-26 to 12-29, six of them Antigravity reviews: DEV-1945, DEV-1968, DEV-2216, DEV-2257, DEV-2262, DEV-2279, and one Claude job on GLIT-276. Every one got its comment through on a later try.
+  - In some of them the command after the comment still ran (`Task 'DEV-2257' updated successfully` below the error), so an agent that misses the error would leave a review without its comment. Not seen yet.
+  - Reproduced with 0.18.0-next.88: `lotar comment ABC-1 "s" --check "npm test: passed"` is refused with `needs "<command>=passed|failed|not_run[: reason]"`.
+  - DEV-1626 made the same parser accept `pass`, `fail` and `not run`, but only after `=`.
+
+  **Where:** `parse_report_check` in `crates/lotar-lib/src/cli/args/task.rs`.
+
+  **Proposal:** when no `=<result>` is found, read `<command>: <result>[: reason]` as well.
+
+  ## Done when
+  - [ ] `--check "npm test: passed"`, `"npm run lint:passed"` (no space) and `"phone round: not_run: none yet"` are saved with the command, the result and the reason, the same as with `=`.
+  - [ ] `=` wins: every value accepted today is saved exactly as before, also when its command or reason holds a colon and a result word, such as `x: passed=failed` and `x=failed: y: passed`.
+  - [ ] After a colon only the exact words `passed`, `failed` and `not_run` count, up to the end or the next colon. `npm test: passed before the change` stays refused.
+  - [ ] A value with two possible results after colons, such as `npm run test:failed: passed`, stays refused, with an error that shows the `=` form. Nothing is saved.
+  - [ ] A command that itself holds `=` works: `FOO=1 npm test: failed: x` is saved as failed, reason `x`.
+  - [ ] The documented form stays `<command>=<result>`; the help of `--check` says in a few words that a colon works too.
+  - [ ] Tests cover each case above; the first one fails before the fix.
+tags:
+- spare
+history:
+- at: 2026-12-29T13:28:22.934627+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1945","DEV-1968","DEV-2216","DEV-2257","DEV-2262","DEV-2279"]}'
+- at: 2026-12-29T13:28:27.037148+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-29T13:28:58.146855+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T13:28:58.398371+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

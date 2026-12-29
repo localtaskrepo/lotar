@@ -1,17 +1,47 @@
 title: GitHistory::value_history scans the whole repo when an uncommitted ticket shares trailing digits with a merged ticket
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T11:39:02.633822+00:00
-modified: 2026-12-29T12:46:01.548432+00:00
+modified: 2026-12-29T13:39:58.589981+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2299
   related:
   - DEV-2299
+  - DEV-2308
+comments:
+- date: 2026-12-29T13:39:05.033113+00:00
+  author: claude
+  text: |-
+    A ticket that isn't committed yet no longer makes lotar read the whole repository's history.
+
+    - Fix: `value_history` in `crates/lotar-lib/src/services/git_history/values.rs` returns an empty history when the ticket has no commits. Results stay the same.
+    - Test, in `dev2299_merged_branches_test.rs`: `TEST-1` uncommitted, `TEST-11` merged. It runs `history-by-field`, `stats status --time-in-status`, `stats time-in-status` and `effort --transitions`, and checks git's own trace for a log of every commit. It failed before the fix and passes now.
+    - Overlap: DEV-2308 changes the same two files. Both branches merge without a conflict (`git merge-tree`); I told its thread.
+  report:
+    commits:
+    - hash: 9b2527f4c
+      what: a ticket without commits returns an empty history; new test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run, the 4 git history test files (48 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261229T133137.487Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdfefb9fd27ffe01e0d93d172b6096d3764fb8b354ff373d0452efce9ebb6341
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82f7095828cf021fc3c62759ab199fb9a7539be064625599f561aad1b86d2e08
 description: |-
   When a ticket file is uncommitted (`events` is empty) and another ticket in the same project whose number ends with the same digits (e.g. `TEST-11` for `TEST-1`) had a merge commit, `GitHistory::follow_ticket` sets `merged = true` because its glob pathspec (`**/*1.[yY][mM][lL]`) matches the other ticket's merge.
 
@@ -21,8 +51,8 @@ description: |-
 
   ## Done when
 
-  - [ ] `GitHistory::value_history` returns an empty `ValueHistory` when `events.is_empty()` (e.g. `if !merged || events.is_empty()`), without invoking `commit_graph`.
-  - [ ] A test covers an uncommitted ticket (e.g. `TEST-1`) in a repository where a same-suffix ticket (`TEST-11`) was merged, verifying `history-by-field`, `time-in-status`, and `effort --transitions` return empty results without scanning unrelated commits.
+  - [x] `GitHistory::value_history` returns an empty `ValueHistory` when `events.is_empty()` (e.g. `if !merged || events.is_empty()`), without invoking `commit_graph`.
+  - [x] A test covers an uncommitted ticket (e.g. `TEST-1`) in a repository where a same-suffix ticket (`TEST-11`) was merged, verifying `history-by-field`, `time-in-status`, and `effort --transitions` return empty results without scanning unrelated commits.
 tags:
 - spare
 history:
@@ -47,3 +77,44 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T13:32:21.906082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:32:25.329843+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdfefb9fd27ffe01e0d93d172b6096d3764fb8b354ff373d0452efce9ebb6341
+- at: 2026-12-29T13:34:56.155871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2308"]}'
+- at: 2026-12-29T13:39:01.336154+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:39:03.840170+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:39:21.419604+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T13:39:58.589981+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82f7095828cf021fc3c62759ab199fb9a7539be064625599f561aad1b86d2e08
+fix_provider: claude

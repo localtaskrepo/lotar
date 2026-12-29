@@ -62,8 +62,8 @@ fn a_detected_name_replaces_only_the_name_line() {
 
 #[test]
 fn a_change_the_patch_cannot_express_falls_back_to_canonical_yaml() {
-    // The name is spelled `project.id`: patching in `project.name` would spell it twice.
-    let existing = "# dropped\nproject:\n  id: PRJ\n";
+    // The name is spelled twice: patching `project.name` would leave the old one in `project.id`.
+    let existing = "# dropped\nproject:\n  id: PRJ\n  name: PRJ\n";
     let mut cfg = lotar::config::normalization::parse_project_from_yaml_str("PRJ", existing).unwrap();
     cfg.project_name = "My Project".to_string();
     assert_eq!(

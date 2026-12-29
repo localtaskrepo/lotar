@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-27T01:41:27.855672+00:00
-modified: 2026-12-27T02:41:32.513857+00:00
+modified: 2026-12-29T13:28:22.924955+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1941
   - DEV-1937
   - DEV-1523
+  - DEV-2320
 comments:
 - date: 2026-12-27T01:55:48.288536+00:00
   author: claude
@@ -238,4 +239,9 @@ history:
   - field: tags
     old: cli, spare, live-closing
     new: cli, spare
+- at: 2026-12-29T13:28:22.924955+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2320"]}'
 fix_provider: claude

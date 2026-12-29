@@ -1,15 +1,28 @@
 title: 'macOS: a command can hang because a process started at the same time inherits its output pipe'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T13:16:02.915432+00:00
-modified: 2026-12-29T13:17:10.728221+00:00
+modified: 2026-12-29T13:39:00.469643+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2307
+comments:
+- date: 2026-12-29T13:39:00.469643+00:00
+  author: claude
+  text: |-
+    Plan: all of lotar's own process starts go through one place that holds a lock on macOS
+
+    - New `utils/spawn.rs` in `lotar-core` with `spawn`, `output` and `status`; the lock covers making the pipes and starting the child, not the child's run.
+    - A clippy rule (`disallowed-methods`) refuses direct starts outside tests, so new code can't miss it.
+    - Not covered by a lock in lotar: agent sessions. The harnessmux library starts those itself (`src/backend/acp_process.rs`, `amp.rs`). I will file a follow-up for that.
+    - Overlap: no running ticket touches these files.
+  job: job-20261229T131712.834Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb9aeb18dfc8a8f48ddd379735a57ad17bdc431d4f30ff0703eb5879c454af94
 description: |-
   On macOS a process can inherit the output pipe of another one that lotar starts at the same moment from a second thread. Whoever reads that pipe then waits until the wrong process ends, which for an agent job can be an hour. Found on DEV-2307 (2026-12-29).
 
@@ -27,7 +40,10 @@ description: |-
 
   ## Done when
   - [ ] a test that starts long and short children from two threads fails before the fix and passes after it
-  - [ ] the server's and the worker's process starts use the fix
+  - [ ] the server's and the worker's process starts use the fix: every start in lotar's own code goes through one place, and lint refuses a direct `spawn`, `output` or `status` outside tests
+  - [ ] a start that hangs (a folder macOS holds behind a permission prompt) doesn't block the other starts for good: they wait a limited time, then start without the lock
+  - [ ] Linux and Windows start processes as before (their pipes have no such gap)
+  - [ ] agent sessions, which the harnessmux library starts, are a follow-up ticket with its own Done when
 tags:
 - spare
 history:
@@ -47,3 +63,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T13:37:00.739801+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:37:16.096152+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb9aeb18dfc8a8f48ddd379735a57ad17bdc431d4f30ff0703eb5879c454af94
+- at: 2026-12-29T13:38:59.751982+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -1 lines

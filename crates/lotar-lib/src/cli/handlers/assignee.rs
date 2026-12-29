@@ -76,7 +76,8 @@ pub(super) fn validate_new_assignee(candidate: &str, task: &crate::storage::task
         return Ok(trimmed.to_string());
     }
     let validator = CliValidator::new(&ctx.config).with_people(&ctx.tasks_dir.path, ctx.effective_project.as_deref(), Some(task));
-    let validation = if ctx.config.auto_populate_members { validator.validate_assignee_allow_unknown(trimmed) } else { validator.validate_assignee(trimmed) };
+    let new_names_join = crate::config::members::new_names_join(&ctx.config, &ctx.tasks_dir.path, ctx.effective_project.as_deref());
+    let validation = if new_names_join { validator.validate_assignee_allow_unknown(trimmed) } else { validator.validate_assignee(trimmed) };
     Ok(validation.map_err(|e| format!("Assignee validation failed: {}", e))?)
 }
 

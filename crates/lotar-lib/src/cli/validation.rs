@@ -178,7 +178,8 @@ impl<'a> CliValidator<'a> {
         }
 
         let preview = self.member_preview(allowed);
-        Err(format!("{} '{}' is not in configured members. Allowed members: {}.", field_label, trimmed, preview).into())
+        let source = self.people.tasks_dir.map(|dir| crate::config::members::outside_list_note(dir, self.people.project)).unwrap_or_default();
+        Err(format!("{} '{}' is not in configured members. Allowed members: {}.{}", field_label, trimmed, preview, source).into())
     }
 
     fn normalized_members(&self) -> Vec<String> {

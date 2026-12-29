@@ -196,7 +196,7 @@ All task properties are validated against project configuration:
 - **Tags**: Each tag, also each one in a comma list, is validated against `tags` config; the error names the one that is not allowed and nothing is saved
 - **Custom Fields**: Validated for format and allowed values
 
-Task creation and any auto-populated project members are committed together through the coordinated task transaction. A failed task write does not leave a member/configuration update behind. `--dry-run` performs validation without writing either the task or project configuration.
+Task creation and any new name in the [members list](config.md#where-a-new-name-is-written) are committed together through the coordinated task transaction. A failed task write does not leave a member/configuration update behind. `--dry-run` performs validation without writing the task or any configuration.
 
 Configure validation rules with:
 ```bash

@@ -160,7 +160,7 @@ fn members_get_the_current_user() {
     let ws = workspace(Some("carol"), "strict_members: true\nmembers: [bob]\n");
     let (ok, text) = ws.cli(&["assignee", "1", "@ME"]);
     assert!(ok, "{text}");
-    let config = fs::read_to_string(ws.tasks_dir.join("DEMO/config.yml")).unwrap();
+    let config = fs::read_to_string(ws.tasks_dir.join("config.yml")).unwrap();
     assert!(config.contains("carol") && !config.contains("ME"), "{config}");
 }
 

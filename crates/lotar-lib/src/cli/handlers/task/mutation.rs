@@ -64,8 +64,11 @@ pub fn load_task(ctx: &mut TaskCommandContext, raw_id: &str, project: Option<&st
 }
 
 /// Plan membership validation without writing; TaskService re-plans and stages
-/// the project config under its coordinated update transaction.
-pub fn plan_auto_populate_members(ctx: &mut TaskCommandContext, task: &Task) {
+/// the config under its coordinated update transaction.
+pub fn plan_auto_populate_members(ctx: &mut TaskCommandContext, task: &Task, project_prefix: &str) {
+    if !crate::config::members::new_names_join(&ctx.config, &ctx.tasks_dir.path, Some(project_prefix)) {
+        return;
+    }
     let missing = TaskService::missing_members_for_task(task, &ctx.config);
     if missing.is_empty() {
         return;
@@ -82,7 +85,7 @@ pub fn plan_auto_populate_members(ctx: &mut TaskCommandContext, task: &Task) {
 }
 
 pub fn ensure_membership(ctx: &TaskCommandContext, task: &Task, project_prefix: &str) -> LoTaRResult<()> {
-    TaskService::enforce_membership(task, &ctx.config, project_prefix).map_err(|e| format!("Member validation failed: {}", e).into())
+    TaskService::enforce_membership(&ctx.tasks_dir.path, task, &ctx.config, project_prefix).map_err(|e| format!("Member validation failed: {}", e).into())
 }
 
 /// What a dry run would change, from `before` to `after`. JSON also has the

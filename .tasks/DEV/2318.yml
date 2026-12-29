@@ -1,12 +1,43 @@
 title: 'Spare pass (2026-12-25T07, round 22): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T13:12:09.487674+00:00
-modified: 2026-12-29T13:12:12.557497+00:00
+modified: 2026-12-29T13:28:44.442758+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2320
+  - DEV-2312
+comments:
+- date: 2026-12-29T13:28:31.787816+00:00
+  author: claude
+  text: |-
+    One small ticket filed; everything else I found is covered, rare or not lotar's. No code changed, nothing to commit.
+
+    - **[DEV-2320](https://lotar.pyxzl.net/task/DEV-2320)** (Feature, Low): agents write `--check "npm test: passed"` with a colon instead of `=`, and lotar refuses the whole hand-off comment. 7 jobs from 12-26 to 12-29, six of them Antigravity reviews; each had to send its comment again. Reproduced in a scratch workspace.
+
+    **Looked at, not filed**
+    - **Merges handed to an agent since 12-28:** mostly rebase conflicts in the repos' own files, then failed checks. Load is DEV-2312.
+    - **Other refused `lotar` commands:** the ones I opened were mostly agents testing lotar on purpose.
+    - **Codex:** no recurring `lotar` error in 112 sessions of 3 days.
+
+    **Read:** both evidence files (the middle of `communication.md` only in part), the scorecard, Claude sessions of 1.5 days (5 days for the colon error), Codex sessions, Antigravity job logs of 1.5 days, automation comments of all repos since 12-28.
+    **Not read:** outside sources. Antigravity's own logs hold no `lotar` errors my scan could find.
+
+    Filed: DEV-2320
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2320 waits as an unassigned Todo
+  job: job-20261229T131213.187Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d7164e301aedc9f08253464bb076728c9160a8a5492fc880eda758dbc8e9cd
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +68,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T13:23:45.545246+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:23:57.793453+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d7164e301aedc9f08253464bb076728c9160a8a5492fc880eda758dbc8e9cd
+- at: 2026-12-29T13:28:19.340545+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2320"]}'
+- at: 2026-12-29T13:28:33.170670+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2312"]}'
+- at: 2026-12-29T13:28:44.442758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

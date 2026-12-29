@@ -624,7 +624,7 @@ fn canonical_mapping<C: serde::Serialize>(cfg: &C, defaults: &C, layout: &[Key<C
 }
 
 /// Insert `value` at a dotted `path`, creating the mappings on the way.
-fn insert_at(root: &mut serde_yaml_ng::Mapping, path: &str, value: Value) {
+pub(crate) fn insert_at(root: &mut serde_yaml_ng::Mapping, path: &str, value: Value) {
     let mut keys = path.split('.').peekable();
     let mut level = root;
     while let Some(key) = keys.next() {

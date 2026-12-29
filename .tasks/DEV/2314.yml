@@ -1,18 +1,144 @@
 title: On a hub, Validate workspace and the dependency graph without a project cover only the server folder and still report complete
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T12:44:58.743811+00:00
-modified: 2026-12-29T13:11:44.059513+00:00
+modified: 2026-12-29T13:35:30.939650+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2311
   - DEV-1011
+comments:
+- date: 2026-12-29T13:27:31.739581+00:00
+  author: claude
+  text: |-
+    On a hub, Validate workspace and the dependency graph without a project now cover every served folder.
+
+    - **Check and graph:** issues, nodes and edges of all served folders in one answer, with one order and one `max_nodes` limit. A folder that can't be read fails the request with an error that names it.
+    - **Graph filters:** a `project` in `filters` finds a served folder's tickets. If a `project` parameter names another project, the parameter wins, as the docs already said (the ticket says "both apply").
+    - **Dependencies page:** **Fix** on a problem sends that ticket's project. **Fix relationships** without a project asks you to pick one, since a repair changes one repository.
+    - **Unchanged:** `POST /api/relationships/repair` still covers one folder. A server without a hub answers as before.
+    - **Failing test first:** the 5 tests in `dev2314_hub_relationships_test.rs` failed on the old code and pass now.
+    - **Overlap with main:** none; it merges cleanly.
+
+    Screenshots (example hub with projects APP and DESIGN; the long 390 px pages show the sticky header mid-page because they are full-page shots):
+
+    **dependencies-fix-problem-new**
+
+    ![dependencies-fix-problem-new-dark-1440](attachment:dependencies-fix-problem-new-dark-1440.de2db58ee9ad80e305a87564e6681712.png)
+    ![dependencies-fix-problem-new-dark-1920](attachment:dependencies-fix-problem-new-dark-1920.a96ec62982e0418f35540e20805eddc4.png)
+    ![dependencies-fix-problem-new-dark-390](attachment:dependencies-fix-problem-new-dark-390.dac60c7a13fb6b5d5daec064ce1355b9.png)
+    ![dependencies-fix-problem-new-light-1440](attachment:dependencies-fix-problem-new-light-1440.5cccb3403a558c1ff07a316c6f24f9dc.png)
+    ![dependencies-fix-problem-new-light-1920](attachment:dependencies-fix-problem-new-light-1920.d76a39ac15f96d832f9efcb14f9b4a3d.png)
+    ![dependencies-fix-problem-new-light-390](attachment:dependencies-fix-problem-new-light-390.bebf4d6121df48648243cebd1d7e7ec4.png)
+
+    **dependencies-fix-relationships-after**
+
+    ![dependencies-fix-relationships-after-dark-1440](attachment:dependencies-fix-relationships-after-dark-1440.74ea8bb02a70e9fea9d9b85607650676.png)
+    ![dependencies-fix-relationships-after-dark-1920](attachment:dependencies-fix-relationships-after-dark-1920.d6d777c53cf31260acc13b1c863faf77.png)
+    ![dependencies-fix-relationships-after-dark-390](attachment:dependencies-fix-relationships-after-dark-390.78ef56bce974e5b2b164fbcd9049b90b.png)
+    ![dependencies-fix-relationships-after-light-1440](attachment:dependencies-fix-relationships-after-light-1440.0781af4cbf8d6e798e720f92ef50e1b1.png)
+    ![dependencies-fix-relationships-after-light-1920](attachment:dependencies-fix-relationships-after-light-1920.77ab79e123a3fc49d153c25224ee6efa.png)
+    ![dependencies-fix-relationships-after-light-390](attachment:dependencies-fix-relationships-after-light-390.ccfc190f23997ed7f7d5429c5bc678cd.png)
+
+    **dependencies-fix-relationships-before**
+
+    ![dependencies-fix-relationships-before-dark-1440](attachment:dependencies-fix-relationships-before-dark-1440.3749ad6ad54c5fc7ea47185c6b0c1d75.png)
+    ![dependencies-fix-relationships-before-dark-1920](attachment:dependencies-fix-relationships-before-dark-1920.fa2ebe01386b97b886b6bcaf05454bff.png)
+    ![dependencies-fix-relationships-before-dark-390](attachment:dependencies-fix-relationships-before-dark-390.d01d0731495178d4055638cd0bc66141.png)
+    ![dependencies-fix-relationships-before-light-1440](attachment:dependencies-fix-relationships-before-light-1440.ccecac0c8032bf95b798e58c766e6d09.png)
+    ![dependencies-fix-relationships-before-light-1920](attachment:dependencies-fix-relationships-before-light-1920.9fbd2ee14a835b614b00e561cb2a5181.png)
+    ![dependencies-fix-relationships-before-light-390](attachment:dependencies-fix-relationships-before-light-390.ae3ffa996f254c6a200db8e6d254baa8.png)
+
+    **dependencies-validate-after**
+
+    ![dependencies-validate-after-dark-1440](attachment:dependencies-validate-after-dark-1440.aa3f8bf79dcf5dea6158b35552dca796.png)
+    ![dependencies-validate-after-dark-1920](attachment:dependencies-validate-after-dark-1920.095829846eba6ed85203cad85a3c12aa.png)
+    ![dependencies-validate-after-dark-390](attachment:dependencies-validate-after-dark-390.c5e50683a690a4c80f2bc67d44493da4.png)
+    ![dependencies-validate-after-light-1440](attachment:dependencies-validate-after-light-1440.0c53dc719f021abc5177e2a9680a2401.png)
+    ![dependencies-validate-after-light-1920](attachment:dependencies-validate-after-light-1920.f469389e5f63a673314d439e9d283d94.png)
+    ![dependencies-validate-after-light-390](attachment:dependencies-validate-after-light-390.46dbb6cc371081f49b31e5e33ee7ff1c.png)
+
+    **dependencies-validate-before**
+
+    ![dependencies-validate-before-dark-1440](attachment:dependencies-validate-before-dark-1440.90214ea225910a8a6657f69fe15997a2.png)
+    ![dependencies-validate-before-dark-1920](attachment:dependencies-validate-before-dark-1920.e5e30fb3cd4b56c7fe40b340174c168f.png)
+    ![dependencies-validate-before-dark-390](attachment:dependencies-validate-before-dark-390.192e6ada30e82d54c70e852be0a1184a.png)
+    ![dependencies-validate-before-light-1440](attachment:dependencies-validate-before-light-1440.31a4d7f19e7564906f201580ab1ea71a.png)
+    ![dependencies-validate-before-light-1920](attachment:dependencies-validate-before-light-1920.bef8041f591faac4d0217600be8dcc3a.png)
+    ![dependencies-validate-before-light-390](attachment:dependencies-validate-before-light-390.5ce34856c0361262c06ba973bcc9af3c.png)
+  report:
+    commits:
+    - hash: 0fd890f8e
+      what: hub-wide relationship check and graph, Dependencies page repair scope, docs, tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest (dev2314, relationship, graph, task_list, hub: 210 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent/DEV-2314
+  job: job-20261229T131119.920Z-12
+- date: 2026-12-29T13:30:43.761161+00:00
+  author: automation
+  text: 'Screenshot check passed: 30 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261229T133033.309Z-26
+- date: 2026-12-29T13:35:07.889952+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed commit `0fd890f8e` on `agent/DEV-2314` against `main` (`a2d291b75`), `DEV-2314`, `DEV-2311`, `DEV-1011`, and the 30 attached screenshots.
+
+    - **Scope & contracts:** `GET /api/relationships/check` (without `project`) and `GET /api/relationships/graph` (without `project` and `task_id`) cover every served folder via `hub::unscoped()` in `crates/lotar-lib/src/routes/relationships.rs` and `Folders` in `crates/lotar-tasks/src/services/relationships/folders.rs`, with combined `complete`, `revision`, unified ordering, single `max_nodes` limit, named errors for unreadable folders, and no file/lock writes in external folders. Keeping `project` parameter precedence over `filters.project` matches existing code and `docs/help/api-quick-reference.md`.
+    - **Dependencies UI:** `view/pages/Dependencies.vue` sends `projectPrefixOfTaskId(issue?.tasks[0])` when fixing a listed problem on a hub and asks to pick a project for unscoped **Fix relationships**. Help docs (`docs/help/serve.md`, `docs/help/api-quick-reference.md`, `docs/help/task.md`) and `docs/openapi.json` match.
+    - **Checks rerun (after `node ~/Development/standards/scripts/worktree.ts create`):**
+      - `npm run lint`: passed (0 warnings/errors).
+      - `cargo nextest run --cargo-profile dev -E 'test(/(dev2314|relationship|graph|task_list|hub)/)'`: 257 passed (including all 5 new tests in `crates/lotar-lib/tests/dev2314_hub_relationships_test.rs` and `hub_reads_create_no_files_in_an_external_folder`).
+      - `npm run test:changed`: passed (3 UI unit spec files / 54 tests, 9 smoke spec files / 30 tests including `smoke/tests/ui.hub-dependencies.smoke.spec.ts`).
+    - **UI review:** inspected the ticket's before/after/new screenshots across 1920, 1440, and 390 px in light and dark modes, and ran a live hub instance with `target/debug/lotar serve` to capture and inspect fresh after screenshots at 1440 and 390 px (`scrollWidth=390`, no overflow or visual defects; controls reachable at 390 px directly in the page header/toolbar and collapsible `Problems shown in this graph` section).
+    - **Findings / tickets filed:** none.
+  job: job-20261229T133050.586Z-27
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb66e1ffe55880c72252548c07a1068382d8df6855fcc19bc27f7439541a8f7
+- attachment: dependencies-fix-problem-new-dark-1440.de2db58ee9ad80e305a87564e6681712.png
+- attachment: dependencies-fix-problem-new-dark-1920.a96ec62982e0418f35540e20805eddc4.png
+- attachment: dependencies-fix-problem-new-dark-390.dac60c7a13fb6b5d5daec064ce1355b9.png
+- attachment: dependencies-fix-problem-new-light-1440.5cccb3403a558c1ff07a316c6f24f9dc.png
+- attachment: dependencies-fix-problem-new-light-1920.d76a39ac15f96d832f9efcb14f9b4a3d.png
+- attachment: dependencies-fix-problem-new-light-390.bebf4d6121df48648243cebd1d7e7ec4.png
+- attachment: dependencies-fix-relationships-after-dark-1440.74ea8bb02a70e9fea9d9b85607650676.png
+- attachment: dependencies-fix-relationships-after-dark-1920.d6d777c53cf31260acc13b1c863faf77.png
+- attachment: dependencies-fix-relationships-after-dark-390.78ef56bce974e5b2b164fbcd9049b90b.png
+- attachment: dependencies-fix-relationships-after-light-1440.0781af4cbf8d6e798e720f92ef50e1b1.png
+- attachment: dependencies-fix-relationships-after-light-1920.77ab79e123a3fc49d153c25224ee6efa.png
+- attachment: dependencies-fix-relationships-after-light-390.ccfc190f23997ed7f7d5429c5bc678cd.png
+- attachment: dependencies-fix-relationships-before-dark-1440.3749ad6ad54c5fc7ea47185c6b0c1d75.png
+- attachment: dependencies-fix-relationships-before-dark-1920.fa2ebe01386b97b886b6bcaf05454bff.png
+- attachment: dependencies-fix-relationships-before-dark-390.d01d0731495178d4055638cd0bc66141.png
+- attachment: dependencies-fix-relationships-before-light-1440.ccecac0c8032bf95b798e58c766e6d09.png
+- attachment: dependencies-fix-relationships-before-light-1920.9fbd2ee14a835b614b00e561cb2a5181.png
+- attachment: dependencies-fix-relationships-before-light-390.ae3ffa996f254c6a200db8e6d254baa8.png
+- attachment: dependencies-validate-after-dark-1440.aa3f8bf79dcf5dea6158b35552dca796.png
+- attachment: dependencies-validate-after-dark-1920.095829846eba6ed85203cad85a3c12aa.png
+- attachment: dependencies-validate-after-dark-390.c5e50683a690a4c80f2bc67d44493da4.png
+- attachment: dependencies-validate-after-light-1440.0c53dc719f021abc5177e2a9680a2401.png
+- attachment: dependencies-validate-after-light-1920.f469389e5f63a673314d439e9d283d94.png
+- attachment: dependencies-validate-after-light-390.46dbb6cc371081f49b31e5e33ee7ff1c.png
+- attachment: dependencies-validate-before-dark-1440.90214ea225910a8a6657f69fe15997a2.png
+- attachment: dependencies-validate-before-dark-1920.e5e30fb3cd4b56c7fe40b340174c168f.png
+- attachment: dependencies-validate-before-dark-390.192e6ada30e82d54c70e852be0a1184a.png
+- attachment: dependencies-validate-before-light-1440.31a4d7f19e7564906f201580ab1ea71a.png
+- attachment: dependencies-validate-before-light-1920.bef8041f591faac4d0217600be8dcc3a.png
+- attachment: dependencies-validate-before-light-390.5ce34856c0361262c06ba973bcc9af3c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbadd36f9c021fe9fe90eca550c163c01de23b2ee4e482b59bbb4d30b6379397
 description: |-
   On a [hub](docs/help/serve.md#hub) without a project picked, the relationship check and graph read only the server folder. **Validate workspace** on the Dependencies page can therefore say "No relationship problems found in the workspace" while a served repository has broken links, and the graph leaves out the other repositories' tickets. The answer says `complete: true`, so nothing hints at the gap. The ticket list, project list and activity feed cover every served folder.
 
@@ -38,15 +164,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: a hub with a broken link in a served folder, checked without a project.
-  - [ ] `GET /api/relationships/check` without `project` on a hub returns the issues of every served folder. `complete` is true only when every folder's check is complete. `revision` changes when any folder's does.
-  - [ ] `GET /api/relationships/graph` without `project` and `task_id` returns nodes, edges and issues of every served folder. `max_nodes` limits the whole answer, and `truncated` says when it did.
-  - [ ] A `project` in the graph's `filters` finds a served folder's tickets. `project` or `task_id` as a parameter still reads only the folder that holds it; when both a parameter and a filter name a project, both apply, as today.
-  - [ ] If one folder can't be read, the request fails with an error naming that folder, not a partial answer marked complete.
-  - [ ] These reads still create no files or locks in served folders (DEV-1011; `hub_reads_create_no_files_in_an_external_folder` passes).
-  - [ ] Dependencies page on a hub without a project: Validate workspace shows the served folders' problems. Fixing one listed problem sends that ticket's project. Fix relationships without a project never reports "nothing to fix" for folders it didn't look at: it covers them or asks for a project.
-  - [ ] A server without a hub, and `lotar task relationships check`, answer as before.
-  - [ ] `docs/help/serve.md`, `docs/help/api-quick-reference.md` and `docs/openapi.json` say which folders check, graph and repair cover on a hub.
+  - [x] A failing test first: a hub with a broken link in a served folder, checked without a project.
+  - [x] `GET /api/relationships/check` without `project` on a hub returns the issues of every served folder. `complete` is true only when every folder's check is complete. `revision` changes when any folder's does.
+  - [x] `GET /api/relationships/graph` without `project` and `task_id` returns nodes, edges and issues of every served folder. `max_nodes` limits the whole answer, and `truncated` says when it did.
+  - [x] A `project` in the graph's `filters` finds a served folder's tickets. `project` or `task_id` as a parameter still reads only the folder that holds it; when both a parameter and a filter name a project, both apply, as today.
+  - [x] If one folder can't be read, the request fails with an error naming that folder, not a partial answer marked complete.
+  - [x] These reads still create no files or locks in served folders (DEV-1011; `hub_reads_create_no_files_in_an_external_folder` passes).
+  - [x] Dependencies page on a hub without a project: Validate workspace shows the served folders' problems. Fixing one listed problem sends that ticket's project. Fix relationships without a project never reports "nothing to fix" for folders it didn't look at: it covers them or asks for a project.
+  - [x] A server without a hub, and `lotar task relationships check`, answer as before.
+  - [x] `docs/help/serve.md`, `docs/help/api-quick-reference.md` and `docs/openapi.json` say which folders check, graph and repair cover on a hub.
 tags:
 - ui
 - spare
@@ -83,3 +209,208 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb66e1ffe55880c72252548c07a1068382d8df6855fcc19bc27f7439541a8f7
+- at: 2026-12-29T13:25:58.331780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-fix-problem-new-dark-1440.de2db58ee9ad80e305a87564e6681712.png, attachment:dependencies-fix-problem-new-dark-1920.a96ec62982e0418f35540e20805eddc4.png, attachment:dependencies-fix-problem-new-dark-390.dac60c7a13fb6b5d5daec064ce1355b9.png, attachment:dependencies-fix-problem-new-light-1440.5cccb3403a558c1ff07a316c6f24f9dc.png, attachment:dependencies-fix-problem-new-light-1920.d76a39ac15f96d832f9efcb14f9b4a3d.png, attachment:dependencies-fix-problem-new-light-390.bebf4d6121df48648243cebd1d7e7ec4.png, attachment:dependencies-fix-relationships-after-dark-1440.74ea8bb02a70e9fea9d9b85607650676.png, attachment:dependencies-fix-relationships-after-dark-1920.d6d777c53cf31260acc13b1c863faf77.png, attachment:dependencies-fix-relationships-after-dark-390.78ef56bce974e5b2b164fbcd9049b90b.png, attachment:dependencies-fix-relationships-after-light-1440.0781af4cbf8d6e798e720f92ef50e1b1.png, attachment:dependencies-fix-relationships-after-light-1920.77ab79e123a3fc49d153c25224ee6efa.png, attachment:dependencies-fix-relationships-after-light-390.ccfc190f23997ed7f7d5429c5bc678cd.png, attachment:dependencies-fix-relationships-before-dark-1440.3749ad6ad54c5fc7ea47185c6b0c1d75.png, attachment:dependencies-fix-relationships-before-dark-1920.fa2ebe01386b97b886b6bcaf05454bff.png, attachment:dependencies-fix-relationships-before-dark-390.d01d0731495178d4055638cd0bc66141.png, attachment:dependencies-fix-relationships-before-light-1440.ccecac0c8032bf95b798e58c766e6d09.png, attachment:dependencies-fix-relationships-before-light-1920.9fbd2ee14a835b614b00e561cb2a5181.png, attachment:dependencies-fix-relationships-before-light-390.ae3ffa996f254c6a200db8e6d254baa8.png, attachment:dependencies-validate-after-dark-1440.aa3f8bf79dcf5dea6158b35552dca796.png, attachment:dependencies-validate-after-dark-1920.095829846eba6ed85203cad85a3c12aa.png, attachment:dependencies-validate-after-dark-390.c5e50683a690a4c80f2bc67d44493da4.png, attachment:dependencies-validate-after-light-1440.0c53dc719f021abc5177e2a9680a2401.png, attachment:dependencies-validate-after-light-1920.f469389e5f63a673314d439e9d283d94.png, attachment:dependencies-validate-after-light-390.46dbb6cc371081f49b31e5e33ee7ff1c.png, attachment:dependencies-validate-before-dark-1440.90214ea225910a8a6657f69fe15997a2.png, attachment:dependencies-validate-before-dark-1920.e5e30fb3cd4b56c7fe40b340174c168f.png, attachment:dependencies-validate-before-dark-390.192e6ada30e82d54c70e852be0a1184a.png, attachment:dependencies-validate-before-light-1440.31a4d7f19e7564906f201580ab1ea71a.png, attachment:dependencies-validate-before-light-1920.bef8041f591faac4d0217600be8dcc3a.png, attachment:dependencies-validate-before-light-390.5ce34856c0361262c06ba973bcc9af3c.png
+- at: 2026-12-29T13:26:03.249749+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:11.495240+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:22.528697+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:30.857603+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:34.406607+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:41.038006+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:47.250663+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:49.712930+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:26:53.145518+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:27:48.425107+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      On a hub, Validate workspace and the dependency graph without a project now cover every served folder.
+
+      - **Check and graph:** issues, nodes and edges of all served folders in one answer, with one order and one `max_nodes` limit. A folder that can't be read fails the request with an error that names it.
+      - **Graph filters:** a `project` in `filters` finds a served folder's tickets. If a `project` parameter names another project, the parameter wins, as the docs already said (the ticket says "both apply").
+      - **Dependencies page:** **Fix** on a problem sends that ticket's project. **Fix relationships** without a project asks you to pick one, since a repair changes one repository.
+      - **Unchanged:** `POST /api/relationships/repair` still covers one folder. A server without a hub answers as before.
+      - **Failing test first:** the 5 tests in `dev2314_hub_relationships_test.rs` failed on the old code and pass now.
+      - **Overlap with main:** none; it merges cleanly.
+
+      Screenshots (example hub with projects APP and DESIGN; the long 390 px pages show the sticky header mid-page because they are full-page shots):
+
+      **dependencies-fix-problem-new**
+
+      ![dependencies-fix-problem-new-dark-1440](attachment:dependencies-fix-problem-new-dark-1440.13030d3f349951c27f6338637213efc3.png)
+      ![dependencies-fix-problem-new-dark-1920](attachment:dependencies-fix-problem-new-dark-1920.406a1970edceebc712f0abf43393ddd2.png)
+      ![dependencies-fix-problem-new-dark-390](attachment:dependencies-fix-problem-new-dark-390.fb6e0d436603270a575d60f22badabf3.png)
+      ![dependencies-fix-problem-new-light-1440](attachment:dependencies-fix-problem-new-light-1440.b01582e95c58154d0729679552902461.png)
+      ![dependencies-fix-problem-new-light-1920](attachment:dependencies-fix-problem-new-light-1920.a25b8cbd7bdd084cb942ca3ee4c983ad.png)
+      ![dependencies-fix-problem-new-light-390](attachment:dependencies-fix-problem-new-light-390.4ac2f0794ad715c3b9de82f6bb6d2760.png)
+
+      **dependencies-fix-relationships-after**
+
+      ![dependencies-fix-relationships-after-dark-1440](attachment:dependencies-fix-relationships-after-dark-1440.7163c115558053d6831e4ec7be4a5387.png)
+      ![dependencies-fix-relationships-after-dark-1920](attachment:dependencies-fix-relationships-after-dark-1920.4d3c7a2bb45b60ad0243892d0406b1aa.png)
+      ![dependencies-fix-relationships-after-dark-390](attachment:dependencies-fix-relationships-after-dark-390.840d35acdabdaa918fa333632ee36aad.png)
+      ![dependencies-fix-relationships-after-light-1440](attachment:dependencies-fix-relationships-after-light-1440.c866d05f14d7d773d17ea1959a8eb2be.png)
+      ![dependencies-fix-relationships-after-light-1920](attachment:dependencies-fix-relationships-after-light-1920.67092c9b88035de75db70c015168fb1d.png)
+      ![dependencies-fix-relationships-after-light-390](attachment:dependencies-fix-relationships-after-light-390.cab4a4664a152d7cc16561b391adfd13.png)
+
+      **dependencies-fix-relationships-before**
+
+      ![dependencies-fix-relationships-before-dark-1440](attachment:dependencies-fix-relationships-before-dark-1440.4766ce74e3923f24f4dd11eb98059ce7.png)
+      ![dependencies-fix-relationships-before-dark-1920](attachment:dependencies-fix-relationships-before-dark-1920.b30dca65931031891e9173ce182f8d1f.png)
+      ![dependencies-fix-relationships-before-dark-390](attachment:dependencies-fix-relationships-before-dark-390.9885efe1808b897a1822df90f60a7fc9.png)
+      ![dependencies-fix-relationships-before-light-1440](attachment:dependencies-fix-relationships-before-light-1440.e3d94554ba68f3e3cee16ddfd357778f.png)
+      ![dependencies-fix-relationships-before-light-1920](attachment:dependencies-fix-relationships-before-light-1920.227d6971e06d0d1101cee1787fb964ec.png)
+      ![dependencies-fix-relationships-before-light-390](attachment:dependencies-fix-relationships-before-light-390.1a0534e6ea77da21e28829fe19aff8ea.png)
+
+      **dependencies-validate-after**
+
+      ![dependencies-validate-after-dark-1440](attachment:dependencies-validate-after-dark-1440.be23e54c43660cb626d2b9b826f3974d.png)
+      ![dependencies-validate-after-dark-1920](attachment:dependencies-validate-after-dark-1920.ff9e5dfa91b50cdd9d47fb8f7ae79534.png)
+      ![dependencies-validate-after-dark-390](attachment:dependencies-validate-after-dark-390.0327b916c1e89594d8a5ed89a50231d7.png)
+      ![dependencies-validate-after-light-1440](attachment:dependencies-validate-after-light-1440.41b0dd5c08bd115bfa2e02c4d6c21a12.png)
+      ![dependencies-validate-after-light-1920](attachment:dependencies-validate-after-light-1920.5b0aaf527c23b0118c5ac15ffcadcbd3.png)
+      ![dependencies-validate-after-light-390](attachment:dependencies-validate-after-light-390.2cca9b262682e567db8c37eea0b35b29.png)
+
+      **dependencies-validate-before**
+
+      ![dependencies-validate-before-dark-1440](attachment:dependencies-validate-before-dark-1440.43a9c1cee0ff3ad71cc868fdeb85f538.png)
+      ![dependencies-validate-before-dark-1920](attachment:dependencies-validate-before-dark-1920.1967e740aaaf121d33083bd4a303f3fe.png)
+      ![dependencies-validate-before-dark-390](attachment:dependencies-validate-before-dark-390.2a2f24c06026f2feb29cb9b4aaea4d81.png)
+      ![dependencies-validate-before-light-1440](attachment:dependencies-validate-before-light-1440.059f19cdaf557d8f845931741b674c11.png)
+      ![dependencies-validate-before-light-1920](attachment:dependencies-validate-before-light-1920.97ec6130297ff7bcf2bd96aff30e66be.png)
+      ![dependencies-validate-before-light-390](attachment:dependencies-validate-before-light-390.3f702a257c03f1c6da44823d8531c3c1.png)
+    new: |-
+      On a hub, Validate workspace and the dependency graph without a project now cover every served folder.
+
+      - **Check and graph:** issues, nodes and edges of all served folders in one answer, with one order and one `max_nodes` limit. A folder that can't be read fails the request with an error that names it.
+      - **Graph filters:** a `project` in `filters` finds a served folder's tickets. If a `project` parameter names another project, the parameter wins, as the docs already said (the ticket says "both apply").
+      - **Dependencies page:** **Fix** on a problem sends that ticket's project. **Fix relationships** without a project asks you to pick one, since a repair changes one repository.
+      - **Unchanged:** `POST /api/relationships/repair` still covers one folder. A server without a hub answers as before.
+      - **Failing test first:** the 5 tests in `dev2314_hub_relationships_test.rs` failed on the old code and pass now.
+      - **Overlap with main:** none; it merges cleanly.
+
+      Screenshots (example hub with projects APP and DESIGN; the long 390 px pages show the sticky header mid-page because they are full-page shots):
+
+      **dependencies-fix-problem-new**
+
+      ![dependencies-fix-problem-new-dark-1440](attachment:dependencies-fix-problem-new-dark-1440.de2db58ee9ad80e305a87564e6681712.png)
+      ![dependencies-fix-problem-new-dark-1920](attachment:dependencies-fix-problem-new-dark-1920.a96ec62982e0418f35540e20805eddc4.png)
+      ![dependencies-fix-problem-new-dark-390](attachment:dependencies-fix-problem-new-dark-390.dac60c7a13fb6b5d5daec064ce1355b9.png)
+      ![dependencies-fix-problem-new-light-1440](attachment:dependencies-fix-problem-new-light-1440.5cccb3403a558c1ff07a316c6f24f9dc.png)
+      ![dependencies-fix-problem-new-light-1920](attachment:dependencies-fix-problem-new-light-1920.d76a39ac15f96d832f9efcb14f9b4a3d.png)
+      ![dependencies-fix-problem-new-light-390](attachment:dependencies-fix-problem-new-light-390.bebf4d6121df48648243cebd1d7e7ec4.png)
+
+      **dependencies-fix-relationships-after**
+
+      ![dependencies-fix-relationships-after-dark-1440](attachment:dependencies-fix-relationships-after-dark-1440.74ea8bb02a70e9fea9d9b85607650676.png)
+      ![dependencies-fix-relationships-after-dark-1920](attachment:dependencies-fix-relationships-after-dark-1920.d6d777c53cf31260acc13b1c863faf77.png)
+      ![dependencies-fix-relationships-after-dark-390](attachment:dependencies-fix-relationships-after-dark-390.78ef56bce974e5b2b164fbcd9049b90b.png)
+      ![dependencies-fix-relationships-after-light-1440](attachment:dependencies-fix-relationships-after-light-1440.0781af4cbf8d6e798e720f92ef50e1b1.png)
+      ![dependencies-fix-relationships-after-light-1920](attachment:dependencies-fix-relationships-after-light-1920.77ab79e123a3fc49d153c25224ee6efa.png)
+      ![dependencies-fix-relationships-after-light-390](attachment:dependencies-fix-relationships-after-light-390.ccfc190f23997ed7f7d5429c5bc678cd.png)
+
+      **dependencies-fix-relationships-before**
+
+      ![dependencies-fix-relationships-before-dark-1440](attachment:dependencies-fix-relationships-before-dark-1440.3749ad6ad54c5fc7ea47185c6b0c1d75.png)
+      ![dependencies-fix-relationships-before-dark-1920](attachment:dependencies-fix-relationships-before-dark-1920.fa2ebe01386b97b886b6bcaf05454bff.png)
+      ![dependencies-fix-relationships-before-dark-390](attachment:dependencies-fix-relationships-before-dark-390.d01d0731495178d4055638cd0bc66141.png)
+      ![dependencies-fix-relationships-before-light-1440](attachment:dependencies-fix-relationships-before-light-1440.ccecac0c8032bf95b798e58c766e6d09.png)
+      ![dependencies-fix-relationships-before-light-1920](attachment:dependencies-fix-relationships-before-light-1920.9fbd2ee14a835b614b00e561cb2a5181.png)
+      ![dependencies-fix-relationships-before-light-390](attachment:dependencies-fix-relationships-before-light-390.ae3ffa996f254c6a200db8e6d254baa8.png)
+
+      **dependencies-validate-after**
+
+      ![dependencies-validate-after-dark-1440](attachment:dependencies-validate-after-dark-1440.aa3f8bf79dcf5dea6158b35552dca796.png)
+      ![dependencies-validate-after-dark-1920](attachment:dependencies-validate-after-dark-1920.095829846eba6ed85203cad85a3c12aa.png)
+      ![dependencies-validate-after-dark-390](attachment:dependencies-validate-after-dark-390.c5e50683a690a4c80f2bc67d44493da4.png)
+      ![dependencies-validate-after-light-1440](attachment:dependencies-validate-after-light-1440.0c53dc719f021abc5177e2a9680a2401.png)
+      ![dependencies-validate-after-light-1920](attachment:dependencies-validate-after-light-1920.f469389e5f63a673314d439e9d283d94.png)
+      ![dependencies-validate-after-light-390](attachment:dependencies-validate-after-light-390.46dbb6cc371081f49b31e5e33ee7ff1c.png)
+
+      **dependencies-validate-before**
+
+      ![dependencies-validate-before-dark-1440](attachment:dependencies-validate-before-dark-1440.90214ea225910a8a6657f69fe15997a2.png)
+      ![dependencies-validate-before-dark-1920](attachment:dependencies-validate-before-dark-1920.e5e30fb3cd4b56c7fe40b340174c168f.png)
+      ![dependencies-validate-before-dark-390](attachment:dependencies-validate-before-dark-390.192e6ada30e82d54c70e852be0a1184a.png)
+      ![dependencies-validate-before-light-1440](attachment:dependencies-validate-before-light-1440.31a4d7f19e7564906f201580ab1ea71a.png)
+      ![dependencies-validate-before-light-1920](attachment:dependencies-validate-before-light-1920.bef8041f591faac4d0217600be8dcc3a.png)
+      ![dependencies-validate-before-light-390](attachment:dependencies-validate-before-light-390.5ce34856c0361262c06ba973bcc9af3c.png)
+- at: 2026-12-29T13:28:03.327107+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T13:30:47.013769+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T13:31:00.599005+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbadd36f9c021fe9fe90eca550c163c01de23b2ee4e482b59bbb4d30b6379397
+- at: 2026-12-29T13:35:08.530997+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-29T13:35:30.939650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

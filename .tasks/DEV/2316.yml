@@ -1,17 +1,51 @@
 title: lotar task edit --due "" is refused, and the error does not name lotar due-date <ID> --clear
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T12:54:41.502075+00:00
-modified: 2026-12-29T13:00:07.852587+00:00
+modified: 2026-12-29T13:38:24.040611+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2313
   - DEV-1471
   - DEV-2000
+  - DEV-2296
+comments:
+- date: 2026-12-29T13:28:17.423986+00:00
+  author: claude
+  text: |-
+    `lotar edit <ID> --due ""` and `--effort ""` now clear the field, as `--assignee ""` does.
+
+    - **Dry run:** shows `Due: 2030-01-02 → (empty)` and writes nothing.
+    - **Own commands:** `lotar due-date <ID> ""` and `lotar effort <ID> ""` stay refused; the error now gives the command, e.g. `lotar due-date TST-1 --clear`.
+    - **Unchanged:** `--due garbage` is refused with the list of formats; `lotar add --due ""` is refused.
+    - **MCP and REST:** both could already clear the two fields with `null` or an empty string, so no follow-up ticket. The MCP test now covers the due date too.
+    - **Tests:** `dev2316_empty_value_clears_test.rs` and two cases in `dev1922_edit_preview_test.rs`. The clearing, dry-run and `--clear` cases failed before the fix.
+    - **Docs:** `lotar task edit --help` and `docs/help/task.md`, `due-date.md`, `effort.md`. The help text now also says an empty value clears the assignee and reporter.
+    - **Branch:** it started from an older copy of the DEV-2296 commit (`399fc19fb`); main has `a2d291b75` with the same code and newer ticket files. I rebased my one commit onto main, so the old copy is gone. No other overlap.
+  report:
+    commits:
+    - hash: 18cd98554
+      what: an empty --due or --effort in task edit clears the field; due-date and effort name --clear
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (207 tests: edit, due date, effort, dry run, MCP server)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts, no smoke spec reaches the change
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261229T130008.968Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f83583610d724a8b3fd11ba80180cd177bd126769ac8e0f5e6ec7526af9f406
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72bc68b2ecc61beee98671a9245a3424789764458704e3caf8e3de1c4f39bc92
 description: |-
   `lotar task edit` can set a due date but not remove one. The empty value that clears the assignee is refused for the due date, and the error only lists date formats, so an agent has to look for the command that does it.
 
@@ -39,12 +73,12 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar task edit <ID> --due ""` and `--effort ""` clear the field, and `--dry-run` shows the change without writing it
-  - [ ] `lotar due-date <ID> ""` and `lotar effort <ID> ""` fail with an error that names `--clear`
-  - [ ] An invalid value such as `--due garbage` is still refused with the list of formats
-  - [ ] Tests cover each case; the test for `--due ""` failed before the fix
-  - [ ] `lotar task edit --help` and `docs/help/task.md` say that an empty value clears the due date and the effort
-  - [ ] MCP and REST are checked: either they can clear both fields, or a ticket says what is missing
+  - [x] `lotar task edit <ID> --due ""` and `--effort ""` clear the field, and `--dry-run` shows the change without writing it
+  - [x] `lotar due-date <ID> ""` and `lotar effort <ID> ""` fail with an error that names `--clear`
+  - [x] An invalid value such as `--due garbage` is still refused with the list of formats
+  - [x] Tests cover each case; the test for `--due ""` failed before the fix
+  - [x] `lotar task edit --help` and `docs/help/task.md` say that an empty value clears the due date and the effort
+  - [x] MCP and REST are checked: either they can clear both fields, or a ticket says what is missing
 tags:
 - cli
 - spare
@@ -75,3 +109,39 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T13:19:03.424888+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:19:08.885115+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f83583610d724a8b3fd11ba80180cd177bd126769ac8e0f5e6ec7526af9f406
+- at: 2026-12-29T13:28:16.685054+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-29T13:28:21.385711+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2296"]}'
+- at: 2026-12-29T13:28:36.902054+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T13:38:24.040611+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72bc68b2ecc61beee98671a9245a3424789764458704e3caf8e3de1c4f39bc92
+fix_provider: claude

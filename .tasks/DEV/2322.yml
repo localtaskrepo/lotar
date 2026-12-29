@@ -1,0 +1,74 @@
+title: 'lotar comment --review: a finding at src/b.rs:42:5 or src/a.rs:7-9 stores the line number as part of the file name'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T13:37:15.711502+00:00
+modified: 2026-12-29T13:39:15.126543+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2315
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afc1f6cffe4e7bdbd1ba67392d3ac4b84e34d19505bf6a14a512ef545efad08
+description: |-
+  `lotar comment --review` reads a finding as `[<file>[:<line>]: ]<summary>`. Two common ways to write a location are split wrongly, without a message:
+
+  | Written | Stored now |
+  | --- | --- |
+  | `src/b.rs:42:5: col` (file, line, column, as compilers print it) | `file: src/b.rs:42`, `line: 5` |
+  | `src/a.rs:7-9: range` | `file: src/a.rs:7-9`, no `line` |
+  | `src/c.rs:12,15: list` | `file: src/c.rs:12,15`, no `line` |
+
+  The first case names a wrong line. Scripts and REST or MCP readers of `review.findings` get a `file` that doesn't exist. The prose in the comment's `text` still reads as written, so people see little of it.
+
+  Reproduced on 2026-12-29 in a scratch project with the installed lotar:
+
+  ```sh
+  lotar comment 1 --review block --commit abc1234 --finding "src/a.rs:7-9: range" --blocker "src/b.rs:42:5: col" --blocker "src/c.rs:12,15: list" "sum"
+  ```
+
+  Cause: `parse_finding` in `crates/lotar-tasks/src/services/task_reviews.rs` splits at the last `:` and takes only a plain number. None of the 5 findings with a file in this repo's tickets has such a location yet, so this is Low.
+
+  The rule below is a proposal (claude), not an owner decision: `line` is the first line named. What `line` can't hold stays readable in the summary.
+
+  ## Done when
+
+  - [ ] A failing test comes first, beside `parse_finding_reads_file_and_line`.
+  - [ ] `src/b.rs:42:5: col` stores `file: src/b.rs`, `line: 42`; the column is dropped.
+  - [ ] `src/a.rs:7-9: range` stores `file: src/a.rs`, `line: 7`, and the summary keeps the range, such as `range (lines 7-9)`. `src/c.rs:12,15: list` does the same with `line: 12` and `(lines 12,15)`.
+  - [ ] Unchanged: `src/main.rs:42: x`, `README.md: x`, `Note: x`, and a `:` part that is no line number (`src/a.rs:main: x`), which stays in the file as now.
+  - [ ] A line of 0 is still refused in every form (`src/a.rs:0-3: x`, `src/a.rs:0:5: x`).
+  - [ ] `--finding` and `--blocker` behave the same. Reviews already stored are not rewritten; REST and MCP take `file` and `line` as separate fields and don't change.
+  - [ ] `docs/help/comment.md` (Reviews) names the accepted forms.
+tags:
+- spare
+history:
+- at: 2026-12-29T13:37:26.605180+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T13:38:29.377736+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T13:38:29.937529+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T13:39:06.624213+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:39:15.126543+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afc1f6cffe4e7bdbd1ba67392d3ac4b84e34d19505bf6a14a512ef545efad08

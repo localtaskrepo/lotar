@@ -13,6 +13,7 @@
 //! - `candidate`: one validated candidate per config-set operation (DEV-71)
 //! - `fields`: the single catalog of field scopes, aliases and inspect labels (DEV-113)
 //! - `lock`: the storage lock around a read and write of a config file (DEV-2258)
+//! - `members`: where the members list in use comes from, and where a new name joins it (DEV-2293)
 //! - `persistence`: File I/O operations for configuration files
 //! - `resolution`: Configuration merging and resolution logic
 //! - `validation`: Configuration validation system
@@ -29,6 +30,7 @@ pub mod golden;
 pub mod instance;
 pub mod lock;
 pub mod manager;
+pub mod members;
 pub mod normalization;
 pub mod operations;
 pub mod persistence;

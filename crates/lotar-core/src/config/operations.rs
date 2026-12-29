@@ -468,53 +468,17 @@ pub fn preserving_project_yaml(tasks_dir: &Path, project_prefix: &str, config: &
     crate::config::normalization::to_project_yaml_preserving(project_prefix, existing.as_deref(), config)
 }
 
-/// Compute the project config that auto-population would write, without
-/// writing it. Returns `None` when no member changes are needed; otherwise the
-/// updated config (for the caller to persist or stage transactionally, DEV-55)
-/// and the effective member list.
-pub fn plan_auto_populated_project_config(
-    tasks_dir: &Path,
-    project_prefix: &str,
-    base_members: &[String],
-    new_members: &[String],
-) -> Result<Option<(crate::config::types::ProjectConfig, Vec<String>)>, ConfigError> {
-    if new_members.is_empty() {
-        return Ok(None);
-    }
-
-    let mut project_config = crate::config::persistence::load_project_config_from_dir(project_prefix, tasks_dir)?;
-    // The first config of an existing project gives it no name: named after
-    // its prefix, it would no longer be found by its full name (DEV-1694).
-    if tasks_dir.join(project_prefix).is_dir() && !crate::utils::paths::project_config_path(tasks_dir, project_prefix).exists() {
-        project_config.project_name.clear();
-    }
-
-    let mut effective: Vec<String> = if let Some(existing) = project_config.members.clone() {
-        existing
-    } else {
-        base_members.iter().map(|value| value.trim().to_string()).filter(|value| !value.is_empty()).collect()
-    };
-
-    let mut changed = false;
-    for candidate in new_members {
-        let trimmed = candidate.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let already_present = effective.iter().any(|existing| existing.eq_ignore_ascii_case(trimmed));
-        if !already_present {
-            effective.push(trimmed.to_string());
-            changed = true;
-        }
-    }
-
-    if !changed {
-        return Ok(None);
-    }
-
-    effective.sort_by_key(|a| a.to_ascii_lowercase());
-    project_config.members = Some(effective.clone());
-    Ok(Some((project_config, effective)))
+/// The global counterpart of [`preserving_project_yaml`]; a pinned
+/// `server.port` stays pinned.
+pub fn preserving_global_yaml(tasks_dir: &Path, config: &GlobalConfig) -> String {
+    let path = crate::utils::paths::global_config_path(tasks_dir);
+    let explicit_server_port = crate::config::persistence::config_file_server_port(&path, "global config").ok().flatten().is_some();
+    let existing = fs::read_to_string(&path).ok();
+    crate::config::normalization::to_global_yaml_preserving(
+        existing.as_deref(),
+        config,
+        crate::config::normalization::GlobalYamlOptions { explicit_server_port },
+    )
 }
 
 /// Update a specific field in global or project configuration.

@@ -1,11 +1,11 @@
 title: A rule's agent provider and model use the ticket's fields from before the event
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T11:06:20.667681+00:00
-modified: 2026-12-29T13:16:45.886236+00:00
+modified: 2026-12-29T13:18:54.075129+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -108,6 +108,33 @@ comments:
       reason: STD-1609 runs it
     next: Review again
   job: job-20261229T131144.257Z-13
+- date: 2026-12-29T13:18:30.081025+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Re-reviewed commit `0198aedc7` on `agent/DEV-2307`; the blocking test hang and multi-threaded `set_var` issue from the previous round are resolved.
+
+    - **Rework verified (`crates/lotar-lib/tests/dev2307_agent_settings_after_rules_test.rs:112-135`):** `a_follow_up_to_a_running_job_takes_the_fields_too` now spawns `lotar agent run --wait` on the test's single thread (eliminating both the macOS concurrent-spawn pipe-inheritance hang and the multi-threaded `set_var` call), caps the `sh` wait loop at 1800 iterations (3 min), and fails cleanly after 60 s if the job does not start.
+    - **`wall-clock` omission accepted:** keeping the test out of `.config/nextest.toml`'s `wall-clock` group matches `.config/nextest.toml` and `.github/skills/testing-strategy/SKILL.md` since its 60 s deadline only catches a hang and the root cause was not load. Follow-up `DEV-2319` is filed and linked for the general macOS pipe-inheritance risk in `lotar`.
+    - **Implementation & docs:** `crates/lotar-agent/src/services/automation_service.rs` and `docs/help/automation.md` meet all "Done when" criteria, preserve backwards-compatible `PendingEndAction` deserialization (`#[serde(default)]`), and have no conflicting commits on `main`.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, targeted `nextest` (10 tests), 20x stress run of `a_follow_up_to_a_running_job_takes_the_fields_too`, `npm run lint:agent`, and `npm run test:changed` (4/4 in `view/__tests__/docLinks.spec.ts`) all passed; worktree is clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2307_/) + test(/a_resumed_job_end_starts/)' --status-level pass
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(=dev2307_agent_settings_after_rules_test::a_follow_up_to_a_running_job_takes_the_fields_too)' --stress-count 20
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: standards scripts/outside-issues.test.ts
+      result: not_run
+      reason: covered by STD-1609 once DEV-2307 and STD-1587 land
+  job: job-20261229T131631.170Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A093beac26e89cb1f005c5d01036fe129899a4ea29d055e721854f0e4701e387a
@@ -233,4 +260,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A075a9eaee2f28fa42eb049acc3e2fd9f9ddf690f88ca80ac55e0c65ad53cd30a
+- at: 2026-12-29T13:18:31.345568+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-29T13:18:54.075129+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
 fix_provider: claude

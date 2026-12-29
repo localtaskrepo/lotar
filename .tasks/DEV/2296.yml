@@ -1,11 +1,10 @@
 title: An exit between a job end's ticket change and queueing the next agent leaves the ticket in review with no job
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T10:23:17.778151+00:00
-modified: 2026-12-29T13:11:32.197281+00:00
+modified: 2026-12-29T13:28:21.385109+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -15,6 +14,10 @@ relationships:
   - DEV-2292
   - DEV-2297
   - DEV-2317
+  - DEV-2294
+  - DEV-2302
+  - DEV-1523
+  - DEV-2316
 comments:
 - date: 2026-12-29T10:54:09.139951+00:00
   author: claude
@@ -69,9 +72,54 @@ comments:
       result: passed
     next: Merge branch agent/DEV-2296
   job: job-20261229T105421.461Z-1
+- date: 2026-12-29T13:19:26.743354+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2296` is in `main`.
+
+    - The lotar process that pushed `ccc43ffedc00` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - Waited 16 min after CI for the merge of DEV-2302, then DEV-2294 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `ccc43ffedc00`: https://github.com/localtaskrepo/lotar/actions/runs/52523636493
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2296` onto `main` (`4cd875e4a0f6`): `399fc19fbb52`
+    - The CI run passed on `ccc43ffedc00`, and the rebase onto `main` was clean: `399fc19fbb52` landed without a new run
+    - Fast-forwarded `main` to `399fc19fbb52`
+    - Amended the pending `.tasks` changes into the merged commit: `a2d291b7532f`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2307.yml
+     M .tasks/DEV/2312.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a2d291b75
+      what: DEV-2296 An exit between a job end's ticket change and queueing the next agent leaves the ticket in review with no job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52523636493, on `ccc43ffedc00` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52523636493, on `ccc43ffedc00` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52523636493, on `ccc43ffedc00` before a clean rebase'
+- date: 2026-12-29T13:22:32.612374+00:00
+  author: automation
+  text: DEV-2296 is on main (`@localtaskrepo/lotar` at `a2d291b75`, `step lotar` at `a2d291b75`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a2d291b7532f6077502e078f2d92dcd21468640d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e2d5e91fef7c47b03190a5364dc7eeea49eef24aa5f4106391a67abc827972b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A735370f8670a68cfe787738028ff4a88406607b8268d2af81d2e6647f94344bb
+releases:
+- 34
 description: |-
   When `lotar serve` exits (an upgrade, a stop signal) while a job's end rule hands the ticket to the next agent, the ticket can end up assigned to that agent with no job queued and nothing on the ticket or in the job log that says so. It then waits about 30 minutes until the standards live check restarts it as "Stalled … with no lotar job".
 
@@ -106,7 +154,6 @@ description: |-
 tags:
 - health
 - spare
-- job-paused
 history:
 - at: 2026-12-29T10:23:20.316014+00:00
   actor: claude
@@ -188,4 +235,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2317"]}'
+- at: 2026-12-29T13:19:27.235200+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2294","DEV-2302"]}'
+- at: 2026-12-29T13:19:29.736070+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, job-paused
+    new: health, spare, live-pending
+- at: 2026-12-29T13:22:30.126207+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T13:22:37.741222+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T13:22:43.897300+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-29T13:22:47.816718+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T13:22:56.366274+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T13:22:57.977578+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-29T13:28:21.385109+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2316"]}'
 fix_provider: claude

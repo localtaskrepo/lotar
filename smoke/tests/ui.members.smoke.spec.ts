@@ -124,7 +124,7 @@ describe('UI strict member smoke scenarios', () => {
         }
     });
 
-    it('auto-populates members when assigning a new reporter with strict members disabled', async () => {
+    it('adds a new reporter to the shared members list with strict members disabled', async () => {
         const workspace = await SmokeWorkspace.create();
 
         try {
@@ -206,29 +206,15 @@ describe('UI strict member smoke scenarios', () => {
                 projectPrefix = path.basename(path.dirname(detectedTaskPath));
             }
 
+            // The list in use is the shared one: the new name joins it, and the project gets no copy (DEV-2293).
+            const sharedConfig = parse(await workspace.read('.tasks/config.yml')) as Record<string, any>;
+            expect(sharedConfig.default.members).toEqual(['allowed@example.com', 'ui-autopop@example.com']);
+
             const projectConfigPath = path.join(workspace.tasksDir, projectPrefix, 'config.yml');
-            const configDeadline = Date.now() + 10_000;
-            let contents = '';
-            while (Date.now() < configDeadline) {
-                if (await fs.pathExists(projectConfigPath)) {
-                    contents = await fs.readFile(projectConfigPath, 'utf8');
-                    if (contents.includes('ui-autopop@example.com')) {
-                        break;
-                    }
-                }
-                await new Promise((resolve) => setTimeout(resolve, 200));
-            }
-
-            expect(contents).toContain('ui-autopop@example.com');
-
-            const projectConfig = parse(contents) as Record<string, any>;
-            const members = Array.isArray(projectConfig.members)
-                ? (projectConfig.members as string[])
-                : Array.isArray(projectConfig.default?.members)
-                  ? (projectConfig.default.members as string[])
-                  : [];
-            expect(members).toContain('allowed@example.com');
-            expect(members).toContain('ui-autopop@example.com');
+            const projectConfig = (await fs.pathExists(projectConfigPath))
+                ? await fs.readFile(projectConfigPath, 'utf8')
+                : '';
+            expect(projectConfig).not.toContain('members');
         } finally {
             await workspace.dispose();
         }

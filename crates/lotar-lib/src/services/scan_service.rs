@@ -101,7 +101,7 @@ impl<'a> FindingCheck<'a> {
             validator.validate_custom_field(name, value).map_err(|err| format!("Attribute '{name}': {err}"))?;
         }
         if let Some(assignee) = &mut attrs.assignee {
-            if config.auto_populate_members {
+            if crate::config::members::new_names_join(config, self.tasks_root, Some(&self.project)) {
                 *assignee = validator.validate_assignee_allow_unknown(assignee)?;
             } else {
                 *assignee = validator.validate_assignee(assignee)?;

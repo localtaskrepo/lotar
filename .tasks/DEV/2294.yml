@@ -1,17 +1,17 @@
 title: 'Help pages contradict lotar: LOTAR_DEFAULT_REPORTER against the project''s default reporter, and when auto.populate_members adds names'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T09:50:37.600423+00:00
-modified: 2026-12-29T13:18:17.676888+00:00
+modified: 2026-12-29T13:23:52.776095+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2289
   - DEV-2293
   - DEV-2302
+  - DEV-2296
 comments:
 - date: 2026-12-29T10:24:30.374785+00:00
   author: claude
@@ -98,6 +98,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52523529794, on `02a42aafe8c2` before a clean rebase'
+- date: 2026-12-29T13:23:30.317913+00:00
+  author: automation
+  text: DEV-2294 is on main (`@localtaskrepo/lotar` at `4cd875e4a`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa42b4e0988da00581d26aa2ce225e13efad546c70edf6c6871a46497845e851
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81d74ec885621668b098894fb17e2b70b36f386276c150b8132ce90b37f001c7
@@ -117,7 +120,6 @@ tags:
 - docs
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-29T09:50:42.830445+00:00
   actor: claude
@@ -202,4 +204,32 @@ history:
   - field: tags
     old: docs, spare, small-diff
     new: docs, spare, small-diff, live-pending
+- at: 2026-12-29T13:19:27.234573+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2296"]}'
+- at: 2026-12-29T13:23:36.530959+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2026-12-29T13:23:40.795267+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T13:23:50.768220+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T13:23:52.776095+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
+    new: docs, spare, small-diff
 fix_provider: claude

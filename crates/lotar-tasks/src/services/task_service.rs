@@ -685,8 +685,8 @@ impl TaskService {
     pub fn preview_create(storage: &Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<()> {
         let project_name = options.project_name.clone();
         let NewTask { task, project, config, .. } = Self::new_task(storage, req, options)?;
-        let (config, _) = Self::plan_project_config(&storage.root_path, &project, project_name.as_deref(), &task, config)?;
-        Self::enforce_membership(&task, &config, &project)?;
+        let (config, _) = Self::plan_configs(&storage.root_path, &project, project_name.as_deref(), &task, config, None)?;
+        Self::enforce_membership(&storage.root_path, &task, &config, &project)?;
         let id = format!("{project}-{}", StorageOperations::get_current_id(&storage.root_path.join(&project)) + 1);
         let check = crate::hooks::get().prepare_create_check(storage, &project);
         Self::check_refusal(storage, check.as_deref(), &id, None, &task, &config)
@@ -869,16 +869,15 @@ impl TaskService {
     /// Sets `write_started` right before the first file of the task is written.
     fn create_marking_write(storage: &mut Storage, req: TaskCreate, options: CreateOptions, write_started: &mut bool) -> LoTaRResult<TaskDTO> {
         let (project_name, skip_automation) = (options.project_name.clone(), options.skip_automation);
-        let NewTask { task: t, project, config, sprints: desired_set } = Self::new_task(storage, req, options)?;
+        let NewTask { task: t, project, sprints: desired_set, .. } = Self::new_task(storage, req, options)?;
 
         // Coordinated transaction (DEV-55): task file, sprint memberships, and
-        // any auto-populated project config are validated in full and then
+        // any auto-populated config are validated in full and then
         // published together under the sprints + project locks. Any failure
         // before or during publication leaves every affected file unchanged
         // (rollback failure retains the journal and fails closed); automation
         // and events run only after the commit.
         let project_path = storage.root_path.join(&project);
-        let config_path = crate::utils::paths::project_config_path(&storage.root_path, &project);
 
         let cache = crate::services::relationships::RelationshipCache::for_change(storage, &t.relationships);
         if !desired_set.is_empty() {
@@ -889,17 +888,8 @@ impl TaskService {
         let (id, config, config_populated, counterparts) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
             let mut txn = crate::services::relationships::begin_create(&storage.root_path, &project, &t.relationships)?;
-            let (id, config, config_populated) = Self::stage_create(
-                &mut txn,
-                storage,
-                &project_path,
-                &config_path,
-                (&project, project_name.as_deref()),
-                &t,
-                &desired_set,
-                config.clone(),
-                cache,
-            )?;
+            let (id, config, config_populated) =
+                Self::stage_create(&mut txn, storage, &project_path, (&project, project_name.as_deref()), &t, &desired_set, cache)?;
             Self::check_refusal(storage, create_check.as_deref(), &id, None, &t, &config)?;
             let counterparts = crate::services::relationships::stage_task_change(
                 &mut txn,
@@ -960,24 +950,24 @@ impl TaskService {
     }
 
     /// Stage every write a task creation needs under the coordinated
-    /// transaction: sprint memberships, auto-populated project config, and the
+    /// transaction: sprint memberships, auto-populated configs, and the
     /// new task file itself. Returns the allocated task ID. Any error here
     /// leaves the workspace untouched, except the fail-closed case where the
     /// transaction's own rollback cannot complete (journal retained).
-    #[expect(clippy::too_many_arguments, reason = "independent inputs from the single caller; bundling them only for this lint would not clarify the call")]
     fn stage_create(
         txn: &mut MultiFileTransaction,
         storage: &Storage,
         project_path: &Path,
-        config_path: &Path,
         (project, project_name): (&str, Option<&str>),
         t: &Task,
         desired_set: &BTreeSet<u32>,
-        config: ResolvedConfig,
         cache: &crate::services::relationships::RelationshipCache,
     ) -> LoTaRResult<(String, ResolvedConfig, bool)> {
-        let (config, config_yaml) = Self::plan_project_config(&storage.root_path, project, project_name, t, config)?;
-        Self::enforce_membership(t, &config, project)?;
+        // Read again: beginning the transaction may have rolled back the
+        // members a crashed write added (DEV-2293).
+        let config = Self::resolve_config_for_mutation(&storage.root_path, project)?;
+        let (config, config_writes) = Self::plan_configs(&storage.root_path, project, project_name, t, config, Some(&mut *txn))?;
+        Self::enforce_membership(&storage.root_path, t, &config, project)?;
 
         let mut records = SprintService::list(storage)?;
         let next_numeric_id = StorageOperations::get_current_id(project_path) + 1;
@@ -992,10 +982,7 @@ impl TaskService {
                 SprintService::stage_update(txn, &storage.root_path, record.id, record.sprint.clone())?;
             }
         }
-        let config_populated = config_yaml.is_some();
-        if let Some(yaml) = config_yaml {
-            txn.stage(config_path, yaml)?;
-        }
+        let config_populated = config_writes.stage(txn, &storage.root_path, project)?;
 
         let file_path = StorageOperations::get_file_path(project, next_numeric_id, &storage.root_path);
         let file_string = serde_yaml_ng::to_string(t)?;
@@ -1673,8 +1660,8 @@ impl TaskService {
 
         let effective_existing = Self::settle_defaults(&existing, &mut t, &config, explicit_reporter, explicit_assignee, explicit_tags);
 
-        let (config, config_yaml) = Self::plan_project_config(&storage.root_path, &derived, None, &t, config)?;
-        Self::enforce_membership(&t, &config, &derived)?;
+        let (config, config_writes) = Self::plan_configs(&storage.root_path, &derived, None, &t, config, Some(&mut txn))?;
+        Self::enforce_membership(&storage.root_path, &t, &config, &derived)?;
 
         // DEV-102 shared effective-no-op boundary: when the patch leaves
         // every comparable field effectively unchanged and sprint membership
@@ -1721,11 +1708,7 @@ impl TaskService {
                 }
             }
         }
-        let config_populated = config_yaml.is_some();
-        if let Some(yaml) = config_yaml {
-            let config_path = crate::utils::paths::project_config_path(&storage.root_path, &derived);
-            txn.stage(&config_path, yaml)?;
-        }
+        let config_populated = config_writes.stage(&mut txn, &storage.root_path, &derived)?;
         let counterparts = crate::services::relationships::stage_task_change(
             &mut txn,
             storage,
@@ -1846,8 +1829,8 @@ impl TaskService {
         let AppliedFields { mut task, changes, explicit_reporter, explicit_assignee, explicit_tags } =
             Self::apply_fields(storage, &project, &config, &existing, patch, parsed, None)?;
         let effective_existing = Self::settle_defaults(&existing, &mut task, &config, explicit_reporter, explicit_assignee, explicit_tags);
-        let (config, _) = Self::plan_project_config(&storage.root_path, &project, None, &task, config)?;
-        Self::enforce_membership(&task, &config, &project)?;
+        let (config, _) = Self::plan_configs(&storage.root_path, &project, None, &task, config, None)?;
+        Self::enforce_membership(&storage.root_path, &task, &config, &project)?;
         if Self::tasks_effectively_equal(&effective_existing, &task, &config, explicit_tags) {
             return Ok((effective_existing.clone(), effective_existing));
         }
@@ -3079,26 +3062,47 @@ impl TaskService {
         normalized.into_iter().collect()
     }
 
-    /// Plan the project config a create writes, without writing it: the
-    /// auto-populated members, and with `project_name` the project's name
-    /// when the config is new or still names the project by its prefix.
-    /// Returns the updated config (for validation and automation) plus the
-    /// exact config bytes to stage inside the transaction, so a validation or
-    /// publish failure can never leave a mutated config behind (DEV-55).
-    fn plan_project_config(
+    /// Plan the configs a ticket write changes, without writing them: the
+    /// members list a new name joins ([`crate::config::members`]), and with
+    /// `project_name` the project's name when its config is new or still names
+    /// the project by its prefix. Returns the updated config (for validation
+    /// and automation) plus the exact config bytes to stage inside the
+    /// transaction, so a validation or publish failure can never leave a
+    /// mutated config behind (DEV-55). A preview passes no `txn`.
+    fn plan_configs(
         tasks_root: &Path,
         project: &str,
         project_name: Option<&str>,
         task: &Task,
         mut config: ResolvedConfig,
-    ) -> LoTaRResult<(ResolvedConfig, Option<String>)> {
-        let missing = if project.trim().is_empty() || !config.auto_populate_members { Vec::new() } else { Self::missing_members_for_task(task, &config) };
-        let plan = crate::config::operations::plan_auto_populated_project_config(tasks_root, project, &config.members, &missing)
-            .map_err(|err| LoTaRError::ValidationError(format!("Failed to auto-populate members for project '{}': {}", project, err)))?;
-        let mut project_config = plan.map(|(project_config, effective)| {
-            config.members = effective;
-            project_config
-        });
+        txn: Option<&mut MultiFileTransaction>,
+    ) -> LoTaRResult<(ResolvedConfig, ConfigWrites)> {
+        use crate::config::members::{MembersSource, MembersWrite, members_source, plan_new_members};
+
+        let mut writes = ConfigWrites::default();
+        let mut project_config = None;
+        let missing = if project.trim().is_empty() { Vec::new() } else { Self::missing_members_for_task(task, &config) };
+        if !missing.is_empty() {
+            let mut source = members_source(tasks_root, Some(project));
+            if source == MembersSource::Global
+                && let Some(txn) = txn
+            {
+                // Other projects add names to this list too: read it again
+                // now that none can.
+                txn.lock_global_config()?;
+                source = members_source(tasks_root, Some(project));
+            }
+            let plan = plan_new_members(tasks_root, project, &source, &missing)
+                .map_err(|err| LoTaRError::ValidationError(format!("Failed to auto-populate members for project '{}': {}", project, err)))?;
+            if let Some((members, write)) = plan {
+                config.members = members;
+                match write {
+                    MembersWrite::Nothing => {}
+                    MembersWrite::Project(planned) => project_config = Some(*planned),
+                    MembersWrite::Global(yaml) => writes.global = Some(yaml),
+                }
+            }
+        }
         // Without one, the default project's when it is a full name (DEV-1694).
         let default_name =
             crate::config::resolution::override_project_name_for(&config.default_project, tasks_root).unwrap_or_else(|| config.default_project.clone());
@@ -3123,7 +3127,8 @@ impl TaskService {
                 project_config = Some(named);
             }
         }
-        Ok((config, project_config.map(|project_config| crate::config::operations::preserving_project_yaml(tasks_root, project, &project_config))))
+        writes.project = project_config.map(|project_config| crate::config::operations::preserving_project_yaml(tasks_root, project, &project_config));
+        Ok((config, writes))
     }
 
     /// `current` gives the ID a sprint entry means today (DEV-183).
@@ -3251,7 +3256,7 @@ impl TaskService {
         }
     }
 
-    pub fn enforce_membership(task: &Task, config: &ResolvedConfig, project: &str) -> LoTaRResult<()> {
+    pub fn enforce_membership(tasks_root: &Path, task: &Task, config: &ResolvedConfig, project: &str) -> LoTaRResult<()> {
         if !config.strict_members {
             return Ok(());
         }
@@ -3266,17 +3271,17 @@ impl TaskService {
         }
 
         if let Some(reporter) = task.reporter.as_deref() {
-            Self::enforce_member_value("Reporter", reporter, &allowed, project)?;
+            Self::enforce_member_value(tasks_root, "Reporter", reporter, &allowed, project)?;
         }
 
         if let Some(assignee) = task.assignee.as_deref() {
-            Self::enforce_member_value("Assignee", assignee, &allowed, project)?;
+            Self::enforce_member_value(tasks_root, "Assignee", assignee, &allowed, project)?;
         }
 
         Ok(())
     }
 
-    fn enforce_member_value(field_label: &str, value: &str, allowed: &[String], project: &str) -> LoTaRResult<()> {
+    fn enforce_member_value(tasks_root: &Path, field_label: &str, value: &str, allowed: &[String], project: &str) -> LoTaRResult<()> {
         let trimmed = value.trim();
         if trimmed.is_empty() {
             return Ok(());
@@ -3293,9 +3298,34 @@ impl TaskService {
         let preview = if preview_count <= 10 { allowed.join(", ") } else { format!("{} ... (+{} more)", allowed[..10].join(", "), preview_count - 10) };
 
         Err(LoTaRError::ValidationError(format!(
-            "{} '{}' is not in configured members for project '{}'. Allowed members: {}.",
-            field_label, trimmed, project, preview
+            "{} '{}' is not in configured members for project '{}'. Allowed members: {}.{}",
+            field_label,
+            trimmed,
+            project,
+            preview,
+            crate::config::members::outside_list_note(tasks_root, Some(project))
         )))
+    }
+}
+
+/// The YAML of each config a ticket write changes.
+#[derive(Default)]
+struct ConfigWrites {
+    global: Option<String>,
+    project: Option<String>,
+}
+
+impl ConfigWrites {
+    /// Stage them; whether there were any.
+    fn stage(self, txn: &mut MultiFileTransaction, tasks_root: &Path, project: &str) -> LoTaRResult<bool> {
+        let any = self.global.is_some() || self.project.is_some();
+        if let Some(yaml) = self.global {
+            txn.stage(&crate::utils::paths::global_config_path(tasks_root), yaml)?;
+        }
+        if let Some(yaml) = self.project {
+            txn.stage(&crate::utils::paths::project_config_path(tasks_root, project), yaml)?;
+        }
+        Ok(any)
     }
 }
 

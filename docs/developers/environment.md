@@ -35,7 +35,7 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | `default_status` | `LOTAR_DEFAULT_STATUS` | Status slug | Sets the initial workflow status. |
 | `members` | `LOTAR_MEMBERS` | JSON/YAML list or comma string | Replaces the members directory used by mention auto-complete. |
 | `strict_members` | `LOTAR_STRICT_MEMBERS` | `true`/`false` | When true, limits assignments to the declared members list. |
-| `auto_populate_members` | `LOTAR_AUTO_POPULATE_MEMBERS` | `true`/`false` | Automatically add new assignees/reporters into the members list. |
+| `auto_populate_members` | `LOTAR_AUTO_POPULATE_MEMBERS` | `true`/`false` | Add new assignees/reporters to the members list in use, unless it comes from outside the repository's files, such as `LOTAR_MEMBERS`. |
 | `auto_identity` | `LOTAR_AUTO_IDENTITY` | `true`/`false` | Enables identity guessing from local config when reporter/assignee is omitted. |
 | `auto_identity_git` | `LOTAR_AUTO_IDENTITY_GIT` | `true`/`false` | Extends identity detection with git config (name/email). |
 

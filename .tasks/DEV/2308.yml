@@ -1,17 +1,18 @@
 title: task history leaves out an edit made on a branch that still had the ticket outside the archive
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T11:13:51.780808+00:00
-modified: 2026-12-29T12:41:47.571701+00:00
+modified: 2026-12-29T13:38:21.271217+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2299
   related:
   - DEV-2299
+  - DEV-2309
 comments:
 - date: 2026-12-29T12:16:42.339094+00:00
   author: claude
@@ -53,8 +54,69 @@ comments:
       reason: the merge runs them
     next: 'When DEV-2299 is on main: git rebase --onto main 175a738dd, rerun the checks, then review'
   job: job-20261229T112050.710Z-14
+- date: 2026-12-29T13:34:53.242861+00:00
+  author: claude
+  text: |-
+    Ready for review: the fix now sits on `main` with DEV-2299 in it, and `task history` lists the edit made on `br`.
+
+    - **Wait is over:** DEV-2299 landed as `9646d6072`. I rebased onto `main` (`a2d291b75`) without conflicts and dropped the copy of its commit, so the branch has one commit, `9b18aeb29` (was `8b7b8b14f`).
+    - **Code:** unchanged since the last comment. All three "Done when" points are covered by tests that pass on the new base.
+    - **DEV-2309:** its agent is changing one condition in `values.rs` and adding a test to `dev2299_merged_branches_test.rs`. This branch doesn't touch that condition; both add to the same test file, so the second to merge may need a small rebase.
+  report:
+    commits:
+    - hash: 9b18aeb29
+      what: task history lists edits made on a branch that still had the ticket at its earlier path
+    dropped:
+    - hash: 175a738dd
+      what: copy of DEV-2299, which is on main as 9646d6072
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run (609 history, git, archive, move, effort and diff tests)
+      result: passed
+    - command: npm run -s test:changed
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run -s smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261229T133103.619Z-28
+- date: 2026-12-29T13:37:59.525491+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** single commit `9b18aeb29` on `agent/DEV-2308` above `main` (`a2d291b75`, with DEV-2299 `9646d6072`), touching `crates/lotar-lib/src/services/git_history/commits.rs`, `values.rs`, `crates/lotar-lib/tests/dev2299_merged_branches_test.rs`, and `docs/help/history.md`, plus all callers of `list_commits_for_task` and `ticket_commits`, and related tickets DEV-2299 and DEV-2309.
+    - **Done when:** `add_edits_at_earlier_paths` recovers edits made at earlier paths (pre-archive, pre-move, pre-project-rename) on merged branches, matching by non-empty `created` timestamp so another ticket reusing the path is excluded; merge commits remain excluded from both `task history` and `task diff --commit`; `docs/help/history.md` matches the behavior.
+    - **Checks:** `worktree.ts create`, `npm run -s lint:agent`, `npm run -s test:changed` (4/4 in `docLinks.spec.ts`), and targeted Rust nextest suites (`dev2299_merged_branches_test` 14/14 plus history/git_history/archive/move/diff) all passed cleanly with no modified files left behind.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2299_merged_branches_test|history|git_history|archive|move|diff/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2299_merged_branches_test::/)'
+      result: passed
+      reason: (14/14)
+    - command: npm run -s test:agent
+      result: not_run
+      reason: merge runs full suite
+    - command: npm run -s smoke
+      result: not_run
+      reason: merge runs smoke
+  job: job-20261229T133515.513Z-31
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1edec210020739134fcf3348e09a1bc56c20885c895ba5c004c09039afe08228
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ced54f3c77f7557b1b2a172ec8bd8c60dae358d41e6b4d9f7a96778e9663652
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37f79c02c0584b31bf156a7eff4d7d82e22c2969b0638760a657c1213daa69b4
 description: |-
   `lotar task history` misses a commit, and `lotar task diff --commit` refuses it, when a ticket was archived on one branch and edited later on another branch that was then merged.
 
@@ -131,5 +193,47 @@ history:
     new: InProgress
   - field: tags
     old: spare, waits
+    new: spare
+- at: 2026-12-29T13:31:21.842244+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ced54f3c77f7557b1b2a172ec8bd8c60dae358d41e6b4d9f7a96778e9663652
+- at: 2026-12-29T13:34:56.155377+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2309"]}'
+- at: 2026-12-29T13:35:11.722721+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T13:35:27.172186+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37f79c02c0584b31bf156a7eff4d7d82e22c2969b0638760a657c1213daa69b4
+- at: 2026-12-29T13:38:03.743755+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T13:38:21.271217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
     new: spare
 fix_provider: claude

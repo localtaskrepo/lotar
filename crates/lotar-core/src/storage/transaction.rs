@@ -1,7 +1,7 @@
 //! Coordinated multi-file transactions for task and sprint mutations (DEV-55).
 //!
 //! A transaction stages every file write or removal it intends to perform (task
-//! files, sprint files, project config), captures the exact original bytes of each
+//! files, sprint files, project and global config), captures the exact original bytes of each
 //! target, and then publishes all writes atomically-by-rename under exclusive
 //! advisory locks. Any publish failure rolls every file back to its original
 //! bytes (or removes files the transaction created) before the error is
@@ -20,9 +20,9 @@
 //!   server start; until then, files may hold a partially published state.
 //! - Rollback restores bytes, never directories: lock files and directories
 //!   created while acquiring locks remain behind.
-//! - Commands that change a project's config hold its task lock from reading
-//!   to writing the file ([`crate::config::lock`]), so none runs beside a
-//!   transaction on that project. An edit made by hand or by another program
+//! - Commands that change a project's config hold its task lock, and those that
+//!   change the global config the config lock, from reading to writing the file
+//!   ([`crate::config::lock`]), so none runs beside a transaction that stages it. An edit made by hand or by another program
 //!   takes no lock; a pending journal whose file was changed by one fails
 //!   closed instead of clobbering the edit.
 //! - No power-loss durability is claimed on ANY platform. The Unix fsyncs
@@ -39,9 +39,13 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::storage::safety::{LockBudget, StorageLock, acquire_storage_lock, acquire_storage_lock_briefly, atomic_write_bytes, atomic_write_file};
+use crate::storage::safety::{
+    CONFIG_LOCK_NAME, LockBudget, StorageLock, acquire_storage_lock, acquire_storage_lock_briefly, atomic_write_bytes, atomic_write_file,
+};
 
 pub const JOURNAL_FILE_NAME: &str = ".txn-pending.json";
+/// The global config, by its path in the tasks root.
+pub(crate) const GLOBAL_CONFIG: &str = "config.yml";
 const JOURNAL_VERSION: u32 = 1;
 
 /// Deterministic fault injection for tests. The hook lives under the
@@ -182,7 +186,8 @@ struct PendingJournal {
 
 /// Coordinates task, sprint, and project-config file writes so they either all
 /// land or all revert. Locks are acquired once in a deterministic order
-/// (sprints lock first, then per-project task locks in sorted prefix order) and
+/// (sprints lock first, then per-project task locks in sorted prefix order, then
+/// the global config's when the transaction may write it) and
 /// are held until the transaction is committed or dropped.
 #[derive(Debug)]
 pub struct MultiFileTransaction {
@@ -196,6 +201,8 @@ pub struct MultiFileTransaction {
     locked_prefixes: BTreeSet<String>,
     /// Projects intentionally left unlocked by a scoped relationship write.
     unlocked_prefixes: BTreeSet<String>,
+    /// The global config's lock is held, so it may be staged.
+    global_config_locked: bool,
     staged: Vec<StagedWrite>,
     committed: bool,
 }
@@ -213,7 +220,8 @@ impl MultiFileTransaction {
     /// directories whose files this transaction may write.
     ///
     /// Lock order is deterministic: the sprints lock first, then per-project
-    /// task locks in sorted prefix order. The acquired set is the union of the
+    /// task locks in sorted prefix order, then the global config's lock when a
+    /// pending journal lists it ([`Self::lock_global_config`]). The acquired set is the union of the
     /// caller's request and every project referenced by a pending journal,
     /// derived while already holding the sprints lock (the only lock through
     /// which journals are created), so recovery itself never restores a file
@@ -290,9 +298,8 @@ impl MultiFileTransaction {
             crate::storage::safety::validate_project_prefix(prefix).map_err(LoTaRError::ValidationError)?;
             sorted.insert(prefix.clone());
         }
-        for prefix in peek_pending_journal_projects(root, &journal_path)? {
-            sorted.insert(prefix);
-        }
+        let (journaled, global_config_locked) = peek_pending_journal(root, &journal_path)?;
+        sorted.extend(journaled);
         for prefix in &sorted {
             let project_dir = root.join(prefix);
             fs::create_dir_all(&project_dir)?;
@@ -305,6 +312,10 @@ impl MultiFileTransaction {
             }
         }
 
+        if global_config_locked {
+            locks.push(acquire_storage_lock_briefly(root, CONFIG_LOCK_NAME)?);
+        }
+
         recover_pending_journal(root, &journal_path)?;
 
         Ok(Begun::Locked(Box::new(Self {
@@ -313,9 +324,20 @@ impl MultiFileTransaction {
             _locks: locks,
             locked_prefixes: sorted,
             unlocked_prefixes: BTreeSet::new(),
+            global_config_locked,
             staged: Vec::new(),
             committed: false,
         })))
+    }
+
+    /// Take the global config's lock too, so this transaction may stage that
+    /// file (DEV-2293). Read the file after this, not before.
+    pub fn lock_global_config(&mut self) -> LoTaRResult<()> {
+        if !self.global_config_locked {
+            self._locks.push(acquire_storage_lock_briefly(&self.root, CONFIG_LOCK_NAME)?);
+            self.global_config_locked = true;
+        }
+        Ok(())
     }
 
     pub fn ensure_no_unexpected_projects(&self) -> LoTaRResult<()> {
@@ -339,8 +361,8 @@ impl MultiFileTransaction {
     }
 
     /// Stage `contents` for the file at `path`, which must live inside the
-    /// transaction root, under a lock this transaction holds (a sprint file or
-    /// a file inside a locked project), and must not traverse or be a symlink.
+    /// transaction root, under a lock this transaction holds (a sprint file,
+    /// a file inside a locked project, or the global config once locked), and must not traverse or be a symlink.
     /// The file's current bytes are captured as the rollback image; staging a
     /// path twice or staging a no-op write is rejected.
     pub fn stage(&mut self, path: &Path, contents: String) -> LoTaRResult<()> {
@@ -366,7 +388,11 @@ impl MultiFileTransaction {
             return Err(LoTaRError::ValidationError(format!("Transaction cannot stage symlink '{}'", path.display())));
         }
         let owner = relative.split('/').next().unwrap_or_default();
-        if owner != "@sprints" && !self.locked_prefixes.contains(owner) {
+        if relative == GLOBAL_CONFIG {
+            if !self.global_config_locked {
+                return Err(LoTaRError::ValidationError(format!("Transaction cannot stage '{}': its lock is not held", path.display())));
+            }
+        } else if owner != "@sprints" && !self.locked_prefixes.contains(owner) {
             return Err(LoTaRError::ValidationError(format!("Transaction cannot stage '{}': project '{}' has no held task lock", path.display(), owner)));
         }
         if self.staged.iter().any(|w| w.relative == relative) {
@@ -695,13 +721,13 @@ fn sync_parent_dir(path: &Path) -> LoTaRResult<()> {
 }
 
 /// Read a pending journal and derive the set of project prefixes it touches,
-/// validating every path exactly like recovery would. Runs under the sprints
+/// and whether it touches the global config, validating every path exactly like recovery would. Runs under the sprints
 /// lock, where journals are created, so the answer cannot change before the
 /// derived task locks are acquired (review M1).
-fn peek_pending_journal_projects(root: &Path, journal_path: &Path) -> LoTaRResult<Vec<String>> {
+fn peek_pending_journal(root: &Path, journal_path: &Path) -> LoTaRResult<(BTreeSet<String>, bool)> {
     let raw = match fs::read_to_string(journal_path) {
         Ok(raw) => raw,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok((BTreeSet::new(), false)),
         Err(err) => return Err(err.into()),
     };
     let journal: PendingJournal = serde_json::from_str(&raw).map_err(|err| {
@@ -718,23 +744,26 @@ fn peek_pending_journal_projects(root: &Path, journal_path: &Path) -> LoTaRResul
         )));
     }
     let mut projects: BTreeSet<String> = BTreeSet::new();
+    let mut global_config = false;
     for write in &journal.writes {
         // Full validation (traversal, symlinks, self-target) before trusting
         // any prefix, so a hostile journal cannot influence lock acquisition
         // toward paths recovery would later refuse.
         resolve_journal_relative_path(root, journal_path, &write.path)?;
-        if let Some(owner) = write.path.split('/').next()
+        if write.path == GLOBAL_CONFIG {
+            global_config = true;
+        } else if let Some(owner) = write.path.split('/').next()
             && owner != "@sprints"
         {
             crate::storage::safety::validate_project_prefix(owner).map_err(LoTaRError::ValidationError)?;
             projects.insert(owner.to_string());
         }
     }
-    Ok(projects.into_iter().collect())
+    Ok((projects, global_config))
 }
 
 /// Whether a pending journal lists a write under the top-level tasks-root
-/// entry `owner` (a project prefix or `@sprints`). A missing journal touches
+/// entry `owner` (a project prefix, `@sprints` or [`GLOBAL_CONFIG`]). A missing journal touches
 /// nothing; an unreadable or unparsable one fails closed and touches all.
 pub(crate) fn pending_journal_touches(journal_path: &Path, owner: &str) -> bool {
     let raw = match fs::read_to_string(journal_path) {

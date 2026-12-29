@@ -19,6 +19,7 @@ In a folder a `lotar serve` [hub](serve.md#hub) serves, the server folder's own 
 
 Notes:
 - The same chain powers CLI, REST, and MCP. Project-aware commands always resolve the project context first, so they inherit project-level overrides while env and CLI values still win. Use `--config KEY=VALUE` to temporarily override any field but `instance` without editing YAML (existing per-command flags stay available as shorthands).
+- `members` comes whole from the highest layer that has a list; lists don't merge. A new assignee or reporter is written to the repository file that holds the list in use, the project's config or `.tasks/config.yml`. A list from `--config`, the environment, home or an instance is never copied or changed: see [where a new name is written](config.md#where-a-new-name-is-written).
 - Automation toggles (`auto.set_reporter`, `auto.assign_on_status`, `auto.identity`, `auto.identity_git`, `auto.branch_infer_*`, etc.) default to true when unspecified and honor the same precedence chain.
 - `agent.worktree` merges key by key: a layer that sets some of its keys keeps the lower layers' other keys (see [Config reference](./config-reference.md)).
 - Fields that cannot be set per project skip the project layer. `tasks_folder` is a special case: only the home config can set it (see [Tasks directory resolution](#tasks-directory-resolution)).

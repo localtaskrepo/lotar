@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-29T07:12:38.043622+00:00
-modified: 2026-12-29T10:44:04.174062+00:00
+modified: 2026-12-29T13:28:22.928232+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2301
   - DEV-1523
   - DEV-2283
+  - DEV-2320
 comments:
 - date: 2026-12-29T07:26:40.682669+00:00
   author: claude
@@ -350,4 +351,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-29T13:28:22.928232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2320"]}'
 fix_provider: claude

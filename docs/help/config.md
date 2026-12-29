@@ -523,7 +523,7 @@ Explicit reporter edits retain their ordinary update semantics. See
 [status review policy](./status.md#review-resolution).
 
 Automation (defaults inherited from global):
-- `auto.populate_members` - Automatically add new assignees/reporters to the project member list, with or without `default.strict_members` (default: true)
+- `auto.populate_members` - Add new assignees/reporters to the [members list in use](#where-a-new-name-is-written), with or without `default.strict_members` (default: true)
 - `auto.set_reporter` - If true, set reporter automatically on create/update when missing
 - `auto.assign_on_status` - If true, the shared mutation service may assign the resolved current user on an effective status transition while unassigned; no-op transitions do not gain an owner. The standalone CLI status handler additionally uses the configured default/first state and may prefer CODEOWNERS when enabled. Do not infer CODEOWNERS parity across all mutation surfaces; see [Identity & Users](./identity.md).
 - `auto.codeowners_assign` - Enable CODEOWNERS fallback when auto-assigning on first status change
@@ -552,7 +552,7 @@ Automation (defaults inherited from global):
 - `default.tags` - Global default tags for new tasks
 - `default.priority` - Default task priority for all projects
 - `default.status` - Default task status for all projects
-- `members` - Global allowed members list (project overrides replace/extend)
+- `members` - Members list shared by every project without its own; a project's own `members` replaces it
 - `default.strict_members` - Enforce member list globally (projects can override)
 - `custom_fields` - Default custom fields for all projects
 - `ui.custom_fields_from` - Which custom fields the web UI offers: `config` (named ones), `scanned` (used ones) or `both` (default)
@@ -578,7 +578,7 @@ Automation (defaults inherited from global):
     - `auto.branch_infer_type` - Infer task type from branch name prefixes like feat/, fix/, chore/ (default: true)
     - `auto.branch_infer_status` - Infer status from `branch.status_aliases` using the first branch token (default: true)
     - `auto.branch_infer_priority` - Infer priority from `branch.priority_aliases` using the first branch token (default: true)
-    - `auto.populate_members` - Append new assignees/reporters to the configured members list, with or without `default.strict_members` (default: true)
+    - `auto.populate_members` - Add new assignees/reporters to the [members list in use](#where-a-new-name-is-written), with or without `default.strict_members` (default: true)
 
 Branch alias maps (global- and project-level):
 - `branch.type_aliases` - Map branch tokens to task types. Example: `{ feat: Feature, fix: Bug }`
@@ -586,7 +586,7 @@ Branch alias maps (global- and project-level):
 - `branch.priority_aliases` - Map branch tokens to priorities. Example: `{ hotfix: Critical }`
 
 Notes:
-- When `default.strict_members` is true, reporter and assignee must be listed in `members`. With `auto.populate_members` enabled (default), LoTaR automatically appends new identities to the project member list before validation. That write changes only the `members` list in the project's `config.yml`; comments and the other lines stay as written.
+- When `default.strict_members` is true, reporter and assignee must be listed in `members`. With `auto.populate_members` enabled (default), a new name joins the list first, unless the list comes from outside the repository's files: see [where a new name is written](#where-a-new-name-is-written).
 - Keys are matched case-insensitively (normalized to lowercase during parse/merge).
 - Project-level maps override/add to global maps. On conflict, project wins.
 - Aliases must map to values present in the project's `issue.*` lists; invalid entries are ignored at use time.
@@ -611,6 +611,21 @@ branch:
     priority_aliases:
         hotfix: Critical
 ```
+
+### Where a new name is written
+
+With `auto.populate_members` on, a ticket's new assignee or reporter joins the list the project uses, in the file that holds it:
+
+| The list in use comes from | A new name is written to |
+| --- | --- |
+| the project's own `members` | the project's `config.yml` |
+| `.tasks/config.yml` | `.tasks/config.yml`, for every project that uses it; the project's config gets no list |
+| `~/.lotar`, `LOTAR_MEMBERS`, `--config`, or a hub's instance config | no file |
+| nowhere: no layer has one | the project's `config.yml`, as its first list |
+
+A list from outside the repository's files isn't copied or changed: the ticket is saved without adding the name. With `default.strict_members`, a name missing from that list is refused, and the error says where the list comes from. A `.tasks/config.yml` that is a symbolic link counts as outside too.
+
+The write changes only `members`; comments and the other lines stay as written. It is saved together with the ticket: when one write fails, neither file changes. `--dry-run` writes nothing. See [precedence](precedence.md#configuration-precedence) for which list a project uses.
 
 ## Templates
 

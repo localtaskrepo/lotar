@@ -170,9 +170,8 @@ impl AddHandler {
             }
         };
 
-        let autop_members_enabled = config.auto_populate_members;
-
         let choice = Self::choose_project(project, effective_project.as_deref(), had_configured_default_project, resolver.path.as_path());
+        let new_names_join = crate::config::members::new_names_join(&config, &resolver.path, Some(&choice.prefix));
         let validator = CliValidator::new(&config).with_people(&resolver.path, Some(&choice.prefix), None);
         renderer.log_debug("add: arguments validated and normalized");
 
@@ -195,7 +194,7 @@ impl AddHandler {
 
         // Validate assignee if provided
         let validated_assignee = if let Some(ref assignee) = args.assignee {
-            let result = if autop_members_enabled { validator.validate_assignee_allow_unknown(assignee) } else { validator.validate_assignee(assignee) };
+            let result = if new_names_join { validator.validate_assignee_allow_unknown(assignee) } else { validator.validate_assignee(assignee) };
             Some(result.map_err(|e| format!("Assignee validation failed: {}", e))?)
         } else {
             config.default_assignee.clone().filter(|name| !crate::utils::member::names_nobody(name))
@@ -203,7 +202,7 @@ impl AddHandler {
 
         // Validate reporter if provided
         let explicit_reporter = if let Some(ref reporter) = args.reporter {
-            let result = if autop_members_enabled { validator.validate_reporter_allow_unknown(reporter) } else { validator.validate_reporter(reporter) };
+            let result = if new_names_join { validator.validate_reporter_allow_unknown(reporter) } else { validator.validate_reporter(reporter) };
             Some(result.map_err(|e| format!("Reporter validation failed: {}", e))?)
         } else {
             None
@@ -319,7 +318,7 @@ impl AddHandler {
         // transaction (DEV-89) so a validation or publish failure can never
         // leave a mutated project config behind.
         let mut pending: Vec<String> = Vec::new();
-        if autop_members_enabled {
+        if new_names_join {
             let mut seen: HashSet<String> = HashSet::new();
 
             let mut consider = |value: Option<&String>| {
@@ -352,7 +351,7 @@ impl AddHandler {
             config.members = merged;
         }
 
-        let validator = CliValidator::new(&config);
+        let validator = CliValidator::new(&config).with_people(&write_root, Some(&project_for_storage), None);
         validator.ensure_task_membership(&task).map_err(|e| format!("Member validation failed: {}", e))?;
 
         // Explicit initial status is validated against the final project

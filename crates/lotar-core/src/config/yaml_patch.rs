@@ -9,7 +9,8 @@ use serde_yaml_ng::{Mapping, Value};
 /// patched in, a field ends up spelled twice, or `verify` rejects the text:
 /// the caller then writes canonical YAML.
 pub(crate) fn patch(existing: &str, old: &str, new: &str, verify: impl Fn(&str) -> bool) -> Option<String> {
-    let (text, changes) = patch_changes(existing, old, new)?;
+    let before = crate::config::normalization::expand_dotted_keys(serde_yaml_ng::from_str(existing).ok()?).ok()?;
+    let (text, changes) = patch_changes(existing, old, new, |path, root| as_spelled(&before, path, root))?;
     let raw = crate::config::normalization::expand_dotted_keys(serde_yaml_ng::from_str(&text).ok()?).ok()?;
     if changes.iter().any(|path| spelled_twice(&raw, path)) {
         return None;
@@ -20,17 +21,19 @@ pub(crate) fn patch(existing: &str, old: &str, new: &str, verify: impl Fn(&str) 
 /// [`patch`] for a file whose keys have one spelling each, such as an
 /// automation file.
 pub fn patch_keys(existing: &str, old: &str, new: &str, verify: impl Fn(&str) -> bool) -> Option<String> {
-    let (text, _) = patch_changes(existing, old, new)?;
+    let (text, _) = patch_changes(existing, old, new, |path, _| path.to_vec())?;
     verify(&text).then_some(text)
 }
 
-/// The patched text and the paths that changed.
-fn patch_changes(existing: &str, old: &str, new: &str) -> Option<(String, Vec<Vec<String>>)> {
-    let new_root = canonical_mapping(new)?;
+/// The patched text and the paths that changed. `spelled` gives the path a
+/// changed value is written at, and puts the value there in the new root.
+fn patch_changes(existing: &str, old: &str, new: &str, spelled: impl Fn(&[String], &mut Mapping) -> Vec<String>) -> Option<(String, Vec<Vec<String>>)> {
+    let mut new_root = canonical_mapping(new)?;
     let mut changes = Vec::new();
     diff(&canonical_mapping(old)?, &new_root, &mut Vec::new(), &mut changes)?;
     let mut lines: Vec<String> = existing.lines().map(str::to_string).collect();
-    for path in &changes {
+    let written: Vec<_> = changes.iter().map(|path| spelled(path, &mut new_root)).collect();
+    for path in &written {
         apply(&mut lines, path, &new_root, 0);
     }
     Some((join_lines(&lines, existing), changes))
@@ -218,6 +221,30 @@ fn diff(old: &Mapping, new: &Mapping, path: &mut Vec<String>, out: &mut Vec<Vec<
     Some(())
 }
 
+/// The path of a changed value as the file `raw` spells its field, such as
+/// `default.members` for `members` (DEV-2293): `path` itself unless the file
+/// has the field only under another alias.
+fn as_spelled(raw: &Value, path: &[String], root: &mut Mapping) -> Vec<String> {
+    let has = |spelling: &str| spelling.split('.').try_fold(raw, |value, part| value.get(part)).is_some();
+    for len in 1..=path.len() {
+        let canonical = path[..len].join(".");
+        let Some(flat) = crate::config::fields::flat_for_alias(&canonical) else {
+            continue;
+        };
+        if has(&canonical) || has(flat) {
+            break;
+        }
+        let other = crate::config::fields::alias_paths().find(|(alias, field)| *field == flat && has(alias));
+        if let Some((alias, _)) = other {
+            if let Some(value) = lookup(root, &path[..len]).cloned() {
+                crate::config::normalization::insert_at(root, alias, value);
+            }
+            return alias.split('.').map(str::to_string).chain(path[len..].iter().cloned()).collect();
+        }
+    }
+    path.to_vec()
+}
+
 /// Whether a config field the change touches is set under two spellings
 /// (say flat `tags` and nested `issue.tags`), which the patch must not leave.
 fn spelled_twice(raw: &Value, path: &[String]) -> bool {
@@ -234,30 +261,33 @@ fn lookup<'a>(root: &'a Mapping, path: &[String]) -> Option<&'a Value> {
     rest.iter().try_fold(root.get(first.as_str())?, |value, part| value.get(part.as_str()))
 }
 
-/// One `key: value` entry of the file: its lines `line..end`, the key as
-/// spelled, the inline value and the comment after it.
+/// One `key: value` entry of the file: its lines `line..end`, the key without
+/// quotes, where in its line the value starts, the inline value and the
+/// comment after it.
 struct Entry {
     line: usize,
     end: usize,
     key: String,
+    value_at: usize,
     value: String,
     comment: Option<String>,
 }
 
 /// Write the new value at `path` (or remove it) into the lines of a mapping
-/// whose keys stand at `base`. The path is looked up level by level, also in
-/// dotted (`issue.types:`) and, at the top, flat (`issue_types:`) spellings; a
+/// whose keys stand at `base`. The key is changed where the file has it;
+/// otherwise the path is looked up level by level, also in dotted
+/// (`issue.types:`) and, at the top, flat (`issue_types:`) spellings, and a
 /// missing key is appended to the end of its parent block.
 fn apply(lines: &mut Vec<String>, path: &[String], root: &Mapping, base: usize) {
+    if let Some((entry, indent)) = locate(lines, path, (0, lines.len()), base, base == 0) {
+        let replacement = lookup(root, path).map(|value| replace(lines, &entry, indent, value)).unwrap_or_default();
+        lines.splice(entry.line..entry.end, replacement);
+        return;
+    }
     let (mut start, mut end, mut indent, mut depth) = (0, lines.len(), base, 0);
     while depth < path.len() {
-        let found = (depth..path.len()).find_map(|last| {
-            let dotted = path[depth..=last].join(".");
-            let flat = if depth == 0 && base == 0 { crate::config::fields::flat_for_alias(&dotted) } else { None };
-            find_entry(lines, start, end, indent, &dotted)
-                .or_else(|| flat.and_then(|flat| find_entry(lines, start, end, indent, flat)))
-                .map(|entry| (last, entry))
-        });
+        let found = (depth..path.len())
+            .find_map(|last| find_spelled(lines, (start, end), indent, &path[depth..=last], depth == 0 && base == 0).map(|entry| (last, entry)));
         let Some((last, entry)) = found else {
             if let Some(value) = lookup(root, &path[..=depth]) {
                 let at = without_trailing_blanks(lines, start, end);
@@ -287,10 +317,39 @@ fn apply(lines: &mut Vec<String>, path: &[String], root: &Mapping, base: usize) 
             (start, end, indent, depth) = (entry.line + 1, entry.end, child, last + 1);
             continue;
         }
+        if let Some(value) = lookup(root, path)
+            && let Some(edited) = edit_flow_entry(lines, &entry, &path[last + 1..], value)
+        {
+            lines.splice(entry.line..entry.end, edited);
+            return;
+        }
         let replacement = replace(lines, &entry, indent, value);
         lines.splice(entry.line..entry.end, replacement);
         return;
     }
+}
+
+/// The entry for the whole `path`, however its keys are split over sections
+/// and dotted keys, and its indent. A section that lacks the key doesn't hide
+/// a dotted key beside it.
+fn locate(lines: &[String], path: &[String], (start, end): (usize, usize), indent: usize, top: bool) -> Option<(Entry, usize)> {
+    (0..path.len()).rev().find_map(|last| {
+        let entry = find_spelled(lines, (start, end), indent, &path[..=last], top)?;
+        if last + 1 == path.len() {
+            return Some((entry, indent));
+        }
+        let child = child_indent(lines, &entry, indent)?;
+        locate(lines, &path[last + 1..], (entry.line + 1, entry.end), child, false)
+    })
+}
+
+/// The entry with the dotted key `path`, at the `top` also under its flat name.
+fn find_spelled(lines: &[String], (start, end): (usize, usize), indent: usize, path: &[String], top: bool) -> Option<Entry> {
+    let dotted = path.join(".");
+    find_entry(lines, start, end, indent, &dotted).or_else(|| {
+        let flat = crate::config::fields::flat_for_alias(&dotted).filter(|_| top)?;
+        find_entry(lines, start, end, indent, flat)
+    })
 }
 
 fn leading_spaces(line: &str) -> usize {
@@ -310,20 +369,17 @@ fn without_trailing_blanks(lines: &[String], start: usize, mut end: usize) -> us
 }
 
 fn find_entry(lines: &[String], start: usize, end: usize, indent: usize, key: &str) -> Option<Entry> {
-    let rest_of = |line: &str| -> Option<String> {
-        let rest = line.get(indent..)?.strip_prefix(key)?.strip_prefix(':')?;
-        rest.chars().next().is_none_or(char::is_whitespace).then(|| rest.to_string())
-    };
+    let rest_of = |line: &str| after_key(line.get(indent..)?, key).map(str::to_string);
     let (line, rest) =
         (start..end).find_map(|index| (leading_spaces(&lines[index]) == indent).then(|| rest_of(&lines[index])).flatten().map(|rest| (index, rest)))?;
     // The entry runs over comment and blank lines at any indent, deeper
-    // lines, and `- item` lines at its own indent; the comments after its
-    // last content line belong to the next key.
+    // lines, and `- item` lines and closing brackets at its own indent; the
+    // comments after its last content line belong to the next key.
     let mut stop = line + 1;
     while stop < end {
         let next = &lines[stop];
         let spaces = leading_spaces(next);
-        if !is_content(next) || spaces > indent || (spaces == indent && next[indent..].starts_with('-')) {
+        if !is_content(next) || spaces > indent || next[spaces..].starts_with([']', '}']) || (spaces == indent && next[indent..].starts_with('-')) {
             stop += 1;
         } else {
             break;
@@ -332,13 +388,28 @@ fn find_entry(lines: &[String], start: usize, end: usize, indent: usize, key: &s
     while stop > line + 1 && !is_content(&lines[stop - 1]) {
         stop -= 1;
     }
+    let value_at = lines[line].len() - rest.len();
     let (value, comment) = split_comment(&rest);
+    // A flow value ends with its bracket, at whatever indent its lines are.
+    if value.is_empty() || value.starts_with(['[', '{']) {
+        let text = lines[line..end].join("\n");
+        if let Some((_, close)) = flow_start(&text, value_at).and_then(|open| flow_items(&text, open)) {
+            stop = line + 1 + text[..close].matches('\n').count();
+        }
+    }
     if value.starts_with(['|', '>']) {
         // `#` lines at the end of a block text are part of it.
         let more = lines[stop..].iter().take_while(|line| !is_content(line)).collect::<Vec<_>>();
         stop += more.iter().rposition(|line| !line.trim().is_empty() && leading_spaces(line) > indent).map_or(0, |last| last + 1);
     }
-    Some(Entry { line, end: stop, key: key.to_string(), value, comment })
+    Some(Entry { line, end: stop, key: key.to_string(), value_at, value, comment })
+}
+
+/// The text after `key:`, the key plain or quoted.
+fn after_key<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let rest =
+        ["", "\"", "'"].iter().find_map(|quote| text.strip_prefix(quote)?.strip_prefix(key)?.strip_prefix(quote)?.trim_start_matches(' ').strip_prefix(':'))?;
+    rest.chars().next().is_none_or(char::is_whitespace).then_some(rest)
 }
 
 /// The indent of a block mapping's keys, `None` when the entry's value is
@@ -349,7 +420,7 @@ fn child_indent(lines: &[String], entry: &Entry, indent: usize) -> Option<usize>
     }
     match lines[entry.line + 1..entry.end].iter().find(|line| is_content(line)) {
         None => Some(indent + 2),
-        Some(line) if line.trim_start().starts_with('-') => None,
+        Some(line) if line.trim_start().starts_with(['-', '[', '{']) => None,
         Some(line) => Some(leading_spaces(line)),
     }
 }
@@ -357,6 +428,9 @@ fn child_indent(lines: &[String], entry: &Entry, indent: usize) -> Option<usize>
 /// The entry's new lines: a block keeps its key line (and comment) and item
 /// indent, a flow list stays a flow list, a scalar keeps its comment.
 fn replace(lines: &[String], entry: &Entry, indent: usize, value: &Value) -> Vec<String> {
+    if let Some(edited) = edit_flow_entry(lines, entry, &[], value) {
+        return edited;
+    }
     let block_value = match value {
         Value::Sequence(items) => !items.is_empty(),
         Value::Mapping(map) => !map.is_empty(),
@@ -389,9 +463,9 @@ fn replace(lines: &[String], entry: &Entry, indent: usize, value: &Value) -> Vec
     out
 }
 
-/// A block list of one-line scalar items that only loses items and gains
-/// new ones at its end: its remaining lines stay as written, with the
-/// comments between them.
+/// A block list of one-line scalar items that only loses and gains items: its
+/// remaining lines stay as written, with the comments between them. A new item
+/// follows the one it comes after in `value`.
 fn edit_scalar_items(lines: &[String], entry: &Entry, value: &Value) -> Option<Vec<String>> {
     let Value::Sequence(new_items) = value else {
         return None;
@@ -407,18 +481,178 @@ fn edit_scalar_items(lines: &[String], entry: &Entry, value: &Value) -> Option<V
         items.push((index, leading_spaces(line), item));
     }
     let kept: Vec<&Value> = items.iter().map(|(_, _, item)| item).filter(|item| new_items.contains(item)).collect();
-    if kept.is_empty() || new_items.len() < kept.len() || !new_items.iter().zip(&kept).all(|(new, old)| new == *old) {
+    let stays = |item: &Value| kept.contains(&item);
+    if kept.is_empty() || !new_items.iter().filter(|item| stays(item)).eq(kept.iter().copied()) {
         return None;
     }
-    let removed: Vec<usize> = items.iter().filter(|(_, _, item)| !new_items.contains(item)).map(|(index, _, _)| *index).collect();
     let pad = " ".repeat(items.first()?.1);
-    let added = new_items[kept.len()..].iter().flat_map(|item| yaml_lines(&Value::Sequence(vec![item.clone()]))).map(|line| format!("{pad}{line}"));
-    let mut out: Vec<String> = std::iter::once(lines[entry.line].clone())
-        .chain(body.iter().enumerate().filter(|(index, _)| !removed.contains(index)).map(|(_, line)| line.clone()))
-        .collect();
-    let at = out.iter().rposition(|line| is_content(line)).map_or(out.len(), |index| index + 1);
-    out.splice(at..at, added);
+    let mut added = new_items.iter().peekable();
+    let mut take_new = |out: &mut Vec<String>| {
+        while let Some(item) = added.next_if(|item| !stays(item)) {
+            out.extend(yaml_lines(&Value::Sequence(vec![item.clone()])).into_iter().map(|line| format!("{pad}{line}")));
+        }
+        added.next();
+    };
+    let mut out = vec![lines[entry.line].clone()];
+    let mut first = true;
+    for (index, line) in body.iter().enumerate() {
+        match items.iter().find(|(at, _, _)| *at == index) {
+            Some((_, _, item)) if stays(item) => {
+                if std::mem::take(&mut first) {
+                    take_new(&mut out);
+                }
+                out.push(line.clone());
+                take_new(&mut out);
+            }
+            Some(_) => {}
+            None => out.push(line.clone()),
+        }
+    }
     Some(out)
+}
+
+/// The entry's lines with the new items of the flow list at `path` below it
+/// added; everything else stays as written. `None` when there is no such
+/// list, or it changes in another way.
+fn edit_flow_entry(lines: &[String], entry: &Entry, path: &[String], value: &Value) -> Option<Vec<String>> {
+    let text = lines[entry.line..entry.end].join("\n");
+    let edited = add_flow_items(&text, flow_start(&text, entry.value_at)?, path, value.as_sequence()?)?;
+    Some(edited.split('\n').map(str::to_string).collect())
+}
+
+/// Where the flow list or mapping starts that is the value at `from`, after
+/// blanks and comments.
+fn flow_start(text: &str, from: usize) -> Option<usize> {
+    let mut at = from;
+    loop {
+        let rest = text[at..].trim_start();
+        at = text.len() - rest.len();
+        if !rest.starts_with('#') {
+            return rest.starts_with(['[', '{']).then_some(at);
+        }
+        at += rest.find('\n')?;
+    }
+}
+
+/// Where each item of the flow list or mapping opened at `open` starts and
+/// ends, without the blanks and comments around it, and where it closes.
+fn flow_items(text: &str, open: usize) -> Option<(Vec<(usize, usize)>, usize)> {
+    let mut items = Vec::new();
+    let mut item: Option<(usize, usize)> = None;
+    let (mut depth, mut quote, mut escaped, mut comment, mut previous) = (0_usize, None, false, false, ' ');
+    for (at, c) in text.char_indices().skip_while(|(at, _)| *at <= open) {
+        if comment {
+            comment = c != '\n';
+            previous = c;
+            continue;
+        }
+        let after_separator = previous.is_whitespace() || matches!(previous, '[' | '{' | ',');
+        match quote {
+            Some('"') if escaped => escaped = false,
+            Some('"') if c == '\\' => escaped = true,
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == '#' && after_separator => {
+                comment = true;
+                continue;
+            }
+            None if matches!(c, '\'' | '"') && after_separator => quote = Some(c),
+            None if matches!(c, '[' | '{') => depth += 1,
+            None if matches!(c, ']' | '}') && depth == 0 => {
+                items.extend(item);
+                return Some((items, at));
+            }
+            None if matches!(c, ']' | '}') => depth -= 1,
+            None if c == ',' && depth == 0 => {
+                items.push(item.take()?);
+                previous = c;
+                continue;
+            }
+            None => {}
+        }
+        if !c.is_whitespace() {
+            item = Some((item.map_or(at, |(start, _)| start), at + c.len_utf8()));
+        }
+        previous = c;
+    }
+    None
+}
+
+/// `text` with the items that `new` has more than the flow list at `path`
+/// below `open`. A new item follows the one it comes after in `new`, on a line
+/// of its own when that one ends its line.
+fn add_flow_items(text: &str, open: usize, path: &[String], new: &[Value]) -> Option<String> {
+    let (items, _) = flow_items(text, open)?;
+    if !path.is_empty() {
+        return items.iter().filter(|_| text[open..].starts_with('{')).find_map(|&(start, end)| {
+            (0..path.len()).find_map(|last| {
+                let rest = after_key(&text[start..end], &path[..=last].join("."))?;
+                add_flow_items(text, flow_start(text, end - rest.len())?, &path[last + 1..], new)
+            })
+        });
+    }
+    if items.is_empty() || !text[open..].starts_with('[') {
+        return None;
+    }
+    // The new items before the first old one, then those after each old one.
+    let mut added: Vec<Vec<String>> = vec![Vec::new()];
+    for value in new {
+        let old = items.get(added.len() - 1).map(|&(start, end)| serde_yaml_ng::from_str::<Value>(&text[start..end])).transpose().ok()?;
+        if old.as_ref() == Some(value) {
+            added.push(Vec::new());
+        } else {
+            added.last_mut()?.push(flow_scalar(value)?);
+        }
+    }
+    if added.len() != items.len() + 1 {
+        return None;
+    }
+    let line_start = |at: usize| text[..at].rfind('\n').map_or(0, |line| line + 1);
+    // The blanks before an item that starts its line.
+    let pad_of = |&(start, _): &(usize, usize)| Some(&text[line_start(start)..start]).filter(|pad| pad.trim().is_empty());
+    let mut inserts: Vec<(usize, String)> = Vec::new();
+    let first = items.first()?;
+    let separator = pad_of(first).map_or_else(|| ", ".to_string(), |pad| format!(",\n{pad}"));
+    inserts.push((first.0, added[0].iter().map(|name| format!("{name}{separator}")).collect()));
+    for (index, item) in items.iter().enumerate() {
+        let names = &added[index + 1];
+        if names.is_empty() {
+            continue;
+        }
+        let (next, line_end) = (items.get(index + 1), text[item.1..].find('\n').map(|end| item.1 + end));
+        let tail = text[item.1..line_end.unwrap_or(text.len())].trim_start();
+        let after_comma = tail.strip_prefix(',');
+        let rest = after_comma.unwrap_or(tail).trim_start();
+        match line_end {
+            Some(line_end) if (rest.is_empty() || rest.starts_with('#')) && (after_comma.is_some() || next.is_none()) => {
+                let own = text[line_start(open)..].len() - text[line_start(open)..].trim_start_matches(' ').len() + 2;
+                let pad = next.and_then(pad_of).or_else(|| pad_of(item)).map_or_else(|| " ".repeat(own), str::to_string);
+                let comma = if after_comma.is_some() { "," } else { "" };
+                if after_comma.is_none() {
+                    inserts.push((item.1, ",".to_string()));
+                }
+                inserts.push((line_end, format!("\n{pad}{}{comma}", names.join(&format!(",\n{pad}")))));
+            }
+            _ => inserts.push((item.1, names.iter().map(|name| format!(", {name}")).collect())),
+        }
+    }
+    let (mut out, mut done) = (String::new(), 0);
+    for (at, insert) in inserts {
+        out.push_str(&text[done..at]);
+        out.push_str(&insert);
+        done = at;
+    }
+    out.push_str(&text[done..]);
+    Some(out)
+}
+
+/// A scalar as an item of a flow list.
+fn flow_scalar(value: &Value) -> Option<String> {
+    if value.is_mapping() || value.is_sequence() {
+        return None;
+    }
+    let text = serde_yaml_ng::to_string(value).ok()?.trim_end().to_string();
+    if text.contains(['\n', ',', '[', ']', '{', '}', '#']) { serde_json::to_string(value.as_str()?).ok() } else { Some(text) }
 }
 
 fn yaml_lines(value: &Value) -> Vec<String> {
@@ -432,21 +666,12 @@ fn render(key: &str, value: &Value, indent: usize) -> Vec<String> {
     yaml_lines(&Value::Mapping(map)).into_iter().map(|line| format!("{pad}{line}")).collect()
 }
 
-/// `[a, b, c]` for a list of scalars that read the same in flow style.
+/// `[a, b, c]` for a list of scalars.
 fn flow_sequence(value: &Value) -> Option<String> {
     let Value::Sequence(items) = value else {
         return None;
     };
-    let items = items
-        .iter()
-        .map(|item| {
-            if item.is_mapping() || item.is_sequence() {
-                return None;
-            }
-            let text = serde_yaml_ng::to_string(item).ok()?.trim_end().to_string();
-            (!text.contains(['\n', ',', '[', ']', '{', '}', '#'])).then_some(text)
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let items = items.iter().map(flow_scalar).collect::<Option<Vec<_>>>()?;
     Some(format!("[{}]", items.join(", ")))
 }
 
@@ -509,9 +734,76 @@ mod tests {
 
     #[test]
     fn a_field_left_under_a_second_spelling_is_refused() {
-        // `project.id` still holds the old name next to the patched-in `project.name`.
-        let existing = "project:\n  id: Old\n";
+        // `project.id` still holds the old name next to the patched `project.name`.
+        let existing = "project:\n  id: Old\n  name: Old\n";
         assert_eq!(patch(existing, "project:\n  name: Old\n", "project:\n  name: New\n", |_| true), None);
+    }
+
+    #[test]
+    fn a_field_under_another_spelling_is_patched_there() {
+        let existing = "default: # who\n  project: CLI\n  # people\n  members:\n    - ann # lead\nissue:\n  types: [Bug]   # flow\n";
+        let new = "default:\n  project: CLI\nmembers: [ann, bob]\nissue:\n  types: [Bug]\n";
+        let old = "default:\n  project: CLI\nmembers: [ann]\nissue:\n  types: [Bug]\n";
+        assert_eq!(
+            patch(existing, old, new, |_| true).unwrap(),
+            "default: # who\n  project: CLI\n  # people\n  members:\n    - ann # lead\n    - bob\nissue:\n  types: [Bug]   # flow\n"
+        );
+    }
+
+    #[test]
+    fn a_new_item_between_others_keeps_their_comments() {
+        let existing = "members:\n  - ann # lead\n  # design\n  - zoe # part time\n";
+        assert_eq!(
+            patched(existing, "members: [abe, ann, bob, zoe, zora]\n").unwrap(),
+            "members:\n  - abe\n  - ann # lead\n  - bob\n  # design\n  - zoe # part time\n  - zora\n"
+        );
+    }
+
+    #[test]
+    fn a_dotted_key_beside_its_section_is_patched_in_place() {
+        let existing = "default: # who\n  project: CLI\ndefault.members: [ann] # team\n";
+        assert_eq!(
+            patched(existing, "default:\n  project: CLI\n  members: [ann, bob]\n").unwrap(),
+            "default: # who\n  project: CLI\ndefault.members: [ann, bob] # team\n"
+        );
+    }
+
+    #[test]
+    fn a_new_item_joins_a_flow_list_as_it_is_written() {
+        let cases = [
+            ("[ann, zoe] # team", "[abe, ann, bob, zoe, zora] # team"),
+            ("[ 'ann', \"zoe\", ]", "[ abe, 'ann', bob, \"zoe\", zora, ]"),
+            (
+                "[ # who\n  ann, # lead, first\n\n  # design\n  zoe # it's ]\n]",
+                "[ # who\n  abe,\n  ann, # lead, first\n  bob,\n\n  # design\n  zoe, # it's ]\n  zora\n]",
+            ),
+            ("[\n  ann,\n  zoe,\n] # team", "[\n  abe,\n  ann,\n  bob,\n  zoe,\n  zora,\n] # team"),
+            ("[ann # lead\n  , zoe\n  ]", "[abe, ann, bob # lead\n  , zoe,\n  zora\n  ]"),
+            ("[\nann, # lead\nzoe\n]", "[\nabe,\nann, # lead\nbob,\nzoe,\nzora\n]"),
+        ];
+        for (before, after) in cases {
+            let existing = format!("# top\nmembers: {before}\nlast: 1 # end\n");
+            assert_eq!(patched(&existing, "members: [abe, ann, bob, zoe, zora]\nlast: 1\n").unwrap(), format!("# top\nmembers: {after}\nlast: 1 # end\n"));
+        }
+    }
+
+    #[test]
+    fn a_new_item_joins_a_list_in_a_flow_mapping() {
+        let existing = "default: { # who\n  project: CLI, # main\n  members: [ann, zoe], # team\n}\n";
+        assert_eq!(
+            patched(existing, "default:\n  project: CLI\n  members: [ann, bob, zoe]\n").unwrap(),
+            "default: { # who\n  project: CLI, # main\n  members: [ann, bob, zoe], # team\n}\n"
+        );
+    }
+
+    #[test]
+    fn a_new_flow_item_is_quoted_when_it_needs_to_be() {
+        assert_eq!(patched("a: [x] # y\n", "a: [x, 'b, c']\n").unwrap(), "a: [x, \"b, c\"] # y\n");
+    }
+
+    #[test]
+    fn an_item_leaves_a_flow_list_over_several_lines() {
+        assert_eq!(patched("a: [\n  x,\n  y\n]\nb: 1 # c\n", "a: [y]\nb: 1\n").unwrap(), "a: [y]\nb: 1 # c\n");
     }
 
     #[test]

@@ -99,10 +99,14 @@ impl TaskService {
     ) -> LoTaRResult<TaskMoveResponse> {
         let root = storage.root_path.clone();
         let from = source.canonical();
-        let target_config = Self::restore_config(&root, target)?;
-        let source_config = Self::resolve_config_for_project(&root, &source.project);
+        // Refuses a broken target before the transaction makes its folder.
+        Self::restore_config(&root, target)?;
 
         let mut txn = MultiFileTransaction::begin(&root, &[source.project.clone(), target.to_string()])?;
+        // Read after it: beginning may have rolled back a crashed write of
+        // the config (DEV-2293).
+        let target_config = Self::restore_config(&root, target)?;
+        let source_config = Self::resolve_config_for_project(&root, &source.project);
         let source_dir = root.join(&source.project);
         let file = match layout::find(&source_dir, source.number).as_slice() {
             [file] => file.clone(),
@@ -137,7 +141,7 @@ impl TaskService {
 
         let mut task = original.clone();
         let changes = Self::fit_to_project(&root, &mut task, request, &target_config, target)?;
-        Self::enforce_membership(&task, &target_config, target)?;
+        Self::enforce_membership(&root, &task, &target_config, target)?;
         // Under the old ID: the new one isn't given out when a rule refuses.
         Self::check_refusal(storage, check, &from, Some(&original), &task, &target_config)?;
 

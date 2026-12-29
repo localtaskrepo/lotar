@@ -56,7 +56,7 @@ Each section links to relevant source files and tests. Additions should follow t
 
 - **User help:** [../help/assignee.md](../help/assignee.md)
 - **Implementation:** `AssigneeArgs` + `AssigneeHandler` (`crates/lotar-lib/src/cli/handlers/assignee.rs`). Accepts `@me`, integrates with members enforcement from config (`strict_members`).
-- **Services:** the write goes through `services::instance_writes::update`; with `auto_populate_members` the assignee is accepted and added to members (`validate_assignee_allow_unknown`).
+- **Services:** the write goes through `services::instance_writes::update`; with `auto_populate_members` the assignee is accepted (`validate_assignee_allow_unknown`) and added to the members list in use, unless that comes from outside the repository's files (`config::members`).
 - **Tests:** `crates/lotar-lib/tests/cli_task_relationships_test.rs`, `crates/lotar-lib/tests/cli_commands_integration_test.rs` (assignment flows), `crates/lotar-lib/tests/me_alias_behavior_test.rs`.
 
 ### lotar due-date

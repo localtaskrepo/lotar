@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:50:34.342322+00:00
-modified: 2026-12-29T12:55:48.982928+00:00
+modified: 2026-12-29T13:23:25.764250+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -310,6 +310,12 @@ comments:
       reason: merge runs the full suites
     next: Merge agent/DEV-2293 into main
   job: job-20261229T124837.261Z-49
+- date: 2026-12-29T13:23:21.164520+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2293` onto `main` conflicts in `docs/help/config.md`; lotar aborted the rebase, `agent/DEV-2293` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
@@ -318,6 +324,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbf1857fd7d0ee13bffa7bda0b56f40765acaadb749c05f39cf5a72a8b28759
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad726de80f9612c917447feee35a61ea7ce0f6863d798942d3f676f332717e896
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1910b5bda7c6246d7c27f7e18386240a69892401d250d5c967df9821334d5e2b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7a9c18058de1b3a3e008dc3a7057ef8655d3b302be456875fb764a658936544
 description: |-
   When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
 
@@ -568,4 +575,9 @@ history:
   - field: tags
     old: spare, live-pending, review-returned, review-returned-twice, review-passed
     new: spare, live-pending, review-returned, review-returned-twice
+- at: 2026-12-29T13:23:25.764250+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7a9c18058de1b3a3e008dc3a7057ef8655d3b302be456875fb764a658936544
 fix_provider: claude

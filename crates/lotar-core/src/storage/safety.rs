@@ -363,18 +363,29 @@ pub fn with_storage_lock<T, E: From<std::io::Error>>(target_dir: &Path, lock_nam
 /// directory (DEV-55 review L3). Checked after the advisory lock is acquired,
 /// never before, so a journal cannot appear or be recovered around the check.
 /// A transaction holds the task lock of every project it journals (and the
-/// sprints lock), so a journal that touches the directory whose task or
-/// sprint lock we now hold belongs to a crashed writer. A journal for other
-/// directories may be another process's live transaction (DEV-823) and its
-/// rollback never restores files here, so it does not apply. An unreadable
+/// sprints lock, and the config lock when it journals the global config), so
+/// a journal that touches the directory whose task or sprint lock we now hold
+/// belongs to a crashed writer. A journal for other directories may be another
+/// process's live transaction (DEV-823) and its rollback never restores files
+/// here, so it does not apply. An unreadable
 /// journal is treated as touching every directory. Refusing keeps
 /// non-participating writers (task comments, direct sprint edits, scan
 /// creation, project config changes) from mutating files a pending rollback
-/// would need to restore. No transaction writes the global config.
+/// would need to restore.
 fn refuse_under_pending_transaction(target_dir: &Path) -> std::io::Result<()> {
     let (Some(root), Some(owner)) = (target_dir.parent(), target_dir.file_name().and_then(|name| name.to_str())) else {
         return Ok(());
     };
+    refuse_under_transaction_on(root, owner)
+}
+
+/// The same for the global config, whose lock the caller holds (DEV-2293): a
+/// ticket write that adds a member journals it.
+pub(crate) fn refuse_global_config_under_pending_transaction(root: &Path) -> std::io::Result<()> {
+    refuse_under_transaction_on(root, crate::storage::transaction::GLOBAL_CONFIG)
+}
+
+fn refuse_under_transaction_on(root: &Path, owner: &str) -> std::io::Result<()> {
     let journal = root.join(crate::storage::transaction::JOURNAL_FILE_NAME);
     if crate::storage::transaction::pending_journal_touches(&journal, owner) {
         return Err(std::io::Error::other(PendingJournalRefusal(format!(
