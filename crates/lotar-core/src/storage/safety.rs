@@ -9,6 +9,8 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 const SPRINT_LOCK_NAME: &str = "sprints";
+/// The lock of the global config, in the tasks root ([`crate::config::lock`]).
+pub const CONFIG_LOCK_NAME: &str = "config";
 const MAX_PROJECT_PREFIX_LEN: usize = 64;
 
 static REPORTED_CORRUPT_FILES: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
@@ -63,11 +65,11 @@ pub fn is_lock_contention(error: &std::io::Error, native_code: Option<i32>) -> b
 }
 
 thread_local! {
-    /// The task and sprint locks this thread holds, oldest first (DEV-815).
+    /// The task, sprint and config locks this thread holds, oldest first (DEV-815).
     static HELD_LOCKS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// A storage lock; dropping it releases the lock. Task and sprint locks,
+/// A storage lock; dropping it releases the lock. Task, sprint and config locks,
 /// which every CLI and web UI write waits for, are tracked per thread, so
 /// [`check_no_storage_lock`] can tell when a thread runs a child process
 /// under them (DEV-815).
@@ -109,7 +111,7 @@ impl Drop for StorageLock {
     }
 }
 
-/// The task and sprint locks this thread holds.
+/// The task, sprint and config locks this thread holds.
 pub fn held_storage_locks() -> Vec<PathBuf> {
     HELD_LOCKS.try_with(|held| held.borrow().clone()).unwrap_or_default()
 }
@@ -291,7 +293,7 @@ pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Dur
         match file.try_lock_exclusive() {
             Ok(()) if !is_current_lock_file(&file, &lock_path) => file = open()?,
             Ok(()) => {
-                let shared = matches!(lock_name, "task" | SPRINT_LOCK_NAME);
+                let shared = matches!(lock_name, "task" | SPRINT_LOCK_NAME | CONFIG_LOCK_NAME);
                 return Ok(if shared { StorageLock::tracked(file, lock_path) } else { StorageLock { file, tracked: None, _budget: LockBudget::share() } });
             }
             Err(e) if is_lock_contention(&e, contention_code) => {
@@ -367,9 +369,8 @@ pub fn with_storage_lock<T, E: From<std::io::Error>>(target_dir: &Path, lock_nam
 /// rollback never restores files here, so it does not apply. An unreadable
 /// journal is treated as touching every directory. Refusing keeps
 /// non-participating writers (task comments, direct sprint edits, scan
-/// creation) from mutating files a pending rollback would need to restore.
-/// Lock-less config writes remain outside this guard and are documented as
-/// such.
+/// creation, project config changes) from mutating files a pending rollback
+/// would need to restore. No transaction writes the global config.
 fn refuse_under_pending_transaction(target_dir: &Path) -> std::io::Result<()> {
     let (Some(root), Some(owner)) = (target_dir.parent(), target_dir.file_name().and_then(|name| name.to_str())) else {
         return Ok(());

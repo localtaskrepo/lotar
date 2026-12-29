@@ -1,11 +1,11 @@
 title: lotar status replaces an assignee set at the same moment with the current user, though both commands report success
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T07:03:59.087849+00:00
-modified: 2026-12-29T07:08:06.680871+00:00
+modified: 2026-12-29T07:39:12.528652+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-2259
   - DEV-2255
+  - DEV-2257
 comments:
 - date: 2026-12-29T07:07:54.032980+00:00
   author: claude
@@ -27,8 +28,65 @@ comments:
   report:
     next: 'when DEV-2255 is on main: rebase, write the failing test, build the plan above'
   job: job-20261229T070633.691Z-25
+- date: 2026-12-29T07:29:40.184248+00:00
+  author: claude
+  text: |-
+    Someone assigned while `lotar status` runs now stays, with and without a running server.
+
+    - **Fix:** `lotar status` sends its auto-assigned owner as a suggestion (`FirstOwner` in `task_edit.rs`, on DEV-2255's `TaskEdit`). It applies under the lock, only if the stored ticket is still unassigned and still in the status it leaves. Through a server, a conflict makes the command look again.
+    - **Unchanged:** a named `--assignee` always wins. `CODEOWNERS` comes first, then the current user. REST, MCP and `task edit` keep their own rule.
+    - **Test:** `dev2260_status_auto_assign_race_test.rs` saves `bob` between the read and the write of `lotar status`. On the old code `bob` became `tester` without a server; that run stopped there, so the server half was only seen passing with the fix.
+    - **Output, visible change:** the text now names a newly saved assignee: `status changed from Todo to InProgress; assignee is now bob`. The JSON `message` has the same text; its `assignee` field is as before.
+    - **Not tested:** a job that ends just while the status is being held for it. The suggestion is kept for that retry in `update_composed`.
+    - **Docs:** `docs/help/status.md`.
+    - **Overlap:** nothing new on `main`. DEV-2257 also changes `TaskEdit::compose`; its thread knows the new shape, and whoever lands second rebases.
+  report:
+    commits:
+    - hash: d36ce573d
+      what: the auto-assigned owner applies only while the stored ticket is unassigned
+    checks:
+    - command: 'cargo nextest run (560 tests: new, status, assignee, edit, instance writes)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review
+  job: job-20261229T072248.573Z-35
+- date: 2026-12-29T07:34:41.810849+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2257 (`871e9dc8c`, on `agent/DEV-2257`): whichever lands second has to rebase.
+
+    - **Conflicts:** `git merge-tree` finds them in `task_edit.rs`, `task_service.rs` and `instance_writes.rs`.
+    - **Resolve:** keep both. DEV-2257 adds `add_releases` and `remove_releases` to `TaskEdit`, and a separate method `compose_releases(tasks_root, stored_releases, patch)`, called right after each of the two `compose` calls in `task_service.rs` and the one in `instance_writes.rs`. It fits next to the new `Stored` struct unchanged.
+- date: 2026-12-29T07:38:16.635181+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d36ce573d` on `agent/DEV-2260` against `main` (`7f89a580b`, which includes `DEV-2255`), plus `DEV-2260`, `DEV-2255`, `DEV-2257`, `docs/help/status.md`, and touched code in `crates/lotar-tasks/src/services/task_edit.rs`, `crates/lotar-tasks/src/services/task_service.rs`, `crates/lotar-lib/src/cli/handlers/status.rs`, `crates/lotar-lib/src/services/instance_writes.rs`, and `crates/lotar-lib/tests/dev2260_status_auto_assign_race_test.rs`.
+    - **Correctness:** `FirstOwner` applies under the lock only when the patch names no assignee and the stored ticket is still unassigned in its previous status; through a running server `update_with_edit` retries on `409 Conflict` and recomposes against the updated ticket. Named `--assignee` still goes through `update_as_named(..., true)` and wins; `CODEOWNERS` precedence, `--dry-run`, `--explain`, and `update_composed` held-status retry are preserved; text and JSON output name the saved assignee.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, 223 targeted Rust tests via `cargo nextest run` (including all 4 cases in `dev2260_status_auto_assign_race_test.rs` without and with a running server), `npm run lint`, and `npm run test:changed` — all passed.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: 'cargo nextest run (223 tests: dev2260, status, assignee, dev1030, task_edit)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: full suites run in merge
+  job: job-20261229T072954.452Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf527455b2ab6ad082f8bf26d885b1984368005884cc20dbed87b8413d31ba78
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A586b6d12e2859c78df271e7b568c1145821f02baf8638b83d34e42bf0935188f
 description: |-
   When someone assigns an unassigned ticket while `lotar status` moves it out of its first status, the named person is replaced by the current user. Both commands print success and exit 0, so nobody notices. Found in the spare pass DEV-2259.
 
@@ -52,16 +110,15 @@ description: |-
   - DEV-2255 changes the same files and leaves this decision as it is: start from a `main` that has it, and reuse its way of applying edits under the lock if it fits.
 
   ## Done when
-  - [ ] A test that failed before has another command assign the ticket between the read and the write of `lotar status`, and finds the named assignee kept and the new status saved
-  - [ ] The same holds with a running server
-  - [ ] The history has no change from the named assignee to the auto-assigned one
-  - [ ] An unassigned ticket still gets the `CODEOWNERS` default owner, else the current user, with and without a server
-  - [ ] `lotar status --assignee <name>` still sets that name, also when another command assigned someone in between
-  - [ ] The text and JSON output name the assignee that was saved
-  - [ ] `--dry-run` and `--explain` answer as before
+  - [x] A test that failed before has another command assign the ticket between the read and the write of `lotar status`, and finds the named assignee kept and the new status saved
+  - [x] The same holds with a running server
+  - [x] The history has no change from the named assignee to the auto-assigned one
+  - [x] An unassigned ticket still gets the `CODEOWNERS` default owner, else the current user, with and without a server
+  - [x] `lotar status --assignee <name>` still sets that name, also when another command assigned someone in between
+  - [x] The text and JSON output name the assignee that was saved
+  - [x] `--dry-run` and `--explain` answer as before
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-29T07:04:14.777852+00:00
   actor: claude
@@ -107,4 +164,55 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-29T07:22:47.658908+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
+- at: 2026-12-29T07:29:39.986187+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-29T07:29:40.850852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257"]}'
+- at: 2026-12-29T07:29:53.248881+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T07:30:21.405538+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A586b6d12e2859c78df271e7b568c1145821f02baf8638b83d34e42bf0935188f
+- at: 2026-12-29T07:39:10.885040+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T07:39:12.528652+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

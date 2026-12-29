@@ -1,5 +1,6 @@
 use crate::api_types::ProjectDTO;
 use crate::config::AgentConfigExt;
+use crate::config::candidate::ConfigScope;
 use crate::config::manager::ConfigManager;
 use crate::config::source_labels::{
     Layers, build_global_source_labels_with_port, build_project_source_labels_with_port, collapse_label_to_scope, config_source_entries,
@@ -207,7 +208,7 @@ impl ConfigService {
         let mut updates = values.cloned().unwrap_or_default();
         updates.insert("project_name".to_string(), trimmed.to_string());
 
-        let _ = Self::set_in_scope(resolver, &updates, &crate::config::candidate::ConfigScope::Project(prefix.clone()))?;
+        let _ = Self::set_in_scope(resolver, &updates, &ConfigScope::Project(prefix.clone()))?;
 
         Ok(ProjectDTO { name: trimmed.to_string(), prefix })
     }
@@ -258,8 +259,6 @@ impl ConfigService {
         global: bool,
         project: Option<&str>,
     ) -> LoTaRResult<ConfigSetOutcome> {
-        use crate::config::candidate::ConfigScope;
-
         let scope = if global {
             ConfigScope::Global
         } else {
@@ -272,12 +271,8 @@ impl ConfigService {
 
     /// The write behind [`Self::set`], for a scope the caller has checked:
     /// only `create_project` passes a project that doesn't exist yet.
-    fn set_in_scope(
-        resolver: &TasksDirectoryResolver,
-        values: &BTreeMap<String, String>,
-        scope: &crate::config::candidate::ConfigScope,
-    ) -> LoTaRResult<ConfigSetOutcome> {
-        use crate::config::candidate::{self, ConfigScope, ConfigSetRequest};
+    fn set_in_scope(resolver: &TasksDirectoryResolver, values: &BTreeMap<String, String>, scope: &ConfigScope) -> LoTaRResult<ConfigSetOutcome> {
+        use crate::config::candidate::{self, ConfigSetRequest};
 
         let tasks_dir = resolver.path.as_path();
 
@@ -335,11 +330,24 @@ impl ConfigService {
         if !global && project.is_none() {
             return Err(LoTaRError::ValidationError("No project given and no default project set".to_string()));
         }
-        let resolved = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        // The write replaces the whole `agents` field, so another profile added since it was read would go (DEV-2258).
+        let scope = project.clone().map_or(ConfigScope::Global, ConfigScope::Project);
+        crate::config::lock::with_config_lock(tasks_dir, &scope, || Self::write_agent_profile(resolver, project.as_deref(), name, profile))
+    }
+
+    /// The read and write behind [`Self::add_agent_profile`], under the config's lock.
+    fn write_agent_profile(
+        resolver: &TasksDirectoryResolver,
+        project: Option<&str>,
+        name: &str,
+        profile: crate::config::types::AgentProfileDetail,
+    ) -> LoTaRResult<ConfigSetOutcome> {
+        let tasks_dir = resolver.path.as_path();
+        let resolved = crate::config::resolution::config_for_project(tasks_dir, project).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         if resolved.agent().agent_profiles_written.contains_key(name) {
             return Err(LoTaRError::ValidationError(format!("An agent named '{name}' already exists")));
         }
-        let mut agents = match project.as_deref() {
+        let mut agents = match project {
             None => {
                 crate::config::persistence::load_global_config(Some(tasks_dir)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?.agent().agents.clone()
             }
@@ -361,7 +369,7 @@ impl ConfigService {
         );
         let value = serde_json::to_string(&agents).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         let values = std::collections::BTreeMap::from([("agents".to_string(), value)]);
-        Self::set(resolver, &values, global, project.as_deref())
+        Self::set(resolver, &values, project.is_none(), project)
     }
 
     /// Whether a project-scope value equals the resolved global value for the

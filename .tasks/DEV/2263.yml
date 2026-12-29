@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-25T07, round 114): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T07:13:44.638500+00:00
-modified: 2026-12-29T07:15:34.742551+00:00
+modified: 2026-12-29T07:20:04.742292+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1473
+  - DEV-2264
+comments:
+- date: 2026-12-29T07:19:47.394061+00:00
+  author: claude
+  text: |-
+    Nothing to commit: this pass only looks and files tickets. It found one bug worth a ticket.
+
+    - **[DEV-2264](https://lotar.pyxzl.net/task/DEV-2264) (Medium):** removing an attachment in the web UI deletes the file even when a comment or description still shows it. Reproduced in a scratch project through the API call the web UI makes.
+    - **Security:** `npm audit` and `cargo deny` are clean; GitHub has 0 open Dependabot and 0 open code scanning alerts. Secret scanning not checked.
+    - **Dependencies:** `mermaid` 13 (major), `jsdom` and `vue-router` have newer releases, left to the monthly pass; TypeScript 7 is DEV-123. Rust crate versions not looked up.
+    - **Clutter:** `npm run lint:gates` lists 8 unused exported types (the allowed limit is 8) and 3.29 % duplicated lines; no ticket.
+    - **`scripts/repos.ts`, 2 findings, left as they are:** the merged DEV-1473 worktree can be removed, and `.tasks/DEV/automation.yml` is 2 commits behind the standards copy.
+    - **Tried without finding a bug:** checkbox edits, comment questions, all 9 `config init` workflows, moving tickets with attachments, parallel uploads.
+    - **Not done:** the `security` and `major-upgrades` skills, and a full `doc-drift` or `deslop` pass.
+
+    Filed: DEV-2264
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories bans sources licenses
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: only read
+  job: job-20261229T071348.332Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A552cbc6ea9c6cbeda417326a4d4ae450850272b32b78681b451c71e5caa12d8a
 description: |-
@@ -51,3 +83,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A552cbc6ea9c6cbeda417326a4d4ae450850272b32b78681b451c71e5caa12d8a
+- at: 2026-12-29T07:19:48.406054+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1473","DEV-2264"]}'
+- at: 2026-12-29T07:20:04.742292+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,7 +1,13 @@
 use super::ConfigHandler;
+use crate::config::candidate::ConfigScope;
+use crate::config::lock::with_config_lock;
+use crate::config::normalization::{
+    GlobalYamlOptions, parse_global_from_yaml_str, parse_project_from_yaml_str, to_canonical_global_yaml_with, to_canonical_project_yaml,
+};
+use crate::config::operations::{overwrite_global_config, overwrite_project_config};
 use crate::config::types::{GlobalConfig, ProjectConfig};
 use crate::config::unknown_keys::{UnknownKey, unknown_keys};
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::utils::yaml::comments;
 use crate::workspace::TasksDirectoryResolver;
@@ -15,10 +21,6 @@ impl ConfigHandler {
         project: Option<String>,
         write: bool,
     ) -> LoTaRResult<()> {
-        use crate::config::normalization::{
-            GlobalYamlOptions, parse_global_from_yaml_str, parse_project_from_yaml_str, to_canonical_global_yaml_with, to_canonical_project_yaml,
-        };
-        use crate::config::operations::{overwrite_global_config, overwrite_project_config};
         use crate::storage::safety::validate_project_prefix;
         use crate::utils::paths;
 
@@ -28,13 +30,7 @@ impl ConfigHandler {
         // Parse every file before the first write, so an invalid one changes nothing.
         let global_path = paths::global_config_path(tasks_dir);
         if (global || project.is_none()) && global_path.exists() {
-            let current = read(&global_path)?;
-            let parsed = parse_global_from_yaml_str(&current).map_err(|err| err.in_file(&global_path))?;
-            let unknown = unknown_keys(&current, true);
-            // The same rule as the write: a port the file sets stays, also the default one.
-            let options = GlobalYamlOptions { explicit_server_port: crate::config::persistence::global_config_sets_server_port(tasks_dir) };
-            let canonical = to_canonical_global_yaml_with(&parsed, options);
-            files.push(ConfigFile { label: "global".to_string(), path: global_path, current, canonical, unknown, parsed: Parsed::Global(Box::new(parsed)) });
+            files.push(ConfigFile::load(tasks_dir, &ConfigScope::Global)?);
         }
 
         let mut prefixes: Vec<String> = Vec::new();
@@ -58,19 +54,7 @@ impl ConfigHandler {
             }
         }
         for prefix in prefixes {
-            let path = paths::project_config_path(tasks_dir, &prefix);
-            let current = read(&path)?;
-            let parsed = parse_project_from_yaml_str(&prefix, &current).map_err(|err| err.in_file(&path))?;
-            let canonical = to_canonical_project_yaml(&parsed);
-            let unknown = unknown_keys(&current, false);
-            files.push(ConfigFile {
-                label: format!("project:{}", prefix),
-                path,
-                current,
-                canonical,
-                unknown,
-                parsed: Parsed::Project(prefix, Box::new(parsed)),
-            });
+            files.push(ConfigFile::load(tasks_dir, &ConfigScope::Project(prefix))?);
         }
 
         if !write && matches!(renderer.format, OutputFormat::Json) {
@@ -85,7 +69,17 @@ impl ConfigHandler {
         }
 
         let mut changed = 0usize;
-        for file in files {
+        for mut file in files {
+            if write && file.current != file.canonical {
+                file = with_config_lock(tasks_dir, &file.scope(), || {
+                    // What another command wrote since the read above stays.
+                    let file = ConfigFile::load(tasks_dir, &file.scope())?;
+                    if file.current != file.canonical {
+                        file.write(tasks_dir)?;
+                    }
+                    Ok::<_, LoTaRError>(file)
+                })?;
+            }
             let unchanged = file.current == file.canonical;
             if unchanged {
                 renderer.emit_info(format_args!("Unchanged {} -> {}", file.label, file.path.display()));
@@ -104,10 +98,6 @@ impl ConfigHandler {
             if !write {
                 renderer.emit_raw_stdout(&file.canonical);
             } else if !unchanged {
-                match &file.parsed {
-                    Parsed::Global(config) => overwrite_global_config(tasks_dir, config)?,
-                    Parsed::Project(prefix, config) => overwrite_project_config(tasks_dir, prefix, config)?,
-                }
                 renderer.emit_success(format_args!("Normalized {} -> {}", file.label, file.path.display()));
                 for key in &file.unknown {
                     renderer.emit_warning(format_args!("Dropped '{}' from {}: {}", key.path, file.label, key.reason));
@@ -138,6 +128,46 @@ struct ConfigFile {
 }
 
 impl ConfigFile {
+    fn load(tasks_dir: &Path, scope: &ConfigScope) -> LoTaRResult<Self> {
+        match scope {
+            ConfigScope::Global => {
+                let path = crate::utils::paths::global_config_path(tasks_dir);
+                let current = read(&path)?;
+                let parsed = parse_global_from_yaml_str(&current).map_err(|err| err.in_file(&path))?;
+                let unknown = unknown_keys(&current, true);
+                // The same rule as the write: a port the file sets stays, also the default one.
+                let options = GlobalYamlOptions { explicit_server_port: crate::config::persistence::global_config_sets_server_port(tasks_dir) };
+                let canonical = to_canonical_global_yaml_with(&parsed, options);
+                Ok(Self { label: "global".to_string(), path, current, canonical, unknown, parsed: Parsed::Global(Box::new(parsed)) })
+            }
+            ConfigScope::Project(prefix) => {
+                let path = crate::utils::paths::project_config_path(tasks_dir, prefix);
+                let current = read(&path)?;
+                let parsed = parse_project_from_yaml_str(prefix, &current).map_err(|err| err.in_file(&path))?;
+                let canonical = to_canonical_project_yaml(&parsed);
+                let unknown = unknown_keys(&current, false);
+                let parsed = Parsed::Project(prefix.clone(), Box::new(parsed));
+                Ok(Self { label: format!("project:{prefix}"), path, current, canonical, unknown, parsed })
+            }
+        }
+    }
+
+    fn scope(&self) -> ConfigScope {
+        match &self.parsed {
+            Parsed::Global(_) => ConfigScope::Global,
+            Parsed::Project(prefix, _) => ConfigScope::Project(prefix.clone()),
+        }
+    }
+
+    /// Replace the file with its canonical form.
+    fn write(&self, tasks_dir: &Path) -> LoTaRResult<()> {
+        match &self.parsed {
+            Parsed::Global(config) => overwrite_global_config(tasks_dir, config)?,
+            Parsed::Project(prefix, config) => overwrite_project_config(tasks_dir, prefix, config)?,
+        }
+        Ok(())
+    }
+
     /// Whether the file has a comment that its canonical form doesn't.
     fn drops_comments(&self) -> bool {
         comments(&self.current).any(|comment| !self.canonical.lines().any(|line| line == comment))

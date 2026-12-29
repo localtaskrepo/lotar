@@ -6,8 +6,10 @@
 //! all requested entries are applied, schema,
 //! config, resolved, and real-task validations run against a
 //! precedence-faithful in-memory resolution snapshot, and exactly one atomic
-//! write persists the result. Dry runs execute the identical pipeline and omit
-//! only the write. Rejected changes leave the target file bytes untouched,
+//! write persists the result. The pipeline runs once without a lock, and again
+//! under the config's storage lock when there is something to write, so the
+//! candidate builds on what the file holds then (DEV-2258). Dry runs omit the
+//! second run. Rejected changes leave the target file bytes untouched,
 //! create no configuration artifacts, and never bootstrap storage.
 //! A candidate identical to the ORIGINAL RAW configuration (DEV-102) is an
 //! effective no-op: the write, cache invalidation, and any caller-visible
@@ -96,7 +98,20 @@ pub fn canonicalize_entries(entries: &[(String, String)], is_global: bool) -> Re
 }
 
 /// Build, validate, and (unless dry-running) atomically save one candidate.
+/// Changes made at the same time all stay; of the same field, the last one.
 pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequest) -> Result<ConfigSetResult, ConfigError> {
+    // Without the lock first: a dry run, a rejected change and one that
+    // changes nothing leave no lock file and wait for nobody.
+    let preview = run_config_set(tasks_dir, scope, request, false)?;
+    if request.dry_run || !preview.updated {
+        return Ok(ConfigSetResult { updated: false, ..preview });
+    }
+    crate::config::lock::with_config_lock(tasks_dir, scope, || run_config_set(tasks_dir, scope, request, true))
+}
+
+/// Read, validate and, with `write`, save. Without it, `updated` says
+/// whether the write would change the file.
+fn run_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequest, write: bool) -> Result<ConfigSetResult, ConfigError> {
     let is_global = matches!(scope, ConfigScope::Global);
     let canonical = canonicalize_entries(&request.entries, is_global)?;
     if canonical.is_empty() {
@@ -184,7 +199,7 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
                 port_requested && crate::config::persistence::config_file_server_port(&global_path, "global config").ok().flatten().is_none();
             let changed = !global_path.exists() || candidate != global_base || port_pin_missing;
 
-            finish(request, canonical, validation, &conflicts, changed, || save_global(tasks_dir, &candidate, port_intent))
+            finish(request, canonical, validation, &conflicts, changed, write, || save_global(tasks_dir, &candidate, port_intent))
         }
         ConfigScope::Project(prefix) => {
             let project_base = load_project_base(tasks_dir, prefix)?;
@@ -226,12 +241,12 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
             // override equal to an inherited default differs from `None`
             // and is therefore a genuine provenance change.
             let changed = !crate::utils::paths::project_config_path(tasks_dir, prefix).exists() || candidate != project_base;
-            finish(request, canonical, validation, &conflicts, changed, || save_project(tasks_dir, prefix, &candidate))
+            finish(request, canonical, validation, &conflicts, changed, write, || save_project(tasks_dir, prefix, &candidate))
         }
     }
 }
 
-/// Enforce the conflict/force boundary, then persist unless dry-running or
+/// Enforce the conflict/force boundary, then persist unless previewing or
 /// the candidate is an effective no-op (DEV-102). Validation and conflict
 /// rejection run identically for no-ops: an invalid request or malformed
 /// current configuration is still rejected; only the write (and with it the
@@ -244,6 +259,7 @@ fn finish(
     mut validation: ValidationResult,
     conflicts: &[String],
     changed: bool,
+    write: bool,
     save: impl FnOnce() -> Result<(), ConfigError>,
 ) -> Result<ConfigSetResult, ConfigError> {
     if !conflicts.is_empty() {
@@ -261,17 +277,11 @@ fn finish(
 
     let normalized_fields: Vec<String> = canonical.into_iter().map(|(field, _)| field).collect();
 
-    if request.dry_run {
-        return Ok(ConfigSetResult { updated: false, validation, normalized_fields });
+    if changed && write {
+        save()?;
     }
 
-    if !changed {
-        return Ok(ConfigSetResult { updated: false, validation, normalized_fields });
-    }
-
-    save()?;
-
-    Ok(ConfigSetResult { updated: true, validation, normalized_fields })
+    Ok(ConfigSetResult { updated: changed, validation, normalized_fields })
 }
 
 fn save_global(tasks_dir: &Path, candidate: &GlobalConfig, port_intent: crate::config::operations::ServerPortSaveIntent) -> Result<(), ConfigError> {

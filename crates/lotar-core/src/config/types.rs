@@ -1001,6 +1001,12 @@ impl std::error::Error for ConfigError {
     }
 }
 
+impl From<std::io::Error> for ConfigError {
+    fn from(err: std::io::Error) -> Self {
+        ConfigError::Io(err)
+    }
+}
+
 impl ConfigError {
     /// The error of a config parsed from `path`, naming that file. A read
     /// error stays as it is.

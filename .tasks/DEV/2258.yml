@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T06:58:19.916433+00:00
-modified: 2026-12-29T07:18:30.780094+00:00
+modified: 2026-12-29T07:54:55.872977+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2256
   - DEV-2255
   - DEV-2253
+  - DEV-2271
+  - DEV-2275
 comments:
 - date: 2026-12-29T07:12:55.419853+00:00
   author: claude
@@ -63,9 +65,16 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261229T071309.252Z-28
+- date: 2026-12-29T07:20:05.014347+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2258` onto `main` conflicts in `crates/lotar-core/src/config/persistence.rs`; lotar aborted the rebase, `agent/DEV-2258` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A834ef3f331b62655b68d0279c8814f539ee5b1e587712eb67f41844d548081dc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21f68312df325aa84c318eac8cf4b2f2de9c93669cfb67f8f5ae7792cc6bb76a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37cdff97c4468a83388532d87d73a61b153bc33717384b9ac1ba0a540bca4944
 description: |-
   Config changes made at the same time overwrite each other. Every command prints `Successfully updated` and exits 0, so nobody notices. Creating a ticket can also undo a config change, because a new assignee is added to the project's `members`. Found in the spare pass DEV-2256.
 
@@ -197,4 +206,19 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T07:20:12.375871+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37cdff97c4468a83388532d87d73a61b153bc33717384b9ac1ba0a540bca4944
+- at: 2026-12-29T07:39:26.549946+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2271"]}'
+- at: 2026-12-29T07:54:55.872977+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2275"]}'
 fix_provider: claude

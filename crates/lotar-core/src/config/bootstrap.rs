@@ -1,6 +1,5 @@
 use crate::config::types::GlobalConfig;
 use crate::utils::project::generate_unique_project_prefix;
-use std::fs;
 use std::path::Path;
 
 /// Ensure the global configuration exists for the provided tasks root.
@@ -16,10 +15,6 @@ pub fn ensure_global_config(root_path: &Path, project_context: Option<&str>) -> 
         return Ok(());
     }
 
-    if let Some(parent) = global_config_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-
     let mut global_config = GlobalConfig::default();
 
     if let Some(prefix) = determine_smart_default_project(root_path, project_context) {
@@ -27,7 +22,7 @@ pub fn ensure_global_config(root_path: &Path, project_context: Option<&str>) -> 
     }
 
     let config_yaml = crate::config::normalization::to_canonical_global_yaml(&global_config);
-    fs::write(&global_config_path, config_yaml)
+    crate::config::lock::create_global_config(root_path, &config_yaml)
 }
 
 fn determine_smart_default_project(root_path: &Path, project_context: Option<&str>) -> Option<String> {

@@ -1,0 +1,146 @@
+title: lotar pull of the old project imports an issue again when its ticket was linked after moving to another project
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-29T07:38:00.481468+00:00
+modified: 2026-12-29T07:54:52.717500+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2267
+comments:
+- date: 2026-12-29T07:50:32.702152+00:00
+  author: claude
+  text: |-
+    A pull of the old project no longer imports an issue that was linked to its ticket after the move.
+
+    - **Fix** in `sync_service/pull.rs`: for each moved ticket the pull now reads the references of the ticket under its new ID too, not only the copy in the old file. The dry run uses the same code.
+    - **Tests** (`linked_after_a_move`, GitHub and Jira): linked by a push or by hand, then a pull of the old project skips the issue (dry run and real), and a pull of the new project updates the ticket. The old-project cases failed before the fix. Also covered: moved twice, archived or deleted after the move.
+    - **Which ticket wins:** a live ticket in the old project linked to the same issue is still the one updated.
+    - **New stop:** if the moved ticket's file can't be read, the pull stops before writing and names both IDs. Otherwise it could import the issue twice.
+    - **Unchanged:** the report still says `Local task is deleted; skipped` for a moved ticket, with the old ID.
+    - `docs/help/sync.md` says this in one line.
+    - **Overlap:** none on `main`. `DEV-2267` (`84cf841ea`) changes the same files; a test merge has no conflict. I told its review thread.
+    - No instruction problem found.
+  report:
+    commits:
+    - hash: e2bf196f0
+      what: a pull of the old project also reads the issue references of the moved ticket
+    checks:
+    - command: npm run lint (all parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: sync_service, sync, move and help tests (204)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T074115.638Z-47
+- date: 2026-12-29T07:54:52.186085+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed** `e2bf196f0` on `agent/DEV-2269` (`crates/lotar-lib/src/services/sync_service/pull.rs`, `crates/lotar-lib/src/services/sync_service/provider_tests.rs`, `docs/help/sync.md`) against `DEV-2269`, `DEV-2267`, `moves::follow`, `build_reference_index`, and `AGENTS.md`.
+    - **Correctness:** Extending the move stub's in-memory references with those of the moved ticket's current file handles post-move links (by sync or by hand), multi-hop moves, and archived/deleted moved tickets in both dry-run and real pulls, while keeping a live ticket in the old project ahead in `build_reference_index` and failing closed if the moved file can't be read.
+    - **Done when & overlap:** All four "Done when" items are covered for GitHub and Jira; `git merge-tree --write-tree HEAD 84cf841ea` confirms a clean merge with `DEV-2267`.
+    - **Checks rerun** after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint`, targeted `cargo nextest` (`sync_service::`, `linked_after_a_move`, `task_move`, `help_docs`), and `npm run test:changed` all passed.
+    - **Findings:** None; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (sync_service, linked_after_a_move, task_move, help_docs)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261229T075047.225Z-60
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f31d71de6917068c85071dc6b4c8c45ac8ec02372fe1a56a1956a7ceaaedccb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a9953acd81831221ca796db62eb35024e6c05bae66144207256a7acdccd18a3
+description: |-
+  A pull of the old project imports an issue as a new ticket when the issue was linked after its ticket had moved. `docs/help/sync.md` promises: "A pull skips issues linked to a task that was ... moved to another project, so they are not imported again." Found while working on DEV-2267, which does not change this.
+
+  ## Seen
+  On branch `agent/DEV-2267`, a throwaway test with a mock GitHub, one try:
+
+  - `TEST-1` has a pending entry with reference `org/repo#9` and is moved to `OPS-1`.
+  - A sync links `OPS-1` to `org/repo#9` and removes the entry.
+  - A pull of `TEST` that gets issue 9 creates a new `TEST` ticket for it (`Created: 1`). `OPS-1` already has that issue.
+
+  ## Cause
+  A move copies the issue references into the old file (`crates/lotar-tasks/src/services/task_move.rs`, "Remote issue references stay"), and the pull recognises the issue by that copy (`build_reference_index` in `sync_service/pull.rs`). A reference added to the ticket after the move is not in the old file. A reference added by hand after a move probably has the same gap; not tested.
+
+  ## Done when
+  - [x] A test that failed before: ticket moved, then linked by a sync, then a pull of the old project. No ticket is created and the issue is reported as skipped
+  - [x] The same when the reference was added to the moved ticket by hand
+  - [x] A pull of the new project still updates the ticket
+  - [x] The dry run gives the same answer as the real pull
+tags:
+- sync
+- spare
+- review-passed
+history:
+- at: 2026-12-29T07:38:04.253355+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:41:04.916379+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync
+- at: 2026-12-29T07:41:07.484882+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-29T07:41:09.738746+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:44:19.238830+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:44:32.539079+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f31d71de6917068c85071dc6b4c8c45ac8ec02372fe1a56a1956a7ceaaedccb
+- at: 2026-12-29T07:50:32.375091+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-29T07:50:46.308345+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T07:51:16.417091+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a9953acd81831221ca796db62eb35024e6c05bae66144207256a7acdccd18a3
+- at: 2026-12-29T07:54:52.717500+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+fix_provider: claude

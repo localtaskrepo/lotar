@@ -1,0 +1,254 @@
+title: Saving automation rules in the web UI deletes rules added to the file since the page loaded, without a warning
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T07:25:38.940419+00:00
+modified: 2026-12-29T07:54:38.097854+00:00
+effort: 2.29pt
+relationships:
+  blocks:
+  - DEV-2271
+  related:
+  - DEV-2265
+  - DEV-2271
+  - DEV-2268
+  - DEV-2257
+comments:
+- date: 2026-12-29T07:46:06.512728+00:00
+  author: claude
+  text: |-
+    Saving automation rules in the web UI no longer deletes rules that someone else added to the file in the meantime: the save is refused and the page says why.
+
+    - **Server:** reading the rules now also returns a version of the file. A save that sends this version gets a 409 if the file was changed, created or deleted since, and the file stays as it is. The check and the write share one lock, so of two saves at the same moment one gets 200 and the other 409. A save without a version works as before.
+    - **Automations and Configuration pages:** on a 409 a notice says the rules changed since the page loaded. Your edits stay on the page, and a "Reload rules" button loads the current rules. It asks first if that would discard rule edits.
+    - **Configuration page:** other settings are saved before the rules. If only the rules are refused, the notice says your other settings were saved.
+    - **Tests:** 6 of the 7 new REST tests, the 4 new page tests and the 2 new browser tests failed before the fix and pass now. The seventh REST test covers the save without a version, which had to keep working.
+    - **Docs:** the API description, API reference, automation help and error pages describe the version and the 409.
+    - **Overlap:** nothing new on main; the branch merges cleanly. DEV-2257 also edits `automation_service.rs`, in other functions; I told its thread.
+    - **Not run:** Lighthouse, because it is a downloaded program this repo doesn't pin. I checked the notice's roles and names in the accessibility tree instead.
+    - **Agent instructions:** no durable finding.
+
+    Screenshots: "before" is the save that silently dropped the added rule, "after" is the refused save with the notice. On the Configuration "before" shots the sidebar sits mid-page because the page was scrolled.
+
+    ![automations-conflict-after-dark-1440](attachment:automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png)
+    ![automations-conflict-after-dark-1920](attachment:automations-conflict-after-dark-1920.c6c61ed87b6345f70fce2b9ecf2aacb2.png)
+    ![automations-conflict-after-dark-390](attachment:automations-conflict-after-dark-390.cd54334ddf0c7c8a942f1eb6806a302d.png)
+    ![automations-conflict-after-light-1440](attachment:automations-conflict-after-light-1440.f17f3f718f3e733946b32f89eb3900c8.png)
+    ![automations-conflict-after-light-1920](attachment:automations-conflict-after-light-1920.0e3eec150ed549da9185ebfa8f5e6dde.png)
+    ![automations-conflict-after-light-390](attachment:automations-conflict-after-light-390.6b9750ab00f13701b50eaa30b527ce70.png)
+    ![automations-conflict-before-dark-1440](attachment:automations-conflict-before-dark-1440.47c68576047c4af7f2983809b7c74c71.png)
+    ![automations-conflict-before-dark-1920](attachment:automations-conflict-before-dark-1920.dfcf2c9c5c70e26ab7ce48331632aa73.png)
+    ![automations-conflict-before-dark-390](attachment:automations-conflict-before-dark-390.fa1a47e4392474d89aff459011d9ba0d.png)
+    ![automations-conflict-before-light-1440](attachment:automations-conflict-before-light-1440.5e5a483685443e658a63220785df6aa3.png)
+    ![automations-conflict-before-light-1920](attachment:automations-conflict-before-light-1920.2eeeede6364e5cf7ec9a460f451af557.png)
+    ![automations-conflict-before-light-390](attachment:automations-conflict-before-light-390.951bf8ed5af26217dae5e698152a618f.png)
+    ![config-rules-conflict-after-dark-1440](attachment:config-rules-conflict-after-dark-1440.7d61fd5a4a10d64c67bd4b22ab5a1739.png)
+    ![config-rules-conflict-after-dark-1920](attachment:config-rules-conflict-after-dark-1920.b6335ea7d50eea002da79351dceb9f6a.png)
+    ![config-rules-conflict-after-dark-390](attachment:config-rules-conflict-after-dark-390.48c227bc66661163c5bb219c87bb0042.png)
+    ![config-rules-conflict-after-light-1440](attachment:config-rules-conflict-after-light-1440.80a976909790244c220de6e1fab4a6db.png)
+    ![config-rules-conflict-after-light-1920](attachment:config-rules-conflict-after-light-1920.593910b3b944d629130e20e31ade3ccb.png)
+    ![config-rules-conflict-after-light-390](attachment:config-rules-conflict-after-light-390.ea4edc95555c75b63e32aa826a0bccba.png)
+    ![config-rules-conflict-before-dark-1440](attachment:config-rules-conflict-before-dark-1440.6f4d037863c65e8dd6eeb5facba8e610.png)
+    ![config-rules-conflict-before-dark-1920](attachment:config-rules-conflict-before-dark-1920.bb908bfea003d48e3af12fdf4980b1e9.png)
+    ![config-rules-conflict-before-dark-390](attachment:config-rules-conflict-before-dark-390.13bb3b88eae568aa324e83a4776b4519.png)
+    ![config-rules-conflict-before-light-1440](attachment:config-rules-conflict-before-light-1440.4b99faa22ec5f4427b1a365311b29e6f.png)
+    ![config-rules-conflict-before-light-1920](attachment:config-rules-conflict-before-light-1920.47d5921eb4fc15d2b6cf01d6b46fcd2b.png)
+    ![config-rules-conflict-before-light-390](attachment:config-rules-conflict-before-light-390.2df9aa9b46f35f0180a4be4e8d2a516d.png)
+  report:
+    commits:
+    - hash: fa063f1ad
+      what: refuse a rules save when the file changed since it was read, and show it on both pages
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (automation, dev2266, openapi, trust)
+      result: passed
+    - command: npm run test:changed (2337 unit, 73 smoke)
+      result: passed
+    - command: npm run test:smoke:quick -- api.automation, ui.automation
+      result: passed
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: npx program the repo does not pin
+    next: Review, then merge
+  job: job-20261229T073045.062Z-39
+- date: 2026-12-29T07:47:11.539714+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261229T074631.688Z-53
+- date: 2026-12-29T07:54:08.563473+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `fa063f1ad` (`main..HEAD`, 18 files) against DEV-2266's "Done when", related tickets (`DEV-2271`, `DEV-2257`, `DEV-2265`, `DEV-2268`), `AGENTS.md`, and recent `main` commits on the touched files.
+    - **Server & contract:** `load_scope_strict` and `save_automation` (`crates/lotar-agent/src/automation/persistence.rs`) hash raw bytes with blake3 (`"none"` when absent) and perform the version check and atomic write under one `acquire_storage_lock(dir, "automation")` lock; missing `expected_version` keeps previous replace behavior. Rust DTOs, `view/api/types.ts`, `docs/openapi.json`, `docs/help/api-quick-reference.md`, `docs/help/automation.md`, and error docs agree.
+    - **UI & live verification:** inspected all 24 attached before/after screenshots and captured 12 live after screenshots against `./target/debug/lotar serve` on `/automations` and `/config?section=automation` (light and dark, 1920/1440/390 px). Notice renders cleanly with `role="alert"` and `Reload rules` button, unsaved edits stay on screen, and `scrollWidth` matches viewport width at 390 px (no horizontal overflow).
+    - **Checks rerun:** `worktree.ts create`, `npm run lint:agent`, targeted Rust nextest (`dev2266_automation_stale_save_test` and `lotar-agent`), targeted UI unit specs (44 tests across 6 files), and `smoke/tests/ui.automation.smoke.spec.ts` (12 tests) all passed. No findings or follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2266_automation_stale_save_test::/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+    - command: npm run test:ui:agent (6 automation/config specs)
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.automation.smoke.spec.ts
+      result: passed
+  job: job-20261229T074726.671Z-54
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27946078ca69e39770856536979225415510ac66096af360389aaf830b2ada0a
+- attachment: automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png
+- attachment: automations-conflict-after-dark-1920.c6c61ed87b6345f70fce2b9ecf2aacb2.png
+- attachment: automations-conflict-after-dark-390.cd54334ddf0c7c8a942f1eb6806a302d.png
+- attachment: automations-conflict-after-light-1440.f17f3f718f3e733946b32f89eb3900c8.png
+- attachment: automations-conflict-after-light-1920.0e3eec150ed549da9185ebfa8f5e6dde.png
+- attachment: automations-conflict-after-light-390.6b9750ab00f13701b50eaa30b527ce70.png
+- attachment: automations-conflict-before-dark-1440.47c68576047c4af7f2983809b7c74c71.png
+- attachment: automations-conflict-before-dark-1920.dfcf2c9c5c70e26ab7ce48331632aa73.png
+- attachment: automations-conflict-before-dark-390.fa1a47e4392474d89aff459011d9ba0d.png
+- attachment: automations-conflict-before-light-1440.5e5a483685443e658a63220785df6aa3.png
+- attachment: automations-conflict-before-light-1920.2eeeede6364e5cf7ec9a460f451af557.png
+- attachment: automations-conflict-before-light-390.951bf8ed5af26217dae5e698152a618f.png
+- attachment: config-rules-conflict-after-dark-1440.7d61fd5a4a10d64c67bd4b22ab5a1739.png
+- attachment: config-rules-conflict-after-dark-1920.b6335ea7d50eea002da79351dceb9f6a.png
+- attachment: config-rules-conflict-after-dark-390.48c227bc66661163c5bb219c87bb0042.png
+- attachment: config-rules-conflict-after-light-1440.80a976909790244c220de6e1fab4a6db.png
+- attachment: config-rules-conflict-after-light-1920.593910b3b944d629130e20e31ade3ccb.png
+- attachment: config-rules-conflict-after-light-390.ea4edc95555c75b63e32aa826a0bccba.png
+- attachment: config-rules-conflict-before-dark-1440.6f4d037863c65e8dd6eeb5facba8e610.png
+- attachment: config-rules-conflict-before-dark-1920.bb908bfea003d48e3af12fdf4980b1e9.png
+- attachment: config-rules-conflict-before-dark-390.13bb3b88eae568aa324e83a4776b4519.png
+- attachment: config-rules-conflict-before-light-1440.4b99faa22ec5f4427b1a365311b29e6f.png
+- attachment: config-rules-conflict-before-light-1920.47d5921eb4fc15d2b6cf01d6b46fcd2b.png
+- attachment: config-rules-conflict-before-light-390.2df9aa9b46f35f0180a4be4e8d2a516d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada844cae0bce668fed6b004719e0ebad6e6648da0bcd8ab5f7f01daa07016af9
+description: |-
+  The web UI saves the whole rules file as it was when the page loaded. A rule that an agent, an editor, `git pull` or another tab added in between is deleted, and the save reports success.
+
+  **Reproduced** once with `lotar` 0.18.0-next.83 in a scratch project, through the REST calls the web UI makes (not clicked through in a browser):
+  1. `GET /api/automation/show`: the file holds rule `A`.
+  2. Rule `B` is added to `.tasks/automation.yml` by hand.
+  3. `POST /api/automation/set` with the text from step 1 and a changed tag in `A`: `updated: true`, no warnings, no errors. Rule `B` is gone from the file.
+
+  **Cause**, read in the code:
+  - `AutomationSetRequest` (`crates/lotar-agent/src/api_types.rs`) has no field for the version the caller read, so `save_automation` (`crates/lotar-agent/src/automation/persistence.rs`) can't tell that the file changed.
+  - Both callers send only their text: `saveRules` in `view/pages/AutomationView.vue` and the save in `view/pages/ConfigView.vue`.
+
+  Tickets already have this protection: `expected_modified` on `POST /api/tasks/update` answers 409 (DEV-301).
+
+  ## Done when
+  - [x] A caller can send the version of the rules it read with `POST /api/automation/set`. When that scope's file (global or project) has changed since, was created or was deleted, the answer is 409, says so, and the file stays as it is.
+  - [x] A save without that field works as today, so existing scripts keep working.
+  - [x] The comparison and the write happen under one lock: of two saves sent at the same time with the same version and different rules, one succeeds and the other gets 409.
+  - [x] The Automations page and the Configuration page send the version they loaded. On a 409 they say that the rules changed since the page loaded, keep the unsaved edits on screen and offer to reload.
+  - [x] A second save right after a successful one works without a manual reload.
+  - [x] Tests that failed before the fix cover the lost rule over REST and the message on both pages.
+  - [x] The Rust and TypeScript types, `docs/openapi.json`, `docs/help/api-quick-reference.md` and `docs/help/automation.md` describe it.
+tags:
+- automation
+- web-ui
+- spare
+- ui
+history:
+- at: 2026-12-29T07:26:11.303048+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:30:42.034249+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation, web-ui
+    new: automation, web-ui, spare
+- at: 2026-12-29T07:30:42.809322+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:31:46.768770+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:31:49.980215+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27946078ca69e39770856536979225415510ac66096af360389aaf830b2ada0a
+- at: 2026-12-29T07:39:26.550299+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2271"],"related":["DEV-2271"]}'
+- at: 2026-12-29T07:39:55.446198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2268"]}'
+- at: 2026-12-29T07:44:31.186505+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png, attachment:automations-conflict-after-dark-1920.c6c61ed87b6345f70fce2b9ecf2aacb2.png, attachment:automations-conflict-after-dark-390.cd54334ddf0c7c8a942f1eb6806a302d.png, attachment:automations-conflict-after-light-1440.f17f3f718f3e733946b32f89eb3900c8.png, attachment:automations-conflict-after-light-1920.0e3eec150ed549da9185ebfa8f5e6dde.png, attachment:automations-conflict-after-light-390.6b9750ab00f13701b50eaa30b527ce70.png, attachment:automations-conflict-before-dark-1440.47c68576047c4af7f2983809b7c74c71.png, attachment:automations-conflict-before-dark-1920.dfcf2c9c5c70e26ab7ce48331632aa73.png, attachment:automations-conflict-before-dark-390.fa1a47e4392474d89aff459011d9ba0d.png, attachment:automations-conflict-before-light-1440.5e5a483685443e658a63220785df6aa3.png, attachment:automations-conflict-before-light-1920.2eeeede6364e5cf7ec9a460f451af557.png, attachment:automations-conflict-before-light-390.951bf8ed5af26217dae5e698152a618f.png, attachment:config-rules-conflict-after-dark-1440.7d61fd5a4a10d64c67bd4b22ab5a1739.png, attachment:config-rules-conflict-after-dark-1920.b6335ea7d50eea002da79351dceb9f6a.png, attachment:config-rules-conflict-after-dark-390.48c227bc66661163c5bb219c87bb0042.png, attachment:config-rules-conflict-after-light-1440.80a976909790244c220de6e1fab4a6db.png, attachment:config-rules-conflict-after-light-1920.593910b3b944d629130e20e31ade3ccb.png, attachment:config-rules-conflict-after-light-390.ea4edc95555c75b63e32aa826a0bccba.png, attachment:config-rules-conflict-before-dark-1440.6f4d037863c65e8dd6eeb5facba8e610.png, attachment:config-rules-conflict-before-dark-1920.bb908bfea003d48e3af12fdf4980b1e9.png, attachment:config-rules-conflict-before-dark-390.13bb3b88eae568aa324e83a4776b4519.png, attachment:config-rules-conflict-before-light-1440.4b99faa22ec5f4427b1a365311b29e6f.png, attachment:config-rules-conflict-before-light-1920.47d5921eb4fc15d2b6cf01d6b46fcd2b.png, attachment:config-rules-conflict-before-light-390.2df9aa9b46f35f0180a4be4e8d2a516d.png
+- at: 2026-12-29T07:44:32.384752+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation, web-ui, spare
+    new: automation, web-ui, spare, ui
+- at: 2026-12-29T07:46:05.752312+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-29T07:46:09.311025+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257"]}'
+- at: 2026-12-29T07:46:29.518315+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T07:47:22.577177+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T07:48:07.488001+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada844cae0bce668fed6b004719e0ebad6e6648da0bcd8ab5f7f01daa07016af9
+- at: 2026-12-29T07:54:10.994226+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: automation, web-ui, spare, ui
+    new: automation, web-ui, spare, ui, review-passed
+- at: 2026-12-29T07:54:38.097854+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automation, web-ui, spare, ui, review-passed
+    new: automation, web-ui, spare, ui
+fix_provider: claude

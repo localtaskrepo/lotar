@@ -1,0 +1,50 @@
+title: Saving a list on the web Configuration page removes entries added since the page loaded, such as a new member, without a warning
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T07:39:24.857666+00:00
+modified: 2026-12-29T07:39:32.397017+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2266
+  related:
+  - DEV-2268
+  - DEV-2266
+  - DEV-2258
+description: |-
+  The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
+
+  ## Seen
+  `lotar` 0.18.0-next.83, scratch project `CM`, once, through the REST API and not clicked through in a browser:
+  1. `GET /api/config/show?project=CM`: `members` is `ann`, `bob`.
+  2. `lotar add Two --assignee carl`: `members` in the file is now `ann`, `bob`, `carl`, `mallox`.
+  3. `POST /api/config/set` with the list from step 1 plus `dora`: `updated: true`, no warnings, no errors. `carl` and `mallox` are gone from the file.
+
+  ## Cause (read in the code)
+  - `buildPayload` in `view/composables/useConfigForm.ts` builds the values from the form as loaded, and `save` in `view/pages/ConfigView.vue` sends them without the version it read. `POST /api/config/set` has no field for one.
+  - `view/pages/ConfigView.vue` has no listener of its own for `config_updated` events, so an open page seems to keep the old values. Check this in a browser first.
+
+  ## Not covered elsewhere
+  - DEV-2258 fixes writes made at the same moment. Here the page can be minutes old.
+  - DEV-2266 adds a version check for the automation rules (`POST /api/automation/set`), also on this page. Start after it has merged and reuse its approach and message.
+
+  ## Done when
+  - [ ] The problem is reproduced in a browser before the fix, or a comment says why it can't happen there
+  - [ ] A caller can send the version of the config it read with `POST /api/config/set`. When that scope's file (global or project) has changed since, was created or was deleted, the answer is 409, says so, and the file stays as it is
+  - [ ] A save without that field works as today, so existing scripts keep working
+  - [ ] The comparison and the write happen under one lock
+  - [ ] The Configuration page sends the version it loaded. On a 409 it says that the settings changed since the page loaded, keeps the unsaved edits on screen and offers to reload
+  - [ ] When settings and automation rules are saved together and one is refused, the page says which part was saved
+  - [ ] A second save right after a successful one works without a manual reload
+  - [ ] Tests that failed before the fix cover the lost member over REST and the message on the page
+  - [ ] The Rust and TypeScript types, `docs/openapi.json` and `docs/help/api-quick-reference.md` describe it
+tags:
+- web-ui
+history:
+- at: 2026-12-29T07:39:32.397017+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

@@ -1,0 +1,45 @@
+title: 'Flaky test: checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run hits its 60 s wait on CI, though it runs serially'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T07:54:55.105810+00:00
+modified: 2026-12-29T07:54:57.851678+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2258
+  - DEV-1353
+description: |-
+  The test failed once in the merge checks of DEV-2258 and passed when the same commit ran again.
+
+  ## Seen
+  - `the merge job didn't end: running` after 60.18 s, `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:157`, on `62b903864`: https://github.com/localtaskrepo/lotar/actions/runs/52471907652 (attempt 1; attempt 2 passed).
+  - 20 of 20 repeats passed on the Mac, each about 6 s.
+  - DEV-1353 saw the same timeout under load and put the test in the serial `wall-clock` group. It is still in it.
+
+  ## Possible cause (not tested)
+  The test binds a free port, drops the listener and hands the number to the job as `LOTAR_CHECK_LOCK_PORT`. Another process can take that port in between; the job's local check would then wait for a check lock that never frees.
+
+  ## Do
+  - Find which step the job was in when it hung; print the job's progress lines when the wait times out.
+  - Fix the cause; don't just raise the limit.
+
+  ## Done when
+  - [ ] The cause is shown by a failing test or a reproduced hang, and fixed
+  - [ ] A timeout in `Repo::wait` prints the job's progress
+tags:
+- health
+custom_fields:
+  finding: nextest:dev605_merge_without_agent_test::checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run
+history:
+- at: 2026-12-29T07:54:56.428143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353"]}'
+- at: 2026-12-29T07:54:57.851678+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

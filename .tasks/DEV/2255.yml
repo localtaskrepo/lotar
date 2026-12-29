@@ -1,11 +1,10 @@
 title: lotar edit --tag, --untag and --field lose changes made at the same time, though each command reports success
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T04:59:31.165396+00:00
-modified: 2026-12-29T07:07:50.848253+00:00
+modified: 2026-12-29T07:23:00.397256+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -20,6 +19,8 @@ relationships:
   - DEV-2256
   - DEV-2260
   - DEV-2259
+  - DEV-2253
+  - DEV-1523
 comments:
 - date: 2026-12-29T06:50:43.551694+00:00
   author: claude
@@ -69,9 +70,49 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261229T065117.164Z-53
+- date: 2026-12-29T07:19:26.298792+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2255` is in `main`.
+
+    - Rebased `agent/DEV-2255` onto `main` (`a1555b827576`): `9df600967f7f`
+    - Waited 26 s after CI for the merge of DEV-2253 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `9df600967f7f`: https://github.com/localtaskrepo/lotar/actions/runs/52468764249
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2255` onto `main` (`dfd76abafc20`): `1b02f71a8dfc`
+    - The CI run passed on `9df600967f7f`, and the rebase onto `main` was clean: `1b02f71a8dfc` landed without a new run
+    - Fast-forwarded `main` to `1b02f71a8dfc`
+    - Amended the pending `.tasks` changes into the merged commit: `7f89a580bf05`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7f89a580b
+      what: DEV-2255 lotar edit --tag, --untag and --field lose changes made at the same time, though each command reports success
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52468764249, on `9df600967f7f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52468764249, on `9df600967f7f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52468764249, on `9df600967f7f` before a clean rebase'
+- date: 2026-12-29T07:22:19.432412+00:00
+  author: automation
+  text: DEV-2255 is on main (`@localtaskrepo/lotar` at `7f89a580b`, `step lotar` at `7f89a580b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7f89a580bf050a1285226f9267dd20c37f8bde81
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0256ebefc5bfde8ded5eb66669c0bb73d6d73862747e883f3410f90693f044a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A578911de180a047bdd1c9979b88487ac189a4fc65fa73faac28da2a13c8ff63e
+releases:
+- 34
 description: |-
   Two `lotar edit` commands that change tags or custom fields of the same ticket at the same time overwrite each other. Both print `updated successfully` and exit 0, so nobody notices. Found in the spare pass DEV-2254.
 
@@ -208,4 +249,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-2260"]}'
+- at: 2026-12-29T07:19:28.524054+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2253"]}'
+- at: 2026-12-29T07:19:31.966737+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-29T07:22:18.874028+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T07:22:20.045762+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T07:22:21.039708+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T07:22:22.703450+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T07:22:58.759410+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T07:23:00.397256+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

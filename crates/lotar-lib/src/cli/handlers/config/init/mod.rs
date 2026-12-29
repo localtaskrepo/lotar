@@ -14,6 +14,8 @@ use std::path::Path;
 
 use super::ConfigHandler;
 use super::validate::render_finding;
+use crate::config::candidate::ConfigScope;
+use crate::config::lock::with_config_lock;
 use crate::config::manager::ConfigManager;
 use crate::config::resolution::{default_priority_is_set, resolve_project_layers};
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
@@ -138,11 +140,15 @@ impl ConfigHandler {
             plan.emit(renderer, outcome.workflow.label(), Some(&prefix));
             scaffolds::writes_automation(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)
         } else {
-            write_project_config(&tasks_root, &prefix, &project_name, &project_config, renderer)?;
-            // Always ensure a global config exists with default.project set.
-            ensure_global_config_has_default(&tasks_root, existing_global, &prefix, renderer)?;
-            // Scaffolds (project-scoped).
-            scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)?
+            with_config_lock(&tasks_root, &ConfigScope::Project(prefix.clone()), || {
+                // Another init may have made it since the check above.
+                refuse_existing_project(&crate::utils::paths::project_config_path(&tasks_root, &prefix), args.force)?;
+                write_project_config(&tasks_root, &prefix, &project_name, &project_config, renderer)?;
+                // Always ensure a global config exists with default.project set.
+                ensure_global_config_has_default(&tasks_root, existing_global.as_ref(), &prefix, renderer)?;
+                // Scaffolds (project-scoped).
+                scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)
+            })?
         };
         if writes_automation {
             warn_missing_states(&tasks_root, Some(&prefix), &named, &states, renderer);
@@ -190,17 +196,20 @@ fn init_global(
 ) -> LoTaRResult<()> {
     let global_path = crate::utils::paths::global_config_path(tasks_root);
     validate_init_path(tasks_root, None)?;
-    let existing = load_existing_global(&global_path)?;
-
-    if global_path.exists() && !args.force {
-        return Err(format!("Global config already exists at {}. Use --force to overwrite.", global_path.display()).into());
-    }
-
-    let mut cfg = builder::build_global_config(existing, workflow, overrides);
-    if let Some(yaml) = scaffolds::agent_template_config(&scaffolds.agents) {
-        let template = crate::config::normalization::parse_global_from_yaml_str(&yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
-        builder::apply_agent_template_global(&mut cfg, template, overrides);
-    }
+    // Built on what the global config holds now.
+    let build = || -> LoTaRResult<GlobalConfig> {
+        let existing = load_existing_global(&global_path)?;
+        if global_path.exists() && !args.force {
+            return Err(format!("Global config already exists at {}. Use --force to overwrite.", global_path.display()).into());
+        }
+        let mut cfg = builder::build_global_config(existing, workflow, overrides);
+        if let Some(yaml) = scaffolds::agent_template_config(&scaffolds.agents) {
+            let template = crate::config::normalization::parse_global_from_yaml_str(&yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
+            builder::apply_agent_template_global(&mut cfg, template, overrides);
+        }
+        Ok(cfg)
+    };
+    let cfg = build()?;
     let resolved = crate::config::resolution::preview_base_resolved(&cfg);
     check_global_config(tasks_root, &cfg, &resolved, overrides.default_priority.is_some(), renderer)?;
 
@@ -211,9 +220,12 @@ fn init_global(
         plan.emit(renderer, workflow.label(), None);
         scaffolds::writes_automation(tasks_root, None, scaffolds, args.force, renderer)
     } else {
-        crate::config::operations::overwrite_global_config(tasks_root, &cfg)?;
-        renderer.emit_success(format_args!("Global configuration initialized at: {}", global_path.display()));
-        scaffolds::apply(tasks_root, None, scaffolds, args.force, renderer)?
+        with_config_lock(tasks_root, &ConfigScope::Global, || {
+            // Another command may have changed it since the check above.
+            crate::config::operations::overwrite_global_config(tasks_root, &build()?)?;
+            renderer.emit_success(format_args!("Global configuration initialized at: {}", global_path.display()));
+            scaffolds::apply(tasks_root, None, scaffolds, args.force, renderer)
+        })?
     };
     if writes_automation {
         let named = scaffolds::automation_statuses(&scaffolds.automation);
@@ -231,10 +243,7 @@ fn init_global(
 /// `lotar config validate --project` would give for the default status and priority.
 fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
     validate_init_path(tasks_root, Some(prefix))?;
-    let path = crate::utils::paths::project_config_path(tasks_root, prefix);
-    if path.exists() && !force {
-        return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()).into());
-    }
+    refuse_existing_project(&crate::utils::paths::project_config_path(tasks_root, prefix), force)?;
     let validator = ConfigValidator::new(tasks_root);
     let mut result = validator.validate_project_config(cfg);
     // The project's own lists are checked above; a default can also miss from an inherited list (DEV-2053).
@@ -247,6 +256,13 @@ fn check_project_config(tasks_root: &Path, prefix: &str, cfg: &ProjectConfig, fo
         }
     }
     report_validation(&result, "project", renderer)
+}
+
+fn refuse_existing_project(path: &Path, force: bool) -> LoTaRResult<()> {
+    if path.exists() && !force {
+        return Err(format!("Project config already exists at {}. Use --force to overwrite.", path.display()).into());
+    }
+    Ok(())
 }
 
 /// Shows what `lotar config validate --global` would find in the global config, and fails on errors.
@@ -295,21 +311,27 @@ fn write_project_config(tasks_root: &Path, prefix: &str, project_name: &str, cfg
     Ok(())
 }
 
-fn ensure_global_config_has_default(tasks_root: &Path, existing: Option<GlobalConfig>, prefix: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let path = crate::utils::paths::global_config_path(tasks_root);
-    if let Some(mut cfg) = existing {
-        if cfg.default_project.is_empty() {
-            cfg.default_project = prefix.to_string();
-            ConfigManager::save_global_config(tasks_root, &cfg)?;
-            renderer.emit_info(format_args!("Set default_project to '{}' in {}", prefix, path.display()));
-        }
+/// `seen` is the global config as init read it at its start.
+fn ensure_global_config_has_default(tasks_root: &Path, seen: Option<&GlobalConfig>, prefix: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    if seen.is_some_and(|cfg| !cfg.default_project.is_empty()) {
         return Ok(());
     }
+    let path = crate::utils::paths::global_config_path(tasks_root);
+    with_config_lock(tasks_root, &ConfigScope::Global, || {
+        if let Some(mut cfg) = load_existing_global(&path)? {
+            if cfg.default_project.is_empty() {
+                cfg.default_project = prefix.to_string();
+                ConfigManager::save_global_config(tasks_root, &cfg)?;
+                renderer.emit_info(format_args!("Set default_project to '{}' in {}", prefix, path.display()));
+            }
+            return Ok(());
+        }
 
-    let cfg = GlobalConfig { default_project: prefix.to_string(), ..GlobalConfig::default() };
-    ConfigManager::save_global_config(tasks_root, &cfg)?;
-    renderer.emit_success(format_args!("Global configuration created at: {} (default_project={})", path.display(), prefix));
-    Ok(())
+        let cfg = GlobalConfig { default_project: prefix.to_string(), ..GlobalConfig::default() };
+        ConfigManager::save_global_config(tasks_root, &cfg)?;
+        renderer.emit_success(format_args!("Global configuration created at: {} (default_project={})", path.display(), prefix));
+        Ok(())
+    })
 }
 
 fn load_existing_global(path: &Path) -> LoTaRResult<Option<GlobalConfig>> {

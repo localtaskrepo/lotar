@@ -1,3 +1,4 @@
+use crate::config::candidate::ConfigScope;
 use crate::config::types::*;
 use crate::config::validation::errors::ValidationResult;
 use crate::utils::project::generate_project_prefix;
@@ -54,17 +55,19 @@ impl ConfigManager {
         // Update the global config with the detected prefix
         let config_path = crate::utils::paths::global_config_path(tasks_dir);
         if config_path.exists() {
-            // Load current config
-            let mut global_config = crate::config::persistence::load_global_config(Some(tasks_dir))?;
-
-            // Update the default_project
-            global_config.default_project = detected_prefix.clone();
-
-            // Save updated config using canonical writer
-            Self::save_global_config(tasks_dir, &global_config)?;
+            let default_project = crate::config::lock::with_config_lock(tasks_dir, &ConfigScope::Global, || {
+                let mut global_config = crate::config::persistence::load_global_config(Some(tasks_dir))?;
+                // Another command may have set it meanwhile.
+                if global_config.default_project.is_empty() {
+                    global_config.default_project = detected_prefix.clone();
+                    Self::save_global_config(tasks_dir, &global_config)?;
+                }
+                Ok::<_, ConfigError>(global_config.default_project)
+            })?;
 
             // Update our resolved config too
-            self.resolved_config.default_project = detected_prefix.clone();
+            self.resolved_config.default_project = default_project.clone();
+            return Ok(default_project);
         }
 
         Ok(detected_prefix)

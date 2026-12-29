@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-03T19:53:16.945985+00:00
-modified: 2026-12-10T10:41:39.972863+00:00
+modified: 2026-12-29T07:41:17.456498+00:00
 effort: 40.00h
 relationships:
   depends_on:
@@ -29,6 +29,7 @@ relationships:
   - DEV-337
   - DEV-1287
   - DEV-1304
+  - DEV-2257
 comments:
 - date: 2026-12-08T04:34:10.435306+00:00
   author: claude
@@ -473,3 +474,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1304"]}'
+- at: 2026-12-29T07:41:17.456498+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257"]}'

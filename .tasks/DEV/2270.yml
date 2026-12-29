@@ -1,0 +1,75 @@
+title: 'lotar scan: the second TODO comment on a line never gets a ticket, though the dry run and lotar verify say it will'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T07:39:19.938740+00:00
+modified: 2026-12-29T07:47:31.263321+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2268
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9
+description: |-
+  When one source line holds two TODO comments, `lotar scan` creates a ticket for the first only. The second never gets one, and nothing says so: the dry run promises two tickets, the real run reports the second as up to date, and `lotar verify` keeps saying that `lotar scan` would create it. Found in the spare pass DEV-2268.
+
+  ## Seen
+  `lotar` 0.18.0-next.83, scratch project `TW`, file `a.c`:
+
+  ```c
+  int x; /* TODO: alpha */ int y; // FIXME: beta
+  ```
+
+  - `lotar scan --dry-run`: 2 findings, both `created`. The text output previews the same edit of the first comment twice.
+  - `lotar scan`: `alpha` becomes `TW-1`. `beta` is `skipped` with `task_id: TW-1` and `Reference is up to date`. The text output doesn't mention it, exit code 0.
+  - Every later scan: the same. `lotar verify` still warns `scan/untracked_todo a.c:1: No task key; lotar scan would create a task: beta`.
+  - The same with two block comments in `b.js`: `f(a /* TODO: one */, b /* TODO: two */);`
+
+  ## Cause (read in the code)
+  - A finding is known by file and line only. `matched_source_comment_range` in `crates/lotar-core/src/scanner.rs` returns the first comment on the line that has a signal word, so for the second finding scan reads the first comment and its new key.
+  - `lotar scan` (`crates/lotar-lib/src/cli/handlers/scan_handler.rs`) and `POST /api/scan/run` (`crates/lotar-lib/src/services/scan_service.rs`) both work by line number. REST also picks targets by file and line. The REST scan was not run.
+
+  ## Done when
+  - [ ] Tests that failed before the fix cover both example lines
+  - [ ] `lotar scan` creates one ticket per TODO comment, also with several on a line, and writes each key into its own comment
+  - [ ] Each ticket gets the title and `[key=value]` attributes of its own comment
+  - [ ] When one comment on the line fails (such as an invalid attribute), it is reported as failed and the other still gets its ticket
+  - [ ] When the first comment has a key and the second has none, a scan creates the second's ticket and leaves the first as it is
+  - [ ] `--dry-run` shows a separate edit for each comment and the same statuses as the real run
+  - [ ] A second scan changes nothing, and `lotar verify` has no `untracked_todo` for the line
+  - [ ] `POST /api/scan/run` and the Scan page do the same. Applying one of two findings on a line creates only that ticket
+  - [ ] Lines with one TODO comment give the same result as today
+  - [ ] If the REST shape changes: Rust and TypeScript types, `docs/openapi.json` and `docs/help/scan.md` agree
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-29T07:39:26.884472+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:45:02.319363+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-29T07:45:03.081165+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:47:26.771880+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:47:31.263321+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9

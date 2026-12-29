@@ -1,0 +1,89 @@
+title: lotar git hooks install silently turns off the hooks of a global core.hooksPath, such as a secret scan, and reports success
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T07:49:08.597121+00:00
+modified: 2026-12-29T07:51:28.583121+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2272
+references:
+- file: crates/lotar-lib/src/cli/handlers/git.rs
+- file: docs/help/git.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51e9800cf127205797be0556f1d197447ad46006feeb8bcfe7dce9d00dcc661a
+description: |-
+  `lotar git hooks install` reads only the repository's own `core.hooksPath`. When the user's global git config sets one (a common way to run a secret scan or company checks in every repository), the install replaces it for this repository and reports success. Those global hooks stop running there, and nothing says so. Found in the spare pass DEV-2272.
+
+  ## Seen
+  `lotar` 0.18.0-next.83, git 2.98.0, scratch repository, `HOME` set to a scratch folder with a `.gitconfig`:
+  1. Global `core.hooksPath` names a folder whose `pre-commit` prints `GLOBAL SECRET SCAN`. `git commit` prints it.
+  2. `lotar git hooks install --format json`, without `--force`: `"state":"updated"`, `"previous":null`, `"disabled_hooks":[]`, exit 0.
+  3. `git commit` runs only the repository's `.githooks/pre-commit`. The global hook is gone.
+
+  With the same path in the local config, the command refuses and asks for `--force`. `--dry-run` doesn't mention the global path either.
+
+  A related case, also reproduced: with `extensions.worktreeConfig` on and `core.hooksPath` set to `other` with `git config --worktree`, the command says the hooks are "already configured" while git uses `other`.
+
+  ## Cause
+  `read_hooks_path` in `crates/lotar-lib/src/cli/handlers/git.rs` runs `git config --local --get core.hooksPath`, so it never sees the value git uses from the global, system or worktree config.
+
+  `docs/help/git.md` promises: "Another `core.hooksPath` is set [...] without `--force` → error naming the path or the hooks", and that `--dry-run --force` names what is lost.
+
+  ## Done when
+  - [ ] Without `--force`, a `core.hooksPath` from the global or system config that isn't `.githooks` stops the install: the error names the path and which config sets it, exit code 1, and nothing is written
+  - [ ] `--dry-run` fails with the same message and exit code; `--dry-run --force` names the path that would no longer be used
+  - [ ] With `--force` it installs in the repository's local config only, leaves the global config as it is, and gives the old path as `previous`
+  - [ ] A local value of `.githooks` still answers `unchanged` when the global config names another folder
+  - [ ] With a worktree value other than `.githooks`, the command never reports success or "already configured" while git uses that other path. Without `--force` it refuses and names it; with `--force` git uses `.githooks` afterwards, or the command fails and says how to remove the value
+  - [ ] The check for active hooks in `.git/hooks` works as today when no `core.hooksPath` is set anywhere
+  - [ ] Tests that failed before the fix cover the global and the worktree value. They set `HOME` to a temporary folder with a `.gitconfig`, never the developer's own: `clear_repository_env` in `crates/lotar-core/src/utils/git.rs` drops `GIT_CONFIG*`, so `GIT_CONFIG_GLOBAL` would not reach the git that lotar starts
+  - [ ] `docs/help/git.md` says which configs are read
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-29T07:49:20.763972+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:49:35.129021+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-29T07:49:35.553395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/cli/handlers/git.rs
+- at: 2026-12-29T07:49:35.842158+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/git.md
+- at: 2026-12-29T07:50:35.524362+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-29T07:50:36.177260+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:51:24.638150+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:51:28.583121+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51e9800cf127205797be0556f1d197447ad46006feeb8bcfe7dce9d00dcc661a

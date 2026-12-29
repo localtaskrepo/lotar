@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-12T05:33:29.045394+00:00
-modified: 2026-12-17T15:11:15.492484+00:00
+modified: 2026-12-29T07:54:56.426310+00:00
 relationships:
   blocks:
   - DEV-1370
@@ -20,6 +20,7 @@ relationships:
   - DEV-1357
   - DEV-1402
   - DEV-1427
+  - DEV-2275
 comments:
 - date: 2026-12-12T19:13:50.683358+00:00
   author: mallox
@@ -911,3 +912,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1427"]}'
+- at: 2026-12-29T07:54:56.426310+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2275"]}'

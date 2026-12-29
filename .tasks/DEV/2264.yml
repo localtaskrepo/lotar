@@ -1,0 +1,226 @@
+title: Removing an attachment in the web UI deletes the file while a comment or description still shows it
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T07:19:34.855506+00:00
+modified: 2026-12-29T07:45:38.839277+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1874
+  - DEV-1439
+  - DEV-2263
+comments:
+- date: 2026-12-29T07:31:43.326125+00:00
+  author: claude
+  text: |-
+    Removing an attachment now keeps the stored file while any ticket's text still links it.
+
+    - **What counts:** a Markdown link or picture to `attachment:<name>` in a description, comment or answer note, in active, archived and deleted tickets, including the ticket it is removed from. Another name with the same content hash counts too. With no use left, the file is still deleted.
+    - **Names without a hash** are now compared exactly, so a file another ticket uses is kept there as well.
+    - **Message in the web UI:** "file kept: still in use" instead of "used by other tasks".
+    - **Tests:** 3 new Rust tests, all failing before the fix; leaving descriptions out of the scan also made one fail. 1 new UI test for the message.
+    - **Docs:** `docs/help/task.md`, `docs/help/comment.md`, `docs/openapi.json`.
+    - **Also removed:** `removeAttachment` and `removingAttachmentPath` in the task panel code, which nothing called.
+    - **Overlap:** none; `main` has no newer commits and the merge is clean.
+    - No durable guidance finding.
+
+    In the "before" shots a second ticket also had the file attached: the old build kept the file, and showed its message, only then. In the "after" shots only the ticket's own description links it.
+
+    **After**
+    ![After, light, 1440](attachment:panel-references-after-light-1440.33d2de143fab5f37880ae379877c360e.png)
+    ![After, dark, 1440](attachment:panel-references-after-dark-1440.b799bcbdf41b407fb484d6ade3087312.png)
+    ![After, light, 1920](attachment:panel-references-after-light-1920.b7e508e343821de866ae8d1854175032.png)
+    ![After, dark, 1920](attachment:panel-references-after-dark-1920.36bbf318ff4c1d5c11a4840077aae4be.png)
+    ![After, light, 390](attachment:panel-references-after-light-390.b92c41d6c530a05e8a7116a589a4154e.png)
+    ![After, dark, 390](attachment:panel-references-after-dark-390.c1d76b88891760f578de85ef5c3f7020.png)
+
+    **Before**
+    ![Before, light, 1440](attachment:panel-references-before-light-1440.72c0dcca645d70f37ba1f92763745951.png)
+    ![Before, dark, 1440](attachment:panel-references-before-dark-1440.2a8f828e504919c7852a20caa512b1ee.png)
+    ![Before, light, 1920](attachment:panel-references-before-light-1920.059f657fd2e910445d253b11ce182c74.png)
+    ![Before, dark, 1920](attachment:panel-references-before-dark-1920.25586f9a21a41fee69f57196e171417c.png)
+    ![Before, light, 390](attachment:panel-references-before-light-390.e3cbebfd33e7345bd77c5b054756d12a.png)
+    ![Before, dark, 390](attachment:panel-references-before-dark-390.aaaa68458c2436e876065de8723445e8.png)
+  report:
+    commits:
+    - hash: d93ebb40ce0f195ade60b11536a3adf553d38a98
+      what: the fix, tests and docs
+    checks:
+    - command: npm run lint (each part run separately)
+      result: passed
+    - command: cargo nextest run, attachment, reference and deletion tests (121)
+      result: passed
+    - command: npm run test:changed -- --no-build (292 unit, 18 smoke, on a fresh build)
+      result: passed
+    - command: browser check, light and dark at 1920, 1440 and 390
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261229T072039.257Z-32
+- date: 2026-12-29T07:36:20.848613+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261229T073156.020Z-42
+- date: 2026-12-29T07:45:10.876463+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `d93ebb40c` against `main` (`7f89a580b`), DEV-2264, and related tickets (`DEV-1874`, `DEV-1439`, `DEV-2263`). All "Done when" items are met with no stray changes.
+    - Backend (`crates/lotar-tasks/src/services/attachment_service.rs`, `crates/lotar-lib/src/routes/tasks/attachments.rs`): `is_attachment_referenced` covers managed references plus Markdown links/images to `attachment:<name>` in descriptions, comments, deleted comments, and answer notes across active, archived, and soft-deleted tickets in the same store, matching by content hash or exact name when unhashed.
+    - Frontend & docs (`view/components/task-panel/TaskPanelReferencesTab.vue`, `view/composables/task-panel/useTaskPanelReferenceMutations.ts`, `docs/help/task.md`, `docs/help/comment.md`, `docs/openapi.json`): kept-file toast updated to `file kept: still in use`, dead `removeAttachment` / `removingAttachmentPath` removed cleanly, and help/OpenAPI docs match behavior.
+    - Checks rerun after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint` passed; targeted Rust tests passed (68/68); `npm run test:changed` passed (30 UI unit specs, 6 smoke files / 18 tests).
+    - UI review: inspected all 12 before/after screenshots on the ticket and verified the live app (`target/debug/lotar serve` on a scratch workspace) in light and dark mode at 1920, 1440, and 390 px — toast shows `Removed example.png (file kept: still in use)`, description image stays rendered, and `scrollWidth` is 390 at 390 px. No findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev92_soft_deletion_test::/) | test(/attachment/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: live browser check (light/dark at 1920, 1440, 390)
+      result: passed
+  job: job-20261229T073628.566Z-44
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319fde5220115d5586fd7ab89f5e1333c640fb52e6624facb9797fa521a20959
+- attachment: panel-references-after-dark-1440.b799bcbdf41b407fb484d6ade3087312.png
+- attachment: panel-references-after-dark-1920.36bbf318ff4c1d5c11a4840077aae4be.png
+- attachment: panel-references-after-dark-390.c1d76b88891760f578de85ef5c3f7020.png
+- attachment: panel-references-after-light-1440.33d2de143fab5f37880ae379877c360e.png
+- attachment: panel-references-after-light-1920.b7e508e343821de866ae8d1854175032.png
+- attachment: panel-references-after-light-390.b92c41d6c530a05e8a7116a589a4154e.png
+- attachment: panel-references-before-dark-1440.2a8f828e504919c7852a20caa512b1ee.png
+- attachment: panel-references-before-dark-1920.25586f9a21a41fee69f57196e171417c.png
+- attachment: panel-references-before-dark-390.aaaa68458c2436e876065de8723445e8.png
+- attachment: panel-references-before-light-1440.72c0dcca645d70f37ba1f92763745951.png
+- attachment: panel-references-before-light-1920.059f657fd2e910445d253b11ce182c74.png
+- attachment: panel-references-before-light-390.e3cbebfd33e7345bd77c5b054756d12a.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fc51a5e642c9c91876b78cabfec2728fc1e8d3734563919078c6c7c1cf0e207
+description: |-
+  Removing an attachment from a ticket in the web UI also deletes the stored file when no other ticket uses it. That check counts only attachment references. A picture shown in a description or comment (`![caption](attachment:<name>)`) doesn't count, so the file is deleted and the picture breaks. It is gone for good unless the file is in git.
+
+  **Reproduced** with `lotar` 0.18.0-next.83 in a scratch project, through `POST /api/tasks/attachments/remove`, the call the web UI makes (not clicked through in a browser):
+  - File uploaded to APP-1, linked in a **comment on APP-2**: `deleted: true, still_referenced: false`; the file then answers 404 (200 before).
+  - Linked in the **description of APP-3**: same.
+  - Linked in a **comment on APP-1 itself**: same.
+  - Control, APP-2 has it as an attachment reference: `deleted: false, still_referenced: true`, still 200.
+  - Control, `lotar task reference remove attachment`: only detaches, still 200.
+  - `lotar verify` reports 0 errors and 0 warnings with the broken links in place.
+
+  **Cause:** `is_hash_referenced` in `crates/lotar-tasks/src/services/attachment_service.rs` reads only `task.references[].attachment`. The remove route in `crates/lotar-lib/src/routes/tasks/attachments.rs` deletes the file on its answer.
+
+  `docs/help/task.md` and `docs/help/comment.md` recommend these links, and pasting a screenshot into a description inserts one.
+
+  DEV-1874 fixed the same check for archived tickets.
+
+  ## Done when
+  - [x] Removing an attachment keeps the stored file while a description or comment of any ticket in the same attachment store (active, archived or deleted) links it as `attachment:<name>`, including the ticket it is removed from, and answers `still_referenced: true`. Tests that failed before the fix cover a comment and a description.
+  - [x] A link under another name with the same content hash counts too (names can share one stored file, DEV-1439).
+  - [x] The file is still deleted when no reference and no text link uses it.
+  - [x] `docs/help/task.md` and the `deleted` / `still_referenced` descriptions in `docs/openapi.json` say that links in text count.
+
+  Decided while fixing (claude, 2026-12-29):
+  - A link counts when the web UI would show it: a Markdown link or picture to `attachment:<name>`, also as a reference definition. A name in prose or in code is no link (as `docs/help/comment.md` says) and doesn't keep the file.
+  - A deleted comment counts, because it can be restored.
+  - A stored name without a content hash is compared by its exact name, for references of other tickets too.
+  - [x] The web UI's message for a kept file no longer says "used by other tasks", which is wrong when the ticket's own text links it.
+tags:
+- attachments
+- spare
+- ui
+history:
+- at: 2026-12-29T07:19:41.523272+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:19:48.406382+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2263"]}'
+- at: 2026-12-29T07:20:35.710899+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: attachments
+    new: attachments, spare
+- at: 2026-12-29T07:20:36.553950+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:22:11.817248+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:22:15.986257+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319fde5220115d5586fd7ab89f5e1333c640fb52e6624facb9797fa521a20959
+- at: 2026-12-29T07:23:19.176818+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-29T07:31:31.720538+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+  - field: tags
+    old: attachments, spare
+    new: attachments, spare, ui
+- at: 2026-12-29T07:31:32.449216+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-references-after-dark-1440.b799bcbdf41b407fb484d6ade3087312.png, attachment:panel-references-after-dark-1920.36bbf318ff4c1d5c11a4840077aae4be.png, attachment:panel-references-after-dark-390.c1d76b88891760f578de85ef5c3f7020.png, attachment:panel-references-after-light-1440.33d2de143fab5f37880ae379877c360e.png, attachment:panel-references-after-light-1920.b7e508e343821de866ae8d1854175032.png, attachment:panel-references-after-light-390.b92c41d6c530a05e8a7116a589a4154e.png, attachment:panel-references-before-dark-1440.2a8f828e504919c7852a20caa512b1ee.png, attachment:panel-references-before-dark-1920.25586f9a21a41fee69f57196e171417c.png, attachment:panel-references-before-dark-390.aaaa68458c2436e876065de8723445e8.png, attachment:panel-references-before-light-1440.72c0dcca645d70f37ba1f92763745951.png, attachment:panel-references-before-light-1920.059f657fd2e910445d253b11ce182c74.png, attachment:panel-references-before-light-390.e3cbebfd33e7345bd77c5b054756d12a.png
+- at: 2026-12-29T07:31:54.907416+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T07:36:26.614050+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T07:39:39.253582+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fc51a5e642c9c91876b78cabfec2728fc1e8d3734563919078c6c7c1cf0e207
+- at: 2026-12-29T07:45:37.390324+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: attachments, spare, ui
+    new: attachments, spare, ui, review-passed
+- at: 2026-12-29T07:45:38.839277+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: attachments, spare, ui, review-passed
+    new: attachments, spare, ui
+fix_provider: claude

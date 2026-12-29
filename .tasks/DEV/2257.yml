@@ -1,11 +1,11 @@
 title: lotar release add, move and remove lose changes made at the same time, though each command reports success
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T06:50:16.635011+00:00
-modified: 2026-12-29T06:58:37.150635+00:00
+modified: 2026-12-29T07:46:09.310501+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -13,6 +13,9 @@ relationships:
   related:
   - DEV-2255
   - DEV-2256
+  - DEV-2260
+  - DEV-1030
+  - DEV-2266
 comments:
 - date: 2026-12-29T06:57:00.595761+00:00
   author: claude
@@ -22,8 +25,62 @@ comments:
     - **Why:** the fix goes into `TaskEdit` (`crates/lotar-tasks/src/services/task_edit.rs`), which only exists in DEV-2255's commit `780840404`. That ticket passed its review and is `Merging` now.
     - **Then:** rebase `agent/DEV-2257` onto `main`, add release add and remove to `TaskEdit`, and use them in `release_service.rs` and `apply_action_steps`, starting with the failing parallel test.
   job: job-20261229T065224.777Z-20
+- date: 2026-12-29T07:34:59.567733+00:00
+  author: claude
+  text: |-
+    Releases added and removed at the same time now all stay, with and without a running server.
+
+    - **Fix:** `release add` and `release remove` are sent as changes (`TaskEdit` in `task_edit.rs`) and made on the stored ticket under its lock. The same goes for a move with `from` (REST) and for taking a deleted release off its open tickets.
+    - **Move:** `lotar release move` still replaces the whole list, also a release added just before.
+    - **Test:** `dev2257_parallel_release_changes_test.rs` starts 8 commands together, on the files and through a server. On the old code both tests failed with 1 of 8 releases left. Both pass now, also 5 times in a row.
+    - **Rules:** a rule that adds or removes a release keeps one added meanwhile. Its test fails when that part of the fix is taken out.
+    - **Counts:** when another command made the same change first, the ticket is now listed as unchanged instead of counted as added.
+    - **Docs:** `docs/help/releases.md` says this.
+    - **Overlap:** nothing new on `main`. DEV-2260 changes the same lines and will conflict; I commented there how to resolve it.
+  report:
+    commits:
+    - hash: 871e9dc8c
+      what: release changes made on the stored ticket
+    checks:
+    - command: 'cargo nextest run (119 tests: releases, DEV-2255, DEV-1030, TaskEdit)'
+      result: passed
+    - command: cargo nextest run (309 automation tests)
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review
+  job: job-20261229T072230.792Z-34
+- date: 2026-12-29T07:41:14.487748+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `871e9dc8c` on `agent/DEV-2257` against `main` (`7f89a580b`), DEV-2257 and related tickets (`DEV-2255`, `DEV-2256`, `DEV-2260`), touched files (`task_edit.rs`, `release_service.rs`, `task_service.rs`, `instance_writes.rs`, `automation_service.rs`, `dev2257_parallel_release_changes_test.rs`, `docs/help/releases.md`), and their CLI/REST/MCP callers.
+    - **Scope & Done when:** `TaskEdit` now carries `remove_releases` and `add_releases` composed under the task lock via `compose_releases` (and in `instance_writes::update_with_edit`). `release add`, `release remove`, REST `move` with `from`, `delete`/`take_off` on open tickets, and automation `add`/`remove` release actions preserve concurrent release changes; `move` without `from` still replaces the list and is documented in `docs/help/releases.md`. All three "Done when" items have targeted tests.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, targeted `cargo nextest run` suites (releases/DEV-2255/DEV-2257/DEV-1030/TaskEdit and `lotar-agent` `automation_service`, including all 4 new tests), `npm run test:changed` (`view/__tests__/docLinks.spec.ts`), and `npm run lint:agent` all passed. Worktree is clean with no stray files or duplicate branches.
+    - **Findings:** none. **Tickets filed:** none.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2257|dev2255|dev1030|task_edit|release/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/automation_service/)'
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+  job: job-20261229T073530.544Z-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9648b53cf289538cbbfe44faebd8821849492d7d74295181f4f8c0321b20f44b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17dc9c3933e4d8eb42c5051c6098f582a2634bdffc5a1ddb2db87690ffd72dfc
 description: |-
   Found while doing DEV-2255: releases have the same fault its tags and fields had.
 
@@ -34,12 +91,11 @@ description: |-
   **Do:** carry release changes as add and remove in `TaskEdit` (`crates/lotar-tasks/src/services/task_edit.rs`, from DEV-2255), made on the stored ticket under its lock. `move` still replaces the list.
 
   ## Done when
-  - [ ] A test that failed before runs parallel `release add` and `release remove` on one ticket and finds every change saved
-  - [ ] The same holds through a running server
-  - [ ] An automation rule that adds or removes a release keeps a release added meanwhile
+  - [x] A test that failed before runs parallel `release add` and `release remove` on one ticket and finds every change saved
+  - [x] The same holds through a running server
+  - [x] An automation rule that adds or removes a release keeps a release added meanwhile
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-29T06:50:35.443677+00:00
   actor: claude
@@ -90,4 +146,65 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2256"]}'
+- at: 2026-12-29T07:22:29.142361+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
+- at: 2026-12-29T07:29:40.850655+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2260"]}'
+- at: 2026-12-29T07:34:40.627464+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-29T07:35:26.736820+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T07:37:11.468455+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17dc9c3933e4d8eb42c5051c6098f582a2634bdffc5a1ddb2db87690ffd72dfc
+- at: 2026-12-29T07:41:06.195682+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T07:41:17.458820+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030"]}'
+- at: 2026-12-29T07:41:39.198282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-29T07:46:09.310501+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2266"]}'
 fix_provider: claude

@@ -12,6 +12,7 @@
 //! - `operations`: CRUD operations for configuration data
 //! - `candidate`: one validated candidate per config-set operation (DEV-71)
 //! - `fields`: the single catalog of field scopes, aliases and inspect labels (DEV-113)
+//! - `lock`: the storage lock around a read and write of a config file (DEV-2258)
 //! - `persistence`: File I/O operations for configuration files
 //! - `resolution`: Configuration merging and resolution logic
 //! - `validation`: Configuration validation system
@@ -26,6 +27,7 @@ pub mod fields;
 #[doc(hidden)]
 pub mod golden;
 pub mod instance;
+pub mod lock;
 pub mod manager;
 pub mod normalization;
 pub mod operations;

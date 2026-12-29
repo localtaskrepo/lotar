@@ -3,9 +3,8 @@ status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T19:34:39.701062+00:00
-modified: 2026-12-28T23:21:21.286002+00:00
+modified: 2026-12-29T07:45:53.067473+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -134,7 +133,6 @@ description: |-
   - [x] The config reference, `docs/help/automation.md` and the config schema or web form describe the key where they list the other profile keys.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: automation:triage-prerequisites
 history:
@@ -246,4 +244,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2241"]}'
+- at: 2026-12-29T07:45:48.359971+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-29T07:45:50.314348+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T07:45:53.067473+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

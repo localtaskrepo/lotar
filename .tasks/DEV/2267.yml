@@ -1,0 +1,160 @@
+title: lotar push creates a second issue for a ticket moved to another project while its first issue is not linked yet
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T07:25:54.748742+00:00
+modified: 2026-12-29T07:47:44.617220+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2262
+  - DEV-2269
+comments:
+- date: 2026-12-29T07:38:32.075527+00:00
+  author: claude
+  text: |-
+    A ticket that moves to another project before its issue is linked no longer gets a second issue.
+
+    - **Issue known:** a push or pull of the old or the new project, also `push --task` with the new ID, links the ticket under its new ID and removes the pending entry.
+    - **Issue unknown** (no `reference`): both projects stop with "Indeterminate sync creation" until the entry is fixed.
+    - **New project has another repo or Jira project:** its pushes and pulls stop until you push the old project to the original remote. Going on would create a second issue there.
+    - **Proof:** the 5 new tests failed before the fix. All 210 sync tests pass now. I also ran the built CLI against a local mock GitHub: create fails, move, push stops, reference filled in, push links `OPS-2`. One create request in total.
+    - **Overlap with DEV-2262:** it changes the same files and isn't on main yet, so this branch holds a copy of its commit (`3a4e12986`, here `659093ce1`). Once DEV-2262 is merged, a rebase drops the copy.
+    - **Found, not fixed here:** [DEV-2269](https://lotar.pyxzl.net/task/DEV-2269). A later pull of the old project still imports that issue as a new ticket.
+  report:
+    commits:
+    - hash: 84cf841ea
+      what: the fix, tests and docs, on branch agent/DEV-2267
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync_service) + test(/sync/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its 7 parts, run separately side by side
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review 84cf841ea only; merge after DEV-2262
+  job: job-20261229T073104.533Z-41
+- date: 2026-12-29T07:47:21.120077+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `84cf841ea` on `agent/DEV-2267` (plus verified `659093ce1` is an exact copy of DEV-2262's `3a4e12986` via `git range-diff`), `crates/lotar-lib/src/services/sync_service/{journal,push,pull,mod}.rs`, `crates/lotar-lib/tests/common/sync_push_refusals.rs`, `docs/help/sync.md`, `docs/developers/sync.md`, and related tickets DEV-2262 and DEV-2269.
+    - **Done when:** All four items are met. `PendingLink::current_task` and `PendingLink::concerns` follow moved tasks across `begin`, `link_known`, `finish`, dry-run `push`, and dry-run `pull`, covering project pushes, `--task` on the new ID, missing `reference` blocks, archived moved tasks, and mismatched remotes.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/sync_service/)'`, `npm run lint`, and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`) all passed; working tree clean.
+    - **Findings:** None; follow-up DEV-2269 is already filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/sync_service/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261229T073849.182Z-45
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78701b2466a85a85e42f044dc96abfc4c093445ef980f6c4a132433b0e813eb8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d92bb8705326eeed12a22f791d974bfa2ef5960e2e8575e4d015c51781a4653
+description: |-
+  A ticket whose issue was created but not linked gets a second issue when it is moved to another project before the next push. Found while working on DEV-2262, which does not change this.
+
+  ## Seen
+  Installed `0.18.0-next.83`, scratch workspace, local mock GitHub, one try:
+
+  - `.tasks/.sync-pending.json` held an entry for `GH-1` with reference `acme/demo#1`.
+  - `lotar task move GH-1 --to OPS`, then `lotar push origin -p OPS`: a second create request was sent (`Created: 1`), and `OPS-1` was linked to the new issue. The entry stayed.
+  - `lotar push origin -p GH` afterwards sent nothing and reported nothing about the leftover entry.
+
+  ## Cause
+  `link_known` in `crates/lotar-lib/src/services/sync_service/journal.rs` (at `3a4e12986`, DEV-2262) skips an entry when its `project` differs from the pushed one. The entry still names the old project `GH`, so a push of `OPS` never sees it.
+
+  An entry without `reference` probably has the same gap; not tested.
+
+  ## Done when
+  - [x] A test that failed before: pending entry with a reference, ticket moved to another project, push of that project. No create request is sent, the ticket is linked to the known issue and the entry is removed
+  - [x] The same push with `--task` on the new ID creates no second issue either
+  - [x] An entry without `reference` whose ticket was moved stops a push of the new project, as it does for the old one
+  - [x] `docs/help/sync.md` says what happens to a pending entry of a moved ticket
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-29T07:26:19.362769+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:31:01.873814+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-29T07:31:03.151224+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:32:43.022333+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:32:49.992942+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78701b2466a85a85e42f044dc96abfc4c093445ef980f6c4a132433b0e813eb8
+- at: 2026-12-29T07:38:01.876722+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2269"]}'
+- at: 2026-12-29T07:38:31.554254+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-29T07:38:48.502878+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T07:43:12.083595+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d92bb8705326eeed12a22f791d974bfa2ef5960e2e8575e4d015c51781a4653
+- at: 2026-12-29T07:47:26.325600+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-29T07:47:44.617220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

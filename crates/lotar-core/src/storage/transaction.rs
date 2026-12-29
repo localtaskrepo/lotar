@@ -20,9 +20,11 @@
 //!   server start; until then, files may hold a partially published state.
 //! - Rollback restores bytes, never directories: lock files and directories
 //!   created while acquiring locks remain behind.
-//! - Project config writes by non-participating commands are not lock
-//!   coordinated (pre-existing behavior); a pending journal whose file was
-//!   changed by one of them fails closed instead of clobbering the edit.
+//! - Commands that change a project's config hold its task lock from reading
+//!   to writing the file ([`crate::config::lock`]), so none runs beside a
+//!   transaction on that project. An edit made by hand or by another program
+//!   takes no lock; a pending journal whose file was changed by one fails
+//!   closed instead of clobbering the edit.
 //! - No power-loss durability is claimed on ANY platform. The Unix fsyncs
 //!   here are best-effort hardening, not a proven durable-commit protocol:
 //!   after an acknowledged commit, power loss can in principle resurrect the

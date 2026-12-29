@@ -1,18 +1,75 @@
 title: 'lotar push: one ticket deleted, archived or read-only during the run stops the whole push, and an archived one blocks every later push'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T07:12:38.043622+00:00
-modified: 2026-12-29T07:14:03.869424+00:00
+modified: 2026-12-29T07:38:34.461787+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2261
   - DEV-2170
+  - DEV-2267
+comments:
+- date: 2026-12-29T07:26:40.682669+00:00
+  author: claude
+  text: |-
+    One ticket that is deleted, archived, moved or read-only no longer stops a `lotar push` for the others.
+
+    - **Deleted, archived or moved during the push:** skipped with the reason, and no issue is created. This is checked right before each create.
+    - **Read-only file:** that ticket counts as failed, with its ID in the message. The others are sent, a report is written and the command exits 1.
+    - **Issue created, but its ticket was archived before the link was saved:** a project push reports it as failed with what to do and sends the others. After unarchiving, the next push links it. No second issue.
+    - **Still stops, on purpose:** a pull while such a ticket is archived. If it went on, it would import the unlinked issue as a new ticket.
+    - **One change with `--task`:** pushing an archived ticket used to create the issue and then fail to link it. It now gives the same error before creating anything.
+
+    Tests: 205 sync tests passed; 6 of the new checks failed before the fix. The lint parts were run side by side instead of through `npm run lint`. `test:changed` matched one UI spec and no smoke specs.
+
+    Found and filed as DEV-2267, not fixed here: a ticket moved to another project before its issue is linked gets a second issue.
+  report:
+    commits:
+    - hash: 3a4e12986
+      what: the fix, tests and docs, on branch agent/DEV-2262
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync_service) + test(/sync/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review and merge
+  job: job-20261229T071341.961Z-29
+- date: 2026-12-29T07:30:32.462286+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read commit `3a4e12986` on `agent/DEV-2262`, all 7 touched files (`crates/lotar-lib/src/services/sync_service/{journal,mod,push}.rs`, `crates/lotar-lib/tests/common/sync_push_refusals.rs`, `crates/lotar-lib/tests/dev300_cli_sync_followups_test.rs`, `docs/{help,developers}/sync.md`), related tickets `DEV-2261`, `DEV-2170`, `DEV-2267`, and `TaskFilesMemo` / `ensure_writable` storage helpers.
+    - Verified every "Done when" item: deleted/archived/moved tickets during a project push are checked right before create and skipped with reason; read-only files fail alone with ID, exit 1 (`partial`), and write a report; unlinked pending entries with both `task_id` and `reference` no longer block project pushes, avoid duplicate creates via `selected`, and link cleanly after unarchiving; indeterminate entries without `task_id` or `reference` still stop the run; pulls and `--task` pushes keep their strict errors (and `--task` on an archived ticket refuses before creating an issue); `docs/help/sync.md` and `docs/developers/sync.md` match the behavior.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(sync_service) + test(/sync/)'`, `npm run lint`, and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`): all passed, worktree clean.
+    - No blocking or minor findings; no new tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync_service) + test(/sync/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261229T072706.310Z-36
+- date: 2026-12-29T07:38:34.461787+00:00
+  author: claude
+  text: 'DEV-2267 builds on this branch: `agent/DEV-2267` holds a copy of `3a4e12986` plus `84cf841ea`, which changes `link_known` in `journal.rs` and small parts of `push.rs` and `pull.rs`. Nothing to do here; merge this one first.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbbaab195740ec8c1f3806d1bd5dd46003e5c7780817b5fcfb108cfa25c3dccf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae37371f9be0c91c98d2ba29e58376d692a70602150d5cb4e3f14c2f48d739614
 description: |-
   One ticket that is deleted, archived or read-only while `lotar push` runs can stop the whole push, or block every later one. `docs/help/sync.md` promises: "A failed task or issue does not stop the run". Found in the spare pass DEV-2261.
 
@@ -38,13 +95,13 @@ description: |-
   - `push --task <ID>` keeps its errors, and still follows a moved ticket.
 
   ## Done when
-  - [ ] Tests that failed before change a ticket while the mock remote answers an earlier create: deleted, archived, moved to another project. Each time the other tickets are pushed, no issue is created for the changed one, and the report lists it as skipped with the reason
-  - [ ] A read-only ticket file counts as failed with its ID in the message, the other tickets are pushed, and the command exits 1 with status `partial` and a report
-  - [ ] A pending entry of an archived ticket doesn't stop a project push: the other tickets are sent, the entry stays, no second issue is created
-  - [ ] After that ticket is unarchived, the next push links it and removes the entry
-  - [ ] An entry without a `reference` or `task_id` still stops the run as `docs/help/sync.md` says
-  - [ ] `push --task` on a deleted, archived or moved ticket answers as before
-  - [ ] `docs/help/sync.md` says what happens to a ticket that is deleted, archived or moved during a push
+  - [x] Tests that failed before change a ticket while the mock remote answers an earlier create: deleted, archived, moved to another project. Each time the other tickets are pushed, no issue is created for the changed one, and the report lists it as skipped with the reason
+  - [x] A read-only ticket file counts as failed with its ID in the message, the other tickets are pushed, and the command exits 1 with status `partial` and a report
+  - [x] A pending entry of an archived ticket doesn't stop a project push: the other tickets are sent, the entry stays, no second issue is created
+  - [x] After that ticket is unarchived, the next push links it and removes the entry
+  - [x] An entry without a `reference` or `task_id` still stops the run as `docs/help/sync.md` says
+  - [x] `push --task` on a deleted, archived or moved ticket answers as before
+  - [x] `docs/help/sync.md` says what happens to a ticket that is deleted, archived or moved during a push
 tags:
 - spare
 history:
@@ -75,3 +132,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbbaab195740ec8c1f3806d1bd5dd46003e5c7780817b5fcfb108cfa25c3dccf
+- at: 2026-12-29T07:26:03.163913+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2267"]}'
+- at: 2026-12-29T07:26:13.279880+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:26:16.488207+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:26:20.488043+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:26:23.306464+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:26:25.423793+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:26:29.146453+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:26:31.798716+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:27:03.512239+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T07:27:40.362421+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae37371f9be0c91c98d2ba29e58376d692a70602150d5cb4e3f14c2f48d739614
+- at: 2026-12-29T07:30:51.995467+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T07:30:53.130922+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
