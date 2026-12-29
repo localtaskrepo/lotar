@@ -1,15 +1,37 @@
 title: Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T19:05:40.974865+00:00
-modified: 2026-12-29T19:08:18.520700+00:00
+modified: 2026-12-29T20:19:35.710575+00:00
 effort: 2.29pt
 relationships:
+  depends_on:
+  - DEV-2333
   related:
   - DEV-2333
+comments:
+- date: 2026-12-29T20:19:26.893741+00:00
+  author: claude
+  text: |-
+    **Waits for [DEV-2333](https://lotar.pyxzl.net/task/DEV-2333), which is still in review. No code changed yet.**
+
+    - The fault is still in the code: in `view/utils/configSections.ts` all four fields load the inherited value when the project stores none. Found by reading; I didn't repeat the browser check.
+    - Why wait: the fix needs `inheritedValue` in `view/pages/ConfigView.vue`, which so far exists only on `agent/DEV-2333` (`7150587b2`). Starting now would copy that helper or bring in a commit that isn't reviewed.
+
+    **Plan once it is merged**
+    - Load only the project's own value for the four fields, as DEV-2333 does for the reporter.
+    - Attachments: the folder and size boxes already have an `Inherit global (…)` placeholder; it shows once the box is empty.
+    - Signal words and ticket patterns: extend `inheritedValue` to them, so an empty list names what it inherits and a stored empty list still says there are none.
+    - Tests: `view/__tests__/useConfigForm.fields.spec.ts` (failing first) and `smoke/tests/ui.config-coverage.smoke.spec.ts`: store in one save, clear, inherit again.
+    - Before and after screenshots of both sections.
+  report:
+    next: 'When DEV-2333 is merged: rebase onto main, then follow the plan above'
+  job: job-20261229T190829.403Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad38e48438131e8ce50be9cfd74829ef3ad95550f7ce23ae8fe7a6452875aff87
 description: |-
   Found in DEV-2333: in a project, `scanSignalWords`, `scanTicketPatterns`, `attachmentsDir` and `attachmentsMaxUploadMb` (`view/utils/configSections.ts`) still load the inherited value when the project stores none. Saving the same value is no change, so it can't be stored without first saving another value. DEV-2333 fixed this for reporter, assignee, default tags and branch aliases.
 
@@ -22,6 +44,7 @@ tags:
 - health
 - ui
 - spare
+- waits
 custom_fields:
   finding: config-form:cannot-pin-scan-attachments
   provider: claudeAgent
@@ -52,3 +75,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T20:18:39.519777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T20:18:42.633734+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad38e48438131e8ce50be9cfd74829ef3ad95550f7ce23ae8fe7a6452875aff87
+- at: 2026-12-29T20:19:25.744248+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2333"]}'
+- at: 2026-12-29T20:19:26.565146+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, waits
+- at: 2026-12-29T20:19:35.710575+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -6,16 +6,37 @@
         <span v-if="sourceLabel" class="provenance" :class="sourceClass">{{ sourceLabel }}</span>
       </div>
       <div class="alias-actions">
-        <UiButton v-if="showClear" variant="ghost" type="button" class="alias-action" @click="$emit('clear')">{{
-          clearLabel
-        }}</UiButton>
-        <UiButton variant="ghost" type="button" class="alias-action" @click="$emit('add')">
+        <UiButton
+          v-if="showClear"
+          variant="ghost"
+          type="button"
+          class="alias-action"
+          :aria-label="`${clearLabel}: ${title.toLowerCase()}`"
+          @click="$emit('clear')"
+          >{{ clearLabel }}</UiButton
+        >
+        <UiButton
+          v-if="!entries.length && inherited?.length"
+          variant="ghost"
+          type="button"
+          class="alias-action"
+          :aria-label="`Copy inherited ${title.toLowerCase()}`"
+          @click="copyInherited"
+          >Copy inherited</UiButton
+        >
+        <UiButton
+          variant="ghost"
+          type="button"
+          class="alias-action"
+          :aria-label="`${addLabel}: ${title.toLowerCase()}`"
+          @click="$emit('add')"
+        >
           <IconGlyph name="plus" aria-hidden="true" />
           <span>{{ addLabel }}</span>
         </UiButton>
       </div>
     </div>
-    <p v-if="!entries.length" class="alias-empty">No aliases</p>
+    <p v-if="!entries.length" class="alias-empty">{{ emptyLabel }}</p>
     <div v-else class="alias-rows">
       <div class="alias-row alias-row--head" aria-hidden="true">
         <span>Branch token</span>
@@ -62,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { toRefs } from 'vue'
+import { computed, toRefs } from 'vue'
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiInput from './UiInput.vue'
@@ -88,6 +109,8 @@ const props = withDefaults(
     showClear: boolean
     sourceLabel?: string
     sourceClass?: string
+    /** The aliases an empty list inherits; absent when empty means none. */
+    inherited?: AliasEntry[]
   }>(),
   {
     addLabel: 'Add alias',
@@ -107,6 +130,7 @@ const {
   showClear,
   sourceLabel,
   sourceClass,
+  inherited,
 } = toRefs(props)
 
 const emit = defineEmits<{
@@ -115,6 +139,18 @@ const emit = defineEmits<{
   (e: 'remove', index: number): void
   (e: 'field-blur'): void
 }>()
+
+const emptyLabel = computed(() => {
+  if (!inherited.value) return 'No aliases'
+  const list = inherited.value.map((entry) => `${entry.key} → ${entry.value}`).join(', ')
+  return `Inherit global (${list || 'none'})`
+})
+
+/** The project keeps these when the shared ones change. */
+function copyInherited() {
+  entries.value = (inherited.value ?? []).map((entry) => ({ ...entry }))
+  emit('field-blur')
+}
 
 /** Keep a saved value selectable even if it is no longer configured. */
 function optionsFor(current: string) {
@@ -154,6 +190,7 @@ function onFieldBlur() {
 .alias-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   min-height: 32px;
@@ -175,6 +212,7 @@ function onFieldBlur() {
   margin: 0;
   font-size: 12px;
   color: var(--color-muted);
+  overflow-wrap: anywhere;
 }
 
 .alias-rows {
@@ -208,6 +246,7 @@ function onFieldBlur() {
 
 .alias-actions {
   display: flex;
+  margin-left: auto;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;

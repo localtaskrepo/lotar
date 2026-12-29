@@ -1,0 +1,43 @@
+title: Configuration page cannot set a project's stored empty default tags or branch aliases back to inherit
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-29T20:23:35.754122+00:00
+modified: 2026-12-29T20:24:17.050776+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2333
+  related:
+  - DEV-2333
+description: |-
+  Found in the review of DEV-2333. A project that stores an explicitly empty list (`default.tags: []`, `branch.status_aliases: {}`) shows "No default tags" / "No aliases" with source PROJECT, but the Configuration page has no control to inherit again: Clear overrides is hidden for an empty list (`view/components/ConfigBranchAliasSection.vue:117-119`) and an empty form equals the loaded one, so Save stays disabled (`listsEqual`, `aliasEntriesEqual` in `view/utils/configFieldRules.ts`). Not new in DEV-2333. Workaround: `lotar config set <key> '' --project=<ID>`.
+
+  Check: store `branch.status_aliases: {}` in a project, open Git & scanning: no way to inherit the shared aliases without first saving another value.
+
+  ## Done when
+  - [ ] A stored empty default tags list or alias map can be set back to inherit in one save on the Configuration page.
+  - [ ] A form test and a smoke test cover it.
+tags:
+- ui
+- health
+custom_fields:
+  finding: config-form:empty-list-cannot-inherit
+  provider: claudeAgent
+history:
+- at: 2026-12-29T20:24:03.618997+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T20:24:14.687893+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2333"]}'
+- at: 2026-12-29T20:24:17.050776+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

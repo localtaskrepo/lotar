@@ -50,7 +50,7 @@
           :id="`${uid}-reporter`"
           v-model="defaultReporter"
           maxlength="100"
-          placeholder="@me"
+          :placeholder="isGlobal ? '@me' : `Inherit global (${globalReporter || 'not set'})`"
           @blur="emit('validate', 'default_reporter')"
         />
         <p v-if="errors.default_reporter" class="field-error">{{ errors.default_reporter }}</p>
@@ -70,7 +70,7 @@
           :id="`${uid}-assignee`"
           v-model="defaultAssignee"
           maxlength="100"
-          placeholder="Optional"
+          :placeholder="isGlobal ? 'Optional' : `Inherit global (${globalAssignee || 'not set'})`"
           @blur="emit('validate', 'default_assignee')"
         />
         <p v-if="errors.default_assignee" class="field-error">{{ errors.default_assignee }}</p>
@@ -110,10 +110,14 @@
           placeholder="Add a tag"
           add-label="Add tag"
           composer-label="Tag"
-          empty-label="No default tags"
+          :empty-label="inheritedTags ? `Inherit global (${inheritedTags.join(', ') || 'none'})` : 'No default tags'"
           @update:modelValue="emit('validate', 'default_tags')"
         />
-        <p class="field-hint">Applied when a new task is created without tags.</p>
+        <p class="field-hint">
+          Applied when a new task is created without tags.{{
+            isGlobal ? '' : ' Tags added here replace the inherited ones.'
+          }}
+        </p>
         <p v-if="errors.default_tags" class="field-error">{{ errors.default_tags }}</p>
       </div>
     </div>
@@ -147,6 +151,9 @@ const {
   tagSuggestions = [],
   globalStatus = null,
   globalPriority = null,
+  globalReporter = null,
+  globalAssignee = null,
+  inheritedTags = null,
   sourceFor,
   provenanceLabel,
   provenanceClass,
@@ -160,6 +167,10 @@ const {
   /** Effective global values, shown in the project inherit options. */
   globalStatus?: string | null
   globalPriority?: string | null
+  globalReporter?: string | null
+  globalAssignee?: string | null
+  /** The tags an empty list inherits; null when empty means none. */
+  inheritedTags?: string[] | null
   sourceFor: (field: string) => ConfigSource | undefined
   provenanceLabel: (source: ConfigSource | undefined) => string
   provenanceClass: (source: ConfigSource | undefined) => string

@@ -182,7 +182,7 @@ export function toggle(
     }
 }
 
-function mapToAliasEntries(map: Record<string, string> | null | undefined): BranchAliasEntry[] {
+export function mapToAliasEntries(map: Record<string, string> | null | undefined): BranchAliasEntry[] {
     if (!map) return []
     return Object.entries(map)
         .map(([key, value]) => ({ key, value }))
@@ -209,7 +209,7 @@ function aliasEntriesEqual(a: BranchAliasEntry[], b: BranchAliasEntry[]): boolea
     return leftKeys.every((key, i) => key === rightKeys[i] && left[key] === right[key])
 }
 
-/** Branch name aliases; a project uses its own map when it has one. Saved as JSON. */
+/** Branch name aliases; a project shows only its own map, empty means inherit. Saved as JSON. */
 export function aliases(
     field: AliasField,
     key: string,
@@ -218,8 +218,7 @@ export function aliases(
     return {
         fields: [field],
         populate: (form, ctx) => {
-            const own = ctx.raw ? pick(ctx.raw) : null
-            form[field] = mapToAliasEntries(own || pick(ctx.effective))
+            form[field] = mapToAliasEntries(pick(ctx.raw ?? ctx.effective))
         },
         build: ({ current, base, isGlobal, payload }) => {
             if (aliasEntriesEqual(current[field], base[field])) return

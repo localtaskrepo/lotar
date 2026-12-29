@@ -188,6 +188,118 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
         }
     });
 
+    // DEV-2333: an unset project default shows what it inherits; entering the same value stores it in one save.
+    it('stores inherited defaults and aliases in a project, and inherits again once cleared', async ({ expect }) => {
+        const shared = {
+            default: { project: 'ALPHA', reporter: 'bot', assignee: 'ann', tags: ['ops'] },
+            branch: {
+                type_aliases: { feat: 'Feature' },
+                status_aliases: { wip: 'InProgress' },
+                priority_aliases: { hotfix: 'High' },
+            },
+        };
+        const workspace = await SmokeWorkspace.create({
+            name: 'dev2333-config-',
+            seedFiles: {
+                '.tasks/config.yml': stringify(shared),
+                '.tasks/ALPHA/config.yml': stringify({ project: { name: 'Alpha' } }),
+            },
+        });
+        const projectFile = async () => parse(await workspace.read('.tasks/ALPHA/config.yml'));
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/config?section=defaults&project=ALPHA`, async (page) => {
+                    const save = async () => {
+                        const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/config/set');
+                        await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+                        const response = await saved;
+                        expect(response.ok()).toBe(true);
+                        return response.request().postDataJSON().values;
+                    };
+                    const section = (id: string) => page.locator(`[data-section-link="${id}"]`).click();
+                    const defaults = page.getByTestId('config-defaults');
+                    const reporter = defaults.getByLabel(/^Default reporter/);
+                    const assignee = defaults.getByLabel(/^Default assignee/);
+                    await expect.poll(() => reporter.getAttribute('placeholder')).toBe('Inherit global (bot)');
+                    expect(await reporter.inputValue()).toBe('');
+                    expect(await assignee.getAttribute('placeholder')).toBe('Inherit global (ann)');
+                    await defaults.getByText('Inherit global (ops)').waitFor();
+
+                    // Another field saved leaves the inherited ones out of the file.
+                    await defaults.getByLabel(/^Default priority/).selectOption('High');
+                    expect(await save()).toEqual({ default_priority: 'High' });
+                    await expect
+                        .poll(projectFile)
+                        .toEqual({ project: { name: 'Alpha' }, default: { priority: 'High' } });
+
+                    await expect.poll(() => page.locator('.config-nav__badge--dirty').count()).toBe(0);
+                    await reporter.fill('bot');
+                    await assignee.fill('ann');
+                    await defaults.getByRole('button', { name: 'Add tag' }).click();
+                    await defaults.getByRole('button', { name: 'ops', exact: true }).click();
+                    await section('git');
+                    for (const kind of ['type', 'status', 'priority']) {
+                        await page.getByRole('button', { name: `Copy inherited ${kind} aliases` }).click();
+                    }
+                    expect(await save()).toEqual({
+                        default_reporter: 'bot',
+                        default_assignee: 'ann',
+                        default_tags: ['ops'],
+                        branch_type_aliases: '{"feat":"Feature"}',
+                        branch_status_aliases: '{"wip":"InProgress"}',
+                        branch_priority_aliases: '{"hotfix":"High"}',
+                    });
+                    await expect.poll(projectFile).toEqual({
+                        project: { name: 'Alpha' },
+                        default: { priority: 'High', reporter: 'bot', assignee: 'ann', tags: ['ops'] },
+                        branch: shared.branch,
+                    });
+
+                    // Clear two of them, then change every shared value: only the cleared ones follow.
+                    await expect.poll(() => page.locator('.config-nav__badge--dirty').count()).toBe(0);
+                    await page
+                        .getByRole('region', { name: 'Type aliases' })
+                        .getByRole('button', { name: 'Clear overrides' })
+                        .click();
+                    await section('defaults');
+                    await reporter.fill('');
+                    expect(await save()).toEqual({ default_reporter: '', branch_type_aliases: '' });
+                    await expect.poll(() => reporter.getAttribute('placeholder')).toBe('Inherit global (bot)');
+                    const changed = await fetch(`${server.url}/api/config/set`, {
+                        method: 'POST',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({
+                            global: true,
+                            values: {
+                                default_reporter: 'new-bot',
+                                default_assignee: 'new-ann',
+                                default_tags: ['new-ops'],
+                                branch_type_aliases: '{"feat":"Bug"}',
+                                branch_status_aliases: '{"wip":"Todo"}',
+                            },
+                        }),
+                    });
+                    expect(changed.ok).toBe(true);
+                    await expect
+                        .poll(async () => (await inspect(server.url, 'ALPHA')).effective)
+                        .toMatchObject({
+                            default_reporter: 'new-bot',
+                            default_assignee: 'ann',
+                            default_tags: ['ops'],
+                            branch_type_aliases: { feat: 'Bug' },
+                            branch_status_aliases: { wip: 'InProgress' },
+                            branch_priority_aliases: { hotfix: 'High' },
+                        });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     // DEV-157: one control size and aligned settings rows in every section.
     it('aligns setting rows and sizes controls consistently in both scopes', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({

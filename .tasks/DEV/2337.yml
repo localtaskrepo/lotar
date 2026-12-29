@@ -1,18 +1,62 @@
 title: Docs describe LOTAR_VERBOSE, which lotar no longer reads
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T18:31:48.907513+00:00
-modified: 2026-12-29T19:57:54.697941+00:00
+modified: 2026-12-29T20:39:49.230491+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2329
   - DEV-2253
+comments:
+- date: 2026-12-29T20:18:18.058362+00:00
+  author: claude
+  text: |-
+    `LOTAR_VERBOSE` is gone from the three docs pages.
+
+    - Removed its table row in `docs/help/environment.md` and `docs/developers/environment.md`
+    - `docs/help/config.md`: the sentence now names only `LOTAR_TEST_SILENT`
+    - `grep -rn LOTAR_VERBOSE docs crates view scripts` finds nothing
+    - Searched the Rust code for every other `LOTAR_*` name on the three pages: all are still there, so nothing else was removed. `LOTAR_TEST_FAST_NET` is read only by a test, as its row says
+    - No overlap with `main`, and the running DEV-2336 thread is about other files
+    - No commit hash: the sandbox can't sign, so lotar commits when this job ends
+  report:
+    checks:
+    - command: npx prettier --check <3 files>
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: all steps up to lint:workflows passed; zizmor stopped by the sandbox (uv cache lock, Operation not permitted). No workflow files changed
+    - command: actionlint, lint:gates:js, cargo machete, vulture (run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest: docs and help tests (65)'
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: sandbox
+    next: Light review, then merge
+- date: 2026-12-29T20:39:36.191737+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `164403fba` removes the three `LOTAR_VERBOSE` mentions and nothing else. No findings, no new tickets.
+
+    - Read: the diff, the text around each edit, the ticket
+    - `git grep LOTAR_VERBOSE`: only ticket files in `.tasks/` still name it
+    - Other variables in the same tables and sentence: each still has a reader in the code (`LOTAR_TEST_FAST_NET` only in a test, as its row says)
+    - Passed: `npx prettier --check` on the three files, 51 help and docs Rust tests (`test(/help|docs/)`), `npm run test:changed`
+    - Merges cleanly with `main`
+    - Not rerun: `npm run lint` and the full suites; the merge runs them
+  job: job-20261229T203524.726Z-48
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5533daae0a9318be80991f84ee323987db1a560d6fb4e6d33c5fb7f7a07ede1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1964419e76738fe748e658c5d8592b94a1c14bf21f400f012c319963ef44651c
 description: |-
   Three docs pages describe the environment variable `LOTAR_VERBOSE`, but lotar no longer reads it: setting it does nothing. The last code that used it was removed as dead code in `dfd76abaf` (DEV-2253). Found in the spare pass DEV-2329 on 2026-12-29.
 
@@ -24,12 +68,13 @@ description: |-
 
   ## Done when
 
-  - [ ] The three mentions are gone and the text around them still reads correctly
-  - [ ] `grep -rn LOTAR_VERBOSE docs crates view scripts` finds nothing
-  - [ ] The other variables in the same tables and sentence are still read by the code; any that aren't are removed too
+  - [x] The three mentions are gone and the text around them still reads correctly
+  - [x] `grep -rn LOTAR_VERBOSE docs crates view scripts` finds nothing
+  - [x] The other variables in the same tables and sentence are still read by the code; any that aren't are removed too
 tags:
 - docs
 - spare
+- small-diff
 history:
 - at: 2026-12-29T18:31:52.121145+00:00
   actor: claude
@@ -58,3 +103,64 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5533daae0a9318be80991f84ee323987db1a560d6fb4e6d33c5fb7f7a07ede1
+- at: 2026-12-29T20:18:17.017429+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T20:18:17.396048+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T20:18:17.776374+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff
+- at: 2026-12-29T20:18:18.628982+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2336"]}'
+- at: 2026-12-29T20:18:23.353087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-2336"]}'
+- at: 2026-12-29T20:18:34.501949+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-29T20:35:49.984077+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1964419e76738fe748e658c5d8592b94a1c14bf21f400f012c319963ef44651c
+- at: 2026-12-29T20:39:44.915433+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, review-passed
+- at: 2026-12-29T20:39:49.230491+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+fix_provider: claude

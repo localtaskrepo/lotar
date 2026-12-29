@@ -225,6 +225,31 @@ describe('ConfigView branch alias handling', () => {
         wrapper.unmount()
     })
 
+    it('shows what an unset project map inherits and copies it; a stored empty map inherits nothing', async () => {
+        ;(api.inspectConfig as any).mockResolvedValue(
+            createInspectResult({
+                project_raw: { project_name: 'APP', branch_status_aliases: {}, default_tags: [] },
+                project_exists: true,
+            }),
+        )
+        const { wrapper } = await mountConfigView('/?project=APP')
+        await flushPromises()
+        const vm = wrapper.vm as any
+
+        expect(wrapper.findAll('.alias-empty').map((label) => label.text())).toEqual([
+            'Inherit global (feat → Feature)',
+            'No aliases',
+            'Inherit global (hotfix → High)',
+        ])
+        expect(wrapper.get('[data-testid="config-defaults"]').text()).toContain('No default tags')
+        expect(vm.buildPayload()).toEqual({})
+        expect(wrapper.find('[aria-label="Copy inherited status aliases"]').exists()).toBe(false)
+        await wrapper.get('[aria-label="Copy inherited type aliases"]').trigger('click')
+        expect(vm.buildPayload()).toEqual({ branch_type_aliases: '{"feat":"Feature"}' })
+
+        wrapper.unmount()
+    })
+
     it('flags duplicate alias entries during validation', async () => {
         ;(api.inspectConfig as any).mockResolvedValue(createInspectResult())
 

@@ -434,34 +434,18 @@ describe('config form fields (DEV-1511)', () => {
                 "value": "High",
               },
             ],
-            "branchStatusAliases": [
-              {
-                "key": "wip",
-                "value": "Doing",
-              },
-            ],
-            "branchTypeAliases": [
-              {
-                "key": "feat",
-                "value": "Feature",
-              },
-              {
-                "key": "fix",
-                "value": "Bug",
-              },
-            ],
+            "branchStatusAliases": [],
+            "branchTypeAliases": [],
             "customFields": [
               "area",
             ],
             "customFieldsMode": "list",
-            "defaultAssignee": "alice",
+            "defaultAssignee": "",
             "defaultPriority": "High",
             "defaultProject": "TEST",
-            "defaultReporter": "bob",
+            "defaultReporter": "",
             "defaultStatus": "Doing",
-            "defaultTags": [
-              "ops",
-            ],
+            "defaultTags": [],
             "issueDoneStates": [
               "Done",
             ],
@@ -688,14 +672,12 @@ describe('config form fields (DEV-1511)', () => {
             "auto_set_reporter": "",
             "auto_tags_from_path": "true",
             "branch_priority_aliases": "{"urgent":"High"}",
-            "branch_status_aliases": "",
             "branch_type_aliases": "{"feat":"Feature"}",
             "custom_field_properties": "{"build":{"type":"version"},"release":{"type":"version"}}",
             "custom_fields": [
               "area",
               "team",
             ],
-            "default_assignee": "",
             "default_priority": "Low",
             "default_reporter": "carol",
             "default_status": "",
@@ -739,6 +721,46 @@ describe('config form fields (DEV-1511)', () => {
             "ui_custom_fields_from": "both",
           }
         `)
+    })
+
+    // DEV-2333: an inherited value isn't loaded as the project's own, so entering the same one is a change.
+    it('stores inherited defaults and aliases a project enters itself, and clears them again', () => {
+        const config = load('TEST')
+        const empty = {
+            defaultReporter: '',
+            defaultAssignee: '',
+            defaultTags: [],
+            branchTypeAliases: [],
+            branchStatusAliases: [],
+        }
+        expect(config.form).toMatchObject(empty)
+        expect(config.buildPayload()).toEqual({})
+        Object.assign(config.form, {
+            defaultReporter: 'bob',
+            defaultAssignee: 'alice',
+            defaultTags: ['ops'],
+            branchTypeAliases: [
+                { key: 'feat', value: 'Feature' },
+                { key: 'fix', value: 'Bug' },
+            ],
+            branchStatusAliases: [{ key: 'wip', value: 'Doing' }],
+        })
+        expect(config.buildPayload()).toEqual({
+            default_reporter: 'bob',
+            default_assignee: 'alice',
+            default_tags: ['ops'],
+            branch_type_aliases: '{"feat":"Feature","fix":"Bug"}',
+            branch_status_aliases: '{"wip":"Doing"}',
+        })
+        config.baseline.value = config.snapshotForm()
+        Object.assign(config.form, empty)
+        expect(config.buildPayload()).toEqual({
+            default_reporter: '',
+            default_assignee: '',
+            default_tags: '',
+            branch_type_aliases: '',
+            branch_status_aliases: '',
+        })
     })
 
     it('restores the payload to nothing when edits are undone', () => {

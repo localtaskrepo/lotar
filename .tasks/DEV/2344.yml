@@ -1,0 +1,37 @@
+title: 'Help: the merge rule''s ''attachments folder'' link opens a page that doesn''t describe the folder'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-29T21:03:49.945914+00:00
+modified: 2026-12-29T21:04:16.733346+00:00
+effort: 1.68pt
+relationships:
+  depends_on:
+  - DEV-2341
+  related:
+  - DEV-2341
+description: |-
+  `docs/help/agent.md` links "attachments folder" to `config.md`, which never says what that folder is or how to set it. Found in the review of DEV-2341, which added the sentence.
+
+  **Found:** the merge job paragraph ("A commit that changes only files in the [attachments folder](config.md) ... doesn't count"). `attachments.dir` is described in `docs/help/config-reference.md`.
+
+  **Check:** `grep -n 'attachments folder\](config.md)' docs/help/agent.md` prints nothing.
+
+  ## Done when
+  - [ ] The link leads to the page that describes `attachments.dir`, and the docs link check passes.
+tags:
+- health
+custom_fields:
+  finding: docs-link:agent-attachments-folder
+history:
+- at: 2026-12-29T21:04:15.281167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2341"]}'
+- at: 2026-12-29T21:04:16.733346+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt

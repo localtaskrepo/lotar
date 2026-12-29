@@ -1,11 +1,10 @@
 title: 'Check lock ends a running xcodebuild test after 10 minutes: it doesn''t see the test app''s CPU time'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T16:41:15.507693+00:00
-modified: 2026-12-29T18:51:08.133269+00:00
+modified: 2026-12-29T20:21:53.765363+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-1189
   - DEV-2334
+  - DEV-2335
+  - DEV-1523
 comments:
 - date: 2026-12-29T17:33:26.405516+00:00
   author: claude
@@ -147,10 +148,55 @@ comments:
       reason: one real test with a 20 s limit instead, DEV-2334 covers the suite
     next: Merge
   job: job-20261229T183212.601Z-92
+- date: 2026-12-29T20:20:18.112251+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2332` is in `main`.
+
+    - Rebased `agent/DEV-2332` onto `main` (`1dcd1fa8a9ab`): `5178d41abfe6`
+    - Waited 2 min after CI for the merge of DEV-2335 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `5178d41abfe6`: https://github.com/localtaskrepo/lotar/actions/runs/52601406864
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2332` onto `main` (`7b34ca4bdbc0`): `cb556ee87398`
+    - The CI run passed on `5178d41abfe6`, and the rebase onto `main` was clean: `cb556ee87398` landed without a new run
+    - Fast-forwarded `main` to `cb556ee87398`
+    - Amended the pending `.tasks` changes into the merged commit: `8c68fdcc783e`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[fresh-credits:check-lock-xcodebuild]`
+  report:
+    commits:
+    - hash: 6912b713c
+      what: 'DEV-2332 Check lock ends a running xcodebuild test after 10 minutes: it doesn''t see the test app''s CPU time'
+    - hash: 8c68fdcc7
+      what: 'DEV-2332 Check lock ends a running xcodebuild test after 10 minutes: it doesn''t see the test app''s CPU time'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52601406864, on `5178d41abfe6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52601406864, on `5178d41abfe6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52601406864, on `5178d41abfe6` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-29T20:21:19.552589+00:00
+  author: automation
+  text: DEV-2332 is on main (`@localtaskrepo/lotar` at `8c68fdcc7`, `step lotar` at `8c68fdcc7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8c68fdcc783ef321f27c4ac40bd337d3db902ef2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79ef18e4c06a5b4f895ec6d34defbd40a5101f32b23ed61b36915a6f65806b79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fb8cbcf4a8916c342adcc9eaac4d16ac9e27962cfea80452a27baceb17eae2e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a9b7b190ee694b8b33b6dab2887e375e0c8eed68c9945918b8a0cbc34ce495
+releases:
+- 34
 description: |-
   The machine's check lock ends a mailgpg test run that is still working. On 2026-12-29 it ended the full Xcode suite after 11 minutes with exit 124: "no CPU progress since 16:16 UTC (LOTAR_CHECK_LOCK_STALL: 10 min)". Tests ran and passed from 16:19:00 to 16:26:37 UTC, right up to the end. Found by the fresh-credits session (STD-404).
 
@@ -168,9 +214,9 @@ description: |-
 tags:
 - health
 - spare
-- review-returned
 custom_fields:
   finding: fresh-credits:check-lock-xcodebuild
+  provider: claudeAgent
 history:
 - at: 2026-12-29T16:41:17.094024+00:00
   actor: claude
@@ -286,4 +332,53 @@ history:
   - field: tags
     old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
+- at: 2026-12-29T20:20:18.541466+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2335"]}'
+- at: 2026-12-29T20:20:20.807386+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, live-pending
+- at: 2026-12-29T20:21:18.098004+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T20:21:18.793845+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T20:21:20.381712+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T20:21:21.674481+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-29T20:21:23.456271+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T20:21:51.637764+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T20:21:53.765363+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

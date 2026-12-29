@@ -152,9 +152,9 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
                         : ''
                     : c.effective.default_priority,
             ),
-            text('defaultReporter', 'default_reporter', (c) => c.effective.default_reporter ?? ''),
-            text('defaultAssignee', 'default_assignee', (c) => c.effective.default_assignee ?? ''),
-            list('defaultTags', 'default_tags', (c) => c.effective.default_tags),
+            text('defaultReporter', 'default_reporter', (c) => (c.raw ?? c.effective).default_reporter ?? ''),
+            text('defaultAssignee', 'default_assignee', (c) => (c.raw ?? c.effective).default_assignee ?? ''),
+            list('defaultTags', 'default_tags', (c) => (c.raw ?? c.effective).default_tags ?? []),
         ],
         checks: {
             default_project: {

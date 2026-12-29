@@ -1,18 +1,76 @@
 title: lotar pull puts back the old value of a custom field someone changes while it runs
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T18:31:45.946395+00:00
-modified: 2026-12-29T19:57:54.145986+00:00
+modified: 2026-12-29T20:43:25.828425+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-2343
   related:
   - DEV-2329
   - DEV-2255
+  - DEV-2335
+  - DEV-2343
+comments:
+- date: 2026-12-29T20:17:20.190306+00:00
+  author: claude
+  text: |-
+    **`lotar pull` no longer puts back custom fields someone changes while it runs. Filing a finding into a bundle ticket had the same loss, also fixed.**
+
+    - **Pull** (`sync_service/pull.rs`): it sends only the mapped custom fields and sets them on the ticket as stored at the write. Works for `--task` and for all tickets. `merge_custom_fields` is gone.
+    - **Which value wins:** when the pull changes any custom field, all mapped ones take the remote value, also over an edit made during the pull. Unmapped ones keep the edit, whether changed, added or removed.
+    - **Spelling:** a pulled field now replaces the same name in another case (`Component` / `component`), as `lotar edit --field` does. Before, both stayed.
+    - **`join_bundle`** (`finding_service.rs`): a test showed it wrote back the old title. It now adds the finding only if the ticket is unchanged since it was read, else reads it again, at most 10 tries. It notices changes by the `modified` date, so an edit by hand in the file that leaves that date alone is not seen.
+    - **Tests:** the two pull tests and the bundle test failed before the fix and pass now. A fourth checks that a pull without changes leaves the file as it is.
+    - **For all tickets**, the edit can only get lost after the remote has answered, between reading the tickets and writing them. The test covers that moment as well.
+    - **Overlap:** none; `main` has only DEV-2335 (`7b34ca4bd`) on top, in other files, and it merges cleanly.
+    - Not committed by me: the sandbox can't sign, so lotar commits when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync) + test(finding) + test(/^dev300_/) + test(/^dev2091/) + test(/^dev301/)'
+      result: failed
+      reason: 270 of 271 passed; a_finding_joins_an_in_progress_bundle_whose_fix_job_takes_the_message can't create its socket directory in the sandbox (Operation not permitted)
+    - command: npm run lint
+      result: not_run
+      reason: frontend, js, prettier, clippy, rustfmt, actionlint and lint:gates passed one by one; only zizmor did not run (uv can't write its cache in the sandbox), no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review; the merge runs the one test the sandbox blocks, and zizmor
+- date: 2026-12-29T20:42:54.891246+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **`lotar pull` and findings that join a bundle no longer overwrite edits made meanwhile. Nothing blocks the merge.**
+
+    - **Read:** the diff of `f42a75883`, this ticket and DEV-2255, DEV-2329, DEV-2335, the write path in `task_service.rs` and `task_edit.rs`, and the newer commits on `main`. It merges cleanly.
+    - **Pull:** the mapped fields are set on the ticket as read under the write lock, for `--task` and for all tickets. Fields outside the mapping stay.
+    - **Bundles:** the check for a newer edit runs under the same lock, so no edit saved through lotar can slip in between.
+    - **Tests fail without the fix:** I put the old code back in a scratch copy. Both pull tests and the bundle test failed there with the loss described. All pass on the branch.
+    - **Checks:** all 271 related tests pass, also `a_finding_joins_an_in_progress_bundle_whose_fix_job_takes_the_message`, which the fix agent's sandbox blocked. Lint passes, `zizmor` included.
+    - **Minor, filed as DEV-2343:** two new tests sleep 700 ms while holding a lock and aren't in the serial `wall-clock` group, so a busy machine could fail them. Not seen to happen. It starts after this merge.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync) + test(finding) + test(/^dev300_/) + test(/^dev2091/) + test(/^dev301/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run one by one
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261229T202755.463Z-46
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b95e0c51a875e248c5d40a674f3e1870cd4e0955a480027c76e3ba0443db031
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af894af865b0b71f49ca6d758237a820ed391f5ba9c56ed9d92fe292967ba17a5
 description: |-
   When someone changes a custom field while `lotar pull` runs, the pull writes the old value back, even for a field the mapping doesn't name. The edit was reported as saved, so nobody notices the loss. Found in the spare pass DEV-2329 on 2026-12-29.
 
@@ -40,11 +98,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that fails first covers an edit made while the remote is answering, for `--task` and for a pull of all tickets
-  - [ ] Custom fields outside the mapping keep a value changed, added or removed during the pull
-  - [ ] Mapped custom fields still take the remote value, and `when_empty: clear` still removes them
-  - [ ] A pull without changes still writes nothing, and the reported field names stay the same
-  - [ ] `join_bundle` in `crates/lotar-lib/src/services/finding_service.rs` is checked for the same loss: it also writes back custom fields, title and description from an earlier read (seen in code only). Fixed here if a test shows it, otherwise the outcome comment says why it is safe
+  - [x] A test that fails first covers an edit made while the remote is answering, for `--task` and for a pull of all tickets
+  - [x] Custom fields outside the mapping keep a value changed, added or removed during the pull
+  - [x] Mapped custom fields still take the remote value, and `when_empty: clear` still removes them
+  - [x] A pull without changes still writes nothing, and the reported field names stay the same
+  - [x] `join_bundle` in `crates/lotar-lib/src/services/finding_service.rs` is checked for the same loss: it also writes back custom fields, title and description from an earlier read (seen in code only). Fixed here if a test shows it, otherwise the outcome comment says why it is safe
 tags:
 - sync
 - backend
@@ -77,3 +135,66 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b95e0c51a875e248c5d40a674f3e1870cd4e0955a480027c76e3ba0443db031
+- at: 2026-12-29T20:17:19.904031+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-29T20:17:20.725447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2335"]}'
+- at: 2026-12-29T20:17:46.051688+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T20:18:18.628453+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2337"]}'
+- at: 2026-12-29T20:18:23.345690+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-2337"]}'
+- at: 2026-12-29T20:28:29.720313+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af894af865b0b71f49ca6d758237a820ed391f5ba9c56ed9d92fe292967ba17a5
+- at: 2026-12-29T20:42:22.271981+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2343"]}'
+- at: 2026-12-29T20:42:48.592942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2343"]}'
+- at: 2026-12-29T20:43:17.537176+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, backend, spare
+    new: sync, backend, spare, review-passed
+- at: 2026-12-29T20:43:25.828425+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, backend, spare, review-passed
+    new: sync, backend, spare
+fix_provider: claude

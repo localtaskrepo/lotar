@@ -1,0 +1,40 @@
+title: Two DEV-2336 tests with a 700 ms sleep aren't in the wall-clock group, so a busy machine can fail them
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-29T20:42:05.210607+00:00
+modified: 2026-12-29T20:42:51.990681+00:00
+effort: 1.68pt
+relationships:
+  depends_on:
+  - DEV-2336
+  related:
+  - DEV-2336
+description: |-
+  Two tests added in DEV-2336 hold the project's task lock during a fixed 700 ms sleep, while another thread waits for that lock:
+
+  - `a_pull_of_all_tickets_keeps_custom_fields_edited_before_it_writes` (`crates/lotar-lib/src/services/sync_service/provider_tests.rs`)
+  - `a_finding_that_joins_keeps_an_edit_made_meanwhile` (`crates/lotar-lib/tests/dev800_finding_bundle_test.rs`)
+
+  The waiting write gives up after 2 seconds (`DEFAULT_STORAGE_LOCK_WAIT` in `crates/lotar-core/src/storage/safety.rs`). On a busy machine the lock can be held longer than that, and the test fails. If the other thread starts later than 700 ms, the test passes without testing the overlap. Neither was seen to happen: read in the code during the review of DEV-2336.
+
+  AGENTS.md says a test that waits on real time joins the serial `wall-clock` group.
+
+  ## Done when
+
+  - [ ] Both tests are in the `wall-clock` filter in `.config/nextest.toml` by exact name, or no longer depend on a fixed sleep
+  - [ ] Both pass
+tags:
+- tests
+history:
+- at: 2026-12-29T20:42:48.593406+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2336"]}'
+- at: 2026-12-29T20:42:51.990681+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt

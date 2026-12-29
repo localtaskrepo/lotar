@@ -1,12 +1,80 @@
 title: A 'Ticket uploads' commit makes a merge with nothing built count as landed
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-29T19:55:59.423730+00:00
+modified: 2026-12-29T21:04:35.771582+00:00
 relationships:
+  blocks:
+  - DEV-2344
   related:
   - DEV-2339
+  - DEV-1395
+  - DEV-2344
+comments:
+- date: 2026-12-29T20:34:39.284165+00:00
+  author: claude
+  text: |-
+    A "Ticket uploads" commit no longer makes a merge with nothing built count as landed.
+
+    - **Reproduced:** with only an uploads commit on main, the merge job ended `completed`. It now fails with "nothing was built".
+    - **Fix:** `built_anywhere` (`merge.rs`) skips a commit named for the ticket when every file it changes is in the attachments folder (`attachments_dir` in the config).
+    - **Open point:** any other file in the tasks folder still counts as work, such as `.tasks/config.yml` or ticket files. Tickets really land those: `51f79c62` (STD-566) changed only the config, `a68b373dd` (DEV-1395) cleaned personal data out of ticket files.
+    - **Limits:** an uploads commit that also holds a ticket file still counts as work. A ticket whose only work is in the attachments folder (such as removing a screenshot) doesn't count if its merge runs again after landing.
+    - **Tests:** 2 new ones in `dev605_merge_without_agent_test.rs`: only uploads fails (failed before the fix), a landed config file completes with "Nothing to merge".
+    - **Docs:** `docs/help/agent.md` states the rule.
+    - **Overlap:** none with main; merges cleanly with the DEV-2339 branch.
+    - The work is staged, not committed: the sandbox refuses signing, so lotar commits it when this job ends.
+  report:
+    checks:
+    - command: cargo nextest dev605_merge_without_agent_test
+      result: passed
+      reason: 147, with the 2 new tests
+    - command: cargo nextest agent_automation_integration_test, merge tests
+      result: passed
+      reason: 11; one needed retries under load, passes alone twice
+    - command: cargo nextest lotar-agent, merge and landing tests
+      result: failed
+      reason: 78 passed, 4 check-lock queue tests failed; they use a folder in /tmp, which the sandbox refuses
+    - command: npm run lint
+      result: failed
+      reason: only zizmor, the sandbox refuses ~/.cache/uv; every other step passed
+    - command: npm run test:changed
+      result: failed
+      reason: docs links and 51 smoke tests passed, 25 failed; no browser starts in the sandbox (24), one mkdtemp in /tmp refused
+    next: Review; the merge runs the /tmp, browser and zizmor checks outside the sandbox
+- date: 2026-12-29T21:04:24.966650+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `0d4c723aa` does both "Done when" points: a ticket with only an uploads commit on main now fails its merge with "nothing was built", and a landed `config.yml` still completes.
+
+    - **Read:** the diff, `ensure_branch_merged` in `finalize.rs`, the path helpers, DEV-680, DEV-1395 and the DEV-2339 branch.
+    - **Test failed before the fix:** with main's `merge.rs`, the uploads test ends `completed` instead of `failed`; the config test passes with both versions, so it guards existing behaviour.
+    - **Real case:** foundera's `27b4df00` (FND-523 Ticket uploads) changes 12 files, all attachments, so the new rule covers it.
+    - **Open point:** settled narrowly: only commits that touch nothing but the attachments folder are skipped. DEV-2339 ignores the whole tasks folder, but answers another question (is a branch's fix replaced), so the two don't conflict.
+    - **Reran:** 147 merge tests, 93 merge and landing tests, every lint step, and `test:changed` (76 smoke tests). All passed, including the check-lock, browser and `zizmor` checks the fix agent's sandbox stopped.
+    - **Conflicts:** none with main or `agent/DEV-2339`.
+    - **Accepted limit:** a ticket whose only work is in the attachments folder fails if its merge runs again after landing. Rare, and it fails visibly instead of closing unbuilt work.
+    - **Minor, filed:** DEV-2344 (Low): the new help sentence links to `config.md`, which doesn't describe the attachments folder.
+  report:
+    checks:
+    - command: cargo nextest dev605_merge_without_agent_test
+      result: passed
+    - command: cargo nextest agent_automation merge tests, lotar-agent merge and landing tests
+      result: passed
+    - command: npm run lint (all seven steps, run one by one)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge
+  job: job-20261229T203513.904Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7486c10003f70a6261ad2654c4fb9e5f2dec5460a9ade0716fcd6c82c74a36e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af06431ed727cd71652169bca3a3221258abb468b2c38e6a489bac9c31bb0b35e
 description: |-
   Found while fixing DEV-2339, by reading only, not reproduced.
 
@@ -15,9 +83,91 @@ description: |-
   **Open point:** some tickets really land only files in the tasks folder (such as `.tasks/config.yml`), so not every tasks-only commit is an upload.
 
   ## Done when
-  - [ ] A test: the ticket branch is empty and main has only a commit of attachments named for the ticket; the merge job fails as it does without that commit.
-  - [ ] A ticket whose landed work is a tasks folder config file still completes with "Nothing to merge".
+  - [x] A test: the ticket branch is empty and main has only a commit of attachments named for the ticket; the merge job fails as it does without that commit.
+  - [x] A ticket whose landed work is a tasks folder config file still completes with "Nothing to merge".
 tags:
 - health
+- spare
 custom_fields:
   finding: built-anywhere:uploads-commit
+history:
+- at: 2026-12-29T20:19:07.336842+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T20:19:07.835960+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T20:25:52.716430+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T20:26:03.981901+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7486c10003f70a6261ad2654c4fb9e5f2dec5460a9ade0716fcd6c82c74a36e
+- at: 2026-12-29T20:34:38.162182+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T20:34:38.826031+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T20:34:40.294825+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1395"]}'
+- at: 2026-12-29T20:35:11.722092+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T20:57:38.368314+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af06431ed727cd71652169bca3a3221258abb468b2c38e6a489bac9c31bb0b35e
+- at: 2026-12-29T21:04:03.017339+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2344"]}'
+- at: 2026-12-29T21:04:15.280940+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2344"]}'
+- at: 2026-12-29T21:04:34.361532+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-29T21:04:35.771582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

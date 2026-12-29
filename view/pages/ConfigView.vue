@@ -169,6 +169,9 @@
               :tag-suggestions="tagSuggestions"
               :global-status="inspectData.global_effective?.default_status"
               :global-priority="inspectData.global_effective?.default_priority"
+              :global-reporter="inspectData.global_effective?.default_reporter"
+              :global-assignee="inspectData.global_effective?.default_assignee"
+              :inherited-tags="inheritedTags"
               :source-for="sourceFor"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
@@ -380,6 +383,7 @@
               :type-error="errors.branch_type_aliases"
               :status-error="errors.branch_status_aliases"
               :priority-error="errors.branch_priority_aliases"
+              :inherited="inheritedAliases"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
               :source-for="sourceFor"
@@ -738,6 +742,7 @@ import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
+import type { ResolvedConfigDTO } from '../api/types'
 import RulesChangedNotice from '../components/automation/RulesChangedNotice.vue'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
 import ConfigAppearanceSection from '../components/ConfigAppearanceSection.vue'
@@ -761,7 +766,7 @@ import UiModal from '../components/UiModal.vue'
 import UiSelect from '../components/UiSelect.vue'
 import { showToast } from '../components/toast'
 import './config-form.css'
-import { useConfigForm } from '../composables/useConfigForm'
+import { useConfigForm, type BranchAliasEntry } from '../composables/useConfigForm'
 import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
 import { refreshCompletionPoliciesForScope } from '../composables/useCompletionPolicy'
 import { useConfigScope } from '../composables/useConfigScope'
@@ -773,6 +778,7 @@ import {
   sectionsForScope,
   type ConfigSectionId,
 } from '../utils/configSections'
+import { mapToAliasEntries } from '../utils/configFieldRules'
 import { featureConfigSections } from '../features/registry'
 import HubScopeNote from '../components/HubScopeNote.vue'
 import { formatProjectLabel } from '../utils/projectLabels'
@@ -967,6 +973,29 @@ const {
 } = useConfigForm({ project, projects, inspectData, saving })
 
 const saveDisabledCombined = computed(() => saving.value || !hasChanges.value)
+
+type AliasKey = 'branch_type_aliases' | 'branch_status_aliases' | 'branch_priority_aliases'
+
+/** What an empty list inherits in project scope; undefined where empty means none, as with a stored empty list. */
+function inheritedValue<K extends 'default_tags' | AliasKey>(key: K): ResolvedConfigDTO[K] | undefined {
+  const data = inspectData.value
+  if (!data || isGlobal.value) return undefined
+  const own = data.project_raw?.[key]
+  if (own && !Object.keys(own).length) return undefined
+  return data.global_effective?.[key]
+}
+
+const inheritedTags = computed(() => inheritedValue('default_tags') ?? null)
+
+const inheritedAliases = computed(() => {
+  const keys: AliasKey[] = ['branch_type_aliases', 'branch_status_aliases', 'branch_priority_aliases']
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const map = inheritedValue(key)
+      return map ? [[key, mapToAliasEntries(map)]] : []
+    }),
+  ) as Partial<Record<AliasKey, BranchAliasEntry[]>>
+})
 
 function formatValue(value: string | null | undefined): string {
   if (value === undefined || value === null) return '—'

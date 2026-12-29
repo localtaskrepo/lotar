@@ -287,6 +287,8 @@ const filteredSuggestions = computed(() => {
 }
 
 .chip-field__empty {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--color-muted);
 }

@@ -10,6 +10,7 @@
       add-label="Add alias"
       clear-label="Clear overrides"
       :show-clear="typeShowClear"
+      :inherited="inherited.branch_type_aliases"
       :source-label="typeSourceLabel"
       :source-class="typeSourceClass"
       @add="handleAdd('branchTypeAliases')"
@@ -28,6 +29,7 @@
       add-label="Add alias"
       clear-label="Clear overrides"
       :show-clear="statusShowClear"
+      :inherited="inherited.branch_status_aliases"
       :source-label="statusSourceLabel"
       :source-class="statusSourceClass"
       @add="handleAdd('branchStatusAliases')"
@@ -46,6 +48,7 @@
       add-label="Add alias"
       clear-label="Clear overrides"
       :show-clear="priorityShowClear"
+      :inherited="inherited.branch_priority_aliases"
       :source-label="prioritySourceLabel"
       :source-class="prioritySourceClass"
       @add="handleAdd('branchPriorityAliases')"
@@ -78,6 +81,8 @@ const props = defineProps<{
   typeOptions?: string[]
   statusOptions?: string[]
   priorityOptions?: string[]
+  /** The aliases an empty list inherits, by setting; absent when empty means none. */
+  inherited: Partial<Record<BranchAliasConfigField, AliasEntry[]>>
 }>()
 
 type BranchAliasField = 'branchTypeAliases' | 'branchStatusAliases' | 'branchPriorityAliases'
