@@ -11,6 +11,7 @@
 use crate::errors::AgentResult;
 use crate::services::check_gate::HolderLine;
 use crate::services::text::duration_text;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -123,10 +124,51 @@ pub(super) const CACHE_CLIENT: &str = "sccache";
 /// in, so that app is no process below the check (DEV-2332).
 pub(super) const XCODEBUILD: &str = "xcodebuild";
 
-/// Whether `program`, a process's path, is one `xcodebuild test` runs tests
-/// in: a built app, an app installed in a simulator, or Xcode's `xctest`.
-fn hosts_xcode_tests(program: &str) -> bool {
-    program.contains("/Build/Products/") || program.contains("/CoreSimulator/Devices/") || program.ends_with("/xctest")
+/// Where Xcode builds without `-derivedDataPath`, below the home folder.
+const DERIVED_DATA: &str = "Library/Developer/Xcode/DerivedData";
+
+/// The folders the `xcodebuild` run as `args` in `cwd` builds its tests into:
+/// below its `-derivedDataPath`, else below the folders of `derived_data`
+/// whose `info.plist` names its project.
+fn xcode_products(args: &[std::ffi::OsString], cwd: &Path, derived_data: &Path) -> Vec<String> {
+    let flag = |name: &str| args.windows(2).find(|pair| pair[0] == name).map(|pair| cwd.join(&pair[1]));
+    let folders = flag("-derivedDataPath").map_or_else(
+        || {
+            // Neither: the project, or the Swift package, in the folder it runs in.
+            let project = flag("-workspace").or_else(|| flag("-project")).unwrap_or_else(|| cwd.to_path_buf());
+            let projects = spellings(&project);
+            let folders = std::fs::read_dir(derived_data).into_iter().flatten().flatten().map(|entry| entry.path());
+            folders
+                .filter(|folder| {
+                    workspace_path(folder).is_some_and(|built| projects.iter().any(|project| built == *project || built.parent() == Some(project)))
+                })
+                .collect()
+        },
+        |folder| vec![folder],
+    );
+    folders.iter().flat_map(|folder| spellings(folder)).map(|folder| format!("{}/Build/Products/", folder.display())).collect()
+}
+
+/// `path` as given and as resolved, without the `/private` macOS resolves
+/// `/tmp` and `/var` to.
+fn spellings(path: &Path) -> Vec<PathBuf> {
+    // Its components leave out each `.`, which a process's own path doesn't have.
+    let plain = |path: &Path| match path.strip_prefix("/private") {
+        Ok(rest) => Path::new("/").join(rest).components().collect::<PathBuf>(),
+        Err(_) => path.components().collect(),
+    };
+    let mut found = vec![plain(path)];
+    found.extend(path.canonicalize().map(|path| plain(&path)));
+    found.dedup();
+    found
+}
+
+/// The project a folder of Xcode's derived data belongs to.
+fn workspace_path(folder: &Path) -> Option<PathBuf> {
+    let plist = std::fs::read_to_string(folder.join("info.plist")).ok()?;
+    let (_, value) = plist.split_once("<key>WorkspacePath</key>")?;
+    let (path, _) = value.split_once("<string>")?.1.split_once("</string>")?;
+    spellings(Path::new(path)).into_iter().next()
 }
 
 /// What a check's process tree shows of its progress.
@@ -156,22 +198,30 @@ fn add_below(system: &sysinfo::System, tree: &mut Vec<sysinfo::Pid>, mut found: 
     }
 }
 
-/// Add the test hosts of an [`XCODEBUILD`] in `tree`, with every process below
-/// them: those that started since it did.
+/// Add the test hosts of each [`XCODEBUILD`] in `tree`, with every process
+/// below them: those that started since it did and whose command line or
+/// environment names a folder it builds into. An app is run from there; a
+/// simulator's app and Xcode's `xctest` get it in `DYLD_FRAMEWORK_PATH`.
 fn add_xcode_test_hosts(system: &mut sysinfo::System, tree: &mut Vec<sysinfo::Pid>) {
-    let xcodebuilds = tree.iter().filter_map(|pid| system.process(*pid)).filter(|process| process.name() == XCODEBUILD);
-    let Some(since) = xcodebuilds.map(sysinfo::Process::start_time).min() else { return };
-    let command = sysinfo::ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::Always);
-    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, false, command);
+    let xcodebuilds: Vec<_> = tree.iter().copied().filter(|pid| system.process(*pid).is_some_and(|process| process.name() == XCODEBUILD)).collect();
+    let Some(since) = xcodebuilds.iter().filter_map(|pid| system.process(*pid)).map(sysinfo::Process::start_time).min() else { return };
+    let recent: Vec<_> = system.processes().iter().filter(|(_, process)| process.start_time() >= since).map(|(pid, _)| *pid).collect();
+    let always = sysinfo::UpdateKind::Always;
+    let details = sysinfo::ProcessRefreshKind::nothing().with_cmd(always).with_environ(always).with_cwd(always);
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::Some(&recent), false, details);
+    let derived_data = dirs::home_dir().unwrap_or_default().join(DERIVED_DATA);
     let found = tree.len();
-    let hosts: Vec<_> = system
-        .processes()
-        .iter()
-        .filter(|(pid, process)| process.start_time() >= since && !tree.contains(pid))
-        .filter(|(_, process)| process.cmd().first().is_some_and(|program| hosts_xcode_tests(&program.to_string_lossy())))
-        .map(|(pid, _)| *pid)
-        .collect();
-    tree.extend(hosts);
+    for xcodebuild in xcodebuilds.iter().filter_map(|pid| system.process(*pid)) {
+        let Some(cwd) = xcodebuild.cwd() else { continue };
+        let products = xcode_products(xcodebuild.cmd(), cwd, &derived_data);
+        let names_products = |text: &std::ffi::OsString| products.iter().any(|folder| text.to_string_lossy().contains(folder.as_str()));
+        for process in recent.iter().filter_map(|pid| system.process(*pid)) {
+            let hosts = process.start_time() >= xcodebuild.start_time() && process.cmd().iter().chain(process.environ()).any(names_products);
+            if hosts && !tree.contains(&process.pid()) {
+                tree.push(process.pid());
+            }
+        }
+    }
     add_below(system, tree, found);
 }
 
@@ -409,30 +459,69 @@ mod tests {
     }
 
     /// DEV-2332: macOS starts the test host of `xcodebuild test`, outside the
-    /// check's process tree; its CPU time, with that of what it starts, is the
-    /// check's while an `xcodebuild` runs below it.
+    /// check's process tree; its CPU time is the check's while the
+    /// `xcodebuild` that built it runs below the check.
     #[cfg(unix)]
     #[test]
-    fn a_check_counts_the_cpu_of_its_xcode_test_host() {
+    fn a_check_counts_the_cpu_of_its_own_xcode_test_host() {
         let dir = tempfile::tempdir().expect("dir");
-        let products = dir.path().join("Build/Products/Debug/App.app/Contents/MacOS");
-        std::fs::create_dir_all(&products).expect("products");
         let bash = std::process::Command::new("sh").args(["-c", "command -v bash"]).output().expect("bash on PATH");
-        let link = |path: std::path::PathBuf| {
+        let link = |path: &str| {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().expect("a folder")).expect("folders");
             std::os::unix::fs::symlink(String::from_utf8_lossy(&bash.stdout).trim(), &path).expect("a link to bash");
             path
         };
-        let (host, xcodebuild, other) = (link(products.join("App")), link(dir.path().join(XCODEBUILD)), link(dir.path().join("not-xcodebuild")));
+        let own = link("own/Build/Products/Debug/App.app/Contents/MacOS/App");
+        let foreign = link("foreign/Build/Products/Debug/App.app/Contents/MacOS/App");
+        let (xctest, xcodebuild, other) = (link("xctest"), link(XCODEBUILD), link("not-xcodebuild"));
         let limits = Limits { stall: Some(Duration::from_secs(2)), ..Limits::new(None, None, Duration::from_millis(50)) };
-        // The check waits below `client`; `work` runs in a host that is a daemon (parent launchd).
-        let ended = |client: &std::path::Path, work: &str| {
-            let script = format!("('{}' -c '{work}' >/dev/null 2>&1 &); '{}' -c 'sleep 6; :'; exit 5", host.display(), client.display());
-            run_in(None, &[], &["sh".to_string(), "-c".to_string(), script], limits, |_| {}).expect("the check ran")
+        // The check waits for `client`, which builds into `own`; once that runs, `host` starts as a daemon (parent launchd).
+        let run = |client: &Path, host: &Path, work: &str| {
+            let (ready, pid) = (dir.path().join("ready"), dir.path().join("pid"));
+            let _ = std::fs::remove_file(&ready);
+            let script = format!(
+                "cd '{dir}'; '{client}' -c 'echo > ready; sleep 5; :' xcodebuild test -derivedDataPath ./own & client=$!; \
+                 until [ -e ready ]; do sleep 0.1; done; \
+                 ('{host}' -c 'echo $$ > pid; {work}' host \"$PWD/own/{arg}\" >/dev/null 2>&1 &); wait $client; exit 5",
+                dir = dir.path().display(),
+                client = client.display(),
+                host = host.display(),
+                arg = if host == xctest { "Build/Products/Debug/AppTests.xctest" } else { "" },
+            );
+            let code = run_in(None, &[], &["sh".to_string(), "-c".to_string(), script], limits, |_| {}).expect("the check ran");
+            let host = std::fs::read_to_string(&pid).expect("the host ran");
+            let _ = std::process::Command::new("kill").args(["-9", host.trim()]).output();
+            std::fs::remove_file(&pid).expect("the host's pid");
+            code
         };
-        let busy = "end=$(($(date +%s) + 8)); while [ $(date +%s) -lt $end ]; do :; done";
-        assert_eq!(ended(&xcodebuild, busy), 5, "a busy test host is progress");
-        assert_eq!(ended(&xcodebuild, "sleep 8; :"), ENDED, "an idle test host is none");
-        assert_eq!(ended(&other, busy), ENDED, "without xcodebuild the host isn't the check's");
+        let busy = "while :; do :; done";
+        assert_eq!(run(&xcodebuild, &own, busy), 5, "its busy test host is progress");
+        assert_eq!(run(&xcodebuild, &xctest, busy), 5, "so is an xctest told of its products");
+        assert_eq!(run(&xcodebuild, &own, "sleep 9; :"), ENDED, "its idle test host is none");
+        assert_eq!(run(&xcodebuild, &foreign, busy), ENDED, "another project's busy app is none");
+        assert_eq!(run(&other, &own, busy), ENDED, "without xcodebuild the app isn't the check's");
+    }
+
+    /// DEV-2332: without `-derivedDataPath`, Xcode's own folder for the project.
+    #[cfg(unix)]
+    #[test]
+    fn xcode_products_are_those_of_the_project() {
+        let dir = tempfile::tempdir().expect("dir");
+        for (name, project) in [("App-abc", "/work/one/App.xcodeproj"), ("App-def", "/work/two/App.xcodeproj")] {
+            let folder = dir.path().join(name);
+            std::fs::create_dir(&folder).expect("folder");
+            std::fs::write(folder.join("info.plist"), format!("<dict>\n<key>WorkspacePath</key>\n\t<string>{project}</string>\n</dict>")).expect("plist");
+        }
+        let products = |args: &[&str], cwd: &str| {
+            let args: Vec<_> = args.iter().map(Into::into).collect();
+            xcode_products(&args, Path::new(cwd), dir.path())
+        };
+        let named = |found: &[String], name: &str| !found.is_empty() && found.iter().all(|folder| folder.ends_with(&format!("/{name}/Build/Products/")));
+        assert!(named(&products(&["xcodebuild", "test", "-project", "App.xcodeproj"], "/work/one"), "App-abc"));
+        assert!(named(&products(&["xcodebuild", "test"], "/work/two"), "App-def"), "the project in its folder");
+        assert!(products(&["xcodebuild", "test"], "/work").is_empty(), "another folder's");
+        assert_eq!(products(&["xcodebuild", "-derivedDataPath", "build", "test"], "/work/one"), ["/work/one/build/Build/Products/"]);
     }
 
     /// DEV-2228: a short stall time for checks doesn't cut off a push's upload.

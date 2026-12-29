@@ -20,6 +20,7 @@ import {
     REPO_CONFIG,
     isFilteredRun,
     readLimit,
+    xcodeProducts,
 } from '../check-lock.mjs';
 
 /** A queue folder of the test's own, removed after it. */
@@ -507,37 +508,62 @@ test(
         const limits = { maxMs: null, stallMs: 8000, sampleMs: 2000 };
         const xcodebuild = path.join(dir, 'xcodebuild');
         fs.symlinkSync(bash, xcodebuild);
-        const products = path.join(dir, 'Build', 'Products', 'Debug');
-        fs.mkdirSync(products, { recursive: true });
-        const host = path.join(products, 'App');
-        fs.symlinkSync(bash, host);
-        const check = async (name) => {
+        // A check whose only child is an idle xcodebuild that builds into `project`.
+        const check = async (project) => {
+            const pidFile = path.join(dir, `${project}-pid`);
             const { child, held, ended } = fakeCheck({
                 port: await freePort(),
                 queue: queueDir(t),
-                pidFile: path.join(dir, `${name}-pid`),
+                pidFile,
                 limits,
-                sleeper: [xcodebuild, '-c', 'sleep 90; :'],
+                sleeper: [xcodebuild, '-c', 'sleep 90; :', 'xcodebuild', '-derivedDataPath', path.join(dir, project)],
             });
             t.after(() => child.kill('SIGKILL'));
             await held;
-            const pid = Number(fs.readFileSync(path.join(dir, `${name}-pid`), 'utf8'));
+            const pid = Number(fs.readFileSync(pidFile, 'utf8'));
             t.after(() => alive(pid) && process.kill(pid, 'SIGKILL'));
             return { pid, ended };
         };
-        // The control: an xcodebuild without a test host at work stalls.
-        const { code, stderr } = await (await check('idle')).ended;
-        assert.equal(code, CHECK_LOCK_ENDED, stderr);
+        const stalled = await check('stalled');
         const testing = await check('testing');
-        // The test host: a busy daemon (parent launchd), started after xcodebuild.
+        // The test host of one of them: a busy daemon (parent launchd), started after both.
+        const products = path.join(dir, 'testing', 'Build', 'Products', 'Debug');
+        fs.mkdirSync(products, { recursive: true });
+        const host = path.join(products, 'App');
+        fs.symlinkSync(bash, host);
         const busy = `'${host}' -c 'while :; do :; done' >/dev/null 2>&1 & echo $!`;
         const daemon = Number(execFileSync('sh', ['-c', busy], { encoding: 'utf8' }));
         t.after(() => alive(daemon) && process.kill(daemon, 'SIGKILL'));
-        const result = await Promise.race([testing.ended, sleep(limits.stallMs + 3 * limits.sampleMs)]);
+        // The control: another project's busy app is no progress.
+        const { code, stderr } = await stalled.ended;
+        assert.equal(code, CHECK_LOCK_ENDED, stderr);
+        // Three more samples, and the other would have ended as well.
+        const result = await Promise.race([testing.ended, sleep(3 * limits.sampleMs).then(() => undefined)]);
         assert.equal(result, undefined, result?.stderr);
         assert.ok(alive(testing.pid), 'its xcodebuild still runs');
     },
 );
+
+test("xcodebuild's products are those of its project", (t) => {
+    const derived = queueDir(t);
+    for (const [name, project] of [
+        ['App-abc', '/work/one/App.xcodeproj'],
+        ['App-def', '/work/two/App.xcodeproj'],
+    ]) {
+        fs.mkdirSync(path.join(derived, name));
+        const plist = `<dict>\n<key>WorkspacePath</key>\n\t<string>${project}</string>\n</dict>`;
+        fs.writeFileSync(path.join(derived, name, 'info.plist'), plist);
+    }
+    const names = (args, cwd) => [
+        ...new Set(xcodeProducts(args, cwd, derived).map((folder) => folder.split('/').at(-4))),
+    ];
+    assert.deepEqual(names('xcodebuild test -project App.xcodeproj', '/work/one'), ['App-abc']);
+    assert.deepEqual(names('xcodebuild test', '/work/two'), ['App-def'], 'the project in its folder');
+    assert.deepEqual(names('xcodebuild test', '/work'), [], "another folder's");
+    assert.deepEqual(xcodeProducts('xcodebuild -derivedDataPath build test', '/work/one', derived), [
+        '/work/one/build/Build/Products/',
+    ]);
+});
 
 // Where check-lock.mjs reads exited children's CPU: /proc on Linux, node:ffi (Node 26) on macOS (DEV-1324).
 const exitedChildrenCpuReadable =

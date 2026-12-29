@@ -23,8 +23,8 @@
 // children its processes waited for (DEV-1323), as lotar's (DEV-1322): a run of one short process after another spends
 // it in processes no sample sees. A tree with an `sccache` process
 // below it counts as progressing (DEV-1189): cargo runs rustc through that client, and its server, a daemon outside
-// the tree, does the compiling. With an `xcodebuild` below it, the apps its tests run in count as part of the tree
-// (DEV-2332): macOS starts them, not xcodebuild. Both take minutes, or a number
+// the tree, does the compiling. With an `xcodebuild` below it, the apps its tests run in, started since from
+// the folder it builds into, count as part of the tree (DEV-2332): macOS starts them, not xcodebuild. Both take minutes, or a number
 // with s, m or h; 0 sets no limit. Meanwhile its line says how long it held the lock and, after half the stall time,
 // since when it made no CPU progress; waiters log a holder whose line changed.
 //
@@ -63,8 +63,8 @@ const RECHECK_MS = 60_000;
 const CACHE_CLIENT = 'sccache';
 /** Xcode's command line: macOS, not xcodebuild, starts the app its tests run in, outside the tree (DEV-2332). */
 const XCODEBUILD = 'xcodebuild';
-/** What `xcodebuild test` runs tests in: a built app, an app installed in a simulator, or Xcode's `xctest`. */
-const XCODE_TEST_HOST = /\/Build\/Products\/|\/CoreSimulator\/Devices\/|\/xctest$/;
+/** Where Xcode builds without `-derivedDataPath`. */
+const DERIVED_DATA = path.join(os.homedir(), 'Library/Developer/Xcode/DerivedData');
 /** The exit code of a run the lock's limits ended, as `timeout(1)`'s and lotar's. */
 export const CHECK_LOCK_ENDED = 124;
 let sequence = 0;
@@ -156,6 +156,102 @@ function macRusage() {
     }
 }
 
+/** `file` as given and as resolved, without the `/private` macOS resolves /tmp and /var to. */
+function spellings(file) {
+    const found = [file];
+    try {
+        found.push(fs.realpathSync(file));
+    } catch {
+        // It doesn't exist.
+    }
+    return found.map((name) => name.replace(/^\/private\//, '/'));
+}
+
+/** The project a folder of Xcode's derived data belongs to. */
+function workspacePath(folder) {
+    try {
+        const plist = fs.readFileSync(path.join(folder, 'info.plist'), 'utf8');
+        const project = /<key>WorkspacePath<\/key>\s*<string>(.*?)<\/string>/.exec(plist)?.[1];
+        return project?.replace(/^\/private\//, '/');
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The folders the `xcodebuild` run as `args` in `cwd` builds its tests into, as lotar's `xcode_products`: below its
+ * `-derivedDataPath`, else below the folders of `derivedData` whose info.plist names its project. `ps` joins the
+ * arguments with spaces, so a path that holds one isn't found.
+ */
+export function xcodeProducts(args, cwd, derivedData = DERIVED_DATA) {
+    const flag = (name) => {
+        const value = new RegExp(` ${name} (\\S+)`).exec(args)?.[1];
+        return value && path.resolve(cwd, value);
+    };
+    const given = flag('-derivedDataPath');
+    let folders = [given];
+    if (given === undefined) {
+        // Neither: the project, or the Swift package, in the folder it runs in.
+        const projects = spellings(flag('-workspace') ?? flag('-project') ?? cwd);
+        let all = [];
+        try {
+            all = fs.readdirSync(derivedData);
+        } catch {
+            // Xcode never built there, or the folder can't be read.
+        }
+        folders = all
+            .map((name) => path.join(derivedData, name))
+            .filter((folder) => {
+                const built = workspacePath(folder);
+                return built !== undefined && (projects.includes(built) || projects.includes(path.dirname(built)));
+            });
+    }
+    return [...new Set(folders.flatMap(spellings))].map((folder) => `${folder}/Build/Products/`);
+}
+
+/** What `command` prints; empty when it fails. */
+function output(command, args) {
+    try {
+        return execFileSync(command, args, {
+            encoding: 'utf8',
+            maxBuffer: 256 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'ignore'],
+        });
+    } catch {
+        return '';
+    }
+}
+
+/** The arguments and folder of each xcodebuild seen, by pid. */
+const xcodebuilds = new Map();
+
+/**
+ * The test hosts of `build`, an XCODEBUILD of `rows`: the processes started since it did whose command line or
+ * environment names a folder it builds into. An app is run from there; a simulator's app and Xcode's `xctest` get it in
+ * DYLD_FRAMEWORK_PATH.
+ */
+function xcodeTestHosts(rows, build) {
+    if (!xcodebuilds.has(build.pid)) {
+        const args = output('ps', ['-ww', '-o', 'args=', '-p', String(build.pid)]).trim();
+        const cwd = /^n(.*)$/m.exec(output('lsof', ['-a', '-p', String(build.pid), '-d', 'cwd', '-Fn']))?.[1];
+        if (args === '' || cwd === undefined) return [];
+        xcodebuilds.set(build.pid, { args, cwd });
+    }
+    const { args, cwd } = xcodebuilds.get(build.pid);
+    const products = xcodeProducts(args, cwd);
+    const recent = new Set(rows.filter((row) => row.age <= build.age && row.pid !== build.pid).map((row) => row.pid));
+    if (products.length === 0 || recent.size === 0) return [];
+    const hosts = new Set();
+    let pid;
+    // `-E` adds the environment, whose values may hold line breaks.
+    for (const line of output('ps', ['-E', '-ww', '-o', 'pid=,command=', '-p', [...recent].join(',')]).split('\n')) {
+        const start = Number(/^\s*(\d+) /.exec(line)?.[1]);
+        if (recent.has(start)) pid = start;
+        if (pid !== undefined && products.some((folder) => line.includes(folder))) hosts.add(pid);
+    }
+    return [...hosts];
+}
+
 /** Add every process of `rows` below those of `tree`. */
 function addBelow(rows, tree) {
     for (let index = 0; index < tree.length; index += 1) {
@@ -166,7 +262,7 @@ function addBelow(rows, tree) {
 /**
  * The processes below `root`, their CPU time with root's, that of the children they waited for and that of the test
  * hosts of an XCODEBUILD among them, in ms, and whether one of them is a CACHE_CLIENT; undefined without `ps`. `listed`
- * is the CPU time of this call's own `ps`, a child of root when the watcher is root.
+ * is the CPU time of this call's own `ps` and `lsof`, children of root when the watcher is root.
  */
 function processTree(root) {
     let listing;
@@ -176,7 +272,6 @@ function processTree(root) {
     } catch {
         return undefined;
     }
-    const listed = root === process.pid ? exitedChildrenCpu(root) - before : 0;
     const rows = listing
         .split('\n')
         .map((row) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(.*)$/.exec(row))
@@ -186,17 +281,16 @@ function processTree(root) {
             ppid: Number(ppid),
             cpu: psMs(time),
             age: psMs(age),
-            program: command.trim(),
             name: path.basename(command.trim()),
         }));
     const tree = [root];
     addBelow(rows, tree);
     const below = tree.slice(1);
     const builds = rows.filter((row) => tree.includes(row.pid) && row.name === XCODEBUILD);
-    const oldest = Math.max(...builds.map((row) => row.age));
-    const hosts = rows.filter((row) => row.age <= oldest && XCODE_TEST_HOST.test(row.program));
-    tree.push(...hosts.map((row) => row.pid).filter((pid) => !tree.includes(pid)));
+    const hosts = builds.flatMap((build) => xcodeTestHosts(rows, build));
+    tree.push(...new Set(hosts.filter((pid) => !tree.includes(pid))));
     addBelow(rows, tree);
+    const listed = root === process.pid ? exitedChildrenCpu(root) - before : 0;
     const inTree = rows.filter((row) => tree.includes(row.pid));
     const cpu = inTree.reduce((sum, row) => sum + row.cpu + exitedChildrenCpu(row.pid), 0);
     const compiling = inTree.some((row) => row.pid !== root && row.name === CACHE_CLIENT);

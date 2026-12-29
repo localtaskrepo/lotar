@@ -132,6 +132,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll)
 + test(/^dev2208_stop_finishes_requests_test::/)
 + test(=dev605_merge_without_agent_test::a_check_that_fails_without_a_network_waits_for_it_and_goes_on)
++ test(=services::agent_job_service::check_watch::tests::a_check_counts_the_cpu_of_its_own_xcode_test_host)
 """
 test-group = 'wall-clock'
 priority = 50
