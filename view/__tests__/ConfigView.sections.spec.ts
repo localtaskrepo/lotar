@@ -294,6 +294,78 @@ describe('ConfigView sections (DEV-19)', () => {
         wrapper.unmount()
     })
 
+    it('takes no edits while a save or a load would replace them (DEV-2305)', async () => {
+        const later = () => {
+            let resolve!: (value: unknown) => void
+            const promise = new Promise((done) => (resolve = done))
+            return { promise, resolve }
+        }
+        const { wrapper, vm } = await mountAt('/config?section=defaults')
+        const locked = (selector: string) => wrapper.get(selector).attributes('inert') !== undefined
+        const disabled = (selector: string) => wrapper.get(selector).attributes('disabled') !== undefined
+        const others = [
+            'select[aria-label="Project scope"]',
+            '.new-project-button',
+            '[aria-label="Reload configuration"]',
+        ]
+        expect(locked('.config-main')).toBe(false)
+        expect(others.map(disabled)).toEqual([false, false, false])
+
+        const saved = later()
+        const loaded = later()
+        const rules = later()
+        ;(api.setConfig as any).mockReturnValue(saved.promise)
+        ;(api.inspectConfig as any).mockReturnValue(loaded.promise)
+        ;(api.inspectAutomation as any).mockReturnValue(rules.promise)
+        vm().form.defaultReporter = 'alice'
+        await flushPromises()
+        const [save, reset] = wrapper.findAll('.floating-actions__buttons button')
+        await save!.trigger('click')
+        expect(locked('.config-main')).toBe(true)
+        expect(others.map(disabled)).toEqual([true, true, true])
+        expect(reset!.attributes('disabled')).toBeDefined()
+
+        saved.resolve({ updated: true, warnings: [], info: [], errors: [] })
+        await flushPromises()
+        expect(locked('.config-main')).toBe(true)
+        loaded.resolve(inspect())
+        await flushPromises()
+        expect(locked('.config-main')).toBe(true)
+        rules.resolve({ source: 'global', scope_yaml: '' })
+        await flushPromises()
+        expect(locked('.config-main')).toBe(false)
+        expect(others.map(disabled)).toEqual([false, false, false])
+
+        // Loading again fills the form too; the rules come after it and lock only their editor.
+        const again = later()
+        const rulesAgain = later()
+        ;(api.inspectConfig as any).mockReturnValue(again.promise)
+        ;(api.inspectAutomation as any).mockReturnValue(rulesAgain.promise)
+        await wrapper.get('[aria-label="Reload configuration"]').trigger('click')
+        expect(locked('.config-main')).toBe(true)
+        again.resolve(inspect())
+        await flushPromises()
+        expect(locked('.config-main')).toBe(false)
+        expect(locked('[data-testid="config-automation-rules"]')).toBe(true)
+        rulesAgain.resolve({ source: 'global', scope_yaml: '' })
+        await flushPromises()
+        expect(locked('[data-testid="config-automation-rules"]')).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('unlocks the settings with the edits kept when a save fails (DEV-2305)', async () => {
+        const { wrapper, vm } = await mountAt('/config?section=defaults')
+        ;(api.setConfig as any).mockRejectedValue(new Error('disk full'))
+        vm().form.defaultReporter = 'alice'
+        await flushPromises()
+        await wrapper.get('.floating-actions__buttons button').trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('disk full')
+        expect(wrapper.get('.config-main').attributes('inert')).toBeUndefined()
+        expect(vm().form.defaultReporter).toBe('alice')
+        wrapper.unmount()
+    })
+
     it('jumps to the first section with validation errors when saving', async () => {
         const { wrapper, router, vm: view } = await mountAt('/config?section=general')
         const vm = view()

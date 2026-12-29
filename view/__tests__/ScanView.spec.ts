@@ -403,6 +403,36 @@ describe('ScanView run confirmation dialog', () => {
     })
 })
 
+describe('ScanView settings while the page loads (DEV-2305)', () => {
+    const lists: Record<string, () => Promise<unknown>> = {
+        'is slow': () => new Promise(() => {}),
+        fails: () => Promise.reject(new Error('down')),
+    }
+
+    for (const [state, list] of Object.entries(lists)) {
+        it(`shows the loader until the settings are loaded when the project list ${state}`, async () => {
+            forgetRecentProjects()
+            vi.clearAllMocks()
+            ;(api.listProjects as any).mockImplementation(list)
+            let answer!: (config: ConfigInspectResult) => void
+            ;(api.inspectConfig as any).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+            const wrapper = mount(ScanView, { global: { stubs } })
+            const settings = () => wrapper.find('[data-testid="scan-settings"]')
+            expect(settings().exists()).toBe(false)
+            await flushPromises()
+            expect(settings().exists()).toBe(false)
+            expect(wrapper.find('.scan-loading').exists()).toBe(true)
+
+            answer(baseConfigInspect())
+            await flushPromises()
+            expect(wrapper.find('.scan-loading').exists()).toBe(false)
+            expect((wrapper.get('#scan-mentions').element as HTMLInputElement).checked).toBe(true)
+            wrapper.unmount()
+        })
+    }
+})
+
 describe('ScanView scanner settings save (DEV-264)', () => {
     beforeEach(() => {
         // Each test mounts with its own project list (DEV-1359 reuses a list loaded in the last 2 s).

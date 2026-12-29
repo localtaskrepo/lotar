@@ -5,11 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:55:04.716222+00:00
-modified: 2026-12-29T13:21:37.018351+00:00
+modified: 2026-12-29T15:07:41.752489+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1
+  - DEV-2307
+  - DEV-2312
+  - DEV-2314
 comments:
 - date: 2026-12-29T12:11:03.191554+00:00
   author: claude
@@ -61,6 +64,34 @@ comments:
       reason: merge runs the full suites
     next: Merge
   job: job-20261229T131829.784Z-17
+- date: 2026-12-29T15:07:36.780114+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2306` is in `main`.
+
+    - Rebased `agent/DEV-2306` onto `main` (`9cde42477c37`): `dbe01be50ada`
+    - Waited 19 min after CI for the merge of DEV-2307, then DEV-2314, then DEV-2312 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `dbe01be50ada`: https://github.com/localtaskrepo/lotar/actions/runs/52540930508
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2306` onto `main` (`c313bff90c31`): `6d54d56e95d8`
+    - The CI run passed on `dbe01be50ada`, and the rebase onto `main` was clean: `6d54d56e95d8` landed without a new run
+    - Fast-forwarded `main` to `6d54d56e95d8`
+    - Amended the pending `.tasks` changes into the merged commit: `7d506f77aee0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7d506f77a
+      what: DEV-2306 task relationships remove does nothing when the target ticket is missing
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540930508, on `dbe01be50ada` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540930508, on `dbe01be50ada` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540930508, on `dbe01be50ada` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92dcf67ed8c4a77b13ebedfba7a66c01f08f4e76b26b55e2a77f7521cf5a9526
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1784bf4b3a503778a6f6a6d047e874e905c1711b8c8f69ae29f94dc86ed5e7ef
@@ -74,6 +105,7 @@ description: |-
   - [x] a failing test came first
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T10:55:06.411950+00:00
   actor: claude
@@ -164,4 +196,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T15:07:38.980247+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2307","DEV-2312","DEV-2314"]}'
+- at: 2026-12-29T15:07:41.752489+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

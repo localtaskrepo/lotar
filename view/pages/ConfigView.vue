@@ -1,6 +1,11 @@
 <template>
   <section class="config-page">
-    <PageHeader reload-label="Reload configuration" :reloading="loading" @reload="handleReload">
+    <PageHeader
+      reload-label="Reload configuration"
+      :reloading="loading"
+      :reload-disabled="loading || saving"
+      @reload="handleReload"
+    >
       <template #title>Configuration</template>
       <template #subtitle>
         Compare global defaults with per-project overrides, edit safely, and see where each value comes from.
@@ -22,12 +27,13 @@
           :model-value="project"
           class="scope-select toolbar-select"
           aria-label="Project scope"
+          :disabled="saving"
           @update:model-value="requestScope"
         >
           <option value="">Global defaults</option>
           <option v-for="p in projects" :key="p.prefix" :value="p.prefix">{{ formatProjectLabel(p) }}</option>
         </UiSelect>
-        <UiButton type="button" class="new-project-button" :disabled="loading" @click="openCreateDialog">
+        <UiButton type="button" class="new-project-button" :disabled="loading || saving" @click="openCreateDialog">
           <IconGlyph name="plus" aria-hidden="true" />
           <span>New project</span>
         </UiButton>
@@ -95,7 +101,8 @@
         </ul>
       </nav>
 
-      <div ref="configMainRef" class="config-main">
+      <!-- Loading fills the form again, also after a save: an edit made meanwhile would be lost (DEV-2305). -->
+      <div ref="configMainRef" class="config-main" :inert="loading || saving || undefined">
         <section
           v-show="activeSection === 'general'"
           :id="`config-section-general`"
@@ -310,7 +317,11 @@
               :source-for="sourceFor"
             />
           </div>
-          <div class="config-section__item">
+          <div
+            class="config-section__item"
+            data-testid="config-automation-rules"
+            :inert="automationLoading || undefined"
+          >
             <ConfigGroup title="Automation rules" :description="automationRulesDescription">
               <AutomationRulesEditor
                 v-model="automationScopeYaml"
@@ -581,7 +592,7 @@
         <UiButton variant="primary" type="button" @click="save" :disabled="saveDisabledCombined">
           Save changes
         </UiButton>
-        <UiButton variant="ghost" type="button" @click="resetAll" :disabled="resetDisabled"> Reset </UiButton>
+        <UiButton variant="ghost" type="button" @click="resetAll" :disabled="saveDisabledCombined"> Reset </UiButton>
       </div>
       <div class="floating-actions__meta" aria-live="polite">
         <span v-if="saving" class="muted">Saving…</span>
@@ -956,7 +967,6 @@ const {
 } = useConfigForm({ project, projects, inspectData, saving })
 
 const saveDisabledCombined = computed(() => saving.value || !hasChanges.value)
-const resetDisabled = computed(() => !hasChanges.value)
 
 function formatValue(value: string | null | undefined): string {
   if (value === undefined || value === null) return '—'
@@ -1493,6 +1503,13 @@ watch(
 
 .config-main {
   min-width: 0;
+}
+
+/* Dimmed only when the wait is long enough to notice. */
+.config-main[inert],
+.config-section__item[inert] {
+  opacity: 0.55;
+  transition: opacity 0.15s 0.3s;
 }
 
 .config-section {

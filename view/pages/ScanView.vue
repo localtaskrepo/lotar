@@ -420,7 +420,7 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const scanResponse = ref<ScanResponse | null>(null)
 
-const configLoading = ref(false)
+const configLoading = ref(true)
 const configError = ref<string | null>(null)
 const configState = ref<ConfigInspectResult | null>(null)
 const settingsError = ref<string | null>(null)
@@ -748,9 +748,10 @@ function cancelRunConfirm() {
   skipFutureConfirm.value = false
 }
 
-onMounted(async () => {
-  await refreshProjects()
-  await loadConfig()
+onMounted(() => {
+  // The settings don't wait for the project list: it only fills the picker (DEV-2305).
+  void refreshProjects()
+  void loadConfig()
 })
 
 watch(project, async () => {
