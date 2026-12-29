@@ -65,27 +65,25 @@ fn a_member_with_a_comma_survives_another_member_being_added() {
     }
 }
 
-/// A project value equal to the global one is not stored, in either form.
+/// A project value equal to the global one is stored (DEV-2328), the same in either form.
 #[test]
-fn a_project_list_equal_to_the_global_one_is_dropped_as_list_and_as_text() {
+fn a_project_list_equal_to_the_global_one_is_stored_as_list_and_as_text() {
     let cases = [
-        ("default_tags", vec!["ui", "api"]),
-        ("issue_states", vec!["Todo", "Doing", "Done"]),
-        ("issue_types", vec!["Feature", "Bug"]),
-        ("issue_priorities", vec!["Low", "High"]),
-        ("tags", vec!["ui", "api"]),
-        ("custom_fields", vec!["area", "team"]),
-        ("scan_signal_words", vec!["TODO", "FIXME"]),
-        ("scan_ticket_patterns", vec!["ABC-[0-9]+", "X-[0-9]+"]),
+        ("default", "tags", "default_tags", vec!["ui", "api"]),
+        ("issue", "states", "issue_states", vec!["Todo", "Doing", "Done"]),
+        ("issue", "types", "issue_types", vec!["Feature", "Bug"]),
+        ("issue", "priorities", "issue_priorities", vec!["Low", "High"]),
+        ("issue", "tags", "tags", vec!["ui", "api"]),
+        ("custom", "fields", "custom_fields", vec!["area", "team"]),
+        ("scan", "signal_words", "scan_signal_words", vec!["TODO", "FIXME"]),
+        ("scan", "ticket_patterns", "scan_ticket_patterns", vec!["ABC-[0-9]+", "X-[0-9]+"]),
     ];
-    for (field, entries) in cases {
+    for (section, key, field, entries) in cases {
         for value in [json!(entries), json!(entries.join(","))] {
             let tmp = workspace(GLOBAL, "");
             let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", tmp.path().to_str().unwrap());
-            let file = tmp.path().join("APP/config.yml");
-            let before = yaml(&file);
             set(json!({"project": "APP", "values": {field: value}}));
-            assert_eq!(yaml(&file), before, "{field}: {value}");
+            assert_eq!(strings(&yaml(&tmp.path().join("APP/config.yml"))[section][key]), entries, "{field}: {value}");
         }
     }
 }

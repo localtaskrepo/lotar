@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-29, round 2): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T16:33:00.337710+00:00
-modified: 2026-12-29T16:33:02.725752+00:00
+modified: 2026-12-29T18:32:11.637361+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2336
+  - DEV-2337
+comments:
+- date: 2026-12-29T18:31:59.333558+00:00
+  author: claude
+  text: |-
+    **Found one bug that loses an edit, and one outdated docs entry. No code changed.**
+
+    - **DEV-2336** (Bug, Medium): change a custom field while `lotar pull` runs and the pull puts the old value back, even if the sync mapping doesn't include that field. I reproduced it for `lotar pull --task`; a pull of all tickets uses the same code, but I didn't run that case.
+    - **DEV-2337** (Chore, Low): three docs pages describe `LOTAR_VERBOSE`, which lotar no longer reads.
+
+    **Looked at**
+
+    - Sync code, for lost edits
+    - Help docs against the program: commands, flags, environment variables, links and file paths. Nothing else to fix
+    - Simultaneous command-line edits to one ticket (links, relationships, comments, description): all were kept
+
+    **Not covered**
+
+    - Agent jobs, a search for code to simplify, and secret scanning alerts
+    - Skills `security` and `major-upgrades`
+    - Five API paths I didn't find word for word in `docs/help/api-quick-reference.md`; they may be written differently there: `/api/attachments/h/{hash}/{filename}`, `/api/branding/{image}`, `/api/tasks/references/code/add`, `/api/tasks/references/code/remove`, `/api/tasks/references/link/remove`
+
+    Filed: DEV-2336, DEV-2337
+  report:
+    checks:
+    - command: node scripts/repos.ts lotar
+      result: passed
+    - command: Dependabot and code scanning alerts
+      result: passed
+      reason: 0 open
+    - command: GitHub Actions on main (7e2c20ef9)
+      result: passed
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: not reached in this pass
+    - command: npm audit, cargo deny, dependency freshness
+      result: not_run
+      reason: done earlier today in DEV-2326
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2336 and DEV-2337 wait for the planner
+  job: job-20261229T182528.901Z-87
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34a8924a1c9ba71c93ce098b104d50f467480a1acb620443ab6d10d9bc99e4b4
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -44,3 +91,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T18:27:40.180844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T18:27:46.012908+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34a8924a1c9ba71c93ce098b104d50f467480a1acb620443ab6d10d9bc99e4b4
+- at: 2026-12-29T18:31:47.467759+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2336"]}'
+- at: 2026-12-29T18:31:49.760048+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2337"]}'
+- at: 2026-12-29T18:32:11.637361+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

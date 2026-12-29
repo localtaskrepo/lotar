@@ -1,0 +1,53 @@
+title: lotar pull puts back the old value of a custom field someone changes while it runs
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T18:31:45.946395+00:00
+modified: 2026-12-29T18:31:49.968041+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2329
+  - DEV-2255
+description: |-
+  When someone changes a custom field while `lotar pull` runs, the pull writes the old value back, even for a field the mapping doesn't name. The edit was reported as saved, so nobody notices the loss. Found in the spare pass DEV-2329 on 2026-12-29.
+
+  `docs/help/sync.md` promises: "Only the fields listed under `mapping` change. Everything else stays as it is, on both sides."
+
+  ## How to see it
+
+  Reproduced with lotar `0.18.0-next.92` in a scratch workspace, against a mock GitHub server that answers after 3 seconds:
+
+  1. AB-1 has the custom fields `team: red` and `component: M1`. The remote maps only `title: title` and `component: milestone`.
+  2. Start `lotar pull gh --task AB-1`.
+  3. One second later run `lotar edit AB-1 --field team=blue`. It says the update succeeded.
+  4. After the pull, `team` is `red` again. The history shows `field:team` going from blue to red, and the pull reports 1 updated, 0 failed.
+
+  A pull of all tickets uses the same code: it lists the tickets once, then updates them one by one. That case was read in the code, not reproduced.
+
+  ## Cause
+
+  - `build_task_update_from_issue` in `crates/lotar-lib/src/services/sync_service/pull.rs` merges the mapped fields into the custom fields it read earlier (`merge_custom_fields` in `sync_service/fields.rs`) and sends the whole map.
+  - The update then replaces the whole map (`t.custom_fields = v` in `crates/lotar-tasks/src/services/task_service.rs`).
+
+  ## Proposed fix
+
+  Send only the mapped fields, applied to the ticket as it is at the write: `TaskUpdateContext.edit` with `TaskEdit.fields` (`crates/lotar-tasks/src/services/task_edit.rs`) already does this for other edits (DEV-2255).
+
+  ## Done when
+
+  - [ ] A test that fails first covers an edit made while the remote is answering, for `--task` and for a pull of all tickets
+  - [ ] Custom fields outside the mapping keep a value changed, added or removed during the pull
+  - [ ] Mapped custom fields still take the remote value, and `when_empty: clear` still removes them
+  - [ ] A pull without changes still writes nothing, and the reported field names stay the same
+  - [ ] `join_bundle` in `crates/lotar-lib/src/services/finding_service.rs` is checked for the same loss: it also writes back custom fields, title and description from an earlier read (seen in code only). Fixed here if a test shows it, otherwise the outcome comment says why it is safe
+tags:
+- sync
+- backend
+history:
+- at: 2026-12-29T18:31:49.968041+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

@@ -148,7 +148,6 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
             const server = await startLotarServer(workspace);
             try {
                 for (const [scope, file] of [
-                    // ALPHA first: a project list equal to the global one is dropped.
                     ['ALPHA', '.tasks/ALPHA/config.yml'],
                     ['', '.tasks/config.yml'],
                 ] as const) {

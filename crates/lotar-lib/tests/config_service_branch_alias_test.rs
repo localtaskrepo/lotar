@@ -15,8 +15,9 @@ fn ensure_tasks_dir(root: &std::path::Path) -> std::path::PathBuf {
     tasks_dir
 }
 
+/// DEV-2328: the project keeps it when the global map changes.
 #[test]
-fn project_alias_identical_to_global_is_cleared() {
+fn project_alias_identical_to_global_is_stored() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
     std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
@@ -36,7 +37,9 @@ fn project_alias_identical_to_global_is_cleared() {
     ConfigService::set(&resolver, &project_values, false, Some("TEST")).expect("set project config");
 
     let stored = load_project_config_from_dir("TEST", &tasks_dir).expect("project config");
-    assert!(stored.branch_priority_aliases.is_none());
+    let aliases = stored.branch_priority_aliases.expect("aliases should be stored");
+    assert_eq!(aliases.len(), 1);
+    assert_eq!(aliases.get("feat").unwrap().to_string(), "Critical");
 }
 
 #[test]

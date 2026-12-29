@@ -1,0 +1,25 @@
+title: Check that a real mailgpg xcodebuild test outlasts the check lock's stall limit
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-29T18:23:02.447940+00:00
+due_date: 2027-01-05
+relationships:
+  depends_on:
+  - DEV-2332
+  related:
+  - DEV-2332
+description: |-
+  DEV-2332 makes the check lock count the CPU time of the apps `xcodebuild test` runs its tests in. Its tests use stand-ins; the fix agent's sandbox refuses Xcode builds and `ps`.
+
+  ## Check
+  - With a lotar that has DEV-2332, in mailgpg: `LOTAR_CHECK_LOCK_STALL=1m lotar agent check-lock -- xcodebuild test -project MailGPG.xcodeproj -scheme MailGPG -destination platform=macOS -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO`
+  - While the tests run, `ps -axo pid,ppid,time,command | grep Build/Products`: note the test app's parent process.
+
+  ## Done when
+  - [ ] The run ends by itself, not with exit 124, though its tests take longer than the stall limit
+  - [ ] The test app's parent process is noted here
+tags:
+- health
+- waits

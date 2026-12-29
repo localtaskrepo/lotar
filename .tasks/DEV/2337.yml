@@ -1,0 +1,34 @@
+title: Docs describe LOTAR_VERBOSE, which lotar no longer reads
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-29T18:31:48.907513+00:00
+modified: 2026-12-29T18:31:52.121145+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2329
+  - DEV-2253
+description: |-
+  Three docs pages describe the environment variable `LOTAR_VERBOSE`, but lotar no longer reads it: setting it does nothing. The last code that used it was removed as dead code in `dfd76abaf` (DEV-2253). Found in the spare pass DEV-2329 on 2026-12-29.
+
+  ## Where
+
+  - `docs/help/environment.md:162`
+  - `docs/help/config.md:655`
+  - `docs/developers/environment.md:119`
+
+  ## Done when
+
+  - [ ] The three mentions are gone and the text around them still reads correctly
+  - [ ] `grep -rn LOTAR_VERBOSE docs crates view scripts` finds nothing
+  - [ ] The other variables in the same tables and sentence are still read by the code; any that aren't are removed too
+tags:
+- docs
+history:
+- at: 2026-12-29T18:31:52.121145+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt

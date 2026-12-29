@@ -1,11 +1,11 @@
 title: Web, REST and MCP config set drop a project setting that equals your personal or environment default, so colleagues get another value
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T16:29:06.243481+00:00
-modified: 2026-12-29T17:46:05.518161+00:00
+modified: 2026-12-29T17:57:05.559450+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -46,6 +46,37 @@ comments:
       result: not_run
       reason: its smoke spec ui.config-coverage needs a browser, which can't start in the sandbox
     next: Review; the merge runs the full suites and the smoke tests
+- date: 2026-12-29T17:51:47.923139+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `ed89ddeeb` against `main`, related DEV-2326 and DEV-2293, recent file history, tests and `docs/help/config.md`. No blocking finding.
+    - `config_service.rs:300` now passes explicit values through. `candidate.rs:240` clears empties and compares against stored overrides. Equal values stay pinned, including when shared defaults change.
+    - The fix agent recorded three failures before the fix. I checked the REST/MCP assertions and reran `npm run test:ui -- useConfigForm ConfigView` (156 passed) and `git diff --check`.
+    - The host repeatedly suspended nextest, lint and smoke, including `--no-build`. I stopped those runs. The 14 baseline failures reported by the fix agent remain unverified here.
+    - Filed DEV-2333 for an existing form issue. I reproduced an empty payload when retyping an inherited reporter, assignee, default tags or alias map in `view/utils/configSections.ts:155-157,405`. This happens before the save reaches the changed code.
+  report:
+    checks:
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run test:ui -- useConfigForm ConfigView
+      result: passed
+      reason: 156 tests
+    - command: cargo nextest run --cargo-profile dev (targeted config modules)
+      result: not_run
+      reason: host repeatedly suspended build
+    - command: npm run lint
+      result: not_run
+      reason: suspended during backend lint
+    - command: npm run test:changed
+      result: not_run
+      reason: build and --no-build smoke retry suspended
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge checks, then DEV-2333 for the form
+  job: job-20261229T174225.492Z-46
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef2078c8f15fb549672eb291519de3f6817fffac14e2c4f604897fd2eea9ebb9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94399358c16751278c512a3af30a250b22012cb8cd141594a5a14e759f2346e6
@@ -162,4 +193,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-2333"]}'
+- at: 2026-12-29T17:57:00.611915+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T17:57:05.559450+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

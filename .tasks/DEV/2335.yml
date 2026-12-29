@@ -1,0 +1,33 @@
+title: A comment rule cannot move the job it starts to the front after DEV-2307
+status: Todo
+priority: High
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-29T18:26:37.291246+00:00
+modified: 2026-12-29T18:27:07.151053+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2307
+description: |-
+  Blocks standards:STD-1638 and every standards merge and push. Reproduced on 0.18.0-next.92. In ~/Development/standards run node --test --test-name-pattern='the job his answer' scripts/outside-issues.test.ts. Case "his own words" assigns @fix, then the same commented event runs agent queue move STD-1 --first --machine before enqueue. It reports "STD-1 is not in the queue" and leaves STD-2 false before STD-1 false.
+
+  Since 3db6caf0d jobs use final event fields. Keep that and cancellation on reassignment. No after-enqueue hook or machine-first option in AutomationAgentAction, and wait: false races the enqueue. Provide a deterministic way for a matching rule to promote the job after enqueue, including a job already queued by an answer. No delay, polling, or stale promotion of a future unrelated job.
+
+  Done when a focused LoTaR regression proves machine-first order for a comment that starts a job, preserves final settings and leaves unmatched comments alone. Document the supported rule syntax for STD-1638 and make it available in the installed next build so Standards can use it. Keep Standards test expectations unchanged.
+tags:
+- health
+custom_fields:
+  finding: test:comment-queue-after-rules
+history:
+- at: 2026-12-29T18:27:01.996220+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T18:27:07.151053+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

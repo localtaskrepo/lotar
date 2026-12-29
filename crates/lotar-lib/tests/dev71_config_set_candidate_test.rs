@@ -441,16 +441,15 @@ fn dev71_mcp_config_set_conflict_rejects() {
 // (service, REST, and MCP share the CLI's invalid-value contract)
 // ---------------------------------------------------------------------------
 
-/// Global states [Todo, Done]; project sends "Todo,,Done". The dedup
-/// comparison must not run before raw-value validation turns the empty CSV
-/// entry into a rejection — the previous behavior cleared the override (200).
+/// Global states [Todo, Done]; project sends "Todo,,Done": the empty CSV
+/// entry is a rejection, never a clear of the override.
 fn seed_global_states(tasks_dir: &Path) {
     let resolver = resolver_for(tasks_dir);
     ConfigService::set(&resolver, &map(&[("issue_states", "Todo,Done")]), true, None).expect("seed global states");
 }
 
 #[test]
-fn dev71_service_rejects_malformed_csv_before_dedup_clear() {
+fn dev71_service_rejects_malformed_csv() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
     std::fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
@@ -461,8 +460,7 @@ fn dev71_service_rejects_malformed_csv_before_dedup_clear() {
     ConfigService::set(&resolver, &map(&[("issue_states", "Todo,InProgress,Done")]), false, Some("ENG")).expect("seed project override");
     let before = fs::read(tasks_dir.join("ENG/config.yml")).unwrap();
 
-    let err = ConfigService::set(&resolver, &map(&[("issue_states", "Todo,,Done")]), false, Some("ENG"))
-        .expect_err("malformed CSV must be rejected before the dedup conversion");
+    let err = ConfigService::set(&resolver, &map(&[("issue_states", "Todo,,Done")]), false, Some("ENG")).expect_err("malformed CSV must be rejected");
     let message = err.to_string();
     assert!(message.contains("entries cannot be empty") || message.contains("Invalid value"), "schema error surfaced: {message}");
 

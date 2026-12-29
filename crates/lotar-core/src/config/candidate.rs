@@ -95,7 +95,7 @@ pub struct ConfigSetResult {
 /// `tags` and `issue.tags`) are accepted when they carry the identical value
 /// and rejected deterministically when their values differ, regardless of
 /// input order.
-pub fn canonicalize_entries(entries: &[(String, String)], is_global: bool) -> Result<Vec<(String, String)>, ConfigError> {
+fn canonicalize_entries(entries: &[(String, String)], is_global: bool) -> Result<Vec<(String, String)>, ConfigError> {
     let mut canonical: Vec<(String, String)> = Vec::new();
     for (raw_name, raw_value) in entries {
         let canonical_field =
@@ -342,15 +342,13 @@ fn load_project_base(tasks_dir: &Path, prefix: &str) -> Result<ProjectConfig, Co
 
 /// Schema-validate the RAW value strings of canonicalized entries.
 ///
-/// Shared by the candidate pipeline and `ConfigService::set` so the CLI and
-/// REST/MCP enforce the exact same invalid-value contract BEFORE any rewrite
-/// (including the dedup-to-clear conversion): a malformed value can never
-/// normalize its way into an accepted clear. Schema errors are never
+/// Runs before any value is applied, so a malformed value never normalizes
+/// its way into an accepted one. Schema errors are never
 /// force-escapable. Project-scope empty values express "clear this override"
 /// and skip value schema checks — empties reach validation only where the
 /// field's validator accepts them as clears. A default project that names an
 /// existing project is valid as it is, also when the name is no valid prefix.
-pub fn validate_raw_entries(tasks_dir: &Path, canonical: &[(String, String)], is_global: bool) -> Result<(), ConfigError> {
+fn validate_raw_entries(tasks_dir: &Path, canonical: &[(String, String)], is_global: bool) -> Result<(), ConfigError> {
     for (field, value) in canonical {
         if !is_global && value.trim().is_empty() {
             continue;

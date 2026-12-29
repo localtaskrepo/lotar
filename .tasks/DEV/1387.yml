@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-19T20:54:14.435740+00:00
+modified: 2026-12-29T18:17:08.156470+00:00
 relationships:
   depends_on:
   - DEV-1390
@@ -357,6 +357,7 @@ tags:
 - waits
 custom_fields:
   finding: live:DEV-1386-memory
+  provider: claudeAgent
 history:
 - at: 2026-12-13T18:53:28.072985+00:00
   actor: claude
@@ -602,4 +603,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-29T18:17:08.156470+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
 fix_provider: claude

@@ -5,11 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T16:41:15.507693+00:00
-modified: 2026-12-29T17:41:30.132829+00:00
+modified: 2026-12-29T18:32:20.142084+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-2334
   related:
   - DEV-1189
+  - DEV-2334
 comments:
 - date: 2026-12-29T17:33:26.405516+00:00
   author: claude
@@ -45,9 +48,65 @@ comments:
       result: not_run
       reason: Xcode builds don't run in the sandbox
     next: Review; outside the sandbox run node --test scripts/tests/check-lock.test.mjs on a Mac (the new test is skipped on Linux)
+- date: 2026-12-29T17:53:52.247328+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/agent_job_service/check_watch.rs:161-175` and `scripts/check-lock.mjs:195-202` credit any newer app under any project's `Build/Products`, even for a stalled `xcodebuild`. No second test run is needed. With a stub `ps` and project A idle, only project B's unrelated app worked. The branch's JS `processTree` reported 0, 10000, 20000 ms, resetting the stall clock. Match hosts to this invocation (e.g. its resolved `-derivedDataPath` here) and test that unrelated activity still yields 124 in both versions.
+    - `check_watch.rs:426-435` starts the host before its client, but line 170 rejects older hosts. Crossing a second boundary can fail the busy case. Start the client first, synchronize host launch, clean up the daemons between cases and add this timed test to `.config/nextest.toml`'s `wall-clock` group.
+    - Read `621f090af` against `7be95d4ae`, main history, DEV-1189, help and decisions. Fix comment lacks Predicts / Must not change / Check on.
+    - `worktree.ts create`, `git diff --check` and `node --test scripts/tests/check-lock.test.mjs` passed (19/19, macOS, simulated host PPID 1).
+    - Stopped suspended `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(check_watch) | test(check_lock)'`, `npm run -s lint` and `npm run -s test:changed` after 10+ min under heavy load. No verdict on those. Real MailGPG run and full suites not run. No follow-ups filed.
+  job: job-20261229T174107.035Z-44
+- date: 2026-12-29T18:23:51.035389+00:00
+  author: claude
+  text: |-
+    **All three review findings are fixed.** The review read the right commit (`621f090af`). The rework is uncommitted on top of it; lotar commits it when this job ends.
+
+    - **Another project's app counted as progress:** fixed in the Rust and JS versions. Only an app or `xctest` that started after this `xcodebuild` and names its products folder counts. That folder comes from `-derivedDataPath`, or from the DerivedData folder recorded for this project. Both tests now include another project's busy app, which must still end with 124. With the project match switched off, the Rust test fails, as it should.
+    - **Race in the Rust test:** the client starts first, the host waits for it, and each case ends its host. The test is in the `wall-clock` group.
+    - **Missing predictions:** below.
+
+    Also fixed two bugs in the rework itself: the JS version crashed when DerivedData can't be read, and the Rust version missed the folder when the path contained `/./`.
+
+    **Limits**
+    - JS version: products folders with spaces in the path aren't found.
+    - Both: a build folder set in Xcode's settings instead of by `-derivedDataPath` isn't found. Such a run can still end with 124.
+    - That real test apps carry the products folder in their command or environment is not seen live yet.
+
+    **Predicts:** mailgpg test runs longer than 10 minutes no longer end with 124 while their tests work.
+    **Must not change:** a hung or idle `xcodebuild` still ends after the stall limit, also while another project's tests are busy. The 90-minute limit and the `sccache` rule stay.
+    **Check on:** 2027-01-05, a real mailgpg run: DEV-2334.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent (check_watch, compile-cache, stalled and busy check tests)
+      result: passed
+      reason: 8 of 8 on the final code
+    - command: cargo nextest run -p lotar-agent (all check_lock tests)
+      result: failed
+      reason: 36 of 39 before the last fix, not rerun; one was the new test, since fixed; 2 agent_queue_service queue-line tests need /tmp, which the sandbox refuses
+    - command: 'npm run lint parts: lint:backend, lint:js, fmt:js:check, lint:frontend, lint:gates, lint:fmt, actionlint'
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: sandbox refuses the uv cache; no workflow changed
+    - command: 'node --test check-lock.test.mjs: products, limits, filtered-run, short-children'
+      result: passed
+    - command: 'node --test check-lock.test.mjs: stall tests, incl. the rewritten xcodebuild one'
+      result: not_run
+      reason: sandbox refuses ps; 5 of 5 cases right with stand-ins for ps and lsof
+    - command: npm run test:changed -- --no-build
+      result: failed
+      reason: unit 4 of 4, smoke 51 of 76; 24 could not start a browser, 1 could not write to /tmp (sandbox)
+    - command: lotar agent check-lock -- xcodebuild test in mailgpg
+      result: not_run
+      reason: Xcode builds are refused here, see DEV-2334
+    next: Review; on a Mac outside the sandbox run node --test scripts/tests/check-lock.test.mjs
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79ef18e4c06a5b4f895ec6d34defbd40a5101f32b23ed61b36915a6f65806b79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fb8cbcf4a8916c342adcc9eaac4d16ac9e27962cfea80452a27baceb17eae2e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a9b7b190ee694b8b33b6dab2887e375e0c8eed68c9945918b8a0cbc34ce495
 description: |-
   The machine's check lock ends a mailgpg test run that is still working. On 2026-12-29 it ended the full Xcode suite after 11 minutes with exit 124: "no CPU progress since 16:16 UTC (LOTAR_CHECK_LOCK_STALL: 10 min)". Tests ran and passed from 16:19:00 to 16:26:37 UTC, right up to the end. Found by the fresh-credits session (STD-404).
 
@@ -65,6 +124,7 @@ description: |-
 tags:
 - health
 - spare
+- review-returned
 custom_fields:
   finding: fresh-credits:check-lock-xcodebuild
 history:
@@ -119,4 +179,44 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fb8cbcf4a8916c342adcc9eaac4d16ac9e27962cfea80452a27baceb17eae2e
+- at: 2026-12-29T17:53:53.257129+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2026-12-29T17:56:24.449394+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2026-12-29T18:15:01.344373+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-29T18:23:03.252017+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2334"],"related":["DEV-2334"]}'
+- at: 2026-12-29T18:24:51.377204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T18:32:20.142084+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a9b7b190ee694b8b33b6dab2887e375e0c8eed68c9945918b8a0cbc34ce495
 fix_provider: claude

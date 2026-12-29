@@ -255,6 +255,10 @@ impl ConfigService {
     /// some entries are valid and a later one is rejected. No configuration
     /// artifacts are created before validation succeeds. REST and MCP callers
     /// have no force escape: task conflicts reject the request.
+    ///
+    /// A project value is stored as given, also when it equals the inherited
+    /// one: that can come from the saver's home config or environment, which
+    /// others don't share (DEV-2328). An empty value clears the override.
     pub fn set(
         resolver: &TasksDirectoryResolver,
         values: &std::collections::BTreeMap<String, String>,
@@ -293,44 +297,12 @@ impl ConfigService {
     ) -> LoTaRResult<ConfigSetOutcome> {
         use crate::config::candidate::{self, ConfigSetRequest};
 
-        let tasks_dir = resolver.path.as_path();
-
-        // Canonicalize and schema-validate the RAW values before any rewrite —
-        // including the dedup-to-clear conversion below — so REST/MCP share
-        // the CLI's exact invalid-value contract: a malformed CSV such as
-        // "Todo,,Done" can never normalize its way into an accepted clear.
-        let is_global = matches!(scope, ConfigScope::Global);
-        let canonical_entries = candidate::canonicalize_entries(&values.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>(), is_global)
-            .map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        candidate::validate_raw_entries(tasks_dir, &canonical_entries, is_global).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-
-        let mut entries: Vec<(String, String)> = Vec::with_capacity(canonical_entries.len());
-        if let ConfigScope::Project(_) = scope {
-            // When setting project fields, avoid storing duplicates of global
-            // values: an empty entry clears the override instead. The dedup
-            // load is deliberately tolerant (DEV-21): when the existing
-            // config already carries an invalid read-time value (e.g. a
-            // hand-edited explicit done policy), repair through this same
-            // pipeline must stay possible, so the dedup pass is skipped and
-            // the candidate pipeline performs the full validation.
-            let resolved_global = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).ok().map(|mgr| mgr.get_resolved_config().clone());
-            for (field, value) in &canonical_entries {
-                if value.trim().is_empty() || resolved_global.as_ref().is_some_and(|global| Self::value_matches_global(global, field, value)) {
-                    entries.push((field.clone(), String::new()));
-                } else {
-                    entries.push((field.clone(), value.clone()));
-                }
-            }
-        } else {
-            entries = canonical_entries;
-        }
-
-        let result = candidate::apply_config_set(tasks_dir, scope, &ConfigSetRequest { entries, force: false, dry_run: false, expected_version }).map_err(
-            |e| match e {
+        let entries = values.iter().map(|(field, value)| (field.clone(), value.clone())).collect();
+        let result = candidate::apply_config_set(&resolver.path, scope, &ConfigSetRequest { entries, force: false, dry_run: false, expected_version })
+            .map_err(|e| match e {
                 ConfigError::Conflict(message) => LoTaRError::Conflict(message),
                 other => LoTaRError::ValidationError(other.to_string()),
-            },
-        )?;
+            })?;
 
         Ok(ConfigSetOutcome { updated: result.updated, validation: result.validation, version: result.version })
     }
@@ -393,129 +365,6 @@ impl ConfigService {
         let value = serde_json::to_string(&agents).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         let values = std::collections::BTreeMap::from([("agents".to_string(), value)]);
         Self::set(resolver, &values, project.is_none(), project)
-    }
-
-    /// Whether a project-scope value equals the resolved global value for the
-    /// same canonical field (so storing it would be a redundant duplicate
-    /// override). Callers must have canonicalized and schema-validated the
-    /// raw entry first; this comparison must never be the acceptance path for
-    /// a malformed value.
-    fn value_matches_global(global: &crate::config::types::ResolvedConfig, key: &str, raw_value: &str) -> bool {
-        let value = raw_value;
-        let value_trim = value.trim();
-        // The setter's own reading, so a list and comma text compare alike (DEV-2214).
-        let entries = crate::config::operations::parse_simple_csv(value);
-        let parse_bool = |raw: &str| -> Option<bool> {
-            match raw.trim().to_lowercase().as_str() {
-                "true" => Some(true),
-                "false" => Some(false),
-                _ => None,
-            }
-        };
-        let parse_alias_pairs = |raw: &str| -> Option<Vec<(String, String)>> {
-            let trimmed = raw.trim();
-            if trimmed.is_empty() {
-                return Some(Vec::new());
-            }
-            if let Ok(map) = serde_yaml_ng::from_str::<std::collections::HashMap<String, String>>(trimmed) {
-                let mut vec: Vec<(String, String)> = map.into_iter().map(|(k, v)| (k.to_lowercase(), v.trim().to_string())).collect();
-                vec.sort();
-                return Some(vec);
-            }
-            let mut vec: Vec<(String, String)> = Vec::new();
-            for entry in trimmed.split([',', ';', '\n']) {
-                let entry = entry.trim();
-                if entry.is_empty() {
-                    continue;
-                }
-                let (alias, target) = entry.split_once('=').or_else(|| entry.split_once(':'))?;
-                vec.push((alias.trim().to_lowercase(), target.trim().to_string()));
-            }
-            vec.sort();
-            Some(vec)
-        };
-
-        match key {
-            // `[]` is an explicit "none", never a copy of an empty global list.
-            "tags" | "custom_fields" if entries.is_empty() && value_trim.starts_with('[') => false,
-            // An explicit project issue.done_states pin is preserved even
-            // when it equals the global list: the pin expresses intent and
-            // must survive unrelated global changes (DEV-21), so it is
-            // never deduplicated into a clear.
-            "issue_done_states" => false,
-            // Same for a status role pin (DEV-1480, DEV-1482, DEV-1495, DEV-1856).
-            "issue_waiting_states" | "issue_blocked_states" | "issue_work_states" | "issue_merging_states" | "issue_review_states" | "issue_wont_do_states" => {
-                false
-            }
-            // Same for the bug types pin (DEV-1875).
-            "issue_bug_types" => false,
-            // enum list overrides
-            "issue_states" => {
-                let local: Vec<String> = entries.iter().filter_map(|s| s.parse::<crate::types::TaskStatus>().ok()).map(|e| e.to_string()).collect();
-                let global_values: Vec<String> = global.issue_states.values.iter().map(|x| x.to_string()).collect();
-                local == global_values
-            }
-            "issue_types" => {
-                let local: Vec<String> = entries.iter().filter_map(|s| s.parse::<crate::types::TaskType>().ok()).map(|e| e.to_string()).collect();
-                let global_values: Vec<String> = global.issue_types.values.iter().map(|x| x.to_string()).collect();
-                local == global_values
-            }
-            "issue_priorities" => {
-                let local: Vec<String> = entries.iter().filter_map(|s| s.parse::<crate::types::Priority>().ok()).map(|e| e.to_string()).collect();
-                let global_values: Vec<String> = global.issue_priorities.values.iter().map(|x| x.to_string()).collect();
-                local == global_values
-            }
-            "tags" => entries == global.tags.values,
-            "custom_fields" => entries == global.custom_fields.values,
-            // scalar defaults
-            "default_priority" => match value_trim.parse::<crate::types::Priority>() {
-                Ok(p) => global.default_priority.to_string() == p.to_string(),
-                Err(_) => false,
-            },
-            "default_status" => match value_trim.parse::<crate::types::TaskStatus>() {
-                Ok(sv) => global.default_status.as_ref().map(|s| s.to_string()).as_deref() == Some(&sv.to_string()),
-                Err(_) => false,
-            },
-            "default_assignee" => global.default_assignee.as_ref().map(|s| s.to_string()).unwrap_or_default() == value_trim,
-            "default_reporter" => global.default_reporter.as_ref().map(|s| s.to_string()).unwrap_or_default() == value_trim,
-            "default_tags" => entries == global.default_tags,
-            "auto_set_reporter" => parse_bool(value_trim) == Some(global.auto_set_reporter),
-            "auto_reciprocal_relationships" => parse_bool(value_trim) == Some(global.auto_reciprocal_relationships),
-            "auto_link_mentions" => parse_bool(value_trim) == Some(global.auto_link_mentions),
-            "auto_assign_on_status" => parse_bool(value_trim) == Some(global.auto_assign_on_status),
-            "scan_signal_words" => entries == global.scan_signal_words,
-            "scan_ticket_patterns" => {
-                let global_value = global.scan_ticket_patterns.clone().unwrap_or_default();
-                entries == global_value
-            }
-            "scan_enable_ticket_words" => parse_bool(value_trim) == Some(global.scan_enable_ticket_words),
-            "scan_enable_mentions" => parse_bool(value_trim) == Some(global.scan_enable_mentions),
-            "scan_strip_attributes" => parse_bool(value_trim) == Some(global.scan_strip_attributes),
-            "branch_type_aliases" => {
-                let local = parse_alias_pairs(value).unwrap_or_default();
-                let mut global_value: Vec<(String, String)> = global.branch_type_aliases.iter().map(|(k, v)| (k.to_lowercase(), v.to_string())).collect();
-                global_value.sort();
-                local == global_value
-            }
-            "tag_properties" => crate::config::operations::parse_tag_properties(value).is_ok_and(|local| local == global.tag_properties),
-            "custom_field_properties" => {
-                crate::config::operations::parse_custom_field_properties(value).is_ok_and(|local| local == global.custom_field_properties)
-            }
-            "branch_status_aliases" => {
-                let local = parse_alias_pairs(value).unwrap_or_default();
-                let mut global_value: Vec<(String, String)> = global.branch_status_aliases.iter().map(|(k, v)| (k.to_lowercase(), v.to_string())).collect();
-                global_value.sort();
-                local == global_value
-            }
-            "branch_priority_aliases" => {
-                let local = parse_alias_pairs(value).unwrap_or_default();
-                let mut global_value: Vec<(String, String)> = global.branch_priority_aliases.iter().map(|(k, v)| (k.to_lowercase(), v.to_string())).collect();
-                global_value.sort();
-                local == global_value
-            }
-            // project_name has no global equivalent
-            _ => false,
-        }
     }
 }
 
