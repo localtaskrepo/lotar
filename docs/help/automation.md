@@ -569,7 +569,12 @@ The web UI describes these rules ("tell the ticket's agent …"); its rule edito
 - `@random`: a random one of the project's `members`.
 - `@least_busy`: the one of the project's `members` with the fewest open tickets across all projects; with equal counts, the first in the list.
 
-`@round_robin`, `@random` and `@least_busy` never pick an agent profile, and leave the assignee as it is when the project has no `members`. The `@round_robin` turn is kept per machine in `automation-round-robin.json`, in your user cache directory or in `LOTAR_AUTOMATION_STATE_DIR`. When that file can't be used, the ticket still gets a member: LoTaR warns on stderr and counts the turns in memory, so each new process starts at the first member.
+`@round_robin`, `@random` and `@least_busy` never pick an agent profile, and leave the assignee as it is when the project has no `members`.
+
+The `@round_robin` turns of all projects are kept per machine in one file, `automation-round-robin.json`, in the `lotar` folder of your user cache directory or, when set, in the folder `LOTAR_AUTOMATION_STATE_DIR` names. When something is wrong with that file, the ticket still gets a member:
+
+- **Its content is not valid JSON** (or the file is empty): LoTaR reads it as having no saved turns, without a warning. The next pick replaces the file, so every project in it starts again at its first member. The new turns are saved: with members `alice, bob`, the next ticket gets `alice` and the one after it `bob`, also from another process.
+- **It can't be locked, read or written** (another process holds it for more than 2 seconds, permissions, a folder in its place): LoTaR warns on stderr and counts this turn in the memory of the process. A new process starts at the first member again, so with `alice, bob` each separate `lotar add` gives `alice`. Each pick tries the file first, so the saved turns go on once it works again.
 
 ### Running commands
 

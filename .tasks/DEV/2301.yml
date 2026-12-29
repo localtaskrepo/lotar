@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T10:39:51.750677+00:00
-modified: 2026-12-29T10:40:17.226757+00:00
+modified: 2026-12-29T10:44:16.088529+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -29,6 +30,7 @@ description: |-
   - [ ] The cause is shown by a failing test or a reproduced hang, and fixed
 tags:
 - health
+- spare
 custom_fields:
   finding: smoke:ui.many-tabs:worker-script-does-not-load
 history:
@@ -37,3 +39,14 @@ history:
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-29T10:44:15.487227+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T10:44:16.088529+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

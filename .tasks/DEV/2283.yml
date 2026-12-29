@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:19:55.737464+00:00
-modified: 2026-12-29T09:53:26.673142+00:00
+modified: 2026-12-29T10:43:53.442463+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2281
   - DEV-2271
+  - DEV-2262
 comments:
 - date: 2026-12-29T09:26:35.717722+00:00
   author: claude
@@ -65,6 +66,38 @@ comments:
       reason: 10 UI unit specs and 29 smoke specs (84 tests)
     next: Merge agent/DEV-2283
   job: job-20261229T092653.592Z-10
+- date: 2026-12-29T10:43:49.604167+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2283` is in `main`.
+
+    - The lotar process that pushed `110ce82bdaf5` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - Waited 34 min after CI for the merge of DEV-2262 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `110ce82bdaf5`: https://github.com/localtaskrepo/lotar/actions/runs/52495092571
+    - Fast-forwarded `main` to `110ce82bdaf5`
+    - Amended the pending `.tasks` changes into the merged commit: `3d8d41ecd01c`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/2262.yml
+    MM .tasks/DEV/2297.yml
+    ?? .tasks/DEV/2303.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 3d8d41ecd
+      what: 'DEV-2283 Web sprint form: saving one change puts back the old goal, notes and capacity if someone changed them since the form opened'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52495092571'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52495092571'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52495092571'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93422d8120e6ac7acdda8936d09ccc5a07a1b771f9f1560a79a95b40b0462283
@@ -101,7 +134,7 @@ description: |-
 tags:
 - web-ui
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-29T09:19:58.036631+00:00
   actor: claude
@@ -174,4 +207,15 @@ history:
   - field: tags
     old: web-ui, spare
     new: web-ui, spare, job-paused
+- at: 2026-12-29T10:43:50.690719+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2262"]}'
+- at: 2026-12-29T10:43:53.442463+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare, job-paused
+    new: web-ui, spare, live-pending
 fix_provider: claude
