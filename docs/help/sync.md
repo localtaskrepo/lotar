@@ -34,6 +34,8 @@ references:
 
 If you remove the reference after a sync, the next push creates a new issue. A pull skips issues linked to a task that was deleted, archived or moved to another project, so they are not imported again. A push without `--task` skips a task that is deleted, archived or moved to another project while the push runs: it creates no issue for it, sends the others, and the report gives the reason. With `--task`, a deleted or archived task without an issue is an error, and a moved one is pushed under its new ID. If another task that is neither deleted nor archived is linked to the same issue, the pull updates that task.
 
+For a moved task, a pull of the old project skips the issues linked before the move and those linked to the task since.
+
 ## Options
 
 | Option | Commands | What it does |

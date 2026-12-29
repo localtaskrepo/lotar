@@ -1,11 +1,10 @@
 title: Removing an attachment in the web UI deletes the file while a comment or description still shows it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:19:34.855506+00:00
-modified: 2026-12-29T08:48:58.548298+00:00
+modified: 2026-12-29T08:53:41.583276+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -17,6 +16,8 @@ relationships:
   - DEV-2257
   - DEV-2260
   - DEV-2266
+  - DEV-2267
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:31:43.326125+00:00
   author: claude
@@ -127,6 +128,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477271244, on `90a0b0c54a8d` before a clean rebase'
+- date: 2026-12-29T08:52:55.614257+00:00
+  author: automation
+  text: DEV-2264 is on main (`@localtaskrepo/lotar` at `63dcb8a8e`, `step lotar` at `6f92c54af`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 63dcb8a8e919c519f9fc7e99716a0aad299fad52
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319fde5220115d5586fd7ab89f5e1333c640fb52e6624facb9797fa521a20959
 - attachment: panel-references-after-dark-1440.b799bcbdf41b407fb484d6ade3087312.png
@@ -142,6 +153,8 @@ references:
 - attachment: panel-references-before-light-1920.059f657fd2e910445d253b11ce182c74.png
 - attachment: panel-references-before-light-390.e3cbebfd33e7345bd77c5b054756d12a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fc51a5e642c9c91876b78cabfec2728fc1e8d3734563919078c6c7c1cf0e207
+releases:
+- 34
 description: |-
   Removing an attachment from a ticket in the web UI also deletes the stored file when no other ticket uses it. That check counts only attachment references. A picture shown in a description or comment (`![caption](attachment:<name>)`) doesn't count, so the file is deleted and the picture breaks. It is gone for good unless the file is in git.
 
@@ -174,7 +187,6 @@ tags:
 - attachments
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-29T07:19:41.523272+00:00
   actor: claude
@@ -285,4 +297,42 @@ history:
   - field: tags
     old: attachments, spare, ui
     new: attachments, spare, ui, live-pending
+- at: 2026-12-29T08:49:18.707196+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2267"]}'
+- at: 2026-12-29T08:52:54.004940+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T08:52:59.747366+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T08:53:06.047607+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: attachments, spare, ui, live-pending
+    new: attachments, spare, ui, live-closing
+- at: 2026-12-29T08:53:10.150086+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T08:53:39.783465+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T08:53:41.583276+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: attachments, spare, ui, live-closing
+    new: attachments, spare, ui
 fix_provider: claude

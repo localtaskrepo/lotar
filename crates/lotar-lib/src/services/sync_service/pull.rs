@@ -157,7 +157,15 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 });
             }
             // A move that leads nowhere stops the pull before it writes (DEV-183).
-            crate::storage::moves::follow(&resolver.path, &task.id).map_err(|err| LoTaRError::TaskNotFound(err.to_string()))?;
+            let moved_to = crate::storage::moves::follow(&resolver.path, &task.id).map_err(|err| LoTaRError::TaskNotFound(err.to_string()))?;
+            // The stub has the references from before the move; the ticket may
+            // have been linked since (DEV-2269).
+            if let Some(current) = moved_to {
+                let moved = crate::storage::TaskId::parse(&current).ok().and_then(|parsed| storage.get(&current, &parsed.project));
+                let moved =
+                    moved.ok_or_else(|| LoTaRError::ValidationError(format!("Task '{}' was moved to '{current}', whose file can't be read", task.id)))?;
+                task.references.extend(moved.references);
+            }
             id.clone_from(&task.id);
         }
     }

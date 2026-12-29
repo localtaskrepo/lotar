@@ -1,12 +1,43 @@
 title: A job held for open prerequisites starts before the ticket's due date once they are done
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T08:36:51.061981+00:00
-modified: 2026-12-29T08:48:23.764007+00:00
+modified: 2026-12-29T08:59:49.953163+00:00
 effort: 2.29pt
+comments:
+- date: 2026-12-29T08:59:37.994200+00:00
+  author: claude
+  text: |-
+    A held job now waits for the ticket's due date too, when the ticket was already blocked before the job was held.
+
+    - **Cause:** closing the last prerequisite queued the held job without looking at the due date (`resume_parked_job` in `crates/lotar-agent/src/services/automation_service.rs`).
+    - **Now:** the job stays held until the due date. The first `lotar automation run` on or after that day starts it, since lotar has no clock of its own. The `unblocked` rules leave the ticket alone meanwhile.
+    - **Unchanged:** a ticket held back from an open status such as `Todo` starts as soon as its prerequisites are done; there the due date is a deadline.
+    - The ticket's note names the date: "It starts once they are done, on 2027-01-05 at the earliest."
+    - **Replayed with the built CLI:** blocked ticket due in 7 days, prerequisite closed: still held, also after `lotar automation run`. Due date set to today and run again: queued.
+    - New test, failed before the fix: `a_parked_job_on_a_ticket_filed_blocked_waits_for_its_due_date`. Docs: `docs/help/automation.md`.
+    - No overlap with `main`; it merges cleanly.
+  report:
+    commits:
+    - hash: 6909bda54
+      what: held job on a blocked ticket waits for its due date
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: 'cargo nextest: agent_automation_integration_test, automation and dev1025 tests (169), prerequisite tests in lotar-agent (22)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: CLI replay of the ticket's check
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261229T084001.343Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe
 description: |-
@@ -52,3 +83,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe
+- at: 2026-12-29T08:59:49.953163+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

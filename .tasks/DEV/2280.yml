@@ -1,25 +1,55 @@
 title: Explain when @round_robin resets saved turns and when it falls back to memory
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: codex
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-29T08:38:09.486827+00:00
-modified: 2026-12-29T08:40:13.012409+00:00
+modified: 2026-12-29T08:55:01.803161+00:00
 effort: 1.67pt
 relationships:
   related:
   - DEV-2277
+comments:
+- date: 2026-12-29T08:54:48.296595+00:00
+  author: claude
+  text: |-
+    The help now says when `@round_robin` starts over and when it only counts in memory.
+
+    - **Not valid JSON, or empty:** no warning; the next pick replaces the file, so all projects start again at their first member and later processes go on from there (`alice`, then `bob`).
+    - **Can't be locked, read or written:** warning on stderr, turns counted in the process, so each new process starts at the first member (`alice`).
+    - **Location corrected:** the file is in the `lotar` folder of the user cache directory; `LOTAR_AUTOMATION_STATE_DIR` names the folder itself.
+    - Checked against `round_robin.rs`, `locked_file.rs`, `state_dir.rs` and `a_turn_that_cannot_be_read_or_written_still_gives_a_member`, which passes.
+    - Only `docs/help/automation.md` changed, no runtime change. No overlap with `main`.
+  report:
+    commits:
+    - hash: 680cac652
+      what: help separates a reset of the saved turns from the fallback to memory
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2249 round robin and four help-doc test files)
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Light review, then merge
+  job: job-20261229T084013.889Z-27
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e9dfc70190e5bf54c8b0f98376b8a487a9d3b343d2c0e19847d003098b66c17
 description: |-
   `docs/help/automation.md:571` describes one failure mode for an unusable state file. In `crates/lotar-agent/src/services/locked_file.rs`, malformed JSON reads as an empty map. The next pick replaces the file, resetting saved turns for other projects too. The test `a_turn_that_cannot_be_read_or_written_still_gives_a_member` in `dev2249_round_robin_test.rs` explicitly expects the second CLI invocation to pick Bob after malformed JSON.
 
   ## Done when
-  - [ ] Help explains that malformed JSON resets the shared rotation state on the next successful write, then subsequent processes continue the new rotation.
-  - [ ] Distinguish lock or I/O failures that warn on stderr and use process-local turns. Keep the state location and override accurate.
-  - [ ] Check both examples against the existing test and implementation. No change to runtime behavior.
+  - [x] Help explains that malformed JSON resets the shared rotation state on the next successful write, then subsequent processes continue the new rotation.
+  - [x] Distinguish lock or I/O failures that warn on stderr and use process-local turns. Keep the state location and override accurate.
+  - [x] Check both examples against the existing test and implementation. No change to runtime behavior.
 tags:
 - health
 - spare
+- small-diff
 custom_fields:
   finding: docs:round-robin-invalid-state
 history:
@@ -39,3 +69,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T08:49:48.679515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T08:49:54.121190+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e9dfc70190e5bf54c8b0f98376b8a487a9d3b343d2c0e19847d003098b66c17
+- at: 2026-12-29T08:54:48.038596+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-29T08:55:01.803161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

@@ -863,6 +863,155 @@ mod read_cost {
     }
 }
 
+/// DEV-2269: a pull of the old project imported an issue its ticket was linked to after the move.
+mod linked_after_a_move {
+    use super::*;
+    use crate::api_types::TaskMoveRequest;
+
+    /// The issue every route answers with; a push of a new ticket creates it.
+    fn server(provider: SyncProvider) -> MockApi {
+        MockApi::start(move |request| {
+            let issue = match provider {
+                SyncProvider::Jira => json!({"id": "9", "key": "ENG-9", "fields": {"summary": "Remote title"}}),
+                SyncProvider::Github => json!({"number": 9, "title": "Remote title", "state": "open"}),
+            };
+            ok(match (request.method.as_str(), provider) {
+                ("POST", _) if !request.path.contains("/search") => issue,
+                (_, SyncProvider::Jira) => json!({"issues": [issue], "isLast": true}),
+                (_, SyncProvider::Github) => json!([issue]),
+            })
+        })
+    }
+
+    fn move_to(resolver: &TasksDirectoryResolver, id: &str, project: &str) -> String {
+        let request = TaskMoveRequest { id: id.into(), project: project.into(), ..Default::default() };
+        TaskService::move_task(&mut Storage::new(&resolver.path), &request).unwrap().to
+    }
+
+    fn pull(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, project: &str, dry_run: bool) -> LoTaRResult<SyncReportRecorder> {
+        let mut recorder = recorder(SyncDirection::Pull, dry_run);
+        let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
+        perform_pull(
+            SyncTarget { resolver, remote, task_id: None, dry_run },
+            project,
+            None,
+            &api.client(remote.provider),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )?;
+        Ok(recorder)
+    }
+
+    /// A ticket created as TEST-1 and moved to OPS, before any issue is linked to it.
+    fn moved(provider: SyncProvider) -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig, String) {
+        let (temp, resolver, mut remote) = workspace(provider);
+        let title = if provider == SyncProvider::Jira { "summary" } else { "title" };
+        remote.mapping.insert("title".into(), SyncFieldMapping::Simple(title.into()));
+        fs::create_dir_all(resolver.path.join("OPS")).unwrap();
+        let create = TaskCreate { title: "Local title".into(), project: Some("TEST".into()), ..Default::default() };
+        let id = TaskService::create(&mut Storage::new(&resolver.path), create).unwrap().id;
+        let id = move_to(&resolver, &id, "OPS");
+        (temp, resolver, remote, id)
+    }
+
+    fn link_by_push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi) {
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_push(
+            SyncTarget { resolver, remote, task_id: None, dry_run: false },
+            Some("OPS"),
+            Some(&api.client(remote.provider)),
+            SyncSinks { recorder: &mut recorder(SyncDirection::Push, false), warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+    }
+
+    fn link_by_hand(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, id: &str) {
+        let (provider, reference) = if remote.provider == SyncProvider::Jira { ("jira", "ENG-9") } else { ("github", "org/repo#9") };
+        attach_sync_reference(&mut Storage::new(&resolver.path), id, provider, reference).unwrap();
+    }
+
+    /// The dry run and the pull of TEST both skip the issue and write no ticket.
+    fn assert_skipped(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, case: &str) {
+        for dry_run in [true, false] {
+            let report = pull(resolver, remote, api, "TEST", dry_run).unwrap();
+            assert_eq!((report.summary.created, report.summary.updated, report.summary.skipped), (0, 0, 1), "{case}, dry run: {dry_run}");
+            assert_eq!(report.entries[0].task_id.as_deref(), Some("TEST-1"), "{case}, dry run: {dry_run}");
+            assert!(!resolver.path.join("TEST/2.yml").exists(), "{case}, dry run: {dry_run}");
+        }
+    }
+
+    #[test]
+    fn a_pull_of_the_old_project_skips_the_issue_and_one_of_the_new_updates_the_ticket() {
+        for provider in [SyncProvider::Github, SyncProvider::Jira] {
+            for by_hand in [false, true] {
+                let case = format!("{provider:?}, by hand: {by_hand}");
+                let (_temp, resolver, remote, id) = moved(provider);
+                let api = server(provider);
+                if by_hand {
+                    link_by_hand(&resolver, &remote, &id);
+                } else {
+                    link_by_push(&resolver, &remote, &api);
+                }
+                let title = || TaskService::get(&Storage::new(&resolver.path), &id, None).unwrap().title;
+                assert_skipped(&resolver, &remote, &api, &case);
+                assert_eq!(title(), "Local title", "{case}");
+
+                for dry_run in [true, false] {
+                    let report = pull(&resolver, &remote, &api, "OPS", dry_run).unwrap();
+                    assert_eq!((report.summary.created, report.summary.updated), (0, 1), "{case}, dry run: {dry_run}");
+                }
+                assert_eq!(title(), "Remote title", "{case}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_ticket_moved_twice_archived_or_deleted_still_counts() {
+        type Change = fn(&TasksDirectoryResolver, &str);
+        let changes: [(&str, Change); 3] = [
+            ("moved on", |resolver, id| {
+                fs::create_dir_all(resolver.path.join("WEB")).unwrap();
+                move_to(resolver, id, "WEB");
+            }),
+            ("archived", |resolver, id| {
+                TaskService::archive_with_receipt(&mut Storage::new(&resolver.path), id, None, true).unwrap();
+            }),
+            ("deleted", |resolver, id| {
+                TaskService::delete_with_options(&mut Storage::new(&resolver.path), id, None, false).unwrap();
+            }),
+        ];
+        for (case, change) in changes {
+            let (_temp, resolver, remote, id) = moved(SyncProvider::Github);
+            link_by_hand(&resolver, &remote, &id);
+            change(&resolver, &id);
+            assert_skipped(&resolver, &remote, &server(SyncProvider::Github), case);
+        }
+    }
+
+    /// A live ticket of the pulled project linked to the same issue is updated, not hidden by the moved one.
+    #[test]
+    fn a_live_ticket_of_the_old_project_wins() {
+        let (_temp, resolver, remote, id) = moved(SyncProvider::Github);
+        link_by_hand(&resolver, &remote, &id);
+        let create = TaskCreate { title: "Local title".into(), project: Some("TEST".into()), ..Default::default() };
+        let live = TaskService::create(&mut Storage::new(&resolver.path), create).unwrap().id;
+        link_by_hand(&resolver, &remote, &live);
+        let report = pull(&resolver, &remote, &server(SyncProvider::Github), "TEST", false).unwrap();
+        assert_eq!((report.summary.updated, report.entries[0].task_id.as_deref()), (1, Some(live.as_str())));
+    }
+
+    /// Its references are unknown, so the pull can't tell which issue it has.
+    #[test]
+    fn a_moved_ticket_that_cannot_be_read_stops_the_pull() {
+        let (_temp, resolver, remote, id) = moved(SyncProvider::Github);
+        fs::write(resolver.path.join("OPS/1.yml"), "title: [broken\n").unwrap();
+        for dry_run in [true, false] {
+            let error = pull(&resolver, &remote, &server(SyncProvider::Github), "TEST", dry_run).err().expect("the pull stops").to_string();
+            assert!(error.contains("TEST-1") && error.contains(&id), "{error}");
+            assert!(!resolver.path.join("TEST/2.yml").exists());
+        }
+    }
+}
+
 mod entry_points {
     use super::*;
 

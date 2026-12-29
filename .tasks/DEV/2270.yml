@@ -1,11 +1,11 @@
 title: 'lotar scan: the second TODO comment on a line never gets a ticket, though the dry run and lotar verify say it will'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T07:39:19.938740+00:00
-modified: 2026-12-29T08:47:20.670062+00:00
+modified: 2026-12-29T08:52:57.929738+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -82,6 +82,30 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261229T075749.464Z-5
+- date: 2026-12-29T08:52:23.252270+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `0aec2de1d` on `agent/DEV-2270` (13 files), `DEV-2270` "Done when", related tickets (`DEV-2268`, `DEV-2264`, `DEV-2266`), recent `main` history on touched files, and `git merge-tree` against `main` and `agent/DEV-2266` (both clean).
+    - **Code & contract:** `Reference.comment` (1-based) flows through `crates/lotar-core/src/scanner.rs`, `scan_handler.rs`, `scan_service.rs`, `api_types/scan.rs`, `view/api/types.ts`, `view/pages/ScanView.vue`, `docs/openapi.json`, and `docs/help/scan.md`. Targets without `comment` still cover the whole line; every "Done when" item is covered by tests in `dev2270_scan_comments_on_one_line_test.rs`, `ScanView.spec.ts`, and `ui.scan-one-line.smoke.spec.ts`.
+    - **UI review:** read all 12 attached before/after screenshots (light/dark at 1920, 1440, 390 px), then ran `target/debug/lotar serve` on a scratch workspace, applied `alpha` on `/scan`, and read fresh after screenshots across both themes and all 3 widths. No layout issues, `scrollWidth` is 390 at 390 px, and all controls (Paths, Dry run, Apply, Preview code) are reachable with accessible names.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|verify|mention|anchor|openapi/)'
+      result: passed
+      reason: 248 passed
+    - command: npm run test:ui:agent -- view/__tests__/ScanView.spec.ts view/__tests__/hubScope.spec.ts
+      result: passed
+      reason: 30 passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 173 UI specs and 13 smoke specs (26 tests)
+    next: merge agent/DEV-2270
+  job: job-20261229T083230.414Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9
 - attachment: scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png
@@ -388,4 +412,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57c109e21df77cf1f40668e4599a1706570035f53c0ef37f5356f25c79402bba
+- at: 2026-12-29T08:52:25.967269+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: scan, spare, ui
+    new: scan, spare, ui, review-passed
+- at: 2026-12-29T08:52:57.929738+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, spare, ui, review-passed
+    new: scan, spare, ui
 fix_provider: claude

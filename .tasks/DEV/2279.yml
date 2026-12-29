@@ -1,22 +1,52 @@
 title: Test @least_busy across projects with different completion rules and tied workloads
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: codex
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T08:37:50.044724+00:00
-modified: 2026-12-29T08:49:00.442273+00:00
+modified: 2026-12-29T08:54:53.050601+00:00
 effort: 1.67pt
 relationships:
   related:
   - DEV-2277
+comments:
+- date: 2026-12-29T08:54:42.119675+00:00
+  author: claude
+  text: |-
+    `@least_busy` already counts correctly across projects; two new tests now guard it. No product code changed.
+
+    - **Done rules per project:** `Shipped` is done in `BBB`, open in `AAA`. With 2 open for `zoe` and 3 `Shipped` for `adam` in `BBB`, `adam` gets the new `AAA` ticket. After 2 `Shipped` for `adam` in `AAA`, `zoe` gets the next.
+    - **Ties:** members are listed `zoe, adam`; at one open ticket each, `zoe` gets it.
+    - **The tests catch the bugs:** I temporarily broke `automation_service.rs` three ways (`AAA`'s done states everywhere, `BBB`'s everywhere, ties by name). Each time the matching new test failed and the older two still passed. All reverted.
+    - Tests are in `crates/lotar-lib/tests/agent_automation_integration_test.rs`, 88 lines added.
+    - No overlap with `main`; it merges cleanly.
+  report:
+    commits:
+    - hash: 50a5a1a8d
+      what: two @least_busy tests across projects
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/least_busy/)'
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Review, then merge
+  job: job-20261229T084008.023Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c205c908b272ffa46aa876e1a547cbbce302c506f324ac99aac8bdf0e58b75
 description: |-
   `docs/help/automation.md` promises the fewest open tickets across all projects, with ties going to the first member. The two Rust tests in `agent_automation_integration_test.rs` and `dev292_performance_test.rs` use one project and active tickets. Neither catches applying the destination project’s done states to every project in `active_counts_by_assignee`.
 
   ## Done when
-  - [ ] An isolated automation test gives the first member more open tickets in a second project only. The second member gets the new ticket.
-  - [ ] Give the second member enough completed tickets to reverse that choice if counted. Use a status completed only in the second project and verify it is excluded there but counted when open in the first.
-  - [ ] At equal open counts the first configured member wins, with names in reverse alphabetical order. Assert the saved assignee and run the focused nextest cases.
+  - [x] An isolated automation test gives the first member more open tickets in a second project only. The second member gets the new ticket.
+  - [x] Give the second member enough completed tickets to reverse that choice if counted. Use a status completed only in the second project and verify it is excluded there but counted when open in the first.
+  - [x] At equal open counts the first configured member wins, with names in reverse alphabetical order. Assert the saved assignee and run the focused nextest cases.
 tags:
 - health
 - spare
@@ -45,3 +75,33 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-29T08:49:02.724941+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c205c908b272ffa46aa876e1a547cbbce302c506f324ac99aac8bdf0e58b75
+- at: 2026-12-29T08:54:40.750179+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T08:54:41.268754+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T08:54:41.820620+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T08:54:53.050601+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

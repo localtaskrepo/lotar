@@ -1,16 +1,19 @@
 title: lotar push creates a second issue for a ticket moved to another project while its first issue is not linked yet
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:25:54.748742+00:00
-modified: 2026-12-29T07:47:44.617220+00:00
+modified: 2026-12-29T08:52:44.090519+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2262
   - DEV-2269
+  - DEV-2257
+  - DEV-2264
+  - DEV-2266
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:38:32.075527+00:00
   author: claude
@@ -61,9 +64,55 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261229T073849.182Z-45
+- date: 2026-12-29T08:49:18.335602+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2267` is in `main`.
+
+    - Rebased `agent/DEV-2267` onto `main` (`b9e183278a13`): `e8f4cd3f45ad`
+    - Waited 22 min after CI for the merge of DEV-2257, then DEV-2266, then DEV-2264 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 29 min on `e8f4cd3f45ad`: https://github.com/localtaskrepo/lotar/actions/runs/52477359386
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2267` onto `main` (`63dcb8a8e919`): `742d97b5ba26`
+    - The CI run passed on `e8f4cd3f45ad`, and the rebase onto `main` was clean: `742d97b5ba26` landed without a new run
+    - Fast-forwarded `main` to `742d97b5ba26`
+    - Amended the pending `.tasks` changes into the merged commit: `6f92c54afdaf`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2279.yml
+    ```
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: faf76516e
+      what: 'DEV-2262 lotar push: one ticket deleted, archived or read-only during the run stops the whole push, and an archived one blocks every later push'
+    - hash: 6f92c54af
+      what: DEV-2267 lotar push creates a second issue for a ticket moved to another project while its first issue is not linked yet
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477359386, on `e8f4cd3f45ad` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477359386, on `e8f4cd3f45ad` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477359386, on `e8f4cd3f45ad` before a clean rebase'
+- date: 2026-12-29T08:52:04.322697+00:00
+  author: automation
+  text: DEV-2267 is on main (`@localtaskrepo/lotar` at `6f92c54af`, `step lotar` at `6f92c54af`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6f92c54afdaf1ac8f68a29a4198b9469983fa2df
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78701b2466a85a85e42f044dc96abfc4c093445ef980f6c4a132433b0e813eb8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d92bb8705326eeed12a22f791d974bfa2ef5960e2e8575e4d015c51781a4653
+releases:
+- 34
 description: |-
   A ticket whose issue was created but not linked gets a second issue when it is moved to another project before the next push. Found while working on DEV-2262, which does not change this.
 
@@ -156,5 +205,49 @@ history:
     new: '@merge'
   - field: tags
     old: sync, spare, review-passed
+    new: sync, spare
+- at: 2026-12-29T08:49:18.708683+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257","DEV-2264","DEV-2266"]}'
+- at: 2026-12-29T08:49:22.450336+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-29T08:52:03.259802+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T08:52:05.547234+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T08:52:06.897100+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-29T08:52:09.786618+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T08:52:40.817339+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T08:52:44.090519+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
     new: sync, spare
 fix_provider: claude
