@@ -3,6 +3,14 @@
 use super::*;
 
 pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResult<RelationshipGraphResponse> {
+    graph_in_folders(std::slice::from_ref(&storage.root_path), request)
+}
+
+/// [`graph`] over several tasks folders as one: one order and one node limit
+/// over all of them. A project in the filters selects the folder that has it;
+/// a request for a `project` or `task_id` goes to its folder alone. A folder
+/// that can't be read fails the graph, by name (DEV-2314).
+pub fn graph_in_folders(roots: &[PathBuf], request: &RelationshipGraphRequest) -> LoTaRResult<RelationshipGraphResponse> {
     if request.depth.is_some_and(|depth| depth > 8) {
         return Err(invalid("Relationship graph depth must be between 0 and 8"));
     }
@@ -15,137 +23,50 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     if let Some(id) = &request.task_id {
         TaskId::parse(id).map_err(|e| invalid(format!("Invalid graph task '{id}': {e}")))?;
     }
-    let inventory = snapshot_inventory(storage, request.project.as_deref())?;
-    let assertions = inventory.assertions();
+    let folders = Folders::load(roots, request.project.as_deref())?;
+    let assertions = folders.assertions();
     let projection_edges: Vec<_> =
         assertions.keys().filter(|edge| request.relationship_kinds.as_ref().is_none_or(|kinds| kinds.contains(&edge.2))).cloned().collect();
     let now = Timestamp::now();
     let query = request.filters.clone().into_iter().collect();
     let mut input = crate::services::task_list::TaskQueryInput::from_params(&query).map_err(|e| invalid(e.to_string()))?;
-    // The request's project wins over one in the filters, a key or in the
-    // search syntax, which counts in every spelling (DEV-2169).
-    input.project = request.project.clone().or_else(|| named_scope(storage, input.project.take().filter(|project| !project.trim().is_empty())));
-    let text = input.text.clone();
-    // Like task-list, cross-project validation uses the selected base config;
-    // explicit project validation/identity uses that project's actual root.
-    let query_root = input
-        .project
-        .as_ref()
-        .and_then(|project| {
-            if inventory.sources.get(&inventory.local_root).is_some_and(|projects| projects.contains(project)) {
-                Some(&inventory.local_root)
-            } else {
-                inventory.sources.iter().find(|(_, projects)| projects.contains(project)).map(|(root, _)| root)
-            }
-        })
-        .unwrap_or(&inventory.local_root);
-    let query_config = crate::config::resolution::load_and_merge_configs(Some(query_root))
-        .map_err(|error| invalid(format!("Relationship filter configuration unavailable: {error}")))?;
-    let crate::services::task_list::TaskQuery { filter, field_filters: unknown, options, config: query_config, exclude, releases, parents, agent, waiting } =
-        input.resolve(&query_config, query_root).map_err(|e| invalid(e.to_string()))?;
+    let filter_project = input.project.take().filter(|project| !project.trim().is_empty());
+    if roots.len() > 1 {
+        input.asked_from = roots.to_vec();
+    }
+    let sources = folders
+        .inventories
+        .iter()
+        .enumerate()
+        .map(|(index, inventory)| named(roots, index, FolderSource::read(&roots[index], inventory, request.project.as_ref(), filter_project.as_ref())))
+        .collect::<LoTaRResult<Vec<_>>>()?;
     // Resolve typed identity against the strict project-scoped inventory, not
     // filtered/title matches: other predicates must not hide numeric ambiguity.
-    let exact = if request.relationship_kinds.is_some() || request.include_isolated.is_some() {
-        text.as_deref().and_then(|text| {
-            let text = text.trim();
-            if text.is_empty() {
-                return None;
-            }
-            let full = TaskId::parse(text).ok();
-            let numeric = text.bytes().all(|byte| byte.is_ascii_digit());
-            let number = text.parse::<u64>().ok();
-            let candidates: Vec<_> = inventory
-                .records
-                .keys()
-                .filter(|key| {
-                    let Ok(id) = TaskId::parse(key) else {
-                        return false;
-                    };
-                    if filter.project.as_ref().is_some_and(|project| *project != id.project) {
-                        return false;
-                    }
-                    if let Some(full) = &full {
-                        return *full == id;
-                    }
-                    if numeric {
-                        return number == Some(id.number);
-                    }
-                    text.strip_prefix(&id.project).is_some_and(|suffix| {
-                        !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit()) && suffix.parse::<u64>().ok() == Some(id.number)
-                    })
-                })
-                .collect();
-            (candidates.len() == 1 && inventory.unique(candidates[0]).is_some()).then(|| candidates[0].clone())
-        })
-    } else {
-        None
-    };
-    let storage_filter = crate::storage::TaskFilter {
-        status: filter.status.clone(),
-        priority: filter.priority.clone(),
-        task_type: filter.task_type.clone(),
-        project: filter.project.clone(),
-        tags: filter.tags.clone(),
-        custom_fields: filter.custom_fields.clone(),
-        deletion: filter.deletion,
-        archived: filter.archived,
-        sprints: Vec::new(),
-    };
-    let mut configs = BTreeMap::new();
-    let mut sprint_lookups = BTreeMap::new();
-    let mut matching = Vec::new();
+    let exact = (request.relationship_kinds.is_some() || request.include_isolated.is_some())
+        .then(|| input.text.as_deref().and_then(|text| typed_task(text.trim(), &folders, &sources)))
+        .flatten();
+    let query_folders: Vec<_> = sources.iter().map(|source| source.query.clone()).collect();
+    let mut leading = None;
     // The locked strict inventory is the sole source of graph membership. In
     // particular, do not call the task-list search (which can omit corrupt IDs).
-    for (root, projects) in &inventory.sources {
-        let root_storage = Storage { root_path: root.clone() };
-        let sprints = sprint_lookups.entry(root.clone()).or_insert_with(|| crate::services::task_service::TaskService::sprint_lookup_for_root(&root_storage));
-        for project in projects {
-            configs.insert(
-                (root.clone(), project.clone()),
-                crate::config::resolution::config_for_project(root, Some(project))
-                    .map_err(|error| invalid(format!("Relationship metadata configuration unavailable: {error}")))?,
-            );
+    let (found, order) = crate::services::task_list::query_in_folders(&input, &query_folders, |index, query| {
+        let mut matching = sources[index].matching(index, &folders, query, now);
+        // The typed ID's task stays, whether or not the text matches it, and leads.
+        if let Some(position) = exact.as_ref().and_then(|exact| matching.iter().position(|(id, _)| id == exact)) {
+            leading = Some(matching.remove(position));
         }
-        for (id, records) in &inventory.records {
-            if records.len() != 1 || records[0].root != *root {
-                continue;
-            }
-            let Some(task) = records[0].task.as_ref() else {
-                continue;
-            };
-            let project = TaskId::parse(id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?.project;
-            if filter.project.as_ref().is_some_and(|p| *p != project)
-                || !crate::storage::search::StorageSearch::task_matches_filter(task, &storage_filter)
-                || (!filter.sprints.is_empty() && !sprints.get(id).is_some_and(|orders| orders.keys().any(|s| filter.sprints.contains(s))))
-                || releases.as_ref().is_some_and(|releases| !releases.matches(&task.releases))
-            {
-                continue;
-            }
-            let cfg = &configs[&(root.clone(), project)];
-            let graph_task = crate::services::task_service::TaskView::borrowed(task, sprints.get(id), cfg, now);
-            let mut candidate = vec![(id.clone(), graph_task)];
-            crate::services::task_list::apply_field_filters(&mut candidate, &unknown, &query_config);
-            matching.extend(candidate);
-        }
-    }
-    crate::services::task_service::TaskService::filter_assignees(&mut matching, &filter);
-    parents.apply(storage, &mut matching);
-    crate::services::task_list::apply_agent_filter(storage, &mut matching, &agent);
-    crate::services::task_list::apply_waiting_filter(&mut matching, waiting);
-    crate::services::task_query::apply_smart_filters(&mut matching, &options, now);
-    // Excluded filters (`-key:value`, DEV-5) leave tasks out of the matches.
-    crate::services::task_list::remove_matching(storage, &exclude, &mut matching, now);
-    // The typed ID's task stays, whether or not the text matches it, and leads.
-    let named = exact.as_ref().and_then(|exact| matching.iter().position(|(id, _)| id == exact)).map(|index| matching.remove(index));
-    crate::services::task_list::apply_search(&mut matching, &options);
-    options.order_results(&mut matching);
-    matching.splice(0..0, named);
+        matching
+    })
+    .map_err(|e| invalid(e.to_string()))?;
+    let mut matching: Vec<_> = found.into_iter().map(|found| (found.id, found.task)).collect();
+    order.unwrap_or_default().order_results(&mut matching);
+    matching.splice(0..0, leading);
     let matches: BTreeSet<_> = matching.iter().map(|(id, _)| id.clone()).collect();
     let exact = exact.filter(|id| matches.contains(id));
     let mut selected: BTreeSet<String> = if let Some(id) = &request.task_id {
-        BTreeSet::from([inventory.key(id)])
+        BTreeSet::from([folders.inventories[0].key(id)])
     } else {
-        inventory.records.keys().filter(|id| request.project.as_deref().is_none_or(|p| TaskId::parse(id).is_ok_and(|id| id.project == p))).cloned().collect()
+        folders.ids().into_iter().filter(|id| request.project.as_deref().is_none_or(|p| TaskId::parse(id).is_ok_and(|id| id.project == p))).cloned().collect()
     };
     let limit = request.max_nodes.unwrap_or(100);
     if request.task_id.is_none() && !request.filters.is_empty() {
@@ -191,16 +112,16 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             map.entry(e.1.clone()).or_default().insert(e.0.clone());
             map
         });
-        let explicit = request.task_id.as_ref().map(|id| inventory.key(id));
+        let explicit = request.task_id.as_ref().map(|id| folders.inventories[0].key(id));
         let mut seeds: Vec<String> = if let Some(id) = &explicit { vec![id.clone()] } else { matching.iter().map(|(id, _)| id.clone()).collect() };
         // Unknown identities remain visible diagnostics even without metadata.
         if explicit.is_none() && request.filters.is_empty() {
             seeds.extend(
-                inventory
-                    .records
-                    .keys()
+                folders
+                    .ids()
+                    .into_iter()
                     .filter(|id| {
-                        matches!(inventory.state(id), "ambiguous" | "unreadable")
+                        matches!(folders.state(id), "ambiguous" | "unreadable")
                             && request.project.as_ref().is_none_or(|p| TaskId::parse(id).is_ok_and(|id| id.project == *p))
                     })
                     .cloned(),
@@ -211,7 +132,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
                 || adjacency.contains_key(id)
                 || explicit.as_ref() == Some(id)
                 || exact.as_ref() == Some(id)
-                || matches!(inventory.state(id), "ambiguous" | "unreadable" | "missing")
+                || matches!(folders.state(id), "ambiguous" | "unreadable" | "missing")
         });
         let mut eligible: BTreeSet<_> = seeds.iter().cloned().collect();
         let mut frontier = eligible.clone();
@@ -268,13 +189,14 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         matching.iter().map(|(id, _)| id).filter(|id| selected.contains(*id)).chain(selected.iter().filter(|id| !matches.contains(*id))).collect()
     };
     for id in node_order {
-        let record = inventory.unique(id);
+        let source = &sources[folders.home(id)];
+        let record = folders.unique(id);
         let task = record.and_then(|r| r.task.as_ref());
         let project = TaskId::parse(id).map(|id| id.project).unwrap_or_default();
         let (is_done, summary) = match (record, task) {
             (Some(record), Some(task)) => {
-                let config = &configs[&(record.root.clone(), project.clone())];
-                let sprints = sprint_lookups.get(&record.root).and_then(|lookup| lookup.get(id));
+                let config = &source.configs[&(record.root.clone(), project.clone())];
+                let sprints = source.sprints.get(&record.root).and_then(|lookup| lookup.get(id));
                 let view = crate::services::task_service::TaskView::borrowed(task, sprints, config, now);
                 (task.deleted_at.is_none() && view.task_state.is_done, Some(graph_task_summary(&view, id)))
             }
@@ -285,10 +207,10 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             title: task.map(|t| t.title.clone()),
             status: task.map(|t| t.status.to_string()),
             project,
-            state: if inventory.state(id) == "active" && record.is_some_and(|record| record.root != inventory.local_root) {
+            state: if folders.state(id) == "active" && record.is_some_and(|record| folders.is_external(record)) {
                 "external".into()
             } else {
-                inventory.state(id).into()
+                folders.state(id).into()
             },
             is_done,
             matches_filter: matches.contains(id),
@@ -300,16 +222,144 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         .filter(|(e, _)| selected.contains(&e.0) && selected.contains(&e.1) && request.relationship_kinds.as_ref().is_none_or(|kinds| kinds.contains(&e.2)))
         .map(|((source, target, kind), provenance)| RelationshipEdge { source, target, kind, provenance })
         .collect();
-    let mut issues: Vec<_> = inspect(&inventory, &|id| selected.contains(id))?.into_iter().filter(|i| i.tasks.iter().any(|id| selected.contains(id))).collect();
+    let mut issues: Vec<_> = folders.issues(&|id| selected.contains(id))?.into_iter().filter(|i| i.tasks.iter().any(|id| selected.contains(id))).collect();
     for node in &nodes {
         if node.state == "missing" && !issues.iter().any(|issue| issue.tasks.contains(&node.id)) {
             issues.push(issue("missing", vec![node.id.clone()], false, format!("Task '{}' is missing", node.id)));
         }
     }
-    let complete = !truncated
-        && !inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable"))
-        && !issues.iter().any(|i| i.code == "missing");
-    Ok(RelationshipGraphResponse { nodes, edges, issues, revision: inventory.revision, complete, truncated })
+    let complete = !truncated && folders.fully_known() && !issues.iter().any(|i| i.code == "missing");
+    Ok(RelationshipGraphResponse { nodes, edges, issues, revision: folders.revision(), complete, truncated })
+}
+
+/// What one folder's tasks are matched and shown with, next to its inventory.
+struct FolderSource {
+    storage: Storage,
+    query: crate::services::task_list::QueryFolder,
+    /// By tasks root and project.
+    configs: BTreeMap<(PathBuf, String), crate::config::types::ResolvedConfig>,
+    sprints: BTreeMap<PathBuf, std::collections::HashMap<String, BTreeMap<u32, u32>>>,
+}
+
+impl FolderSource {
+    fn read(tasks_dir: &Path, inventory: &Inventory, requested: Option<&String>, filtered: Option<&String>) -> LoTaRResult<Self> {
+        let storage = Storage { root_path: tasks_dir.to_path_buf() };
+        // The request's project wins over one in the filters, a key or in the
+        // search syntax, which counts in every spelling (DEV-2169).
+        let project = requested.cloned().or_else(|| named_scope(&storage, filtered.cloned()));
+        // Like task-list, cross-project validation uses the selected base config;
+        // explicit project validation/identity uses that project's actual root.
+        let root = project
+            .as_ref()
+            .and_then(|project| {
+                if inventory.sources.get(&inventory.local_root).is_some_and(|projects| projects.contains(project)) {
+                    Some(&inventory.local_root)
+                } else {
+                    inventory.sources.iter().find(|(_, projects)| projects.contains(project)).map(|(root, _)| root)
+                }
+            })
+            .unwrap_or(&inventory.local_root);
+        let config = crate::config::resolution::load_and_merge_configs(Some(root))
+            .map_err(|error| invalid(format!("Relationship filter configuration unavailable: {error}")))?;
+        let mut configs = BTreeMap::new();
+        let mut sprints = BTreeMap::new();
+        for (root, projects) in &inventory.sources {
+            let root_storage = Storage { root_path: root.clone() };
+            sprints.insert(root.clone(), crate::services::task_service::TaskService::sprint_lookup_for_root(&root_storage));
+            for project in projects {
+                configs.insert(
+                    (root.clone(), project.clone()),
+                    crate::config::resolution::config_for_project(root, Some(project))
+                        .map_err(|error| invalid(format!("Relationship metadata configuration unavailable: {error}")))?,
+                );
+            }
+        }
+        Ok(Self { query: crate::services::task_list::QueryFolder { root: root.clone(), config, project }, storage, configs, sprints })
+    }
+
+    /// The tasks of folder `index` that `query` selects, unordered. The search
+    /// text is matched by the caller, over every folder's tasks.
+    fn matching<'a>(
+        &self,
+        index: usize,
+        folders: &'a Folders,
+        query: crate::services::task_list::TaskQuery,
+        now: Timestamp,
+    ) -> Vec<(String, crate::services::task_service::TaskView<&'a Task>)> {
+        let inventory = &folders.inventories[index];
+        let storage = &self.storage;
+        let crate::services::task_list::TaskQuery { filter, field_filters: unknown, options, config, exclude, releases, parents, agent, waiting } = query;
+        let storage_filter = crate::storage::TaskFilter {
+            status: filter.status.clone(),
+            priority: filter.priority.clone(),
+            task_type: filter.task_type.clone(),
+            project: filter.project.clone(),
+            tags: filter.tags.clone(),
+            custom_fields: filter.custom_fields.clone(),
+            deletion: filter.deletion,
+            archived: filter.archived,
+            sprints: Vec::new(),
+        };
+        let mut matching = Vec::new();
+        for (id, records) in &inventory.records {
+            let [Record { root, task: Some(task), .. }] = records.as_slice() else {
+                continue;
+            };
+            let Ok(TaskId { project, .. }) = TaskId::parse(id) else {
+                continue;
+            };
+            let sprints = self.sprints.get(root).and_then(|lookup| lookup.get(id));
+            if folders.home(id) != index
+                || filter.project.as_ref().is_some_and(|p| *p != project)
+                || !crate::storage::search::StorageSearch::task_matches_filter(task, &storage_filter)
+                || (!filter.sprints.is_empty() && !sprints.is_some_and(|orders| orders.keys().any(|s| filter.sprints.contains(s))))
+                || releases.as_ref().is_some_and(|releases| !releases.matches(&task.releases))
+            {
+                continue;
+            }
+            let view = crate::services::task_service::TaskView::borrowed(task, sprints, &self.configs[&(root.clone(), project)], now);
+            matching.push((id.clone(), view));
+        }
+        crate::services::task_list::apply_field_filters(&mut matching, &unknown, &config);
+        crate::services::task_service::TaskService::filter_assignees(&mut matching, &filter);
+        parents.apply(storage, &mut matching);
+        crate::services::task_list::apply_agent_filter(storage, &mut matching, &agent);
+        crate::services::task_list::apply_waiting_filter(&mut matching, waiting);
+        crate::services::task_query::apply_smart_filters(&mut matching, &options, now);
+        // Excluded filters (`-key:value`, DEV-5) leave tasks out of the matches.
+        crate::services::task_list::remove_matching(storage, &exclude, &mut matching, now);
+        matching
+    }
+}
+
+/// The one task whose ID `text` is: whole, without the dash, or a number that
+/// only one task has.
+fn typed_task(text: &str, folders: &Folders, sources: &[FolderSource]) -> Option<String> {
+    if text.is_empty() {
+        return None;
+    }
+    let full = TaskId::parse(text).ok();
+    let numeric = text.bytes().all(|byte| byte.is_ascii_digit());
+    let number = text.parse::<u64>().ok();
+    let ids = folders.ids();
+    let mut candidates = ids.into_iter().filter(|key| {
+        let Ok(id) = TaskId::parse(key) else {
+            return false;
+        };
+        if sources[folders.home(key)].query.project.as_ref().is_some_and(|project| *project != id.project) {
+            return false;
+        }
+        if let Some(full) = &full {
+            return *full == id;
+        }
+        if numeric {
+            return number == Some(id.number);
+        }
+        text.strip_prefix(&id.project)
+            .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit()) && suffix.parse::<u64>().ok() == Some(id.number))
+    });
+    let only = candidates.next()?;
+    (candidates.next().is_none() && folders.unique(only).is_some()).then(|| only.clone())
 }
 
 fn graph_task_summary(view: &crate::services::task_service::TaskView<&Task>, id: &str) -> RelationshipTaskSummary {

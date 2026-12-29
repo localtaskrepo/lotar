@@ -184,10 +184,21 @@ fn resolve_once(
 }
 
 pub fn check(storage: &Storage, project: Option<&str>) -> LoTaRResult<RelationshipCheckResponse> {
-    let inventory = snapshot_inventory(storage, project)?;
-    let issues = scoped_issues(inspect(&inventory, &in_project(project))?, project);
-    let complete = !inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) && !issues.iter().any(|i| i.code == "missing");
-    Ok(RelationshipCheckResponse { issues, revision: inventory.revision, complete })
+    check_folders(std::slice::from_ref(&storage.root_path), project)
+}
+
+/// [`check`] over every project of several tasks folders: all their issues,
+/// complete only when each folder's check is. A folder that can't be read
+/// fails the check, by name (DEV-2314).
+pub fn check_in_folders(roots: &[PathBuf]) -> LoTaRResult<RelationshipCheckResponse> {
+    check_folders(roots, None)
+}
+
+fn check_folders(roots: &[PathBuf], project: Option<&str>) -> LoTaRResult<RelationshipCheckResponse> {
+    let folders = Folders::load(roots, project)?;
+    let issues = scoped_issues(folders.issues(&in_project(project))?, project);
+    let complete = folders.fully_known() && !issues.iter().any(|i| i.code == "missing");
+    Ok(RelationshipCheckResponse { issues, revision: folders.revision(), complete })
 }
 
 /// A coherent inventory: its task files read and hashed under the snapshot

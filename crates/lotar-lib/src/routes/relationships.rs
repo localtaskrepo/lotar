@@ -11,6 +11,12 @@ fn storage() -> Result<Storage, HttpResponse> {
         .map(|resolver| Storage { root_path: resolver.path })
 }
 
+/// The folders a check or graph without a project or task covers on a hub:
+/// every served one (DEV-2314). None when one folder answers.
+fn every_folder(named: bool) -> Option<Vec<std::path::PathBuf>> {
+    hub::unscoped().filter(|_| !named).map(|hub| hub.roots().map(std::path::Path::to_path_buf).collect())
+}
+
 fn query_text(req: &HttpRequest, key: &str) -> Result<Option<String>, HttpResponse> {
     req.query
         .get(key)
@@ -69,12 +75,17 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(request) => request,
             Err(response) => return response,
         };
-        let storage = match storage() {
-            Ok(storage) => storage,
-            Err(response) => return response,
+        let answer = if let Some(roots) = every_folder(request.project.is_some() || request.task_id.is_some()) {
+            relationships::graph_in_folders(&roots, &request)
+        } else {
+            let storage = match storage() {
+                Ok(storage) => storage,
+                Err(response) => return response,
+            };
+            request.project = relationships::named_scope(&storage, request.project);
+            relationships::graph(&storage, &request)
         };
-        request.project = relationships::named_scope(&storage, request.project);
-        match relationships::graph(&storage, &request) {
+        match answer {
             Ok(response) => ok_json(200, json!({"data": response})),
             Err(error) => map_lotar_error(error),
         }
@@ -85,12 +96,17 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(project) => project,
             Err(response) => return response,
         };
-        let storage = match storage() {
-            Ok(storage) => storage,
-            Err(response) => return response,
+        let answer = if let Some(roots) = every_folder(project.is_some()) {
+            relationships::check_in_folders(&roots)
+        } else {
+            let storage = match storage() {
+                Ok(storage) => storage,
+                Err(response) => return response,
+            };
+            let project = relationships::named_scope(&storage, project);
+            relationships::check(&storage, project.as_deref())
         };
-        let project = relationships::named_scope(&storage, project);
-        match relationships::check(&storage, project.as_deref()) {
+        match answer {
             Ok(response) => ok_json(200, json!({"data": response})),
             Err(error) => map_lotar_error(error),
         }

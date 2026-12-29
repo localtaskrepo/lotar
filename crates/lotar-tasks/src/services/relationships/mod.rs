@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 
 mod cache;
 mod check;
+mod folders;
 mod graph;
 mod inventory;
 mod locks;
@@ -37,6 +38,7 @@ mod repair;
 
 pub(crate) use cache::*;
 pub use check::*;
+use folders::*;
 pub use graph::*;
 use inventory::*;
 pub use locks::*;

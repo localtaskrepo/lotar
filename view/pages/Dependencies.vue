@@ -256,6 +256,7 @@ import FilterBar from '../components/FilterBar.vue'
 import IconGlyph from '../components/IconGlyph.vue'
 import UiButton from '../components/UiButton.vue'
 import UiSelect from '../components/UiSelect.vue'
+import { refreshBranding, useBranding } from '../composables/useBranding'
 import { useColumns, BUILTIN_COLUMNS } from '../composables/useColumns'
 import { useConfig } from '../composables/useConfig'
 import { useProjectFilterSync } from '../composables/useFilterBuilder'
@@ -264,7 +265,7 @@ import { useSprints, useSprintFilterOptions } from '../composables/useSprints'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
 import { normalizeSortBy, type TaskSortBuiltin } from '../utils/taskSort'
-import { fieldLabels } from '../utils/text'
+import { fieldLabels, projectPrefixOfTaskId } from '../utils/text'
 
 const { projectName, projectLabel } = useProjectNames()
 const route = useRoute(),
@@ -593,6 +594,11 @@ function setConnection(kind: RelationshipKind, checked: boolean) {
 const check = ref<RelationshipCheckResponse | null>(null)
 const preview = ref<RelationshipRepairResponse | null>(null)
 const repairIssue = ref<RelationshipIssue | null>(null)
+const branding = useBranding()
+/** The project a repair names. A hub repairs one folder's tickets, so a listed problem names its own (DEV-2314). */
+function repairProject(issue: RelationshipIssue | null | undefined) {
+  return scope.value.project || (branding.hub && projectPrefixOfTaskId(issue?.tasks[0])) || undefined
+}
 const previewElement = ref<HTMLElement | null>(null)
 const busy = ref(false),
   error = ref(''),
@@ -668,11 +674,17 @@ function previewRepair(issue?: RelationshipIssue) {
     error.value = 'This problem needs manual review or a refreshed graph before it can be fixed.'
     return
   }
-  const request = generation,
-    project = scope.value.project || undefined
+  const request = generation
   preview.value = null
   repairIssue.value = null
   return run(async () => {
+    if (!branding.loaded) await refreshBranding()
+    if (!alive || request !== generation) return
+    const project = repairProject(issue)
+    if (branding.hub && !project) {
+      notice.value = 'A repair changes one repository at a time. Pick a project to fix its relationships.'
+      return
+    }
     const result = await api.relationshipRepair({
       project,
       apply: false,
@@ -693,7 +705,7 @@ function applyRepair() {
   const plan = preview.value
   if (!plan || busy.value) return
   const request = generation,
-    project = scope.value.project || undefined
+    project = repairProject(repairIssue.value)
   const issueIds = repairIssue.value?.id ? [repairIssue.value.id] : undefined
   applyingGeneration = request
   return run(async () => {

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T11:06:20.667681+00:00
-modified: 2026-12-29T14:40:04.248195+00:00
+modified: 2026-12-29T14:58:20.897420+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -215,6 +215,36 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2307` onto `main` conflicts in `crates/lotar-agent/src/services/automation_service.rs`; lotar aborted the rebase, `agent/DEV-2307` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-29T14:58:20.897420+00:00
+  author: claude
+  text: |-
+    **Merged into main and pushed: `3db6caf0d`.**
+
+    - **Conflict:** the branch carried its own copy of DEV-2296, which main already has. I applied only the DEV-2307 part onto main, as the review suggested. Code and docs then merged without conflicts, and main's DEV-2298 and DEV-2304 changes are kept.
+    - **Commits:** the branch's two commits became one. Main's version of the ticket files was kept.
+    - **Checks:** CI passed on `75679d43b`. `3db6caf0d` is that commit plus open ticket files under `.tasks`; nothing else differs.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Clean-up:** the temporary branch `merge/DEV-2307` is deleted.
+    - **Still open, with their own tickets:** STD-1609 (remove the workaround rules in standards and run its test) and DEV-2319 (possible hang on macOS when processes start at the same time).
+  report:
+    commits:
+    - hash: 3db6caf0d
+      what: the fix, its tests and the docs, as one commit (replaces 0198aedc7 and 5bc589af0)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52543670923, on 75679d43b'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52543670923, on 75679d43b'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52543670923, on 75679d43b'
+    - command: standards scripts/outside-issues.test.ts
+      result: not_run
+      reason: STD-1609 runs it
+    next: STD-1609 removes the workaround rules in standards
+  job: job-20261229T143940.573Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A093beac26e89cb1f005c5d01036fe129899a4ea29d055e721854f0e4701e387a

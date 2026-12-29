@@ -5,12 +5,14 @@ import Dependencies from '../pages/Dependencies.vue'
 import DependencyGraph from '../components/DependencyGraph.vue'
 import FilterBar from '../components/FilterBar.vue'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
+import { applyBranding } from '../composables/useBranding'
 
 const mocks = vi.hoisted(() => {
     const query: Record<string, string> = {}
     return {
         check: vi.fn(),
         repair: vi.fn(),
+        branding: vi.fn(async () => ({ hub: false })),
         suggest: vi.fn(),
         replace: vi.fn(),
         refreshGraph: vi.fn(),
@@ -22,7 +24,12 @@ const mocks = vi.hoisted(() => {
     }
 })
 vi.mock('../api/client', () => ({
-    api: { relationshipCheck: mocks.check, relationshipRepair: mocks.repair, suggestTasks: mocks.suggest },
+    api: {
+        relationshipCheck: mocks.check,
+        relationshipRepair: mocks.repair,
+        suggestTasks: mocks.suggest,
+        branding: mocks.branding,
+    },
 }))
 vi.mock('../composables/useConfig', async () => {
     const { ref } = await import('vue')
@@ -502,6 +509,47 @@ describe('Full-scope dependency validation and safe repair', () => {
             apply: true,
             revision: 'r1',
             issue_ids: ['mirror-key'],
+        })
+    })
+    describe('on a hub without a project (DEV-2314)', () => {
+        beforeEach(() => {
+            applyBranding({ hub: true })
+            mocks.route.query = {}
+        })
+        afterEach(() => applyBranding({ hub: false }))
+        const issue = {
+            id: 'mirror-key',
+            code: 'missing_mirror',
+            severity: 'warning',
+            message: 'Missing reciprocal link between OTHER-1 and OTHER-2',
+            tasks: ['OTHER-1', 'OTHER-2'],
+            repairable: true,
+        }
+
+        it('sends the project of the problem it fixes', async () => {
+            const wrapper = create()
+            await flushPromises()
+            wrapper.getComponent(DependencyGraph).vm.$emit('fix', issue)
+            await flushPromises()
+            const sent = { project: 'OTHER', issue_ids: ['mirror-key'] }
+            expect(mocks.repair).toHaveBeenCalledExactlyOnceWith({ ...sent, apply: false })
+            await button(wrapper, 'Confirm and apply safe repair').trigger('click')
+            await flushPromises()
+            expect(mocks.repair).toHaveBeenLastCalledWith({ ...sent, apply: true, revision: 'r1' })
+        })
+
+        it('asks for a project instead of repairing the server folder alone', async () => {
+            const wrapper = create()
+            await flushPromises()
+            await button(wrapper, 'Fix relationships').trigger('click')
+            await flushPromises()
+            expect(mocks.repair).not.toHaveBeenCalled()
+            expect(wrapper.get('[role="status"]').text()).toContain('Pick a project')
+            mocks.route.query = { project: 'OTHER' }
+            await flushPromises()
+            await button(wrapper, 'Fix relationships').trigger('click')
+            await flushPromises()
+            expect(mocks.repair).toHaveBeenCalledExactlyOnceWith({ project: 'OTHER', apply: false })
         })
     })
     it('does not turn an unsafe or identifier-less problem into a batch repair', async () => {

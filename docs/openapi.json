@@ -15,7 +15,7 @@
     "/api/relationships/graph": {
       "get": {
         "summary": "Read a bounded typed relationship graph",
-        "description": "Read-only data projection from a coordinated relationship snapshot, not a paginated task-list cache. Dependency arrows point prerequisite to dependent. Canonical reciprocal assertions form one edge with stored provenance. Missing, deleted, ambiguous and unreadable nodes remain explicit; complete and truncated describe inventory/projection limits. Coordination may initialize advisory lock metadata inside existing roots, but never creates an absent tasks root or changes task/configuration/history/journal data and never recovers pending transactions.",
+        "description": "Read-only data projection from a coordinated relationship snapshot, not a paginated task-list cache. Dependency arrows point prerequisite to dependent. Canonical reciprocal assertions form one edge with stored provenance. Missing, deleted, ambiguous and unreadable nodes remain explicit; complete and truncated describe inventory/projection limits. Coordination may initialize advisory lock metadata inside existing roots, but never creates an absent tasks root or changes task/configuration/history/journal data and never recovers pending transactions. On a hub without project and task_id, the graph covers every served folder: max_nodes limits the whole answer, complete needs every folder's part to be complete, revision changes when any folder's does, and a folder that can't be read fails the request with an error naming it. With project or task_id it reads the folder that holds it.",
         "parameters": [
           { "name": "project", "in": "query", "description": "A project's prefix, in any letter case, or its name. One no project has is an error.", "schema": { "type": "string" } },
           { "name": "task_id", "in": "query", "schema": { "type": "string" } },
@@ -40,6 +40,7 @@
     "/api/relationships/check": {
       "get": {
         "summary": "Check relationship integrity without mutation",
+        "description": "On a hub without project, the check covers every served folder: complete is true only when every folder's check is, revision changes when any folder's does, and a folder that can't be read fails the request with an error naming it. With project it reads the folder that holds it.",
         "parameters": [ { "name": "project", "in": "query", "description": "A project's prefix, in any letter case, or its name. One no project has is an error.", "schema": { "type": "string" } } ],
         "responses": {
           "200": {
@@ -108,7 +109,7 @@
     "/api/relationships/repair": {
       "post": {
         "summary": "Preview or explicitly apply conservative relationship repairs",
-        "description": "Preview is the default. Explicit apply requires the unchanged preview revision. Repairs only proven duplicates/aliases and unambiguous reciprocal assertions on writable active tasks. Batch repair (omitted or empty issue_ids) also compacts legacy relationship history on writable active tasks in the local tasks root and project scope, so changed_tasks can list tasks without any diagnostic; history-only changes keep the task modification time and the entries' timestamps and authors. Selected repair (issue_ids given) never compacts history. Restoring a mirror can undo an intentional manual one-sided deletion; review the preview. Never guesses missing targets, deletes edges, chooses parents, breaks cycles or restores tombstones. Repair is maintenance, not a request to change task statuses or launch agent jobs.",
+        "description": "Preview is the default. Explicit apply requires the unchanged preview revision. Repairs only proven duplicates/aliases and unambiguous reciprocal assertions on writable active tasks. Batch repair (omitted or empty issue_ids) also compacts legacy relationship history on writable active tasks in the local tasks root and project scope, so changed_tasks can list tasks without any diagnostic; history-only changes keep the task modification time and the entries' timestamps and authors. Selected repair (issue_ids given) never compacts history. Restoring a mirror can undo an intentional manual one-sided deletion; review the preview. Never guesses missing targets, deletes edges, chooses parents, breaks cycles or restores tombstones. On a hub a repair covers one folder: the one that holds project, else the one folder names, else the server's own. Repair is maintenance, not a request to change task statuses or launch agent jobs.",
         "parameters": [
           {
             "name": "folder",

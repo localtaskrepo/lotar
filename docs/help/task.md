@@ -408,7 +408,8 @@ one browser-history entry, preserving project, relationship choices and other
 filters. Back/Forward restores the previous graph root and corresponding details;
 closing details keeps the current root. Inline task-panel previews retain their
 ordinary task-navigation behavior. The full page's **Fix relationships** button opens a safe-repair preview;
-review its project/workspace scope and confirm before any task data changes.
+review its project/workspace scope and confirm before any task data changes. On a
+[hub](serve.md) it needs a project, since a repair changes one repository.
 Repairable problem cards also have **Fix** actions. These preview only the chosen
 problem, not every safe fix in the project; the selected issue IDs are bound to
 the preview revision and must match when applying. Unsafe problems require manual

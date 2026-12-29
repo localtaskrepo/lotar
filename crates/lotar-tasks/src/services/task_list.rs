@@ -543,6 +543,7 @@ fn query_config(project: Option<&str>, base: &ResolvedConfig, tasks_root: &Path)
 }
 
 /// One tasks folder of a query over several, see [`run_in_folders`].
+#[derive(Clone)]
 pub struct QueryFolder {
     pub root: PathBuf,
     /// The configuration its values resolve against without a `project`.

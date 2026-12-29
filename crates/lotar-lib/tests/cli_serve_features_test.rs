@@ -1566,6 +1566,8 @@ fn hub_reads_create_no_files_in_an_external_folder() {
         "/api/config/show?project=SECOND",
         "/api/relationships/graph?project=SECOND",
         "/api/relationships/check?project=SECOND",
+        "/api/relationships/graph",
+        "/api/relationships/check",
         "/api/projects/stats?project=SECOND",
     ] {
         hub_json(&serve, "GET", path, None, 200);
