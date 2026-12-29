@@ -284,7 +284,14 @@ const filteredSuggestions = computed(() => {
   text-overflow: ellipsis;
 }
 
+.chip-field__chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chip-field__chip-remove {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -391,6 +398,7 @@ const filteredSuggestions = computed(() => {
 }
 
 .chip-field__suggestion {
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md, 8px);
   background: transparent;

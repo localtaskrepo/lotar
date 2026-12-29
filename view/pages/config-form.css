@@ -50,6 +50,7 @@
 }
 
 .config-page .field-error {
+    overflow-wrap: anywhere;
     color: var(--color-danger-strong);
 }
 

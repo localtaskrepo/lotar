@@ -1,11 +1,10 @@
 title: Configuration page cannot set a project's stored empty default tags or branch aliases back to inherit
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T20:23:35.754122+00:00
-modified: 2026-12-29T23:28:20.176044+00:00
+modified: 2026-12-29T23:57:24.822832+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -15,6 +14,7 @@ relationships:
   - DEV-2333
   - DEV-2340
   - DEV-2346
+  - DEV-1523
 comments:
 - date: 2026-12-29T23:11:58.696426+00:00
   author: claude
@@ -94,6 +94,20 @@ comments:
       reason: unpinned tools, used Playwright accessibility snapshots
     next: Merge 6bf615246 through the normal checks
   job: job-20261229T232203.161Z-17
+- date: 2026-12-29T23:54:23.168964+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-2342` is in `main` already.
+- date: 2026-12-29T23:56:56.397113+00:00
+  author: automation
+  text: DEV-2342 is on main (`@localtaskrepo/lotar` at `c98d07970`, `step lotar` at `c98d07970`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c98d07970382b6f072d50bc7e36dea1b0b16e9cc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69d83e0d33b67912eed2a0e7da52486c4beda0bef1ca3b35a7ff13cfce9339b4
 - attachment: config-defaults-stored-empty-after-dark-1440.a8c5da46ddcc91c2f9e76becf360b67e.png
@@ -129,6 +143,8 @@ references:
 - attachment: viewport-config-git-stored-empty-before-dark-390.14cf5f08a61e882fc3e90139889acc29.png
 - attachment: viewport-config-git-stored-empty-before-light-390.d8e0bbe67ed422e2bcdd6edf3041259b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5e418186391e6db00d61acde82d6809bbe988c91418d65aefc27c1059a14b43
+releases:
+- 34
 description: |-
   Found in the review of DEV-2333. A project that stores an explicitly empty list (`default.tags: []`, `branch.status_aliases: {}`) shows "No default tags" / "No aliases" with source PROJECT, but the Configuration page has no control to inherit again: Clear overrides is hidden for an empty list (`view/components/ConfigBranchAliasSection.vue:117-119`) and an empty form equals the loaded one, so Save stays disabled (`listsEqual`, `aliasEntriesEqual` in `view/utils/configFieldRules.ts`). Not new in DEV-2333. Workaround: `lotar config set <key> '' --project=<ID>`.
 
@@ -251,5 +267,50 @@ history:
     new: '@merge'
   - field: tags
     old: ui, health, spare, review-passed
+    new: ui, health, spare
+- at: 2026-12-29T23:53:29.545418+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, job-paused
+- at: 2026-12-29T23:54:27.352216+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, job-paused
+    new: ui, health, spare, live-pending
+- at: 2026-12-29T23:56:55.244719+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T23:56:59.397887+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T23:57:01.917488+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-29T23:57:04.171174+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T23:57:24.075396+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T23:57:24.822832+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
     new: ui, health, spare
 fix_provider: claude

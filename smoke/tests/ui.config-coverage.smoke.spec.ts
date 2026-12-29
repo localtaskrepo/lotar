@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { parse, stringify } from 'yaml';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
@@ -452,6 +453,55 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
                     scan_signal_words: ['TODO', 'HACK'],
                     scan_ticket_patterns: ['[A-Z]{2,}-\\d+'],
                 });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    // DEV-2346: a suggestion longer than the list field's box ran past its right edge on phones.
+    it('wraps a long suggestion inside the list field box on a phone', async ({ expect }) => {
+        const word = 'LONGSIGNALWORD'.repeat(5);
+        const workspace = await SmokeWorkspace.create({
+            name: 'dev2346-config-',
+            seedFiles: {
+                '.tasks/config.yml': stringify({ default: { project: 'ALPHA' }, scan: { signal_words: [word] } }),
+                '.tasks/ALPHA/config.yml': stringify({ project: { name: 'Alpha' } }),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(
+                    `${server.url}/config?section=git&project=ALPHA`,
+                    async (page) => {
+                        const scanning = page.getByTestId('config-scanning');
+                        const right = async (locator: Locator) => {
+                            const box = await locator.boundingBox();
+                            if (!box) throw new Error('not visible');
+                            return box.x + box.width;
+                        };
+                        await scanning.getByRole('button', { name: 'Add word' }).click();
+                        const suggestion = scanning.getByRole('button', { name: word, exact: true });
+                        await suggestion.waitFor();
+                        const list = scanning.locator('.chip-field__suggestion-list');
+                        expect(await right(suggestion)).toBeLessThanOrEqual((await right(list)) + 0.5);
+                        // The text wraps inside the button instead of spilling out of it.
+                        expect(await suggestion.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+                        // Once chosen, the chip shortens the text and keeps its remove button inside.
+                        await suggestion.click();
+                        const remove = scanning.getByRole('button', { name: `Remove ${word}`, exact: true });
+                        await remove.waitFor();
+                        const chip = scanning.locator('.chip-field__chip').filter({ hasText: word });
+                        expect(await right(remove)).toBeLessThanOrEqual(await right(chip));
+                        // The word is over the length limit: the error that quotes it wraps too.
+                        await scanning.locator('.field-error').filter({ hasText: word }).waitFor();
+                        expect(await page.evaluate(() => document.scrollingElement?.scrollWidth)).toBe(390);
+                    },
+                    { context: { viewport: { width: 390, height: 844 } } },
+                );
             } finally {
                 await server.stop();
             }

@@ -1,11 +1,10 @@
 title: 'Help: the merge rule''s ''attachments folder'' link opens a page that doesn''t describe the folder'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T21:03:49.945914+00:00
-modified: 2026-12-29T23:49:55.979955+00:00
+modified: 2026-12-29T23:52:03.039029+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -94,6 +93,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52637008068, on `b6d8e54831ae` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-29T23:51:53.474320+00:00
+  author: automation
+  text: DEV-2344 is on main (`@localtaskrepo/lotar` at `2e7cacd9f`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1a8160d02ae32230b7a21f445eee08d38e1762daac04bcb0e0134ff16f42b6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2d96f6a83112e8210998bf93fbbd5bb711efcb5ba797b5616c5d18973544a39
@@ -110,7 +112,6 @@ tags:
 - health
 - spare
 - small-diff
-- live-pending
 custom_fields:
   finding: docs-link:agent-attachments-folder
 history:
@@ -192,4 +193,27 @@ history:
   - field: tags
     old: health, spare, small-diff
     new: health, spare, small-diff, live-pending
+- at: 2026-12-29T23:51:55.410509+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-29T23:51:57.751285+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T23:52:02.172526+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T23:52:03.039029+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

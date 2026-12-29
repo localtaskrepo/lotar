@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T21:58:22.879023+00:00
-modified: 2026-12-29T23:37:47.190677+00:00
+modified: 2026-12-29T23:54:53.523085+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -158,6 +158,26 @@ comments:
       reason: not installed or pinned
     next: Merge d3641ecac
   job: job-20261229T233528.097Z-25
+- date: 2026-12-29T23:54:50.805129+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2346` onto `main` conflicts in `smoke/tests/ui.config-coverage.smoke.spec.ts`; lotar aborted the rebase, `agent/DEV-2346` is unchanged.
+
+    - The lotar process that pushed `7c9dd6db0e27` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `7c9dd6db0e27`: https://github.com/localtaskrepo/lotar/actions/runs/52638409218
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52638409218'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52638409218'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52638409218'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa386cd3756dc4442e63e51152ff72a6f54498b268a53ce4bce190f06170ff020
 - attachment: config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
@@ -210,6 +230,7 @@ references:
 - attachment: viewport-config-scanning-word-error-before-dark-390.e00861cd6c79c196101fcad6f01af9f0.png
 - attachment: viewport-config-scanning-word-error-before-light-390.a2615423c3dc10895189d0bc225bd7c3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8a96b1f76a74cef0a88bf8551f70e6c8022928a0b890fa0099f15e3f3985a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A645ed210d5ec40d3fdc810c38c3022f97e636228c30b1ef924f93197cecb6761
 description: |-
   Found in the review of DEV-2340. At 390 px, open **Add word** or **Add pattern** in a project (Git & scanning): a suggestion longer than the box runs past its right edge. DEV-2340 made this easier to reach, because inherited ticket patterns are now offered there and regular expressions are often long. The page itself doesn't scroll sideways.
 
@@ -227,6 +248,7 @@ tags:
 - health
 - spare
 - review-returned
+- job-paused
 custom_fields:
   finding: config-form:suggestion-overflow
   provider: claudeAgent
@@ -597,4 +619,15 @@ history:
   - field: tags
     old: ui, health, spare, review-returned, review-passed
     new: ui, health, spare, review-returned
+- at: 2026-12-29T23:53:30.000522+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, review-returned
+    new: ui, health, spare, review-returned, job-paused
+- at: 2026-12-29T23:54:53.523085+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A645ed210d5ec40d3fdc810c38c3022f97e636228c30b1ef924f93197cecb6761
 fix_provider: claude
