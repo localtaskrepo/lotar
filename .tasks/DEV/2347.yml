@@ -1,28 +1,56 @@
 title: Comment help asks Go? before --answer fix, which belongs to the previous question
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-29T23:14:14.819591+00:00
-modified: 2026-12-29T23:38:14.666199+00:00
+modified: 2026-12-29T23:43:28.621976+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2338
   related:
   - DEV-2338
+comments:
+- date: 2026-12-29T23:42:02.238118+00:00
+  author: claude
+  text: |-
+    The question examples in the comment help now work when followed in order.
+
+    - `docs/help/comment.md`: the background example asks `Go?` on `AUTH-2`, so `--answer fix` on `AUTH-1` reaches `Rework or close?`.
+    - The three answers (by key, in own words, relayed) now read as alternatives: "Answer a question once, in one of these three ways". Before, they looked like steps, and the second would have failed.
+    - Checked with a build of this branch: each answer on fresh scratch tasks, every command succeeded. The scratch project had `WontDo` as a status; lotar's default statuses don't include it.
+    - No overlap with `main`. Left uncommitted: the sandbox can't sign, so lotar commits it when the job ends.
+  report:
+    checks:
+    - command: comment.md question examples on scratch tasks, branch build, each of the 3 answers
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run dev2338_question_background_test
+      result: passed
+    - command: npx prettier --check docs/help/comment.md
+      result: passed
+    - command: npm run lint, all parts except zizmor
+      result: passed
+    - command: zizmor (part of npm run lint)
+      result: not_run
+      reason: sandbox refuses writes to ~/.cache/uv; no workflow file changed
+    next: review the wording in docs/help/comment.md
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae63f27ddbebb602f7c393972b1a10b7e8ac8dfef8d39c43866b6e371884b8717
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cf3e23c01b348376b524ec8b5d1ac06c12dbdc9f841cc880a4e60e1dbe54e81
 description: |-
   In `docs/help/comment.md:112-117` at `d9d226887`, follow the Questions and answers block in order on AUTH-1. After Rework or close? the new example asks Go? with keys a and b. The next command answers the newest question with fix, which fails because that key belongs to the earlier question (`crates/lotar-tasks/src/services/task_questions.rs:435,465`).
 
   ## Done when
-  - [ ] Keep the background example and make the next keyed answer work in sequence, for example by using a different task for Go? or moving it after the matching answer.
-  - [ ] Check the example on scratch tasks and distinguish alternative answers where necessary.
+  - [x] Keep the background example and make the next keyed answer work in sequence, for example by using a different task for Go? or moving it after the matching answer.
+  - [x] Check the example on scratch tasks and distinguish alternative answers where necessary.
 tags:
 - docs
 - spare
+- small-diff
 history:
 - at: 2026-12-29T23:14:20.231840+00:00
   actor: claude
@@ -56,3 +84,26 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae63f27ddbebb602f7c393972b1a10b7e8ac8dfef8d39c43866b6e371884b8717
+- at: 2026-12-29T23:42:01.969432+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff
+- at: 2026-12-29T23:42:41.757613+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-29T23:43:28.621976+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cf3e23c01b348376b524ec8b5d1ac06c12dbdc9f841cc880a4e60e1dbe54e81
+fix_provider: claude
