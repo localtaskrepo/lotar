@@ -7,6 +7,8 @@
 // (DEV-1561), except when GitHub gave a job no runner: that build is retried
 // first, and no tag is made while the newest one still builds, so two builds
 // never compete for macOS runners (DEV-1641). Older tags are left alone.
+// GitHub refuses the workflow token a tag on a commit whose workflow files
+// differ from main's tip, so such a commit gets none (DEV-2247).
 //
 // AFTER_RUN: the failed Release run that dispatched next.yml from its last job;
 // the script waits until that run has ended, as only an ended run can be rerun.
@@ -51,11 +53,14 @@ function nextNumbers(tags, version) {
 }
 
 // commits: main's first-parent history, newest first, each
-// { sha, version, tagged } (tagged: a v* tag holds it).
+// { sha, version, tagged, workflows } (tagged: a v* tag holds it; workflows:
+// identifies the content of its .github/workflows).
 // green: the shas whose Quality Assurance run succeeded.
 // tags: every tag name. releaseRun(tag): the tag's newest Release run,
 // { id, status, conclusion, attempt, noRunner }, or undefined.
 // rerunRefused: GitHub refused the planned rerun, so plan without one.
+// held in the result: the newest green commit, when its workflow files differ
+// from the tip's. No older commit takes its place.
 export function planNext({ version, commits, green, tags, releaseRun, rerunRefused = false }) {
     if (tags.includes(`v${version}`)) {
         return {
@@ -65,13 +70,15 @@ export function planNext({ version, commits, green, tags, releaseRun, rerunRefus
     const numbers = nextNumbers(tags, version);
     const last = numbers.length ? Math.max(...numbers) : 0;
     let target = null;
+    let held = null;
     for (const commit of commits) {
         // A tag ends the search: everything older went out already. So does a
         // commit with another version: an older one is released or would fail
         // release.yml's tag check.
         if (commit.tagged || commit.version !== version) break;
         if (green.has(commit.sha)) {
-            target = commit.sha;
+            if (commit.workflows === commits[0].workflows) target = commit.sha;
+            else held = commit.sha;
             break;
         }
     }
@@ -87,7 +94,7 @@ export function planNext({ version, commits, green, tags, releaseRun, rerunRefus
         if (!target && !release) retry = tag;
         if (!target && canRerun) rerun = { tag, id: release.id, attempt: release.attempt + 1 };
     }
-    return { retry, rerun, target, tag: target ? `v${version}-next.${last + 1}` : null };
+    return { held, retry, rerun, target, tag: target ? `v${version}-next.${last + 1}` : null };
 }
 
 const MINUTE = 60_000;
@@ -153,10 +160,19 @@ function waitForTurn() {
     console.log('::warning::Stopped waiting after five hours');
 }
 
+function noticeHeld(sha) {
+    // Expected after a workflow change: stay green, as the next green commit ends it.
+    console.log(
+        `::notice::No next build of ${sha}: main has changed its workflow files since, and GitHub refuses the tag. It waits for a green commit with main's workflow files (docs/release-guide.md, Release channels).`,
+    );
+}
+
 function main() {
     const repo = process.env.GITHUB_REPOSITORY;
     const git = (...args) => run('git', args);
     const gh = (...args) => run('gh', args);
+    // The tree's id; empty without the directory.
+    const workflows = (commit) => git('ls-tree', '--full-tree', commit, '.github/workflows');
     const afterRun = process.env.AFTER_RUN;
     if (afterRun) {
         if (!/^[0-9]+$/.test(afterRun)) throw new Error(`AFTER_RUN is not a run id: ${afterRun}`);
@@ -181,6 +197,7 @@ function main() {
         sha,
         version: cargoVersion(git('show', `${sha}:Cargo.toml`)),
         tagged: git('tag', '--points-at', sha, '--list', 'v*') !== '',
+        workflows: workflows(sha),
     }));
     const green = new Set(
         lines(
@@ -234,6 +251,7 @@ function main() {
         console.log(`::notice::${plan.waiting}`);
         return;
     }
+    if (plan.held) noticeHeld(plan.held);
     const summary = [];
     if (plan.rerun) {
         const { tag, id, attempt } = plan.rerun;
@@ -253,11 +271,25 @@ function main() {
     }
     if (!plan.target) {
         console.log(
-            `No new tag: ${plan.rerun ? 'the last one is retried' : 'no newer green commit, or the last tag still builds'}.`,
+            `No new tag: ${plan.rerun ? 'the last one is retried' : 'no newer green commit to tag, or the last tag still builds'}.`,
         );
     } else {
         console.log(`Tagging ${plan.target} as ${plan.tag}`);
-        gh('api', `repos/${repo}/git/refs`, '-f', `ref=refs/tags/${plan.tag}`, '-f', `sha=${plan.target}`);
+        try {
+            gh('api', `repos/${repo}/git/refs`, '-f', `ref=refs/tags/${plan.tag}`, '-f', `sha=${plan.target}`);
+        } catch (error) {
+            // Main may have got other workflow files since the checkout.
+            let changed = false;
+            try {
+                git('fetch', '--quiet', 'origin', 'main');
+                changed = workflows('FETCH_HEAD') !== workflows(plan.target);
+            } catch (fetchError) {
+                console.log(`::warning::Could not compare main's workflow files: ${fetchError.message}`);
+            }
+            if (!changed) throw error;
+            noticeHeld(plan.target);
+            return;
+        }
         gh('workflow', 'run', 'release.yml', '--repo', repo, '--ref', plan.tag);
         summary.push(`### ${plan.tag}`, `Tagged \`${plan.target}\` and started the Release workflow.`);
     }

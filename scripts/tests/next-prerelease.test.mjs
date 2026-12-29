@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -29,7 +29,7 @@ test('tags the newest green commit with the next number', () => {
         green: new Set(['c2', 'c1']),
         tags: ['v0.16.19', 'v0.17.0-next.9', 'v0.17.0-next.10'],
     });
-    assert.deepEqual(result, { retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.11' });
+    assert.deepEqual(result, { held: null, retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.11' });
 });
 
 test('never tags a green commit that carries an older version', () => {
@@ -39,7 +39,7 @@ test('never tags a green commit that carries an older version', () => {
         green: new Set(['old']),
         tags: ['v0.16.19'],
     });
-    assert.deepEqual(result, { retry: null, rerun: null, target: null, tag: null });
+    assert.deepEqual(result, { held: null, retry: null, rerun: null, target: null, tag: null });
 });
 
 test('stops at a tagged commit', () => {
@@ -59,7 +59,7 @@ test('dispatches the newest next tag again when its Release run never started', 
         tags: ['v0.17.0-next.1', 'v0.17.0-next.2'],
         releaseRun: (tag) => (tag === 'v0.17.0-next.2' ? undefined : releaseRun()),
     });
-    assert.deepEqual(result, { retry: 'v0.17.0-next.2', rerun: null, target: null, tag: null });
+    assert.deepEqual(result, { held: null, retry: 'v0.17.0-next.2', rerun: null, target: null, tag: null });
 });
 
 test('a running or successful Release run is neither dispatched nor rerun', () => {
@@ -72,7 +72,11 @@ test('a running or successful Release run is neither dispatched nor rerun', () =
         releaseRun({ conclusion: 'cancelled' }),
     ]) {
         const result = plan({ tags: ['v0.17.0-next.1'], releaseRun: () => run });
-        assert.deepEqual(result, { retry: null, rerun: null, target: null, tag: null }, JSON.stringify(run));
+        assert.deepEqual(
+            result,
+            { held: null, retry: null, rerun: null, target: null, tag: null },
+            JSON.stringify(run),
+        );
     }
 });
 
@@ -112,7 +116,7 @@ test('a new tag replaces a last one that failed otherwise, spent its attempts, w
         const result = plan({ ...newerCommit, releaseRun: () => run });
         assert.deepEqual(
             result,
-            { retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.2' },
+            { held: null, retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.2' },
             JSON.stringify(run),
         );
     }
@@ -122,6 +126,7 @@ test('a build GitHub gave no runner is retried before a newer commit gets a tag 
     for (const attempt of [1, 2]) {
         const run = releaseRun({ conclusion: 'failure', attempt, noRunner: true });
         assert.deepEqual(plan({ ...newerCommit, releaseRun: () => run }), {
+            held: null,
             retry: null,
             rerun: { tag: 'v0.17.0-next.1', id: 7, attempt: attempt + 1 },
             target: null,
@@ -134,12 +139,41 @@ test('no newer tag while the newest one is still building (DEV-1641)', () => {
     for (const status of ['queued', 'in_progress']) {
         const run = releaseRun({ status, conclusion: '', attempt: 2 });
         assert.deepEqual(plan({ ...newerCommit, releaseRun: () => run }), {
+            held: null,
             retry: null,
             rerun: null,
             target: null,
             tag: null,
         });
     }
+});
+
+// GitHub refuses the workflow token a tag on a commit whose workflow files differ from main's (DEV-2247).
+const workflowsChanged = {
+    commits: [
+        { ...commit('tip'), workflows: 'new' },
+        { ...commit('c3'), workflows: 'old' },
+        { ...commit('c2'), workflows: 'new' },
+        { ...commit('c1', '0.17.0', true), workflows: 'old' },
+    ],
+    green: new Set(['c3', 'c2', 'c1']),
+    tags: ['v0.17.0-next.1'],
+};
+
+test("a green commit with other workflow files than main's tip gets no tag, nor does an older one (DEV-2247)", () => {
+    const none = { held: 'c3', retry: null, rerun: null, target: null, tag: null };
+    assert.deepEqual(plan(workflowsChanged), none);
+    // The newest next tag is retried as without a new commit.
+    assert.deepEqual(plan({ ...workflowsChanged, releaseRun: () => undefined }), { ...none, retry: 'v0.17.0-next.1' });
+    assert.deepEqual(plan({ ...workflowsChanged, releaseRun: () => releaseRun({ conclusion: 'failure' }) }), {
+        ...none,
+        rerun: { tag: 'v0.17.0-next.1', id: 7, attempt: 2 },
+    });
+});
+
+test("a green commit with main's workflow files is tagged, also behind the tip (DEV-2247)", () => {
+    const result = plan({ ...workflowsChanged, green: new Set(['c2', 'c1']) });
+    assert.deepEqual(result, { held: null, retry: null, rerun: null, target: 'c2', tag: 'v0.17.0-next.2' });
 });
 
 test('gotNoRunner tells a missing runner from a failed job', () => {
@@ -174,6 +208,8 @@ test('a new tag waits for the last build, its retry and the hour (DEV-1763)', ()
 // Runs the script in a scratch clone: v0.17.0-next.1 on the first commit, a
 // green commit after it. A stub `gh` answers from `state` and logs its calls. A
 // preload sends the script's `gh` calls to it: Windows starts no script by name.
+// state.newer: main has one more commit, not green yet: 'empty', or 'workflows'
+// when it changes a workflow file. state.moved: it lands after the checkout.
 function runScript(state, env = {}, args = []) {
     const dir = mkdtempSync(path.join(tmpdir(), 'lotar-next-'));
     try {
@@ -182,13 +218,25 @@ function runScript(state, env = {}, args = []) {
                 cwd: dir,
                 encoding: 'utf8',
             }).trim();
-        git('init', '-q');
+        git('init', '-q', '-b', 'main');
         writeFileSync(path.join(dir, 'Cargo.toml'), 'version = "0.17.0"\n');
         git('add', 'Cargo.toml');
         git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'one');
         git('update-ref', 'refs/tags/v0.17.0-next.1', 'HEAD');
         git('-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'two');
         const head = git('rev-parse', 'HEAD');
+        if (state.newer) {
+            if (state.newer === 'workflows') {
+                mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+                writeFileSync(path.join(dir, '.github/workflows/ci.yml'), 'name: CI\n');
+                git('add', '.github');
+            }
+            git('-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'three');
+        }
+        if (state.moved) {
+            git('remote', 'add', 'origin', dir);
+            git('checkout', '-q', '--detach', head);
+        }
         writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ polls: ['completed'], ...state, head }));
         writeFileSync(
             path.join(dir, 'gh.cjs'),
@@ -209,6 +257,10 @@ else if (line.startsWith('api repos/o/r/actions/runs/')) {
     console.log(state.polls.length > 1 ? state.polls.shift() : state.polls[0]);
     fs.writeFileSync('state.json', JSON.stringify(state));
 } else if (line.startsWith('run rerun') && state.refuse) process.exit(1);
+else if (line.includes('git/refs') && state.refuseTag) {
+    console.error('gh: Resource not accessible by integration (HTTP 403)');
+    process.exit(1);
+}
 `,
         );
         writeFileSync(
@@ -293,6 +345,41 @@ test('a rerun GitHub refuses does not hold the newer commit back', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /::warning::/);
     assert.deepEqual(result.writes, ['run rerun 7 --repo o/r --failed', ...newTag(result.head)]);
+});
+
+const goodRun = { ...failedRun, conclusion: 'success' };
+const waits = (head) => new RegExp(`^::notice::.*${head}.*waits for a green commit with main's workflow files`, 'm');
+
+test("the script ends green with a notice when main's workflow files changed after the green commit (DEV-2247)", () => {
+    const result = runScript({ run: goodRun, newer: 'workflows' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, waits(result.head));
+    assert.deepEqual(result.writes, []);
+});
+
+test("the script tags a green commit behind the tip that has main's workflow files (DEV-2247)", () => {
+    const result = runScript({ run: goodRun, newer: 'empty' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /::notice::/);
+    assert.deepEqual(result.writes, newTag(result.head));
+});
+
+test('a refused tag ends green when main got other workflow files after the checkout (DEV-2247)', () => {
+    const result = runScript({ run: goodRun, newer: 'workflows', moved: true, refuseTag: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, waits(result.head));
+    assert.deepEqual(result.writes, newTag(result.head).slice(0, 1));
+});
+
+test('any other refused tag fails the run with its error (DEV-2247)', () => {
+    // Main moved without a workflow change, and main can't be fetched.
+    for (const state of [{ newer: 'empty', moved: true }, {}]) {
+        const result = runScript({ run: goodRun, refuseTag: true, ...state });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Error: Command failed: .*git\/refs[^]*HTTP 403/);
+        assert.doesNotMatch(result.stdout, /::notice::/);
+        assert.deepEqual(result.writes, newTag(result.head).slice(0, 1));
+    }
 });
 
 test('--wait polls until the last next build is done, past stable runs and a failed call, and tags nothing (DEV-1763)', () => {

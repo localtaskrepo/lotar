@@ -1,11 +1,12 @@
 title: 'Proposal: load reached 134 on 14 cores before WindowServer exited again; pause running jobs earlier'
-status: Merging
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-28T14:47:45.748131+00:00
-modified: 2026-12-29T04:56:26.506848+00:00
+modified: 2026-12-29T06:39:53.169865+00:00
+due_date: 2027-01-06
 relationships:
   related:
   - DEV-1233
@@ -13,6 +14,7 @@ relationships:
   - DEV-2243
   - DEV-1284
   - DEV-1862
+  - DEV-1523
 comments:
 - date: 2026-12-28T14:48:57.605967+00:00
   author: claude
@@ -118,10 +120,68 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261229T032242.307Z-78
+- date: 2026-12-29T06:32:45.450175+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2234` is in `main`.
+
+    - Rebased `agent/DEV-2234` onto `main` (`a446d32a1af6`): `a9cc2a1a1369`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `a9cc2a1a1369`: https://github.com/localtaskrepo/lotar/actions/runs/52462551496
+    - Fast-forwarded `main` to `a9cc2a1a1369`
+    - Amended the pending `.tasks` changes into the merged commit: `f885fea9a9a2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f885fea9a
+      what: 'DEV-2234 Proposal: load reached 134 on 14 cores before WindowServer exited again; pause running jobs earlier'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52462551496'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52462551496'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52462551496'
+- date: 2026-12-29T06:37:05.074206+00:00
+  author: automation
+  text: 'DEV-2234 is on main (`@localtaskrepo/lotar` at `f885fea9a`, `step lotar` at `f885fea9a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: f885fea9a9a20f7350e83e85c68771c66d4e19e5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-29T06:39:37.273250+00:00
+  author: claude
+  text: |-
+    **Only the week's check is left, and it can't start yet: the fix is on `main`, but not in the lotar that runs on this Mac. The ticket waits until 2027-01-06.**
+
+    - **Installed now:** `0.18.0-next.83`, built one commit before the fix (`f885fea9a`). The first build after next.83 has it.
+    - **When the week starts:** when lotar's processes (server and agent worker) run that build. If that is later than 2026-12-30, move the due date to 7 days after it.
+    - **Before the fix, to compare:** 12 holds with a 5-minute load over 112 from 12-22 to 12-28, the highest 180.7 on 12-26 and the last 115.5 on 12-28 at 23:02 UTC.
+    - **How to check:** `lotar agent queue holds`, only holds that began after the new build started. None over 112 passes: tick the last box and set Done. One over 112: comment what ran then, and ask mallox what comes next.
+    - **What that list can miss:** it holds the 5-minute load of each hold, and load alone starts a hold only with the CPU at least 80% busy. Read the pause lines in the job logs too: they name the 1-minute load.
+  report:
+    commits:
+    - hash: f885fea9a
+      what: on main, no new commit in this job
+    checks:
+    - command: a week without load over 112
+      result: not_run
+      reason: the fix is not installed yet
+    next: 'On 2027-01-06: check that the fix has run for 7 full days, then look for loads over 112 since its start in lotar agent queue holds'
+  job: job-20261229T063801.773Z-41
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab762540ed038edd7fd62d01832b70ddf04651651aa2ca4db4e942212b30d3d0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50d7f11d0fa10fedc2e5275ef670756627d1a5fe24215ab3e8df1e101dc9ec62
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A207e270086d3b78f38d8653b55e627638fdccf70fa0acc4f186b3a4ff92cc7fe
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a67c27fb81e267675ad77c191132404c40b1914729012c23dff6886bf50eae8
+releases:
+- 34
 description: |-
   WindowServer exited for the second time this month and took the desktop session, T3 Code and every app with it. Both times the load was far above what the Mac handles: 57 to 80 on 14 cores before 12-08, 134 before 12-26. DEV-1233 (load supervisor, pause running jobs under overload) and STD-762 (nice levels) are Done, yet the load still reached 134, and this morning 108. At this pace the next exit comes within weeks. Found by reliability (2026-12-28).
 
@@ -157,8 +217,7 @@ description: |-
   - [x] The help (`docs/help/agent.md`) says all this.
   - [ ] A week without load over 8 per core in lotar's log.
 tags:
-- continues
-- job-paused
+- waits
 history:
 - at: 2026-12-28T14:48:00.538565+00:00
   actor: claude
@@ -289,4 +348,63 @@ history:
   - field: tags
     old: continues
     new: continues, job-paused
+- at: 2026-12-29T06:32:48.733885+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: continues, job-paused
+    new: continues, live-pending
+- at: 2026-12-29T06:37:03.719318+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T06:37:07.342477+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T06:37:09.926888+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: continues, live-pending
+    new: continues, live-closing
+- at: 2026-12-29T06:37:10.868651+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: continues, live-closing
+    new: continues
+- at: 2026-12-29T06:37:12.148524+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: continues
+    new: ''
+- at: 2026-12-29T06:38:56.173501+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a67c27fb81e267675ad77c191132404c40b1914729012c23dff6886bf50eae8
+- at: 2026-12-29T06:39:41.621248+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2027-01-06
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-29T06:39:53.169865+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

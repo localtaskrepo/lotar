@@ -1,0 +1,22 @@
+title: lotar release add, move and remove lose changes made at the same time, though each command reports success
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T06:50:16.635011+00:00
+relationships:
+  related:
+  - DEV-2255
+description: |-
+  Found while doing DEV-2255: releases have the same fault its tags and fields had.
+
+  **Reproduced** with the installed `lotar` in a scratch workspace: six `lotar release add 1.<n>.0 TEST-1` started together each print `Added 1 task(s)`, and the ticket ends with one release. Its history shows each write replacing the one before.
+
+  **Cause:** the ticket is read first, then the whole list is written (`releases_patch` in `crates/lotar-tasks/src/services/release_service.rs`, used by the assignment and by `take_off`). `apply_action_steps` in `crates/lotar-agent/src/services/automation_service.rs` also sets `patch.releases` from an earlier read (seen in the code, not reproduced).
+
+  **Do:** carry release changes as add and remove in `TaskEdit` (`crates/lotar-tasks/src/services/task_edit.rs`, from DEV-2255), made on the stored ticket under its lock. `move` still replaces the list.
+
+  ## Done when
+  - [ ] A test that failed before runs parallel `release add` and `release remove` on one ticket and finds every change saved
+  - [ ] The same holds through a running server
+  - [ ] An automation rule that adds or removes a release keeps a release added meanwhile

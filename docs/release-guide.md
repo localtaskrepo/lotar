@@ -86,6 +86,11 @@ Two channels, so a fix reaches this Mac in an hour or two and users once a week 
   write). An older run that finishes last or is rerun skips them; a newer tag whose run failed
   holds nothing back. To tag one without the hour's wait:
   `gh workflow run next.yml`.
+
+  That newest green commit gets no next build when main has changed a file under `.github/workflows` since:
+  GitHub refuses the workflow token a tag on a commit whose workflow files differ from main's (HTTP 403,
+  DEV-2247). The run stays green with a notice that names the commit, tags no older one, and the next
+  build waits for a green commit with main's workflow files.
 - **stable**, for users: once a week the [release skill](../.github/skills/release/SKILL.md)
   promotes the next build that has been serving on this Mac for a day without a restart or a new finding: a signed
   `vX.Y.Z` tag on that build's commit. Then main's `Cargo.toml` moves to X.(Y+1).0, so the next
@@ -127,6 +132,9 @@ newest tag's Release run:
 | failed on its third attempt | nothing | new tag |
 | never started (a failed dispatch) | dispatched again | new tag |
 | successful, or cancelled by someone | nothing | new tag |
+
+A newer green commit that gets no tag because main's workflow files changed after it
+([Release channels](#release-channels)) counts as no newer green commit.
 
 A rerun is `gh run rerun <id> --failed`, at most twice (three attempts in all). No runner is the usual
 failure ("The job was not acquired by Runner of type hosted"). If GitHub refuses the rerun, a newer

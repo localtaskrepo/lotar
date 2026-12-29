@@ -1,16 +1,19 @@
 title: lotar edit --tag, --untag and --field lose changes made at the same time, though each command reports success
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T04:59:31.165396+00:00
-modified: 2026-12-29T05:00:21.482139+00:00
+modified: 2026-12-29T06:50:21.668444+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1553
   - DEV-2254
+  - DEV-2257
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0256ebefc5bfde8ded5eb66669c0bb73d6d73862747e883f3410f90693f044a
 description: |-
   Two `lotar edit` commands that change tags or custom fields of the same ticket at the same time overwrite each other. Both print `updated successfully` and exit 0, so nobody notices. Found in the spare pass DEV-2254.
 
@@ -30,11 +33,11 @@ description: |-
   - Not tried, check: the same edits through a running `lotar serve`; and the places in `crates/lotar-agent/src/services/automation_service.rs` and `budget_planner.rs` that set `patch.tags` or `patch.custom_fields` from a ticket read earlier. Fix those here only if they lose changes too.
 
   ## Done when
-  - [ ] A test that failed before runs parallel `--tag`, `--untag` and `--field` edits on one ticket and finds every change saved
-  - [ ] The same holds when the edits go through a running server
-  - [ ] `--dry-run`, `Nothing changed in`, and the checks for tags that aren't allowed work as before
-  - [ ] The automation and planner writes named above are checked, and the result is in a comment
-  - [ ] `docs/help/task.md` says tag and field edits at the same time both stay
+  - [x] A test that failed before runs parallel `--tag`, `--untag` and `--field` edits on one ticket and finds every change saved
+  - [x] The same holds when the edits go through a running server
+  - [x] `--dry-run`, `Nothing changed in`, and the checks for tags that aren't allowed work as before
+  - [x] The automation and planner writes named above are checked, and the result is in a comment
+  - [x] `docs/help/task.md` says tag and field edits at the same time both stay
 tags:
 - spare
 history:
@@ -59,3 +62,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T06:38:34.131083+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T06:38:38.931515+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0256ebefc5bfde8ded5eb66669c0bb73d6d73862747e883f3410f90693f044a
+- at: 2026-12-29T06:50:14.786566+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-29T06:50:21.668444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257"]}'

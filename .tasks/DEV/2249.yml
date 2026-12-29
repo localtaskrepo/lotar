@@ -1,11 +1,11 @@
 title: 'Automation @round_robin gives every ticket to the first member when no server runs: the turn is kept in process memory'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T04:43:22.031292+00:00
-modified: 2026-12-29T04:56:04.056265+00:00
+modified: 2026-12-29T06:41:03.587204+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -43,8 +43,33 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261229T044432.920Z-42
+- date: 2026-12-29T06:40:39.328521+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d2ab3cd7b` on `agent/DEV-2249` (merges cleanly onto `main` `f885fea9a`; no touched files changed on `main` since merge base `ec21b659a`), ticket `DEV-2249` and related `DEV-2248`, `DEV-2250`, `DEV-2243`.
+    - **Code & docs:** `crates/lotar-agent/src/services/round_robin.rs` reuses `locked_file::locked_json_file` and `state_dir::automation()` with a 2s lock wait, per-`(tasks_dir, project)` keys, member-list change handling, and stderr-warned in-memory fallback. `crates/lotar-agent/src/services/automation_service.rs` keeps `@round_robin` out of previews (`is_runtime_assignee`). `docs/help/automation.md` accurately documents all assignee tokens.
+    - **Checks:** `npm run lint`, `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 tests), and targeted `cargo nextest` (`dev2249_round_robin_test`, `round_robin`, `locked_file`, `state_dir`, `docs_sync`, and `automation` suites) all passed.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2249, round_robin, locked_file, state_dir, docs_sync, automation)
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261229T063619.576Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1c041281a7d44ff412c7e0d81efcf0a239d0b90ffdf776044cd77c19a7272e9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a51516cfefc1254701a93f8ac6815f848f9819cda342c91833c5f1ef21f338c
 description: |-
   A rule with `set: { assignee: "@round_robin" }` should give new tickets to the members in turn (the rule editor says "members in turn"). Without a running server every ticket goes to the first member.
 
@@ -122,4 +147,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T06:36:32.571692+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a51516cfefc1254701a93f8ac6815f848f9819cda342c91833c5f1ef21f338c
+- at: 2026-12-29T06:40:58.041249+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T06:41:03.587204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude
