@@ -511,9 +511,7 @@ impl ReleaseService {
     /// The open tickets in no release that `query` selects. A `release:` term
     /// narrows them like any other, so one that names a release leaves none.
     pub fn run_backlog(storage: &Storage, query: &crate::services::task_list::TaskQuery) -> Vec<(String, TaskDTO)> {
-        let mut tasks = crate::services::task_list::run(storage, query, Timestamp::now());
-        tasks.retain(|(_, task)| task.releases.is_empty() && !task.task_state.as_ref().is_some_and(|state| state.is_done));
-        tasks
+        crate::services::task_list::run_among(storage, query, Timestamp::now(), |listed| listed.task.releases.is_empty() && !listed.task_state.is_done)
     }
 
     /// A release's list item and its tickets, their links under current IDs.

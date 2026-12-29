@@ -774,8 +774,11 @@ fn thread_links(jobs: &[AgentJob], root_of: impl Fn(&str) -> Option<std::path::P
 
 /// The IDs of the tickets whose title or description holds `text`, for the job search.
 fn tickets_matching(roots: &[&Path], text: &str) -> std::collections::HashSet<String> {
-    let filter = crate::storage::filter::TaskFilter { text_query: Some(text.to_string()), ..Default::default() };
-    roots.iter().flat_map(|root| crate::storage::manager::Storage::open_read_only(root).search(&filter)).map(|(id, _)| id).collect()
+    use crate::utils::text_search::{SearchQuery, Searchable};
+    let filter = crate::storage::filter::TaskFilter::default();
+    let mut tickets: Vec<_> = roots.iter().flat_map(|root| crate::storage::search::StorageSearch::search_shared(root, &filter)).collect();
+    SearchQuery::parse(text).retain_matching(&mut tickets, |(id, ticket)| ticket.search_document(id));
+    tickets.into_iter().map(|(id, _)| id).collect()
 }
 
 /// Title, status and assignee of the tickets of the listed jobs and of the waiting entries, read from the folder

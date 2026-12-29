@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:30:41.585252+00:00
-modified: 2026-12-29T11:57:42.291063+00:00
+modified: 2026-12-29T11:59:20.922206+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -21,6 +21,7 @@ relationships:
   - DEV-2297
   - DEV-2312
   - DEV-2303
+  - DEV-2304
 comments:
 - date: 2026-12-29T09:48:22.837103+00:00
   author: claude
@@ -101,6 +102,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509246596'
     next: The merge agent takes over in a new session
+- date: 2026-12-29T11:59:07.371965+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `34a560647`.
+
+    - **Conflict:** one paragraph in `docs/help/agent.md`. DEV-2285 had reworded it, this ticket adds "(for want of a network: after the wait in step 2)". Both are kept; the code merged without conflicts.
+    - **Checks:** a new CI run on the rebased commit `bdbf69ac1` passed. `main` had not moved, so it was fast-forwarded to that commit.
+    - **Amended after the checks:** 20 pending ticket files in `.tasks` went into the commit, which changed its hash to `34a560647`. The code is the same.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Temporary CI branch:** `merge/DEV-2286` is deleted.
+    - **DEV-2304** also edits `orphans.rs` and `docs/help/agent.md`; its fix job said it will rebase onto `main`.
+  report:
+    commits:
+    - hash: 34a560647
+      what: merge checks wait for the network and run again
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52512269007, on bdbf69ac1'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52512269007, on bdbf69ac1'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52512269007, on bdbf69ac1'
+  job: job-20261229T111729.648Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d757a3b772aed17cafb8be898ea4f5986e14b91dbf2d3eac784173420d41455
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4599688b4c2f1be260c7e9a44af3b3efd09ca8a96accdc4f31cec2cccc27c913
@@ -144,6 +171,7 @@ description: |-
   - [x] `docs/help/agent.md` ("lotar's own merge", step 2, and "Paused queue" if it is used) describes it.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T09:30:52.349711+00:00
   actor: claude
@@ -249,4 +277,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2303"]}'
+- at: 2026-12-29T11:59:10.208646+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2304"]}'
+- at: 2026-12-29T11:59:20.922206+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

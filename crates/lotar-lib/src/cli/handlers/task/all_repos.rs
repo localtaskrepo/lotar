@@ -8,6 +8,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::services::external_tasks;
 use crate::services::task_list::{self, QueryFolder, TaskQueryInput};
+use crate::services::task_service::TaskService;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::utils::filesystem::list_visible_subdirs;
@@ -107,10 +108,11 @@ impl AllRepos {
         let input = TaskQueryInput { asked_from: vec![self.here.clone()], ..input.clone() };
         let found = task_list::run_in_folders(&input, &self.folders, |index, mut query| {
             query.filter.roots = Some(self.roots[index].clone());
-            task_list::run(&Storage::open_read_only(&self.folders[index].root), &query, now)
+            task_list::run_shared(&Storage::open_read_only(&self.folders[index].root), &query, now)
         })
         .map_err(|err| err.cli_message())?;
-        Ok(found.into_iter().map(|found| RepoTask { repo: self.names[found.folder].clone(), id: found.id, task: found.task }).collect())
+        let (repos, tasks): (Vec<String>, Vec<_>) = found.into_iter().map(|found| (self.names[found.folder].clone(), (found.id, found.task))).unzip();
+        Ok(repos.into_iter().zip(TaskService::full_tasks(tasks)).map(|(repo, (id, task))| RepoTask { repo, id, task }).collect())
     }
 }
 

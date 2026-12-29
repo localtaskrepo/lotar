@@ -25,6 +25,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     // The request's project wins over one in the filters, a key or in the
     // search syntax, which counts in every spelling (DEV-2169).
     input.project = request.project.clone().or_else(|| named_scope(storage, input.project.take().filter(|project| !project.trim().is_empty())));
+    let text = input.text.clone();
     // Like task-list, cross-project validation uses the selected base config;
     // explicit project validation/identity uses that project's actual root.
     let query_root = input
@@ -45,7 +46,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     // Resolve typed identity against the strict project-scoped inventory, not
     // filtered/title matches: other predicates must not hide numeric ambiguity.
     let exact = if request.relationship_kinds.is_some() || request.include_isolated.is_some() {
-        filter.text_query.as_deref().and_then(|text| {
+        text.as_deref().and_then(|text| {
             let text = text.trim();
             if text.is_empty() {
                 return None;
@@ -85,13 +86,11 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         task_type: filter.task_type.clone(),
         project: filter.project.clone(),
         tags: filter.tags.clone(),
-        text_query: filter.text_query.clone(),
         custom_fields: filter.custom_fields.clone(),
         deletion: filter.deletion,
         archived: filter.archived,
         sprints: Vec::new(),
     };
-    let exact_filter = crate::storage::TaskFilter { text_query: None, ..storage_filter.clone() };
     let mut configs = BTreeMap::new();
     let mut sprint_lookups = BTreeMap::new();
     let mut matching = Vec::new();
@@ -116,11 +115,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             };
             let project = TaskId::parse(id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?.project;
             if filter.project.as_ref().is_some_and(|p| *p != project)
-                || !crate::storage::search::StorageSearch::task_matches_filter(
-                    id,
-                    task,
-                    if exact.as_ref() == Some(id) { &exact_filter } else { &storage_filter },
-                )
+                || !crate::storage::search::StorageSearch::task_matches_filter(task, &storage_filter)
                 || (!filter.sprints.is_empty() && !sprints.get(id).is_some_and(|orders| orders.keys().any(|s| filter.sprints.contains(s))))
                 || releases.as_ref().is_some_and(|releases| !releases.matches(&task.releases))
             {
@@ -137,10 +132,14 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     parents.apply(storage, &mut matching);
     crate::services::task_list::apply_agent_filter(storage, &mut matching, &agent);
     crate::services::task_list::apply_waiting_filter(&mut matching, waiting);
-    crate::services::task_query::apply(&mut matching, &options, now);
+    crate::services::task_query::apply_smart_filters(&mut matching, &options, now);
     // Excluded filters (`-key:value`, DEV-5) leave tasks out of the matches.
     crate::services::task_list::remove_matching(storage, &exclude, &mut matching, now);
-    matching.sort_by_key(|(id, _)| exact.as_ref() != Some(id));
+    // The typed ID's task stays, whether or not the text matches it, and leads.
+    let named = exact.as_ref().and_then(|exact| matching.iter().position(|(id, _)| id == exact)).map(|index| matching.remove(index));
+    crate::services::task_list::apply_search(&mut matching, &options);
+    options.order_results(&mut matching);
+    matching.splice(0..0, named);
     let matches: BTreeSet<_> = matching.iter().map(|(id, _)| id.clone()).collect();
     let exact = exact.filter(|id| matches.contains(id));
     let mut selected: BTreeSet<String> = if let Some(id) = &request.task_id {

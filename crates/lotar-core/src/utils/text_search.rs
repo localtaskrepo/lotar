@@ -21,10 +21,17 @@
 //!
 //! Matching ignores case and common Latin accents (`uber` finds `über`), and
 //! keeps the old substring behaviour (`redir` finds `redirect`, `ATLS-2` finds
-//! the task ID). Words of four or more characters also tolerate typos: one
-//! edit, or two from eight characters (`redirct` finds `redirect`). Exclusions,
-//! phrases and regular expressions never use typo tolerance. Patterns use the
-//! Rust `regex` syntax, which always runs in linear time.
+//! the task ID). Patterns use the Rust `regex` syntax, which always runs in
+//! linear time.
+//!
+//! Words of four or more letters also tolerate typos: one edit, or two from
+//! eight letters (`redirct` finds `redirect`). Only a word that no searched
+//! task contains does (DEV-2290): once one has `hint`, also inside a longer
+//! word, `hint` no longer finds `into`. Each word is decided on its own, a
+//! `title:` word by the titles, over the tasks that pass every other filter
+//! and exclusion, so [`SearchQuery::scores`] takes them all at once.
+//! Exclusions, phrases, regular expressions and words with digits or symbols
+//! never tolerate typos.
 //!
 //! Every match carries a score, so callers can order results by relevance:
 //! an exact ID beats an exact title, then a title starting with the query,
@@ -33,6 +40,8 @@
 //! prefix, an infix or a typo.
 
 use crate::types::{ReferenceEntry, TaskComment};
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 
 /// The fields a task is searched in, with how much a match in each counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +91,7 @@ const PATTERN_SIZE_LIMIT: usize = 1 << 20;
 
 #[derive(Clone, Debug)]
 enum Matcher {
-    /// Folded text, matched as a substring with typo tolerance.
+    /// Folded text, matched as a substring, or with typos when no task has it.
     Word(String),
     /// Folded text with whitespace collapsed to single spaces.
     Phrase(String),
@@ -99,6 +108,12 @@ struct Term {
     negated: bool,
     /// Limits the term to these fields (`title:`, `comment:` and so on).
     scope: Option<&'static [Field]>,
+}
+
+impl Term {
+    fn searches(&self, field: Field) -> bool {
+        self.scope.is_none_or(|scope| scope.contains(&field))
+    }
 }
 
 /// A parsed free-text query.
@@ -270,31 +285,76 @@ impl SearchQuery {
         })
     }
 
-    /// Whether the task matches every term and none of the exclusions.
-    pub fn matches(&self, doc: &SearchDocument<'_>) -> bool {
-        self.score(doc).is_some()
-    }
-
     /// Whether the whole query is the task's ID, or one it had before a move.
     pub fn is_exact_id(&self, doc: &SearchDocument<'_>) -> bool {
         !self.whole.is_empty() && (fold(doc.id) == self.whole || doc.moved_from.iter().any(|old| fold(old) == self.whole))
     }
 
-    /// Relevance of a task for this query, or `None` when it does not match.
-    /// An empty query matches everything with a score of 0.
+    /// Relevance of one task searched alone, or `None` when it does not match.
     pub fn score(&self, doc: &SearchDocument<'_>) -> Option<u32> {
+        self.scores(std::slice::from_ref(doc)).pop().flatten()
+    }
+
+    /// Relevance of each searched task for this query, or `None` for one that
+    /// does not match. An empty query matches everything with a score of 0.
+    /// `docs` are all the tasks searched: whether a word tolerates typos
+    /// depends on them.
+    pub fn scores(&self, docs: &[SearchDocument<'_>]) -> Vec<Option<u32>> {
         if self.terms.is_empty() {
-            return Some(0);
+            return vec![Some(0); docs.len()];
         }
-        let fields = folded_fields(doc);
+        let exact = map_docs(docs, |doc| self.exact_points(doc));
+        let tolerant = self.tolerant_words(&exact);
+        let rows: Vec<_> = docs.iter().zip(exact).collect();
+        map_docs(&rows, |(doc, exact)| self.total(doc, exact.as_ref()?, &tolerant))
+    }
+
+    /// Keep the rows whose task matches; `rows` are all the tasks searched.
+    pub fn retain_matching<R>(&self, rows: &mut Vec<R>, document: impl for<'a> Fn(&'a R) -> SearchDocument<'a>) {
+        if self.terms.is_empty() {
+            return;
+        }
+        let mut scores = self.scores(&rows.iter().map(document).collect::<Vec<_>>()).into_iter();
+        rows.retain(|_| scores.next().flatten().is_some());
+    }
+
+    /// What each matcher of each term earns without typos, or `None` for a
+    /// task with an excluded term.
+    fn exact_points(&self, doc: &SearchDocument<'_>) -> Option<Vec<Vec<Option<u32>>>> {
+        let fields = folded_fields(doc, &self.terms.iter().collect::<Vec<_>>());
+        let points: Vec<Vec<Option<u32>>> =
+            self.terms.iter().map(|term| term.matchers.iter().map(|matcher| exact_score(matcher, term, &fields)).collect()).collect();
+        let excluded = self.terms.iter().zip(&points).any(|(term, points)| term.negated && points.iter().any(Option::is_some));
+        (!excluded).then_some(points)
+    }
+
+    /// Which matchers of each term tolerate typos: words that none of the
+    /// searched tasks contains, by their [`Self::exact_points`].
+    fn tolerant_words(&self, exact: &[Option<Vec<Vec<Option<u32>>>>]) -> Vec<Vec<bool>> {
+        let tolerant = |(t, term): (usize, &Term)| {
+            let found = |m: usize| exact.iter().flatten().any(|points| points[t][m].is_some());
+            term.matchers.iter().enumerate().map(|(m, matcher)| !term.negated && matcher.typo_budget().is_some() && !found(m)).collect()
+        };
+        self.terms.iter().enumerate().map(tolerant).collect()
+    }
+
+    /// The task's score from its `exact` points, with typos for the words
+    /// that are `tolerant`.
+    fn total(&self, doc: &SearchDocument<'_>, exact: &[Vec<Option<u32>>], tolerant: &[Vec<bool>]) -> Option<u32> {
         let mut total = 0;
-        for term in &self.terms {
-            let best = best_match(term, &fields);
-            match (term.negated, best) {
-                (true, Some(_)) => return None,
-                (true, None) => {}
-                (false, None) => return None,
-                (false, Some(points)) => total += points,
+        let mut with_typos = Vec::new();
+        for ((term, exact), tolerant) in self.terms.iter().zip(exact).zip(tolerant).filter(|((term, _), _)| !term.negated) {
+            match exact.iter().flatten().max() {
+                Some(points) => total += points,
+                None if tolerant.contains(&true) => with_typos.push((term, tolerant)),
+                None => return None,
+            }
+        }
+        if !with_typos.is_empty() {
+            let fields = folded_fields(doc, &with_typos.iter().map(|(term, _)| *term).collect::<Vec<_>>());
+            for (term, tolerant) in with_typos {
+                let words = term.matchers.iter().zip(tolerant).filter(|(_, tolerant)| **tolerant);
+                total += words.filter_map(|(matcher, _)| typo_score(matcher, term, &fields)).max()?;
             }
         }
         if !self.whole.is_empty() {
@@ -310,6 +370,25 @@ impl SearchQuery {
             }
         }
         Some(total)
+    }
+}
+
+/// `work` on each item, on several threads where the build has them.
+fn map_docs<D: Sync, R: Send>(docs: &[D], work: impl Fn(&D) -> R + Sync + Send) -> Vec<R> {
+    #[cfg(feature = "parallel")]
+    if docs.len() > 1 {
+        return docs.par_iter().map(work).collect();
+    }
+    docs.iter().map(work).collect()
+}
+
+impl Matcher {
+    /// The edits a word tolerates; `None` for anything matched exactly.
+    fn typo_budget(&self) -> Option<usize> {
+        match self {
+            Matcher::Word(text) => typo_budget(text),
+            _ => None,
+        }
     }
 }
 
@@ -493,10 +572,12 @@ struct FoldedField<'a> {
     raw: &'a str,
 }
 
-fn folded_fields<'a>(doc: &SearchDocument<'a>) -> Vec<FoldedField<'a>> {
+/// The task's texts that any of `terms` searches; folding the others would
+/// be most of the work for a `title:` word.
+fn folded_fields<'a>(doc: &SearchDocument<'a>, terms: &[&Term]) -> Vec<FoldedField<'a>> {
     let mut fields = Vec::with_capacity(4 + doc.tags.len() + doc.comments.len());
     let mut push = |field: Field, text: &'a str| {
-        if !text.trim().is_empty() {
+        if terms.iter().any(|term| term.searches(field)) && !text.trim().is_empty() {
             fields.push(FoldedField { field, text: fold(text), raw: text });
         }
     };
@@ -528,40 +609,32 @@ fn folded_fields<'a>(doc: &SearchDocument<'a>) -> Vec<FoldedField<'a>> {
     fields
 }
 
-/// The best score any of a term's matchers earns, or `None` when none matches.
-fn best_match(term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
-    term.matchers.iter().filter_map(|matcher| best_matcher_score(matcher, term, fields)).max()
+/// The fields a term may search.
+fn in_scope<'f, 'd>(term: &'f Term, fields: &'f [FoldedField<'d>]) -> impl Iterator<Item = &'f FoldedField<'d>> {
+    fields.iter().filter(|field| term.searches(field.field))
 }
 
-/// The best score a matcher earns in any field its term may search, or `None`
-/// when it matches none. Exact and substring matches are checked in every field
-/// before falling back to typo tolerance, which is the expensive part.
-fn best_matcher_score(matcher: &Matcher, term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
-    let in_scope = |field: &&FoldedField<'_>| term.scope.is_none_or(|scope| scope.contains(&field.field));
-    let mut best = None;
-    for field in fields.iter().filter(in_scope) {
+/// The best score a matcher earns without typos in any field its term may
+/// search, or `None` when it matches none.
+fn exact_score(matcher: &Matcher, term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
+    let points = |field: &FoldedField<'_>| {
         let strength = match matcher {
             Matcher::Word(text) => substring_strength(&field.text, text),
             Matcher::Phrase(text) => collapse_whitespace(&field.text).contains(text.as_str()).then_some(Strength::Word),
             Matcher::Regex(regex) => regex.is_match(field.raw).then_some(Strength::Word),
             Matcher::Exact(text) => (field.text == *text).then_some(Strength::Word),
-        };
-        if let Some(strength) = strength {
-            let points = field.field.weight() * strength as u32;
-            best = Some(best.map_or(points, |current: u32| current.max(points)));
-        }
-    }
-    let Matcher::Word(text) = matcher else {
-        return best;
+        }?;
+        Some(field.field.weight() * strength as u32)
     };
-    if best.is_some() || term.negated {
-        return best;
-    }
+    in_scope(term, fields).filter_map(points).max()
+}
+
+/// The best score a mistyped word earns, or `None` when no word comes close.
+fn typo_score(matcher: &Matcher, term: &Term, fields: &[FoldedField<'_>]) -> Option<u32> {
+    let Matcher::Word(text) = matcher else { return None };
     let max_edits = typo_budget(text)?;
     let term_chars: Vec<char> = text.chars().collect();
-    fields
-        .iter()
-        .filter(in_scope)
+    in_scope(term, fields)
         .filter(|field| words(&field.text).any(|word| within_typos(&term_chars, word, max_edits)))
         .map(|field| field.field.weight() * Strength::Typo as u32)
         .max()
@@ -686,7 +759,7 @@ mod tests {
     }
 
     fn matches(query: &str, document: &SearchDocument<'_>) -> bool {
-        SearchQuery::parse(query).matches(document)
+        SearchQuery::parse(query).score(document).is_some()
     }
 
     #[test]
@@ -714,6 +787,28 @@ mod tests {
         assert!(!matches("\"redirect login\"", &task));
         // An unterminated quote runs to the end of the query.
         assert!(matches("\"redirect loop", &task));
+    }
+
+    /// The IDs of the tasks a query finds among those titled `titles`,
+    /// numbered from 1.
+    fn found(query: &str, titles: &[&str]) -> Vec<usize> {
+        let mut rows: Vec<(usize, &str)> = titles.iter().copied().enumerate().map(|(index, title)| (index + 1, title)).collect();
+        SearchQuery::parse(query).retain_matching(&mut rows, |(_, title)| doc("WEB-1", title, None, &[]));
+        rows.into_iter().map(|(number, _)| number).collect()
+    }
+
+    #[test]
+    fn a_word_some_task_contains_tolerates_no_typos() {
+        // DEV-2290: `hint` also found "Lint" and "into".
+        let titles = ["Show a hint", "Lint into CI", "Hints for the login"];
+        assert_eq!(found("hint", &titles), [1, 3]);
+        assert_eq!(found("hnit", &titles), [1, 3]);
+        assert_eq!(found("hint", &titles[1..2]), [1]);
+        // Each word is decided on its own.
+        assert_eq!(found("hint lgoin", &titles), [3]);
+        // An excluded task does not count.
+        assert_eq!(found("hint -show -login", &titles), [2]);
+        assert_eq!(found("", &titles), [1, 2, 3]);
     }
 
     #[test]

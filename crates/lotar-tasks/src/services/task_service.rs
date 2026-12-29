@@ -82,6 +82,24 @@ impl TaskDefaults {
         });
         Self { status, priority, task_type, assignee, reporter }
     }
+
+    fn apply_to(self, task: &mut Task) {
+        if let Some(status) = self.status {
+            task.status = status;
+        }
+        if let Some(priority) = self.priority {
+            task.priority = priority;
+        }
+        if let Some(task_type) = self.task_type {
+            task.task_type = task_type;
+        }
+        if let Some(assignee) = self.assignee {
+            task.assignee = Some(assignee);
+        }
+        if let Some(reporter) = self.reporter {
+            task.reporter = Some(reporter);
+        }
+    }
 }
 
 /// Shared read-only view of a [`Task`] for listing, filtering, sorting, CSV
@@ -191,6 +209,14 @@ impl ListedTask {
 
     pub fn storage_root(&self) -> &Arc<PathBuf> {
         &self.extra.storage_root
+    }
+
+    /// The full [`TaskDTO`], without `child_progress`: see [`TaskService::full_tasks`].
+    fn into_dto(self) -> TaskDTO {
+        let mut task = Arc::unwrap_or_clone(self.task);
+        task.archived = self.archived;
+        self.defaults.apply_to(&mut task);
+        TaskService::dto_with(self.extra.id, self.extra.url, task, self.task_state, self.extra.sprint_order)
     }
 
     /// Build a [`crate::api_types::TaskListRow`] directly from the shared task,
@@ -2698,6 +2724,7 @@ impl TaskService {
     }
 
     pub fn rank_suggestions(tasks: impl IntoIterator<Item = (String, TaskDTO)>, query: &str, limit: usize) -> Vec<(String, TaskDTO)> {
+        use crate::utils::text_search::Searchable;
         let query = query.trim();
         let full_id = TaskId::parse(query).ok();
         let number = (!query.is_empty() && query.bytes().all(|b| b.is_ascii_digit())).then(|| query.parse::<u64>().ok()).flatten();
@@ -2706,9 +2733,12 @@ impl TaskService {
         // Do not prefilter by substring: padded aliases must reach the ranker.
         // ID matches rank first; text matches follow, best score first, with
         // the same rules as list search (all words, phrases, typos).
+        let tasks: Vec<(String, TaskDTO)> = tasks.into_iter().collect();
+        let scores = search.scores(&tasks.iter().map(|(id, task)| task.search_document(id)).collect::<Vec<_>>());
         let mut ranked = tasks
             .into_iter()
-            .filter_map(|(id, task)| {
+            .zip(scores)
+            .filter_map(|((id, task), score)| {
                 let parsed = TaskId::parse(&id).ok()?;
                 // An old ID of a moved task counts as an exact match (DEV-183).
                 let was = full_id.as_ref().is_some_and(|wanted| task.moved_from.iter().any(|old| TaskId::parse(old).is_ok_and(|old| &old == wanted)));
@@ -2724,8 +2754,7 @@ impl TaskService {
                 } else if folded_id.contains(&folded) {
                     (3, 0)
                 } else {
-                    use crate::utils::text_search::Searchable;
-                    (4, search.score(&task.search_document(&id))?)
+                    (4, score?)
                 };
                 Some(((rank, std::cmp::Reverse(score), parsed.project, parsed.number, id.clone()), (id, task)))
             })
@@ -2761,7 +2790,6 @@ impl TaskService {
             task_type: filter.task_type.clone(),
             project: filter.project.clone(),
             tags: filter.tags.clone(),
-            text_query: filter.text_query.clone(),
             sprints: Vec::new(),
             custom_fields: filter.custom_fields.clone(),
             deletion: filter.deletion,
@@ -2818,7 +2846,6 @@ impl TaskService {
             task_type: filter.task_type.clone(),
             project: filter.project.clone(),
             tags: filter.tags.clone(),
-            text_query: filter.text_query.clone(),
             sprints: Vec::new(),
             custom_fields: filter.custom_fields.clone(),
             deletion: filter.deletion,
@@ -2853,6 +2880,27 @@ impl TaskService {
 
         Self::filter_assignees(&mut results, filter);
         results
+    }
+
+    /// Listed tasks, of one or several folders, as full [`TaskDTO`]s with
+    /// their epic progress, in the same order: what [`Self::list`] answers.
+    pub fn full_tasks(listed: Vec<(String, ListedTask)>) -> Vec<(String, TaskDTO)> {
+        let mut roots: Vec<Arc<PathBuf>> = Vec::new();
+        let mut folders = Vec::with_capacity(listed.len());
+        let mut tasks = Vec::with_capacity(listed.len());
+        for (id, task) in listed {
+            let folder = roots.iter().position(|root| root == task.storage_root()).unwrap_or_else(|| {
+                roots.push(Arc::clone(task.storage_root()));
+                roots.len() - 1
+            });
+            folders.push(folder);
+            tasks.push((id, task.into_dto()));
+        }
+        for (index, root) in roots.iter().enumerate() {
+            let here = tasks.iter_mut().zip(&folders).filter(|(_, folder)| **folder == index).map(|((_, dto), _)| dto);
+            crate::services::epic::attach_progress(&Storage { root_path: root.as_ref().clone() }, here);
+        }
+        tasks
     }
 
     /// Shared member matching for task-list and locked graph projections;
@@ -2908,16 +2956,20 @@ impl TaskService {
         config: &ResolvedConfig,
         now: Timestamp,
     ) -> TaskDTO {
-        let modified = task.shown_modified().to_string();
         let sprint_order = sprint_lookup.and_then(|lookup| lookup.get(id)).cloned().unwrap_or_default();
+        let task_state = crate::services::completion::compute_task_state(&task.status, &task.task_type, task.due_date.as_deref(), config, now);
+        Self::dto_with(id.to_string(), config.task_url(id), task, task_state, sprint_order)
+    }
+
+    fn dto_with(id: String, url: Option<String>, task: Task, task_state: crate::api_types::TaskStateDTO, sprint_order: BTreeMap<u32, u32>) -> TaskDTO {
+        let modified = task.shown_modified().to_string();
         let sprints: Vec<u32> = sprint_order.keys().copied().collect();
-        let task_state = Some(crate::services::completion::compute_task_state(&task.status, &task.task_type, task.due_date.as_deref(), config, now));
         TaskDTO {
-            id: id.to_string(),
-            url: config.task_url(id),
+            id,
+            url,
             title: task.title,
             status: task.status,
-            task_state,
+            task_state: Some(task_state),
             deleted_at: task.deleted_at,
             archived: task.archived,
             moved_from: task.moved_from,
@@ -3191,26 +3243,11 @@ impl TaskService {
     }
 
     pub(crate) fn ensure_task_defaults(task: &mut Task, config: &ResolvedConfig, apply_default_tags: bool) {
-        let defaults = TaskDefaults::compute(task, config);
-        if let Some(status) = defaults.status {
-            task.status = status;
-        }
-        if let Some(priority) = defaults.priority {
-            task.priority = priority;
-        }
-        if let Some(task_type) = defaults.task_type {
-            task.task_type = task_type;
-        }
+        TaskDefaults::compute(task, config).apply_to(task);
         // An explicit tags patch (including a clear) must not resurrect
         // configured default tags; only implicit emptiness does.
         if apply_default_tags && task.tags.is_empty() && !config.default_tags.is_empty() {
             task.tags = normalize_tags(config.default_tags.clone());
-        }
-        if let Some(assignee) = defaults.assignee {
-            task.assignee = Some(assignee);
-        }
-        if let Some(reporter) = defaults.reporter {
-            task.reporter = Some(reporter);
         }
     }
 

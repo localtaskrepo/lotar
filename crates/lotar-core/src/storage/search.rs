@@ -194,8 +194,8 @@ impl StorageSearch {
     /// so callers need not locate every result again (DEV-255: re-locating
     /// walked the whole project tree per task, making listings quadratic).
     ///
-    /// When the filter reads only summarized fields (no text or custom
-    /// field filter), files whose indexed summary does not match are not
+    /// When the filter reads only summarized fields (no custom field
+    /// filter), files whose indexed summary does not match are not
     /// parsed (DEV-1332).
     pub fn search_located(root_path: &Path, filter: &TaskFilter) -> Vec<(String, Task, PathBuf)> {
         Self::search_shared_located(root_path, filter)
@@ -211,15 +211,14 @@ impl StorageSearch {
     /// Like [`Self::search_located`], sharing each cached [`Task`] by [`Arc`]
     /// instead of deep-cloning it (DEV-1391).
     pub fn search_shared_located(root_path: &Path, filter: &TaskFilter) -> Vec<LocatedSharedTask> {
-        let summarized = filter.text_query.is_none() && filter.custom_fields.is_empty();
+        let summarized = filter.custom_fields.is_empty();
         // Each file with its metadata key, `stat`ed once per list (DEV-1346).
         let mut all_files: Vec<(String, crate::storage::layout::TaskFile, PathBuf, Option<FileKey>, i128)> = Vec::new();
         for (project_folder, project_path, root, files) in Self::project_files(root_path, filter) {
             if summarized {
                 let keyed = crate::storage::task_index::keyed_summaries(&project_path, &files);
                 for (file, (key, summary)) in files.into_iter().zip(keyed.summaries) {
-                    let task_id = format!("{}-{}", project_folder, file.number);
-                    if summary.as_ref().is_none_or(|summary| Self::task_matches_filter(&task_id, &summary.as_task(), filter)) {
+                    if summary.as_ref().is_none_or(|summary| Self::task_matches_filter(&summary.as_task(), filter)) {
                         all_files.push((project_folder.clone(), file, root.clone(), key, keyed.read_at));
                     }
                 }
@@ -233,12 +232,7 @@ impl StorageSearch {
         }
 
         let matching = |task_id: String, task: Arc<Task>, file: &crate::storage::layout::TaskFile, root: &Path| {
-            Self::task_matches_filter(&task_id, &task, filter).then(|| LocatedSharedTask {
-                id: task_id,
-                task,
-                archived: file.archived,
-                root: root.to_path_buf(),
-            })
+            Self::task_matches_filter(&task, filter).then(|| LocatedSharedTask { id: task_id, task, archived: file.archived, root: root.to_path_buf() })
         };
         // Cache hits on this thread; only files that must be read fan out:
         // handing hits to rayon cost more than the lookups (DEV-1346).
@@ -323,8 +317,9 @@ impl StorageSearch {
         out
     }
 
-    /// Helper method to check if a task matches all filter criteria
-    pub fn task_matches_filter(task_id: &str, task: &Task, filter: &TaskFilter) -> bool {
+    /// Whether a task matches every criterion of the filter. Search text is
+    /// none: it needs all the tasks searched (`utils::text_search`).
+    pub fn task_matches_filter(task: &Task, filter: &TaskFilter) -> bool {
         // Lifecycle visibility (DEV-92): default hides tombstones, `Deleted`
         // selects only tombstones, `All` returns everything.
         match filter.deletion {
@@ -350,11 +345,6 @@ impl StorageSearch {
             return false;
         }
 
-        // Check text query
-        if !Self::matches_text_filter(task_id, task, &filter.text_query) {
-            return false;
-        }
-
         // Check tag filters (OR logic - match any of the specified tags)
         if !filter.tags.is_empty() {
             let task_has_matching_tag =
@@ -376,16 +366,6 @@ impl StorageSearch {
         }
 
         true
-    }
-
-    /// Check if a task matches text filter criteria
-    /// Every search word must match (see `utils::text_search` for the rules).
-    pub fn matches_text_filter(task_id: &str, task: &Task, text_query: &Option<String>) -> bool {
-        use crate::utils::text_search::{SearchQuery, Searchable};
-        match text_query {
-            Some(query) => SearchQuery::parse(query).matches(&task.search_document(task_id)),
-            None => true,
-        }
     }
 }
 

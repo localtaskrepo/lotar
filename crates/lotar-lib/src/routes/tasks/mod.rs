@@ -56,7 +56,12 @@ fn query_tasks_shared(
     params: &std::collections::HashMap<String, String>,
     resolver: &TasksDirectoryResolver,
 ) -> Result<Vec<(String, crate::services::task_service::ListedTask)>, HttpResponse> {
-    query_tasks_with(params, resolver, crate::services::task_list::run_shared)
+    let input = crate::services::task_list::TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
+    let (mut tasks, order) = query_folders(&input, resolver, |storage, query, now| Ok(crate::services::task_list::run_shared(storage, query, now)))?;
+    if let Some(order) = order {
+        order.order_results(&mut tasks);
+    }
+    Ok(tasks)
 }
 
 /// Like [`query_tasks_shared`], answering full [`crate::api_types::TaskDTO`]s
@@ -65,20 +70,7 @@ pub(super) fn query_tasks(
     params: &std::collections::HashMap<String, String>,
     resolver: &TasksDirectoryResolver,
 ) -> Result<Vec<(String, crate::api_types::TaskDTO)>, HttpResponse> {
-    query_tasks_with(params, resolver, crate::services::task_list::run)
-}
-
-fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
-    params: &std::collections::HashMap<String, String>,
-    resolver: &TasksDirectoryResolver,
-    run: fn(&crate::storage::manager::Storage, &crate::services::task_list::TaskQuery, Timestamp) -> Vec<(String, T)>,
-) -> Result<Vec<(String, T)>, HttpResponse> {
-    let input = crate::services::task_list::TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
-    let (mut tasks, order) = query_folders(&input, resolver, |storage, query, now| Ok(run(storage, query, now)))?;
-    if let Some(order) = order {
-        order.order_results(&mut tasks);
-    }
-    Ok(tasks)
+    Ok(crate::services::task_service::TaskService::full_tasks(query_tasks_shared(params, resolver)?))
 }
 
 /// Tasks of several folders, with the order to sort them by when they still need ordering.
@@ -86,7 +78,7 @@ type FolderTasks<T> = (Vec<(String, T)>, Option<crate::services::task_query::Tas
 
 /// What `run` finds in each folder an unscoped hub request covers, one folder after the other, with the order to
 /// order them all by; outside a hub or in one folder, what it finds there, in its order.
-pub(super) fn query_folders<T>(
+pub(super) fn query_folders<T: crate::utils::text_search::Searchable>(
     input: &crate::services::task_list::TaskQueryInput,
     resolver: &TasksDirectoryResolver,
     run: impl Fn(&crate::storage::manager::Storage, &crate::services::task_list::TaskQuery, Timestamp) -> Result<Vec<(String, T)>, HttpResponse>,

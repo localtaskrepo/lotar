@@ -5,11 +5,12 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:50:11.453979+00:00
-modified: 2026-12-29T11:58:33.748330+00:00
+modified: 2026-12-29T11:59:10.210781+00:00
 effort: 3.77pt
 relationships:
   related:
   - standards:STD-1587
+  - DEV-2286
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5ecf1117546485cce97fa256e3b6ed388362d65c9c6034b74272e10405372
 description: |-
@@ -48,3 +49,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5ecf1117546485cce97fa256e3b6ed388362d65c9c6034b74272e10405372
+- at: 2026-12-29T11:59:10.210781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286"]}'

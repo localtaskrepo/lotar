@@ -404,7 +404,6 @@ pub struct TaskListFilter {
     pub task_type: Vec<crate::types::TaskType>,
     pub project: Option<String>,
     pub tags: Vec<String>,
-    pub text_query: Option<String>,
     pub sprints: Vec<u32>,
     /// Assignee equality filter (any-of, `member_for_comparison` semantics).
     /// `@me` is expected to be resolved by the caller. Deserializes from

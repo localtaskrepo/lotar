@@ -10,6 +10,7 @@ use crate::api_types::{TaskDTO, TaskListFilter};
 use crate::config::types::ResolvedConfig;
 use crate::services::parent_filter::ParentFilter;
 use crate::services::task_query::{self, SortKey, SortSpec, TaskQueryOptions};
+use crate::services::task_service::{ListedTask, TaskService};
 use crate::storage::DeletionFilter;
 use crate::storage::identity::aliases_match;
 use crate::storage::layout::ArchiveFilter;
@@ -340,15 +341,8 @@ impl TaskQueryInput {
         let project = self.project.as_deref().map(str::trim).filter(|p| !p.is_empty()).map(str::to_string);
         let config = query_config(project.as_deref(), base, tasks_root);
 
-        let mut filter = TaskListFilter {
-            project,
-            tags: self.tags,
-            text_query: self.text.clone(),
-            sprints: self.sprints,
-            deletion: self.deletion,
-            archived: self.archived,
-            ..TaskListFilter::default()
-        };
+        let mut filter =
+            TaskListFilter { project, tags: self.tags, sprints: self.sprints, deletion: self.deletion, archived: self.archived, ..TaskListFilter::default() };
         for raw in &self.status {
             let status = match crate::types::TaskStatus::parse_with_config(raw, &config) {
                 // A status removed from the configuration still finds the
@@ -591,7 +585,10 @@ pub fn run_in_folders<T: task_query::TaskSortFields + crate::utils::text_search:
 /// [`run_in_folders`] without the common order: each folder's tasks in the
 /// order `run` gives them, one folder after the other, with the order that
 /// spans them all (none when no folder took the query).
-pub fn query_in_folders<T>(
+///
+/// The search text is matched here, once over the tasks of every folder, not
+/// by `run`: whether a word tolerates typos depends on all of them.
+pub fn query_in_folders<T: crate::utils::text_search::Searchable>(
     input: &TaskQueryInput,
     folders: &[QueryFolder],
     mut run: impl FnMut(usize, TaskQuery) -> Vec<(String, T)>,
@@ -600,6 +597,8 @@ pub fn query_in_folders<T>(
     let priority = known_values(&input.priority, folders, |value| TaskQueryInput { priority: vec![value], ..Default::default() })?;
     let task_type = known_values(&input.task_type, folders, |value| TaskQueryInput { task_type: vec![value], ..Default::default() })?;
     let exclude = known_values(&input.exclude, folders, |value| TaskQueryInput { exclude: vec![value], ..Default::default() })?;
+    let search = input.text.as_deref().map(crate::utils::text_search::SearchQuery::try_parse).transpose()?;
+    let input = &TaskQueryInput { text: None, ..input.clone() };
     let known = status.into_iter().zip(priority).zip(task_type).zip(exclude);
 
     let mut tasks = Vec::new();
@@ -624,9 +623,12 @@ pub fn query_in_folders<T>(
             tasks.extend(run(index, query).into_iter().map(|(id, task)| FolderTask { folder: index, id, task }));
         }
     }
+    if let Some(search) = &search {
+        search.retain_matching(&mut tasks, |found| found.task.search_document(&found.id));
+    }
     match (order, first_error) {
         (None, Some(err)) => Err(err),
-        (order, _) => Ok((tasks, order)),
+        (order, _) => Ok((tasks, order.map(|order| TaskQueryOptions { search, ..order }))),
     }
 }
 
@@ -686,28 +688,44 @@ fn stored_status(tasks_root: &Path, project: Option<&str>, raw: &str, message: S
 /// Load, filter and order the tasks a query selects. Pagination is left to
 /// the caller.
 pub fn run(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, TaskDTO)> {
-    let mut tasks = crate::services::task_service::TaskService::list(storage, &query.filter);
-    apply_query_pipeline(storage, query, &mut tasks, now);
-    tasks
+    run_among(storage, query, now, |_| true)
+}
+
+/// [`run`] over the tasks `among` keeps, such as those in no sprint: search
+/// words are matched against these only.
+pub fn run_among(storage: &Storage, query: &TaskQuery, now: Timestamp, among: impl Fn(&ListedTask) -> bool) -> Vec<(String, TaskDTO)> {
+    // The search and the epic progress scan read one key per file (DEV-1346).
+    crate::storage::task_index::with_one_stat_per_file(|| TaskService::full_tasks(run_shared_among(storage, query, now, among)))
 }
 
 /// Like [`run`], keeping each cached [`crate::storage::task::Task`] behind its
 /// shared [`std::sync::Arc`] instead of deep-cloning it into a [`TaskDTO`]
 /// (DEV-1391). Epic `child_progress` is left to callers that emit list rows.
-pub fn run_shared(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, crate::services::task_service::ListedTask)> {
-    let mut tasks = crate::services::task_service::TaskService::list_shared(storage, &query.filter);
-    apply_query_pipeline(storage, query, &mut tasks, now);
+pub fn run_shared(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, ListedTask)> {
+    run_shared_among(storage, query, now, |_| true)
+}
+
+fn run_shared_among(storage: &Storage, query: &TaskQuery, now: Timestamp, among: impl Fn(&ListedTask) -> bool) -> Vec<(String, ListedTask)> {
+    let mut tasks = TaskService::list_shared(storage, &query.filter);
+    apply_release_filter(&mut tasks, query.releases.as_ref());
+    query.parents.apply(storage, &mut tasks);
+    apply_agent_filter(storage, &mut tasks, &query.agent);
+    apply_waiting_filter(&mut tasks, query.waiting);
+    apply_field_filters(&mut tasks, &query.field_filters, &query.config);
+    task_query::apply_smart_filters(&mut tasks, &query.options, now);
+    remove_excluded(storage, query, &mut tasks, now);
+    tasks.retain(|(_, task)| among(task));
+    apply_search(&mut tasks, &query.options);
+    query.options.order_results(&mut tasks);
     tasks
 }
 
-fn apply_query_pipeline<T: task_query::TaskQueryView + Clone>(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, T)>, now: Timestamp) {
-    apply_release_filter(tasks, query.releases.as_ref());
-    query.parents.apply(storage, tasks);
-    apply_agent_filter(storage, tasks, &query.agent);
-    apply_waiting_filter(tasks, query.waiting);
-    apply_field_filters(tasks, &query.field_filters, &query.config);
-    task_query::apply(tasks, &query.options, now);
-    remove_excluded(storage, query, tasks, now);
+/// Keep the tasks the search text matches. After every other filter: whether
+/// a word tolerates typos depends on the tasks left.
+pub(crate) fn apply_search<T: crate::utils::text_search::Searchable>(tasks: &mut Vec<(String, T)>, options: &TaskQueryOptions) {
+    if let Some(search) = &options.search {
+        search.retain_matching(tasks, |(id, task)| task.search_document(id));
+    }
 }
 
 /// Keep tasks in one of the releases a `release:` term selects (DEV-393).
@@ -754,7 +772,7 @@ pub fn remove_matching<T: task_query::TaskQueryView + Clone>(storage: &Storage, 
     for exclusion in exclusions {
         let mut matching: Vec<(String, T)> =
             tasks.iter().filter(|(id, task)| !excluded.contains(id) && dto_matches_list_filter(storage, id, task, &exclusion.filter)).cloned().collect();
-        crate::services::task_service::TaskService::filter_assignees(&mut matching, &exclusion.filter);
+        TaskService::filter_assignees(&mut matching, &exclusion.filter);
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
         exclusion.parents.apply(storage, &mut matching);
         apply_agent_filter(storage, &mut matching, &exclusion.agent);
@@ -762,6 +780,7 @@ pub fn remove_matching<T: task_query::TaskQueryView + Clone>(storage: &Storage, 
         apply_field_filters(&mut matching, &exclusion.field_filters, &exclusion.config);
         task_query::apply_smart_filters(&mut matching, &exclusion.options, now);
         remove_matching(storage, &exclusion.exclude, &mut matching, now);
+        apply_search(&mut matching, &exclusion.options);
         excluded.extend(matching.into_iter().map(|(id, _)| id));
     }
     tasks.retain(|(id, _)| !excluded.contains(id));
@@ -798,12 +817,6 @@ fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: 
     }
     if !filter.task_type.is_empty() && !filter.task_type.iter().any(|ty| ty.eq_ignore_case(task.task_type_ref().as_str())) {
         return false;
-    }
-    if let Some(text) = filter.text_query.as_deref() {
-        use crate::utils::text_search::SearchQuery;
-        if !SearchQuery::parse(text).matches(&task.search_document(id)) {
-            return false;
-        }
     }
     if !filter.tags.is_empty() && !filter.tags.iter().any(|wanted| task.tags().iter().any(|tag| crate::utils::fuzzy_match::tag_matches(tag, wanted))) {
         return false;

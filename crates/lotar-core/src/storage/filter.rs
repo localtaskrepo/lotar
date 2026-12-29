@@ -23,7 +23,6 @@ pub struct TaskFilter {
     pub task_type: Vec<TaskType>,
     pub project: Option<String>,
     pub tags: Vec<String>,
-    pub text_query: Option<String>,
     pub sprints: Vec<u32>,
     #[serde(default)]
     pub custom_fields: BTreeMap<String, Vec<String>>,

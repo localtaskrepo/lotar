@@ -410,8 +410,7 @@ pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> LoTaR
 
 /// The tasks a query selects that are in no sprint, in the query's order or the manual one.
 pub fn backlog_tasks(storage: &Storage, query: &crate::services::task_list::TaskQuery, manual_order: bool) -> LoTaRResult<Vec<(String, TaskDTO)>> {
-    let mut tasks = crate::services::task_list::run(storage, query, Timestamp::now());
-    tasks.retain(|(_, task)| task.sprints.is_empty());
+    let mut tasks = crate::services::task_list::run_among(storage, query, Timestamp::now(), |task| task.sprints.is_empty());
     if manual_order {
         let order = crate::services::task_order::backlog_order_for_ids(storage, tasks.iter().map(|(id, _)| id.clone()))?;
         let positions: HashMap<_, _> = order.into_iter().enumerate().map(|(index, id)| (id, index)).collect();
