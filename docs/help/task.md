@@ -292,6 +292,8 @@ missing side as an issue.
 If neither side lists that link, two existing local tasks give `changed: false`
 and exit 0. An unknown local ID makes the command name it and exit 1 without
 writing. A target in another repo (`<repo>:<ID>`) need not resolve for removal.
+A link stored as a plain ID (`APP-9`) is removed by that ID, also when its project
+is now only in another repo; a `<repo>:APP-9` link next to it stays.
 
 Mentioning another ticket's ID in a description or comment (`see APP-9`) adds a
 Related link to it, unless the two are already linked in any way. Only newly

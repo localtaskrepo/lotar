@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T12:44:58.743811+00:00
-modified: 2026-12-29T15:02:33.425319+00:00
+modified: 2026-12-29T15:06:05.007316+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2311
   - DEV-1011
   - DEV-2307
+  - DEV-2312
 comments:
 - date: 2026-12-29T13:27:31.739581+00:00
   author: claude
@@ -458,4 +459,9 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, live-pending
+- at: 2026-12-29T15:06:05.007316+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2312"]}'
 fix_provider: claude

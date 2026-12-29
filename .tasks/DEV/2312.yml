@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T11:57:27.830527+00:00
-modified: 2026-12-29T13:30:03.184718+00:00
+modified: 2026-12-29T15:06:12.422649+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -17,6 +17,8 @@ relationships:
   - DEV-2303
   - DEV-2313
   - DEV-2318
+  - DEV-2307
+  - DEV-2314
 comments:
 - date: 2026-12-29T13:17:54.287642+00:00
   author: claude
@@ -68,6 +70,34 @@ comments:
     - command: npm run -s test:changed
       result: passed
   job: job-20261229T131813.778Z-9
+- date: 2026-12-29T15:06:01.938793+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2312` is in `main`.
+
+    - Rebased `agent/DEV-2312` onto `main` (`9cde42477c37`): `cff0304a22aa`
+    - Waited 22 min after CI for the merge of DEV-2307, then DEV-2314 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `cff0304a22aa`: https://github.com/localtaskrepo/lotar/actions/runs/52540348457
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2312` onto `main` (`feea64697320`): `e061c4a22762`
+    - The CI run passed on `cff0304a22aa`, and the rebase onto `main` was clean: `e061c4a22762` landed without a new run
+    - Fast-forwarded `main` to `e061c4a22762`
+    - Amended the pending `.tasks` changes into the merged commit: `c313bff90c31`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c313bff90
+      what: DEV-2312 A merge check that fails twice because the machine is overloaded starts a merge agent, which only reruns it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540348457, on `cff0304a22aa` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540348457, on `cff0304a22aa` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540348457, on `cff0304a22aa` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af46e5a32f18437de56013b1833eb9eb83f26b112399492596df81e29478a1b5f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad8459713a2cbdbe85dc14e9d936f0adc9bac347bc71075a65895c4d96d0251c
@@ -130,6 +160,7 @@ description: |-
 tags:
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-29T11:57:29.739206+00:00
   actor: claude
@@ -221,4 +252,15 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-29T15:06:05.006479+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2307","DEV-2314"]}'
+- at: 2026-12-29T15:06:12.422649+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
 fix_provider: claude

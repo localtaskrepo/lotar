@@ -450,9 +450,20 @@ fn commit_edit(
     Ok(RelationshipMutationResponse { changed, changed_tasks, revision })
 }
 
+/// Whether a removal names a link its task stores as that bare ID. It is
+/// removed as stored, also when the ID could name another repo's ticket
+/// (DEV-2306).
+fn removes_bare_id(storage: &Storage, request: &RelationshipMutationRequest) -> bool {
+    request.operation == RelationshipOperation::Remove
+        && TaskId::parse(&request.source)
+            .ok()
+            .and_then(|id| storage.get(&id.canonical(), &id.project))
+            .is_some_and(|task| field_values(&task.relationships).iter().any(|(field, ids)| *field == request.kind.name() && ids.contains(&&request.target)))
+}
+
 pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaRResult<RelationshipMutationResponse> {
-    let cross_repo =
-        crate::services::external_tasks::canonical(&request.target).or_else(|| crate::services::external_tasks::qualify(&storage.root_path, &request.target));
+    let cross_repo = crate::services::external_tasks::canonical(&request.target)
+        .or_else(|| crate::services::external_tasks::qualify(&storage.root_path, &request.target).filter(|_| !removes_bare_id(storage, request)));
     if let Some(reference) = cross_repo {
         return mutate_cross_repo(storage, request, &reference);
     }

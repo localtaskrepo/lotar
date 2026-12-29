@@ -92,6 +92,51 @@ fn a_bare_id_of_a_project_in_one_registered_repo_names_the_ticket_there() {
     assert!(missing.contains("Relationship task 'HARN-2' is missing") && missing.contains("<repo>:<ID>"), "{missing}");
 }
 
+/// DEV-2306: a link stored as a bare ID, whose project is only in a registered
+/// repo, names a missing task here; `remove` drops it as it is stored.
+#[test]
+fn remove_drops_a_stored_bare_id_whose_project_is_in_a_registered_repo() {
+    for kind in ["depends-on", "blocks", "related", "fixes", "children", "parent", "duplicate-of"] {
+        let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let (_, standards) = repos(sandbox.path());
+        let path = standards.join("STD/1.yml");
+        let clean = std::fs::read_to_string(&path).unwrap();
+        let field = kind.replace('-', "_");
+        let link = if matches!(kind, "parent" | "duplicate-of") { "DEV-1" } else { "[DEV-1]" };
+        std::fs::write(&path, format!("{clean}relationships:\n  {field}: {link}\n")).unwrap();
+        assert!(ok(lotar_at(&standards).output_of(&["task", "relationships", "STD-1"])).contains("DEV-1"), "{kind}");
+
+        let remove = ["--format", "json", "task", "relationships", "remove", "STD-1", "DEV-1", "--kind", kind];
+        let removed: Value = serde_json::from_str(&ok(lotar_at(&standards).output_of(&remove))).unwrap();
+        assert_eq!(removed["changed"], true, "{kind}: {removed}");
+        assert_eq!(removed["changed_tasks"], serde_json::json!(["STD-1"]), "{kind}");
+        let task = Storage::try_open(&standards).unwrap().get("STD-1", "STD").unwrap();
+        assert!(task.relationships.is_empty(), "{kind}: {:?}", task.relationships);
+    }
+}
+
+/// With both spellings stored, the ID as typed wins: the bare one goes
+/// first and the link to the other repo's ticket stays until named again.
+#[test]
+fn remove_takes_the_bare_id_before_the_link_to_the_other_repo() {
+    let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let (_, standards) = repos(sandbox.path());
+    let path = standards.join("STD/1.yml");
+    let clean = std::fs::read_to_string(&path).unwrap();
+    let related = || Storage::try_open(&standards).unwrap().get("STD-1", "STD").unwrap().relationships.related;
+    let remove = |target: &str| ok(lotar_at(&standards).output_of(&["task", "relationships", "remove", "STD-1", target, "--kind", "related"]));
+
+    std::fs::write(&path, format!("{clean}relationships:\n  related: [DEV-1, 'lotar:DEV-1']\n")).unwrap();
+    remove("DEV-1");
+    assert_eq!(related(), ["lotar:DEV-1"]);
+    remove("DEV-1");
+    assert!(related().is_empty());
+
+    std::fs::write(&path, format!("{clean}relationships:\n  related: [DEV-1, 'lotar:DEV-1']\n")).unwrap();
+    remove("lotar:DEV-1");
+    assert_eq!(related(), ["DEV-1"]);
+}
+
 /// DEV-388: the other repo never learns of the dependent, so `lotar
 /// automation run` fires its `unblocked` rule once the prerequisite is done.
 #[test]
