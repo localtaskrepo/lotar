@@ -5,7 +5,7 @@ type: Bug
 reporter: antigravity
 assignee: '@merge'
 created: 2026-12-29T11:39:02.633822+00:00
-modified: 2026-12-29T13:42:19.534765+00:00
+modified: 2026-12-29T15:41:23.661678+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -62,6 +62,33 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261229T133928.868Z-33
+- date: 2026-12-29T15:41:18.439312+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2309` is in `main`.
+
+    - Rebased `agent/DEV-2309` onto `main` (`129629940d4c`): `a986c0e836f5`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `a986c0e836f5`: https://github.com/localtaskrepo/lotar/actions/runs/52550118820
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2309` onto `main` (`21fe73fe1154`): `15a91606e40b`
+    - The CI run passed on `a986c0e836f5`, and the rebase onto `main` was clean: `15a91606e40b` landed without a new run
+    - Fast-forwarded `main` to `15a91606e40b`
+    - Amended the pending `.tasks` changes into the merged commit: `6464da22062e`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6464da220
+      what: DEV-2309 GitHistory::value_history scans the whole repo when an uncommitted ticket shares trailing digits with a merged ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52550118820, on `a986c0e836f5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52550118820, on `a986c0e836f5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52550118820, on `a986c0e836f5` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdfefb9fd27ffe01e0d93d172b6096d3764fb8b354ff373d0452efce9ebb6341
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82f7095828cf021fc3c62759ab199fb9a7539be064625599f561aad1b86d2e08
@@ -78,6 +105,7 @@ description: |-
   - [x] A test covers an uncommitted ticket (e.g. `TEST-1`) in a repository where a same-suffix ticket (`TEST-11`) was merged, verifying `history-by-field`, `time-in-status`, and `effort --transitions` return empty results without scanning unrelated commits.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T11:39:29.918083+00:00
   actor: claude
@@ -158,4 +186,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T15:41:23.661678+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

@@ -464,7 +464,7 @@ pub struct CommentReportArgs {
     #[arg(long = "dropped", value_name = "SHA[: WHY]", value_parser = parse_report_commit)]
     pub dropped: Vec<crate::types::ReportCommit>,
     /// A check and its result: "<command>=passed|failed|not_run[: reason]" (repeatable).
-    /// `pass`, `fail` and `not run` work too.
+    /// `pass`, `fail` and `not run` work too, and so does a colon before the exact result.
     #[arg(long = "check", value_name = "CMD=RESULT[: REASON]", value_parser = parse_report_check)]
     pub checks: Vec<crate::types::ReportCheck>,
     /// The next step (repeatable; several are saved as one text, joined with "; ")
@@ -496,20 +496,32 @@ fn parse_report_commit(s: &str) -> Result<crate::types::ReportCommit, String> {
 /// The command may hold `=` itself (`FOO=1 npm test=passed`), so the
 /// result is the last `=` followed by a known result. The exact form
 /// `<result>[: reason]` goes first, so a reason that holds a loosely worded
-/// result (`x=passed: with --on=fail set`) stays a reason.
+/// result (`x=passed: with --on=fail set`) stays a reason. Only without any
+/// `=<result>` is a colon before the result read (DEV-2320).
 fn parse_report_check(s: &str) -> Result<crate::types::ReportCheck, String> {
-    for parse_result in [exact_check_result, loose_check_result] {
-        for (index, _) in s.rmatch_indices('=') {
+    let after_equals = [exact_check_result, loose_check_result].into_iter().find_map(|parse_result| {
+        s.rmatch_indices('=').find_map(|(index, _)| {
             let command = s[..index].trim();
-            if let Some((result, reason)) = parse_result(&s[index + 1..])
-                && !command.is_empty()
-            {
-                let reason = Some(reason.trim().to_string()).filter(|r| !r.is_empty());
-                return Ok(crate::types::ReportCheck { command: command.to_string(), result: result.to_string(), reason, extra: Default::default() });
-            }
-        }
+            parse_result(&s[index + 1..]).filter(|_| !command.is_empty()).map(|(result, reason)| (command, result, reason))
+        })
+    });
+    if let Some((command, result, reason)) = after_equals.or_else(|| colon_check_result(s)) {
+        let reason = Some(reason.trim().to_string()).filter(|r| !r.is_empty());
+        return Ok(crate::types::ReportCheck { command: command.to_string(), result: result.to_string(), reason, extra: Default::default() });
     }
     Err(format!("'{s}' needs \"<command>=passed|failed|not_run[: reason]\""))
+}
+
+/// `<command>: <result>[: reason]` with the result spelled exactly. Two results
+/// after colons could each be the one meant, so they give none.
+fn colon_check_result(s: &str) -> Option<(&str, &'static str, &str)> {
+    let mut found = s.match_indices(':').filter_map(|(index, _)| {
+        let (word, reason) = s[index + 1..].split_once(':').unwrap_or((&s[index + 1..], ""));
+        let result = crate::types::REPORT_CHECK_RESULTS.into_iter().find(|result| *result == word.trim())?;
+        Some((s[..index].trim(), result, reason))
+    });
+    let only = found.next().filter(|(command, ..)| !command.is_empty())?;
+    found.next().is_none().then_some(only)
 }
 
 /// `<result>[: reason]`, split into the stored result and the reason.

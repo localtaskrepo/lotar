@@ -258,3 +258,46 @@ fn cli_takes_repeated_next_steps_and_loosely_worded_results() {
     let listed: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id])).unwrap();
     assert_eq!(listed["comments"], 1, "a refused comment is not saved: {listed}");
 }
+
+/// DEV-2320: a colon before the result is read too, when no `=<result>` is there.
+#[test]
+fn cli_takes_a_colon_before_a_check_result() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Colon"])).unwrap();
+    let id = created["task"]["id"].as_str().expect("created id").to_string();
+
+    let cases = [
+        ("npm test: passed", "npm test", "passed", None),
+        ("npm run lint:passed", "npm run lint", "passed", None),
+        ("phone round: not_run: none yet", "phone round", "not_run", Some("none yet")),
+        ("npm run test:changed: failed: a: b", "npm run test:changed", "failed", Some("a: b")),
+        ("FOO=1 npm test: failed: x", "FOO=1 npm test", "failed", Some("x")),
+        // `=` wins, as before.
+        ("x: passed=failed", "x: passed", "failed", None),
+        ("x=failed: y: passed", "x", "failed", Some("y: passed")),
+        ("x: failed=pass on retry", "x: failed", "passed", Some("on retry")),
+    ];
+    for (check, command, result, reason) in cases {
+        let added: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id, "Done", "--check", check])).unwrap();
+        let saved = &added["added_comment"]["report"]["checks"][0];
+        assert_eq!((saved["command"].as_str(), saved["result"].as_str(), saved["reason"].as_str()), (Some(command), Some(result), reason), "{check}");
+    }
+
+    for refused in [
+        "npm test: passed before the change",
+        "npm test: pass",
+        "npm test: Passed",
+        "npm test: not run",
+        "npm run test:failed: passed",
+        "npm test: failed: then: passed",
+        ": passed",
+    ] {
+        let output = lotar(dir).output_of(&["comment", &id, "note", "--check", refused]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{refused}");
+        assert!(stderr.contains(&format!("'{refused}' needs \"<command>=passed|failed|not_run[: reason]\"")), "{stderr}");
+    }
+    let listed: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "comment", &id])).unwrap();
+    assert_eq!(listed["comments"], cases.len(), "a refused comment is not saved: {listed}");
+}

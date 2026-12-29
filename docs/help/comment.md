@@ -229,6 +229,7 @@ An agent ending its work adds the parts of its hand-off as a `report` on the com
 - `--check "<command>=<result>[: reason]"`: a check and its result, `passed`, `failed` or `not_run`, with why it failed or did not run (repeatable). The command may contain `=` itself (`FOO=1 npm test=passed`): the last `=` followed by a result counts.
   - `pass`, `fail`, `not run` and `not-run` work too, in any case, and are saved as `passed`, `failed` and `not_run`.
   - The colon may be left out: text after the result becomes the reason, so `npm test=failed as expected: both fail` saves `failed` with the reason `as expected: both fail`, and `npm test=passed; old one fails` saves `passed` with `old one fails`.
+  - Without a `=<result>`, a colon before the result is read too: `npm test: passed`, `npm test: failed: <reason>`. Only the exact words `passed`, `failed` and `not_run` count there, up to the end or the next colon. Two such words, as in `npm run test:failed: passed`, are refused: write `npm run test:failed=passed`.
   - Any other result, such as `passing` or `maybe`, refuses the whole comment.
 - `--next "<step>"`: the next step (repeatable). Several steps are saved in the order given as one text, joined with `; `.
 
