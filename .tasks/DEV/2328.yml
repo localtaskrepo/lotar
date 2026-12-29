@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T16:29:06.243481+00:00
-modified: 2026-12-29T17:57:05.559450+00:00
+modified: 2026-12-29T18:37:39.211374+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -77,6 +77,30 @@ comments:
       reason: merge only
     next: Merge checks, then DEV-2333 for the form
   job: job-20261229T174225.492Z-46
+- date: 2026-12-29T18:37:34.295793+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2328` is in `main`.
+
+    - Rebased `agent/DEV-2328` onto `main` (`7e2c20ef9cfe`): `7e092b93b64e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `7e092b93b64e`: https://github.com/localtaskrepo/lotar/actions/runs/52583192037
+    - Fast-forwarded `main` to `7e092b93b64e`
+    - Amended the pending `.tasks` changes into the merged commit: `449edda32aed`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 449edda32
+      what: DEV-2328 Web, REST and MCP config set drop a project setting that equals your personal or environment default, so colleagues get another value
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52583192037'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52583192037'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52583192037'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef2078c8f15fb549672eb291519de3f6817fffac14e2c4f604897fd2eea9ebb9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94399358c16751278c512a3af30a250b22012cb8cd141594a5a14e759f2346e6
@@ -111,6 +135,7 @@ description: |-
   Dropping the comparison altogether, as the CLI does, also meets this and is simpler; check first what the web page's inherit display and the existing tests (`dev102_config_noop_test.rs`, `config_integration_test.rs`) rely on. This choice is a proposal by the agent, not the owner's decision.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T16:30:25.058974+00:00
   actor: claude
@@ -211,4 +236,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T18:37:39.211374+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

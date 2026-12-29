@@ -660,6 +660,7 @@ pub enum TaskReferenceKindRemove {
 #[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
 pub struct TaskRelationshipsArgs {
     /// Task ID (with or without project prefix)
+    #[arg(value_parser = crate::cli::command_tip::parse_relationships_id)]
     pub id: Option<String>,
 
     /// Filter by relationship kind (repeat to include multiple)
