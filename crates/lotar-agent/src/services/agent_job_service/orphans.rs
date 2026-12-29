@@ -724,7 +724,7 @@ pub fn resume_session_to_end(
         Err(_) if should_stop_job(job_id) => {
             #[cfg(feature = "machine")]
             if let Some(hosted) = on_host {
-                finish_on_host(job_id, ticket_id, hosted, RunEnd::Stopped, name);
+                finish_on_host(job_id, ticket_id, tasks_dir, hosted, RunEnd::Stopped, name);
             }
             return;
         }
@@ -748,7 +748,7 @@ pub fn resume_session_to_end(
                 if thread_may_run {
                     message.push_str(&format!(". Its worktree and commits stay on {}", hosted.name));
                 } else {
-                    match hosted.bring_back(ticket_id, true) {
+                    match hosted.bring_back(Some(&leftover_commit_message(tasks_dir, ticket_id))) {
                         Ok(notes) => {
                             recovered = true;
                             notes.iter().for_each(|note| {
@@ -785,7 +785,7 @@ pub fn resume_session_to_end(
         // Cancelled meanwhile: its host slot frees and its commits come back.
         #[cfg(feature = "machine")]
         if let Some(hosted) = on_host {
-            finish_on_host(job_id, ticket_id, hosted, RunEnd::Stopped, name);
+            finish_on_host(job_id, ticket_id, tasks_dir, hosted, RunEnd::Stopped, name);
         }
         return;
     }
@@ -831,7 +831,7 @@ pub fn resume_session_to_end(
                 // It runs again only with its commits back and no thread
                 // that may still run there; else the ticket goes back.
                 let held = match stopped {
-                    Ok(()) => match hosted.bring_back(ticket_id, true) {
+                    Ok(()) => match hosted.bring_back(Some(&leftover_commit_message(tasks_dir, ticket_id))) {
                         Ok(notes) => {
                             notes.iter().for_each(|note| {
                                 update_job(job_id, |state| {
@@ -856,7 +856,7 @@ pub fn resume_session_to_end(
                 }
                 return;
             }
-            None => finish_on_host(job_id, ticket_id, hosted, end, name),
+            None => finish_on_host(job_id, ticket_id, tasks_dir, hosted, end, name),
         },
         None => end,
     };

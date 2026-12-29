@@ -18,7 +18,7 @@ pub(super) fn end_on_host(
     let Some((agent, host_name)) = run.agent.zip(cut_off_by_hours(run.job_id, &hosted, &end, watch.as_ref())) else {
         // Not cut off: a loss the watch marked doesn't outlive the job.
         crate::services::agent_hosts::clear_cut_off(run.job_id);
-        return Some(finish_on_host(run.job_id, run.ticket_id, hosted, end, run.name));
+        return Some(finish_on_host(run.job_id, run.ticket_id, run.tasks_dir, hosted, end, run.name));
     };
     drop((hosted, watch));
     let _ = AgentContextService::append_messages(run.tasks_dir, run.config, run.ticket_id, std::mem::take(context_messages), None);
@@ -209,7 +209,7 @@ pub(super) fn host_thread(session: &str, ssh: &crate::services::agent_hosts::Ssh
 /// and the commits come back to this machine. A thread that waits for an answer
 /// keeps its worktree there; a headless agent's (DEV-931) comes back whole.
 /// Commits that can't come back hand the ticket back with why.
-pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::Hosted, end: RunEnd, session: &str) -> RunEnd {
+pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, mut hosted: hosted::Hosted, end: RunEnd, session: &str) -> RunEnd {
     let progress = |note: &str| {
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_progress", Some(note.to_string()));
@@ -228,7 +228,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
     if !hosted.thread
         && let RunEnd::WaitingForAnswer(message) = end
     {
-        let note = match hosted.bring_back(ticket_id, true) {
+        let note = match hosted.bring_back(Some(&leftover_commit_message(tasks_dir, ticket_id))) {
             Ok(notes) => {
                 for note in notes {
                     progress(&note);
@@ -241,7 +241,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
     }
     if let RunEnd::WaitingForAnswer(message) = end {
         let name = hosted.name.clone();
-        let note = match hosted.bring_back_so_far(ticket_id) {
+        let note = match hosted.bring_back_so_far() {
             Ok(notes) => {
                 for note in notes {
                     progress(&note);
@@ -282,7 +282,7 @@ pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, mut hosted: hosted::
         )),
         end => end,
     };
-    match hosted.bring_back(ticket_id, good) {
+    match hosted.bring_back(good.then(|| leftover_commit_message(tasks_dir, ticket_id)).as_deref()) {
         Ok(notes) => {
             for note in notes {
                 progress(&note);
@@ -440,7 +440,7 @@ pub fn close_dropped_waits_on_host(tasks_dir: &std::path::Path) {
 /// without its worktree. A stop that fails is also commented on the
 /// ticket. The notes for the job log.
 pub(super) fn end_wait_on_host(mut entry: WaitingOnHost, ticket_id: &str, tasks_dir: Option<&std::path::Path>, why: &str) -> Vec<String> {
-    let mut notes = entry.hosted.bring_back(ticket_id, false).unwrap_or_else(|err| {
+    let mut notes = entry.hosted.bring_back(None).unwrap_or_else(|err| {
         vec![format!(
             "What the earlier thread of {ticket_id} committed on {} after its question didn't come back: {err}. Its commits up to the question are here.",
             entry.hosted.name

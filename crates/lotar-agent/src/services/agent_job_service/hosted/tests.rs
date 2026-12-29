@@ -397,11 +397,12 @@ fn a_host_job_gets_the_branch_and_settings_and_its_commits_come_back_signed() {
 
     commit_on_host(&fixture, "work.txt");
     std::fs::write(host_tree.join("left.txt"), "uncommitted\n").expect("leftover");
-    let notes = hosted.bring_back("DEV-1", true).expect("bring back");
+    let notes = hosted.bring_back(Some("DEV-1 It's the title")).expect("bring back");
     assert!(notes.iter().any(|note| note.contains("Brought 2 commits back from dyson")), "{notes:?}");
 
     let mac = fixture.root.join("mac/wt");
     assert!(mac.join("work.txt").is_file() && mac.join("left.txt").is_file());
+    assert_eq!(run_git(&mac, &["log", "-1", "--format=%s"]), "DEV-1 It's the title");
     for commit in ["HEAD", "HEAD~1"] {
         assert!(run_git(&mac, &["cat-file", "commit", commit]).contains("gpgsig"), "{commit} is signed here");
     }
@@ -417,7 +418,7 @@ fn a_thread_that_waits_brings_its_commits_back_and_the_answered_rest_follows() {
     let (mac, host_tree) = (fixture.root.join("mac/wt"), fixture.root.join("host/wt"));
     commit_on_host(&fixture, "asked.txt");
     std::fs::write(host_tree.join("draft.txt"), "uncommitted\n").expect("draft");
-    let notes = hosted.bring_back_so_far("DEV-1").expect("so far");
+    let notes = hosted.bring_back_so_far().expect("so far");
     assert!(notes.iter().any(|note| note.contains("Brought 1 commits back from dyson")), "{notes:?}");
     assert!(mac.join("asked.txt").is_file() && !mac.join("draft.txt").exists(), "commits come back, not the draft");
     assert!(run_git(&mac, &["cat-file", "commit", "HEAD"]).contains("gpgsig"), "signed here");
@@ -428,7 +429,7 @@ fn a_thread_that_waits_brings_its_commits_back_and_the_answered_rest_follows() {
 
     // The owner answers; the thread goes on and ends.
     commit_on_host(&fixture, "answered.txt");
-    let notes = hosted.bring_back("DEV-1", true).expect("bring back");
+    let notes = hosted.bring_back(Some("DEV-1 It's the title")).expect("bring back");
     assert!(notes.iter().any(|note| note.contains("Brought 2 commits back from dyson")), "{notes:?}");
     assert!(mac.join("answered.txt").is_file() && mac.join("draft.txt").is_file());
     assert_eq!(run_git(&mac, &["rev-parse", "HEAD~2"]), signed, "the commits up to the question keep their signed hashes");
@@ -443,13 +444,13 @@ fn a_thread_taken_over_after_a_restart_brings_its_commits_back() {
     let fixture = fixture();
     let (mut hosted, _) = set_up(&fixture).expect("set up");
     commit_on_host(&fixture, "asked.txt");
-    hosted.bring_back_so_far("DEV-1").expect("so far");
+    hosted.bring_back_so_far().expect("so far");
     drop(hosted);
     commit_on_host(&fixture, "answered.txt");
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     let mut attached = Hosted::attach("dyson", &dyson(), &checkout, true).expect("attach");
-    let notes = attached.bring_back("DEV-1", true).expect("bring back");
+    let notes = attached.bring_back(Some("DEV-1 It's the title")).expect("bring back");
     assert!(notes.iter().any(|note| note.contains("Brought 1 commits back from dyson")), "{notes:?}");
     assert!(worktree.join("answered.txt").is_file());
     assert!(!fixture.root.join("host/wt").exists());
@@ -460,7 +461,7 @@ fn a_new_job_after_a_waiting_thread_takes_the_hosts_worktree_over() {
     let fixture = fixture();
     let (mut hosted, _) = set_up(&fixture).expect("set up");
     commit_on_host(&fixture, "asked.txt");
-    hosted.bring_back_so_far("DEV-1").expect("so far");
+    hosted.bring_back_so_far().expect("so far");
     drop(hosted);
     let (_, notes) = set_up(&fixture).expect("its commits are on the Mac");
     assert!(notes.iter().any(|note| note.starts_with("Removed the worktree of an earlier job")), "{notes:?}");
@@ -475,7 +476,7 @@ fn commits_that_cant_come_back_keep_the_hosts_worktree() {
     std::fs::write(mac.join("mac.txt"), "here\n").expect("write");
     run_git(&mac, &["add", "mac.txt"]);
     run_git(&mac, &["commit", "-q", "-m", "on the Mac meanwhile"]);
-    let err = hosted.bring_back("DEV-1", true).expect_err("can't fast-forward").to_string();
+    let err = hosted.bring_back(Some("DEV-1 It's the title")).expect_err("can't fast-forward").to_string();
     assert!(err.contains("can't fast-forward") && err.contains("holds commits dyson lacks"), "{err}");
     assert!(fixture.root.join("host/wt/work.txt").is_file(), "the host's worktree stays");
 }
@@ -499,13 +500,13 @@ fn a_branch_the_host_rebased_comes_back_when_the_mac_holds_nothing_else() {
     let (mut hosted, _) = set_up(&fixture).expect("set up");
     let mac = fixture.root.join("mac/wt");
     commit_on_host(&fixture, "asked.txt");
-    hosted.bring_back_so_far("DEV-1").expect("so far");
+    hosted.bring_back_so_far().expect("so far");
     let old_tip = run_git(&mac, &["rev-parse", "HEAD"]);
     let main = rebase_on_host(&fixture);
     commit_on_host(&fixture, "after.txt");
     std::fs::write(mac.join("draft.txt"), "uncommitted here\n").expect("draft");
 
-    let notes = hosted.bring_back("DEV-1", true).expect("a rewritten branch comes back");
+    let notes = hosted.bring_back(Some("DEV-1 It's the title")).expect("a rewritten branch comes back");
     assert!(notes.iter().any(|note| note.contains("dyson rewrote agent/DEV-1") && note.contains(&old_tip[..12])), "{notes:?}");
     assert!(notes.iter().any(|note| note.contains("Brought 2 commits back from dyson")), "{notes:?}");
     assert_eq!(run_git(&mac, &["rev-parse", "HEAD~2"]), main, "main's commits keep their hashes");
@@ -524,14 +525,14 @@ fn a_branch_the_host_rebased_stops_when_the_mac_has_commits_of_its_own() {
     let (mut hosted, _) = set_up(&fixture).expect("set up");
     let mac = fixture.root.join("mac/wt");
     commit_on_host(&fixture, "asked.txt");
-    hosted.bring_back_so_far("DEV-1").expect("so far");
+    hosted.bring_back_so_far().expect("so far");
     rebase_on_host(&fixture);
     std::fs::write(mac.join("mac.txt"), "here\n").expect("write");
     run_git(&mac, &["add", "mac.txt"]);
     run_git(&mac, &["commit", "-q", "-m", "on the Mac meanwhile"]);
     let mine = run_git(&mac, &["rev-parse", "HEAD"]);
 
-    let err = hosted.bring_back("DEV-1", true).expect_err("a real divergence stops").to_string();
+    let err = hosted.bring_back(Some("DEV-1 It's the title")).expect_err("a real divergence stops").to_string();
     assert!(err.contains("can't fast-forward") && err.contains("holds commits dyson lacks"), "{err}");
     assert_eq!(run_git(&mac, &["rev-parse", "HEAD"]), mine, "the Mac's commits stay");
     assert!(git(&mac, &["rev-parse", "--verify", "refs/lotar-replaced/agent/DEV-1"]).is_err(), "nothing was replaced");
@@ -600,7 +601,7 @@ fn a_new_job_stops_the_thread_that_waits_on_the_host() {
     let tasks_dir = tasks(&fixture);
     let (mut hosted, local, remote) = set_up_with_mcp(&fixture, "job-dev929-asked");
     commit_on_host(&fixture, "asked.txt");
-    hosted.bring_back_so_far("DEV-1").expect("so far");
+    hosted.bring_back_so_far().expect("so far");
     crate::services::agent_job_service::host_thread_backend().route_thread("thread-asked", &hosted.ssh);
     wait_on_host("DEV-1", "job-dev929-asked", Some("thread-asked".to_string()), hosted);
     commit_on_host(&fixture, "after.txt");
@@ -761,7 +762,7 @@ fn a_bridge_lost_while_the_thread_waits_opens_again_on_resume() {
     let hosted = resumed_on_host("job-dev1198-resumed", "DEV-1", Some("dyson"), &tasks_dir, &dyson_config(), true, "session").expect("on dyson");
     assert_eq!(hosted.lost(), None, "the bridge is open again");
     assert!(hosted.has_mcp() && local.exists() && remote.exists(), "at the same sockets");
-    let end = finish_on_host("job-dev1198-resumed", "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+    let end = finish_on_host("job-dev1198-resumed", "DEV-1", &fixture.root.join(".tasks"), hosted, RunEnd::Exited(Some(0)), "session");
     assert!(matches!(end, RunEnd::Exited(Some(0))), "the job ends well");
 }
 
@@ -824,7 +825,7 @@ fn a_bridge_that_cant_open_again_fails_the_resumed_job() {
 
     let hosted = resumed_on_host("job-dev1198-unopened", "DEV-1", Some("dyson"), &tasks_dir, &dyson_config(), true, "session").expect("on dyson");
     assert!(hosted.lost().is_some(), "the bridge stays lost");
-    let end = finish_on_host("job-dev1198-unopened", "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+    let end = finish_on_host("job-dev1198-unopened", "DEV-1", &fixture.root.join(".tasks"), hosted, RunEnd::Exited(Some(0)), "session");
     let RunEnd::Failed(message) = end else { panic!("the job fails") };
     assert!(message.contains("for lotar's MCP server broke"), "{message}");
 }
@@ -886,7 +887,7 @@ fn a_headless_job_taken_over_after_a_restart_runs_on_the_host_and_brings_its_com
 
     // It had no lotar MCP connection, so its ticket changes may be
     // missing: it fails instead of counting as done (DEV-983).
-    let end = finish_on_host(job_id, "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+    let end = finish_on_host(job_id, "DEV-1", &fixture.root.join(".tasks"), hosted, RunEnd::Exited(Some(0)), "session");
     let RunEnd::Failed(message) = end else { panic!("the job fails") };
     assert!(message.contains("without lotar's MCP connection"), "{message}");
     assert!(worktree.join("work.txt").is_file() && worktree.join("left.txt").is_file(), "its commits and leftovers came back");
@@ -1573,7 +1574,7 @@ fn a_headless_agent_that_asks_brings_everything_back() {
     commit_on_host(&fixture, "asked.txt");
     std::fs::write(fixture.root.join("host/wt/draft.txt"), "uncommitted\n").expect("draft");
 
-    let end = finish_on_host("job-dev931-asks", "DEV-1", hosted, RunEnd::WaitingForAnswer("Which one?".to_string()), "session");
+    let end = finish_on_host("job-dev931-asks", "DEV-1", &fixture.root.join(".tasks"), hosted, RunEnd::WaitingForAnswer("Which one?".to_string()), "session");
     let RunEnd::WaitingForAnswer(message) = end else { panic!("it waits for the answer") };
     assert!(message.starts_with("Which one?") && message.contains("its commits, with what it left uncommitted there, are on this machine"), "{message}");
     assert!(worktree.join("asked.txt").is_file() && worktree.join("draft.txt").is_file());
@@ -1628,7 +1629,7 @@ fn a_headless_job_whose_mcp_connection_broke_fails() {
     let fixture = fixture();
     let hosted = headless_with_mcp(&fixture, "job-dev983-lost");
     *hosted.bridge.as_ref().expect("bridge").lost.lock().expect("lost") = Some("the ssh connection to dyson for lotar's MCP server broke".to_string());
-    let end = finish_on_host("job-dev983-lost", "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+    let end = finish_on_host("job-dev983-lost", "DEV-1", &fixture.root.join(".tasks"), hosted, RunEnd::Exited(Some(0)), "session");
     let RunEnd::Failed(message) = end else { panic!("the job fails") };
     assert!(message.contains("for lotar's MCP server broke") && message.contains("ticket"), "{message}");
 }
@@ -1641,13 +1642,13 @@ fn a_thread_taken_over_without_an_mcp_connection_fails() {
     use crate::services::agent_job_service::{RunEnd, finish_on_host};
     let fixture = fixture();
     let (mut hosted, _) = set_up(&fixture).expect("set up");
-    hosted.bring_back_so_far("DEV-1").expect("so far");
+    hosted.bring_back_so_far().expect("so far");
     drop(hosted);
     commit_on_host(&fixture, "answered.txt");
     let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     let attached = Hosted::attach("dyson", &dyson(), &checkout, true).expect("attach");
-    let end = finish_on_host("job-dev1115-thread", "DEV-1", attached, RunEnd::Exited(Some(0)), "session");
+    let end = finish_on_host("job-dev1115-thread", "DEV-1", &fixture.root.join(".tasks"), attached, RunEnd::Exited(Some(0)), "session");
     let RunEnd::Failed(message) = end else { panic!("the job fails") };
     assert!(message.contains("without lotar's MCP connection"), "{message}");
     assert!(worktree.join("answered.txt").is_file(), "its commits came back");

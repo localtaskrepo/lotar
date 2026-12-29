@@ -557,7 +557,7 @@ pub(super) fn run_job(
         if let Some(hosted) = on_host.take() {
             drop(watch);
             crate::services::agent_hosts::clear_cut_off(&job_id);
-            finish_on_host(&job_id, &ticket_id, hosted, RunEnd::Stopped, &name);
+            finish_on_host(&job_id, &ticket_id, &tasks_dir, hosted, RunEnd::Stopped, &name);
         }
         if paused {
             end_unfinished_job(&job_id, &ticket_id, &note, true, None, &tasks_dir);

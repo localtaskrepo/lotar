@@ -86,12 +86,31 @@ fn a_slow_git_at_the_jobs_end_is_tried_again_before_the_job_fails() {
         }
     };
 
-    let error = commit_leftovers(repo, "TKO-1", None, git(Duration::from_millis(200))).unwrap_err().to_string();
+    let error = commit_leftovers(repo, "TKO-1 The title", git(Duration::from_millis(200))).unwrap_err().to_string();
     assert!(error.starts_with("The agent finished, but LoTaR could not check "), "{error}");
     assert!(error.ends_with("git status --porcelain: git did not finish within 0s, nor within 0s when tried again"), "{error}");
 
-    let note = commit_leftovers(repo, "TKO-1", None, git(Duration::from_secs(120))).unwrap();
-    assert_eq!(note.as_deref(), Some("Committed changes the agent left uncommitted: TKO-1: changes from the agent"));
+    let note = commit_leftovers(repo, "TKO-1 The title", git(Duration::from_secs(120))).unwrap();
+    assert_eq!(note.as_deref(), Some("Committed changes the agent left uncommitted: TKO-1 The title"));
+}
+
+/// DEV-2304: the title on one line; without a readable ticket the commit is
+/// still made, named after its ID.
+#[test]
+fn the_leftover_commit_is_named_after_the_ticket() {
+    let tmp = tempdir().unwrap();
+    let tasks_dir = tmp.path().join(".tasks");
+    fs::create_dir_all(tasks_dir.join("TKO")).unwrap();
+    let ticket = |number: u32, title: &str| {
+        let yaml = format!("title: {title}\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n");
+        fs::write(tasks_dir.join("TKO").join(format!("{number}.yml")), yaml).unwrap();
+    };
+    ticket(1, "\"Fix `a` and\\n $(b)\"");
+    ticket(2, "\" \"");
+    assert_eq!(leftover_commit_message(&tasks_dir, "TKO-1"), "TKO-1 Fix `a` and $(b)");
+    for id in ["TKO-2", "TKO-9"] {
+        assert_eq!(leftover_commit_message(&tasks_dir, id), format!("{id} Changes the agent left uncommitted"));
+    }
 }
 
 /// A `git status` that fails is no clean worktree (DEV-1619).
@@ -99,7 +118,7 @@ fn a_slow_git_at_the_jobs_end_is_tried_again_before_the_job_fails() {
 fn a_worktree_git_cant_read_at_the_jobs_end_fails_the_job() {
     let tmp = tempdir().unwrap();
     fs::write(tmp.path().join(".git"), "gitdir: /nowhere\n").unwrap();
-    let error = commit_leftovers(tmp.path(), "TKO-1", None, job_git).unwrap_err().to_string();
+    let error = commit_leftovers(tmp.path(), "TKO-1 The title", job_git).unwrap_err().to_string();
     assert!(error.starts_with("The agent finished, but LoTaR could not check "), "{error}");
 }
 

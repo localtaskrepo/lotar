@@ -60,9 +60,9 @@ pub(super) fn finalize_cancelled_job(job_id: &str) {
 /// branch. `Ok(Some(note))` when LoTaR made a commit, `Ok(None)` when there
 /// was nothing to commit or the job has no worktree.
 pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> {
-    let Some((worktree, ticket_id, profile)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let Some((worktree, ticket_id, tasks_dir)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let record = &registry.jobs.get(job_id)?.record;
-        Some((record.worktree_path.clone()?, record.ticket_id.clone(), record.agent_profile.clone()))
+        Some((record.worktree_path.clone()?, record.ticket_id.clone(), record.tasks_dir.clone()))
     }) else {
         return Ok(None);
     };
@@ -70,7 +70,16 @@ pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> 
     if !worktree.is_dir() {
         return Ok(None);
     }
-    commit_leftovers(&worktree, &ticket_id, profile.as_deref(), job_git)
+    commit_leftovers(&worktree, &leftover_commit_message(&tasks_dir, &ticket_id), job_git)
+}
+
+/// The message of the commit LoTaR makes of what an agent left uncommitted:
+/// `<ID> <title>`, the title on one line. A ticket that can't be read, or has
+/// no title, doesn't hold the commit back.
+pub(super) fn leftover_commit_message(tasks_dir: &std::path::Path, ticket_id: &str) -> String {
+    let title = TaskService::get(&Storage::new(tasks_dir), ticket_id, None).map(|task| task.title).unwrap_or_default();
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    if title.is_empty() { format!("{ticket_id} Changes the agent left uncommitted") } else { format!("{ticket_id} {title}") }
 }
 
 pub(super) fn job_git(root: &std::path::Path, args: &[&str]) -> GitCommand {
@@ -82,8 +91,7 @@ pub(super) fn job_git(root: &std::path::Path, args: &[&str]) -> GitCommand {
 /// [`commit_leftover_work`] in `worktree`, with the git its test slows down.
 pub(super) fn commit_leftovers(
     worktree: &std::path::Path,
-    ticket_id: &str,
-    profile: Option<&str>,
+    message: &str,
     git_for: impl Fn(&std::path::Path, &[&str]) -> GitCommand,
 ) -> AgentResult<Option<String>> {
     let git = |args: &[&str]| git_for(worktree, args).output().map_err(|err| format!("git {}: {err}", args.join(" ")));
@@ -115,11 +123,7 @@ pub(super) fn commit_leftovers(
     if !added.status.success() {
         return Err(failed(added).into());
     }
-    let message = match profile {
-        Some(profile) => format!("{ticket_id}: changes from the {profile} agent"),
-        None => format!("{ticket_id}: changes from the agent"),
-    };
-    let committed = git(&["commit", "--quiet", "-m", &message])?;
+    let committed = git(&["commit", "--quiet", "-m", message])?;
     if !committed.status.success() {
         return Err(failed(committed).into());
     }

@@ -2687,7 +2687,7 @@ exit 0
         // LoTaR committed the change and fast-forwarded main after the merge job.
         assert!(fixtures.get_temp_path().join("feature.txt").exists(), "the implement change should reach the main checkout through the merge");
         let log = Command::new("git").args(["log", "--format=%s", "-n", "1"]).current_dir(fixtures.get_temp_path()).output().expect("git log");
-        assert_eq!(String::from_utf8_lossy(&log.stdout).trim(), "PIP-1: changes from the implement agent");
+        assert_eq!(String::from_utf8_lossy(&log.stdout).trim(), "PIP-1 Shipped pipeline template");
     }
 
     /// When LoTaR can't commit what the agent left behind, the job fails and

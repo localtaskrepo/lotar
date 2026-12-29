@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T13:16:02.915432+00:00
-modified: 2026-12-29T14:08:46.695136+00:00
+modified: 2026-12-29T14:16:58.005535+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-2324
   related:
   - DEV-2307
 comments:
@@ -175,4 +177,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T14:16:58.005535+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2324"]}'
 fix_provider: claude

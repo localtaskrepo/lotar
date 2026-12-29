@@ -447,13 +447,14 @@ impl Hosted {
         })
     }
 
-    /// Bring the thread's commits back: commit its leftovers there (only
-    /// after a run that ended well), fetch, fast-forward this machine's worktree
-    /// and sign the new commits here. The host's worktree goes once all is
-    /// back; else it stays and the error says why.
-    pub fn bring_back(&mut self, ticket_id: &str, commit_leftovers: bool) -> AgentResult<Vec<String>> {
+    /// Bring the thread's commits back: commit its leftovers there with the
+    /// message `leftovers` (given only after a run that ended well), fetch,
+    /// fast-forward this machine's worktree and sign the new commits here. The
+    /// host's worktree goes once all is back; else it stays and the error says
+    /// why.
+    pub fn bring_back(&mut self, leftovers: Option<&str>) -> AgentResult<Vec<String>> {
         self.close();
-        let mut notes = self.collect(ticket_id, commit_leftovers)?;
+        let mut notes = self.collect(leftovers)?;
         let tree = self.remote(&self.worktree);
         if self.ssh.run(&format!("git -C {tree} status --porcelain")).is_ok_and(|status| status.trim().is_empty()) {
             let repo = self.remote(&self.repo_root);
@@ -471,9 +472,9 @@ impl Hosted {
     /// signed here, and the host's branch moves to those signed commits, so
     /// the answered thread goes on from them. Its worktree, uncommitted
     /// changes and MCP connection stay there.
-    pub fn bring_back_so_far(&mut self, ticket_id: &str) -> AgentResult<Vec<String>> {
+    pub fn bring_back_so_far(&mut self) -> AgentResult<Vec<String>> {
         let before = self.head_before.clone();
-        let notes = self.collect(ticket_id, false)?;
+        let notes = self.collect(None)?;
         if self.head_before != before {
             let side = format!("refs/lotar-mac/{}", self.branch);
             self.transfer(&["push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &format!("HEAD:{side}")])
@@ -486,20 +487,21 @@ impl Hosted {
         Ok(notes)
     }
 
-    /// Commit the leftovers (when asked), fetch the host's branch,
+    /// Commit the leftovers (when given a message), fetch the host's branch,
     /// fast-forward this machine's worktree to it and sign its new commits here.
-    fn collect(&mut self, ticket_id: &str, commit_leftovers: bool) -> AgentResult<Vec<String>> {
+    fn collect(&mut self, leftovers: Option<&str>) -> AgentResult<Vec<String>> {
         let mut notes = Vec::new();
         let tree = self.remote(&self.worktree);
         let status = self.ssh.run(&format!("git -C {tree} status --porcelain"))?;
-        if !status.trim().is_empty() && commit_leftovers {
+        if !status.trim().is_empty()
+            && let Some(message) = leftovers
+        {
             let who = |key: &str| git(&self.worktree, &["config", key]).unwrap_or_default();
-            let message = format!("{ticket_id} Changes the agent left uncommitted on {}", self.name);
             self.ssh.run(&format!(
                 "git -C {tree} add -A && git -C {tree} -c commit.gpgsign=false -c user.name={} -c user.email={} commit -q -m {}",
                 quote(&who("user.name")),
                 quote(&who("user.email")),
-                quote(&message)
+                quote(message)
             ))?;
             notes.push(format!("Committed what the agent left uncommitted on {}.", self.name));
         }
