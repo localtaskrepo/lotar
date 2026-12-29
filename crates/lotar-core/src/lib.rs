@@ -1,6 +1,7 @@
 // Library-only lint (shared lint levels live in Cargo.toml [lints]), as in
 // crates/lotar-lib/src/lib.rs.
 #![warn(clippy::needless_pass_by_value)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)"))]
 
 //! The core of the lotar library (DEV-499): config, storage, tasks, output
 //! and the REST types. It never depends on the layers above it

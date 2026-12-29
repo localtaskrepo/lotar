@@ -509,7 +509,7 @@ impl Git {
     }
 
     fn run(&self, args: &[&str]) -> Result<Vec<u8>, String> {
-        let output = self.command(args).stdin(Stdio::null()).output().map_err(|e| format!("Cannot run git: {e}"))?;
+        let output = crate::utils::spawn::output(&mut self.command(args)).map_err(|e| format!("Cannot run git: {e}"))?;
         if !output.status.success() {
             return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
         }
@@ -585,12 +585,7 @@ impl Git {
         if blobs.is_empty() {
             return Ok(());
         }
-        let mut child = self
-            .command(&["cat-file", "--batch"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
+        let mut child = crate::utils::spawn::spawn(self.command(&["cat-file", "--batch"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()))
             .map_err(|e| format!("Cannot run git cat-file: {e}"))?;
         let mut stdin = child.stdin.take().ok_or("git cat-file has no stdin")?;
         let request: String = blobs.iter().map(|(_, sha)| format!("{sha}\n")).collect();

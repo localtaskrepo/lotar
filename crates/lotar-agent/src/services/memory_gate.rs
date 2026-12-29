@@ -856,9 +856,7 @@ fn with_load(mut reading: MemoryReading, config: &AgentMemoryGateConfig, read_lo
 /// `/proc/loadavg` on Linux) and the cores; a load that can't be read holds nothing.
 fn read_load() -> Option<Load> {
     #[cfg(target_os = "macos")]
-    let raw = std::process::Command::new("/usr/sbin/sysctl")
-        .args(["-n", "vm.loadavg"])
-        .output()
+    let raw = crate::utils::spawn::output(std::process::Command::new("/usr/sbin/sysctl").args(["-n", "vm.loadavg"]))
         .ok()
         .filter(|output| output.status.success())
         .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())?;
@@ -881,7 +879,8 @@ fn parse_loadavg(raw: &str) -> Option<(f64, f64)> {
 #[cfg(target_os = "macos")]
 fn read_system() -> AgentResult<MemoryReading> {
     let sysctl = |names: &[&str]| -> AgentResult<String> {
-        let output = std::process::Command::new("/usr/sbin/sysctl").arg("-n").args(names).output().map_err(|err| format!("sysctl did not run: {err}"))?;
+        let output = crate::utils::spawn::output(std::process::Command::new("/usr/sbin/sysctl").arg("-n").args(names))
+            .map_err(|err| format!("sysctl did not run: {err}"))?;
         if !output.status.success() {
             return Err(format!("sysctl failed: {}", String::from_utf8_lossy(&output.stderr).trim()).into());
         }

@@ -271,25 +271,12 @@ pub(super) fn run_command(
     cmd.current_dir(working_dir);
     clear_repository_env(&mut cmd);
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        unsafe {
-            cmd.pre_exec(|| {
-                if libc::setpgid(0, 0) != 0 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                Ok(())
-            });
-        }
-    }
-
     if should_stop_job(job_id) {
         return RunEnd::Stopped;
     }
     // Spawned outside the job registry's lock, which every job's events and
     // cancels take: a slow fork under load stalls none of them (DEV-1207).
-    let child = match cmd.spawn() {
+    let child = match crate::utils::git::spawn_in_process_group(&mut cmd) {
         Ok(child) => child,
         // A missing working directory and a missing program give the same OS error (DEV-2025).
         Err(err) if !working_dir.is_dir() => return RunEnd::Failed(format!("could not use the working directory '{}': {err}", working_dir.display())),

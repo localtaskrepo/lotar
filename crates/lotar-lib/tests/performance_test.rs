@@ -19,6 +19,7 @@
 //! make a run pass.
 
 #![allow(clippy::unwrap_used, reason = "test helpers outside #[test] fns")]
+#![allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)")]
 
 use predicates::prelude::*;
 use std::fs;

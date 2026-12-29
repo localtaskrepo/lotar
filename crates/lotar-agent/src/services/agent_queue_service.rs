@@ -4230,7 +4230,7 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
 /// Starts `cmd` and waits for it on a thread, so a long-lived `lotar serve`
 /// collects no defunct workers (DEV-1350, DEV-1388). Returns its pid.
 fn spawn_reaped(cmd: &mut Command) -> std::io::Result<u32> {
-    let mut child = cmd.spawn()?;
+    let mut child = crate::utils::spawn::spawn(cmd)?;
     let pid = child.id();
     thread::spawn(move || {
         let _ = child.wait();
@@ -4272,13 +4272,9 @@ fn complete_path_from_login_shell() {
 
 /// The PATH `shell -l` sets, or `None` when it fails or takes too long.
 fn login_shell_path(shell: &std::ffi::OsStr) -> Option<String> {
-    let mut child = Command::new(shell)
-        .args(["-l", "-c", &format!("printf '%s%s' '{LOGIN_PATH_MARKER}' \"$PATH\"")])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
+    let mut login = Command::new(shell);
+    login.args(["-l", "-c", &format!("printf '%s%s' '{LOGIN_PATH_MARKER}' \"$PATH\"")]);
+    let mut child = crate::utils::spawn::spawn(login.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())).ok()?;
     let mut stdout = child.stdout.take()?;
     // The pipe stays open while anything the profile started in the
     // background holds it (DEV-745), so the read gets the same deadline.

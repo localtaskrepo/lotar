@@ -80,7 +80,7 @@ fn session_ended() -> Option<bool> {
     let mut look = Command::new("/usr/bin/getconf");
     look.arg("DARWIN_USER_CACHE_DIR").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     // Without an exit code a signal ended it, which says nothing.
-    look.status().ok()?.code().map(|code| code != 0)
+    crate::utils::spawn::status(&mut look).ok()?.code().map(|code| code != 0)
 }
 
 #[cfg(not(target_os = "macos"))]

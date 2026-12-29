@@ -5,3 +5,9 @@ allow-dbg-in-tests = true
 # lotar's own setting (standards configs/rust/README.md: a per-repo line): its error enums are larger than
 # clippy's default of 128 bytes.
 large-error-threshold = 200
+# lotar's own setting: every process starts through one place (DEV-2319).
+disallowed-methods = [
+    { path = "std::process::Command::spawn", reason = "use lotar_core::utils::spawn::spawn: on macOS a child started at the same time can inherit its pipes" },
+    { path = "std::process::Command::output", reason = "use lotar_core::utils::spawn::output, or git_command for git" },
+    { path = "std::process::Command::status", reason = "use lotar_core::utils::spawn::status, or git_command for git" },
+]

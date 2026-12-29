@@ -2812,7 +2812,7 @@ fn execute_prepared_run(run: PreparedRun, ticket_id: &str) -> LoTaRResult<Option
     #[cfg(windows)]
     windows_async_stdio::detach_stdio_for_async_children();
     cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
-    let child = cmd.spawn().map_err(|e| LoTaRError::ValidationError(format!("Failed to spawn async run command: {e}")))?;
+    let child = crate::utils::spawn::spawn(&mut cmd).map_err(|e| LoTaRError::ValidationError(format!("Failed to spawn async run command: {e}")))?;
     spawn_async_run_monitor(child, ticket_id.to_string());
     Ok(None)
 }

@@ -611,7 +611,8 @@ pub(crate) fn wake(name: &str, host: &AgentHostConfig, now: Timestamp) -> bool {
         return false;
     }
     let shell = std::env::var_os("SHELL").filter(|shell| !shell.is_empty()).unwrap_or_else(|| "/bin/sh".into());
-    let spawned = Command::new(shell).arg("-lc").arg(command).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    let mut wake = Command::new(shell);
+    let spawned = crate::utils::spawn::spawn(wake.arg("-lc").arg(command).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()));
     match spawned {
         Ok(mut child) => {
             std::thread::spawn(move || {

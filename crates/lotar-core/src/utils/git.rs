@@ -359,7 +359,7 @@ pub fn spawn_in_process_group(command: &mut Command) -> std::io::Result<Child> {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    command.spawn()
+    super::spawn::spawn(command)
 }
 
 /// Kills a child started by [`spawn_in_process_group`] together with its
@@ -461,7 +461,7 @@ pub fn kill_process_tree(pid: u32) {
     kill_tree(pid, &[]);
     #[cfg(windows)]
     {
-        let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let _ = super::spawn::output(Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]));
     }
 }
 
@@ -547,7 +547,7 @@ fn kill_tree(root: u32, known: &[i32]) {
 /// Every process below `roots`, from the process table `ps` lists.
 #[cfg(unix)]
 fn descendants(roots: &[i32]) -> Vec<i32> {
-    let Ok(ps) = Command::new("ps").args(["-A", "-o", "pid=", "-o", "ppid="]).stdin(Stdio::null()).stderr(Stdio::null()).output() else {
+    let Ok(ps) = super::spawn::output(Command::new("ps").args(["-A", "-o", "pid=", "-o", "ppid="])) else {
         return Vec::new();
     };
     let pairs: Vec<(i32, i32)> = String::from_utf8_lossy(&ps.stdout)

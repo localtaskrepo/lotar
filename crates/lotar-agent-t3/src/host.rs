@@ -90,7 +90,8 @@ impl Forward {
         crate::storage::safety::check_no_storage_lock("ssh forward");
         let local =
             std::net::TcpListener::bind("127.0.0.1:0").and_then(|listener| listener.local_addr()).map_err(|err| format!("no free local port: {err}"))?.port();
-        let mut child = Command::new(Ssh::program())
+        let mut forward = Command::new(Ssh::program());
+        forward
             .args(Ssh::options())
             .args(Ssh::own_connection())
             .args(["-N", "-o", "ExitOnForwardFailure=yes", "-L"])
@@ -98,9 +99,8 @@ impl Forward {
             .arg(&ssh.target)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|err| format!("could not run {}: {err}", Ssh::program().display()))?;
+            .stderr(Stdio::piped());
+        let mut child = crate::utils::spawn::spawn(&mut forward).map_err(|err| format!("could not run {}: {err}", Ssh::program().display()))?;
         let started = Instant::now();
         while started.elapsed() < Duration::from_secs(15) {
             if let Ok(Some(_)) = child.try_wait() {

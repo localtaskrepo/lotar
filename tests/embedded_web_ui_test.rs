@@ -2,6 +2,8 @@
 //! (DEV-497), so the tests that need real assets run the binary. They need
 //! `npm run build:web` first, like every Rust build that embeds the UI.
 
+#![allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)")]
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};

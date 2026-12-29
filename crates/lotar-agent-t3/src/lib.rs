@@ -4,6 +4,8 @@
 //! the [`RunnerBackend`] the job service calls; [`register`] hands it to the
 //! job service.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)"))]
+
 // `crate::services` and the like resolve as they did inside lotar-agent.
 use crate::config::AgentConfigExt;
 use crate::errors::AgentResult;

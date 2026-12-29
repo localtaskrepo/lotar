@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:55:04.716222+00:00
-modified: 2026-12-29T15:07:41.752489+00:00
+modified: 2026-12-29T15:08:58.558826+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-2307
   - DEV-2312
   - DEV-2314
+  - DEV-2305
 comments:
 - date: 2026-12-29T12:11:03.191554+00:00
   author: claude
@@ -207,4 +208,9 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-29T15:08:58.558826+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2305"]}'
 fix_provider: claude

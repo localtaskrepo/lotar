@@ -2,6 +2,7 @@
 // helpers routinely take owned values for convenience, so this stays off for
 // integration tests.
 #![warn(clippy::needless_pass_by_value)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)"))]
 
 // A designated runner (LOTAR_REQUIRE_GIT=1, set by CI) must never end up with
 // git-dependent tests compiled out: build.rs panics under that env when the

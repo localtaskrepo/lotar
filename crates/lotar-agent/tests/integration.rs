@@ -6,6 +6,7 @@
 //! those windows_regressions.rs declares.
 
 #![allow(clippy::unwrap_used, reason = "test helpers outside #[test] fns")]
+#![allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)")]
 
 // For core's test environment, which names `crate::config` and `crate::utils`.
 use lotar_agent::{config, utils};

@@ -638,13 +638,9 @@ pub fn probe_antigravity_usage(
     job_id: Option<&str>,
     now: Timestamp,
 ) -> AgentResult<Vec<UsageReading>> {
-    let mut child = std::process::Command::new(program)
-        .args(["usage", "--json"])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|err| format!("starting {} usage --json: {err}", program.display()))?;
+    let mut usage = std::process::Command::new(program);
+    usage.args(["usage", "--json"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    let mut child = crate::utils::spawn::spawn(&mut usage).map_err(|err| format!("starting {} usage --json: {err}", program.display()))?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let read_stream = |pipe: Option<std::process::ChildStdout>| {

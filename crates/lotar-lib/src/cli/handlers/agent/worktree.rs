@@ -301,7 +301,7 @@ impl AgentHandler {
             command.args(program_args).current_dir(&wt.path).stdin(std::process::Stdio::null()).stdout(std::io::stderr());
             crate::utils::git::clear_repository_env(&mut command);
             let build_dir = repo_root.as_deref().and_then(|root| agent_job_service::build_root_dir(root, std::path::Path::new(&wt.path)));
-            let status = command.status();
+            let status = crate::utils::spawn::status(&mut command);
             // `cargo clean` deletes a build root link, not the build (DEV-762).
             if let Some(dir) = build_dir
                 && let Err(err) = agent_job_service::relink_build_root_dir(std::path::Path::new(&wt.path), &dir)

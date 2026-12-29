@@ -5,12 +5,16 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:53:44.295630+00:00
-modified: 2026-12-29T13:22:53.578925+00:00
+modified: 2026-12-29T15:09:00.815181+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2271
   - DEV-2287
+  - DEV-2306
+  - DEV-2307
+  - DEV-2312
+  - DEV-2314
 comments:
 - date: 2026-12-29T12:10:47.005091+00:00
   author: claude
@@ -97,6 +101,34 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261229T131901.122Z-18
+- date: 2026-12-29T15:08:58.185089+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2305` is in `main`.
+
+    - Rebased `agent/DEV-2305` onto `main` (`9cde42477c37`): `f07fa17df289`
+    - Waited 21 min after CI for the merge of DEV-2307, then DEV-2314, then DEV-2312, then DEV-2306 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `f07fa17df289`: https://github.com/localtaskrepo/lotar/actions/runs/52541313689
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2305` onto `main` (`7d506f77aee0`): `697b5d3d3d58`
+    - The CI run passed on `f07fa17df289`, and the rebase onto `main` was clean: `697b5d3d3d58` landed without a new run
+    - Fast-forwarded `main` to `697b5d3d3d58`
+    - Amended the pending `.tasks` changes into the merged commit: `0fe8b0347c22`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0fe8b0347
+      what: 'DEV-2305 Scan and Configuration pages: edits made while settings still load or save are lost without a message'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52541313689, on `f07fa17df289` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52541313689, on `f07fa17df289` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52541313689, on `f07fa17df289` before a clean rebase'
 references:
 - file: view/pages/ScanView.vue
 - file: view/pages/ConfigView.vue
@@ -157,6 +189,7 @@ tags:
 - web-ui
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-29T10:53:47.895324+00:00
   actor: claude
@@ -448,4 +481,15 @@ history:
   - field: tags
     old: web-ui, ui, spare, review-passed
     new: web-ui, ui, spare
+- at: 2026-12-29T15:08:58.557914+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2306","DEV-2307","DEV-2312","DEV-2314"]}'
+- at: 2026-12-29T15:09:00.815181+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, spare
+    new: web-ui, ui, spare, live-pending
 fix_provider: claude

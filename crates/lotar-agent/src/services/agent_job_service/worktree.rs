@@ -1093,7 +1093,7 @@ pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, 
             clear_repository_env(&mut command);
             let place = wt.path.display();
             let build_dir = resolve_repo_root(tasks_dir).and_then(|root| build_root_dir(&root, &wt.path));
-            let output = command.output();
+            let output = crate::utils::spawn::output(&mut command);
             if let Some(dir) = build_dir {
                 let _ = relink_build_root_dir(&wt.path, &dir);
             }

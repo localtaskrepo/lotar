@@ -4,5 +4,6 @@
 //! its tests must run on Windows; each needs just the public library API.
 
 #![allow(clippy::unwrap_used, reason = "test helpers outside #[test] fns")]
+#![allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)")]
 
 mod automation_async_run_test;

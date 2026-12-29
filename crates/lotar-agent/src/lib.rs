@@ -1,6 +1,7 @@
 // Library-only lint (shared lint levels live in Cargo.toml [lints]), as in
 // crates/lotar-lib/src/lib.rs.
 #![warn(clippy::needless_pass_by_value)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "tests may start processes directly; what lotar starts goes through utils::spawn (DEV-2319)"))]
 
 //! Agent jobs, their queue and runner, and automation (DEV-634), on the task
 //! services of crates/lotar-tasks. [`install_hooks`] connects the task

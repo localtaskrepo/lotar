@@ -243,6 +243,7 @@ fn main() {
 
     #[cfg(unix)]
     let parent = std::os::unix::process::parent_id();
+    #[expect(clippy::disallowed_methods, reason = "this process starts one child, from its only thread (DEV-2319)")]
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(err) => {

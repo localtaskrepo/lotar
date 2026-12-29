@@ -658,7 +658,8 @@ impl Bridge {
             let _ = std::fs::remove_file(&local);
             return Err(err);
         }
-        let mut child = Command::new(Ssh::program())
+        let mut forward = Command::new(Ssh::program());
+        forward
             .args(Ssh::options())
             .args(Ssh::own_connection())
             .args(["-N", "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes", "-R"])
@@ -666,9 +667,8 @@ impl Bridge {
             .arg(&ssh.target)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|err| format!("could not run {}: {err}", Ssh::program().display()))?;
+            .stderr(Stdio::null());
+        let mut child = crate::utils::spawn::spawn(&mut forward).map_err(|err| format!("could not run {}: {err}", Ssh::program().display()))?;
         let started = Instant::now();
         loop {
             if let Ok(Some(status)) = child.try_wait() {
@@ -779,7 +779,8 @@ fn accept(_: UnixListener, _: (PathBuf, BTreeMap<String, String>), _: Arc<Atomic
 fn serve(stream: std::os::unix::net::UnixStream, (program, env): &(PathBuf, BTreeMap<String, String>)) -> Option<Child> {
     use std::io::{Read as _, Write as _};
     let _ = stream.set_nonblocking(false);
-    let mut child = Command::new(program).arg("mcp").envs(env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut mcp = Command::new(program);
+    let mut child = crate::utils::spawn::spawn(mcp.arg("mcp").envs(env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())).ok()?;
     let (mut stdin, mut stdout) = (child.stdin.take()?, child.stdout.take()?);
     let mut reader = stream.try_clone().ok()?;
     let mut writer = stream;

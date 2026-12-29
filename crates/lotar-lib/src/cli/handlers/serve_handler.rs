@@ -384,7 +384,7 @@ fn open_browser(url: &str) -> LoTaRResult<()> {
 /// Spawns the command and waits for it on a thread, so a long-lived serve
 /// keeps no zombie child (DEV-1351).
 fn spawn_reaped(cmd: &mut std::process::Command) -> LoTaRResult<std::thread::JoinHandle<Option<std::process::ExitStatus>>> {
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut child = crate::utils::spawn::spawn(cmd).map_err(|e| e.to_string())?;
     Ok(std::thread::spawn(move || child.wait().ok()))
 }
 
