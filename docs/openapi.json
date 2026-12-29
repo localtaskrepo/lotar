@@ -7159,11 +7159,11 @@
           },
           "deleted": {
             "type": "boolean",
-            "description": "Whether the blob was reclaimed (no task still references its content hash)."
+            "description": "Whether the stored file was deleted: no task has it as an attachment any more, and no description or comment links it as `attachment:<name>`."
           },
           "still_referenced": {
             "type": "boolean",
-            "description": "Whether another task still references the same content hash."
+            "description": "Whether the stored file is still in use and was kept: a task has it as an attachment, or a description or comment links it as `attachment:<name>`, also on the task it was removed from. Any name with the same content hash counts, and so do archived and deleted tasks and deleted comments."
           }
         },
         "required": [

@@ -188,6 +188,7 @@ TEXT
 ```
 
 - The web UI resolves the link against the ticket's own attachments, in comments, questions, answers and reviews as in the description. Name an attachment of the same ticket.
+- A linked file stays stored when its attachment is removed; see [task](./task.md).
 - Text views (`lotar show`, `lotar comment`, MCP, REST) keep the Markdown as written.
 
 ## Edit, delete and restore

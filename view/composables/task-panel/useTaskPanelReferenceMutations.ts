@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import type { TaskDTO } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { itemAt } from '../../utils/lookup'
-import { attachmentDisplayName, fileToBase64, normalizeUrlCandidate } from '../../utils/taskAttachments'
+import { fileToBase64, normalizeUrlCandidate } from '../../utils/taskAttachments'
 import type { RequestScope } from '../useTaskComments'
 
 interface UseTaskPanelReferenceMutationsOptions {
@@ -38,13 +38,11 @@ export interface TaskPanelReferenceMutationsApi {
     linkReferences: ComputedRef<NonNullable<TaskDTO['references']>>
     attachmentsUploading: Ref<boolean>
     addingLinkReferences: Ref<boolean>
-    removingAttachmentPath: Ref<string | null>
     removingLinkUrl: Ref<string | null>
     uploadProgress: Ref<UploadProgressEntry[]>
     applyReferencesFromTaskResponse: (updated: Partial<TaskDTO> | null | undefined) => void
     /** DEV-995: forget the removals in flight when the panel switches tickets. */
     resetPendingRemovals: () => void
-    removeAttachment: (relPath: string) => Promise<void>
     removeLinkReference: (url: string) => Promise<void>
     /** Upload files; resolves with the stored names of the ones that worked. */
     uploadFiles: (files: File[]) => Promise<string[]>
@@ -64,7 +62,6 @@ export function useTaskPanelReferenceMutations(
 
     const attachmentsUploading = ref(false)
     const addingLinkReferences = ref(false)
-    const removingAttachmentPath = ref<string | null>(null)
     const removingLinkUrl = ref<string | null>(null)
     const uploadProgress = ref<UploadProgressEntry[]>([])
 
@@ -97,40 +94,6 @@ export function useTaskPanelReferenceMutations(
         else Object.assign(task, updated)
         applyReferencesFromTaskResponse(updated)
         options.emitUpdated(updated)
-    }
-
-    async function removeAttachment(relPath: string) {
-        const path = (relPath || '').trim()
-        if (!path) return
-        if (attachmentsUploading.value) return
-        if (removingAttachmentPath.value) return
-        if (options.rejectDeletedMutation('removing attachments')) return
-
-        if (mode.value !== 'edit' || !task.id) {
-            showToast('Save the task before removing attachments')
-            return
-        }
-
-        const id = task.id
-        const current = options.requestScope(id)
-        removingAttachmentPath.value = path
-        try {
-            const response = await api.removeTaskAttachment({ id, stored_path: path })
-            applyResponseTask(current, response.task)
-            const name = attachmentDisplayName(path)
-            if (response.deleted) {
-                showToast(`Removed ${name}`)
-            } else if (response.still_referenced) {
-                showToast(`Removed ${name} (file kept: used by other tasks)`)
-            } else {
-                showToast(`Removed ${name} (file may already be gone)`)
-            }
-        } catch (error: unknown) {
-            console.warn('Failed to remove attachment', { path, error })
-            showToast('Failed to remove attachment')
-        } finally {
-            if (current()) removingAttachmentPath.value = null
-        }
     }
 
     /** `id` and `current` are captured once per batch: every link goes to the ticket it was dropped on. */
@@ -329,7 +292,6 @@ export function useTaskPanelReferenceMutations(
     }
 
     function resetPendingRemovals() {
-        removingAttachmentPath.value = null
         removingLinkUrl.value = null
     }
 
@@ -338,12 +300,10 @@ export function useTaskPanelReferenceMutations(
         linkReferences,
         attachmentsUploading,
         addingLinkReferences,
-        removingAttachmentPath,
         removingLinkUrl,
         uploadProgress,
         applyReferencesFromTaskResponse,
         resetPendingRemovals,
-        removeAttachment,
         removeLinkReference,
         uploadFiles,
         addUrls,

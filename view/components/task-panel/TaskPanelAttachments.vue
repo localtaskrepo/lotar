@@ -164,7 +164,7 @@
             class="task-panel__attachment-remove task-panel__gallery-action"
             :aria-label="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
             :title="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
-            :disabled="attachmentsUploading || removingAttachmentPath === (entry.attachment || '')"
+            :disabled="attachmentsUploading"
             @click.prevent.stop="deferredRemoval.remove(entry.attachment || '')"
           >
             <IconGlyph name="close" />
@@ -210,7 +210,7 @@
             class="task-panel__attachment-remove"
             :aria-label="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
             :title="`Remove attachment ${attachmentDisplayName(entry.attachment || '')}`"
-            :disabled="attachmentsUploading || removingAttachmentPath === (entry.attachment || '')"
+            :disabled="attachmentsUploading"
             @click.prevent.stop="deferredRemoval.remove(entry.attachment || '')"
           >
             <IconGlyph name="close" />
@@ -281,7 +281,6 @@ const {
   linkReferences,
   attachmentsUploading,
   addingLinkReferences,
-  removingAttachmentPath,
   removingLinkUrl,
   uploadProgress,
   removeLinkReference,

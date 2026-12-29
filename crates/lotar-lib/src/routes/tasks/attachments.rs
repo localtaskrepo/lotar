@@ -175,10 +175,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                         return bad_request(format!("Task '{}' does not reference attachment '{}'", payload.id, payload.stored_path));
                     }
                     let hash_tag = AttachmentService::extract_hash_tag(&payload.stored_path);
-                    let still_referenced = match hash_tag.as_deref() {
-                        Some(hash) => AttachmentService::is_hash_referenced(&storage, &root, hash),
-                        None => false,
-                    };
+                    let still_referenced = AttachmentService::is_attachment_referenced(&storage, &root, &payload.stored_path);
 
                     let mut deleted = false;
                     if !still_referenced {

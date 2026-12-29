@@ -2,9 +2,11 @@ use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
+use crate::storage::task::Task;
 use crate::storage::{DeletionFilter, TaskFilter};
 use crate::types::ReferenceEntry;
 use crate::utils::time;
+use pulldown_cmark::{Event, Options, Parser, Tag};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -257,30 +259,34 @@ impl AttachmentService {
         Some(hash.to_ascii_lowercase())
     }
 
-    /// Typed refcount over MANAGED `attachment` entries that belong to the
-    /// SAME attachments store as `store_root`. Repository `file` entries
-    /// never keep a blob alive, and neither do same-hash references whose
-    /// tasks resolve to a different project-configured store: content-hash
-    /// names are only unique within one store, so a blob re-created in
-    /// another store must not block reclamation here (and vice versa).
-    /// Tasks sharing one configured store root still protect each other.
-    /// Soft-deleted tombstones COUNT as live references (DEV-92): their
-    /// blobs must survive until the task is hard-deleted or restored and
-    /// the reference removed. Archived tasks count too (DEV-1874). Any
-    /// resolution failure (unparseable id, ambiguous location, config or
-    /// store error) counts conservatively as a live reference so a blob is
-    /// never deleted on uncertain grounds.
-    pub fn is_hash_referenced(storage: &Storage, store_root: &Path, hash_tag: &str) -> bool {
-        let target = hash_tag.trim();
-        if target.len() != 32 || !target.bytes().all(|b: u8| b.is_ascii_hexdigit()) {
-            return false;
-        }
-        let target = target.to_ascii_lowercase();
+    /// Whether a task still uses the stored file `stored_name` of the store
+    /// `store_root`: by a MANAGED `attachment` entry, or by a link or picture
+    /// to `attachment:<name>` in its description or a comment (DEV-2264).
+    /// Names with the same content hash share one file (DEV-1439); a name
+    /// without a hash is compared as it is. Repository `file` entries never
+    /// keep a blob alive, and neither do uses by tasks that resolve to a
+    /// different project-configured store: content-hash names are only unique
+    /// within one store, so a blob re-created in another store must not block
+    /// reclamation here (and vice versa). Tasks sharing one configured store
+    /// root still protect each other. Soft-deleted tombstones COUNT (DEV-92):
+    /// their blobs must survive until the task is hard-deleted or restored
+    /// and the use removed. Archived tasks count too (DEV-1874), and so do
+    /// deleted comments, which can be restored. Any resolution failure
+    /// (unparseable id, ambiguous location, config or store error) counts
+    /// conservatively as a use so a blob is never deleted on uncertain
+    /// grounds.
+    pub fn is_attachment_referenced(storage: &Storage, store_root: &Path, stored_name: &str) -> bool {
+        let stored_name = stored_name.trim();
+        let hash = Self::extract_hash_tag(stored_name);
+        let is_target = |name: &str| match &hash {
+            Some(hash) => Self::extract_hash_tag(name).as_ref() == Some(hash),
+            None => name.trim() == stored_name,
+        };
         let store_canonical = store_root.canonicalize().unwrap_or_else(|_| store_root.to_path_buf());
         let all = storage.search(&TaskFilter { deletion: DeletionFilter::All, archived: ArchiveFilter::All, ..Default::default() });
         for (id, task) in all {
-            let has_match =
-                task.references.iter().any(|reference| reference.attachment.as_deref().and_then(Self::extract_hash_tag).is_some_and(|hash| hash == target));
+            let has_match = task.references.iter().filter_map(|reference| reference.attachment.as_deref()).any(is_target)
+                || task_texts(&task).any(|text| links_attachment(text, is_target));
             if !has_match {
                 continue;
             }
@@ -681,6 +687,27 @@ impl std::fmt::Display for AttachmentPathError {
             AttachmentPathError::RootUnavailable(msg) => f.write_str(msg),
         }
     }
+}
+
+/// The Markdown texts of a task that can show an attachment.
+fn task_texts(task: &Task) -> impl Iterator<Item = &str> {
+    let comments = task.comments.iter().flat_map(|comment| {
+        let note = comment.answer.as_ref().and_then(|answer| answer.note.as_deref());
+        std::iter::once(comment.text.as_str()).chain(note)
+    });
+    task.description.as_deref().into_iter().chain(comments)
+}
+
+/// Whether `text` has a Markdown link or picture to `attachment:<name>` with
+/// a name `is_target` accepts. As in the web UI, a name in prose or code is
+/// no link.
+fn links_attachment(text: &str, is_target: impl Fn(&str) -> bool) -> bool {
+    // Most texts link nothing; don't parse those.
+    text.contains("attachment")
+        && Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES).any(|event| match event {
+            Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => dest_url.strip_prefix("attachment:").is_some_and(&is_target),
+            _ => false,
+        })
 }
 
 fn strip_hash_suffix(stem: &str) -> Option<&str> {

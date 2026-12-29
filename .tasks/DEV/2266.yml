@@ -1,11 +1,11 @@
 title: Saving automation rules in the web UI deletes rules added to the file since the page loaded, without a warning
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-29T07:25:38.940419+00:00
-modified: 2026-12-29T07:57:38.582128+00:00
+modified: 2026-12-29T08:44:39.947501+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -16,6 +16,8 @@ relationships:
   - DEV-2268
   - DEV-2257
   - DEV-2270
+  - DEV-2034
+  - DEV-2260
 comments:
 - date: 2026-12-29T07:46:06.512728+00:00
   author: claude
@@ -104,6 +106,46 @@ comments:
 - date: 2026-12-29T07:57:38.582128+00:00
   author: claude
   text: 'DEV-2270 (commit 0aec2de1d, not merged yet) also changes `docs/openapi.json` and `view/api/types.ts`: the scan entry and target get a `comment` field. A trial merge of both branches has no conflicts.'
+- date: 2026-12-29T08:43:41.041134+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/52478489310 failed on `d7939e57e98b`, and again when its failed jobs reran. Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 52478489310 --log-failed --attempt 2`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7083579Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7083730Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7084083Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7084472Z         dev2034_bom_test::rest_reads_marked_files_like_plain_ones\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7084756Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7085128Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3281 filtered out; finished in 0.03s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7085666Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7086012Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7086873Z     ⚠️  Home config permissions are too open (mode 644). Run chmod 600 /tmp/.lotar-test-scratch/103985-1798533584680205083/.tmpK22GT9/home/.lotar\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7087421Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7088185Z     thread 'dev2034_bom_test::rest_reads_marked_files_like_plain_ones' (103987) panicked at crates/lotar-lib/tests/dev2034_bom_test.rs:193:5:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7088966Z     the mark changes: [\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7089472Z         \"/api/automation/show\",\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7089758Z     ]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7089985Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7090300Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7090866Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7091416Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7091967Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7093164Z        2: <integration::dev2034_bom_test::rest_reads_marked_files_like_plain_ones::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7094064Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7094793Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7095717Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7096087Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:44.7096482Z   Cancelling due to test failure: 3 tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5384393Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5385469Z      Summary [ 147.125s] 3255/5191 tests run: 3254 passed (1 slow, 2 leaky), 1 failed, 0 skipped\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5386614Z         FAIL [   0.031s] (3252/5191) lotar-lib::integration dev2034_bom_test::rest_reads_marked_files_like_plain_ones\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5387148Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5387306Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5387391Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5387698Z     test dev2034_bom_test::rest_reads_marked_files_like_plain_ones ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5387908Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5388030Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5388134Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5388211Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5388460Z         dev2034_bom_test::rest_reads_marked_files_like_plain_ones\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5388657Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5388907Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3281 filtered out; finished in 0.03s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5389260Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5389498Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5390086Z     ⚠️  Home config permissions are too open (mode 644). Run chmod 600 /tmp/.lotar-test-scratch/103985-1798533584680205083/.tmpK22GT9/home/.lotar\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5390442Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5390905Z     thread 'dev2034_bom_test::rest_reads_marked_files_like_plain_ones' (103987) panicked at crates/lotar-lib/tests/dev2034_bom_test.rs:193:5:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5391410Z     the mark changes: [\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5391646Z         \"/api/automation/show\",\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5391858Z     ]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5392021Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5392255Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5392648Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5393389Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5393772Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5394358Z        2: <integration::dev2034_bom_test::rest_reads_marked_files_like_plain_ones::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5394944Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5395451Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5396109Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5396464Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5397150Z warning: 1936/5191 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5495306Z error: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T08:39:47.5521769Z ##[error]Process completed with exit code 100.\n```\n\n- Rebased `agent/DEV-2266` onto `main` (`b9e183278a13`): `d7939e57e98b`\n- Waited 4 min after CI for the merge of DEV-2257 to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52478489310'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52478489310'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52478489310'
+    next: The merge agent takes over in a new session
+- date: 2026-12-29T08:44:18.086508+00:00
+  author: claude
+  text: |-
+    Not merged: the branch breaks an existing test, so it goes back to `@fix`.
+
+    - **Failure:** `dev2034_bom_test::rest_reads_marked_files_like_plain_ones` failed twice on CI at `d7939e57e`. It passes on main: the [run on `b9e183278`](https://github.com/localtaskrepo/lotar/actions/runs/52476887471), the commit this branch sits on, is green.
+    - **Cause:** the test wants `/api/automation/show` to answer the same for a rules file with and without a UTF-8 byte order mark (DEV-2034). The new `version` is a hash of the raw bytes (`version_of` in `crates/lotar-agent/src/automation/persistence.rs`), so the mark changes it.
+    - **Suggested fix:** leave a leading mark out of the hash in `version_of`, which both the read and the save use. The mark isn't a rule change, so no lost rule goes unnoticed. Keep the test as it is.
+    - **Test it with:** `cargo nextest run --cargo-profile dev -E 'test(/^dev2034_bom_test::/) or test(/^dev2266_automation_stale_save_test::/)'`
+    - **Still unknown:** CI stopped at this failure, so 1936 of 5191 Rust tests didn't run. Smoke and UI unit tests passed.
+    - **Main moved on** to `aff46f652` (DEV-2257, DEV-2260), so the branch needs a rebase before the next merge.
+    - Nothing was merged or pushed to main.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: 'no verdict of its own; its CI job Rust Quality Checks failed at the tests: https://github.com/localtaskrepo/lotar/actions/runs/52478489310'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'dev2034_bom_test::rest_reads_marked_files_like_plain_ones, on CI: https://github.com/localtaskrepo/lotar/actions/runs/52478489310'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52478489310'
+    next: '@fix: make the version ignore a leading byte order mark, run the dev2034 and dev2266 tests, commit; then review and merge again'
+  job: job-20261229T075438.434Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27946078ca69e39770856536979225415510ac66096af360389aaf830b2ada0a
 - attachment: automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png
@@ -131,6 +173,7 @@ references:
 - attachment: config-rules-conflict-before-light-1920.47d5921eb4fc15d2b6cf01d6b46fcd2b.png
 - attachment: config-rules-conflict-before-light-390.2df9aa9b46f35f0180a4be4e8d2a516d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada844cae0bce668fed6b004719e0ebad6e6648da0bcd8ab5f7f01daa07016af9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3a5950f750fdea5422b0ca176b69514d2a48682d71ce364837f956a0b13d119
 description: |-
   The web UI saves the whole rules file as it was when the page loaded. A rule that an agent, an editor, `git pull` or another tab added in between is deleted, and the save reports success.
 
@@ -158,6 +201,7 @@ tags:
 - web-ui
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-29T07:26:11.303048+00:00
   actor: claude
@@ -260,4 +304,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2270"]}'
+- at: 2026-12-29T08:43:44.383045+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3a5950f750fdea5422b0ca176b69514d2a48682d71ce364837f956a0b13d119
+- at: 2026-12-29T08:44:21.769405+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2034","DEV-2260"]}'
+- at: 2026-12-29T08:44:36.301074+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, web-ui, spare, ui
+    new: automation, web-ui, spare, ui, live-pending
+- at: 2026-12-29T08:44:39.947501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
 fix_provider: claude

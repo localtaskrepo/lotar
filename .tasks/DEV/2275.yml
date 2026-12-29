@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T07:54:55.105810+00:00
-modified: 2026-12-29T08:05:35.262932+00:00
+modified: 2026-12-29T08:44:00.235768+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -45,6 +45,7 @@ comments:
   job: job-20261229T075528.070Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa76d5c5ba1d5894626565ed44b8398731c1d32545e514b55e0668dee35d5abc2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1530f95d809e1790e3d0aa2c54e1ca61ad3f9c983414361e14038e1382a134e6
 description: |-
   The test failed once in the merge checks of DEV-2258 and passed when the same commit ran again.
 
@@ -120,4 +121,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T08:44:00.235768+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1530f95d809e1790e3d0aa2c54e1ca61ad3f9c983414361e14038e1382a134e6
 fix_provider: claude

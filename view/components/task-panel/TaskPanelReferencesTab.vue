@@ -1067,7 +1067,7 @@ async function removeReference(reference: ReferenceEntry) {
       if (response.deleted) {
         showToast(`Removed ${name}`)
       } else if (response.still_referenced) {
-        showToast(`Removed ${name} (file kept: used by other tasks)`)
+        showToast(`Removed ${name} (file kept: still in use)`)
       } else {
         showToast(`Removed ${name} (file may already be gone)`)
       }

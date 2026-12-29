@@ -360,18 +360,17 @@ fn attachment_reachability_counts_tombstones() {
     let mut storage = Storage::try_open(&fx.tasks_dir).unwrap();
     let (name, _created) = AttachmentService::store_bytes(&fx.tasks_dir.join("@attachments"), "doc.txt", b"shared").unwrap();
     let _attach = AttachmentService::attach_managed_reference(&mut storage, &id, &name).unwrap();
-    let hash = AttachmentService::extract_hash_tag(&name).unwrap();
     let root = fx.tasks_dir.join("@attachments");
-    assert!(AttachmentService::is_hash_referenced(&storage, &root, &hash));
+    assert!(AttachmentService::is_attachment_referenced(&storage, &root, &name));
 
     // Soft delete keeps the blob reachable through the tombstone.
     TaskService::delete(&mut storage, &id, None).unwrap();
-    assert!(AttachmentService::is_hash_referenced(&storage, &root, &hash), "tombstone still references its blob");
+    assert!(AttachmentService::is_attachment_referenced(&storage, &root, &name), "tombstone still references its blob");
 
     // Hard delete releases the reference; the blob file itself remains
     // untouched by deletion.
     TaskService::delete_with_options(&mut storage, &id, None, true).unwrap();
-    assert!(!AttachmentService::is_hash_referenced(&storage, &root, &hash));
+    assert!(!AttachmentService::is_attachment_referenced(&storage, &root, &name));
     assert!(root.join(&name).exists(), "hard delete never removes blobs");
 }
 
@@ -410,6 +409,100 @@ fn removing_an_attachment_keeps_a_file_an_archived_ticket_uses() {
     TaskService::restore(&mut storage, &ids[2], None).unwrap();
     assert_eq!(remove(&ids[2]), (true, false), "no ticket uses the file any more");
     assert!(!root.join(&name).exists());
+}
+
+/// DEV-2264: a picture or link in a description or comment uses the file too.
+#[test]
+fn removing_an_attachment_keeps_a_file_a_text_links() {
+    let fx = isolated_workspace();
+    let api = server();
+    let ids = ["remover", "other"].map(|title| rest_create(&api, "TP", title));
+    let root = fx.tasks_dir.join("@attachments");
+    let mut storage = Storage::try_open(&fx.tasks_dir).unwrap();
+    let post = |path: &str, body: Value| {
+        let resp = api.handle_request(&mk_req("POST", path, &[], body));
+        assert_eq!(resp.status, 200, "{path}: {}", String::from_utf8_lossy(&resp.body));
+        body_of(&resp)["data"].clone()
+    };
+    // Attach a new file, put `text` where `place` says, detach the file.
+    let mut remove_with = |case: &str, place: &str, holder: &str, text: &str| {
+        let (name, _created) = AttachmentService::store_bytes(&root, "shot.png", case.as_bytes()).unwrap();
+        let _attach = AttachmentService::attach_managed_reference(&mut storage, &ids[0], &name).unwrap();
+        let text = text.replace("NAME", &name).replace("HASH", &AttachmentService::extract_hash_tag(&name).unwrap());
+        match place {
+            "description" => post("/api/tasks/update", json!({"id": holder, "description": text})),
+            _ => post("/api/tasks/comment", json!({"id": holder, "text": text})),
+        };
+        let data = post("/api/tasks/attachments/remove", json!({"id": ids[0], "stored_path": name}));
+        let answer = (data["deleted"].as_bool().unwrap(), data["still_referenced"].as_bool().unwrap());
+        assert_eq!(root.join(&name).exists(), !answer.0, "{case}");
+        answer
+    };
+
+    let kept = (false, true);
+    for (case, place, holder, text) in [
+        ("comment on another ticket", "comment", &ids[1], "Look:\n\n![shot](attachment:NAME)"),
+        ("description of another ticket", "description", &ids[1], "![shot](attachment:NAME)"),
+        ("comment on the same ticket", "comment", &ids[0], "[shot](attachment:NAME)"),
+        ("description of the same ticket", "description", &ids[0], "![shot](<attachment:NAME> \"title\")"),
+        ("another name for the content", "comment", &ids[1], "![shot](attachment:other.HASH.png)"),
+        ("reference definition in a table", "comment", &ids[1], "| a |\n| - |\n| ![shot][s] |\n\n[s]: attachment:NAME"),
+    ] {
+        assert_eq!(remove_with(case, place, holder, text), kept, "{case}");
+    }
+
+    let deleted = (true, false);
+    for (case, text) in [("a name in prose", "See attachment:NAME"), ("a link in code", "`![shot](attachment:NAME)`"), ("another scheme", "[shot](file:NAME)")]
+    {
+        assert_eq!(remove_with(case, "comment", &ids[1], text), deleted, "{case}");
+    }
+}
+
+/// DEV-2264: a linking ticket counts archived or deleted, and so does a
+/// deleted comment, which can be restored; a hard delete lets go of the file.
+#[test]
+fn text_links_of_archived_and_deleted_tickets_keep_the_file() {
+    let fx = isolated_workspace();
+    let api = server();
+    let id = rest_create(&api, "TP", "holder");
+    let root = fx.tasks_dir.join("@attachments");
+    let (name, _created) = AttachmentService::store_bytes(&root, "shot.png", b"shot").unwrap();
+    let mut storage = Storage::try_open(&fx.tasks_dir).unwrap();
+    assert!(!AttachmentService::is_attachment_referenced(&storage, &root, &name));
+
+    let resp = api.handle_request(&mk_req("POST", "/api/tasks/comment", &[], json!({"id": id, "text": format!("![shot](attachment:{name})")})));
+    assert_eq!(resp.status, 200);
+    let resp = api.handle_request(&mk_req("POST", "/api/tasks/comment/delete", &[], json!({"id": id, "index": 0})));
+    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+    assert!(AttachmentService::is_attachment_referenced(&storage, &root, &name), "deleted comment");
+    TaskService::archive_with_receipt(&mut storage, &id, None, true).unwrap();
+    assert!(AttachmentService::is_attachment_referenced(&storage, &root, &name), "archived ticket");
+    TaskService::archive_with_receipt(&mut storage, &id, None, false).unwrap();
+    TaskService::delete(&mut storage, &id, None).unwrap();
+    assert!(AttachmentService::is_attachment_referenced(&storage, &root, &name), "deleted ticket");
+    TaskService::delete_with_options(&mut storage, &id, None, true).unwrap();
+    assert!(!AttachmentService::is_attachment_referenced(&storage, &root, &name), "no ticket left");
+}
+
+/// DEV-2264: a stored name without a content hash is compared as a name.
+#[test]
+fn removing_an_attachment_without_a_hash_keeps_a_file_in_use() {
+    let fx = isolated_workspace();
+    let api = server();
+    let ids = ["remover", "linking"].map(|title| rest_create(&api, "TP", title));
+    let root = fx.tasks_dir.join("@attachments");
+    std::fs::create_dir_all(&root).unwrap();
+    let mut storage = Storage::try_open(&fx.tasks_dir).unwrap();
+    for (name, text, deleted) in [("plain.png", "![shot](attachment:plain.png)", false), ("other.png", "![shot](attachment:another.png)", true)] {
+        std::fs::write(root.join(name), name).unwrap();
+        let _attach = AttachmentService::attach_managed_reference(&mut storage, &ids[0], name).unwrap();
+        let resp = api.handle_request(&mk_req("POST", "/api/tasks/comment", &[], json!({"id": ids[1], "text": text})));
+        assert_eq!(resp.status, 200);
+        let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", &[], json!({"id": ids[0], "stored_path": name})));
+        assert_eq!(resp.status, 200);
+        assert_eq!(body_of(&resp)["data"]["deleted"], deleted, "{name}");
+        assert_eq!(root.join(name).exists(), !deleted, "{name}");
+    }
 }
 
 /// DEV-1874: the link of an archived ticket breaks like any other.

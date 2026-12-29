@@ -188,8 +188,10 @@ vi.mock('../api/client', () => ({
     },
 }))
 
+const showToastMock = vi.hoisted(() => vi.fn())
+
 vi.mock('../components/toast', () => ({
-    showToast: vi.fn(),
+    showToast: showToastMock,
 }))
 
 vi.mock('../composables/useProjects', () => {
@@ -386,6 +388,21 @@ describe('TaskPanel typed reference kinds (DEV-61)', () => {
         expect(names).toContain('notes.txt')
         expect(names).not.toContain('docs/notes.txt')
 
+        wrapper.unmount()
+    })
+
+    it('says a kept file is still in use, not that another ticket uses it (DEV-2264)', async () => {
+        apiFixtures.removeTaskAttachmentMock.mockImplementationOnce(async () => ({
+            task: { ...apiFixtures.state.task, references: [] },
+            deleted: false,
+            still_referenced: true,
+        }))
+        const wrapper = await mountTaskPanel()
+        await openReferencesTab(wrapper)
+        await wrapper.find('.task-panel__reference-item button[aria-label^="Remove attachment "]').trigger('click')
+        await flushPromises()
+
+        expect(showToastMock).toHaveBeenLastCalledWith('Removed notes.txt (file kept: still in use)')
         wrapper.unmount()
     })
 

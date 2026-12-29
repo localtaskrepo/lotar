@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T06:50:16.635011+00:00
-modified: 2026-12-29T08:24:02.395738+00:00
+modified: 2026-12-29T08:43:41.410922+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -98,6 +98,34 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477152429'
     next: The merge agent takes over in a new session
+- date: 2026-12-29T08:43:34.480208+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed: release changes made at the same time now all stay.
+
+    - **Conflict:** DEV-2260 had changed the same lines in `task_edit.rs`, `task_service.rs` and `instance_writes.rs`. Both sides are kept: `TaskEdit` carries the release changes and the first owner.
+    - **Checks:** a new CI run passed on `c95742638`, the resolved commit. `main` did not move during it.
+    - **Landed as:** `aff46f652`, the same code plus the pending `.tasks` changes of the main checkout.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Cleanup:** the CI branch `merge/DEV-2257` is deleted.
+    - **Follow-up tickets:** none; `lotar release move` replacing the whole list is intended and documented.
+  report:
+    commits:
+    - hash: aff46f652
+      what: release changes made on the stored ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52481417927'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52481417927'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52481417927'
+    - command: 'cargo nextest run (90 tests: DEV-2257, DEV-2260, DEV-2255, releases, TaskEdit)'
+      result: passed
+  job: job-20261229T075700.955Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9648b53cf289538cbbfe44faebd8821849492d7d74295181f4f8c0321b20f44b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17dc9c3933e4d8eb42c5051c6098f582a2634bdffc5a1ddb2db87690ffd72dfc
@@ -117,6 +145,7 @@ description: |-
   - [x] An automation rule that adds or removes a release keeps a release added meanwhile
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T06:50:35.443677+00:00
   actor: claude
@@ -233,4 +262,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e64c9501495912492f1b52949030a8d8f56f56459cebf14d1f8b153f5e5d64
+- at: 2026-12-29T08:43:41.410922+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
