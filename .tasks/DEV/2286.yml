@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-29T09:30:41.585252+00:00
-modified: 2026-12-29T12:02:10.723129+00:00
+modified: 2026-12-29T12:11:29.996893+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -24,6 +24,7 @@ relationships:
   - DEV-2290
   - DEV-2293
   - DEV-1523
+  - DEV-2301
 comments:
 - date: 2026-12-29T09:48:22.837103+00:00
   author: claude
@@ -344,4 +345,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-29T12:11:29.996893+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2301"]}'
 fix_provider: claude

@@ -252,7 +252,6 @@ const hasSelection = computed(() => !!props.selectedSprintId)
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'update:selectedSprintId', value: number | null): void
   (e: 'update:activeTab', value: TabKey): void
   (e: 'update:burndownMetric', value: SprintMetric): void
   (e: 'update:velocityMetric', value: SprintMetric): void

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:31:34.527630+00:00
-modified: 2026-12-29T10:54:42.569600+00:00
+modified: 2026-12-29T12:10:51.071841+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1568
   - DEV-2266
   - DEV-2271
+  - DEV-2305
 comments:
 - date: 2026-12-29T09:56:46.073336+00:00
   author: claude
@@ -75,6 +76,12 @@ comments:
       reason: 151 UI unit specs and 52 smoke files (171 tests)
     next: merge
   job: job-20261229T103319.050Z-18
+- date: 2026-12-29T12:10:51.071841+00:00
+  author: claude
+  text: |-
+    DEV-2305 (`b14cf7711`) changes `ConfigView.vue` and `ScanView.vue` too: fields are locked while settings save or load.
+
+    - It merges with this branch without a conflict, so nothing to do here.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb171094f635cd145f7e86ac710727c2ecc799ca00b4efbdfa0f4622b07e03ce
 - attachment: assignee-picker-before-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png
@@ -325,4 +332,9 @@ history:
   - field: tags
     old: web-ui, spare, ui, review-passed
     new: web-ui, spare, ui
+- at: 2026-12-29T12:10:48.686174+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2305"]}'
 fix_provider: claude

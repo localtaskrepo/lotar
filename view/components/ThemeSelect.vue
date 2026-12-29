@@ -20,7 +20,7 @@
           <span v-if="currentHint" class="theme-select__hint">{{ currentHint }}</span>
         </span>
         <span v-if="isConfigured(shownValue) && !isUnset" class="theme-select__tag" :title="configuredSource">{{
-          configuredTag
+          CONFIGURED_TAG
         }}</span>
         <IconGlyph class="theme-select__chevron" name="chevron-down" />
       </button>
@@ -59,7 +59,7 @@
               <span class="theme-select__hint">{{ option.description }}</span>
             </span>
             <span v-if="option.configured" class="theme-select__tag" :title="configuredSource">{{
-              configuredTag
+              CONFIGURED_TAG
             }}</span>
           </div>
         </template>
@@ -82,7 +82,9 @@
         :class="{ 'theme-select__palette--selected': option.id === shownPalette }"
         :aria-checked="option.id === shownPalette"
         :tabindex="option.id === shownPalette ? 0 : -1"
-        :title="isConfigured(paletteValue(option.id)) ? `${option.name} (${configuredTag.toLowerCase()})` : option.name"
+        :title="
+          isConfigured(paletteValue(option.id)) ? `${option.name} (${CONFIGURED_TAG.toLowerCase()})` : option.name
+        "
         @click="choosePalette(option.id)"
         @keydown="onPaletteKey($event, option.id)"
       >
@@ -121,8 +123,6 @@ const props = withDefaults(
     configured?: string | null
     /** Where the configured value comes from, shown on hover. */
     configuredSource?: string
-    /** Tag text for the configured option. */
-    configuredTag?: string
     /** When set, null is a valid choice shown with this label (e.g. "Not set"). */
     unsetLabel?: string
     /** Name of the repository skin; offered as an option when set. */
@@ -133,13 +133,15 @@ const props = withDefaults(
   {
     configured: null,
     configuredSource: '',
-    configuredTag: 'Configured',
     unsetLabel: undefined,
     customName: null,
     id: undefined,
     ariaLabel: '',
   },
 )
+
+/** Tag text for the configured option. */
+const CONFIGURED_TAG = 'Configured'
 
 const uid = `theme-select-${useId()}`
 const listId = `${uid}-list`

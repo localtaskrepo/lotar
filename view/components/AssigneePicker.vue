@@ -172,8 +172,6 @@ const props = withDefaults(
   },
 )
 
-const emit = defineEmits<{ (e: 'picked', value: string): void }>()
-
 const uid = `assignee-picker-${useId()}`
 const listId = `${uid}-list`
 const SHEET_QUERY = '(max-width: 640px)'
@@ -305,7 +303,6 @@ function choose(option: AssigneeOption) {
   const value = option.value
   if (value) recent.value = rememberRecentAssignee(value)
   model.value = value
-  emit('picked', value)
   close(true)
 }
 

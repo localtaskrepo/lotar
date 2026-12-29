@@ -106,8 +106,6 @@ const {
   globalMembers?: string[]
   sourceFor: (field: string) => ConfigSource | undefined
   toggleSelectOptions: (field: ToggleField) => Array<{ value: ToggleValue; label: string }>
-  /** Unused since the inherit option states the global value; kept for callers. */
-  globalToggleSummary?: (field: ToggleField) => string
 }>()
 
 const globalMembersSummary = computed(() => (globalMembers.length ? globalMembers.join(', ') : 'none'))

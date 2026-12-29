@@ -5,7 +5,7 @@
         {{ label }}
         <span v-if="sourceLabel" class="provenance" :class="sourceClass">{{ sourceLabel }}</span>
       </span>
-      <span v-if="descriptionText" :id="descriptionId" class="cfg-toggle__description">{{ descriptionText }}</span>
+      <span v-if="description" :id="descriptionId" class="cfg-toggle__description">{{ description }}</span>
     </div>
     <label v-if="isGlobal" class="cfg-switch">
       <input
@@ -14,7 +14,7 @@
         :checked="model === 'true'"
         :disabled="disabled"
         :aria-labelledby="labelId"
-        :aria-describedby="descriptionText ? descriptionId : undefined"
+        :aria-describedby="description ? descriptionId : undefined"
         @change="onSwitchChange"
       />
       <span class="cfg-switch__track" aria-hidden="true"><span class="cfg-switch__thumb" /></span>
@@ -24,7 +24,7 @@
       v-model="model"
       class="cfg-toggle__select"
       :aria-labelledby="labelId"
-      :aria-describedby="descriptionText ? descriptionId : undefined"
+      :aria-describedby="description ? descriptionId : undefined"
     >
       <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
     </UiSelect>
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { useId } from 'vue'
 import UiSelect from './UiSelect.vue'
 
 type ToggleValue = 'inherit' | 'true' | 'false'
@@ -42,17 +42,13 @@ type ToggleOption = {
   label: string
 }
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     label: string
     isGlobal: boolean
     options?: ToggleOption[]
     /** One-line explanation shown under the label. */
     description?: string
-    /** Legacy alias for `description`. */
-    enabledLabel?: string
-    /** Deprecated: the inherit option label already states the global value. */
-    hint?: string
     sourceLabel?: string
     sourceClass?: string
     /** The switch can't be set yet. */
@@ -61,8 +57,6 @@ const props = withDefaults(
   {
     options: () => [],
     description: undefined,
-    enabledLabel: undefined,
-    hint: undefined,
     sourceLabel: undefined,
     sourceClass: undefined,
   },
@@ -73,7 +67,6 @@ const model = defineModel<ToggleValue>({ required: true })
 const uid = useId()
 const labelId = `${uid}-label`
 const descriptionId = `${uid}-description`
-const descriptionText = computed(() => props.description ?? props.enabledLabel ?? '')
 
 function onSwitchChange(event: Event) {
   model.value = (event.target as HTMLInputElement).checked ? 'true' : 'false'

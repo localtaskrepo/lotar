@@ -36,9 +36,7 @@ export interface TaskTableEmit {
     (event: 'restore', id: string): void
     /** DEV-92: permanently delete a soft-deleted row (deleted context only). */
     (event: 'delete-forever', id: string): void
-    (event: 'update-tags', payload: { id: string; tags: string[] }): void
     (event: 'edit-tags', id: string): void
-    (event: 'set-status', payload: { id: string; status: string }): void
     (event: 'assign', id: string): void
     (event: 'unassign', id: string): void
     (event: 'sprint-add', id: string): void

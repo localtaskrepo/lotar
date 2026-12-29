@@ -11,7 +11,7 @@
       <UiButton
         variant="primary"
         type="button"
-        :disabled="loading || hasParseError || !editable"
+        :disabled="loading || hasParseError"
         data-testid="automation-new-rule"
         @click="openCreateDialog"
       >
@@ -82,7 +82,6 @@
               <input
                 type="checkbox"
                 :checked="entry.description.enabled"
-                :disabled="!editable"
                 :aria-label="`${entry.label} is ${entry.description.enabled ? 'on' : 'off'}`"
                 :data-testid="`automation-rule-toggle-${index}`"
                 @change="setEnabled(index, ($event.target as HTMLInputElement).checked)"
@@ -104,7 +103,7 @@
             <UiButton
               variant="ghost"
               type="button"
-              :disabled="!editable || !!entry.unsupportedReasons.length"
+              :disabled="!!entry.unsupportedReasons.length"
               :aria-label="`Edit ${entry.label}`"
               :data-testid="`automation-edit-${index}`"
               @click="openEditDialog(index)"
@@ -116,7 +115,7 @@
               variant="ghost"
               icon-only
               type="button"
-              :disabled="!editable || index === 0"
+              :disabled="index === 0"
               :aria-label="`Move up ${entry.label}`"
               title="Move up"
               @click="moveRule(index, -1)"
@@ -127,7 +126,7 @@
               variant="ghost"
               icon-only
               type="button"
-              :disabled="!editable || index === builderRules.length - 1"
+              :disabled="index === builderRules.length - 1"
               :aria-label="`Move down ${entry.label}`"
               title="Move down"
               @click="moveRule(index, 1)"
@@ -138,7 +137,6 @@
               variant="ghost"
               icon-only
               type="button"
-              :disabled="!editable"
               :aria-label="`Duplicate ${entry.label}`"
               title="Duplicate"
               @click="duplicateRule(index)"
@@ -149,7 +147,6 @@
               variant="ghost"
               icon-only
               type="button"
-              :disabled="!editable"
               :aria-label="`Delete ${entry.label}`"
               title="Delete"
               @click="deleteRule(index)"
@@ -306,7 +303,6 @@ const props = withDefaults(
     error?: string | null
     sourceLabel?: string
     scopeHint?: string
-    editable?: boolean
     /** Unsaved changes: "Run now" runs the saved rules, so it waits for a save. */
     dirty?: boolean
     project?: string
@@ -323,7 +319,6 @@ const props = withDefaults(
     error: null,
     sourceLabel: '',
     scopeHint: '',
-    editable: true,
     dirty: false,
     project: '',
     availableStatuses: () => [],

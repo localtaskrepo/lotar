@@ -176,10 +176,6 @@ export function useSprintAnalyticsDialog(
         analyticsModal.open = false
     }
 
-    function selectAnalyticsSprint(id: number | null) {
-        selectedAnalyticsSprintId.value = id
-    }
-
     function setAnalyticsTab(tab: AnalyticsTab) {
         analyticsModal.tab = tab
     }
@@ -245,7 +241,6 @@ export function useSprintAnalyticsDialog(
         openAnalytics,
         closeAnalytics,
         refreshAnalytics,
-        selectAnalyticsSprint,
         setAnalyticsTab,
         setBurndownMetric,
         setVelocityMetric,

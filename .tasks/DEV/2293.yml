@@ -1,11 +1,11 @@
 title: The first new assignee copies the shared or personal members list into the project's config, so later changes to the shared list no longer apply
-status: Merging
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@review'
 created: 2026-12-29T09:50:34.342322+00:00
-modified: 2026-12-29T12:02:41.471097+00:00
+modified: 2026-12-29T12:11:29.998776+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2286
   - DEV-2290
   - DEV-2285
+  - DEV-2301
 comments:
 - date: 2026-12-29T10:24:11.153551+00:00
   author: claude
@@ -122,10 +123,44 @@ comments:
       reason: '1 of 526 tests, on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509352189'
     next: 'Fix agent: update the auto-populate test in smoke/tests/ui.members.smoke.spec.ts to the new rule, run that spec, then hand back for review and merge'
   job: job-20261229T111832.225Z-13
+- date: 2026-12-29T12:10:30.203546+00:00
+  author: claude
+  text: |-
+    The smoke test that stopped the merge now checks the new rule and passes. It also uncovered a real bug, now fixed.
+
+    - **Smoke test:** `smoke/tests/ui.members.smoke.spec.ts` expects the new name in `.tasks/config.yml` and no `members` in the project's config.
+    - **Bug found:** when `.tasks/config.yml` spells the list `default.members`, adding a name regenerated the whole file: comments gone, lists reformatted. That broke this ticket's "comments and other lines stay as written". `lotar config set` had the same fault before this branch.
+    - **Fix:** `crates/lotar-core/src/config/yaml_patch.rs` now changes a setting where the file spells it. A name added in the middle of a list also keeps the comments on the other names.
+    - **Side effect:** this patcher serves all of lotar's config writes, so other settings under an alternative spelling (such as `project.id`) now stay in place too.
+    - **Tests:** two new patcher tests failed before the fix. A new test covers `default.members` through all seven ways to assign. Two older tests used `project.id` as their example of a file that can't be patched; they now use a name spelled twice, which is still regenerated.
+    - **Overlap with main:** `446a62704` (DEV-2290) also changed `task_service.rs`; `git merge-tree` finds no conflict. The branch is not rebased.
+  report:
+    commits:
+    - hash: 65a7e58b3
+      what: new names join the list in use; config comments stay; smoke test follows the new rule
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo nextest run (lotar-core and config, member, transaction, scan tests)
+      result: passed
+      reason: 1061 of 1062 in the wide run; the failure was a mistake in the new test, fixed, then the 25 dev2293/dev407/yaml_patch tests passed
+    - command: npm run test:smoke:quick:agent (114 specs naming members or config)
+      result: passed
+      reason: 380 tests
+    - command: npm run test:changed
+      result: not_run
+      reason: its two picks (docLinks, ui.members) were run directly and passed
+    - command: npm run smoke (full)
+      result: not_run
+      reason: runs at the merge
+    next: Review the change to yaml_patch.rs, then merge
+  job: job-20261229T120253.848Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A172127803af7d9a1cf78be940d6c6c340a093ad0fabfab9f6e63b7c286155118
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28005ec7552950919fca7aa0b6ee38ef5b891a6be95ef4e7a8c156573ba312ab
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbf1857fd7d0ee13bffa7bda0b56f40765acaadb749c05f39cf5a72a8b28759
 description: |-
   When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
 
@@ -243,4 +278,37 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-29T12:02:43.264274+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-29T12:03:25.159722+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28005ec7552950919fca7aa0b6ee38ef5b891a6be95ef4e7a8c156573ba312ab
+- at: 2026-12-29T12:10:40.817201+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T12:11:23.500966+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbf1857fd7d0ee13bffa7bda0b56f40765acaadb749c05f39cf5a72a8b28759
+- at: 2026-12-29T12:11:29.998776+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2301"]}'
 fix_provider: claude

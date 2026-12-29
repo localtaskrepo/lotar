@@ -9,8 +9,8 @@
     <svg
       class="trend-chart__svg"
       :width="width"
-      :height="height"
-      :viewBox="`0 0 ${width} ${height}`"
+      :height="HEIGHT"
+      :viewBox="`0 0 ${width} ${HEIGHT}`"
       role="img"
       :aria-label="summary"
       @pointermove="onPointer"
@@ -57,7 +57,7 @@
         :key="`x-${label}-${index}`"
         class="trend-chart__xlabel"
         :x="xOf(index)"
-        :y="height - 6"
+        :y="HEIGHT - 6"
         text-anchor="middle"
       >
         {{ label }}
@@ -112,15 +112,16 @@ const props = withDefaults(
   defineProps<{
     labels: string[]
     series: TrendSeries[]
-    height?: number
     summary: string
     /** Counts: keep ticks on whole numbers. */
     integer?: boolean
     /** Formats values in ticks, the end label and tooltips. */
     format?: (value: number) => string
   }>(),
-  { height: 180, integer: true, format: (value: number) => String(value) },
+  { integer: true, format: (value: number) => String(value) },
 )
+
+const HEIGHT = 180
 
 const colorOf = seriesColor
 
@@ -147,7 +148,7 @@ const xOf = (index: number) =>
   plot.value.left +
   (props.labels.length > 1 ? index * step.value : (width.value - plot.value.left - plot.value.right) / 2)
 
-const plotHeight = computed(() => props.height - plot.value.top - plot.value.bottom)
+const plotHeight = computed(() => HEIGHT - plot.value.top - plot.value.bottom)
 const yMax = computed(() => ticks.value[ticks.value.length - 1] || 1)
 const yOf = (value: number) => plot.value.top + plotHeight.value * (1 - value / yMax.value)
 

@@ -162,10 +162,7 @@
         @delete="openDeleteDialog([$event], 'single')"
         @restore="restoreTask"
         @delete-forever="openDeleteDialog([$event], 'single', true)"
-        @update-title="onUpdateTitle"
-        @update-tags="onUpdateTags"
         @edit-tags="onEditTags"
-        @set-status="onQuickStatus"
         @assign="openAssignDialog([$event], 'single')"
         @unassign="unassignTasks([$event])"
         @sprint-add="openSprintDialog([$event], 'add')"
@@ -247,7 +244,6 @@ import type { ColKey } from '../composables/useColumns'
 import { useListKeyNavigation } from '../composables/useListKeyNavigation'
 import { colKeyToSortBy, normalizeSortBy, normalizeSortOrder, sortByToColKey } from '../utils/taskSort'
 import { onPreferencesChanged, readTasksPageSizePreference } from '../utils/preferences'
-import { isDeletedTask } from '../utils/text'
 import { storageGetJson, storageRemove, storageSetJson } from '../utils/storage'
 import { toDateKey } from '../utils/date'
 
@@ -672,51 +668,6 @@ async function exportCsv() {
     showToast(errorMessage(e) || 'Export failed')
   } finally {
     exportBusy.value = false
-  }
-}
-
-/** DEV-92: block quick edits on trash rows (server rejects them too). */
-function deletedTaskGuard(id: string): boolean {
-  if (isDeletedTask(store._map.value.get(id))) {
-    showToast('Restore the task before editing it')
-    return true
-  }
-  return false
-}
-
-async function onUpdateTitle(payload: { id: string; title: string }) {
-  const { id, title } = payload
-  if (deletedTaskGuard(id)) return
-  try {
-    const updated = await api.updateTask(id, { title })
-    store.upsert(updated)
-    showToast('Title updated')
-  } catch (e: unknown) {
-    showToast(errorMessage(e) || 'Failed to update title')
-  }
-}
-
-async function onUpdateTags(payload: { id: string; tags: string[] }) {
-  const { id, tags } = payload
-  if (deletedTaskGuard(id)) return
-  try {
-    const updated = await api.updateTask(id, { tags })
-    store.upsert(updated)
-    showToast('Tags updated')
-  } catch (e: unknown) {
-    showToast(errorMessage(e) || 'Failed to update tags')
-  }
-}
-
-async function onQuickStatus(payload: { id: string; status: string }) {
-  const { id, status } = payload
-  if (deletedTaskGuard(id)) return
-  try {
-    const updated = await api.setStatus(id, status)
-    store.upsert(updated)
-    showToast('Status updated')
-  } catch (e: unknown) {
-    showToast(errorMessage(e) || 'Failed to update status')
   }
 }
 

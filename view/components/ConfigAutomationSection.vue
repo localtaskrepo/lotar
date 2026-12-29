@@ -74,8 +74,6 @@ const props = defineProps<{
   groupSource?: ConfigSource
   isGlobal: boolean
   toggleSelectOptions: (field: ToggleField) => ToggleOption[]
-  /** Unused since the inherit option states the global value; kept for callers. */
-  globalToggleSummary?: (field: ToggleField) => string
   provenanceLabel: (source: ConfigSource | undefined) => string
   provenanceClass: (source: ConfigSource | undefined) => string
   sourceFor: (field: string) => ConfigSource | undefined

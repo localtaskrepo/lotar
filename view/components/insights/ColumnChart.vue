@@ -9,8 +9,8 @@
     <svg
       class="column-chart__svg"
       :width="width"
-      :height="height"
-      :viewBox="`0 0 ${width} ${height}`"
+      :height="HEIGHT"
+      :viewBox="`0 0 ${width} ${HEIGHT}`"
       role="img"
       :aria-label="summary"
     >
@@ -34,7 +34,7 @@
           v-if="index % labelStep === 0"
           class="column-chart__xlabel"
           :x="bandCenter(index)"
-          :y="height - 6"
+          :y="HEIGHT - 6"
           text-anchor="middle"
         >
           {{ label }}
@@ -44,20 +44,12 @@
         v-for="(label, index) in labels"
         :key="`hit-${label}-${index}`"
         class="column-chart__hit"
-        :class="{ selectable }"
         :x="plot.left + index * band"
         :y="plot.top"
         :width="band"
         :height="plotHeight"
-        :tabindex="selectable ? 0 : undefined"
-        :role="selectable ? 'button' : undefined"
-        :aria-label="selectable ? describe(index) : undefined"
         @pointerenter="active = index"
         @pointerleave="active = null"
-        @focus="active = index"
-        @blur="active = null"
-        @click="selectable && emit('select', index)"
-        @keydown.enter.prevent="selectable && emit('select', index)"
       />
     </svg>
     <div
@@ -106,8 +98,7 @@ const props = withDefaults(
   defineProps<{
     labels: string[]
     series: ColumnSeries[]
-    height?: number
-    /** Formats values in ticks, tooltips and accessible labels. */
+    /** Formats values in ticks and tooltips. */
     format?: (value: number) => string
     /** Accessible summary of what the chart shows. */
     summary: string
@@ -117,20 +108,16 @@ const props = withDefaults(
     stacked?: boolean
     /** Per label: only part of the period is inside the selected range. */
     partial?: boolean[]
-    /** Columns are clickable (and keyboard focusable). */
-    selectable?: boolean
   }>(),
   {
-    height: 200,
     integer: true,
     stacked: false,
     partial: () => [],
-    selectable: false,
     format: (value: number) => String(Math.round(value * 10) / 10),
   },
 )
 
-const emit = defineEmits<{ (e: 'select', index: number): void }>()
+const HEIGHT = 200
 
 const colorOf = (index: number) => (props.series[index]?.muted ? 'var(--viz-muted)' : seriesColor(index))
 
@@ -151,7 +138,7 @@ const ticks = computed(() =>
 const tickLabels = computed(() => ticks.value.map(formatTick))
 // The left margin fits the longest tick, so 0.00004 or 2.5M is never cut off.
 const plot = computed(() => ({ top: 8, right: 8, bottom: 24, left: tickMargin(tickLabels.value) }))
-const plotHeight = computed(() => props.height - plot.value.top - plot.value.bottom)
+const plotHeight = computed(() => HEIGHT - plot.value.top - plot.value.bottom)
 const band = computed(() => (width.value - plot.value.left - plot.value.right) / Math.max(1, props.labels.length))
 const yMax = computed(() => ticks.value[ticks.value.length - 1] || 1)
 const yOf = (value: number) => plot.value.top + plotHeight.value * (1 - value / yMax.value)
@@ -218,11 +205,6 @@ const tooltipLeft = computed(() => {
 
 function formatTick(value: number) {
   return compactTick(value, props.format)
-}
-
-function describe(index: number) {
-  const values = props.series.map((entry) => `${entry.label} ${props.format(entry.values[index] ?? 0)}`)
-  return `${props.labels[index]}${props.partial[index] ? ' (partial)' : ''}: ${values.join(', ')}`
 }
 
 const format = (value: number) => props.format(value)
@@ -294,16 +276,6 @@ const format = (value: number) => props.format(value)
 
 .column-chart__hit {
   fill: transparent;
-  outline: none;
-}
-
-.column-chart__hit.selectable {
-  cursor: pointer;
-}
-
-.column-chart__hit:focus-visible {
-  stroke: var(--color-accent);
-  stroke-width: 1.5;
 }
 
 .column-chart__tooltip {

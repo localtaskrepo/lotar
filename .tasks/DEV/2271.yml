@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T11:45:50.790046+00:00
+modified: 2026-12-29T12:10:49.879626+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -212,6 +212,12 @@ comments:
       reason: 16/16
     next: merge
   job: job-20261229T114031.008Z-21
+- date: 2026-12-29T12:10:49.879626+00:00
+  author: claude
+  text: |-
+    DEV-2305 (`b14cf7711`) changes `ConfigView.vue` and `ScanView.vue` too: fields are locked while settings save or load.
+
+    - It merges with this branch without a conflict, so nothing to do here.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
 - attachment: config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png

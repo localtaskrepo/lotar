@@ -5,12 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:39:51.750677+00:00
-modified: 2026-12-29T11:28:36.624320+00:00
+modified: 2026-12-29T12:11:32.964698+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2262
   - DEV-2024
+  - DEV-2286
+  - DEV-2290
+  - DEV-2293
 comments:
 - date: 2026-12-29T11:08:16.075772+00:00
   author: claude
@@ -58,6 +61,41 @@ comments:
     - command: git merge-tree --write-tree main HEAD
       result: passed
   job: job-20261229T112502.070Z-17
+- date: 2026-12-29T12:11:29.321349+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2301` is in `main`.
+
+    - Rebased `agent/DEV-2301` onto `main` (`ccdeefd8e7e8`): `b1a436c0af27`
+    - Waited 15 min after CI for the merge of DEV-2286, then DEV-2290, then DEV-2293 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `b1a436c0af27`: https://github.com/localtaskrepo/lotar/actions/runs/52510998901
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2301` onto `main` (`446a6270459d`): `17a588658584`
+    - The CI run passed on `b1a436c0af27`, and the rebase onto `main` was clean: `17a588658584` landed without a new run
+    - Fast-forwarded `main` to `17a588658584`
+    - Amended the pending `.tasks` changes into the merged commit: `8eb8ed72a8a8`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2293.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[smoke:ui.many-tabs:worker-script-does-not-load]`
+  report:
+    commits:
+    - hash: 8eb8ed72a
+      what: 'DEV-2301 Flaky smoke test: a tab opens no event stream within 15 s where the shared worker''s script does not load'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52510998901, on `b1a436c0af27` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52510998901, on `b1a436c0af27` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52510998901, on `b1a436c0af27` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f71e5d376c1cc88fa930f9e7181b412bee44e7eb5c80a920a4a1387a14e5ba9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fa120562b96881a2ae0ff9960513d0f31c6bee71a486eb6c39d63430baf1e38
@@ -81,6 +119,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: smoke:ui.many-tabs:worker-script-does-not-load
 history:
@@ -148,4 +187,15 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-29T12:11:29.999822+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286","DEV-2290","DEV-2293"]}'
+- at: 2026-12-29T12:11:32.964698+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

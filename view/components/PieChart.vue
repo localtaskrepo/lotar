@@ -1,9 +1,9 @@
 <template>
-  <div class="pie-chart" :style="{ width: size + 'px', height: size + 'px' }">
-    <canvas ref="canvasEl" :width="size" :height="size"></canvas>
+  <div class="pie-chart" :style="{ width: SIZE + 'px', height: SIZE + 'px' }">
+    <canvas ref="canvasEl" :width="SIZE" :height="SIZE"></canvas>
   </div>
-  <div class="legend" v-if="legend && legendItems.length">
-    <div class="legend-item" v-for="(item, index) in legendItems" :key="item.label + index">
+  <div class="legend" v-if="slices.length">
+    <div class="legend-item" v-for="(item, index) in slices" :key="item.label + index">
       <span class="swatch" :style="{ background: item.color }"></span>
       <span>{{ item.label }}</span>
       <span class="muted">{{ item.value }}</span>
@@ -18,18 +18,14 @@ import { useThemeColors } from '../composables/useThemeColors'
 
 Chart.register(DoughnutController, ArcElement, Tooltip, ChartLegend)
 
-const props = withDefaults(
-  defineProps<{
-    data?: Array<{ label: string; value: number; color?: string }>
-    series?: Array<{ key: string; count: number; color?: string }>
-    size?: number
-    thickness?: number
-    withHole?: boolean
-    legend?: boolean
-    colors?: string[]
-  }>(),
-  { size: 160, thickness: 18, withHole: true, legend: true },
-)
+const props = defineProps<{
+  data: Array<{ label: string; value: number; color?: string }>
+}>()
+
+const SIZE = 160
+const THICKNESS = 18
+const BORDER_WIDTH = Math.max(1, Math.floor(THICKNESS / 8))
+const CUTOUT = `${((SIZE - THICKNESS * 2) / SIZE) * 100}%`
 
 const canvasEl = shallowRef<HTMLCanvasElement | null>(null)
 const chart = shallowRef<Chart<'doughnut'> | null>(null)
@@ -47,27 +43,13 @@ const paletteCssVars = [
   '--color-chart-8',
 ]
 
-type Slice = { label: string; value: number; color?: string }
-
-const normalizedData = computed<Slice[]>(() => {
-  if (props.data?.length) {
-    return props.data.map((item) => ({ label: item.label, value: item.value, color: item.color }))
-  }
-  if (props.series?.length) {
-    return props.series.map((item) => ({ label: item.key, value: item.count, color: item.color }))
-  }
-  return []
-})
-
 const slices = computed(() => {
   const fallback = themeColor('--color-accent')
-  const palette = (props.colors?.length ? props.colors : paletteCssVars.map((name) => themeColor(name)))
-    .map((value) => value?.trim())
-    .filter((value): value is string => !!value)
+  const palette = paletteCssVars.map((name) => themeColor(name)?.trim()).filter((value): value is string => !!value)
 
   const paletteFallback = palette.length ? palette : fallback ? [fallback] : []
 
-  return normalizedData.value.map((item, index) => {
+  return props.data.map((item, index) => {
     const paletteColor = paletteFallback.length ? paletteFallback[index % paletteFallback.length] : fallback
     const color = item.color ?? paletteColor ?? fallback
     return { ...item, color }
@@ -78,15 +60,6 @@ const labels = computed(() => slices.value.map((item) => item.label))
 const values = computed(() => slices.value.map((item) => item.value))
 const backgroundColors = computed(() => slices.value.map((item) => item.color))
 const borderColor = computed(() => themeColor('--color-bg'))
-const borderWidth = computed(() => (props.withHole ? Math.max(1, Math.floor(props.thickness / 8)) : 0))
-const cutoutValue = computed(() => {
-  if (!props.withHole) return '0%'
-  const diameter = props.size || 0
-  if (diameter <= 0) return '65%'
-  const innerDiameter = Math.max(0, diameter - props.thickness * 2)
-  const percent = diameter ? Math.min(95, Math.max(0, (innerDiameter / diameter) * 100)) : 0
-  return `${percent}%`
-})
 
 function upsertChart() {
   if (!canvasEl.value) return
@@ -103,7 +76,7 @@ function upsertChart() {
             data: values.value,
             backgroundColor: backgroundColors.value,
             borderColor: borderColor.value,
-            borderWidth: borderWidth.value,
+            borderWidth: BORDER_WIDTH,
           },
         ],
       },
@@ -111,7 +84,7 @@ function upsertChart() {
         responsive: false,
         maintainAspectRatio: false,
         animation: false,
-        cutout: cutoutValue.value,
+        cutout: CUTOUT,
         plugins: {
           legend: { display: false },
           tooltip: { enabled: true },
@@ -124,27 +97,13 @@ function upsertChart() {
       dataset.data = [...values.value]
       dataset.backgroundColor = [...backgroundColors.value]
       dataset.borderColor = borderColor.value
-      dataset.borderWidth = borderWidth.value
     }
     chart.value.data.labels = [...labels.value]
-    chart.value.options.cutout = cutoutValue.value
     chart.value.update()
   }
 }
 
-watch([labels, values, backgroundColors, borderColor, cutoutValue, borderWidth], upsertChart, { deep: true })
-
-watch(
-  () => props.size,
-  (newSize) => {
-    if (!canvasEl.value) return
-    if (newSize) {
-      canvasEl.value.width = newSize
-      canvasEl.value.height = newSize
-    }
-    chart.value?.resize()
-  },
-)
+watch([labels, values, backgroundColors, borderColor], upsertChart, { deep: true })
 
 onMounted(() => {
   upsertChart()
@@ -154,10 +113,6 @@ onBeforeUnmount(() => {
   chart.value?.destroy()
   chart.value = null
 })
-
-const size = computed(() => props.size)
-const legend = computed(() => props.legend)
-const legendItems = computed(() => slices.value)
 </script>
 
 <style scoped>

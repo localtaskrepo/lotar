@@ -268,7 +268,6 @@
               :global-members="inspectData.global_effective?.members ?? []"
               :source-for="sourceFor"
               :toggle-select-options="toggleSelectOptions"
-              :global-toggle-summary="globalToggleSummary"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
               @validate="validateField"
@@ -301,7 +300,6 @@
               v-model:auto-reciprocal-relationships="form.autoReciprocalRelationships"
               v-model:auto-link-mentions="form.autoLinkMentions"
               :toggle-select-options="toggleSelectOptions"
-              :global-toggle-summary="globalToggleSummary"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
               :source-for="sourceFor"
@@ -343,7 +341,6 @@
               v-model:scan-enable-mentions="form.scanEnableMentions"
               v-model:scan-strip-attributes="form.scanStripAttributes"
               :toggle-select-options="toggleSelectOptions"
-              :global-toggle-summary="globalToggleSummary"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
               :source-for="sourceFor"
@@ -932,7 +929,6 @@ const {
   branchAliasDescription,
   isDirty,
   toggleSelectOptions,
-  globalToggleSummary,
   provenanceLabel,
   provenanceClass,
   sourceFor,

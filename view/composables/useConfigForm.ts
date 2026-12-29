@@ -158,7 +158,6 @@ type UseConfigFormReturn = {
     hasErrors: ComputedRef<boolean>
     saveDisabled: ComputedRef<boolean>
     toggleSelectOptions: (field: ToggleField) => ToggleOption[]
-    globalToggleSummary: (field: ToggleField) => string
     provenanceLabel: (source: ConfigSource | undefined) => string
     provenanceClass: (source: ConfigSource | undefined) => string
     sourceFor: (field: string) => ConfigSource | undefined
@@ -527,12 +526,6 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         ]
     }
 
-    function globalToggleSummary(field: ToggleField): string {
-        const value = globalToggleValue(field)
-        if (value === null) return ''
-        return value ? 'On' : 'Off'
-    }
-
     /** Property maps as loaded for this scope; saving keeps their other properties. */
     const loaded: LoadedProperties = { tagProperties: {}, fieldProperties: {} }
     const rules = sections.flatMap((section) => section.rules)
@@ -624,7 +617,6 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         hasErrors,
         saveDisabled,
         toggleSelectOptions,
-        globalToggleSummary,
         provenanceLabel: getProvenanceLabel,
         provenanceClass: getProvenanceClass,
         sourceFor,

@@ -61,15 +61,13 @@
           <UiInput
             ref="inputRef"
             v-model="draft"
-            :maxlength="maxLength"
+            :maxlength="100"
             :placeholder="placeholder"
             @keyup.enter.prevent="commitDraft"
           />
         </label>
         <div class="chip-field__composer-actions">
-          <UiButton variant="primary" type="button" :disabled="!canCommit" @click="commitDraft">
-            {{ composerConfirmLabel }}
-          </UiButton>
+          <UiButton variant="primary" type="button" :disabled="!canCommit" @click="commitDraft"> Add value </UiButton>
           <UiButton variant="ghost" type="button" @click="closeComposer"> Cancel </UiButton>
         </div>
         <div v-if="suggestionsAvailable" class="chip-field__suggestions">
@@ -107,12 +105,8 @@ const props = withDefaults(
     emptyLabel?: string
     addLabel?: string
     composerLabel?: string
-    composerConfirmLabel?: string
     suggestions?: string[]
-    maxLength?: number
-    allowDuplicates?: boolean
     disabled?: boolean
-    normalize?: (value: string) => string
     addBehavior?: 'composer' | 'external'
     removable?: boolean
     chipClass?: ChipClassValue | null
@@ -123,10 +117,7 @@ const props = withDefaults(
     emptyLabel: 'No values yet.',
     addLabel: 'Add',
     composerLabel: 'Value',
-    composerConfirmLabel: 'Add value',
     suggestions: () => [],
-    maxLength: 100,
-    allowDuplicates: false,
     disabled: false,
     addBehavior: 'composer',
     removable: true,
@@ -136,8 +127,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string[]): void
   (e: 'add-click'): void
-  (e: 'composer-open'): void
-  (e: 'composer-close'): void
 }>()
 
 const slots = useSlots()
@@ -152,28 +141,17 @@ const useCustomComposer = computed(() => !!slots.composer)
 const canCommit = computed(() => !!draft.value.trim())
 const chipWrapperClass = computed(() => (props.chipClass === undefined ? 'chip-field__chip' : props.chipClass))
 
-function normalizeValue(raw: string): string {
-  const trimmed = raw.trim()
-  if (!trimmed) return ''
-  return props.normalize ? props.normalize(trimmed) : trimmed
-}
-
 function openComposer() {
   if (props.disabled) return
   composerOpen.value = true
-  emit('composer-open')
   if (!useCustomComposer.value) {
     nextTick(() => inputRef.value?.focus())
   }
 }
 
 function closeComposer() {
-  const wasOpen = composerOpen.value
   composerOpen.value = false
   draft.value = ''
-  if (wasOpen) {
-    emit('composer-close')
-  }
 }
 
 function handleAddClick() {
@@ -197,13 +175,13 @@ function handleAddClick() {
 }
 
 function commit(value: string) {
-  const normalized = normalizeValue(value)
-  if (!normalized) return
-  if (!props.allowDuplicates && values.value.includes(normalized)) {
+  const trimmed = value.trim()
+  if (!trimmed) return
+  if (values.value.includes(trimmed)) {
     draft.value = ''
     return
   }
-  emit('update:modelValue', [...values.value, normalized])
+  emit('update:modelValue', [...values.value, trimmed])
   draft.value = ''
 }
 
@@ -234,7 +212,7 @@ const filteredSuggestions = computed(() => {
   if (!props.suggestions?.length) return []
   const needle = draft.value.trim().toLowerCase()
   return props.suggestions.filter((suggestion) => {
-    if (!props.allowDuplicates && values.value.includes(suggestion)) return false
+    if (values.value.includes(suggestion)) return false
     return !needle || suggestion.toLowerCase().includes(needle)
   })
 })

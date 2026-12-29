@@ -1,24 +1,54 @@
 title: The commit lotar makes of an agent's leftover changes uses the ticket title as its message
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T10:50:11.453979+00:00
-modified: 2026-12-29T11:59:10.210781+00:00
+modified: 2026-12-29T12:11:08.701290+00:00
 effort: 3.77pt
 relationships:
   related:
   - standards:STD-1587
   - DEV-2286
+comments:
+- date: 2026-12-29T12:10:18.156099+00:00
+  author: claude
+  text: |-
+    **Outcome:** when lotar commits what an agent left uncommitted, the message is now `<ID> <title>`.
+
+    - **Both places:** jobs on this Mac (`finalize.rs`) and jobs on an agent host (`hosted.rs`), which had its own wording.
+    - **No template:** the config has no commit template, so there is nothing to prefer over the title. I didn't add one.
+    - **Title missing or ticket unreadable:** the commit is still made, as `<ID> Changes the agent left uncommitted`. A title over several lines becomes one line.
+    - **Unchanged:** the commit that saves changes from *before* a job keeps its own message, as it isn't the ticket's work.
+    - **Tests:** the shipped pipeline template and the host job check the message in git; a new test covers the missing title. The host test failed before the change.
+    - **Docs:** `docs/help/agent.md`, for both places.
+    - **Overlap:** DEV-2286 (`34a560647`) landed meanwhile and touches `orphans.rs` and `agent.md` too; `git merge-tree` shows no conflict.
+    - The write-up `docs/research/agent-job-sandbox.md` in standards still quotes the old message; it describes the day of the research.
+  report:
+    commits:
+    - hash: 6a2e0ecaf
+      what: leftover commits are named <ID> <title>
+    checks:
+    - command: npm run lint (its steps run separately)
+      result: passed
+    - command: 'cargo nextest: agent_automation_integration_test, agent_safety_test, hosted, jobs and leftover tests (247)'
+      result: passed
+    - command: npm run test:changed (4 UI unit, 76 smoke tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T105635.319Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5ecf1117546485cce97fa256e3b6ed388362d65c9c6034b74272e10405372
 description: |-
   **Found:** a sandboxed job can't sign, so lotar commits its work when the job ends (`finalize.rs`, "Committed changes the agent left uncommitted"). The message is `<ID>: changes from the <profile> agent`; our repos want `<ID> <title>` (standards STD-1587). With the sandbox trial this becomes the usual commit, not the exception.
 
   **Done when**
-  - [ ] The message is `<ID> <title>`, or a template from the config if one exists for commits.
-  - [ ] A test covers it, and docs/help/agent.md says so.
+  - [x] The message is `<ID> <title>`, or a template from the config if one exists for commits.
+  - [x] A test covers it, and docs/help/agent.md says so.
 tags:
 - spare
 history:
@@ -54,3 +84,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2286"]}'
+- at: 2026-12-29T12:10:16.709438+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:10:17.630262+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:10:33.839063+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T12:11:03.990562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2306"]}'
+- at: 2026-12-29T12:11:08.701290+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-2306"]}'
+fix_provider: claude

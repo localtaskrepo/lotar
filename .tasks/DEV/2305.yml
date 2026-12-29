@@ -1,19 +1,120 @@
 title: 'Scan and Configuration pages: edits made while settings still load or save are lost without a message'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-29T10:53:44.295630+00:00
-modified: 2026-12-29T12:01:11.195389+00:00
+modified: 2026-12-29T12:11:10.376007+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2271
+  - DEV-2287
+comments:
+- date: 2026-12-29T12:10:47.005091+00:00
+  author: claude
+  text: |-
+    Edits can no longer be lost on the Scan and Configuration pages: the fields can't be edited while an answer that would replace them is on its way.
+
+    - **Scan page** (`view/pages/ScanView.vue`): shows its loader until the settings are there. They no longer wait for the project list, so a slow or failed list doesn't hold them up.
+    - **Configuration page** (`view/pages/ConfigView.vue`): while it saves or loads, the fields are locked, and dimmed after 0.3 s. Project scope, New project, Reload and Reset are off during a save. The rules editor is locked while the rules load. If a save fails, the edits stay and the fields unlock.
+    - **Reproduced in a browser before the fix**: "zed" typed in Default assignee during a save was empty afterwards. With the fix it can't be typed.
+    - **Tests**: new unit tests in `ConfigView.sections.spec.ts` and `ScanView.spec.ts`, and the smoke test `ui.settings-edit-window.smoke.spec.ts`. The unit tests for both pages failed before the fix. The smoke test also failed, at its Scan step, so its Configuration step never ran on the old code.
+    - **Overlap**: DEV-2271 and DEV-2287 (both merging) change the same pages. A trial merge of my branch with DEV-2271 has no conflict, and its 55 page tests and the typecheck pass. My branch also merges cleanly with DEV-2287.
+
+    Screenshots, before and after, light and dark, 1920, 1440 and 390 px (`viewport-` shows the save bar where the user sees it):
+    - [config-saving-after-dark-1440](attachment:config-saving-after-dark-1440.9cf6fbca7fe6f2184571e5e018e059b8.png)
+    - [config-saving-after-dark-1920](attachment:config-saving-after-dark-1920.7be11fee0566400a662f05da503b4950.png)
+    - [config-saving-after-dark-390](attachment:config-saving-after-dark-390.1da8cc5f85337c29c6a41bf87e995c6f.png)
+    - [config-saving-after-light-1440](attachment:config-saving-after-light-1440.05dabf22370bf92ab517c4e0130de240.png)
+    - [config-saving-after-light-1920](attachment:config-saving-after-light-1920.de198a3425932f905f1a973ee4ba1602.png)
+    - [config-saving-after-light-390](attachment:config-saving-after-light-390.32cda2348417989b3dfc9aabf94ce37a.png)
+    - [config-saving-before-dark-1440](attachment:config-saving-before-dark-1440.2c9952b7edfef63c8d7628402159a8af.png)
+    - [config-saving-before-dark-1920](attachment:config-saving-before-dark-1920.2c1785bf2d32f07c61ff24369a307b94.png)
+    - [config-saving-before-dark-390](attachment:config-saving-before-dark-390.bcc4a5aa00b11887954de9ff9ec066db.png)
+    - [config-saving-before-light-1440](attachment:config-saving-before-light-1440.bcfa641672d4facd5a5ce3de739679f2.png)
+    - [config-saving-before-light-1920](attachment:config-saving-before-light-1920.1a55a9fbcfae8f4936ac758a6e7a6dda.png)
+    - [config-saving-before-light-390](attachment:config-saving-before-light-390.2ac0b90c1a0a79ae8119f205e226c8d5.png)
+    - [scan-loading-after-dark-1440](attachment:scan-loading-after-dark-1440.fedea7462edc863201aa9f1643f59ef8.png)
+    - [scan-loading-after-dark-1920](attachment:scan-loading-after-dark-1920.e6a32c406edcb9e1477e1ce4ca40a480.png)
+    - [scan-loading-after-dark-390](attachment:scan-loading-after-dark-390.b96ff34a594d491c4671c7a894de0093.png)
+    - [scan-loading-after-light-1440](attachment:scan-loading-after-light-1440.63be7a7d10dbc3fa127d953b39199b2c.png)
+    - [scan-loading-after-light-1920](attachment:scan-loading-after-light-1920.f19eb8aa4c9ce5104bb2ff11e73be8fb.png)
+    - [scan-loading-after-light-390](attachment:scan-loading-after-light-390.67d4ef7605dc0e18a45ba4be5ca09a16.png)
+    - [scan-loading-before-dark-1440](attachment:scan-loading-before-dark-1440.60435d7df09c92d3087aad57037fcf13.png)
+    - [scan-loading-before-dark-1920](attachment:scan-loading-before-dark-1920.95611db96a733756790b977048d5208c.png)
+    - [scan-loading-before-dark-390](attachment:scan-loading-before-dark-390.4da7d798a79c219876c9b43ea15212fe.png)
+    - [scan-loading-before-light-1440](attachment:scan-loading-before-light-1440.77c193733f00e6a305ca4dc662a242f4.png)
+    - [scan-loading-before-light-1920](attachment:scan-loading-before-light-1920.f8e48ce25de162c76ef4000cb5a4ca23.png)
+    - [scan-loading-before-light-390](attachment:scan-loading-before-light-390.7add585eff4a7a9dffe911c3eed9d73b.png)
+    - [viewport-config-saving-after-dark-1440](attachment:viewport-config-saving-after-dark-1440.9cf6fbca7fe6f2184571e5e018e059b8.png)
+    - [viewport-config-saving-after-dark-1920](attachment:viewport-config-saving-after-dark-1920.7be11fee0566400a662f05da503b4950.png)
+    - [viewport-config-saving-after-dark-390](attachment:viewport-config-saving-after-dark-390.fa3284676d6ad71bbbca5b1aea517035.png)
+    - [viewport-config-saving-after-light-1440](attachment:viewport-config-saving-after-light-1440.05dabf22370bf92ab517c4e0130de240.png)
+    - [viewport-config-saving-after-light-1920](attachment:viewport-config-saving-after-light-1920.de198a3425932f905f1a973ee4ba1602.png)
+    - [viewport-config-saving-after-light-390](attachment:viewport-config-saving-after-light-390.dcfa86c1b1aa108a6d47ee4911546462.png)
+    - [viewport-config-saving-before-dark-1440](attachment:viewport-config-saving-before-dark-1440.2c9952b7edfef63c8d7628402159a8af.png)
+    - [viewport-config-saving-before-dark-1920](attachment:viewport-config-saving-before-dark-1920.2c1785bf2d32f07c61ff24369a307b94.png)
+    - [viewport-config-saving-before-dark-390](attachment:viewport-config-saving-before-dark-390.06bef793b5e5d4eacb02efd264695413.png)
+    - [viewport-config-saving-before-light-1440](attachment:viewport-config-saving-before-light-1440.bcfa641672d4facd5a5ce3de739679f2.png)
+    - [viewport-config-saving-before-light-1920](attachment:viewport-config-saving-before-light-1920.1a55a9fbcfae8f4936ac758a6e7a6dda.png)
+    - [viewport-config-saving-before-light-390](attachment:viewport-config-saving-before-light-390.269982ece92079ea4dd35b5ac3cf8383.png)
+  report:
+    commits:
+    - hash: b14cf771148c302605436df7ecb0f12103ee9c9a
+      what: the fix with its tests
+    checks:
+    - command: npm run lint (its parts, one by one)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: ran before the last amend, which only moved two tests within their file; that file passed again
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T105700.532Z-6
 references:
 - file: view/pages/ScanView.vue
 - file: view/pages/ConfigView.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac25fcbb8e5ab31a824c3e925afd52205a7c4bdd76cdd02124c7f7f3e9efc535d
+- attachment: config-saving-after-dark-1440.9cf6fbca7fe6f2184571e5e018e059b8.png
+- attachment: config-saving-after-dark-1920.7be11fee0566400a662f05da503b4950.png
+- attachment: config-saving-after-dark-390.1da8cc5f85337c29c6a41bf87e995c6f.png
+- attachment: config-saving-after-light-1440.05dabf22370bf92ab517c4e0130de240.png
+- attachment: config-saving-after-light-1920.de198a3425932f905f1a973ee4ba1602.png
+- attachment: config-saving-after-light-390.32cda2348417989b3dfc9aabf94ce37a.png
+- attachment: config-saving-before-dark-1440.2c9952b7edfef63c8d7628402159a8af.png
+- attachment: config-saving-before-dark-1920.2c1785bf2d32f07c61ff24369a307b94.png
+- attachment: config-saving-before-dark-390.bcc4a5aa00b11887954de9ff9ec066db.png
+- attachment: config-saving-before-light-1440.bcfa641672d4facd5a5ce3de739679f2.png
+- attachment: config-saving-before-light-1920.1a55a9fbcfae8f4936ac758a6e7a6dda.png
+- attachment: config-saving-before-light-390.2ac0b90c1a0a79ae8119f205e226c8d5.png
+- attachment: scan-loading-after-dark-1440.fedea7462edc863201aa9f1643f59ef8.png
+- attachment: scan-loading-after-dark-1920.e6a32c406edcb9e1477e1ce4ca40a480.png
+- attachment: scan-loading-after-dark-390.b96ff34a594d491c4671c7a894de0093.png
+- attachment: scan-loading-after-light-1440.63be7a7d10dbc3fa127d953b39199b2c.png
+- attachment: scan-loading-after-light-1920.f19eb8aa4c9ce5104bb2ff11e73be8fb.png
+- attachment: scan-loading-after-light-390.67d4ef7605dc0e18a45ba4be5ca09a16.png
+- attachment: scan-loading-before-dark-1440.60435d7df09c92d3087aad57037fcf13.png
+- attachment: scan-loading-before-dark-1920.95611db96a733756790b977048d5208c.png
+- attachment: scan-loading-before-dark-390.4da7d798a79c219876c9b43ea15212fe.png
+- attachment: scan-loading-before-light-1440.77c193733f00e6a305ca4dc662a242f4.png
+- attachment: scan-loading-before-light-1920.f8e48ce25de162c76ef4000cb5a4ca23.png
+- attachment: scan-loading-before-light-390.7add585eff4a7a9dffe911c3eed9d73b.png
+- attachment: viewport-config-saving-after-dark-1440.9cf6fbca7fe6f2184571e5e018e059b8.png
+- attachment: viewport-config-saving-after-dark-1920.7be11fee0566400a662f05da503b4950.png
+- attachment: viewport-config-saving-after-dark-390.fa3284676d6ad71bbbca5b1aea517035.png
+- attachment: viewport-config-saving-after-light-1440.05dabf22370bf92ab517c4e0130de240.png
+- attachment: viewport-config-saving-after-light-1920.de198a3425932f905f1a973ee4ba1602.png
+- attachment: viewport-config-saving-after-light-390.dcfa86c1b1aa108a6d47ee4911546462.png
+- attachment: viewport-config-saving-before-dark-1440.2c9952b7edfef63c8d7628402159a8af.png
+- attachment: viewport-config-saving-before-dark-1920.2c1785bf2d32f07c61ff24369a307b94.png
+- attachment: viewport-config-saving-before-dark-390.06bef793b5e5d4eacb02efd264695413.png
+- attachment: viewport-config-saving-before-light-1440.bcfa641672d4facd5a5ce3de739679f2.png
+- attachment: viewport-config-saving-before-light-1920.1a55a9fbcfae8f4936ac758a6e7a6dda.png
+- attachment: viewport-config-saving-before-light-390.269982ece92079ea4dd35b5ac3cf8383.png
 description: |-
   Edits made on two settings pages at the wrong moment are lost without a message. The time window is short, so this is a nice-to-have. Found while fixing DEV-2271.
 
@@ -26,9 +127,9 @@ description: |-
   - `view/pages/ConfigView.vue`: `save` calls `reload()`, and the watcher on the loaded config fills the form again.
 
   ## Done when
-  - [ ] The Scan page shows its loader, not empty fields, until the settings are loaded, also when the project list is slow or fails
-  - [ ] An edit made while the Configuration page saves is kept, or can't be made
-  - [ ] Tests that failed before the fix cover both
+  - [x] The Scan page shows its loader, not empty fields, until the settings are loaded, also when the project list is slow or fails
+  - [x] An edit made while the Configuration page saves is kept, or can't be made
+  - [x] Tests that failed before the fix cover both
 tags:
 - web-ui
 - ui
@@ -76,3 +177,223 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac25fcbb8e5ab31a824c3e925afd52205a7c4bdd76cdd02124c7f7f3e9efc535d
+- at: 2026-12-29T12:10:38.044292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-after-dark-1440.9cf6fbca7fe6f2184571e5e018e059b8.png
+- at: 2026-12-29T12:10:38.248721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-after-dark-1920.7be11fee0566400a662f05da503b4950.png
+- at: 2026-12-29T12:10:38.428428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-after-dark-390.1da8cc5f85337c29c6a41bf87e995c6f.png
+- at: 2026-12-29T12:10:38.636836+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-after-light-1440.05dabf22370bf92ab517c4e0130de240.png
+- at: 2026-12-29T12:10:38.810641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-after-light-1920.de198a3425932f905f1a973ee4ba1602.png
+- at: 2026-12-29T12:10:38.995344+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-after-light-390.32cda2348417989b3dfc9aabf94ce37a.png
+- at: 2026-12-29T12:10:39.175199+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-before-dark-1440.2c9952b7edfef63c8d7628402159a8af.png
+- at: 2026-12-29T12:10:39.342377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-before-dark-1920.2c1785bf2d32f07c61ff24369a307b94.png
+- at: 2026-12-29T12:10:39.519455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-before-dark-390.bcc4a5aa00b11887954de9ff9ec066db.png
+- at: 2026-12-29T12:10:39.735040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-before-light-1440.bcfa641672d4facd5a5ce3de739679f2.png
+- at: 2026-12-29T12:10:39.932762+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-before-light-1920.1a55a9fbcfae8f4936ac758a6e7a6dda.png
+- at: 2026-12-29T12:10:40.124975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-saving-before-light-390.2ac0b90c1a0a79ae8119f205e226c8d5.png
+- at: 2026-12-29T12:10:40.302933+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-after-dark-1440.fedea7462edc863201aa9f1643f59ef8.png
+- at: 2026-12-29T12:10:40.475356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-after-dark-1920.e6a32c406edcb9e1477e1ce4ca40a480.png
+- at: 2026-12-29T12:10:40.684573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-after-dark-390.b96ff34a594d491c4671c7a894de0093.png
+- at: 2026-12-29T12:10:40.876143+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-after-light-1440.63be7a7d10dbc3fa127d953b39199b2c.png
+- at: 2026-12-29T12:10:41.080734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-after-light-1920.f19eb8aa4c9ce5104bb2ff11e73be8fb.png
+- at: 2026-12-29T12:10:41.258088+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-after-light-390.67d4ef7605dc0e18a45ba4be5ca09a16.png
+- at: 2026-12-29T12:10:41.536052+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-before-dark-1440.60435d7df09c92d3087aad57037fcf13.png
+- at: 2026-12-29T12:10:41.764613+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-before-dark-1920.95611db96a733756790b977048d5208c.png
+- at: 2026-12-29T12:10:41.951086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-before-dark-390.4da7d798a79c219876c9b43ea15212fe.png
+- at: 2026-12-29T12:10:42.145872+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-before-light-1440.77c193733f00e6a305ca4dc662a242f4.png
+- at: 2026-12-29T12:10:42.323086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-before-light-1920.f8e48ce25de162c76ef4000cb5a4ca23.png
+- at: 2026-12-29T12:10:42.546028+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-loading-before-light-390.7add585eff4a7a9dffe911c3eed9d73b.png
+- at: 2026-12-29T12:10:42.736775+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-after-dark-1440.9cf6fbca7fe6f2184571e5e018e059b8.png
+- at: 2026-12-29T12:10:42.901985+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-after-dark-1920.7be11fee0566400a662f05da503b4950.png
+- at: 2026-12-29T12:10:43.096805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-after-dark-390.fa3284676d6ad71bbbca5b1aea517035.png
+- at: 2026-12-29T12:10:43.271340+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-after-light-1440.05dabf22370bf92ab517c4e0130de240.png
+- at: 2026-12-29T12:10:43.481422+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-after-light-1920.de198a3425932f905f1a973ee4ba1602.png
+- at: 2026-12-29T12:10:43.673956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-after-light-390.dcfa86c1b1aa108a6d47ee4911546462.png
+- at: 2026-12-29T12:10:43.863432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-before-dark-1440.2c9952b7edfef63c8d7628402159a8af.png
+- at: 2026-12-29T12:10:44.066565+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-before-dark-1920.2c1785bf2d32f07c61ff24369a307b94.png
+- at: 2026-12-29T12:10:44.258676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-before-dark-390.06bef793b5e5d4eacb02efd264695413.png
+- at: 2026-12-29T12:10:44.431971+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-before-light-1440.bcfa641672d4facd5a5ce3de739679f2.png
+- at: 2026-12-29T12:10:44.597852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-before-light-1920.1a55a9fbcfae8f4936ac758a6e7a6dda.png
+- at: 2026-12-29T12:10:44.771797+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-saving-before-light-390.269982ece92079ea4dd35b5ac3cf8383.png
+- at: 2026-12-29T12:10:45.252745+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:10:45.855461+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:10:46.493050+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:10:48.687791+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T12:11:03.990921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2306"]}'
+- at: 2026-12-29T12:11:04.211442+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T12:11:10.376007+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-2306"]}'
+fix_provider: claude

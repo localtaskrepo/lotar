@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T11:57:27.830527+00:00
-modified: 2026-12-29T11:57:40.321099+00:00
+modified: 2026-12-29T12:03:12.307599+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -64,6 +65,7 @@ description: |-
   - [ ] `docs/help/agent.md` ("lotar's own merge", step 2) describes it.
 tags:
 - agent
+- spare
 history:
 - at: 2026-12-29T11:57:29.739206+00:00
   actor: claude
@@ -86,3 +88,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2286"]}'
+- at: 2026-12-29T12:03:11.157660+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-29T12:03:12.307599+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

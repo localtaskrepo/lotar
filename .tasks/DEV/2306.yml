@@ -1,23 +1,54 @@
 title: task relationships remove does nothing when the target ticket is missing
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T10:55:04.716222+00:00
-modified: 2026-12-29T10:59:41.600641+00:00
+modified: 2026-12-29T12:11:20.038360+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1
+comments:
+- date: 2026-12-29T12:11:03.191554+00:00
+  author: claude
+  text: |-
+    `relationships remove` now drops a link whose target is missing, also when the ID's project exists only in another repo.
+
+    - **Cause:** `STD-1587` stored plain `DEV-1`. `remove` read the typed `DEV-1` as `lotar:DEV-1`, because the `repos` setting has a DEV project there, found no such link and changed nothing. Missing tickets of a local project could already be removed.
+    - **Fix:** `crates/lotar-tasks/src/services/relationships/mutate.rs`: a link stored as the plain ID is removed by that ID, for every kind. The CLI, REST and MCP share this code.
+    - **Both `DEV-1` and `lotar:DEV-1` stored:** the ID as typed wins; the other link stays until named.
+    - **Tests:** two new ones in `dev386_cross_repo_relationships_test.rs`; both failed before the fix (`changed: false`), both pass now.
+    - **Docs:** `task.md`, `mcp-tools.md` and `api-quick-reference.md` in `docs/help/`.
+    - **Not changed:** `relationships move` on such a link still refuses; remove it and add it again.
+    - **Overlap:** none with `main` or the running jobs (DEV-2304, DEV-2305). No guidance correction needed.
+  report:
+    commits:
+    - hash: b693f4ad7
+      what: remove drops a link stored as a bare ID of another repo's project
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (relationship, hub, docs and help tests, 225)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261229T105945.554Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92dcf67ed8c4a77b13ebedfba7a66c01f08f4e76b26b55e2a77f7521cf5a9526
 description: |-
   Found (STD-1587, 2026-12-29, 0.18.0-next.87): `lotar task relationships remove --kind related STD-1587 DEV-1` printed changed: false, changed_tasks: 0 while STD-1587 listed DEV-1, whose ticket file was gone. `relationships check` reported it as an error [missing] and `relationships repair` offered no change, so only editing the YAML file removed the link.
 
   Check: a test with a ticket that links to a missing ticket; `remove` on that link.
 
   Done when:
-  - [ ] `relationships remove` drops a link whose target is missing
-  - [ ] a failing test came first
+  - [x] `relationships remove` drops a link whose target is missing
+  - [x] a failing test came first
 tags:
 - spare
 history:
@@ -42,3 +73,49 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T12:03:03.314215+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T12:03:09.751373+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92dcf67ed8c4a77b13ebedfba7a66c01f08f4e76b26b55e2a77f7521cf5a9526
+- at: 2026-12-29T12:11:02.189296+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:11:02.687778+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T12:11:03.991970+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2304","DEV-2305"]}'
+- at: 2026-12-29T12:11:08.701805+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-2304"]}'
+- at: 2026-12-29T12:11:10.377047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-2305"]}'
+- at: 2026-12-29T12:11:20.038360+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

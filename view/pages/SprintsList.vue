@@ -66,7 +66,6 @@
       :velocity-metric="analyticsModal.velocityMetric"
       @close="closeAnalytics"
       @refresh="refreshAnalytics"
-      @update:selected-sprint-id="selectAnalyticsSprint"
       @update:active-tab="setAnalyticsTab"
       @update:burndown-metric="setBurndownMetric"
       @update:velocity-metric="setVelocityMetric"
@@ -374,7 +373,6 @@ const {
   openAnalytics,
   closeAnalytics,
   refreshAnalytics,
-  selectAnalyticsSprint,
   setAnalyticsTab,
   setBurndownMetric,
   setVelocityMetric,
