@@ -11,7 +11,7 @@ use std::fs;
 use tempfile::TempDir;
 
 const NO_MATCH: &str = "No ticket matches the selection.";
-const NOTHING_NAMED: &str = "Provide at least one task identifier via arguments or --select filters.";
+const NOTHING_NAMED: &str = "Provide at least one task identifier via arguments or --select filters (REST and MCP: tasks or query).";
 
 fn lotar(tmp: &TempDir) -> assert_cmd::Command {
     let mut cmd = silent_in(tmp.path());
@@ -161,4 +161,6 @@ fn rest_and_mcp_say_that_no_ticket_matches_the_query() {
     }
     let (status, answer) = post("/api/releases/add", &json!({"release": 1, "tasks": []}));
     assert!(status == 400 && answer.contains(NOTHING_NAMED), "{status} {answer}");
+    let answer = tool_call(1, "release_add", &json!({"release": 1, "tasks": []})).to_string();
+    assert!(answer.contains(NOTHING_NAMED), "{answer}");
 }

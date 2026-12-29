@@ -1,0 +1,82 @@
+title: lotar's merge starts a merge agent for every merge that lands above a ticket still being worked on, though the agent only leaves main unpushed
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T09:30:16.162008+00:00
+modified: 2026-12-29T09:33:13.414411+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2282
+  - DEV-2231
+  - DEV-2243
+  - DEV-1792
+description: |-
+  With `agent.merge.push: true`, lotar's merge starts a merge agent whenever one unpushed commit below it belongs to an unfinished ticket. When that ticket is still being worked on, the agent has nothing to do: it writes "not pushed, the next merge of X pushes both" and ends. Every merge that lands before X is finished starts another such agent.
+
+  Shared check runs (DEV-2243) make this more visible: merges that passed together land minutes apart, so one unfinished commit stops all of them.
+
+  ## Evidence (ticket comments and timelines, 2026-12-24 to 12-29)
+
+  | Merge | Handed off (UTC) | Unfinished ticket below | What the merge agent did |
+  | --- | --- | --- | --- |
+  | STD-1555 | 12-29 07:44 | STD-1586, back at `@fix` | left it unpushed |
+  | STD-1548 | 12-29 07:47 | STD-1586, and STD-1555 left above it | left it unpushed |
+  | STD-1551 | 12-29 07:49 | STD-1586, and STD-1555 and STD-1548 left above it | left it unpushed |
+  | STAF-276 | 12-25 18:32 | STAF-278, fix waiting to merge | tried the push, its hook failed on STAF-278's bug, left it unpushed |
+  | QIS-581 | 12-24 21:05 | QIS-575, rework waiting to merge | left it unpushed |
+
+  STD-1586's own merge then pushed all 5 commits without an agent (12-29 08:04), as DEV-2231 intends.
+
+  Hand-offs where the agent was needed, which must stay: STD-1585 (the commit below names no ticket and waited for an answer from the owner), STD-1542 (`STD-608`, finished work of a ticket that isn't Done).
+
+  ## Cause (read in the code, not reproduced)
+
+  `Merge::push` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` hands off when any commit in `others_unpushed` fails `is_finished`. It doesn't tell "still being worked on, will be merged again" from "nobody is on it".
+
+  ## Proposal
+
+  When every unfinished commit is of a ticket that is still being worked on, lotar leaves main unpushed, says so in its comment and completes the merge without an agent. The later merge of that ticket pushes everything. This doesn't push unfinished work, so the owner's rule stays as it is (`~/Development/standards/docs/decisions/2026-11-12-push-finished-work.md`).
+
+  ## Done when
+
+  - [ ] A failing test first: main holds an unpushed commit of a ticket that isn't done and has a running or waiting job; the merge lands, pushes nothing, starts no merge agent and completes.
+  - [ ] The comment says main stays unpushed, lists the commits (`<hash> <subject>`) and names the ticket whose merge will push them.
+  - [ ] A chain works: a commit that an earlier merge left unpushed for this same reason doesn't lead to an agent, also while its own ticket isn't done yet and has no job (STD-1548 and STD-1551 above). A test covers three merges in a row over one unfinished ticket.
+  - [ ] A ticket between two jobs (fix ended, review not queued yet) doesn't lead to an agent because of that gap alone. At STD-1548's hand-off, 07:47:25, STD-1586 was between its fix job and the review job created at 07:47:50.
+  - [ ] Which wins: one commit that is neither finished nor being worked on is enough to hand off as today, with the full list. That covers no ticket ID, a ticket that can't be found or read, one that isn't done and has no job, and a project without `issue.done_states`. Tests cover each.
+  - [ ] All other commits finished: pushed as today (DEV-2231). The wait for a merge in another lotar process (DEV-1792) still comes first.
+  - [ ] No status, member or profile name in the code; done statuses come from `issue.done_states`.
+  - [ ] Unchanged: tracked changes in the main checkout hand off, and `push: false` pushes nothing.
+  - [ ] When the unfinished ticket's merge lands, it pushes the commits left before it. A test covers it.
+  - [ ] `docs/help/agent.md` ("lotar's own merge", step 7 and the list of steps that need judgment) describes it.
+
+  To decide in the work: what happens when the unfinished ticket is dropped and never merges again. As today, the next merge finds its commit unfinished and without a job, and hands off.
+
+  Not part of this: pushing only the commits below the first unfinished one.
+tags:
+- spare
+history:
+- at: 2026-12-29T09:30:35.260854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1792"]}'
+- at: 2026-12-29T09:30:47.756323+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T09:33:11.814488+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T09:33:13.414411+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

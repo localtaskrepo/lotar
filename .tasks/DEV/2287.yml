@@ -1,0 +1,62 @@
+title: 'Web UI: dead handlers, events and props between components that knip doesn''t report'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-29T09:31:34.527630+00:00
+modified: 2026-12-29T09:31:46.296723+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2284
+  - DEV-1182
+  - DEV-1568
+  - DEV-2266
+  - DEV-2271
+description: |-
+  Several components declare events nobody emits and props nobody passes, so the code behind them never runs. `knip` checks exports, not Vue events and props, so lint stays green. Found in the spare pass DEV-2284 (2026-12-29) at `d598114c6` with a throwaway script, then checked by text search over `view/`, including `view/__tests__`.
+
+  ## Never runs
+
+  - `view/pages/TasksList.vue`: `onUpdateTitle`, `onUpdateTags` and `onQuickStatus`, bound to `@update-title`, `@update-tags` and `@set-status`. `TaskTable.vue` emits none of the three. `TaskTableEmit` in `view/composables/useTaskTableState.ts` still declares `update-tags` and `set-status`.
+  - `globalToggleSummary`: built in `view/composables/useConfigForm.ts` and passed by `ConfigView.vue` to `ConfigPeopleSection`, `ConfigScanningSection` and `ConfigAutomationSection`, which only declare it.
+  - `SprintAnalyticsDialog.vue`: declares `update:selectedSprintId` and never emits it. `SprintsList.vue` listens with `selectAnalyticsSprint` (`useSprintAnalyticsDialog.ts`), which has no other caller.
+
+  ## Emitted, but nobody listens
+
+  - `ChipListField.vue`: `composer-open`, `composer-close`
+  - `AssigneePicker.vue`: `picked`
+
+  ## Never passed, so always the default
+
+  - `ChipListField.vue`: `composerConfirmLabel`, `maxLength`, `allowDuplicates`, `normalize`
+  - `ConfigToggleField.vue`: `hint` (not read either), `enabledLabel`
+  - `PieChart.vue`: `series`, `size`, `thickness`, `withHole`, `legend`, `colors` (its one user, `MarkdownChart.vue`, passes only `data`)
+  - `ThemeSelect.vue`: `configuredTag`
+  - `AutomationRulesEditor.vue`: `editable`
+  - `insights/ColumnChart.vue`: `height`, `selectable` and with it the `select` event; `insights/TrendChart.vue`: `height`
+
+  Leave `maxNodes` of `DependencyGraph.vue`: its tests cover the limits.
+
+  ## Done when
+
+  - [ ] Each item above is gone, or a search over `view/` and `smoke/` finds a user and the hand-off comment names it
+  - [ ] A removed prop's default value stays as a constant where the component needs it, so every page looks and works as before
+  - [ ] Code, imports and styles that only served a removed item are gone too, such as the `.selectable` rule in `ColumnChart.vue`
+  - [ ] The unused-code limit of `npm run lint:gates:js` is not raised
+  - [ ] Tests that only covered a removed item go with it; no other test changes
+  - [ ] `npm run lint` and `npm run test:changed` pass
+  - [ ] If DEV-2266 (`ConfigView.vue`) or DEV-2271 is still open, the branch is checked against theirs for overlap
+tags:
+- web-ui
+history:
+- at: 2026-12-29T09:31:39.461028+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2266","DEV-2271"]}'
+- at: 2026-12-29T09:31:46.296723+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt

@@ -1,0 +1,77 @@
+title: A merge check that fails because the network or DNS is down starts a merge agent instead of waiting and running again
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T09:30:41.585252+00:00
+modified: 2026-12-29T09:33:21.932214+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2282
+  - DEV-1862
+  - DEV-2243
+  - DEV-1854
+  - DEV-1863
+description: |-
+  When the machine has no network or DNS, a merge check that downloads something fails, its immediate rerun fails too, and lotar hands the merge to a merge agent as if the work were broken. The work is fine: the same check passes later on the same code. The agent run is wasted, and if the provider's API is unreachable too, the merge job fails or pauses on top.
+
+  ## Evidence (ticket comments of all repos)
+
+  | Merge | Failed (UTC) | Check | Error | Then |
+  | --- | --- | --- | --- | --- |
+  | HARN-280 | 12-26 03:24 | `cargo deny -L error check` | `Could not resolve host: github.com` | agent failed on `ENOTFOUND`; merged without an agent at 08:35 |
+  | DEV-1854 | 12-26 03:26 | `npm run -s lint:agent` | `dns error` for `pypi.org` (zizmor) | agent failed on `ENOTFOUND`; merged without an agent at 08:41 |
+  | DEV-1863 | 12-26 10:01 | `npm run -s lint:agent` | `dns error` for `pypi.org` | job failed, T3 Code was down; merged without an agent at 14:17 |
+  | DEV-2243 | 12-29 03:59 | `npm run -s lint:agent` | `dns error` for `pypi.org` | an agent merged it at 04:55, no change to the work |
+  | STAF-349 | 12-29 04:28 | `cargo deny -L error check` | `Could not resolve host: github.com` | an agent reran the check, it passed, merged at 04:30 |
+
+  In three of them lotar already knew GitHub was out of reach: it ran the checks locally because `gh auth status` failed or the CI run was lost (HARN-280, DEV-1863, DEV-2243).
+
+  DEV-1862 pauses jobs whose provider can't be reached. It reads only the runner's failure report, so it doesn't cover a check that lotar runs itself.
+
+  ## Cause (read in the code, not reproduced)
+
+  `Merge::check` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` reruns a failed check once, right away, and hands off when that fails too. It doesn't look at why. `network_failure` in `pause.rs` is only fed by the runner's errors.
+
+  ## Proposal
+
+  When a check fails twice and the rerun's output shows a name that couldn't be resolved or a network that can't be reached, wait and run that check again before handing off. Text alone can mislead, since a test may print such an error on purpose. So also test the network itself, for example by asking the main branch's git remote, and wait only when that fails too or has just recovered. Reuse the paused queue's retry if it fits, so no second mechanism appears.
+
+  ## Done when
+
+  - [ ] A failing test first: a check fails twice with `Could not resolve host`, the remote can't be reached, then both work again; the merge completes without a merge agent.
+  - [ ] STAF-349's case works too: the network is back by the time lotar looks. The check runs once more, and its result decides.
+  - [ ] While it waits, the merge holds neither the machine's check lock nor the merge slot, and the ticket keeps its status, assignee and tags.
+  - [ ] After the wait only the failed check and those after it run again, as long as the branch and main haven't moved.
+  - [ ] The wait has a limit, written in the docs. After it, lotar hands off as today, and the comment says how long it waited and for what.
+  - [ ] Which wins: a check that fails for another reason hands off as today, also when its output mentions a network error but the network works and the extra run fails again. A full disk or signing failure pauses as today.
+  - [ ] A shared check run (DEV-2243) that fails this way doesn't count as a failed group, so the group isn't halved.
+  - [ ] The job log and the comment say what lotar waits for. Cancelling the job ends the wait.
+  - [ ] No host, tool or repo name is hard-coded; a repo without a remote behaves as today.
+  - [ ] `docs/help/agent.md` ("lotar's own merge", step 2, and "Paused queue" if it is used) describes it.
+tags:
+- spare
+history:
+- at: 2026-12-29T09:30:52.349711+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1854","DEV-1863"]}'
+- at: 2026-12-29T09:30:59.357611+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T09:33:20.606932+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T09:33:21.932214+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

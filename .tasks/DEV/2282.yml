@@ -1,12 +1,48 @@
 title: 'Spare pass (2026-12-25T07, round 15): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T09:19:13.785628+00:00
-modified: 2026-12-29T09:24:43.129279+00:00
+modified: 2026-12-29T09:31:23.853640+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2285
+  - DEV-2286
+comments:
+- date: 2026-12-29T09:31:05.202897+00:00
+  author: claude
+  text: |-
+    Two new tickets, both about merge agents that start with nothing to fix.
+
+    - **[DEV-2285](https://lotar.pyxzl.net/task/DEV-2285):** a merge that lands above a ticket still being worked on starts an agent, which then only leaves `main` unpushed. Seen 5 times since 12-24, three of them within 5 minutes on 12-29 behind STD-1586.
+    - **[DEV-2286](https://lotar.pyxzl.net/task/DEV-2286):** a merge check that fails because the network or DNS is down starts an agent instead of waiting. Seen 5 times since 12-26; all 5 merged later without a fix to the work.
+    - **Both causes** are read in `merge.rs`, not reproduced. The solutions in the tickets are my proposals.
+
+    **Not filed:**
+    - `lotar agent list` doesn't exist: about 6 sessions tried it, and the error already names the right commands.
+    - No `created:` filter in `lotar list`: only a few real attempts.
+    - The other merge hand-offs I read were mostly rebase conflicts and failing or flaky tests in other repos.
+
+    **Read:** `session-corrections.md`, `communication.md` (nearly all), the scorecard, Claude sessions of the last 3 days, automation comments of all repos since round 14.
+    **Not read:** Codex and Antigravity sessions, outside sources.
+
+    No code changed, so there is nothing to commit.
+
+    Filed: DEV-2285, DEV-2286
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None
+  job: job-20261229T091915.242Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5675898ff08320476fc6104b9b7fda95b4814294d0241055c4aa4ea782475563
 description: |-
@@ -50,3 +86,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5675898ff08320476fc6104b9b7fda95b4814294d0241055c4aa4ea782475563
+- at: 2026-12-29T09:30:28.730481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2285"]}'
+- at: 2026-12-29T09:30:46.790708+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286"]}'
+- at: 2026-12-29T09:31:23.853640+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

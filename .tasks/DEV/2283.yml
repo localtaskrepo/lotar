@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T09:19:55.737464+00:00
-modified: 2026-12-29T09:26:51.135399+00:00
+modified: 2026-12-29T09:32:53.258022+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -42,6 +42,7 @@ comments:
   job: job-20261229T092018.841Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93422d8120e6ac7acdda8936d09ccc5a07a1b771f9f1560a79a95b40b0462283
 description: |-
   Saving the sprint form in the web UI sends name, goal, notes and both capacities every time, also the ones nobody changed. If an agent or another person changed one of them after the form opened, the save puts the old value back and says "Updated". Found in the spare pass DEV-2281 (2026-12-29).
 
@@ -118,4 +119,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T09:32:53.258022+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93422d8120e6ac7acdda8936d09ccc5a07a1b771f9f1560a79a95b40b0462283
 fix_provider: claude

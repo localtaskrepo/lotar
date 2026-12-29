@@ -1,11 +1,11 @@
 title: A job held for open prerequisites starts before the ticket's due date once they are done
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T08:36:51.061981+00:00
-modified: 2026-12-29T09:24:12.415544+00:00
+modified: 2026-12-29T09:33:03.796433+00:00
 effort: 2.29pt
 comments:
 - date: 2026-12-29T08:59:37.994200+00:00
@@ -38,6 +38,31 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261229T084001.343Z-25
+- date: 2026-12-29T09:32:33.488098+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `6909bda54` (`crates/lotar-agent/src/services/automation_service.rs`, `docs/help/automation.md`) against `DEV-2278` and `AGENTS.md`: no findings.
+    - `held_until_due` uses configured `issue.blocked_states` (no hardcoded status names), holds parked jobs only when the ticket was already in a blocked state and still is with a future `due_date`, keeps `unblocked` rules off the ticket meanwhile, and lets `lotar automation run` unpark on or after that day.
+    - The automation note names the earliest date (`on <due> at the earliest`), `docs/help/automation.md` documents both the due-date wait and the unchanged open-status deadline behaviour, and `a_parked_job_on_a_ticket_filed_blocked_waits_for_its_due_date` covers all 6 status/date cases.
+    - Reran `worktree.ts create`, `lotar-agent` parked-job tests, `agent_automation_integration_test`, `npm run lint`, and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`): all passed; worktree clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(a_parked_job) | test(dev21_cross_root_dependency_tests)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^agent_automation_integration_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: merge runs them
+  job: job-20261229T085950.642Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7423388ac23747ce92409ecc1a7ee29af1ad085419a9db4ac6cfd896ffccfb16
@@ -98,4 +123,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7423388ac23747ce92409ecc1a7ee29af1ad085419a9db4ac6cfd896ffccfb16
+- at: 2026-12-29T09:32:37.741506+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-29T09:33:03.796433+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

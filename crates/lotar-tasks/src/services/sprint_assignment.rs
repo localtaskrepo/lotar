@@ -66,7 +66,12 @@ pub fn ensure_tasks_chosen(tasks: &[String], selecting: bool) -> Result<(), Stri
     if !tasks.is_empty() {
         return Ok(());
     }
-    Err(if selecting { "No ticket matches the selection." } else { "Provide at least one task identifier via arguments or --select filters." }.to_string())
+    Err(if selecting {
+        "No ticket matches the selection."
+    } else {
+        "Provide at least one task identifier via arguments or --select filters (REST and MCP: tasks or query)."
+    }
+    .to_string())
 }
 
 /// Refuse a change that would put a soft-deleted task, or an archived one
@@ -519,7 +524,7 @@ fn single_active_sprint(records: &[SprintRecord]) -> Result<u32, &'static str> {
 }
 
 fn resolve_default_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
-    single_active_sprint(records).map_err(|reason| format!("{reason} Pass the sprint with --sprint <id>.").into())
+    single_active_sprint(records).map_err(|reason| format!("{reason} Pass the sprint with --sprint <id> (REST and MCP: sprint).").into())
 }
 
 fn is_closed(record: &SprintRecord) -> bool {
@@ -528,7 +533,12 @@ fn is_closed(record: &SprintRecord) -> bool {
 
 pub fn ensure_sprint_is_open(record: &SprintRecord) -> LoTaRResult<()> {
     if is_closed(record) {
-        return Err(format!("Sprint #{} ({}) is closed. Pass --allow-closed to override.", record.id, sprint_display_name(record)).into());
+        return Err(format!(
+            "Sprint #{} ({}) is closed. Pass --allow-closed (REST and MCP: allow_closed) to override.",
+            record.id,
+            sprint_display_name(record)
+        )
+        .into());
     }
     Ok(())
 }

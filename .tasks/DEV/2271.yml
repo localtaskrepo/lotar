@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T09:19:56.684827+00:00
+modified: 2026-12-29T09:31:45.685525+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -14,6 +14,17 @@ relationships:
   - DEV-2266
   - DEV-2258
   - DEV-2283
+  - DEV-2287
+  - DEV-2284
+comments:
+- date: 2026-12-29T09:31:43.384050+00:00
+  author: claude
+  text: |-
+    The Scan page has the same gap, so please cover it here too.
+
+    - `saveAllSettings` in `view/pages/ScanView.vue` sends the whole list of signal words or ticket patterns from when the page loaded, plus the edit. An entry added to the config in between is removed.
+    - It uses the same `POST /api/config/set`, so it can send the version this ticket adds and show the same message on a 409.
+    - Read in the code during the spare pass DEV-2284, not reproduced.
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -54,3 +65,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2283"]}'
+- at: 2026-12-29T09:31:39.460842+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T09:31:45.685525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2284"]}'

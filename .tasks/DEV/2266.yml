@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:25:38.940419+00:00
-modified: 2026-12-29T09:07:17.363158+00:00
+modified: 2026-12-29T09:33:26.559139+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -21,6 +21,7 @@ relationships:
   - DEV-2264
   - DEV-2267
   - DEV-2269
+  - DEV-2287
 comments:
 - date: 2026-12-29T07:46:06.512728+00:00
   author: claude
@@ -205,6 +206,33 @@ comments:
       result: passed
       reason: (12/12)
   job: job-20261229T090213.819Z-9
+- date: 2026-12-29T09:33:26.559139+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2266` is in `main`.
+
+    - Rebased `agent/DEV-2266` onto `main` (`6f92c54afdaf`): `c035a7b36ffc`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `c035a7b36ffc`: https://github.com/localtaskrepo/lotar/actions/runs/52487801093
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2266` onto `main` (`d598114c6021`): `e8cf0cb252df`
+    - The CI run passed on `c035a7b36ffc`, and the rebase onto `main` was clean: `e8cf0cb252df` landed without a new run
+    - Fast-forwarded `main` to `e8cf0cb252df`
+    - Amended the pending `.tasks` changes into the merged commit: `bd35d2297b66`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bd35d2297
+      what: DEV-2266 Saving automation rules in the web UI deletes rules added to the file since the page loaded, without a warning
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52487801093, on `c035a7b36ffc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52487801093, on `c035a7b36ffc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52487801093, on `c035a7b36ffc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27946078ca69e39770856536979225415510ac66096af360389aaf830b2ada0a
 - attachment: automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png
@@ -448,4 +476,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2269"]}'
+- at: 2026-12-29T09:31:39.459375+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2287"]}'
 fix_provider: claude
