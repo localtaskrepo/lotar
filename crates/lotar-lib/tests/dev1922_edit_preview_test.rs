@@ -76,7 +76,9 @@ text_previews! {
     assignee: "ABC-2" ["--assignee", "al"] => "  Assignee: (empty) → al";
     assignee_cleared: "ABC-1" ["--assignee", ""] => "  Assignee: bob → (empty)";
     effort: "ABC-1" ["--effort", "180m"] => "  Effort: 2h → 3.00h";
+    effort_cleared: "ABC-1" ["--effort", ""] => "  Effort: 2h → (empty)";
     due: "ABC-1" ["--due", "2030-02-03"] => "  Due: 2030-01-02 → 2030-02-03";
+    due_cleared: "ABC-1" ["--due", ""] => "  Due: 2030-01-02 → (empty)";
     tags: "ABC-1" ["--tag", "new", "--untag", "UI"] => "  Tags: api, ui → api, new";
     tags_cleared: "ABC-1" ["--untag", "api,ui"] => "  Tags: api, ui → (empty)";
     custom_fields: "ABC-1" ["--field", "area=app", "--field", "old=", "--field", "fixed_in=v1.2.0"]

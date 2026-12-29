@@ -108,6 +108,9 @@ fn handle_set_effort(
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
+    if candidate.trim().is_empty() {
+        return Err(format!("Effort validation failed: the value is empty. To remove the effort: lotar effort {full_id} --clear").into());
+    }
     let parsed = crate::utils::effort::parse_effort(candidate).map_err(|e| format!("Effort validation failed: {}", e))?;
     let normalized = parsed.canonical;
     let explain = explain.then(|| PropertyExplain::info(format!("'{}' read as {}", candidate.trim(), normalized), ExplainPlacement::After));

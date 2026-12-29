@@ -1237,6 +1237,7 @@ fn tools_call_task_update_null_clears_clearable_scalars() {
                 "project": "MCP",
                 "assignee": "alice",
                 "effort": "3d",
+                "due_date": "2030-01-02",
                 "description": "to be cleared",
                 "tags": ["cli"]
             }
@@ -1246,7 +1247,7 @@ fn tools_call_task_update_null_clears_clearable_scalars() {
     let payload = parse_tool_payload(&created);
     let id = payload.get("task").and_then(|task| task.get("id")).and_then(|v| v.as_str()).unwrap().to_string();
 
-    // Omitted fields stay; null clears the clearable scalars.
+    // Omitted fields stay; null or an empty string clears the clearable scalars.
     let update = dispatch(JsonRpcRequest {
         jsonrpc: "2.0".into(),
         id: Some(json!(81)),
@@ -1255,7 +1256,7 @@ fn tools_call_task_update_null_clears_clearable_scalars() {
             "name": "task_update",
             "arguments": {
                 "id": id,
-                "patch": { "assignee": null, "effort": null, "description": null }
+                "patch": { "assignee": null, "effort": null, "due_date": "", "description": null }
             }
         }),
     });
@@ -1263,6 +1264,7 @@ fn tools_call_task_update_null_clears_clearable_scalars() {
     let updated = parse_tool_payload(&update);
     assert!(updated.get("assignee").is_none() || updated["assignee"].is_null());
     assert!(updated.get("effort").is_none() || updated["effort"].is_null());
+    assert!(updated.get("due_date").is_none() || updated["due_date"].is_null(), "an empty string must clear due_date: {updated}");
     assert!(updated.get("description").is_none() || updated["description"].is_null(), "null must clear description: {updated}");
     assert_eq!(updated.get("tags").and_then(|v| v.as_array()).map(|a| a.len()), Some(1), "omitted tags stay unchanged: {updated}");
 

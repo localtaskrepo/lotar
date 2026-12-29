@@ -23,7 +23,7 @@ lotar effort <TASK_ID> [NEW_EFFORT] [--clear] [--dry-run] [--explain]
 
 Options
 
-- `--clear` Clear the effort value; refused together with NEW_EFFORT
+- `--clear` Clear the effort value; refused together with NEW_EFFORT. An empty NEW_EFFORT is refused; `lotar edit <TASK_ID> --effort ""` clears it too
 - `-n, --dry-run` Preview without saving
 - `-e, --explain` Say what the value was read as, such as `'2d' read as 16.00h`; printed with and without `--dry-run`, also when the value is unchanged. With `--format json` it is the `explain` field.
 

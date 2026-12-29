@@ -71,6 +71,9 @@ fn handle_set_due_date(
     let validator = CliValidator::new(&ctx.config);
     renderer.log_debug(format_args!("duedate: validating new_due_date='{}'", candidate));
 
+    if candidate.trim().is_empty() {
+        return Err(format!("Due date validation failed: the value is empty. To remove the due date: lotar due-date {full_id} --clear").into());
+    }
     let normalized = validator.parse_due_date(candidate).map_err(|e| format!("Due date validation failed: {}", e))?;
     let explain = explain.then(|| PropertyExplain::info(format!("'{}' read as {}", candidate.trim(), normalized), ExplainPlacement::After));
 

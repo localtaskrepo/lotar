@@ -15,6 +15,7 @@ lotar due-date <TASK_ID> --clear [--dry-run] [--explain]
 lotar due-date <TASK_ID> <NEW_DATE> [--dry-run] [--explain]
 ```
 
+- An empty `NEW_DATE` is refused; use `--clear`. `lotar edit <TASK_ID> --due ""` clears it too.
 - `--dry-run`, `-n` - Show the change without saving it
 - `--explain`, `-e` - Say how the date was read, such as `'in 2 weeks' read as 2027-01-09`; printed with and without `--dry-run`, also when the value is unchanged. With `--format json` it is the `explain` field.
 

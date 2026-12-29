@@ -922,19 +922,19 @@ pub struct TaskEditArgs {
     #[arg(long, short = 'P')]
     pub priority: Option<String>,
 
-    /// New reporter
+    /// New reporter; an empty value clears it
     #[arg(long, short = 'R')]
     pub reporter: Option<String>,
 
-    /// New assignee
+    /// New assignee; an empty value clears it
     #[arg(long, short = 'a')]
     pub assignee: Option<String>,
 
-    /// New effort estimate
+    /// New effort estimate; an empty value clears it
     #[arg(long, short = 'E')]
     pub effort: Option<String>,
 
-    /// New due date
+    /// New due date; an empty value clears it
     #[arg(long, short = 'd')]
     #[serde(alias = "due_date")]
     pub due: Option<String>,

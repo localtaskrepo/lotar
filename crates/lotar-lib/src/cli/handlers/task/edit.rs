@@ -239,15 +239,26 @@ fn edit_one(
 
     // Same validation as `add` and `effort` (DEV-282).
     if let Some(effort) = effort {
-        let normalized = crate::utils::effort::parse_effort(effort).map(|parsed| parsed.canonical).map_err(|e| format!("Effort validation failed: {}", e))?;
-        task.effort = Some(normalized.clone());
-        patch.effort = Some(normalized);
+        if effort.trim().is_empty() {
+            task.effort = None;
+            patch.effort = Some(String::new());
+        } else {
+            let normalized =
+                crate::utils::effort::parse_effort(effort).map(|parsed| parsed.canonical).map_err(|e| format!("Effort validation failed: {}", e))?;
+            task.effort = Some(normalized.clone());
+            patch.effort = Some(normalized);
+        }
     }
 
     if let Some(due) = due {
-        let value = validator.parse_due_date(due).map_err(|e| format!("Due date validation failed: {}", e))?;
-        task.due_date = Some(value.clone());
-        patch.due_date = Some(value);
+        if due.trim().is_empty() {
+            task.due_date = None;
+            patch.due_date = Some(String::new());
+        } else {
+            let value = validator.parse_due_date(due).map_err(|e| format!("Due date validation failed: {}", e))?;
+            task.due_date = Some(value.clone());
+            patch.due_date = Some(value);
+        }
     }
 
     if let Some(description) = description {
