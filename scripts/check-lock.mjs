@@ -23,7 +23,8 @@
 // children its processes waited for (DEV-1323), as lotar's (DEV-1322): a run of one short process after another spends
 // it in processes no sample sees. A tree with an `sccache` process
 // below it counts as progressing (DEV-1189): cargo runs rustc through that client, and its server, a daemon outside
-// the tree, does the compiling. Both take minutes, or a number
+// the tree, does the compiling. With an `xcodebuild` below it, the apps its tests run in count as part of the tree
+// (DEV-2332): macOS starts them, not xcodebuild. Both take minutes, or a number
 // with s, m or h; 0 sets no limit. Meanwhile its line says how long it held the lock and, after half the stall time,
 // since when it made no CPU progress; waiters log a holder whose line changed.
 //
@@ -60,6 +61,10 @@ const SAMPLE_MS = 10_000;
 const RECHECK_MS = 60_000;
 /** The compile cache's client: cargo runs every rustc through it, and its server, a daemon, compiles (DEV-1189). */
 const CACHE_CLIENT = 'sccache';
+/** Xcode's command line: macOS, not xcodebuild, starts the app its tests run in, outside the tree (DEV-2332). */
+const XCODEBUILD = 'xcodebuild';
+/** What `xcodebuild test` runs tests in: a built app, an app installed in a simulator, or Xcode's `xctest`. */
+const XCODE_TEST_HOST = /\/Build\/Products\/|\/CoreSimulator\/Devices\/|\/xctest$/;
 /** The exit code of a run the lock's limits ended, as `timeout(1)`'s and lotar's. */
 export const CHECK_LOCK_ENDED = 124;
 let sequence = 0;
@@ -93,8 +98,8 @@ function limitOf(env, name, fallback) {
     return limit === undefined ? fallback : limit;
 }
 
-/** CPU time `ps` shows ([dd-][hh:]mm:ss[.cc]) in ms. */
-function cpuMs(text) {
+/** A time `ps` shows ([dd-][hh:]mm:ss[.cc]) in ms. */
+function psMs(text) {
     const [days, clock] = text.includes('-') ? text.split('-') : ['0', text];
     const seconds = clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
     return Math.round((Number(days) * 86_400 + seconds) * 1000);
@@ -151,38 +156,51 @@ function macRusage() {
     }
 }
 
+/** Add every process of `rows` below those of `tree`. */
+function addBelow(rows, tree) {
+    for (let index = 0; index < tree.length; index += 1) {
+        for (const row of rows) if (row.ppid === tree[index] && !tree.includes(row.pid)) tree.push(row.pid);
+    }
+}
+
 /**
- * The processes below `root`, their CPU time with root's and that of the children they waited for, in ms, and whether
- * one of them is a CACHE_CLIENT; undefined without `ps`. `listed` is the CPU time of this call's own `ps`, a child of
- * root when the watcher is root.
+ * The processes below `root`, their CPU time with root's, that of the children they waited for and that of the test
+ * hosts of an XCODEBUILD among them, in ms, and whether one of them is a CACHE_CLIENT; undefined without `ps`. `listed`
+ * is the CPU time of this call's own `ps`, a child of root when the watcher is root.
  */
 function processTree(root) {
     let listing;
     const before = exitedChildrenCpu(root);
     try {
-        listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,time=,comm='], { encoding: 'utf8' });
+        listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,time=,etime=,comm='], { encoding: 'utf8' });
     } catch {
         return undefined;
     }
     const listed = root === process.pid ? exitedChildrenCpu(root) - before : 0;
     const rows = listing
         .split('\n')
-        .map((row) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(row))
+        .map((row) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(.*)$/.exec(row))
         .filter((row) => row !== null)
-        .map(([, pid, ppid, time, command]) => ({
+        .map(([, pid, ppid, time, age, command]) => ({
             pid: Number(pid),
             ppid: Number(ppid),
-            cpu: cpuMs(time),
+            cpu: psMs(time),
+            age: psMs(age),
+            program: command.trim(),
             name: path.basename(command.trim()),
         }));
     const tree = [root];
-    for (let index = 0; index < tree.length; index += 1) {
-        for (const row of rows) if (row.ppid === tree[index] && !tree.includes(row.pid)) tree.push(row.pid);
-    }
+    addBelow(rows, tree);
+    const below = tree.slice(1);
+    const builds = rows.filter((row) => tree.includes(row.pid) && row.name === XCODEBUILD);
+    const oldest = Math.max(...builds.map((row) => row.age));
+    const hosts = rows.filter((row) => row.age <= oldest && XCODE_TEST_HOST.test(row.program));
+    tree.push(...hosts.map((row) => row.pid).filter((pid) => !tree.includes(pid)));
+    addBelow(rows, tree);
     const inTree = rows.filter((row) => tree.includes(row.pid));
     const cpu = inTree.reduce((sum, row) => sum + row.cpu + exitedChildrenCpu(row.pid), 0);
     const compiling = inTree.some((row) => row.pid !== root && row.name === CACHE_CLIENT);
-    return { below: tree.slice(1), cpu, compiling, listed };
+    return { below, cpu, compiling, listed };
 }
 
 /**

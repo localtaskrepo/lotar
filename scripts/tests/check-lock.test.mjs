@@ -495,6 +495,50 @@ test(
     },
 );
 
+test(
+    "a holder whose tests run in xcodebuild's test host is no stalled one",
+    {
+        timeout: LIMIT_TEST_MS,
+        skip: process.platform !== 'darwin' && "xcodebuild runs on macOS only, and Linux's ps shows no program paths",
+    },
+    async (t) => {
+        const dir = queueDir(t);
+        const bash = execFileSync('sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
+        const limits = { maxMs: null, stallMs: 8000, sampleMs: 2000 };
+        const xcodebuild = path.join(dir, 'xcodebuild');
+        fs.symlinkSync(bash, xcodebuild);
+        const products = path.join(dir, 'Build', 'Products', 'Debug');
+        fs.mkdirSync(products, { recursive: true });
+        const host = path.join(products, 'App');
+        fs.symlinkSync(bash, host);
+        const check = async (name) => {
+            const { child, held, ended } = fakeCheck({
+                port: await freePort(),
+                queue: queueDir(t),
+                pidFile: path.join(dir, `${name}-pid`),
+                limits,
+                sleeper: [xcodebuild, '-c', 'sleep 90; :'],
+            });
+            t.after(() => child.kill('SIGKILL'));
+            await held;
+            const pid = Number(fs.readFileSync(path.join(dir, `${name}-pid`), 'utf8'));
+            t.after(() => alive(pid) && process.kill(pid, 'SIGKILL'));
+            return { pid, ended };
+        };
+        // The control: an xcodebuild without a test host at work stalls.
+        const { code, stderr } = await (await check('idle')).ended;
+        assert.equal(code, CHECK_LOCK_ENDED, stderr);
+        const testing = await check('testing');
+        // The test host: a busy daemon (parent launchd), started after xcodebuild.
+        const busy = `'${host}' -c 'while :; do :; done' >/dev/null 2>&1 & echo $!`;
+        const daemon = Number(execFileSync('sh', ['-c', busy], { encoding: 'utf8' }));
+        t.after(() => alive(daemon) && process.kill(daemon, 'SIGKILL'));
+        const result = await Promise.race([testing.ended, sleep(limits.stallMs + 3 * limits.sampleMs)]);
+        assert.equal(result, undefined, result?.stderr);
+        assert.ok(alive(testing.pid), 'its xcodebuild still runs');
+    },
+);
+
 // Where check-lock.mjs reads exited children's CPU: /proc on Linux, node:ffi (Node 26) on macOS (DEV-1324).
 const exitedChildrenCpuReadable =
     process.platform === 'linux' ||

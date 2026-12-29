@@ -119,6 +119,16 @@ struct Progress {
 /// tree, runs the cacheable compiles (DEV-1189).
 pub(super) const CACHE_CLIENT: &str = "sccache";
 
+/// Xcode's command line. macOS, not `xcodebuild`, starts the app its tests run
+/// in, so that app is no process below the check (DEV-2332).
+pub(super) const XCODEBUILD: &str = "xcodebuild";
+
+/// Whether `program`, a process's path, is one `xcodebuild test` runs tests
+/// in: a built app, an app installed in a simulator, or Xcode's `xctest`.
+fn hosts_xcode_tests(program: &str) -> bool {
+    program.contains("/Build/Products/") || program.contains("/CoreSimulator/Devices/") || program.ends_with("/xctest")
+}
+
 /// What a check's process tree shows of its progress.
 struct Tree {
     /// The CPU time of its processes, in ms.
@@ -131,13 +141,38 @@ struct Tree {
 /// `root` and every process below it in `system`'s process list, `root` first.
 fn tree_pids(system: &sysinfo::System, root: u32) -> Vec<sysinfo::Pid> {
     let mut tree = vec![sysinfo::Pid::from_u32(root)];
-    let mut found = 0;
+    add_below(system, &mut tree, 0);
+    tree
+}
+
+/// Add every process below those of `tree` from its `found`th on.
+fn add_below(system: &sysinfo::System, tree: &mut Vec<sysinfo::Pid>, mut found: usize) {
     while found < tree.len() {
         let parent = tree[found];
         found += 1;
-        tree.extend(system.processes().iter().filter(|(_, process)| process.parent() == Some(parent)).map(|(pid, _)| *pid));
+        let below: Vec<_> =
+            system.processes().iter().filter(|(pid, process)| process.parent() == Some(parent) && !tree.contains(pid)).map(|(pid, _)| *pid).collect();
+        tree.extend(below);
     }
-    tree
+}
+
+/// Add the test hosts of an [`XCODEBUILD`] in `tree`, with every process below
+/// them: those that started since it did.
+fn add_xcode_test_hosts(system: &mut sysinfo::System, tree: &mut Vec<sysinfo::Pid>) {
+    let xcodebuilds = tree.iter().filter_map(|pid| system.process(*pid)).filter(|process| process.name() == XCODEBUILD);
+    let Some(since) = xcodebuilds.map(sysinfo::Process::start_time).min() else { return };
+    let command = sysinfo::ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::Always);
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, false, command);
+    let found = tree.len();
+    let hosts: Vec<_> = system
+        .processes()
+        .iter()
+        .filter(|(pid, process)| process.start_time() >= since && !tree.contains(pid))
+        .filter(|(_, process)| process.cmd().first().is_some_and(|program| hosts_xcode_tests(&program.to_string_lossy())))
+        .map(|(pid, _)| *pid)
+        .collect();
+    tree.extend(hosts);
+    add_below(system, tree, found);
 }
 
 /// The pids of `root` and every process below it now; none without a process list.
@@ -150,12 +185,14 @@ pub(super) fn process_tree_pids(root: u32) -> Vec<u32> {
 
 /// The CPU time of `root` and every process below it, with that of the
 /// children they waited for: a check that runs one short process after
-/// another spends its CPU in processes no sample sees (DEV-1322). Also
+/// another spends its CPU in processes no sample sees (DEV-1322). The test
+/// hosts of an `xcodebuild` below `root` count too (DEV-2332). Also
 /// whether one of them is a [`CACHE_CLIENT`]; `None` without a process list.
 fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
     system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_cpu());
-    let tree = tree_pids(system, root);
+    let mut tree = tree_pids(system, root);
     system.process(tree[0])?;
+    add_xcode_test_hosts(system, &mut tree);
     let processes: Vec<_> = tree.iter().filter_map(|pid| system.process(*pid)).collect();
     Some(Tree {
         cpu: processes.iter().map(|process| process.accumulated_cpu_time() + exited_children_cpu(process.pid().as_u32())).sum(),
@@ -369,6 +406,33 @@ mod tests {
         assert_eq!(ended, None);
         assert!(watch.last.cpu >= 50, "the children's CPU counts: {} ms", watch.last.cpu);
         assert!(watch.last.at > before, "the children's CPU is progress");
+    }
+
+    /// DEV-2332: macOS starts the test host of `xcodebuild test`, outside the
+    /// check's process tree; its CPU time, with that of what it starts, is the
+    /// check's while an `xcodebuild` runs below it.
+    #[cfg(unix)]
+    #[test]
+    fn a_check_counts_the_cpu_of_its_xcode_test_host() {
+        let dir = tempfile::tempdir().expect("dir");
+        let products = dir.path().join("Build/Products/Debug/App.app/Contents/MacOS");
+        std::fs::create_dir_all(&products).expect("products");
+        let bash = std::process::Command::new("sh").args(["-c", "command -v bash"]).output().expect("bash on PATH");
+        let link = |path: std::path::PathBuf| {
+            std::os::unix::fs::symlink(String::from_utf8_lossy(&bash.stdout).trim(), &path).expect("a link to bash");
+            path
+        };
+        let (host, xcodebuild, other) = (link(products.join("App")), link(dir.path().join(XCODEBUILD)), link(dir.path().join("not-xcodebuild")));
+        let limits = Limits { stall: Some(Duration::from_secs(2)), ..Limits::new(None, None, Duration::from_millis(50)) };
+        // The check waits below `client`; `work` runs in a host that is a daemon (parent launchd).
+        let ended = |client: &std::path::Path, work: &str| {
+            let script = format!("('{}' -c '{work}' >/dev/null 2>&1 &); '{}' -c 'sleep 6; :'; exit 5", host.display(), client.display());
+            run_in(None, &[], &["sh".to_string(), "-c".to_string(), script], limits, |_| {}).expect("the check ran")
+        };
+        let busy = "end=$(($(date +%s) + 8)); while [ $(date +%s) -lt $end ]; do :; done";
+        assert_eq!(ended(&xcodebuild, busy), 5, "a busy test host is progress");
+        assert_eq!(ended(&xcodebuild, "sleep 8; :"), ENDED, "an idle test host is none");
+        assert_eq!(ended(&other, busy), ENDED, "without xcodebuild the host isn't the check's");
     }
 
     /// DEV-2228: a short stall time for checks doesn't cut off a push's upload.
