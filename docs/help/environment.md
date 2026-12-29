@@ -159,7 +159,6 @@ All rows below are defined inside the same override table and map directly to th
 | Variable | Values | Effect |
 | --- | --- | --- |
 | `LOTAR_TEST_SILENT` | `1` | Suppresses most warnings during automated tests. |
-| `LOTAR_VERBOSE` | `1` | Re-enables informational logs (such as config creation) even when tests are silenced. |
 | `LOTAR_DEBUG` | Any non-empty | Prints a message when mentioned task IDs could not be linked. For `lotar stats effort --transitions` internals, use `--log-level debug`. |
 | `LOTAR_TEST_FAST_IO` | `1` | Shortens SSE debounce timers and heartbeats for local tests. |
 | `LOTAR_TEST_MOVED_ON_GRACE_MS` | Integer milliseconds | Shortens the 120 s an agent job may still run after its ticket went Done or to a person. |

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T18:58:13.202984+00:00
-modified: 2026-12-29T20:35:00.318426+00:00
+modified: 2026-12-29T21:33:11.089360+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -65,6 +65,36 @@ comments:
       result: passed
     next: Merge
   job: job-20261229T195657.161Z-12
+- date: 2026-12-29T21:33:02.532396+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2339` is in `main`.
+
+    - Rebased `agent/DEV-2339` onto `main` (`34ba3300e7a2`): `5ce939ad3a91`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `5ce939ad3a91`: https://github.com/localtaskrepo/lotar/actions/runs/52614094259
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2339` onto `main` (`f81a4e1659f1`): `2187db3cd16a`
+    - The CI run passed on `5ce939ad3a91`, and the rebase onto `main` was clean: `2187db3cd16a` landed without a new run
+    - Fast-forwarded `main` to `2187db3cd16a`
+    - Amended the pending `.tasks` changes into the merged commit: `d134284c2e40`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[superseded-removal:uploads-commit]`
+  report:
+    commits:
+    - hash: d134284c2
+      what: DEV-2339 A 'Ticket uploads' commit on main makes lotar drop the ticket's unmerged fix from its branch
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52614094259, on `5ce939ad3a91` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52614094259, on `5ce939ad3a91` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52614094259, on `5ce939ad3a91` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bde8cd5cfd3392b45b6241f314c6b52bb665ecf0a9a602d2e7531d4f246a7b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab025ededcc183197311bb9a0b67051894040185e5a498eadb0622cf3f493c0e5
@@ -85,6 +115,7 @@ description: |-
   - [x] A fix the merge really landed reworked still moves the branch to main (the DEV-1437 tests stay green).
 tags:
 - spare
+- live-pending
 custom_fields:
   finding: superseded-removal:uploads-commit
 history:
@@ -172,4 +203,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T21:33:11.089360+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

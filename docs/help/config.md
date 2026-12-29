@@ -653,7 +653,7 @@ The write changes only `members`; comments and the other lines stay as written. 
 
 Notes:
 - Auto reporter and auto-assign behavior are controlled by configuration: set `default_reporter` and (optionally) override `auto.set_reporter` or `auto.assign_on_status` in YAML. The above environment variables can provide defaults, but do not toggle automation flags.
-- Diagnostic/testing variables (not for general use): `LOTAR_TEST_SILENT=1` silences warnings in tests; `LOTAR_VERBOSE=1` enables extra setup logs.
+- Testing variable (not for general use): `LOTAR_TEST_SILENT=1` silences warnings in tests.
 
 ## Identity Resolution and @me
 
