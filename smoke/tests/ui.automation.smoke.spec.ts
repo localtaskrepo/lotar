@@ -141,6 +141,77 @@ describe.concurrent('UI Automation page smoke tests', () => {
         }
     });
 
+    it('edits the rules YAML of the selected project only, and refuses invalid YAML', async ({ expect }) => {
+        const rulesNamed = (name: string) =>
+            `automation:\n  rules:\n    - name: ${name}\n      on:\n        updated:\n          comment: Seen\n`;
+        const files = {
+            '.tasks/automation.yml': rulesNamed('Global rule'),
+            '.tasks/ONE/automation.yml': rulesNamed('Rule of one'),
+            '.tasks/TWO/automation.yml': rulesNamed('Rule of two'),
+        };
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/config.yml': BASE_CONFIG,
+                '.tasks/ONE/config.yml': 'project:\n  name: One\n',
+                '.tasks/TWO/config.yml': 'project:\n  name: Two\n',
+                ...files,
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/automations`, async (page) => {
+                    const names = page.locator('.rule-name');
+                    const scope = page.locator('select[aria-label="Project scope"]');
+                    const shows = (name: string) =>
+                        expect.poll(() => names.allTextContents(), { timeout: 15_000 }).toEqual([name]);
+                    await shows('Global rule');
+                    await scope.selectOption('ONE');
+                    await shows('Rule of one');
+                    await scope.selectOption('TWO');
+                    await shows('Rule of two');
+
+                    const yaml = page.locator('textarea:not([readonly])');
+                    const save = async (text: string) => {
+                        await yaml.fill(text);
+                        const response = page.waitForResponse('**/api/automation/set');
+                        await page.getByRole('button', { name: 'Save rules', exact: true }).click();
+                        return (await response).status();
+                    };
+                    await page.getByText('Advanced YAML and rule engine settings', { exact: true }).click();
+                    expect(await yaml.inputValue()).toContain('- name: Rule of two');
+
+                    // The server's refusal shows, and the file and the edit stay.
+                    const invalid = 'automation:\n  rules:\n    - name: Late\n      cooldown: soon\n';
+                    expect(await save(invalid)).toBe(400);
+                    await page.locator('.field-error').filter({ hasText: 'cooldown' }).waitFor();
+                    expect(await yaml.inputValue()).toBe(invalid);
+                    expect(await workspace.read('.tasks/TWO/automation.yml')).toBe(files['.tasks/TWO/automation.yml']);
+
+                    // Text that is no YAML at all is named as such while it is typed, and refused too.
+                    expect(await save('automation: [[[')).toBe(400);
+                    await page.locator('.field-error').first().waitFor();
+                    expect(await workspace.read('.tasks/TWO/automation.yml')).toBe(files['.tasks/TWO/automation.yml']);
+
+                    expect(await save(rulesNamed('Changed rule'))).toBe(200);
+                    await shows('Changed rule');
+                    await page.reload();
+                    await shows('Global rule');
+                    await scope.selectOption('TWO');
+                    await shows('Changed rule');
+                });
+                expect(await workspace.read('.tasks/TWO/automation.yml')).toContain('name: Changed rule');
+                for (const file of ['.tasks/automation.yml', '.tasks/ONE/automation.yml'] as const) {
+                    expect(await workspace.read(file)).toBe(files[file]);
+                }
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('simulator tab renders and shows empty state for no match', async () => {
         const workspace = await SmokeWorkspace.create({
             seedFiles: {

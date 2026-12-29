@@ -45,14 +45,6 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 - [x] Web UI — Agent Jobs page with queue stats, job creation, profile picker, live log viewer, cancel/remove
 - [x] Fix agent-in-members bug — `@`-prefixed agent profiles filtered from member lists
 
-## Bugs
-
-- [x] **Agent profile names added to member list** — Fixed in `missing_members_for_task` and Vue `preloadPeople`.
-- [x] **CLI `add` missing automation trigger** — `AddHandler` bypassed `AutomationService`. Fixed: automation now fires after `storage.add()`.
-- [x] **Home config interference in tests** — `~/.lotar` overriding workspace config. Fixed: `LOTAR_IGNORE_HOME_CONFIG=1` in smoke env.
-- [x] **`lotar init --project` broken** — Fixed: project init writes the project config under the tasks root and `ensure_global_config_has_default` always sets `default.project` in the global config (`crates/lotar-lib/src/cli/handlers/config/init/mod.rs`).
-- [x] **CLI single-field commands skip automation** — Fixed: `lotar priority`, `lotar status`, `lotar assignee`, `lotar due-date`, and `lotar effort` route through `TaskService::update` and fire automation; covered by `crates/lotar-lib/tests/cli_single_field_automation_test.rs`.
-
 ## Known Gotchas
 
 - **Config format**: Custom statuses must use `issue: states: [...]`, not `statuses: [...]` at the top level. Same for `issue: priorities:` and `issue: types:`. See `crates/lotar-core/src/config/normalization.rs`.
@@ -81,35 +73,6 @@ The specs are in `smoke/tests/`; [Key Files](#key-files) lists those for automat
 - List one spec's tests (`-A1` because some names are on the next line): `git grep -nA1 -E '^[[:space:]]*it(\.[[:alnum:]]+)*\(' -- smoke/tests/ui.automation.smoke.spec.ts`
 
 **Wrapper isolation**: `api.agent-jobs.smoke.spec.ts` spawns `lotar-agent-wrapper` processes visible system-wide. Each wrapper names its tasks directory (`--tasks-dir`), and `running_job_for_ticket` counts only the wrappers of the caller's tasks directory, so concurrent suites in other workspaces or worktrees don't fail CLI tests with an "active agent job" error (DEV-349).
-
-### Remaining Test Gaps
-
-The following test scenarios are NOT yet covered. Most require complex setup (sprints, date conditions) or worktree infrastructure (agent worktree with completed job). `on.commented` is no longer a gap: it is implemented and covered (see Rust tests above).
-
-#### Complex setup (deferred)
-
-| Test | Category | Notes |
-|------|----------|-------|
-| Assignment strategy `@round_robin` | CLI automation | Need members config + multiple task creates; verify rotation |
-| Date condition `older_than` | CLI automation | Need task with backdated `created` field |
-| Sprint condition `equals: "@active"` | CLI automation | Need sprint create + task sprint membership + automation rule |
-| `agent_send_message` to running job | MCP | Need slow `command` runner to keep job alive during message send |
-| Agent worktree list/cleanup with real worktrees | CLI agent | Need git repo + completed worktree job to have something to list/clean |
-| Project selector scopes rules in UI | WebUI automation | Need multi-project setup with separate automation files |
-
-#### WebUI Config automation editor (not tested)
-
-| Test | Notes |
-|------|-------|
-| Automation YAML editor shows current rules | Navigate to config page, verify automation YAML displays |
-| Save valid YAML persists rules | Edit YAML, save, reload → verify persistence |
-| Save invalid YAML shows validation error | Enter malformed YAML, save → error displayed |
-
-#### REST API edge cases (not tested)
-
-| Test | Notes |
-|------|-------|
-| `POST /api/automation/set` returns warnings for unknown fields | Valid YAML with typos returns warnings |
 
 ## Key Files
 
@@ -148,12 +111,3 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | Bug | Severity | Details |
 |-----|----------|---------|
 | Cross-test visibility of wrapper processes | Low | `running_job_for_ticket()` scans system processes for `lotar-agent-wrapper` (`crates/lotar-agent/src/services/running_jobs.rs`) but counts only wrappers of its own tasks directory (DEV-349); wrappers from older builds without `--tasks-dir` are not counted (DEV-367). Ticket matching is alias-aware (DEV-56). |
-
-## Fixed (formerly tracked here)
-
-| Former bug | Resolution |
-|-----|---------|
-| `on.commented` not implemented | `AutomationEvent::Commented` exists and is dispatched by `TaskService::add_comment_with_context`; automation comment actions cannot recurse (`CommentContext::automation()`). |
-| `TaskService::create` returned pre-automation DTO | `create()` re-fetches the task after `apply_task_update` and returns the post-automation state (`crates/lotar-tasks/src/services/task_service.rs`). |
-| `lotar init --project` mis-placed configs / unset default project | Project config written under the tasks root; `ensure_global_config_has_default` always sets `default.project`. |
-| CLI single-field commands bypassed automation | `priority`/`status`/`assignee`/`due-date`/`effort` route through `TaskService::update`; covered by `crates/lotar-lib/tests/cli_single_field_automation_test.rs`. |

@@ -10,7 +10,7 @@ use lotar::services::agent_queue_service::AgentQueueService;
 use lotar::services::automation_service::{AutomationEvent, AutomationJobContext, AutomationService};
 use lotar::services::sprint_service::SprintService;
 use lotar::services::task_service::{TaskService, TaskUpdateContext};
-use lotar::storage::sprint::{Sprint, SprintActual};
+use lotar::storage::sprint::{Sprint, SprintActual, SprintTaskEntry};
 use serde_yaml_ng::Value as YamlValue;
 #[cfg(unix)]
 use std::fs;
@@ -1909,6 +1909,17 @@ automation:
     // Simulate: rule should NOT match (task created just now)
     let result = AutomationService::simulate(&fixtures.tasks_root, &created.id, AutomationEvent::Updated).expect("simulate");
     assert!(!result.matched, "recent task should not match older_than:30d");
+
+    for (number, days, expected) in [(2, 29, false), (3, 31, true)] {
+        let at = jiff::Timestamp::now() - time::days(days);
+        fs::write(
+            fixtures.tasks_root.join(format!("STALE/{number}.yml")),
+            format!("title: Created {days} days ago\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: {at}\nmodified: {at}\n"),
+        )
+        .expect("write older task");
+        let result = AutomationService::simulate(&fixtures.tasks_root, &format!("STALE-{number}"), AutomationEvent::Updated).expect("simulate");
+        assert_eq!(result.matched, expected, "task created {days} days ago against older_than:30d");
+    }
 }
 
 /// Assignment strategies: `@round_robin` rotates through project members.
@@ -1953,6 +1964,45 @@ automation:
     assert!(assignees.iter().any(|a| a == "alice"), "alice should appear: {:?}", assignees);
     assert!(assignees.iter().any(|a| a == "bob"), "bob should appear: {:?}", assignees);
     assert!(assignees.iter().any(|a| a == "carol"), "carol should appear: {:?}", assignees);
+}
+
+/// Assignment strategy: `@random` picks a project member, never an agent profile listed among the members.
+#[cfg(unix)]
+#[test]
+fn assignment_strategy_random_picks_only_members() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = TestFixtures::new();
+
+    fixtures.create_config_in_dir(
+        &fixtures.tasks_root,
+        "default:\n  members: [alice, bob, helper, '@helper', Reviewer]\nagents:\n  helper:\n    runner: command\n    command: 'true'\n  reviewer:\n    runner: command\n    command: 'true'\n",
+    );
+    let automation_yaml = r#"
+automation:
+  rules:
+    - name: Random assign
+      when:
+        assignee: { exists: false }
+      on:
+        created:
+          set:
+            assignee: "@random"
+"#;
+    AutomationService::set(&fixtures.tasks_root, None, automation_yaml).expect("set automation");
+
+    let mut storage = fixtures.create_storage();
+    // Enough picks that a profile left in the draw (3 of 5 entries) shows up. The reporter is named because
+    // a new ticket's reporter joins the members.
+    for i in 0..20 {
+        let created = TaskService::create(
+            &mut storage,
+            TaskCreate { title: format!("Random {i}"), project: Some("RND".to_string()), reporter: Some("alice".to_string()), ..Default::default() },
+        )
+        .expect("create task");
+        let assignee = TaskService::get(&storage, &created.id, None).expect("get task").assignee;
+        assert!(matches!(assignee.as_deref(), Some("alice" | "bob")), "@random should pick alice or bob, got {assignee:?}");
+    }
 }
 
 /// Assignment strategy: `@least_busy` picks member with fewest active tasks.
@@ -2059,6 +2109,46 @@ automation:
     let refreshed2 = TaskService::get(&storage, &second.id, None).expect("get second task");
     // Should still be in the sprint (was already there)
     assert!(refreshed2.sprints.contains(&sprint_id), "second task should keep sprint membership");
+}
+
+/// Sprint condition `@active`, as a plain value, `equals` and `in`: matches a task in a running sprint only.
+#[cfg(unix)]
+#[test]
+fn sprint_condition_active_matches_only_the_running_sprint() {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, "");
+    let mut storage = fixtures.create_storage();
+
+    let mut add_task = |title: &str| {
+        TaskService::create(&mut storage, TaskCreate { title: title.to_string(), project: Some("SA".to_string()), ..Default::default() })
+            .expect("create task")
+            .id
+    };
+    let without_sprint = add_task("In no sprint");
+    let in_closed = add_task("In the closed sprint");
+    let in_active = add_task("In the active sprint");
+
+    let days_ago = |days| Some((jiff::Timestamp::now() - time::days(days)).to_string());
+    for (task, closed_at) in [(&in_closed, days_ago(5)), (&in_active, None)] {
+        let sprint = Sprint {
+            actual: Some(SprintActual { started_at: days_ago(10), closed_at }),
+            tasks: vec![SprintTaskEntry { id: task.clone(), ..Default::default() }],
+            ..Default::default()
+        };
+        let id = SprintService::create(&mut storage, sprint, None).expect("create sprint").record.id;
+        assert_eq!(TaskService::get(&storage, task, None).expect("get task").sprints, [id], "{task} is in its sprint");
+    }
+
+    for condition in ["'@active'", "{ equals: '@active' }", "{ in: ['@active'] }"] {
+        let automation_yaml = format!(
+            "automation:\n  rules:\n    - name: Active sprint\n      when:\n        sprint: {condition}\n      on:\n        updated:\n          add:\n            tags: [current]\n"
+        );
+        AutomationService::set(&fixtures.tasks_root, None, &automation_yaml).expect("set automation");
+        for (task, expected) in [(&in_active, true), (&in_closed, false), (&without_sprint, false)] {
+            let result = AutomationService::simulate(&fixtures.tasks_root, task, AutomationEvent::Updated).expect("simulate");
+            assert_eq!(result.matched, expected, "sprint: {condition} on {task}");
+        }
+    }
 }
 
 #[test]

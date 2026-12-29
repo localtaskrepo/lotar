@@ -1,16 +1,16 @@
 title: Merge checks with xcodebuild fail at once when the queue worker outlives a server restart
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T02:04:07.073347+00:00
-modified: 2026-12-29T06:57:40.993311+00:00
+modified: 2026-12-29T07:01:38.680434+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1753
   - DEV-2247
+  - DEV-1523
 comments:
 - date: 2026-12-29T02:32:54.198879+00:00
   author: claude
@@ -125,9 +125,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465334997, on `ad8ea973e9c7` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-29T07:01:32.252242+00:00
+  author: automation
+  text: DEV-2244 is on main (`@localtaskrepo/lotar` at `a1555b827`, `step lotar` at `3f603792e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a1555b82757699f381c860f07d8607dc52a2d8bb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef37954a01df76fa139715b30826742323dce9020aa373a360e9a6d85fb54daa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfd0d102278adf8f74a6b6dd40a91e83cb764788798d223077b6b98f80005742
+releases:
+- 34
 description: |-
   ## Problem
   LoTaR's merge ran `xcodebuild test` for MGP-182 twice on 2026-12-28 at 17:56. Both runs stopped after a few seconds, before any test: `Failed to prevent system sleep during UI testing. Error code: -536870199`. The merge agent ran the same command on the same commit a minute later: 735 tests passed. MGP-198 hit the same error on 2026-12-26. Each time it costs an agent run.
@@ -149,7 +161,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: merge-check:worker-outlives-launchd-job
 history:
@@ -239,4 +250,37 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-29T07:01:31.928648+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T07:01:32.594480+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T07:01:33.252976+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-29T07:01:34.718580+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T07:01:38.264464+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T07:01:38.680434+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude
