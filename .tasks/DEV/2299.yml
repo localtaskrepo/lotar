@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:30:48.279432+00:00
-modified: 2026-12-29T12:23:15.518787+00:00
+modified: 2026-12-29T12:37:01.884828+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -16,6 +16,7 @@ relationships:
   - DEV-2308
   - DEV-2309
   - DEV-2287
+  - DEV-2291
 comments:
 - date: 2026-12-29T10:57:44.342706+00:00
   author: claude
@@ -84,6 +85,38 @@ comments:
       reason: merge runs them
     next: Merge
   job: job-20261229T113513.503Z-20
+- date: 2026-12-29T12:36:58.871171+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2299` is in `main`.
+
+    - Rebased `agent/DEV-2299` onto `main` (`8eb8ed72a8a8`): `89b18a2b06b5`
+    - Waited 9 min after CI for the merge of DEV-2291 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `89b18a2b06b5`: https://github.com/localtaskrepo/lotar/actions/runs/52517874519
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2299` onto `main` (`e2dbfa0f9857`): `cfa1fbc059f5`
+    - The CI run passed on `89b18a2b06b5`, and the rebase onto `main` was clean: `cfa1fbc059f5` landed without a new run
+    - Fast-forwarded `main` to `cfa1fbc059f5`
+    - Amended the pending `.tasks` changes into the merged commit: `9646d6072b18`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2311.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9646d6072
+      what: 'DEV-2299 history-by-field, time-in-status and effort --transitions show status changes that never happened after a branch merge: a Done ticket counts as Todo'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52517874519, on `89b18a2b06b5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52517874519, on `89b18a2b06b5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52517874519, on `89b18a2b06b5` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d336ad871e2c24c50978e8d9ebe3d93a4797ffa839dcff37702c6abf2c6ac5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a67d667b0c29a091517c6dbc004dbbe4aabd167625b8e0cf7fd980b5209d03b
@@ -132,6 +165,7 @@ description: |-
   - [x] `docs/help/history.md` and `docs/help/stats.md` say how merged branches count.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T10:30:53.252827+00:00
   actor: claude
@@ -262,4 +296,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-2308"]}'
+- at: 2026-12-29T12:36:59.510303+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2291"]}'
+- at: 2026-12-29T12:37:01.884828+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

@@ -120,6 +120,7 @@ describe('useConfigForm done states (DEV-21)', () => {
             auth_profiles: {},
             project_raw: null,
             has_global_file: true,
+            version: 'c1',
             project_exists: false,
             sources: { issue_done_states: 'built_in' },
         }
@@ -148,6 +149,7 @@ describe('useConfigForm done states (DEV-21)', () => {
             auth_profiles: {},
             project_raw: null,
             has_global_file: true,
+            version: 'c1',
             project_exists: false,
             sources: { issue_done_states: 'global' },
         }
@@ -167,6 +169,7 @@ describe('useConfigForm done states (DEV-21)', () => {
             auth_profiles: {},
             project_raw: { project_name: 'Test project' },
             has_global_file: true,
+            version: 'c1',
             project_exists: true,
             sources: { issue_done_states: 'global' },
         }
@@ -190,6 +193,7 @@ describe('useConfigForm done states (DEV-21)', () => {
             auth_profiles: {},
             project_raw: { project_name: 'Test project', issue_done_states: ['Done'] },
             has_global_file: true,
+            version: 'c1',
             project_exists: true,
             sources: { issue_done_states: 'project' },
         }
@@ -211,6 +215,7 @@ describe('useConfigForm done states (DEV-21)', () => {
                 auth_profiles: {},
                 project_raw: { project_name: 'Test project' },
                 has_global_file: true,
+                version: 'c1',
                 project_exists: true,
                 sources: {},
             }
@@ -260,6 +265,7 @@ describe('useConfigForm done states (DEV-21)', () => {
                 auth_profiles: {},
                 project_raw: { project_name: 'Test project' },
                 has_global_file: true,
+                version: 'c1',
                 project_exists: true,
                 sources: {},
             }

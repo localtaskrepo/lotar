@@ -1,5 +1,6 @@
 use crate::automation::types::{AutomationFile, AutomationRule, AutomationRuleSet, SharedRules};
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::utils::file_version::{read_if_exists, version_of};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -24,8 +25,6 @@ pub fn load_home_automation() -> LoTaRResult<Option<AutomationFile>> {
 
 /// The lock file around reading a scope's automation file and writing it again.
 const AUTOMATION_LOCK_NAME: &str = "automation";
-/// The version of a scope without an automation file.
-const NO_FILE_VERSION: &str = "none";
 
 /// A scope's name and file: the project's, else the repository's.
 fn scope_file(tasks_dir: &Path, project: Option<&str>) -> (&'static str, PathBuf) {
@@ -33,22 +32,6 @@ fn scope_file(tasks_dir: &Path, project: Option<&str>) -> (&'static str, PathBuf
         Some(prefix) => ("project", crate::utils::paths::project_automation_path(tasks_dir, prefix)),
         None => ("global", crate::utils::paths::global_automation_path(tasks_dir)),
     }
-}
-
-/// The file's bytes, `None` when there is no file.
-fn read_if_exists(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
-    match fs::read(path) {
-        Ok(content) => Ok(Some(content)),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err),
-    }
-}
-
-/// What a client sends back with its save to show which file it read (DEV-2266).
-/// A leading byte order mark doesn't count: a marked file reads like a plain one (DEV-2034).
-fn version_of(content: Option<&[u8]>) -> String {
-    const BOM: &[u8] = "\u{feff}".as_bytes();
-    content.map_or_else(|| NO_FILE_VERSION.to_string(), |content| blake3::hash(content.strip_prefix(BOM).unwrap_or(content)).to_hex().to_string())
 }
 
 /// Save the rules of a scope (the project's file, else the repository's) and

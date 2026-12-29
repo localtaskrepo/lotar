@@ -979,6 +979,9 @@ pub enum ConfigError {
     /// hand-edited explicit completion policy). Fail-closed signal: callers
     /// must not silently fall back to another policy for these errors.
     PolicyError(String),
+    /// The config file changed since the caller read it (`expected_version`,
+    /// DEV-2271). Nothing was written.
+    Conflict(String),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -988,6 +991,7 @@ impl std::fmt::Display for ConfigError {
             ConfigError::ParseError(msg) => write!(f, "Parse Error: {}", msg),
             ConfigError::FileNotFound(msg) => write!(f, "Config file not found: {}", msg),
             ConfigError::PolicyError(msg) => write!(f, "Invalid configuration policy: {}", msg),
+            ConfigError::Conflict(msg) => write!(f, "{msg}"),
         }
     }
 }

@@ -189,7 +189,7 @@ fn global_candidate_revalidates_affected_projects_and_dry_run_writes_nothing() {
     let result = candidate::apply_config_set(
         &tasks_dir,
         &ConfigScope::Global,
-        &ConfigSetRequest { entries: vec![("issue_done_states".to_string(), "Shipped".to_string())], force: false, dry_run: true },
+        &ConfigSetRequest { entries: vec![("issue_done_states".to_string(), "Shipped".to_string())], force: false, dry_run: true, expected_version: None },
     );
     assert!(result.is_err(), "dry run must validate identically");
     let raw = std::fs::read_to_string(tasks_dir.join("config.yml")).unwrap();

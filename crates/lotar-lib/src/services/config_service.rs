@@ -5,7 +5,7 @@ use crate::config::manager::ConfigManager;
 use crate::config::source_labels::{
     Layers, build_global_source_labels_with_port, build_project_source_labels_with_port, collapse_label_to_scope, config_source_entries,
 };
-use crate::config::types::CustomFieldsFrom;
+use crate::config::types::{ConfigError, CustomFieldsFrom};
 use crate::config::validation::errors::ValidationResult;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::workspace::TasksDirectoryResolver;
@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 pub struct ConfigSetOutcome {
     pub updated: bool,
     pub validation: ValidationResult,
+    /// The version of the config file after this write.
+    pub version: String,
 }
 
 pub struct ConfigService;
@@ -208,7 +210,7 @@ impl ConfigService {
         let mut updates = values.cloned().unwrap_or_default();
         updates.insert("project_name".to_string(), trimmed.to_string());
 
-        let _ = Self::set_in_scope(resolver, &updates, &ConfigScope::Project(prefix.clone()))?;
+        let _ = Self::set_in_scope(resolver, &updates, &ConfigScope::Project(prefix.clone()), None)?;
 
         Ok(ProjectDTO { name: trimmed.to_string(), prefix })
     }
@@ -259,6 +261,18 @@ impl ConfigService {
         global: bool,
         project: Option<&str>,
     ) -> LoTaRResult<ConfigSetOutcome> {
+        Self::set_expecting(resolver, values, global, project, None)
+    }
+
+    /// [`Self::set`], refused as a conflict when `expected_version` is no
+    /// longer the version of the scope's config file (DEV-2271).
+    pub fn set_expecting(
+        resolver: &TasksDirectoryResolver,
+        values: &BTreeMap<String, String>,
+        global: bool,
+        project: Option<&str>,
+        expected_version: Option<String>,
+    ) -> LoTaRResult<ConfigSetOutcome> {
         let scope = if global {
             ConfigScope::Global
         } else {
@@ -266,12 +280,17 @@ impl ConfigService {
                 LoTaRError::ValidationError("No default project set. Provide 'project' in the request or set a default project first.".to_string())
             })?)
         };
-        Self::set_in_scope(resolver, values, &scope)
+        Self::set_in_scope(resolver, values, &scope, expected_version)
     }
 
-    /// The write behind [`Self::set`], for a scope the caller has checked:
+    /// The write behind [`Self::set_expecting`], for a scope the caller has checked:
     /// only `create_project` passes a project that doesn't exist yet.
-    fn set_in_scope(resolver: &TasksDirectoryResolver, values: &BTreeMap<String, String>, scope: &ConfigScope) -> LoTaRResult<ConfigSetOutcome> {
+    fn set_in_scope(
+        resolver: &TasksDirectoryResolver,
+        values: &BTreeMap<String, String>,
+        scope: &ConfigScope,
+        expected_version: Option<String>,
+    ) -> LoTaRResult<ConfigSetOutcome> {
         use crate::config::candidate::{self, ConfigSetRequest};
 
         let tasks_dir = resolver.path.as_path();
@@ -306,10 +325,14 @@ impl ConfigService {
             entries = canonical_entries;
         }
 
-        let result = candidate::apply_config_set(tasks_dir, scope, &ConfigSetRequest { entries, force: false, dry_run: false })
-            .map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        let result = candidate::apply_config_set(tasks_dir, scope, &ConfigSetRequest { entries, force: false, dry_run: false, expected_version }).map_err(
+            |e| match e {
+                ConfigError::Conflict(message) => LoTaRError::Conflict(message),
+                other => LoTaRError::ValidationError(other.to_string()),
+            },
+        )?;
 
-        Ok(ConfigSetOutcome { updated: result.updated, validation: result.validation })
+        Ok(ConfigSetOutcome { updated: result.updated, validation: result.validation, version: result.version })
     }
 
     /// Add one agent profile to the project (or global) config through the

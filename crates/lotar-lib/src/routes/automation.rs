@@ -48,7 +48,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(e) => return bad_request(e),
         };
         match AutomationService::set_expecting(resolver.path.as_path(), project.as_deref(), yaml, body.expected_version.as_deref()) {
-            Ok(outcome) => config_write_response(&resolver, outcome.updated, &outcome.validation),
+            Ok(outcome) => data_json(200, &announce_write(&resolver, outcome.updated, &outcome.validation)),
             Err(LoTaRError::Conflict(message)) => conflict(&message),
             Err(e) => bad_request(e.to_string()),
         }

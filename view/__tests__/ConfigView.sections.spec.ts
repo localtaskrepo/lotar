@@ -101,6 +101,7 @@ function inspect(projectRaw: ConfigInspectResult['project_raw'] = null): ConfigI
         auth_profiles: {},
         project_raw: projectRaw,
         has_global_file: true,
+        version: 'c1',
         project_exists: !!projectRaw,
         sources: {},
     }
@@ -307,20 +308,26 @@ describe('ConfigView sections (DEV-19)', () => {
         wrapper.unmount()
     })
 
-    describe('rules that changed since the page loaded (DEV-2266)', () => {
-        const rulesEditor = (wrapper: ReturnType<typeof mount>) =>
-            wrapper.findComponent({ name: 'AutomationRulesEditor' }) as any
-        async function click(wrapper: ReturnType<typeof mount>, label: string) {
-            await wrapper
-                .findAll('button')
-                .find((button) => button.text() === label)!
-                .trigger('click')
-            await flushPromises()
-        }
+    const rulesEditor = (wrapper: ReturnType<typeof mount>) =>
+        wrapper.findComponent({ name: 'AutomationRulesEditor' }) as any
+    async function click(wrapper: ReturnType<typeof mount>, label: string) {
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === label)!
+            .trigger('click')
+        await flushPromises()
+    }
 
+    describe('rules that changed since the page loaded (DEV-2266)', () => {
         beforeEach(() => {
             ;(api.inspectAutomation as any).mockResolvedValue({ source: 'global', scope_yaml: 'old', version: 'v1' })
-            ;(api.setConfig as any).mockResolvedValue({ updated: true, warnings: [], info: [], errors: [] })
+            ;(api.setConfig as any).mockResolvedValue({
+                updated: true,
+                warnings: [],
+                info: [],
+                errors: [],
+                version: 'c2',
+            })
             ;(api.setAutomation as any).mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }))
         })
 
@@ -367,6 +374,93 @@ describe('ConfigView sections (DEV-19)', () => {
                 wrapper.get(`[data-section-link="${section}"]`).find('.config-nav__badge--dirty').exists()
             expect(badge('defaults')).toBe(false)
             expect(badge('automation')).toBe(true)
+            wrapper.unmount()
+        })
+    })
+
+    describe('settings that changed since the page loaded (DEV-2271)', () => {
+        const conflict = () => Object.assign(new Error('conflict'), { status: 409 })
+        const alert = (wrapper: ReturnType<typeof mount>) => wrapper.get('[role="alert"]').text()
+
+        beforeEach(() => {
+            ;(api.inspectAutomation as any).mockResolvedValue({ source: 'global', scope_yaml: 'old', version: 'v1' })
+            ;(api.setConfig as any).mockRejectedValue(conflict())
+        })
+
+        it('says so, keeps the edits and reloads the settings', async () => {
+            const { wrapper, vm } = await mountAt('/config?section=defaults')
+            vm().form.defaultReporter = 'alice'
+            await flushPromises()
+            await click(wrapper, 'Save changes')
+            expect((api.setConfig as any).mock.lastCall[0].expected_version).toBe('c1')
+            expect(alert(wrapper)).toContain('settings changed since this page loaded')
+            expect(alert(wrapper)).not.toContain('rule edits')
+            expect(vm().form.defaultReporter).toBe('alice')
+
+            const theirs = inspect()
+            theirs.version = 'c5'
+            theirs.global_raw = { default_reporter: 'bob' } as ConfigInspectResult['global_raw']
+            theirs.effective.default_reporter = theirs.global_effective.default_reporter = 'bob'
+            ;(api.inspectConfig as any).mockResolvedValue(theirs)
+            await click(wrapper, 'Reload settings')
+            await click(wrapper, 'Keep editing')
+            expect(vm().form.defaultReporter).toBe('alice')
+            await click(wrapper, 'Reload settings')
+            await click(wrapper, 'Discard changes')
+            expect(vm().form.defaultReporter).toBe('bob')
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            wrapper.unmount()
+        })
+
+        it('says that the rules of the same save were not saved either', async () => {
+            const { wrapper, vm } = await mountAt('/config?section=defaults')
+            vm().form.defaultReporter = 'alice'
+            await rulesEditor(wrapper).vm.$emit('update:modelValue', 'mine')
+            await flushPromises()
+            await click(wrapper, 'Save changes')
+            expect(api.setAutomation).not.toHaveBeenCalled()
+            expect(alert(wrapper)).toContain('rule edits were not saved either')
+            expect(rulesEditor(wrapper).props('modelValue')).toBe('mine')
+            wrapper.unmount()
+        })
+
+        it('loads the rules once after a save, so no late answer replaces the next edit', async () => {
+            ;(api.setConfig as any).mockResolvedValue({
+                updated: true,
+                warnings: [],
+                info: [],
+                errors: [],
+                version: 'c2',
+            })
+            const { wrapper, vm } = await mountAt('/config?section=defaults')
+            vm().form.defaultReporter = 'alice'
+            await flushPromises()
+            ;(api.inspectAutomation as any).mockClear()
+            await click(wrapper, 'Save changes')
+            expect(api.inspectAutomation).toHaveBeenCalledTimes(1)
+            wrapper.unmount()
+        })
+
+        it('says which part was saved when the rules are refused, and saves on from there', async () => {
+            ;(api.setConfig as any).mockResolvedValue({
+                updated: true,
+                warnings: [],
+                info: [],
+                errors: [],
+                version: 'c2',
+            })
+            ;(api.setAutomation as any).mockRejectedValue(new Error('Bad rule'))
+            const { wrapper, vm } = await mountAt('/config?section=defaults')
+            vm().form.defaultReporter = 'alice'
+            await rulesEditor(wrapper).vm.$emit('update:modelValue', 'mine')
+            await flushPromises()
+            await click(wrapper, 'Save changes')
+            expect(wrapper.text()).toContain('Your settings were saved, your automation rules were not: Bad rule')
+
+            vm().form.defaultReporter = 'carol'
+            await flushPromises()
+            await click(wrapper, 'Save changes')
+            expect((api.setConfig as any).mock.lastCall[0].expected_version).toBe('c2')
             wrapper.unmount()
         })
     })

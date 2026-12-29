@@ -531,7 +531,12 @@ pub fn update_config_field(tasks_dir: &Path, field: &str, value: &str, project_p
     let result = crate::config::candidate::apply_config_set(
         tasks_dir,
         &scope,
-        &crate::config::candidate::ConfigSetRequest { entries: vec![(field.to_string(), value.to_string())], force: false, dry_run: false },
+        &crate::config::candidate::ConfigSetRequest {
+            entries: vec![(field.to_string(), value.to_string())],
+            force: false,
+            dry_run: false,
+            expected_version: None,
+        },
     )?;
     Ok(result.validation)
 }

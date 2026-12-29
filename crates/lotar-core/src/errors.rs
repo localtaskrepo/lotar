@@ -41,8 +41,8 @@ pub enum LoTaRError {
     /// A complete message for the reader, shown without a prefix.
     Message(String),
     /// What the caller read changed since: a task (`expected_modified`,
-    /// DEV-301) or the automation rules (`expected_version`, DEV-2266).
-    /// Nothing was written.
+    /// DEV-301), the automation rules or a config (`expected_version`,
+    /// DEV-2266 and DEV-2271). Nothing was written.
     Conflict(String),
     /// The sprint file is gone but the task reference check or cleanup
     /// after it failed (DEV-1253): a retry finds no sprint, so callers name

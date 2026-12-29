@@ -146,6 +146,7 @@ function createInspectResult(overrides: Partial<ConfigInspectResult> = {}): Conf
         auth_profiles: {},
         project_raw: null,
         has_global_file: true,
+        version: 'c1',
         project_exists: false,
         sources: {},
         ...overrides,

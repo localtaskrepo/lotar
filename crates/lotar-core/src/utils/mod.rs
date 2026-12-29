@@ -4,6 +4,7 @@ pub mod config;
 pub mod custom_fields;
 pub mod effort;
 pub mod fields;
+pub mod file_version;
 pub mod filesystem;
 pub mod fuzzy_match;
 pub mod git;

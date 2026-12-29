@@ -31,7 +31,11 @@ describe('Scan page scanner settings', () => {
                     await page.locator('#scan-mentions').uncheck();
                     await page.getByRole('button', { name: 'Save', exact: true }).click();
                     await expect.poll(() => requests.length, { timeout: 10_000 }).toBe(1);
-                    expect(requests[0]).toEqual({ values: { scan_enable_mentions: 'false' }, global: true });
+                    expect(requests[0]).toEqual({
+                        values: { scan_enable_mentions: 'false' },
+                        global: true,
+                        expected_version: expect.any(String),
+                    });
 
                     const globalPath = path.join(workspace.tasksDir, 'config.yml');
                     await expect
@@ -81,6 +85,46 @@ describe('Scan page scanner settings', () => {
                     await patterns.waitFor({ timeout: 10_000 });
                     expect(await loadError.count()).toBe(0);
                     expect(await picker.inputValue()).toBe('SCAN');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('keeps a setting added to the file since the page loaded (DEV-2271)', async () => {
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': 'default.project: SCAN\nscan:\n  signal_words: [TODO]\n' },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/scan`, async (page) => {
+                    const mentions = page.locator('#scan-mentions');
+                    const save = page.getByRole('button', { name: 'Save', exact: true });
+                    // The box shows unchecked until the settings are loaded.
+                    await expect.poll(() => mentions.isChecked(), { timeout: 15_000 }).toBe(true);
+                    await mentions.uncheck();
+                    const added = 'default.project: SCAN\nscan:\n  signal_words: [TODO, MEANWHILE]\n';
+                    await workspace.write('.tasks/config.yml', added);
+                    await save.click();
+
+                    const alert = page
+                        .getByRole('alert')
+                        .filter({ hasText: 'settings changed since this page loaded' });
+                    await alert.waitFor();
+                    expect(await workspace.read('.tasks/config.yml')).toBe(added);
+                    expect(await mentions.isChecked()).toBe(false);
+
+                    await alert.getByRole('button', { name: 'Reload settings', exact: true }).click();
+                    await alert.waitFor({ state: 'detached' });
+                    await expect.poll(() => mentions.isChecked()).toBe(true);
+                    await mentions.uncheck();
+                    await save.click();
+                    await expect.poll(() => workspace.read('.tasks/config.yml')).toContain('enable_mentions: false');
+                    expect(await workspace.read('.tasks/config.yml')).toContain('MEANWHILE');
                 });
             } finally {
                 await server.stop();

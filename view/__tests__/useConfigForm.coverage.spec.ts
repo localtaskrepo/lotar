@@ -74,6 +74,7 @@ function inspectFor(
         auth_profiles: {},
         project_raw: projectRaw,
         has_global_file: true,
+        version: 'c1',
         project_exists: !!projectRaw,
         sources: {},
     }

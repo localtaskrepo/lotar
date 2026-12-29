@@ -16,7 +16,7 @@ use crate::services::sprint_velocity::{DEFAULT_VELOCITY_WINDOW, VelocityComputat
 use crate::services::{
     attachment_service::AttachmentService,
     automation_service::AutomationService,
-    config_service::ConfigService,
+    config_service::{ConfigService, ConfigSetOutcome},
     project_service::ProjectService,
     reference_service::ReferenceService,
     scan_service::ScanService,
@@ -174,28 +174,31 @@ pub(super) fn parse_object(req: &HttpRequest, known: &[&str]) -> Result<serde_js
     Ok(body)
 }
 
-/// Response for a configuration or automation write: broadcasts
+/// Outcome of a configuration or automation write: broadcasts
 /// `config_updated` only for genuine writes (DEV-102; no-ops keep the stored
 /// bytes) and reports the validation outcome.
-pub(super) fn config_write_response(
+pub(super) fn announce_write(
     resolver: &TasksDirectoryResolver,
     updated: bool,
     validation: &crate::config::validation::errors::ValidationResult,
-) -> HttpResponse {
+) -> crate::api_types::AutomationSetResponse {
     if updated {
         let actor = crate::utils::identity::resolve_current_user(Some(resolver.path.as_path()));
         crate::api_events::emit_config_updated(actor.as_deref());
     }
     let strings = |items: &[crate::config::validation::errors::ValidationError]| items.iter().map(ToString::to_string).collect::<Vec<_>>();
-    data_json(
-        200,
-        &crate::api_types::AutomationSetResponse {
-            updated,
-            warnings: strings(&validation.warnings),
-            info: strings(&validation.info),
-            errors: strings(&validation.errors),
-        },
-    )
+    crate::api_types::AutomationSetResponse {
+        updated,
+        warnings: strings(&validation.warnings),
+        info: strings(&validation.info),
+        errors: strings(&validation.errors),
+    }
+}
+
+/// Response for a configuration write.
+pub(super) fn config_write_response(resolver: &TasksDirectoryResolver, saved: ConfigSetOutcome) -> HttpResponse {
+    let outcome = announce_write(resolver, saved.updated, &saved.validation);
+    data_json(200, &crate::api_types::ConfigSetResponse { outcome, version: saved.version })
 }
 
 /// Load the merged configuration for the tasks directory, or the 500

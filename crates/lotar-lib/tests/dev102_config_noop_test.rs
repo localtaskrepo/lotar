@@ -47,7 +47,7 @@ fn apply(tasks_dir: &Path, scope: &ConfigScope, entries: &[(&str, &str)], force:
     candidate::apply_config_set(
         tasks_dir,
         scope,
-        &ConfigSetRequest { entries: entries.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), force, dry_run },
+        &ConfigSetRequest { entries: entries.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), force, dry_run, expected_version: None },
     )
     .expect("candidate pipeline should accept the request")
 }
@@ -233,7 +233,7 @@ fn dev102_candidate_force_cannot_escape_schema_errors() {
     let err = match candidate::apply_config_set(
         &tasks_dir,
         &scope,
-        &ConfigSetRequest { entries: vec![("server_port".to_string(), "not-a-port".to_string())], force: true, dry_run: false },
+        &ConfigSetRequest { entries: vec![("server_port".to_string(), "not-a-port".to_string())], force: true, dry_run: false, expected_version: None },
     ) {
         Err(err) => err,
         Ok(_) => panic!("force must not bypass schema validation"),
@@ -254,7 +254,7 @@ fn dev102_noop_shaped_request_still_rejects_malformed_current_config() {
     let err = match candidate::apply_config_set(
         &tasks_dir,
         &ConfigScope::Global,
-        &ConfigSetRequest { entries: vec![("default_assignee".to_string(), "alice".to_string())], force: false, dry_run: false },
+        &ConfigSetRequest { entries: vec![("default_assignee".to_string(), "alice".to_string())], force: false, dry_run: false, expected_version: None },
     ) {
         Err(err) => err,
         Ok(_) => panic!("malformed current config must block even no-op-shaped sets"),

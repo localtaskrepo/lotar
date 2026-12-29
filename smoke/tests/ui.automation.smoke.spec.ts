@@ -567,6 +567,7 @@ describe.concurrent('UI Automation page smoke tests', () => {
                         await expect.poll(() => workspace.read('.tasks/automation.yml')).toContain(to);
                         await page.locator('.rule-card').getByText(to).first().waitFor();
                         await expect.poll(() => saveButton.isEnabled()).toBe(false);
+                        await page.getByText('Saving…').waitFor({ state: 'detached' });
                     }
                     expect(await workspace.read('.tasks/automation.yml')).toContain('Added meanwhile');
                 });

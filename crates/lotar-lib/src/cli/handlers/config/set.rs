@@ -53,7 +53,7 @@ impl ConfigHandler {
         let result = candidate::apply_config_set(
             &resolver.path,
             &scope,
-            &ConfigSetRequest { entries: vec![(trimmed_field.to_string(), value.to_string())], force, dry_run },
+            &ConfigSetRequest { entries: vec![(trimmed_field.to_string(), value.to_string())], force, dry_run, expected_version: None },
         )
         .map_err(|e| format!("Configuration change rejected: {}", e))?;
 

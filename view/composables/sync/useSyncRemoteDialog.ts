@@ -232,15 +232,17 @@ export function useSyncRemoteDialog(scope: Ref<SyncScope>, config: SyncScopeConf
 
     /**
      * Fresh inspect of the CAPTURED target scope right before writing; merges the
-     * single-remote delta into the latest server state. There is no server-side
-     * compare-and-swap, so a small race window remains between this fetch and the
-     * setConfig write; unrelated concurrent edits are preserved, and same-name
-     * changes are detected and surfaced instead of silently overwritten.
+     * single-remote delta into the latest server state. The write sends the
+     * version, so a change after this fetch refuses it (DEV-2271); unrelated
+     * concurrent edits are preserved, and same-name changes are detected and
+     * surfaced instead of silently overwritten.
      */
-    async function fetchFreshTargetRemotes(targetScope: SyncScope): Promise<Record<string, SyncRemoteConfig>> {
+    async function fetchFreshTargetRemotes(
+        targetScope: SyncScope,
+    ): Promise<{ remotes: Record<string, SyncRemoteConfig>; version: string }> {
         const fresh = await api.inspectConfig(targetScope || undefined)
         const raw = targetScope ? fresh.project_raw : fresh.global_raw
-        return raw?.remotes ?? {}
+        return { remotes: raw?.remotes ?? {}, version: fresh.version }
     }
 
     async function submitRemoteDialog() {
@@ -267,7 +269,7 @@ export function useSyncRemoteDialog(scope: Ref<SyncScope>, config: SyncScopeConf
 
         remoteDialogSubmitting.value = true
         try {
-            const freshRemotes = await fetchFreshTargetRemotes(target)
+            const { remotes: freshRemotes, version } = await fetchFreshTargetRemotes(target)
             if (!isCurrent(gen)) return
 
             // Adding, renaming, or overriding in a different scope is an add in the
@@ -300,11 +302,11 @@ export function useSyncRemoteDialog(scope: Ref<SyncScope>, config: SyncScopeConf
             merged[name] = config
 
             const remotesPayload = Object.keys(merged).length ? stringifyYaml(merged).trim() : ''
-            const response = await api.setConfig(
-                target
-                    ? { values: { remotes: remotesPayload }, project: target }
-                    : { values: { remotes: remotesPayload }, global: true },
-            )
+            const response = await api.setConfig({
+                values: { remotes: remotesPayload },
+                ...(target ? { project: target } : { global: true }),
+                expected_version: version,
+            })
             if (!isCurrent(gen)) return
             if (response.errors.length) {
                 remoteFormError.value = response.errors.join(' ')
@@ -341,7 +343,7 @@ export function useSyncRemoteDialog(scope: Ref<SyncScope>, config: SyncScopeConf
 
         remoteDialogDeleting.value = true
         try {
-            const freshRemotes = await fetchFreshTargetRemotes(target)
+            const { remotes: freshRemotes, version } = await fetchFreshTargetRemotes(target)
             if (!isCurrent(gen)) return
 
             const freshDefYaml = freshRemotes[originalName]
@@ -360,11 +362,11 @@ export function useSyncRemoteDialog(scope: Ref<SyncScope>, config: SyncScopeConf
                 Object.entries(freshRemotes).filter(([remote]) => remote !== originalName),
             )
             const remotesPayload = Object.keys(merged).length ? stringifyYaml(merged).trim() : ''
-            const response = await api.setConfig(
-                target
-                    ? { values: { remotes: remotesPayload }, project: target }
-                    : { values: { remotes: remotesPayload }, global: true },
-            )
+            const response = await api.setConfig({
+                values: { remotes: remotesPayload },
+                ...(target ? { project: target } : { global: true }),
+                expected_version: version,
+            })
             if (!isCurrent(gen)) return
             if (response.errors.length) {
                 remoteFormError.value = response.errors.join(' ')

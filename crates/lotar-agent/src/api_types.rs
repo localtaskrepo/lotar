@@ -970,6 +970,16 @@ pub struct AutomationSetResponse {
     pub errors: Vec<String>,
 }
 
+/// Answer of `POST /api/config/set` and `POST /api/agents/profiles`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConfigSetResponse {
+    #[serde(flatten)]
+    pub outcome: AutomationSetResponse,
+    /// The version of the config file after this save, to send as
+    /// `expected_version` with the next one (DEV-2271).
+    pub version: String,
+}
+
 /// Run rules' manual actions (`on.manual`) on the tasks they match now
 /// (DEV-241). This is how automations run on a schedule: from cron.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

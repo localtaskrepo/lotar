@@ -129,6 +129,7 @@ function inspect(project: string): ConfigInspectResult {
         auth_profiles: {},
         project_raw: project ? projectRaw : null,
         has_global_file: true,
+        version: 'c1',
         project_exists: !!project,
         sources: {},
     }

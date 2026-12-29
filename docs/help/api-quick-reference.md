@@ -41,8 +41,8 @@ Any answer but a GET's has `rule_changes` (`[{ id, rule, field, old?, new? }]`) 
 - GET  /api/attachments/h/<32-hex-hash>/<filename>[?project=PREFIX][&download=1|true] -> file bytes looked up by content hash; cached as immutable with the hash as ETag (If-None-Match -> 304). Attachment responses send `nosniff`, SVGs are sandboxed by CSP, and HTML is served as `application/octet-stream`. `&w=<px>` returns a downscaled preview (snapped to 96/240/480/960/1600; generated on demand and kept in memory only, idle entries dropped after an hour). HEAD works like GET without the body; single `Range: bytes=` requests get 206 (video/audio streaming and seeking); non-ASCII names use RFC 5987 `filename*`
 - POST /api/tasks/references/add (GenericReferenceAddRequest) -> { data: GenericReferenceAddResponse }
 - POST /api/tasks/references/remove (GenericReferenceRemoveRequest) -> { data: GenericReferenceRemoveResponse }
-- GET  /api/config/show[?project=PREFIX] -> { data: object }; 404 for a project that doesn't exist, unless it is the default project (inspect too)
-- POST /api/config/set ({ values, global?, project? }) -> { data: ConfigSetResponse }; `project` is the prefix or full name of an existing project (default project when omitted); 400 when it doesn't exist, nothing is created
+- GET  /api/config/show[?project=PREFIX] -> { data: object }; 404 for a project that doesn't exist, unless it is the default project (inspect too); `version` names the state of the scope's config file
+- POST /api/config/set ({ values, global?, project?, expected_version? }) -> { data: ConfigSetResponse }; `project` is the prefix or full name of an existing project (default project when omitted); 400 when it doesn't exist, nothing is created; with `expected_version` (the `version` that `show` or `inspect` answered) it answers 409 without writing when the file changed since, was created or was deleted; the answer has the new `version`
 - POST /api/scan/run (ScanRequest) -> { data: ScanResponse }; `partial_files` lists the files [read only in part](./scan.md#files-read-only-in-part), `unread_files` those it [can't read](./scan.md#files-scan-cant-read)
 - POST /api/sync/pull (SyncRequest) -> { data: SyncResponse }
 - POST /api/sync/push (SyncRequest) -> { data: SyncResponse }
@@ -108,7 +108,7 @@ Projects, people and config
 - GET  /api/capabilities -> { data: ServerCapabilities }; the agent runners, efforts, job kinds, hold names and features (`holds`, `hosts`, `t3`, `transcript`) this build has ([capabilities](serve.md#capabilities))
 - GET  /api/status -> { data: StatusFeed }; this instance's running jobs, agent queue, waiting tickets and their count by assignee, configured hosts, this machine's load, memory and disk gates, 24-hour job and question counts, the queue `stall` (null unless stalled) and runaway agent work (`odd`), every link absolute, `version` 4 ([status feed](serve.md#status-feed))
 - GET  /api/waiting-for-you -> { data: WaitingForYouEvent }; the number of tickets in a configured waiting status assigned to the server's user, in every folder the server serves, and every project's waiting statuses, as the `waiting_for_you` [SSE event](sse.md) sends them, without the stream
-- GET  /api/config/inspect[?project=PREFIX] -> { data: ConfigInspectResult }; effective values with the source of each (there is no CLI `config inspect`; use `lotar config show --explain`)
+- GET  /api/config/inspect[?project=PREFIX] -> { data: ConfigInspectResult }; effective values with the source of each and the `version` of the scope's config file (there is no CLI `config inspect`; use `lotar config show --explain`)
 
 Sprints
 - GET  /api/sprints/list[?project=PREFIX&folder=PATH&limit=N&offset=N] -> { data: sprints }; 200 sprints without `limit`, at most 500 (a higher `limit` counts as 500); a `limit` that is not a number of 1 or more returns 400

@@ -3078,7 +3078,8 @@
                         "ui_custom_fields_from": "both",
                         "custom_fields_offered": ["source", "source_repo", "finding"],
                         "auto_set_reporter": true,
-                        "auto_assign_on_status": true
+                        "auto_assign_on_status": true,
+                        "version": "3f1c0a9e"
                       }
                     }
                   }
@@ -3123,6 +3124,9 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -5822,9 +5826,13 @@
             "type": "object",
             "additionalProperties": { "type": "string", "enum": ["project", "global", "built_in"] },
             "description": "Configuration-layer provenance, including issue_done_states when available. Inferred versus explicit mode is separately reported in effective configuration."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the scope's config file, also when there is none; expected_version of /api/config/set takes it."
           }
         },
-        "required": ["effective", "global_effective", "global_raw", "sources"],
+        "required": ["effective", "global_effective", "global_raw", "sources", "version"],
         "additionalProperties": true
       },
       "TaskDTO": {
@@ -7883,6 +7891,10 @@
           "project": {
             "type": ["string", "null"],
             "description": "Prefix or full name of an existing project; the default project when omitted"
+          },
+          "expected_version": {
+            "type": ["string", "null"],
+            "description": "The version from /api/config/show or /api/config/inspect. 409 when the scope's file changed since, was created or was deleted; nothing is saved. Without it the values are saved regardless."
           }
         }
       },
@@ -7909,13 +7921,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the config file after this save."
           }
         },
         "required": [
           "updated",
           "warnings",
           "info",
-          "errors"
+          "errors",
+          "version"
         ]
       },
       "SprintSelector": {
@@ -13963,7 +13980,19 @@
         "type": "object",
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/ResolvedConfigCompletion"
+            "allOf": [
+              { "$ref": "#/components/schemas/ResolvedConfigCompletion" },
+              {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "description": "The version of the scope's config file, also when there is none; expected_version of /api/config/set takes it."
+                  }
+                },
+                "required": ["version"]
+              }
+            ]
           }
         },
         "required": [

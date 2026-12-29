@@ -208,6 +208,7 @@ function buildInspect(scope?: string): ConfigInspectResult {
             auth_profiles: {},
             project_raw: null,
             has_global_file: true,
+            version: 'c1',
             project_exists: false,
             sources: {},
         }
@@ -224,6 +225,7 @@ function buildInspect(scope?: string): ConfigInspectResult {
         auth_profiles: {},
         project_raw: projectRaw,
         has_global_file: true,
+        version: 'c1',
         project_exists: true,
         sources: {},
     }
@@ -391,7 +393,7 @@ beforeEach(() => {
         ...reportMeta(path.replace(/\.yml$/, ''), 'loaded', null),
         entries: [reportEntry()],
     }))
-    ;(api.setConfig as any).mockResolvedValue({ updated: true, warnings: [], info: [], errors: [] })
+    ;(api.setConfig as any).mockResolvedValue({ updated: true, warnings: [], info: [], errors: [], version: 'c2' })
 })
 
 afterEach(() => {
@@ -859,6 +861,8 @@ describe('SyncHub remote editor', () => {
         await submitDialog(wrapper)
         expect(api.setConfig).toHaveBeenCalledTimes(1)
         const payload = (api.setConfig as any).mock.calls[0][0]
+        // A change after this fresh read makes the server refuse the save (DEV-2271).
+        expect(payload.expected_version).toBe('c1')
         const yaml = payload.values.remotes as string
         expect(yaml).toContain('concurrent')
         expect(yaml).toContain('status != Done')
@@ -946,6 +950,7 @@ describe('SyncHub remote editor', () => {
         const payload = (api.setConfig as any).mock.calls[0][0]
         expect(payload.project).toBe('ALPHA')
         expect(payload.values.remotes).toBe('')
+        expect(payload.expected_version).toBe('c1')
 
         // Concurrent removal: fresh state no longer has the remote.
         await rowButton(remoteRow(wrapper, 'p1'), 'Edit').trigger('click')

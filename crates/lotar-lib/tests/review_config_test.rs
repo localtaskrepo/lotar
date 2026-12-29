@@ -58,7 +58,7 @@ fn invalid_reviewer_lists_fail_closed_even_when_hand_edited_or_forced() {
         let error = apply_config_set(
             tmp.path(),
             &ConfigScope::Project("EX".into()),
-            &ConfigSetRequest { entries: vec![("review.reviewers".into(), csv.into())], force: true, dry_run: false },
+            &ConfigSetRequest { entries: vec![("review.reviewers".into(), csv.into())], force: true, dry_run: false, expected_version: None },
         );
         assert!(error.is_err(), "force accepted invalid reviewer CSV {csv:?}");
     }
@@ -95,8 +95,12 @@ fn reviewers_candidate_dry_run_noop_and_inspect_preserve_contract() {
     let path = tasks.join("EX/config.yml");
     let original = fs::read(&path).unwrap();
     let scope = ConfigScope::Project("EX".into());
-    let mut request =
-        ConfigSetRequest { entries: vec![("review.reviewers".into(), " Alice Smith ,alice smith,bob@example.com".into())], force: false, dry_run: true };
+    let mut request = ConfigSetRequest {
+        entries: vec![("review.reviewers".into(), " Alice Smith ,alice smith,bob@example.com".into())],
+        force: false,
+        dry_run: true,
+        expected_version: None,
+    };
     assert!(!apply_config_set(&tasks, &scope, &request).unwrap().updated);
     assert_eq!(fs::read(&path).unwrap(), original);
     request.dry_run = false;

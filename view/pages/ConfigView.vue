@@ -39,6 +39,11 @@
     <div v-if="error" class="alert alert-error">{{ error }}</div>
     <div v-else-if="loading" class="alert alert-info">Loading configuration…</div>
 
+    <SettingsChangedNotice
+      v-if="!loading && settingsConflict"
+      :rules-unsaved="settingsConflict.rulesUnsaved"
+      @reload="reloadSettings"
+    />
     <RulesChangedNotice
       v-if="!loading && rulesConflict"
       :settings-saved="rulesConflict.settingsSaved"
@@ -738,6 +743,7 @@ import ConfigTaxonomySection from '../components/ConfigTaxonomySection.vue'
 import ConfigToggleField from '../components/ConfigToggleField.vue'
 import ConfigWorkflowSection from '../components/ConfigWorkflowSection.vue'
 import IconGlyph from '../components/IconGlyph.vue'
+import SettingsChangedNotice from '../components/SettingsChangedNotice.vue'
 import UiButton from '../components/UiButton.vue'
 import UiInput from '../components/UiInput.vue'
 import UiModal from '../components/UiModal.vue'
@@ -787,6 +793,9 @@ const automationBaselineYaml = ref('')
 // The version of the file behind the baseline; a save names it, and answers 409 when the file changed since.
 const automationVersion = ref<string>()
 const rulesConflict = ref<{ settingsSaved: boolean } | null>(null)
+// The same for the settings and the scope's config file.
+const configVersion = ref<string>()
+const settingsConflict = ref<{ rulesUnsaved: boolean } | null>(null)
 const automationSource = ref('built_in')
 const automationScopeExists = ref(false)
 const automationLoading = ref(false)
@@ -1084,6 +1093,12 @@ async function reloadRules() {
   await (isDirty.value ? loadAutomation() : handleReload())
 }
 
+/** Load the settings again after a conflict, and the rules with them. */
+async function reloadSettings() {
+  const edits = automationDirty.value ? 'your unsaved changes, also those to the rules' : 'your unsaved changes'
+  if (await confirmDiscard(`Reloading the settings discards ${edits}.`)) await handleReload()
+}
+
 async function loadAutomation() {
   automationLoading.value = true
   automationError.value = null
@@ -1217,6 +1232,7 @@ function resetAll() {
   automationScopeYaml.value = automationBaselineYaml.value
   automationError.value = null
   rulesConflict.value = null
+  settingsConflict.value = null
 }
 
 async function save() {
@@ -1237,21 +1253,34 @@ async function save() {
   saveWarnings.value = []
   saveInfoMessages.value = []
   rulesConflict.value = null
+  settingsConflict.value = null
+  const rulesEdited = automationDirty.value
   let settingsSaved = false
+  let rulesSaved = false
   try {
     if (hasConfigChanges) {
       const result = await api.setConfig({
         values: payload,
         project: isGlobal.value ? undefined : project.value,
         global: isGlobal.value,
+        expected_version: configVersion.value,
       })
+      // Saved, whatever becomes of the rules: the next save builds on it.
+      settingsSaved = true
+      configVersion.value = result.version
+      baseline.value = snapshotForm()
+      // DEV-21: refresh (not clear) the per-project completion policy caches for
+      // the touched scope — global saves affect every cached project policy,
+      // project saves only their own prefix. Keeps same-tab consumers on fresh
+      // policies immediately; the config_updated SSE event is coalesced by the
+      // refresh dedupe window instead of finding an emptied cache.
+      void refreshCompletionPoliciesForScope(isGlobal.value ? '' : project.value)
       saveWarnings.value.push(...(result.warnings || []))
       saveInfoMessages.value.push(...(result.info || []))
 
       if (result.errors && result.errors.length) {
         throw new Error(result.errors.join('\n'))
       }
-      settingsSaved = true
     }
 
     if (automationDirty.value) {
@@ -1260,6 +1289,7 @@ async function save() {
         project: isGlobal.value ? undefined : project.value,
         expected_version: automationVersion.value,
       })
+      rulesSaved = true
       saveWarnings.value.push(...(result.warnings || []))
       saveInfoMessages.value.push(...(result.info || []))
       if (result.errors && result.errors.length) {
@@ -1273,27 +1303,24 @@ async function save() {
       showToast('Configuration saved')
     }
 
-    // DEV-21: refresh (not clear) the per-project completion policy caches for
-    // the touched scope — global saves affect every cached project policy,
-    // project saves only their own prefix. Keeps same-tab consumers on fresh
-    // policies immediately; the config_updated SSE event is coalesced by the
-    // refresh dedupe window instead of finding an emptied cache.
-    void refreshCompletionPoliciesForScope(isGlobal.value ? '' : project.value)
-
     await reload()
     await loadAutomation()
     saveError.value = null
   } catch (err: unknown) {
-    // Refused by the rules, not by the settings sent before them.
-    if (settingsSaved === hasConfigChanges && (err as { status?: number } | null)?.status === 409) {
-      rulesConflict.value = { settingsSaved }
-      if (settingsSaved) {
-        baseline.value = snapshotForm()
-        void refreshCompletionPoliciesForScope(isGlobal.value ? '' : project.value)
-      }
+    const settingsRefused = hasConfigChanges && !settingsSaved
+    if ((err as { status?: number } | null)?.status === 409) {
+      if (settingsRefused) settingsConflict.value = { rulesUnsaved: rulesEdited }
+      else rulesConflict.value = { settingsSaved }
       return
     }
-    saveError.value = errorMessage(err) || (typeof err === 'string' ? err : 'Unexpected error')
+    const message = errorMessage(err) || (typeof err === 'string' ? err : 'Unexpected error')
+    if (hasConfigChanges && rulesEdited && !rulesSaved) {
+      saveError.value = settingsSaved
+        ? `Your settings were saved, your automation rules were not: ${message}`
+        : `Neither your settings nor your automation rules were saved: ${message}`
+    } else {
+      saveError.value = message
+    }
     saveWarnings.value = []
     saveInfoMessages.value = []
   } finally {
@@ -1311,10 +1338,13 @@ watch(
   async (data) => {
     if (!data) return
     populateForm(data)
+    configVersion.value = data.version
+    settingsConflict.value = null
     baseline.value = snapshotForm()
     clearErrors()
     saveError.value = null
-    await loadAutomation()
+    // A save loads them itself: a second, later answer would replace the next edit.
+    if (!saving.value) await loadAutomation()
   },
   { immediate: true },
 )

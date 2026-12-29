@@ -60,7 +60,9 @@ pub(crate) fn warn_ignored_config(what: &str, path: &Path, err: &ConfigError) {
             format!("{what} {} is ignored: {detail}. Rerun outside the agent's sandbox or fix the file's permissions.", path.display())
         }
         // These name the file themselves.
-        ConfigError::ParseError(detail) | ConfigError::PolicyError(detail) => format!("{what} is ignored: {detail}. Run lotar config validate."),
+        ConfigError::ParseError(detail) | ConfigError::PolicyError(detail) | ConfigError::Conflict(detail) => {
+            format!("{what} is ignored: {detail}. Run lotar config validate.")
+        }
     };
     if crate::env::test_silent() || !WARNED.lock().is_ok_and(|mut warned| warned.insert(warning.clone())) {
         return;

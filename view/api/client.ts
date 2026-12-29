@@ -57,7 +57,7 @@ import type {
     ConfigInspectResult,
     ConfigShowResponse,
     ConfigSetResponse,
-    ConfigSetValues,
+    ConfigSetRequest,
     CrossRepoTask,
     FileReferenceAddRequest,
     FileReferenceAddResponse,
@@ -499,10 +499,11 @@ export const api = {
     inspectConfig(project?: string): Promise<ConfigInspectResult> {
         return get('/api/config/inspect', { project })
     },
-    setConfig(payload: { values: ConfigSetValues; project?: string; global?: boolean }): Promise<ConfigSetResponse> {
+    setConfig(payload: ConfigSetRequest): Promise<ConfigSetResponse> {
         const body: Record<string, unknown> = { values: payload.values }
         if (payload.project) body.project = payload.project
         if (payload.global) body.global = true
+        if (payload.expected_version) body.expected_version = payload.expected_version
         return post('/api/config/set', body)
     },
 

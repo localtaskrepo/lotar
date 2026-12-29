@@ -121,6 +121,7 @@
               </UiButton>
             </div>
           </div>
+          <SettingsChangedNotice v-if="settingsConflict" @reload="loadConfig" />
           <p v-if="settingsError" class="scan-error" role="alert" data-testid="scan-settings-error">
             {{ settingsError }}
           </p>
@@ -371,6 +372,7 @@ import type {
 } from '../api/types'
 import IconGlyph from '../components/IconGlyph.vue'
 import ReloadButton from '../components/ReloadButton.vue'
+import SettingsChangedNotice from '../components/SettingsChangedNotice.vue'
 import UiButton from '../components/UiButton.vue'
 import UiCard from '../components/UiCard.vue'
 import UiInput from '../components/UiInput.vue'
@@ -422,6 +424,8 @@ const configLoading = ref(false)
 const configError = ref<string | null>(null)
 const configState = ref<ConfigInspectResult | null>(null)
 const settingsError = ref<string | null>(null)
+// The config file changed since the page loaded it: nothing was saved (DEV-2271).
+const settingsConflict = ref(false)
 const settingsWarnings = ref<string[]>([])
 
 // Editable scanner settings
@@ -679,6 +683,7 @@ async function loadConfig() {
   configError.value = null
   try {
     configState.value = await api.inspectConfig(project.value || undefined)
+    settingsConflict.value = false
     syncEditableFields()
   } catch (err: unknown) {
     // Drop the scope loaded before: its unsaved edits must not be offered to Save for this one.
@@ -696,16 +701,24 @@ async function saveAllSettings() {
   configLoading.value = true
   settingsError.value = null
   settingsWarnings.value = []
+  settingsConflict.value = false
   try {
     // DEV-264: "Global" writes the global config, never the default project.
-    const result = await api.setConfig({ values, project: scope || undefined, global: !scope })
+    const result = await api.setConfig({
+      values,
+      project: scope || undefined,
+      global: !scope,
+      expected_version: configState.value?.version,
+    })
+    if (configState.value) configState.value = { ...configState.value, version: result.version }
     const warnings = Array.isArray(result?.warnings) ? result.warnings : []
     if (Array.isArray(result?.errors) && result.errors.length) throw new Error(result.errors.join('\n'))
     settingsWarnings.value = warnings
     showToast(warnings.length ? 'Scanner settings saved with warnings' : 'Scanner settings saved')
     await loadConfig()
   } catch (err: unknown) {
-    settingsError.value = errorMessage(err) || 'Failed to save settings'
+    if ((err as { status?: number } | null)?.status === 409) settingsConflict.value = true
+    else settingsError.value = errorMessage(err) || 'Failed to save settings'
   } finally {
     configLoading.value = false
   }
@@ -742,6 +755,7 @@ onMounted(async () => {
 
 watch(project, async () => {
   settingsError.value = null
+  settingsConflict.value = false
   settingsWarnings.value = []
   // On a hub the findings belong to the other project's repository: Apply would write in the wrong one.
   if (branding.hub) {

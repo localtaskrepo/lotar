@@ -22,7 +22,7 @@ HTTP/1.1 400 Bad Request
 | `400` | `INVALID_ARGUMENT` | Request validation failures: missing parameters, malformed JSON bodies, invalid filters, priority/type parsing errors, invalid task IDs, or git preconditions. Raised through `bad_request(..)` in `crates/lotar-lib/src/routes/mod.rs`. |
 | `405` | `METHOD_NOT_ALLOWED` | The path exists but not for this method; the `Allow` header lists the methods (`crates/lotar-lib/src/api_server.rs`). |
 | `404` | `NOT_FOUND` | Task or sprint lookups that miss (e.g., comment edits, sprint lifecycle updates). Uses `not_found(..)` in `crates/lotar-lib/src/routes/mod.rs`. |
-| `409` | `CONFLICT` | The task changed since the caller read it (`expected_modified`), the automation rules did (`expected_version`), or a hub folder conflict. `conflict(..)` in `crates/lotar-lib/src/routes/mod.rs`. |
+| `409` | `CONFLICT` | The task changed since the caller read it (`expected_modified`), the config or the automation rules did (`expected_version`), or a hub folder conflict. `conflict(..)` in `crates/lotar-lib/src/routes/mod.rs`. |
 | `413` | `FILE_TOO_LARGE` | The repository file viewer was asked for a file above its size limit (`crates/lotar-lib/src/routes/files.rs`). |
 | `500` | `INTERNAL` | Storage/config IO, YAML parsing, or service errors mapped as internal failures. Sourced via `internal(..)` and the domain mapper in `crates/lotar-lib/src/routes/mod.rs`. |
 | `500` | `SERIALIZE` | Server JSON encoding failure (`json_serialize_error` in `crates/lotar-lib/src/routes/mod.rs`); an implementation error, not a promised transient retry condition. |

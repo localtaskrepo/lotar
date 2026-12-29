@@ -1903,16 +1903,28 @@ export interface ConfigInspectResult {
     has_global_file: boolean
     project_exists: boolean
     sources: Record<string, ConfigSource>
+    /** The version of the scope's config file, also when there is none: `expected_version` of a save. */
+    version: string
 }
 
 /** Settings to save: a list as an array, everything else as text; a blank text clears the setting. */
 export type ConfigSetValues = Record<string, string | string[]>
+
+export interface ConfigSetRequest {
+    values: ConfigSetValues
+    project?: string
+    global?: boolean
+    /** The `version` that was loaded: 409 when the file changed since. */
+    expected_version?: string
+}
 
 export interface ConfigSetResponse {
     updated: boolean
     warnings: string[]
     info: string[]
     errors: string[]
+    /** The version of the config file after this save. */
+    version: string
 }
 
 export interface AutomationInspectResponse {

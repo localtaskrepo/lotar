@@ -136,6 +136,7 @@ function baseConfigInspect(): ConfigInspectResult {
         auth_profiles: {},
         project_raw: null,
         has_global_file: true,
+        version: 'c1',
         project_exists: true,
         sources: {},
     }
@@ -413,7 +414,7 @@ describe('ScanView scanner settings save (DEV-264)', () => {
             offset: 0,
             total: 1,
         })
-        ;(api.setConfig as any).mockResolvedValue({ updated: true, warnings: [], info: [], errors: [] })
+        ;(api.setConfig as any).mockResolvedValue({ updated: true, warnings: [], info: [], errors: [], version: 'c2' })
     })
 
     function inspectWith(patch: Partial<ResolvedConfigDTO>): ConfigInspectResult {
@@ -450,6 +451,7 @@ describe('ScanView scanner settings save (DEV-264)', () => {
             values: { scan_enable_mentions: 'false' },
             project: undefined,
             global: true,
+            expected_version: 'c1',
         })
     })
 
@@ -467,6 +469,7 @@ describe('ScanView scanner settings save (DEV-264)', () => {
             values: { scan_strip_attributes: 'false' },
             project: 'DEMO',
             global: false,
+            expected_version: 'c1',
         })
     })
 
@@ -489,9 +492,36 @@ describe('ScanView scanner settings save (DEV-264)', () => {
         expect(values.scan_signal_words).toBeUndefined()
     })
 
+    it('says that the settings changed since the page loaded, keeps the edit and reloads (DEV-2271)', async () => {
+        ;(api.inspectConfig as any).mockResolvedValue(baseConfigInspect())
+        ;(api.setConfig as any).mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409 }))
+        const wrapper = await mountScanView()
+        const mentions = () => wrapper.get('#scan-mentions').element as HTMLInputElement
+        await wrapper.get('#scan-mentions').setValue(false)
+        await saveButton(wrapper).trigger('click')
+        await flushPromises()
+        expect(wrapper.get('[role="alert"]').text()).toContain('settings changed since this page loaded')
+        expect(mentions().checked).toBe(false)
+
+        ;(api.inspectConfig as any).mockResolvedValue({ ...baseConfigInspect(), version: 'c5' })
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Reload settings')!
+            .trigger('click')
+        await flushPromises()
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+        expect(mentions().checked).toBe(true)
+
+        await wrapper.get('#scan-mentions').setValue(false)
+        await saveButton(wrapper).trigger('click')
+        await flushPromises()
+        expect((api.setConfig as any).mock.lastCall[0].expected_version).toBe('c5')
+    })
+
     it('shows errors and warnings from the save response', async () => {
         ;(api.inspectConfig as any).mockResolvedValue(baseConfigInspect())
         ;(api.setConfig as any).mockResolvedValueOnce({
+            version: 'c1',
             updated: false,
             warnings: [],
             info: [],
@@ -506,6 +536,7 @@ describe('ScanView scanner settings save (DEV-264)', () => {
         expect((wrapper.get('#scan-mentions').element as HTMLInputElement).checked).toBe(false)
 
         ;(api.setConfig as any).mockResolvedValueOnce({
+            version: 'c2',
             updated: true,
             warnings: ['Pattern overlaps'],
             info: [],

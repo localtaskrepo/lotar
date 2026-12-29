@@ -32,6 +32,7 @@ use crate::config::validation::ConfigValidator;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::storage::task::Task;
 use crate::types::enum_token_eq;
+use crate::utils::file_version::{read_if_exists, version_of};
 use crate::utils::project::{find_project, resolve_project_input};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -43,6 +44,22 @@ pub enum ConfigScope {
     Project(String),
 }
 
+impl ConfigScope {
+    fn path(&self, tasks_dir: &Path) -> PathBuf {
+        match self {
+            ConfigScope::Global => crate::utils::paths::global_config_path(tasks_dir),
+            ConfigScope::Project(prefix) => crate::utils::paths::project_config_path(tasks_dir, prefix),
+        }
+    }
+
+    /// The version of this scope's config file, for
+    /// [`ConfigSetRequest::expected_version`]. Read it before the config: a
+    /// change in between then refuses the save, and doesn't get lost.
+    pub fn version(&self, tasks_dir: &Path) -> std::io::Result<String> {
+        Ok(version_of(read_if_exists(&self.path(tasks_dir))?.as_deref()))
+    }
+}
+
 /// A config-set request: raw field names and values in any order.
 pub struct ConfigSetRequest {
     pub entries: Vec<(String, String)>,
@@ -52,6 +69,9 @@ pub struct ConfigSetRequest {
     pub force: bool,
     /// Run the full validation pipeline and skip only the write.
     pub dry_run: bool,
+    /// The [`ConfigScope::version`] the caller read: another file by now
+    /// refuses the request (DEV-2271).
+    pub expected_version: Option<String>,
 }
 
 /// Outcome of an applied (or dry-run) candidate.
@@ -65,6 +85,8 @@ pub struct ConfigSetResult {
     pub validation: ValidationResult,
     /// Canonical (flat) names of the fields this request covers.
     pub normalized_fields: Vec<String>,
+    /// The version of the config file after this request.
+    pub version: String,
 }
 
 /// Canonicalize request entries and reject ambiguous duplicates.
@@ -113,9 +135,15 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
 /// whether the write would change the file.
 fn run_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequest, write: bool) -> Result<ConfigSetResult, ConfigError> {
     let is_global = matches!(scope, ConfigScope::Global);
+    // Before anything is read or validated: the caller's values are stale, whatever the file holds now.
+    let version = scope.version(tasks_dir)?;
+    if request.expected_version.as_ref().is_some_and(|expected| *expected != version) {
+        let name = if is_global { "global" } else { "project" };
+        return Err(ConfigError::Conflict(format!("The {name} config changed since it was loaded; nothing was saved. Load it again and repeat your change")));
+    }
     let canonical = canonicalize_entries(&request.entries, is_global)?;
     if canonical.is_empty() {
-        return Ok(ConfigSetResult { updated: false, validation: ValidationResult::new(), normalized_fields: Vec::new() });
+        return Ok(ConfigSetResult { updated: false, validation: ValidationResult::new(), normalized_fields: Vec::new(), version });
     }
 
     validate_raw_entries(tasks_dir, &canonical, is_global)?;
@@ -126,7 +154,7 @@ fn run_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequ
     let mut validation = ValidationResult::new();
     let mut conflicts: Vec<String> = Vec::new();
 
-    match scope {
+    let updated = match scope {
         ConfigScope::Global => {
             // A request for the default sets it, also to the built-in value.
             let default_is_set = || canonical.iter().any(|(field, _)| field == "default_priority") || resolution::default_priority_is_set(tasks_dir, None);
@@ -199,7 +227,11 @@ fn run_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequ
                 port_requested && crate::config::persistence::config_file_server_port(&global_path, "global config").ok().flatten().is_none();
             let changed = !global_path.exists() || candidate != global_base || port_pin_missing;
 
-            finish(request, canonical, validation, &conflicts, changed, write, || save_global(tasks_dir, &candidate, port_intent))
+            report_conflicts(request, &conflicts, &mut validation)?;
+            if changed && write {
+                save_global(tasks_dir, &candidate, port_intent)?;
+            }
+            changed
         }
         ConfigScope::Project(prefix) => {
             let project_base = load_project_base(tasks_dir, prefix)?;
@@ -241,47 +273,35 @@ fn run_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequ
             // override equal to an inherited default differs from `None`
             // and is therefore a genuine provenance change.
             let changed = !crate::utils::paths::project_config_path(tasks_dir, prefix).exists() || candidate != project_base;
-            finish(request, canonical, validation, &conflicts, changed, write, || save_project(tasks_dir, prefix, &candidate))
+            report_conflicts(request, &conflicts, &mut validation)?;
+            if changed && write {
+                save_project(tasks_dir, prefix, &candidate)?;
+            }
+            changed
         }
-    }
+    };
+
+    let version = if updated && write { scope.version(tasks_dir)? } else { version };
+    let normalized_fields = canonical.into_iter().map(|(field, _)| field).collect();
+    Ok(ConfigSetResult { updated, validation, normalized_fields, version })
 }
 
-/// Enforce the conflict/force boundary, then persist unless previewing or
-/// the candidate is an effective no-op (DEV-102). Validation and conflict
-/// rejection run identically for no-ops: an invalid request or malformed
-/// current configuration is still rejected; only the write (and with it the
-/// cache invalidation inside the save adapters) is skipped when `changed`
-/// is false, so stored bytes and mtime are preserved and callers see
-/// `updated: false`.
-fn finish(
-    request: &ConfigSetRequest,
-    canonical: Vec<(String, String)>,
-    mut validation: ValidationResult,
-    conflicts: &[String],
-    changed: bool,
-    write: bool,
-    save: impl FnOnce() -> Result<(), ConfigError>,
-) -> Result<ConfigSetResult, ConfigError> {
-    if !conflicts.is_empty() {
-        if request.force {
-            for conflict in conflicts {
-                validation.warnings.push(ValidationError::warning(None, conflict.clone()));
-            }
-        } else {
-            return Err(ConfigError::ParseError(format!(
-                "Configuration change blocked due to task conflicts:\n  - {}\nUse --force to apply anyway (schema and malformed-file errors still block), or fix the conflicting tasks first.",
-                conflicts.join("\n  - ")
-            )));
-        }
+/// Enforce the conflict/force boundary. It runs identically for a no-op
+/// (DEV-102): only the write, and with it the cache invalidation inside the
+/// save adapters, is skipped when nothing changed, so stored bytes and mtime
+/// are preserved and callers see `updated: false`.
+fn report_conflicts(request: &ConfigSetRequest, conflicts: &[String], validation: &mut ValidationResult) -> Result<(), ConfigError> {
+    if conflicts.is_empty() {
+        return Ok(());
     }
-
-    let normalized_fields: Vec<String> = canonical.into_iter().map(|(field, _)| field).collect();
-
-    if changed && write {
-        save()?;
+    if !request.force {
+        return Err(ConfigError::ParseError(format!(
+            "Configuration change blocked due to task conflicts:\n  - {}\nUse --force to apply anyway (schema and malformed-file errors still block), or fix the conflicting tasks first.",
+            conflicts.join("\n  - ")
+        )));
     }
-
-    Ok(ConfigSetResult { updated: changed, validation, normalized_fields })
+    validation.warnings.extend(conflicts.iter().map(|conflict| ValidationError::warning(None, conflict.clone())));
+    Ok(())
 }
 
 fn save_global(tasks_dir: &Path, candidate: &GlobalConfig, port_intent: crate::config::operations::ServerPortSaveIntent) -> Result<(), ConfigError> {

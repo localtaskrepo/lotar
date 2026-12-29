@@ -209,6 +209,7 @@ describe('ConfigView project creation propagation', () => {
             auth_profiles: {},
             project_raw: null,
             has_global_file: true,
+            version: 'c1',
             project_exists: false,
             sources: {},
         }

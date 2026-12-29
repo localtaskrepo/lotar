@@ -88,7 +88,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             ..Default::default()
         };
         match crate::services::config_service::ConfigService::add_agent_profile(&resolver, body.project.as_deref(), body.global, &body.name, profile) {
-            Ok(outcome) => config_write_response(&resolver, outcome.updated, &outcome.validation),
+            Ok(outcome) => config_write_response(&resolver, outcome),
             Err(e) => bad_request(e.to_string()),
         }
     });
