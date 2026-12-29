@@ -1,0 +1,47 @@
+title: 'Configuration page on phones: a long suggestion in a list field sticks out of its box'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-29T21:58:22.879023+00:00
+modified: 2026-12-29T21:59:22.718625+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2340
+  related:
+  - DEV-2340
+description: |-
+  Found in the review of DEV-2340. At 390 px, open **Add word** or **Add pattern** in a project (Git & scanning): a suggestion longer than the box runs past its right edge. DEV-2340 made this easier to reach, because inherited ticket patterns are now offered there and regular expressions are often long. The page itself doesn't scroll sideways.
+
+  ## Cause
+  `.chip-field__suggestion` in `view/components/ChipListField.vue` has no `max-width` or `overflow-wrap`; `.chip-field__empty` in the same file wraps with `overflow-wrap: anywhere`.
+
+  ## Check
+  Set a shared signal word of about 40 characters without spaces, open **Add word** in a project at 390 px.
+
+  ## Done when
+  - [ ] A long suggestion wraps inside the box at 390 px, in light and dark mode.
+  - [ ] Before and after screenshots are on the ticket.
+tags:
+- ui
+- health
+custom_fields:
+  finding: config-form:suggestion-overflow
+  provider: claudeAgent
+history:
+- at: 2026-12-29T21:59:09.501943+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T21:59:20.204569+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2340"]}'
+- at: 2026-12-29T21:59:22.718625+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

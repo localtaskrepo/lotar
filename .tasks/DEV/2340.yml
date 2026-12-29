@@ -1,18 +1,22 @@
 title: Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-29T19:05:40.974865+00:00
-modified: 2026-12-29T21:49:43.182054+00:00
+modified: 2026-12-29T22:00:03.751754+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2333
+  blocks:
+  - DEV-2346
+  - DEV-2342
   related:
   - DEV-2333
   - DEV-2342
+  - DEV-2346
 comments:
 - date: 2026-12-29T20:19:26.893741+00:00
   author: claude
@@ -112,6 +116,43 @@ comments:
       reason: this round only adds screenshots
     next: Review the branch
   job: job-20261229T214651.988Z-34
+- date: 2026-12-29T21:51:15.392205+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261229T214954.718Z-35
+- date: 2026-12-29T21:59:40.820533+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    I read commit `2dca0eb81` and tried it in the running app. A project can store all four inherited values in one save, and clearing them inherits again.
+
+    - **Done when:** both points are met. The smoke test saves the four values, reads the project file, clears them and checks that they inherit again.
+    - **Bug test:** with the old `view/utils/configSections.ts` put back for a moment, the new form test fails; with the fix it passes.
+    - **Screenshots:** I read the attached before and after sets, and took my own in light and dark at 1920, 1440 and 390 px. Nothing blocking; no sideways scrolling at 390 px.
+    - **Controls:** I checked the scanning section with its add box open; its buttons and the add box's field have names in the accessibility tree.
+
+    **Minor, not blocking**
+    - DEV-2346 (new): on a phone, a very long suggestion in the add box runs past the box's edge. It starts after this merge.
+    - DEV-2342 (extended): a signal word or pattern list stored as empty can't go back to inheriting on this page. That was so before; the ticket only named tags and aliases, so I added these two lists. It now also waits for this merge.
+  report:
+    checks:
+    - command: lint:frontend, oxlint, fmt:js:check, lint:gates:js
+      result: passed
+    - command: eslint on the two changed Vue files
+      result: passed
+    - command: 148 unit spec files picked by test:changed (2155 tests)
+      result: passed
+    - command: 19 smoke spec files picked by test:changed, incl. perf budgets
+      result: passed
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: controls checked in the accessibility tree instead
+    - command: full suites, clippy
+      result: not_run
+      reason: the merge runs them; no Rust file changed
+    next: Merge agent/DEV-2340
+  job: job-20261229T215148.282Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad38e48438131e8ce50be9cfd74829ef3ad95550f7ce23ae8fe7a6452875aff87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaacb6f6672ea2cdfa59b070ddda7b07d1731f1b54180d0c5df888e6bf4adbeb5
@@ -147,6 +188,7 @@ references:
 - attachment: viewport-config-scanning-after-light-390.5a5b51c17d5e8f4d27693539eea2f436.png
 - attachment: viewport-config-scanning-before-dark-390.b4a8c0f0ef7706ea27962c58116aefae.png
 - attachment: viewport-config-scanning-before-light-390.433bf2c0d93081c4c599b30833883786.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada04ddfbad960ec670212b6d1a5cfa4963f57df6d2f05d1aeaccda52813307b4
 description: |-
   Found in DEV-2333: in a project, `scanSignalWords`, `scanTicketPatterns`, `attachmentsDir` and `attachmentsMaxUploadMb` (`view/utils/configSections.ts`) still load the inherited value when the project stores none. Saving the same value is no change, so it can't be stored without first saving another value. DEV-2333 fixed this for reporter, assignee, default tags and branch aliases.
 
@@ -159,7 +201,6 @@ tags:
 - health
 - ui
 - spare
-- shots-returned
 custom_fields:
   finding: config-form:cannot-pin-scan-attachments
   provider: claudeAgent
@@ -441,4 +482,51 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-29T21:51:36.435735+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+  - field: tags
+    old: health, ui, spare, shots-returned
+    new: health, ui, spare
+- at: 2026-12-29T21:52:50.749104+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada04ddfbad960ec670212b6d1a5cfa4963f57df6d2f05d1aeaccda52813307b4
+- at: 2026-12-29T21:58:39.514680+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2346"]}'
+- at: 2026-12-29T21:59:20.202143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2346"]}'
+- at: 2026-12-29T21:59:37.597769+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2342"]}'
+- at: 2026-12-29T22:00:01.774649+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-passed
+- at: 2026-12-29T22:00:03.751754+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-passed
+    new: health, ui, spare
 fix_provider: claude

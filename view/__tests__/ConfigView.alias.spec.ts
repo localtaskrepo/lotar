@@ -22,6 +22,7 @@ const stubs = {
         template: '<input />',
         props: ['modelValue'],
         emits: ['update:modelValue'],
+        methods: { focus() {} },
     },
     UiSelect: {
         template:
@@ -248,6 +249,36 @@ describe('ConfigView branch alias handling', () => {
         expect(vm.buildPayload()).toEqual({ branch_type_aliases: '{"feat":"Feature"}' })
 
         wrapper.unmount()
+    })
+
+    // DEV-2340: the scan lists name what they inherit and offer it, also when that is nothing.
+    it('shows what unset scan lists inherit; a stored empty list inherits nothing', async () => {
+        const inspected = (project_raw: ConfigInspectResult['project_raw']) => {
+            const result = createInspectResult({ project_raw, project_exists: true })
+            result.global_effective = { ...baseResolvedConfig(), scan_signal_words: ['TODO', 'FIXME'] }
+            delete result.global_effective.scan_ticket_patterns
+            return result
+        }
+        const labels = async (project_raw: ConfigInspectResult['project_raw']) => {
+            ;(api.inspectConfig as any).mockResolvedValue(inspected(project_raw))
+            const { wrapper } = await mountConfigView('/?project=APP')
+            await flushPromises()
+            const scanning = wrapper.get('[data-testid="config-scanning"]')
+            const texts = scanning.findAll('.chip-field__empty').map((label) => label.text())
+            await scanning.get('[aria-label="Add word"]').trigger('click')
+            const offered = scanning.findAll('.chip-field__suggestion').map((button) => button.text())
+            wrapper.unmount()
+            return { texts, offered }
+        }
+
+        expect(await labels({ project_name: 'APP' })).toEqual({
+            texts: ['Inherit global (TODO, FIXME)', 'Inherit global (none)'],
+            offered: ['TODO', 'FIXME'],
+        })
+        expect(await labels({ project_name: 'APP', scan_signal_words: [], scan_ticket_patterns: [] })).toEqual({
+            texts: ['No signal words', 'No ticket patterns'],
+            offered: [],
+        })
     })
 
     it('flags duplicate alias entries during validation', async () => {

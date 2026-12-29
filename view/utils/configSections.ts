@@ -374,15 +374,11 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
         label: 'Git & scanning',
         summary: 'Source scanning and branch name aliases.',
         rules: [
-            list('scanSignalWords', 'scan_signal_words', (c) =>
-                c.raw && Array.isArray(c.raw.scan_signal_words)
-                    ? c.raw.scan_signal_words
-                    : c.effective.scan_signal_words,
-            ),
-            list('scanTicketPatterns', 'scan_ticket_patterns', (c) =>
-                c.raw && Array.isArray(c.raw.scan_ticket_patterns)
-                    ? c.raw.scan_ticket_patterns
-                    : (c.effective.scan_ticket_patterns ?? []),
+            list('scanSignalWords', 'scan_signal_words', (c) => (c.raw ?? c.effective).scan_signal_words ?? []),
+            list(
+                'scanTicketPatterns',
+                'scan_ticket_patterns',
+                (c) => (c.raw ?? c.effective).scan_ticket_patterns ?? [],
             ),
             toggle(
                 'scanEnableTicketWords',
@@ -421,24 +417,13 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
         label: 'Files & sync',
         summary: 'Attachment storage and sync reports.',
         rules: [
-            text(
-                'attachmentsDir',
-                'attachments_dir',
-                (c) =>
-                    c.raw?.attachments_dir !== undefined
-                        ? typeof c.raw.attachments_dir === 'string'
-                            ? c.raw.attachments_dir
-                            : ''
-                        : c.effective.attachments_dir,
-                { allowEmpty: 'project' },
-            ),
+            text('attachmentsDir', 'attachments_dir', (c) => (c.raw ?? c.effective).attachments_dir ?? '', {
+                allowEmpty: 'project',
+            }),
             text(
                 'attachmentsMaxUploadMb',
                 'attachments_max_upload_mb',
-                (c) =>
-                    c.raw?.attachments_max_upload_mb !== undefined
-                        ? String(c.raw.attachments_max_upload_mb)
-                        : c.effective.attachments_max_upload_mb.toString(),
+                (c) => String((c.raw ?? c.effective).attachments_max_upload_mb ?? ''),
                 { allowEmpty: 'project' },
             ),
             text(

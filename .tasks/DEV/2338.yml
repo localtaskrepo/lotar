@@ -1,11 +1,11 @@
 title: 'lotar comment --question refuses background text in the same call: save it as a comment before the question'
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T18:47:26.021491+00:00
-modified: 2026-12-29T21:49:38.147911+00:00
+modified: 2026-12-29T22:21:02.424149+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -93,9 +93,64 @@ comments:
       result: passed
     next: 'fix: give the two comments different dates, with a test that deletes and edits the question by its date'
   job: job-20261229T213338.046Z-91
+- date: 2026-12-29T21:57:12.038602+00:00
+  author: claude
+  text: |-
+    Fixed: the text and its question now have different dates, so `--edit` and `--delete` with the question's date change the question.
+
+    - **Finding (same date on both comments):** correct, on `578fd67c5`. The text is now dated one microsecond before the question, still in one write. The question keeps the time of the write, and that is the date `open_question` gives.
+    - **Finding the pair for the output:** `render_question_with_background` now looks for that one-microsecond step instead of equal dates. Both places use `background_date` in `crates/lotar-tasks/src/services/task_questions.rs`.
+    - **New test:** `the_question_is_edited_and_withdrawn_by_its_own_date` takes the date from `open_question`, then edits and deletes the question by it. It failed before the fix and passes now.
+    - **Commit:** none from me, the sandbox refuses signing. The fix is uncommitted on top of `578fd67c5`, and lotar commits it when this job ends.
+    - **Overlap:** merges with `main` without conflicts.
+  report:
+    checks:
+    - command: 'nextest: dev2338 (8 tests)'
+      result: passed
+    - command: 'nextest: lotar-tasks, question, comment, openapi tests (460)'
+      result: failed
+      reason: 455 passed; the 5 failures start T3 or agent sessions, which the sandbox refuses (4 show the refusal, a_permission_request_is_a_question_in_the_job_until_it_is_answered times out). All 5 also failed here before this fix, and the review reports the earlier sandbox failures passing outside
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses ~/.cache/uv; no workflow changed
+    - command: vitest docLinks.spec.ts, the UI unit part of test:changed
+      result: passed
+    - command: npm run test:changed, smoke part
+      result: not_run
+      reason: the sandbox starts no browser
+    next: review again
+- date: 2026-12-29T22:20:51.056807+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `578fd67c5` and `9f3eedda2` against main, the ticket, related work and the Nov 29 decision. No remaining findings.
+    - Prior blocker fixed. In `crates/lotar-tasks/src/services/task_questions.rs` the background precedes the question by one microsecond. The regression test in `crates/lotar-lib/tests/dev2338_question_background_test.rs` edits and deletes by `open_question` and leaves the background intact.
+    - Verified one write locally and through the server, report placement, rejection paths, preview, output, default answer and ordered automation. Question-only JSON and duplicate handling hold. No status or assignment change.
+    - Setup and all targeted checks passed, including the agent-session tests and workflow lint. No new tickets. DEV-2345 tracks the skill follow-up.
+  report:
+    checks:
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (lotar-tasks, question, comment, openapi, automation, mcp, help)
+      result: passed
+      reason: 1029 passed including all 8 DEV-2338 tests
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks and 6 smoke tests across ui.question-comments and perf.budgets
+    - command: Full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge through the normal automation
+  job: job-20261229T221442.878Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c36d8469a6e5d57bde331458c06e45571ffd1b4ea3e5d5a3e58d323a392bcf8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9a05a220418e9047c1b7856dec15bb76ef2495052bedcb81d94e2b49489438
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58108e5b84bfa0dc5a8af06ad825f839b6c4290c27ba86c920c43dab25afc619
 description: |-
   Agents give `lotar comment` the background as text and the question with `--question` in one call. lotar refuses the whole comment: `--question takes the question; leave out the comment text`. The agent then has to send both again as two comments.
 
@@ -235,5 +290,43 @@ history:
     new: '@fix'
   - field: tags
     old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-29T21:52:36.212065+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-29T21:59:11.631163+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T22:15:02.638832+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58108e5b84bfa0dc5a8af06ad825f839b6c4290c27ba86c920c43dab25afc619
+- at: 2026-12-29T22:21:01.408146+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-29T22:21:02.424149+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
     new: spare, review-returned
 fix_provider: claude

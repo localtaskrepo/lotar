@@ -13,10 +13,15 @@
           placeholder="TODO"
           add-label="Add word"
           composer-label="Signal word"
-          empty-label="No signal words"
+          :suggestions="inheritedSignalWords ?? []"
+          :empty-label="emptyLabel(inheritedSignalWords, 'No signal words')"
           @update:modelValue="handleUpdate('scan_signal_words')"
         />
-        <p class="field-hint">Comments starting with these words (such as TODO or FIXME) can become tasks.</p>
+        <p class="field-hint">
+          Comments starting with these words (such as TODO or FIXME) can become tasks.{{
+            isGlobal ? '' : ' Words added here replace the inherited ones.'
+          }}
+        </p>
         <p v-if="scanSignalWordsError" class="field-error">{{ scanSignalWordsError }}</p>
       </div>
 
@@ -32,10 +37,15 @@
           placeholder="ABC-\d+"
           add-label="Add pattern"
           composer-label="Pattern"
-          empty-label="No ticket patterns"
+          :suggestions="inheritedTicketPatterns ?? []"
+          :empty-label="emptyLabel(inheritedTicketPatterns, 'No ticket patterns')"
           @update:modelValue="handleUpdate('scan_ticket_patterns')"
         />
-        <p class="field-hint">Regular expressions that recognise ticket keys in source code.</p>
+        <p class="field-hint">
+          Regular expressions that recognise ticket keys in source code.{{
+            isGlobal ? '' : ' Patterns added here replace the inherited ones.'
+          }}
+        </p>
         <p v-if="scanTicketPatternsError" class="field-error">{{ scanTicketPatternsError }}</p>
       </div>
 
@@ -100,11 +110,18 @@ defineProps<{
   scanTicketPatternsError?: string | null
   signalWordsSource?: ConfigSource
   ticketPatternsSource?: ConfigSource
+  /** The values an empty list inherits; null when empty means none. */
+  inheritedSignalWords?: string[] | null
+  inheritedTicketPatterns?: string[] | null
 }>()
 
 const emit = defineEmits<{
   (e: 'validate', field: ValidateField): void
 }>()
+
+function emptyLabel(inherited: string[] | null | undefined, none: string): string {
+  return inherited ? `Inherit global (${inherited.join(', ') || 'none'})` : none
+}
 
 function handleUpdate(field: ValidateField) {
   emit('validate', field)

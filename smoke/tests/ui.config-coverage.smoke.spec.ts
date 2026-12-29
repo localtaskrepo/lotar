@@ -300,6 +300,97 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
         }
     });
 
+    // DEV-2340: the same for the scan lists and the attachment settings.
+    it('stores inherited scan lists and attachment settings in a project, and inherits again once cleared', async ({
+        expect,
+    }) => {
+        const shared = {
+            attachments: { dir: '@files', max_upload_mb: 25 },
+            scan: { signal_words: ['TODO', 'HACK'], ticket_patterns: ['[A-Z]{2,}-\\d+'] },
+        };
+        const workspace = await SmokeWorkspace.create({
+            name: 'dev2340-config-',
+            seedFiles: {
+                '.tasks/config.yml': stringify({ default: { project: 'ALPHA' }, ...shared }),
+                '.tasks/ALPHA/config.yml': stringify({ project: { name: 'Alpha' } }),
+            },
+        });
+        const projectFile = async () => parse(await workspace.read('.tasks/ALPHA/config.yml'));
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/config?section=storage&project=ALPHA`, async (page) => {
+                    const saveButton = page.getByRole('button', { name: 'Save changes', exact: true });
+                    const save = async () => {
+                        const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/config/set');
+                        await saveButton.click();
+                        const response = await saved;
+                        expect(response.ok()).toBe(true);
+                        await expect.poll(() => page.locator('.config-nav__badge--dirty').count()).toBe(0);
+                        return response.request().postDataJSON().values;
+                    };
+                    const section = (id: string) => page.locator(`[data-section-link="${id}"]`).click();
+                    const attachments = page.getByTestId('config-attachments');
+                    const folder = attachments.getByLabel(/^Attachments folder/);
+                    const size = attachments.getByLabel(/^Max upload size/);
+                    const scanning = page.getByTestId('config-scanning');
+                    const inherited = async () => {
+                        await section('storage');
+                        await expect.poll(() => folder.getAttribute('placeholder')).toBe('Inherit global (@files)');
+                        expect(await size.getAttribute('placeholder')).toBe('Inherit global (25)');
+                        expect([await folder.inputValue(), await size.inputValue()]).toEqual(['', '']);
+                        await section('git');
+                        await scanning.getByText('Inherit global (TODO, HACK)').waitFor();
+                        await scanning.getByText('Inherit global ([A-Z]{2,}-\\d+)').waitFor();
+                    };
+                    await inherited();
+                    expect(await saveButton.isDisabled()).toBe(true);
+
+                    await scanning.getByRole('button', { name: 'Add word' }).click();
+                    await scanning.getByRole('button', { name: 'TODO', exact: true }).click();
+                    await scanning.getByRole('button', { name: 'HACK', exact: true }).click();
+                    await scanning.getByRole('button', { name: 'Add pattern' }).click();
+                    await scanning.getByRole('button', { name: '[A-Z]{2,}-\\d+', exact: true }).click();
+                    await section('storage');
+                    await folder.fill('@files');
+                    await size.fill('25');
+                    expect(await save()).toEqual({
+                        attachments_dir: '@files',
+                        attachments_max_upload_mb: '25',
+                        scan_signal_words: ['TODO', 'HACK'],
+                        scan_ticket_patterns: ['[A-Z]{2,}-\\d+'],
+                    });
+                    await expect.poll(projectFile).toEqual({ project: { name: 'Alpha' }, ...shared });
+
+                    await folder.fill('');
+                    await size.fill('');
+                    await section('git');
+                    for (const value of ['TODO', 'HACK', '[A-Z]{2,}-\\d+']) {
+                        await scanning.getByRole('button', { name: `Remove ${value}`, exact: true }).click();
+                    }
+                    expect(await save()).toEqual({
+                        attachments_dir: '',
+                        attachments_max_upload_mb: '',
+                        scan_signal_words: '',
+                        scan_ticket_patterns: '',
+                    });
+                    await expect.poll(projectFile).toEqual({ project: { name: 'Alpha' } });
+                    await inherited();
+                    expect((await inspect(server.url, 'ALPHA')).effective).toMatchObject({
+                        attachments_dir: '@files',
+                        attachments_max_upload_mb: 25,
+                        scan_signal_words: ['TODO', 'HACK'],
+                        scan_ticket_patterns: ['[A-Z]{2,}-\\d+'],
+                    });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     // DEV-157: one control size and aligned settings rows in every section.
     it('aligns setting rows and sizes controls consistently in both scopes', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({

@@ -1,10 +1,10 @@
 title: A comment rule cannot move the job it starts to the front after DEV-2307
-status: Blocked
+status: Done
 priority: High
 type: Bug
 reporter: codex
 created: 2026-12-29T18:26:37.291246+00:00
-modified: 2026-12-29T20:21:31.295210+00:00
+modified: 2026-12-29T22:09:52.173838+00:00
 due_date: 2026-12-29T22:00:00+00:00
 effort: 2.28pt
 relationships:
@@ -144,10 +144,36 @@ comments:
       reason: next.93 was built before the merge
     next: 'Once lotar --version is next.94 or newer: run the Standards test with queue: machine in a scratch copy, then set Done'
   job: job-20261229T202022.084Z-41
+- date: 2026-12-29T22:03:35.585111+00:00
+  author: claude
+  text: 'Stalled since 2026-12-29T20:21Z with no lotar job: the live check restarted @fix, its due date 2026-12-29 has passed (lotar rule "Due date passed: start the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-29T22:09:27.322980+00:00
+  author: claude
+  text: |-
+    Done: the installed lotar `0.18.0-next.94` puts the job your comment starts first, and the Standards test passes with it.
+
+    - **Installed build**: tag `v0.18.0-next.94` contains the fix, `7b34ca4bd`.
+    - **Old rule**: in a scratch copy of standards at `41b4aa29`, `the job his answer` still fails with the `run` rule (`STD-1 is not in the queue`).
+    - **New rule**: with `queue: machine` it passes, and so do all 12 tests in `scripts/outside-issues.test.ts`. The test file is unchanged.
+    - **For STD-1638**: in `configs/lotar/automation.yml`, rule "Owner: the job his comment starts goes first", replace the whole `run:` block under `commented:` with `queue: machine`. Syntax: `docs/help/automation.md`, "Moving the job to the front".
+    - No files changed in this job. Standards itself still has the old rule until STD-1638 switches it.
+  report:
+    commits:
+    - hash: 7b34ca4bd
+      what: 'queue: first / queue: machine for automation rules (merged earlier)'
+    checks:
+    - command: 'standards outside-issues.test.ts, all 12 tests, scratch copy with queue: machine, installed next.94'
+      result: passed
+    - command: npm run check in standards
+      result: not_run
+      reason: belongs to STD-1638
+    next: 'STD-1638: replace the rule''s run block with queue: machine, then run npm run check and push'
+  job: job-20261229T220822.066Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cf87c7cf6849995247deeab481df2242444453c045c278e2d131254f8084ae3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf0d8e93f8e611d77b9283ce558cb30679368741b9467d222572b36673fd9437
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c40367a3255bc39c85a67268190095a522033237d87c6897ea64a9a2f9e4237
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16a1b5d3295adccec196721c5c18cf37f6909192dfccea8e9cc42469bdbc3fe1
 releases:
 - 34
 description: |-
@@ -158,7 +184,6 @@ description: |-
   Done when a focused LoTaR regression proves machine-first order for a comment that starts a job, preserves final settings and leaves unmatched comments alone. Document the supported rule syntax for STD-1638 and make it available in the installed next build so Standards can use it. Keep Standards test expectations unchanged.
 tags:
 - health
-- waits
 custom_fields:
   finding: test:comment-queue-after-rules
   provider: claudeAgent
@@ -296,6 +321,30 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-29T22:03:14.134374+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix'
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-29T22:08:51.053324+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16a1b5d3295adccec196721c5c18cf37f6909192dfccea8e9cc42469bdbc3fe1
+- at: 2026-12-29T22:09:52.173838+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
   - field: assignee
     old: '@fix'
 fix_provider: claude

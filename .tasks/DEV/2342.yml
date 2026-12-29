@@ -4,11 +4,12 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-29T20:23:35.754122+00:00
-modified: 2026-12-29T21:44:57.382697+00:00
+modified: 2026-12-29T21:59:37.612044+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2333
+  - DEV-2340
   related:
   - DEV-2333
   - DEV-2340
@@ -20,6 +21,8 @@ description: |-
   ## Done when
   - [ ] A stored empty default tags list or alias map can be set back to inherit in one save on the Configuration page.
   - [ ] A form test and a smoke test cover it.
+
+  - [ ] The same works for a stored empty signal word or ticket pattern list (`scan.signal_words: []`, `scan.ticket_patterns: []`), which DEV-2340 leaves as it was.
 tags:
 - ui
 - health
@@ -47,3 +50,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2340"]}'
+- at: 2026-12-29T21:59:23.870293+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -0 lines
+- at: 2026-12-29T21:59:37.612044+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2340"]}'

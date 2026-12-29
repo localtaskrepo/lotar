@@ -135,8 +135,7 @@ function inspect(project: string): ConfigInspectResult {
     }
 }
 
-function load(project: string) {
-    const data = inspect(project)
+function load(project: string, data = inspect(project)) {
     const config = useConfigForm({
         project: ref(project),
         projects: ref([{ prefix: 'TEST', name: 'Test' }]),
@@ -491,9 +490,7 @@ describe('config form fields (DEV-1511)', () => {
               "HACK",
             ],
             "scanStripAttributes": "inherit",
-            "scanTicketPatterns": [
-              "[A-Z]+-\\d+",
-            ],
+            "scanTicketPatterns": [],
             "serverPort": "8080",
             "sprintCapacityHours": "80",
             "sprintCapacityPoints": "20",
@@ -760,6 +757,38 @@ describe('config form fields (DEV-1511)', () => {
             default_tags: '',
             branch_type_aliases: '',
             branch_status_aliases: '',
+        })
+    })
+
+    // DEV-2340: the same for the scan lists and the attachment settings.
+    it('stores inherited scan lists and attachment settings a project enters itself, and clears them again', () => {
+        const data = inspect('TEST')
+        data.project_raw = { project_name: 'Test project' }
+        data.effective = data.global_effective
+        const config = load('TEST', data)
+        const empty = { scanSignalWords: [], scanTicketPatterns: [], attachmentsDir: '', attachmentsMaxUploadMb: '' }
+        expect(config.form).toMatchObject(empty)
+        expect(config.buildPayload()).toEqual({})
+        const { scan_signal_words, scan_ticket_patterns, attachments_dir, attachments_max_upload_mb } = data.effective
+        Object.assign(config.form, {
+            scanSignalWords: [...scan_signal_words],
+            scanTicketPatterns: [...(scan_ticket_patterns ?? [])],
+            attachmentsDir: attachments_dir,
+            attachmentsMaxUploadMb: String(attachments_max_upload_mb),
+        })
+        expect(config.buildPayload()).toEqual({
+            scan_signal_words: ['TODO', 'FIXME'],
+            scan_ticket_patterns: ['[A-Z]+-\\d+'],
+            attachments_dir: '@attachments',
+            attachments_max_upload_mb: '10',
+        })
+        config.baseline.value = config.snapshotForm()
+        Object.assign(config.form, empty)
+        expect(config.buildPayload()).toEqual({
+            scan_signal_words: '',
+            scan_ticket_patterns: '',
+            attachments_dir: '',
+            attachments_max_upload_mb: '',
         })
     })
 

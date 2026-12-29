@@ -367,6 +367,8 @@
               :scan-ticket-patterns-error="errors.scan_ticket_patterns"
               :signal-words-source="sourceFor('scan_signal_words')"
               :ticket-patterns-source="sourceFor('scan_ticket_patterns')"
+              :inherited-signal-words="inheritedSignalWords"
+              :inherited-ticket-patterns="inheritedTicketPatterns"
               @validate="validateField"
             />
           </div>
@@ -742,7 +744,6 @@ import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
-import type { ResolvedConfigDTO } from '../api/types'
 import RulesChangedNotice from '../components/automation/RulesChangedNotice.vue'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
 import ConfigAppearanceSection from '../components/ConfigAppearanceSection.vue'
@@ -974,26 +975,32 @@ const {
 
 const saveDisabledCombined = computed(() => saving.value || !hasChanges.value)
 
+type ListKey = 'default_tags' | 'scan_signal_words' | 'scan_ticket_patterns'
 type AliasKey = 'branch_type_aliases' | 'branch_status_aliases' | 'branch_priority_aliases'
 
-/** What an empty list inherits in project scope; undefined where empty means none, as with a stored empty list. */
-function inheritedValue<K extends 'default_tags' | AliasKey>(key: K): ResolvedConfigDTO[K] | undefined {
+/** Whether an empty list inherits: in project scope, unless the project stores an empty list, which means none. */
+function emptyInherits(key: ListKey | AliasKey): boolean {
   const data = inspectData.value
-  if (!data || isGlobal.value) return undefined
+  if (!data || isGlobal.value) return false
   const own = data.project_raw?.[key]
-  if (own && !Object.keys(own).length) return undefined
-  return data.global_effective?.[key]
+  return !own || Object.keys(own).length > 0
 }
 
-const inheritedTags = computed(() => inheritedValue('default_tags') ?? null)
+/** What an empty list inherits; null where empty means none. */
+function inheritedList(key: ListKey): string[] | null {
+  return emptyInherits(key) ? (inspectData.value?.global_effective?.[key] ?? []) : null
+}
+
+const inheritedTags = computed(() => inheritedList('default_tags'))
+const inheritedSignalWords = computed(() => inheritedList('scan_signal_words'))
+const inheritedTicketPatterns = computed(() => inheritedList('scan_ticket_patterns'))
 
 const inheritedAliases = computed(() => {
   const keys: AliasKey[] = ['branch_type_aliases', 'branch_status_aliases', 'branch_priority_aliases']
   return Object.fromEntries(
-    keys.flatMap((key) => {
-      const map = inheritedValue(key)
-      return map ? [[key, mapToAliasEntries(map)]] : []
-    }),
+    keys
+      .filter(emptyInherits)
+      .map((key) => [key, mapToAliasEntries(inspectData.value?.global_effective?.[key])] as const),
   ) as Partial<Record<AliasKey, BranchAliasEntry[]>>
 })
 
