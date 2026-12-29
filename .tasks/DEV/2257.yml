@@ -1,11 +1,10 @@
 title: lotar release add, move and remove lose changes made at the same time, though each command reports success
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T06:50:16.635011+00:00
-modified: 2026-12-29T08:43:41.410922+00:00
+modified: 2026-12-29T08:48:56.871465+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -16,6 +15,9 @@ relationships:
   - DEV-2260
   - DEV-1030
   - DEV-2266
+  - DEV-2276
+  - DEV-1523
+  - DEV-2264
 comments:
 - date: 2026-12-29T06:57:00.595761+00:00
   author: claude
@@ -126,10 +128,22 @@ comments:
     - command: 'cargo nextest run (90 tests: DEV-2257, DEV-2260, DEV-2255, releases, TaskEdit)'
       result: passed
   job: job-20261229T075700.955Z-5
+- date: 2026-12-29T08:47:35.325376+00:00
+  author: automation
+  text: DEV-2257 is on main (`@localtaskrepo/lotar` at `aff46f652`, `step lotar` at `63dcb8a8e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: aff46f6524123bb582cfb2560ca82e330a579830
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9648b53cf289538cbbfe44faebd8821849492d7d74295181f4f8c0321b20f44b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17dc9c3933e4d8eb42c5051c6098f582a2634bdffc5a1ddb2db87690ffd72dfc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e64c9501495912492f1b52949030a8d8f56f56459cebf14d1f8b153f5e5d64
+releases:
+- 34
 description: |-
   Found while doing DEV-2255: releases have the same fault its tags and fields had.
 
@@ -145,7 +159,6 @@ description: |-
   - [x] An automation rule that adds or removes a release keeps a release added meanwhile
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-29T06:50:35.443677+00:00
   actor: claude
@@ -268,4 +281,47 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-29T08:45:15.012623+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2276"]}'
+- at: 2026-12-29T08:47:33.747399+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T08:47:38.490719+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T08:47:42.980932+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T08:47:46.346788+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T08:47:52.742353+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T08:47:54.021719+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-29T08:48:56.871465+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2264"]}'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Flaky test: checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run hits its 60 s wait on CI, though it runs serially'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T07:54:55.105810+00:00
-modified: 2026-12-29T08:44:00.235768+00:00
+modified: 2026-12-29T08:48:18.254509+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -43,6 +43,28 @@ comments:
       reason: the merge runs it
     next: Review, then merge
   job: job-20261229T075528.070Z-3
+- date: 2026-12-29T08:47:58.340523+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `6e07183cd` on `agent/DEV-2275` (`crates/lotar-lib/tests/common/check_lock.rs`, `common/mod.rs`, `dev605_merge_without_agent_test.rs`, `dev797_one_merge_checks_at_a_time_test.rs`, `dev1188_orphaned_processes_test.rs`), `check_lock.rs` in `lotar-agent`, other `LOTAR_CHECK_LOCK_PORT` call sites, and recent `main` history on the touched files.
+    - **Done when:** both items are met. `checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run` now uses the shared one-core `test_lock()` helper (two free ports below ephemeral ranges) and binds `lock.port + 2` as a regression guard; `Repo::wait` prints `progress_of(id)` on timeout.
+    - **Other call sites checked:** `a_check_on_ci_takes_no_check_lock` (`dev605`) and `a_taken_over_merge_job_resumes_its_session_without_the_check_lock` (`dev503`) intentionally hold `port` to assert the merge does not acquire the lock, so they are unaffected.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev` on all three affected test files, 5 stress repeats (`--retries 0 --stress-count 5`) of the fixed test, `npm run lint`, and `npm run test:changed` — all passed.
+    - **Findings / tickets filed:** none.
+  report:
+    checks:
+    - command: cargo nextest (dev605, dev797, dev1188)
+      result: passed
+    - command: cargo nextest --retries 0 --stress-count 5 (fixed test)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the Rust test files
+  job: job-20261229T080538.837Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa76d5c5ba1d5894626565ed44b8398731c1d32545e514b55e0668dee35d5abc2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1530f95d809e1790e3d0aa2c54e1ca61ad3f9c983414361e14038e1382a134e6
@@ -126,4 +148,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1530f95d809e1790e3d0aa2c54e1ca61ad3f9c983414361e14038e1382a134e6
+- at: 2026-12-29T08:47:59.216517+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-29T08:48:18.254509+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

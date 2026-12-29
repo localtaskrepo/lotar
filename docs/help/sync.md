@@ -292,6 +292,8 @@ To fix it:
 
 An entry that has both a `task_id` and a `reference` stands for an issue that was created but not linked yet, for example because its task was archived at that moment. The next push links it and removes the entry. If the task is still archived, deleted or read-only then, a push without `--task` counts it as failed, says what to do (such as unarchiving it) and sends the other tasks; it never creates a second issue. A pull, or a push of that task with `--task`, stops with an error until the task can be changed again.
 
+An entry follows its task when the task moves to another project: it then counts for the old and the new project. A push or pull of either one links the known issue to the task under its new ID and removes the entry, or stops as above when the entry has no `reference`. If the new project syncs with another repository or Jira project, its pushes and pulls stop until you push the old project to the original remote.
+
 Do not delete the file to get rid of the error. Leave `.tasks/.sync-pending.lock` alone too. Both are runtime files, kept out of git by the `.tasks/.gitignore` LoTaR writes; an older `.gitignore` needs a `.sync-pending.json` line added by hand (see [serve](serve.md)).
 
 An issue that GitHub or Jira refuses on a push (HTTP 400, 401, 403, 404, 410, 422 or 429), such as one with a value it does not accept, leaves no entry: the task counts as failed with the server's message, and the next push tries it again.

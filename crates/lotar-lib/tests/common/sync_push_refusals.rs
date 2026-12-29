@@ -1,6 +1,7 @@
 //! DEV-2170: what a push does when the remote clearly refuses a request, limits
 //! the rate, or fails in a way that leaves open whether an issue was created.
 //! DEV-2262: and when a ticket is deleted, archived or moved while it runs.
+//! DEV-2267: or was moved before the issue it has was linked.
 use std::sync::Arc;
 use std::sync::atomic::AtomicU16;
 
@@ -328,20 +329,24 @@ fn a_ticket_gone_during_its_own_lookups_gets_no_issue() {
 
 /// A push as a run does it: it links what an earlier one left first.
 fn run_push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, server: &MockApi, task_id: Option<&str>, dry_run: bool) -> Pushed {
+    run_push_of("TEST", resolver, remote, server, task_id, dry_run)
+}
+
+fn run_push_of(project: &str, resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, server: &MockApi, task_id: Option<&str>, dry_run: bool) -> Pushed {
     let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
     let mut recorder = recorder(SyncDirection::Push, dry_run);
     let mut warnings = Vec::new();
     let client = server.client(remote.provider);
     let scope = pending_scope(remote, &client);
     let linked = if task_id.is_none() {
-        journal.reconcile_for_push(resolver, &scope, Some("TEST"), remote)
+        journal.reconcile_for_push(resolver, &scope, Some(project), remote)
     } else {
-        journal.reconcile(resolver, &scope, Some("TEST"), task_id, remote)
+        journal.reconcile(resolver, &scope, Some(project), task_id, remote)
     };
     let result = linked.and_then(|()| {
         perform_push(
             SyncTarget { resolver, remote, task_id, dry_run },
-            Some("TEST"),
+            Some(project),
             Some(&client),
             SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal },
         )
@@ -423,5 +428,105 @@ fn an_entry_without_a_reference_or_a_ticket_still_stops_the_push() {
         let stopped = run_push(&resolver, &remote, &server, None, false).result.unwrap_err();
         assert!(stopped.to_string().contains("Indeterminate"), "{stopped}");
         assert_eq!((server.write_count(), pending(&resolver)), (0, 1));
+    }
+}
+
+/// TEST-1, moved to OPS-1 while the issue a push created for it has an entry and no link.
+fn moved_with_entry(provider: SyncProvider, server: &MockApi, known: bool) -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+    let (temp, resolver, remote) = fixture(provider, 1);
+    add_ops(&resolver);
+    let reference = if provider == SyncProvider::Jira { "ENG-9" } else { "org/repo#9" };
+    let link = PendingLink {
+        scope: pending_scope(&remote, &server.client(provider)),
+        project: "TEST".into(),
+        task_id: Some("TEST-1".into()),
+        reference: known.then(|| reference.to_string()),
+    };
+    SyncJournal::open(&resolver.path, false).unwrap().begin(link).unwrap();
+    Meanwhile::Moved.apply(&resolver.path, "TEST-1");
+    (temp, resolver, remote)
+}
+
+fn is_linked(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, id: &str) -> bool {
+    let task = TaskService::get(&Storage::new(&resolver.path), id, None).unwrap();
+    matches!(determine_reference_state(remote, &task), ReferenceState::Matching(reference) if reference.ends_with('9'))
+}
+
+/// DEV-2267: the push of either project links the moved ticket to the issue it has.
+#[test]
+fn a_moved_ticket_is_linked_to_the_issue_created_before_the_move() {
+    for provider in PROVIDERS {
+        for (project, task_id) in [("OPS", None), ("OPS", Some("OPS-1")), ("TEST", None)] {
+            let case = format!("{provider:?} {project} {task_id:?}");
+            let server = creating(|_| None);
+            let (_temp, resolver, remote) = moved_with_entry(provider, &server, true);
+            for dry_run in [true, false] {
+                let pushed = run_push_of(project, &resolver, &remote, &server, task_id, dry_run);
+                pushed.result.as_ref().unwrap_or_else(|err| panic!("{case}: {err}"));
+                assert_eq!((pushed.summary.created, pushed.summary.failed), (0, 0), "{case} dry_run={dry_run}: {:?}", pushed.warnings);
+                assert_eq!((pending(&resolver), is_linked(&resolver, &remote, "OPS-1")), (usize::from(dry_run), !dry_run), "{case}");
+            }
+            assert_eq!(server.count(is_create), 0, "{case}");
+        }
+    }
+}
+
+#[test]
+fn an_entry_without_a_reference_stops_the_push_of_the_project_its_ticket_moved_to() {
+    for provider in PROVIDERS {
+        for (project, task_id) in [("OPS", None), ("OPS", Some("OPS-1")), ("TEST", None)] {
+            let server = creating(|_| None);
+            let (_temp, resolver, remote) = moved_with_entry(provider, &server, false);
+            for dry_run in [true, false] {
+                let stopped = run_push_of(project, &resolver, &remote, &server, task_id, dry_run).result.unwrap_err();
+                assert!(stopped.to_string().contains("Indeterminate"), "{stopped}");
+            }
+            assert_eq!((server.write_count(), pending(&resolver)), (0, 1), "{provider:?} {project} {task_id:?}");
+        }
+    }
+}
+
+/// Archived after the move: its new project's push reports it and sends the others.
+#[test]
+fn a_moved_ticket_that_cannot_be_linked_gets_no_second_issue() {
+    let server = creating(|_| None);
+    let (_temp, resolver, remote) = moved_with_entry(SyncProvider::Github, &server, true);
+    archive(&resolver.path, "OPS-1", true);
+    let pushed = run_push_of("OPS", &resolver, &remote, &server, None, false);
+    pushed.result.as_ref().unwrap();
+    assert_eq!((counts(&pushed), server.count(is_create), pending(&resolver)), ((0, 0, 0, 1), 0, 1), "{:?}", pushed.warnings);
+    assert_eq!(pushed.entries[0].task_id.as_deref(), Some("OPS-1"));
+}
+
+/// The new project can have another remote; the entry's issue isn't there.
+#[test]
+fn an_entry_for_another_remote_stops_the_push_of_the_new_project() {
+    let server = creating(|_| None);
+    let (_temp, resolver, mut remote) = moved_with_entry(SyncProvider::Github, &server, true);
+    remote.repo = Some("org/other".into());
+    let stopped = run_push_of("OPS", &resolver, &remote, &server, None, false).result.unwrap_err();
+    assert!(stopped.to_string().contains("different remote identity"), "{stopped}");
+    assert_eq!((server.write_count(), pending(&resolver)), (0, 1));
+}
+
+/// A pull of the new project links it first too, instead of importing the issue as a new ticket.
+#[test]
+fn a_pull_of_the_new_project_does_not_import_the_issue_of_a_moved_ticket() {
+    for dry_run in [true, false] {
+        let server = MockApi::start(|_| (200, json!([{"number": 9, "title": "Task 1", "state": "open"}])));
+        let (_temp, resolver, remote) = moved_with_entry(SyncProvider::Github, &server, true);
+        let client = server.client(SyncProvider::Github);
+        let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
+        journal.reconcile(&resolver, &pending_scope(&remote, &client), Some("OPS"), None, &remote).unwrap();
+        let mut recorder = recorder(SyncDirection::Pull, dry_run);
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run },
+            "OPS",
+            None,
+            &client,
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        assert_eq!((recorder.summary.created, recorder.entries[0].task_id.as_deref()), (0, Some("OPS-1")), "dry_run={dry_run}");
     }
 }

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T07:39:19.938740+00:00
-modified: 2026-12-29T08:32:28.296643+00:00
+modified: 2026-12-29T08:47:20.670062+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -96,6 +96,7 @@ references:
 - attachment: scan-before-light-1440.8373458a9b40ec74f407f4174134e256.png
 - attachment: scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png
 - attachment: scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57c109e21df77cf1f40668e4599a1706570035f53c0ef37f5356f25c79402bba
 description: |-
   When one source line holds two TODO comments, `lotar scan` creates a ticket for the first only. The second never gets one, and nothing says so: the dry run promises two tickets, the real run reports the second as up to date, and `lotar verify` keeps saying that `lotar scan` would create it. Found in the spare pass DEV-2268.
 
@@ -382,4 +383,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-29T08:47:20.670062+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57c109e21df77cf1f40668e4599a1706570035f53c0ef37f5356f25c79402bba
 fix_provider: claude

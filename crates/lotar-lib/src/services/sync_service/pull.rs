@@ -43,7 +43,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 let pending_reference = journal
                     .links
                     .iter()
-                    .find(|link| dry_run && link.project == project && link.task_id.as_deref() == Some(trimmed) && link.scope == pending_scope(remote, client))
+                    .find(|link| dry_run && link.current_task(&resolver.path).as_deref() == Some(trimmed) && link.scope == pending_scope(remote, client))
                     .and_then(|link| link.reference.clone());
                 pending_reference.ok_or_else(|| LoTaRError::ValidationError("Task is missing a remote reference".to_string()))?
             }
@@ -168,11 +168,12 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
     let mut reference_index = build_reference_index(remote, &tasks);
     if dry_run {
         for link in &journal.links {
-            if link.project == project
+            if link.concerns(&resolver.path, project)
                 && link.scope == pending_scope(remote, client)
-                && let (Some(id), Some(reference)) = (&link.task_id, &link.reference)
+                && let (Some(id), Some(reference)) =
+                    (if link.project == project { link.task_id.clone() } else { link.current_task(&resolver.path) }, &link.reference)
             {
-                reference_index.entry(reference.clone()).or_insert_with(|| id.clone());
+                reference_index.entry(reference.clone()).or_insert(id);
             }
         }
     }

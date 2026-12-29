@@ -26,6 +26,17 @@ impl PendingLink {
         self.project = canonical_sync_project(root, &self.project)?;
         Ok(())
     }
+
+    /// The ID its task has today: a task can move to another project before it is linked.
+    pub(super) fn current_task(&self, root: &Path) -> Option<String> {
+        self.task_id.as_deref().map(|id| crate::storage::moves::current_id(root, id))
+    }
+
+    /// Whether a sync of `project` has to settle this entry first: the project
+    /// it was made for, and the one its task is in today.
+    pub(super) fn concerns(&self, root: &Path, project: &str) -> bool {
+        self.project == project || self.current_task(root).is_some_and(|id| crate::storage::TaskId::parse(&id).is_ok_and(|id| id.project == project))
+    }
 }
 
 // The workspace-wide lock spans snapshot reads, creation and linking, across both
@@ -104,11 +115,13 @@ impl SyncJournal {
     }
 
     pub(super) fn begin(&mut self, mut link: PendingLink) -> LoTaRResult<usize> {
-        link.canonicalize(self.path.parent().expect("journal has a parent"))?;
+        let root = self.path.parent().expect("journal has a parent");
+        link.canonicalize(root)?;
+        let task = link.current_task(root);
         if self.links.iter().any(|pending| {
             pending.scope == link.scope
-                && pending.project == link.project
-                && ((link.task_id.is_some() && pending.task_id == link.task_id) || (link.reference.is_some() && pending.reference == link.reference))
+                && ((task.is_some() && pending.current_task(root) == task)
+                    || (link.reference.is_some() && pending.project == link.project && pending.reference == link.reference))
         }) {
             return Err(self.indeterminate());
         }
@@ -189,14 +202,15 @@ impl SyncJournal {
                     crate::storage::operations::StorageOperations::get_project_for_task(id.trim()).ok_or_else(|| LoTaRError::InvalidTaskId(id.to_string()))?;
                 canonical_sync_task_id(&resolver.path, &prefix, id.trim())
             })
-            .transpose()?;
-        let task_id = task_id.as_deref();
+            .transpose()?
+            .map(|id| crate::storage::moves::current_id(&resolver.path, &id));
         let mut storage = Storage::new(&resolver.path);
         let mut unlinked = Vec::new();
         let mut index = 0;
         while index < self.links.len() {
             let link = &self.links[index];
-            if project.is_some_and(|p| p != link.project) || task_id.is_some_and(|id| link.task_id.as_deref().is_some_and(|known| known != id.trim())) {
+            let current = link.current_task(&resolver.path);
+            if project.is_some_and(|project| !link.concerns(&resolver.path, project)) || (task_id.is_some() && current.is_some() && current != task_id) {
                 index += 1;
                 continue;
             }
@@ -207,15 +221,15 @@ impl SyncJournal {
                     self.path.display()
                 )));
             }
-            let (Some(id), Some(reference)) = (&link.task_id, &link.reference) else {
+            let (Some(stored_id), Some(id), Some(reference)) = (&link.task_id, &current, &link.reference) else {
                 return Err(self.indeterminate());
             };
             crate::storage::safety::validate_project_prefix(&link.project).map_err(LoTaRError::ValidationError)?;
-            let canonical_prefix_matches = crate::storage::TaskId::parse(id).is_ok_and(|parsed| parsed.project == link.project);
+            let canonical_prefix_matches = crate::storage::TaskId::parse(stored_id).is_ok_and(|parsed| parsed.project == link.project);
             if !canonical_prefix_matches || normalize_reference_for_remote(remote, reference).as_deref() != Some(reference) {
                 return Err(LoTaRError::ValidationError("Pending sync identity does not match its project/remote".into()));
             }
-            let linked = TaskService::get(&storage, id, Some(&link.project)).and_then(|task| {
+            let linked = TaskService::get(&storage, id, None).and_then(|task| {
                 let attached = match determine_reference_state(remote, &task) {
                     ReferenceState::None => false,
                     ReferenceState::Matching(value) if value == *reference => true,
@@ -228,7 +242,7 @@ impl SyncJournal {
                     if !attached {
                         attach_sync_reference(&mut storage, id, &scope.provider, reference)?;
                     }
-                    sync_linked_task(resolver, link)?;
+                    sync_linked_task(resolver, id)?;
                 }
                 Ok(true)
             });
@@ -252,15 +266,16 @@ impl SyncJournal {
 
     pub(super) fn finish(&mut self, index: usize, resolver: &TasksDirectoryResolver) -> LoTaRResult<()> {
         // Make the link durable before forgetting its recovery identity.
-        sync_linked_task(resolver, &self.links[index])?;
+        let id = self.links[index].current_task(&resolver.path).ok_or_else(|| LoTaRError::ValidationError("Pending sync has no task".into()))?;
+        sync_linked_task(resolver, &id)?;
         self.withdraw(index)
     }
 }
 
 /// Writes the linked task's file through to disk.
-fn sync_linked_task(resolver: &TasksDirectoryResolver, link: &PendingLink) -> LoTaRResult<()> {
-    let id = link.task_id.as_deref().ok_or_else(|| LoTaRError::ValidationError("Pending sync has no task".into()))?;
-    let path = sync_task_path(resolver, &link.project, id)?;
+fn sync_linked_task(resolver: &TasksDirectoryResolver, id: &str) -> LoTaRResult<()> {
+    let project = crate::storage::TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?.project;
+    let path = sync_task_path(resolver, &project, id)?;
     OpenOptions::new().write(true).open(&path)?.sync_all()?;
     #[cfg(unix)]
     File::open(path.parent().expect("task has parent"))?.sync_all()?;

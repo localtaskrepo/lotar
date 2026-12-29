@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:19:34.855506+00:00
-modified: 2026-12-29T07:57:37.491556+00:00
+modified: 2026-12-29T08:48:58.548298+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,10 @@ relationships:
   - DEV-1439
   - DEV-2263
   - DEV-2270
+  - DEV-2276
+  - DEV-2257
+  - DEV-2260
+  - DEV-2266
 comments:
 - date: 2026-12-29T07:31:43.326125+00:00
   author: claude
@@ -91,6 +95,38 @@ comments:
 - date: 2026-12-29T07:57:37.491556+00:00
   author: claude
   text: 'DEV-2270 (commit 0aec2de1d, not merged yet) also changes `docs/openapi.json`: the scan entry and target get a `comment` field. A trial merge of both branches has no conflicts.'
+- date: 2026-12-29T08:48:56.396905+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2264` is in `main`.
+
+    - Rebased `agent/DEV-2264` onto `main` (`b9e183278a13`): `90a0b0c54a8d`
+    - Waited 23 min after CI for the merge of DEV-2260, then DEV-2257, then DEV-2266 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 24 min on `90a0b0c54a8d`: https://github.com/localtaskrepo/lotar/actions/runs/52477271244
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2264` onto `main` (`aff46f652412`): `cda1f9077630`
+    - The CI run passed on `90a0b0c54a8d`, and the rebase onto `main` was clean: `cda1f9077630` landed without a new run
+    - Fast-forwarded `main` to `cda1f9077630`
+    - Amended the pending `.tasks` changes into the merged commit: `63dcb8a8e919`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2276.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 63dcb8a8e
+      what: DEV-2264 Removing an attachment in the web UI deletes the file while a comment or description still shows it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477271244, on `90a0b0c54a8d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477271244, on `90a0b0c54a8d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477271244, on `90a0b0c54a8d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319fde5220115d5586fd7ab89f5e1333c640fb52e6624facb9797fa521a20959
 - attachment: panel-references-after-dark-1440.b799bcbdf41b407fb484d6ade3087312.png
@@ -138,6 +174,7 @@ tags:
 - attachments
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-29T07:19:41.523272+00:00
   actor: claude
@@ -232,4 +269,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2270"]}'
+- at: 2026-12-29T08:45:15.013376+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2276"]}'
+- at: 2026-12-29T08:48:56.874005+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257","DEV-2260","DEV-2266"]}'
+- at: 2026-12-29T08:48:58.548298+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: attachments, spare, ui
+    new: attachments, spare, ui, live-pending
 fix_provider: claude

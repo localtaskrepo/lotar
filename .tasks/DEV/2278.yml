@@ -1,12 +1,14 @@
 title: A job held for open prerequisites starts before the ticket's due date once they are done
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T08:36:51.061981+00:00
-modified: 2026-12-29T08:39:59.793127+00:00
+modified: 2026-12-29T08:48:23.764007+00:00
 effort: 2.29pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe
 description: |-
   Found on STD-1574 (standards), 2026-12-29.
 
@@ -39,3 +41,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T08:48:20.665578+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T08:48:23.764007+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe

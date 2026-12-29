@@ -96,8 +96,7 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
     let label = provider_display_name(remote.provider);
 
     for UnlinkedIssue { task_id, reference, err } in &journal.unlinked {
-        let current = crate::storage::moves::current_id(&resolver.path, task_id);
-        let hint = match gone_meanwhile(&resolver.path, &current) {
+        let hint = match gone_meanwhile(&resolver.path, task_id) {
             Some(Gone::Deleted) => "the task is deleted; restore it and push again".to_string(),
             Some(Gone::Archived) => "the task is archived; unarchive it and push again".to_string(),
             Some(Gone::Moved(_)) | None => format!("{err}; fix this and push again"),
@@ -106,7 +105,7 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
         let message = format!("{label} issue created, but not linked yet: {hint}");
         recorder.record(SyncEntryStatus::Failed, make_entry(SyncEntryStatus::Failed, Some(task_id.clone()), Some(reference.clone()), None, Some(message)));
         // Without its reference the task looks like one that has no issue.
-        selected.insert(current);
+        selected.insert(task_id.clone());
     }
 
     for (_id, task) in tasks {
@@ -166,7 +165,7 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
             ReferenceState::None if dry_run && client.is_some() => journal
                 .links
                 .iter()
-                .find(|link| link.task_id.as_deref() == Some(task.id.as_str()))
+                .find(|link| link.current_task(&resolver.path).as_deref() == Some(task.id.as_str()))
                 .and_then(|link| link.reference.clone())
                 .map_or(ReferenceState::None, ReferenceState::Matching),
             state => state,

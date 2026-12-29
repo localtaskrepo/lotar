@@ -1,15 +1,48 @@
 title: MCP sprint tools answer a refused call with command-line flags (--allow-closed, --sprint) that they don't accept
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T07:58:07.831586+00:00
-modified: 2026-12-29T08:40:14.145560+00:00
+modified: 2026-12-29T08:45:52.142744+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2274
+  - DEV-2257
+  - DEV-2264
+comments:
+- date: 2026-12-29T08:45:09.533045+00:00
+  author: claude
+  text: |-
+    Refused sprint calls now name the parameter for MCP and REST next to the command-line flag.
+
+    - Closed sprint: `Pass --allow-closed (REST and MCP: allow_closed) to override.`
+    - No active sprint: `Pass the sprint with --sprint <id> (REST and MCP: sprint).`
+    - One text for every surface, as `has_already` in `relationships/mutate.rs` does. REST gave the same wrong advice before the fix.
+    - Also fixed: a release change without tickets (`release_add`) named only `--select`; it now adds `(REST and MCP: tasks or query)`.
+    - New `crates/lotar-lib/tests/dev2276_sprint_refusals_name_the_parameter_test.rs`: the MCP, REST and command-line texts (failed before the fix), and the four untested cases: velocity `metric`, blank or invalid `sprint`, `sprint_delete` of an unknown sprint, and with `cleanup_missing`.
+    - Those four cases already answered correctly; only tests were added.
+    - Overlap with main: none. `aff46f652` (DEV-2257) and `cda1f9077` (DEV-2264) landed meanwhile in other files, and the merge is clean.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 7f5db3c5c
+      what: refusals name the REST and MCP parameter next to the flag
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it maps no UI or smoke spec to this change
+    - command: cargo nextest, 205 sprint, release, order and MCP tests
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T080026.072Z-7
 references:
 - code: crates/lotar-tasks/src/services/sprint_assignment.rs#521-534
 - file: crates/lotar-lib/src/mcp/server/handlers/sprints.rs
@@ -35,11 +68,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that failed before the fix shows that the MCP errors for a closed sprint and for no active sprint name `allow_closed` and `sprint`.
-  - [ ] The REST answers for the same two cases are checked and name the right fields too.
-  - [ ] The command line still names `--allow-closed` and `--sprint`.
-  - [ ] The four untested cases above have tests.
-  - [ ] `npm run lint` and `npm run test:changed` pass.
+  - [x] A test that failed before the fix shows that the MCP errors for a closed sprint and for no active sprint name `allow_closed` and `sprint`.
+  - [x] The REST answers for the same two cases are checked and name the right fields too.
+  - [x] The command line still names `--allow-closed` and `--sprint`.
+  - [x] The four untested cases above have tests.
+  - [x] `npm run lint` and `npm run test:changed` pass.
 tags:
 - backend
 - spare
@@ -86,3 +119,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fde404a9942d51658e7929abec5223cc983f5ce5adf81480f579b145a817875
+- at: 2026-12-29T08:45:07.296197+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-29T08:45:15.013752+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2257","DEV-2264"]}'
+- at: 2026-12-29T08:45:52.142744+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
