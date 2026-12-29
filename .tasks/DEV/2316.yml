@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T12:54:41.502075+00:00
-modified: 2026-12-29T13:41:56.428707+00:00
+modified: 2026-12-29T15:36:00.980409+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -67,6 +67,33 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261229T132837.723Z-14
+- date: 2026-12-29T15:35:56.255117+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2316` is in `main`.
+
+    - Rebased `agent/DEV-2316` onto `main` (`129629940d4c`): `5d3c6fb02b75`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `5d3c6fb02b75`: https://github.com/localtaskrepo/lotar/actions/runs/52549565465
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2316` onto `main` (`1d8238969886`): `72e880271f76`
+    - The CI run passed on `5d3c6fb02b75`, and the rebase onto `main` was clean: `72e880271f76` landed without a new run
+    - Fast-forwarded `main` to `72e880271f76`
+    - Amended the pending `.tasks` changes into the merged commit: `79d809e296e8`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 79d809e29
+      what: DEV-2316 lotar task edit --due "" is refused, and the error does not name lotar due-date <ID> --clear
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52549565465, on `5d3c6fb02b75` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52549565465, on `5d3c6fb02b75` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52549565465, on `5d3c6fb02b75` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f83583610d724a8b3fd11ba80180cd177bd126769ac8e0f5e6ec7526af9f406
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72bc68b2ecc61beee98671a9245a3424789764458704e3caf8e3de1c4f39bc92
@@ -106,6 +133,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-29T12:54:58.614128+00:00
   actor: claude
@@ -186,4 +214,10 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-29T15:36:00.980409+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

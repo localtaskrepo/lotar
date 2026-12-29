@@ -62,21 +62,41 @@ pub fn validate_review(mut review: CommentReview) -> LoTaRResult<CommentReview> 
 
 /// A finding as the CLI takes it: `[<file>[:<line>]: ]<summary>`. The part
 /// before the first ": " is a location when it has no spaces and names a
-/// path (it has a '/' or '.').
+/// path (it has a '/' or '.'). `<line>` may carry a column (`42:5`, dropped)
+/// or be a range or list (`7-9`, `12,15`): the first line is stored and the
+/// summary keeps the rest.
 pub fn parse_finding(raw: &str, blocking: bool) -> ReviewFinding {
     let raw = raw.trim();
     let (location, summary) = match raw.split_once(": ") {
-        Some((head, rest)) if !head.contains(char::is_whitespace) && (head.contains('/') || head.contains('.')) => (Some(head), rest),
+        Some((head, rest)) if !head.contains(char::is_whitespace) && (head.contains('/') || head.contains('.')) => (Some(head), rest.trim()),
         _ => (None, raw),
     };
-    let (file, line) = match location {
-        Some(location) => match location.rsplit_once(':') {
-            Some((file, line)) if line.parse::<u32>().is_ok() => (Some(file.to_string()), line.parse().ok()),
-            _ => (Some(location.to_string()), None),
-        },
-        None => (None, None),
+    let (file, lines) = location.map(split_lines).unzip();
+    let lines = lines.flatten();
+    let summary = match lines {
+        Some((lines, _)) if lines.contains(['-', ',']) => format!("{summary} (lines {lines})"),
+        _ => summary.to_string(),
     };
-    ReviewFinding { summary: summary.trim().to_string(), file, line, blocking, extra: Default::default() }
+    ReviewFinding { summary, file: file.map(str::to_string), line: lines.map(|(_, line)| line), blocking, extra: Default::default() }
+}
+
+/// A location's file, and its line part as written with the line it names.
+fn split_lines(location: &str) -> (&str, Option<(&str, u32)>) {
+    let mut file = location;
+    let mut line = None;
+    while let Some((head, part)) = file.rsplit_once(':')
+        && let Some(first) = first_line(part)
+    {
+        (file, line) = (head, Some(first));
+    }
+    (file, line.map(|line| (&location[file.len() + 1..], line)))
+}
+
+/// The first line of `42`, `7-9` or `12,15`; 0, which a review refuses, when
+/// any of them is 0. None when `part` is no line number.
+fn first_line(part: &str) -> Option<u32> {
+    let numbers = part.split(['-', ',']).map(|number| number.parse().ok()).collect::<Option<Vec<u32>>>()?;
+    if numbers.contains(&0) { Some(0) } else { numbers.first().copied() }
 }
 
 /// The review in prose: the verdict and commit, the summary, then one line
@@ -140,6 +160,35 @@ mod tests {
         assert_eq!((finding.file.as_deref(), finding.line), (Some("README.md"), None));
         let finding = parse_finding("Note: the tests are slow", false);
         assert_eq!((finding.file, finding.summary.as_str()), (None, "Note: the tests are slow"));
+    }
+
+    #[test]
+    fn parse_finding_splits_columns_ranges_and_lists_from_the_file() {
+        for (raw, file, line, summary) in [
+            ("src/b.rs:42:5: col", "src/b.rs", Some(42), "col"),
+            ("src/a.rs:7-9: range", "src/a.rs", Some(7), "range (lines 7-9)"),
+            ("src/c.rs:12,15: list", "src/c.rs", Some(12), "list (lines 12,15)"),
+            ("src/c.rs:3,7-9: both", "src/c.rs", Some(3), "both (lines 3,7-9)"),
+            ("src/b.rs:42:5-43:2: span", "src/b.rs", Some(42), "span (lines 42:5-43:2)"),
+            // No line number: the part stays in the file.
+            ("src/a.rs:main: x", "src/a.rs:main", None, "x"),
+            ("src/a.rs:7-: x", "src/a.rs:7-", None, "x"),
+            ("src/a.rs:7-end: x", "src/a.rs:7-end", None, "x"),
+        ] {
+            for blocking in [true, false] {
+                let finding = parse_finding(raw, blocking);
+                assert_eq!((finding.file.as_deref(), finding.line, finding.summary.as_str(), finding.blocking), (Some(file), line, summary, blocking), "{raw}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_of_zero_is_refused_in_every_form() {
+        for raw in ["src/a.rs:0: x", "src/a.rs:0:5: x", "src/a.rs:0-3: x", "src/a.rs:0,3: x", "src/a.rs:3,0: x"] {
+            let error = validate_review(review("block", vec![parse_finding(raw, true)])).expect_err(raw).to_string();
+            assert!(error.contains("lines start at 1"), "{raw}: {error}");
+        }
+        assert!(validate_review(review("block", vec![parse_finding("src/a.rs:3:0: x", true)])).is_ok(), "a column may be 0");
     }
 
     #[test]

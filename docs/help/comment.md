@@ -271,6 +271,8 @@ lotar comment AUTH-1 --review block --commit 5b7385dc \
 - `--review pass` lets the work go on, `--review block` sends it back. The comment text is the reviewer's summary; it may be left out.
 - `--commit <SHA>` names the commit the review looked at.
 - `--finding` adds a finding, `--blocker` a finding that must be fixed before the work goes on. Both take `"[<file>[:<line>]: ]<summary>"`: the part before the first `": "` is the location when it has no spaces and contains a `/` or `.`. A `pass` review cannot have a blocker.
+  - `<line>` is a line (`src/auth.rs:42: …`), a line and column (`src/auth.rs:42:5: …`), a range (`src/auth.rs:7-9: …`) or a list (`src/auth.rs:12,15: …`). `line` stores the first line named. A column is dropped; a range or list is kept at the end of the summary, as in `the token is logged (lines 7-9)`.
+  - Lines start at 1; a line of 0 is refused. A part after `:` that is no line number (`src/auth.rs:main: …`) stays in the file.
 - The comment's `text` starts with "Review passed." or "Review blocked." (with " at <commit>"), then the summary, then the findings in prose, blocking ones first, so `lotar show`, older lotar versions and agents reading the YAML see everything. `lotar comment <ID>` and `lotar show` mark the comment `[review: pass]` or `[review: block]`.
 - The stored comment adds `review: { verdict, commit?, findings?: [{summary, file?, line?, blocking?}] }`; REST (`POST /api/tasks/comment`) and MCP (`task_comment_add`) take the same `review` field, with `text` as the summary.
 
