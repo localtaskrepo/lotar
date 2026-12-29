@@ -334,6 +334,10 @@ The ticket then ends Blocked, still assigned to `@fix`, and no agent starts. A L
 
 `work: { landed: false }` matches a ticket whose work isn't on main yet; `landed: true` matches one whose work is. The ticket's work is its agent branch (`agent/<ID>`, while it exists) and the commits of its newest hand-off comment (`--commit`). A commit a comment names as dropped on purpose (`lotar comment --dropped "<sha>: <why>"`, such as one a review blocked) doesn't count, in the newest hand-off and on the agent branch, also in the other repositories the ticket names; their other commits still do, and count together as landed once main has their combined change, also squashed with other work or with a kept change on the line next to a dropped one, and a kept change that rewrote a dropped one's lines wins; a kept change around a dropped line, which git can't tell from one that moved it, holds Done back until main has the branch's lines as they are. With a dropped commit, a hand-off commit the agent branch (or another hand-off commit) holds counts together with it; without one, each hand-off commit counts on its own. A commit counts as landed when main has it or the same change, so a rebased or cherry-picked merge counts too, and so does a branch whose remaining changes main already removed. An old copy of a commit main has amended with ticket files since, which a branch made from main's tip starts with, is no work of the ticket: same author, author date and subject, and the same changes outside the tasks directory. One that differs elsewhere still counts as work. Hashes the repository doesn't have, such as a commit in another repo, are skipped; the other repositories count as the merge sees them: when one the ticket names by a path in its description or comments has `agent/<ID>` with commits beyond its main checkout's branch, the work hasn't landed, unless that branch holds their changes already, such as amended with other files. A ticket without work matches `landed: true`; outside a git repository, or when git fails in this one, `work` matches neither (git failing in another repository leaves this one's answer), so a [refusal](#refusing-a-change) built on it lets the change through. It looks at the ticket as it is now and runs git, so LoTaR asks git only when the answer can change whether the rule matches: a [refusal](#refusing-a-change) of `status: Done` with `work: { landed: false }` runs git for a change to Done, not for a tag or title edit.
 
+### Actor conditions
+
+`actor: <name>` matches who makes the change. It works only on `updating` rules; see [Who makes the change](#who-makes-the-change).
+
 ### Special assignee placeholders
 
 - `@agent`: any configured agent profile
@@ -701,7 +705,7 @@ automation:
 
 ## Refusing a change
 
-An `updating` rule runs before a change is saved. When it matches, `refuse` turns the change down: nothing is saved, and the caller gets the rule's text with its name, such as `DEV-12's work isn't on main yet (automation rule 'Work on main first')`. Every change goes through it: the CLI, the web UI, REST, MCP, a rule's own `set`, and the status an agent job ends with. Its conditions see the change like an `updated` rule does: `status: Done` matches a change to Done, and `${{previous.*}}` is the ticket before it. A new ticket goes through it too (`lotar add`, the web UI, REST, MCP, a finding report): every field it is created with counts as changed, so `lotar add --status Done` matches `status: Done`, `${{previous.*}}` is empty, and `${{ticket.id}}` is the ID the ticket would get; a refused ticket isn't created and its ID stays free. A new ticket has no work yet, so `work: { landed: true }` matches it. `--dry-run` checks the rules too: `lotar status`, `priority`, `assignee`, `due-date`, `effort`, `task edit` and `add` then fail with the same message and exit code as the change itself, and nothing is written. A move to another project (`lotar task move`, REST, MCP) goes through the target project's rules: a status, type, priority, person or custom field the move sets or fits to that project counts as changed, the project itself doesn't, and `${{ticket.id}}` is still the old ID; a refused ticket isn't moved. A refusal rule takes no other action, and `refuse` works on no other hook; saving the rules or `lotar config validate` says so.
+An `updating` rule runs before a change is saved. When it matches, `refuse` turns the change down: nothing is saved, and the caller gets the rule's text with its name, such as `DEV-12's work isn't on main yet (automation rule 'Work on main first')`. Every change goes through it: the CLI, the web UI, REST, MCP, a rule's own `set`, and the status an agent job ends with. Starting an agent job goes through it too ([Starting an agent job](#starting-an-agent-job)). Its conditions see the change like an `updated` rule does: `status: Done` matches a change to Done, and `${{previous.*}}` is the ticket before it. A new ticket goes through it too (`lotar add`, the web UI, REST, MCP, a finding report): every field it is created with counts as changed, so `lotar add --status Done` matches `status: Done`, `${{previous.*}}` is empty, and `${{ticket.id}}` is the ID the ticket would get; a refused ticket isn't created and its ID stays free. A new ticket has no work yet, so `work: { landed: true }` matches it. `--dry-run` checks the rules too: `lotar status`, `priority`, `assignee`, `due-date`, `effort`, `task edit` and `add` then fail with the same message and exit code as the change itself, and nothing is written. A move to another project (`lotar task move`, REST, MCP) goes through the target project's rules: a status, type, priority, person or custom field the move sets or fits to that project counts as changed, the project itself doesn't, and `${{ticket.id}}` is still the old ID; a refused ticket isn't moved. A refusal rule takes no other action, and `refuse` works on no other hook; saving the rules or `lotar config validate` says so.
 
 A person's change (CLI, web UI, REST, MCP) that is refused gets the error back and leaves nothing on the ticket. A change automation made (a rule's `set`, a job's end rules, the status and assignee an agent job ends with) has no one to tell, so the ticket keeps its status and gets an `automation` comment that names the change, the rule and its text: `Automation couldn't set status to Done: DEV-12's work isn't on main yet (automation rule 'Work on main first')`. At a job's end the comment names the job (`Automation couldn't set status to Done at the end of job job-…: …`), so every job whose end is refused says so on the ticket. The refusal also goes to stderr and into an `automation_failed` event, as other failed actions do. A refusal is final: the job's end rules aren't tried again, and the same comment repeats at most once a day (a rule's `set`, or the same job end processed again). A comment that can't be written goes to stderr and the event only.
 
@@ -727,6 +731,45 @@ automation:
         updating:
           refuse: "${{ticket.id}} waits for its live step."
 ```
+
+### Starting an agent job
+
+A job someone starts (`lotar agent run`, the MCP tool `agent_run`, `POST /api/jobs`) goes through the refusal rules as if the ticket were being assigned to the job's profile, also when it already is. A rule on `assignee: "@agent"` or `assignee: "@fix"` therefore stops the start too: no job is queued, the ticket stays as it is, and the caller gets the rule's text. A start with only `--runner claude` counts as an assignment to `@claude`, which `@agent` matches. If the automation file can't be read, the start is refused.
+
+A job that a rule starts isn't checked again: the assignee change before it was. Neither are queued jobs when the worker picks them up, nor retries.
+
+### Who makes the change
+
+`actor` matches who makes the change, with the same operators and placeholders as `assignee`. This rule lets only `mallox` hand a ticket tagged `external` to an agent, by assigning it or by starting a job:
+
+```yaml
+automation:
+  rules:
+    - name: Owner approves outside tickets
+      when:
+        all:
+          - assignee: "@agent"
+          - current: { tags: { any: [external] } }
+          - not: { actor: mallox }
+      on:
+        updating:
+          refuse: "${{ticket.id}} comes from outside: mallox has to approve it first."
+```
+
+The actor is the name the ticket's history would record ([Identity & Users](identity.md)): for the CLI and MCP the current user, for REST and the web UI the `X-Lotar-Actor` header, else the user `lotar serve` runs as.
+
+**How far to trust the name:** LoTaR doesn't check it. `LOTAR_DEFAULT_REPORTER`, `--config default.reporter=…` and `X-Lotar-Actor` are free text, so anyone who can run a command can give another name. An `actor` condition stops an agent that works under its own name; it doesn't stop one that sets out to get around the rule.
+
+Some changes have no known actor:
+
+- a rule's own changes, and the budget planner's
+- the status and assignee an agent job ends with, including [those someone set while it ran](agent.md#status-and-assignee-during-a-job), which are applied at its end
+- an epic that closes with its last child
+- a ticket created or changed by a sync pull
+
+An unknown actor is nobody: `actor: mallox` and `actor: { exists: true }` don't match it, `not: { actor: mallox }`, `actor: { none: [mallox] }` and `actor: { exists: false }` do. So the rule above also refuses an assignment by another rule.
+
+On any other event an `actor` condition never matches, and `lotar config validate` warns about it. A custom field named `actor` is written `field:actor`.
 
 ### Fields a status requires
 

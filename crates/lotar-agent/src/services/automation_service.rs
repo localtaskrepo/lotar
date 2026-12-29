@@ -14,7 +14,8 @@ use crate::services::agent_active_jobs::TicketBefore;
 use crate::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use crate::services::agent_queue_service::{AgentQueueEntry, AgentQueueService};
 use crate::services::automation_matching::{
-    ChangeSet, MatchMode, MatchState, UpdateMatch, WorkLanded, current_fields, has_comment_condition, has_work_condition, matches_rule, update_match,
+    ChangeSet, MatchMode, MatchState, UpdateMatch, WorkLanded, current_fields, has_actor_condition, has_comment_condition, has_work_condition, matches_rule,
+    update_match,
 };
 use crate::services::automation_validation::{parse_cooldown, validate_rules};
 use crate::services::sprint_service::SprintService;
@@ -556,28 +557,50 @@ impl AutomationService {
     /// text, so the CLI, the web UI, the REST API and other rules refuse
     /// alike. Runs no git: the check asks it only when a rule's answer
     /// depends on whether the ticket's work landed (DEV-1112), outside the
-    /// task locks (DEV-815). `None` when no rule can refuse.
-    pub fn prepare_update_check(storage: &Storage, task_id: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+    /// task locks (DEV-815). `None` when no rule can refuse. With `no_actor`
+    /// the change isn't the caller's own, and `actor` conditions see an
+    /// unknown one (DEV-2298).
+    pub fn prepare_update_check(storage: &Storage, task_id: &str, no_actor: bool) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
         let project = crate::storage::TaskId::parse(task_id).map(|parsed| parsed.project).unwrap_or_default();
-        Self::prepare_refusal_check(storage, &project, Some(task_id))
+        Self::prepare_refusal_check(storage, &project, Some(task_id), no_actor)
     }
 
     /// [`Self::prepare_update_check`] for a ticket created in `project`
     /// (DEV-1463): its conditions see every set field as changed, and a new
     /// ticket has no work, so `work: { landed: true }` matches without git.
-    pub fn prepare_create_check(storage: &Storage, project: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
-        Self::prepare_refusal_check(storage, project, None)
+    pub fn prepare_create_check(storage: &Storage, project: &str, no_actor: bool) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        Self::prepare_refusal_check(storage, project, None, no_actor)
     }
 
     /// [`Self::prepare_update_check`] for a move of `task_id` to the project
     /// `target` (DEV-1992): the rules of `target` decide, as the ticket gets
     /// its values there; whether its work landed is asked of the old ID.
     pub fn prepare_move_check(storage: &Storage, task_id: &str, target: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
-        Self::prepare_refusal_check(storage, target, Some(task_id))
+        Self::prepare_refusal_check(storage, target, Some(task_id), false)
+    }
+
+    /// Check an agent job someone starts on `task` (DEV-2298) as the update
+    /// that assigns the ticket to `profile` would be, also when the ticket is
+    /// already `profile`'s. `Err` when a refusal rule turns it down.
+    pub fn check_job_start(storage: &Storage, task: TaskDTO, profile: &str, config: &ResolvedConfig) -> LoTaRResult<()> {
+        let Some(check) = Self::prepare_update_check(storage, &task.id, false) else {
+            return Ok(());
+        };
+        let assignee = format!("@{profile}");
+        let next = TaskDTO { assignee: Some(assignee.clone()), ..task.clone() };
+        let previous = TaskDTO { assignee: task.assignee.clone().filter(|current| !current.eq_ignore_ascii_case(&assignee)), ..task };
+        // A runner without a profile is an agent too: `@agent` matches it.
+        let mut config = config.clone();
+        config.agent_mut().agent_profiles.entry(profile.to_string()).or_default();
+        let refusal = || check.check(storage, &|| (Some(previous.clone()), next.clone()), &config);
+        match refusal() {
+            Err(_) if check.ask_git(storage) => refusal(),
+            result => result,
+        }
     }
 
     /// The refusal check of an update of `task_id`, or of a new ticket.
-    fn prepare_refusal_check(storage: &Storage, project: &str, task_id: Option<&str>) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+    fn prepare_refusal_check(storage: &Storage, project: &str, task_id: Option<&str>, no_actor: bool) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
         let project = (!project.is_empty()).then_some(project);
         // A configuration or automation file that can't be read fails the
         // update under the locks, as before.
@@ -593,8 +616,10 @@ impl AutomationService {
         if rules.is_empty() {
             return None;
         }
+        let asks_actor = !no_actor && rules.iter().any(|(rule, _)| has_actor_condition(rule));
+        let actor = asks_actor.then(|| crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), project)).flatten();
         let work_landed = RefCell::new(task_id.is_none().then_some(Some(true)));
-        Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), rules, work_landed, wants_git: Cell::new(false) }))
+        Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), actor, rules, work_landed, wants_git: Cell::new(false) }))
     }
 
     /// Run the rules of a created or changed ticket. With `keep_assignee`
@@ -1935,6 +1960,8 @@ enum RefusalCheck {
     Rules {
         /// `None` for a new ticket (DEV-1463).
         task_id: Option<String>,
+        /// Who makes the change, when a rule asks (DEV-2298).
+        actor: Option<String>,
         rules: Vec<(AutomationRule, String)>,
         /// Whether the ticket's work landed, once git was asked.
         work_landed: RefCell<Option<Option<bool>>>,
@@ -1945,13 +1972,13 @@ enum RefusalCheck {
 
 impl crate::hooks::UpdateCheck for RefusalCheck {
     fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (Option<TaskDTO>, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()> {
-        let (rules, work_landed, wants_git) = match self {
+        let (actor, rules, work_landed, wants_git) = match self {
             Self::Failed(err) => return Err(LoTaRError::ValidationError(format!("Failed to read the automation that checks this update: {err}"))),
-            Self::Rules { rules, work_landed, wants_git, .. } => (rules, work_landed, wants_git),
+            Self::Rules { actor, rules, work_landed, wants_git, .. } => (actor, rules, work_landed, wants_git),
         };
         let (previous, next) = before_and_after();
         let task_id = &next.id;
-        let changes = ChangeSet::new(previous.as_ref(), &next);
+        let changes = ChangeSet::updating(previous.as_ref(), &next, actor.as_deref());
         let state = compute_active_sprint_ids(storage);
         let matches = |rule: &AutomationRule, landed: Option<bool>| {
             let state = MatchState { work_landed: WorkLanded::Known(landed), ..state.clone() };

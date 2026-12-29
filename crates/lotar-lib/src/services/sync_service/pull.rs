@@ -4,8 +4,9 @@ use super::*;
 use crate::storage::task::single_line_title;
 
 /// A pull saves the names and labels the remote gives, whatever they are (DEV-1653, DEV-1713).
+/// The values are the remote's, not the caller's (DEV-2298).
 fn pulled() -> TaskUpdateContext {
-    TaskUpdateContext { any_person: true, any_tag: true, ..TaskUpdateContext::default() }
+    TaskUpdateContext { any_person: true, any_tag: true, no_actor: true, ..TaskUpdateContext::default() }
 }
 
 pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: Option<&str>, client: &SyncClient, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
@@ -301,7 +302,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 reference: Some(reference.clone()),
             })?;
             let project_name = project_name.filter(|name| crate::utils::project::needs_project_name(name, project, &resolver.path)).map(str::to_string);
-            let options = CreateOptions { any_person: true, any_tag: true, project_name, ..CreateOptions::default() };
+            let options = CreateOptions { any_person: true, any_tag: true, no_actor: true, project_name, ..CreateOptions::default() };
             let created_task = match TaskService::try_create_with(&mut storage, create, options) {
                 Ok(task) => task,
                 Err(CreateFailure { error, nothing_written }) => {

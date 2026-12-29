@@ -129,6 +129,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=dev1753_worker_priority_test::a_worker_whose_login_session_ended_hands_its_queue_to_the_next_servers_worker)
 + test(=services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll)
 + test(/^dev2208_stop_finishes_requests_test::/)
++ test(=dev605_merge_without_agent_test::a_check_that_fails_without_a_network_waits_for_it_and_goes_on)
 """
 test-group = 'wall-clock'
 priority = 50

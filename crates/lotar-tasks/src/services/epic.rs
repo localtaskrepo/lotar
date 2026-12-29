@@ -260,6 +260,7 @@ pub fn close_if_all_finished(storage: &mut Storage, parent_id: &str) -> Result<b
         keep_assignee: false,
         any_person: true,
         any_tag: true,
+        no_actor: true,
     };
     // The epic keeps its assignee: naming it in the patch stops the
     // first-status-change auto-assign from handing it to whoever closed

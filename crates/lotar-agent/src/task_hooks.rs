@@ -63,12 +63,12 @@ pub fn install_hooks() {
 }
 
 impl TaskHooks for AgentHooks {
-    fn prepare_update_check(&self, storage: &Storage, task_id: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
-        AutomationService::prepare_update_check(storage, task_id)
+    fn prepare_update_check(&self, storage: &Storage, task_id: &str, no_actor: bool) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        AutomationService::prepare_update_check(storage, task_id, no_actor)
     }
 
-    fn prepare_create_check(&self, storage: &Storage, project: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
-        AutomationService::prepare_create_check(storage, project)
+    fn prepare_create_check(&self, storage: &Storage, project: &str, no_actor: bool) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        AutomationService::prepare_create_check(storage, project, no_actor)
     }
 
     fn prepare_move_check(&self, storage: &Storage, task_id: &str, target: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {

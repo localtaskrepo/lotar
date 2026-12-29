@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:50:11.453979+00:00
-modified: 2026-12-29T12:59:17.175237+00:00
+modified: 2026-12-29T13:53:31.579814+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -73,6 +73,7 @@ description: |-
   - [x] A test covers it, and docs/help/agent.md says so.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-29T10:50:49.704263+00:00
   actor: claude
@@ -158,4 +159,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T13:53:31.579814+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

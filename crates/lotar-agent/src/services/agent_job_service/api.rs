@@ -7,6 +7,24 @@ use crate::open_requests;
 use crate::services::agent_runner::ask_session;
 use harnessmux::ipc::Request;
 
+/// The ticket a start names, followed to its current ID, and its project's config.
+fn requested_ticket(req: &AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<(crate::storage::TaskId, ResolvedConfig)> {
+    let ticket_id = req.ticket_id.trim();
+    if ticket_id.is_empty() {
+        return Err(LoTaRError::ValidationError("Ticket id is required".to_string()));
+    }
+    let ticket_id = crate::storage::moves::current_id(tasks_dir, ticket_id);
+    let ticket = crate::storage::TaskId::parse(&ticket_id).map_err(|err| LoTaRError::ValidationError(format!("Invalid ticket id '{ticket_id}': {err}")))?;
+    let config = crate::config::resolution::config_for_project(tasks_dir, Some(&ticket.project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+    Ok((ticket, config))
+}
+
+/// Ask the refusal rules about a job for the request's profile, or its runner without one.
+fn refuse_start(storage: &Storage, task: crate::api_types::TaskDTO, req: &AgentJobCreateRequest, config: &ResolvedConfig) -> LoTaRResult<()> {
+    let agent = req.agent.as_deref().or(req.runner.as_deref()).unwrap_or_default();
+    crate::services::automation_service::AutomationService::check_job_start(storage, task, agent, config)
+}
+
 impl AgentJobService {
     pub fn set_orchestrator_mode(mode: AgentOrchestratorMode) {
         if let Ok(mut guard) = ORCHESTRATOR_MODE.lock() {
@@ -19,11 +37,24 @@ impl AgentJobService {
     }
 
     pub fn start_job(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver) -> LoTaRResult<AgentJob> {
+        Self::check_refusal(&req, &resolver.path)?;
         Self::start_job_with_tasks_dir(req, &resolver.path)
     }
 
     pub fn start_api_job(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver) -> LoTaRResult<AgentJob> {
+        Self::check_refusal(&req, &resolver.path)?;
         Self::start_job_with_tasks_dir_mode(req, &resolver.path, JobStartMode::PersistWhenUsageHeld)
+    }
+
+    /// Whether automation's refusal rules let the caller start this job
+    /// (DEV-2298). For starts someone asks for: a job automation starts was
+    /// checked as the assignee change it comes from.
+    fn check_refusal(req: &AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<()> {
+        let (ticket, config) = requested_ticket(req, tasks_dir)?;
+        resolve_profile(&config, req)?;
+        let storage = Storage::new(tasks_dir);
+        let task = TaskService::get(&storage, &ticket.canonical(), None)?;
+        refuse_start(&storage, task, req, &config)
     }
 
     pub fn start_job_with_tasks_dir(req: AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<AgentJob> {
@@ -35,21 +66,10 @@ impl AgentJobService {
     /// is handed to the detached queue worker, which cannot report errors
     /// back to the command that queued it (DEV-257).
     pub fn preflight(req: &AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<()> {
-        let ticket_id = req.ticket_id.trim().to_string();
-        if ticket_id.is_empty() {
-            return Err(LoTaRError::ValidationError("Ticket id is required".to_string()));
-        }
+        let (parsed_ticket, config) = requested_ticket(req, tasks_dir)?;
         if req.prompt.trim().is_empty() {
             return Err(LoTaRError::ValidationError("Prompt cannot be empty".to_string()));
         }
-        let ticket_id = match crate::storage::moves::follow(tasks_dir, &ticket_id) {
-            Ok(Some(current)) => current,
-            _ => ticket_id,
-        };
-        let parsed_ticket =
-            crate::storage::TaskId::parse(&ticket_id).map_err(|err| LoTaRError::ValidationError(format!("Invalid ticket id '{ticket_id}': {err}")))?;
-        let config =
-            crate::config::resolution::config_for_project(tasks_dir, Some(&parsed_ticket.project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
         let mut profile = resolve_profile(&config, req)?;
         ensure_profile_trusted(tasks_dir, req)?;
         avoid_ticket_author(tasks_dir, &parsed_ticket.canonical(), &mut profile, req.agent.as_deref(), non_blank(req.provider.as_deref()).is_some())?;
@@ -65,7 +85,7 @@ impl AgentJobService {
         if let Some(message) = epic_refuses_job(&task) {
             return Err(LoTaRError::ValidationError(message));
         }
-        Ok(())
+        refuse_start(&storage, task, req, &config)
     }
 
     /// Check the job as [`Self::start_job`] would, then queue it with a job id

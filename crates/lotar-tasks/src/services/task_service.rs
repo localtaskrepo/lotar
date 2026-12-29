@@ -383,6 +383,9 @@ pub struct TaskUpdateContext {
     /// `issue.tags` (DEV-1713): they come from another system, or lotar
     /// chose them.
     pub any_tag: bool,
+    /// Refusal rules see an unknown actor (DEV-2298): the change isn't the
+    /// caller's own. Automation makes it, or it comes from another system.
+    pub no_actor: bool,
 }
 
 impl TaskUpdateContext {
@@ -398,6 +401,7 @@ impl TaskUpdateContext {
             keep_assignee: false,
             any_person: true,
             any_tag: true,
+            no_actor: true,
         }
     }
 }
@@ -415,6 +419,7 @@ impl Default for TaskUpdateContext {
             keep_assignee: false,
             any_person: false,
             any_tag: false,
+            no_actor: false,
         }
     }
 }
@@ -475,6 +480,9 @@ pub struct CreateOptions {
     /// `issue.tags` (DEV-1713): they come from another system, or lotar
     /// chose them.
     pub any_tag: bool,
+    /// Refusal rules see an unknown actor (DEV-2298): the ticket comes from
+    /// another system.
+    pub no_actor: bool,
 }
 
 /// Why [`TaskService::try_create_with`] created no task it can name.
@@ -683,12 +691,12 @@ impl TaskService {
     /// refusal rules included, with nothing written (DEV-1986). Left out: the
     /// linked tickets and the sprints.
     pub fn preview_create(storage: &Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<()> {
-        let project_name = options.project_name.clone();
+        let (project_name, no_actor) = (options.project_name.clone(), options.no_actor);
         let NewTask { task, project, config, .. } = Self::new_task(storage, req, options)?;
         let (config, _) = Self::plan_configs(&storage.root_path, &project, project_name.as_deref(), &task, config, None)?;
         Self::enforce_membership(&storage.root_path, &task, &config, &project)?;
         let id = format!("{project}-{}", StorageOperations::get_current_id(&storage.root_path.join(&project)) + 1);
-        let check = crate::hooks::get().prepare_create_check(storage, &project);
+        let check = crate::hooks::get().prepare_create_check(storage, &project, no_actor);
         Self::check_refusal(storage, check.as_deref(), &id, None, &task, &config)
     }
 
@@ -868,7 +876,7 @@ impl TaskService {
 
     /// Sets `write_started` right before the first file of the task is written.
     fn create_marking_write(storage: &mut Storage, req: TaskCreate, options: CreateOptions, write_started: &mut bool) -> LoTaRResult<TaskDTO> {
-        let (project_name, skip_automation) = (options.project_name.clone(), options.skip_automation);
+        let (project_name, skip_automation, no_actor) = (options.project_name.clone(), options.skip_automation, options.no_actor);
         let NewTask { task: t, project, sprints: desired_set, .. } = Self::new_task(storage, req, options)?;
 
         // Coordinated transaction (DEV-55): task file, sprint memberships, and
@@ -884,7 +892,7 @@ impl TaskService {
             Self::warm_sprint_moves(storage, &cache, None);
         }
         // Automation's refusal rules, read before the locks (DEV-1463).
-        let create_check = crate::hooks::get().prepare_create_check(storage, &project);
+        let create_check = crate::hooks::get().prepare_create_check(storage, &project, no_actor);
         let (id, config, config_populated, counterparts) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
             let mut txn = crate::services::relationships::begin_create(&storage.root_path, &project, &t.relationships)?;
@@ -1482,7 +1490,7 @@ impl TaskService {
         }
         // Automation's refusal check asks git now: not under the locks (DEV-815).
         let update_check = Self::follow_moves(storage, id, None).ok().and_then(|(current, _)| {
-            crate::hooks::get().prepare_update_check(storage, &TaskId::parse(&current).map_or(current.clone(), |parsed| parsed.canonical()))
+            crate::hooks::get().prepare_update_check(storage, &TaskId::parse(&current).map_or(current.clone(), |parsed| parsed.canonical()), context.no_actor)
         });
         let (check, cache) = (update_check.as_deref(), &cache);
         let attempt = move |storage: &mut Storage, deferred: &mut Option<crate::hooks::HeldChanges>| {
@@ -1867,7 +1875,7 @@ impl TaskService {
     ) -> LoTaRResult<()> {
         let canonical = TaskId::parse(id).map_or_else(|_| id.to_string(), |parsed| parsed.canonical());
         let hooks = crate::hooks::get();
-        let Some(check) = hooks.prepare_update_check(storage, &canonical) else {
+        let Some(check) = hooks.prepare_update_check(storage, &canonical, false) else {
             return Ok(());
         };
         let mut saved = task.clone();

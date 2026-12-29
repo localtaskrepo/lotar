@@ -962,7 +962,7 @@ fn holds(provider: &str, overviews: &[crate::api_types::AgentQueueOverview]) -> 
 fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> AgentResult<()> {
     let mut storage = Storage::new(folder);
     let task = TaskService::get(&storage, id, None)?;
-    let context = |edit: TaskEdit| TaskUpdateContext { edit: Some(edit), emit_api_event: true, any_tag: true, ..TaskUpdateContext::default() };
+    let context = |edit: TaskEdit| TaskUpdateContext { edit: Some(edit), emit_api_event: true, any_tag: true, no_actor: true, ..TaskUpdateContext::default() };
     let mut patch = TaskUpdate::default();
     let mut edit = TaskEdit::default();
     if let Some(tag) = &how.tag {

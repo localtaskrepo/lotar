@@ -1,11 +1,10 @@
 title: The first new assignee copies the shared or personal members list into the project's config, so later changes to the shared list no longer apply
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T09:50:34.342322+00:00
-modified: 2026-12-29T13:23:25.764250+00:00
+modified: 2026-12-29T13:47:54.932525+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2301
   - DEV-2287
   - DEV-2307
+  - DEV-1523
 comments:
 - date: 2026-12-29T10:24:11.153551+00:00
   author: claude
@@ -316,6 +316,44 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2293` onto `main` conflicts in `docs/help/config.md`; lotar aborted the rebase, `agent/DEV-2293` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-29T13:41:54.135650+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `303efced2`.
+
+    - **Conflict:** two `auto.populate_members` bullets in `docs/help/config.md`, also changed by DEV-2294. They now keep this ticket's "members list in use" link and DEV-2294's "with or without `default.strict_members`". No other file conflicted.
+    - **Checks:** the full CI run passed on the rebased commit `e512d5809`. `main` had not moved, so it was a plain fast-forward.
+    - **Ticket files:** the pending `.tasks` changes in the main checkout went into the same commit; nothing outside `.tasks` differs from the tested commit.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **After the merge:** the fix and review comments leave no open work. The temporary CI branch is deleted.
+  report:
+    commits:
+    - hash: 303efced2
+      what: new names join the members list in use; outside lists are not copied
+    dropped:
+    - hash: dc7844623
+      what: replaced by the rebased commit
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52529972854, on e512d5809'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52529972854, on e512d5809'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52529972854, on e512d5809'
+  job: job-20261229T132220.144Z-21
+- date: 2026-12-29T13:47:41.099566+00:00
+  author: automation
+  text: DEV-2293 is on main (`@localtaskrepo/lotar` at `303efced2`, `step lotar` at `303efced2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 303efced21b776e6351c9ead89beb129b4ca1fb0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
@@ -325,6 +363,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad726de80f9612c917447feee35a61ea7ce0f6863d798942d3f676f332717e896
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1910b5bda7c6246d7c27f7e18386240a69892401d250d5c967df9821334d5e2b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7a9c18058de1b3a3e008dc3a7057ef8655d3b302be456875fb764a658936544
+releases:
+- 34
 description: |-
   When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
 
@@ -350,9 +390,8 @@ description: |-
   - [x] `docs/help/config.md` and `docs/help/precedence.md` say where a new name is written.
 tags:
 - spare
-- live-pending
-- review-returned
-- review-returned-twice
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-29T09:50:39.674072+00:00
   actor: claude
@@ -580,4 +619,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7a9c18058de1b3a3e008dc3a7057ef8655d3b302be456875fb764a658936544
+- at: 2026-12-29T13:42:10.120313+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, live-pending, review-returned, review-returned-twice
+    new: spare, live-pending
+- at: 2026-12-29T13:47:33.968780+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T13:47:38.632149+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T13:47:44.879342+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T13:47:46.927916+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T13:47:49.736720+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T13:47:53.884153+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T13:47:54.932525+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar task edit --due "" is refused, and the error does not name lotar due-date <ID> --clear
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T12:54:41.502075+00:00
-modified: 2026-12-29T13:38:24.040611+00:00
+modified: 2026-12-29T13:41:56.428707+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -43,6 +43,30 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261229T130008.968Z-4
+- date: 2026-12-29T13:41:32.596381+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Commit reviewed:** `18cd98554` on `agent/DEV-2316` (10 files, cleanly rebased on `main` `a2d291b75`, no stray files or duplicate branches).
+    - **Done when:** every item holds. `crates/lotar-lib/src/cli/handlers/task/edit.rs` clears `due_date` and `effort` on blank input (matching `assignee`/`reporter`) and previews `(empty)` under `--dry-run`; `crates/lotar-lib/src/cli/handlers/duedate.rs` and `effort.rs` refuse blank values and name `lotar due-date <ID> --clear` / `lotar effort <ID> --clear`; unreadable values and `lotar add --due ""` stay refused; `crates/lotar-lib/src/cli/args/task.rs` and `docs/help/{task,due-date,effort}.md` document the behavior.
+    - **MCP & REST claim:** verified in `crates/lotar-core/src/api_types/task_body.rs` (`TaskUpdate::from_json` uses `clearable` for `due_date`/`due` and `effort`) and `crates/lotar-tasks/src/services/task_validation.rs` (`resolve_due_date` and `parse_effort` map blank to `None`); `crates/lotar-lib/src/mcp/server/mcp_server_tests.rs` now covers `due_date: ""`.
+    - **Checks rerun:** `npm run lint`, targeted `cargo nextest` (`dev2316_empty_value_clears_test`, `dev1922_edit_preview_test`, `due_date`, `effort`, `edit`, and MCP update tests; 29/29 in the focused run), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4/4) all passed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (targeted edit/due_date/effort/dev1922/dev2316/mcp)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: (4 tests in docLinks.spec.ts)
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: merge runs them
+  job: job-20261229T132837.723Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f83583610d724a8b3fd11ba80180cd177bd126769ac8e0f5e6ec7526af9f406
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72bc68b2ecc61beee98671a9245a3424789764458704e3caf8e3de1c4f39bc92
@@ -144,4 +168,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72bc68b2ecc61beee98671a9245a3424789764458704e3caf8e3de1c4f39bc92
+- at: 2026-12-29T13:41:36.127320+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-29T13:41:56.428707+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

@@ -161,10 +161,11 @@ pub trait TaskHooks: Sync {
     /// Prepare the check of an update of `task_id` before the task locks
     /// are taken (DEV-955): what it needs from git it finds out now, as git
     /// must not run under them (DEV-815). `None`: nothing can refuse it.
-    fn prepare_update_check(&self, storage: &Storage, task_id: &str) -> Option<Box<dyn UpdateCheck>>;
+    /// `no_actor`: see [`TaskUpdateContext::no_actor`](crate::services::task_service::TaskUpdateContext::no_actor).
+    fn prepare_update_check(&self, storage: &Storage, task_id: &str, no_actor: bool) -> Option<Box<dyn UpdateCheck>>;
     /// [`Self::prepare_update_check`] for a new ticket in `project`
     /// (DEV-1463): it has no work yet, so the check never asks git.
-    fn prepare_create_check(&self, storage: &Storage, project: &str) -> Option<Box<dyn UpdateCheck>>;
+    fn prepare_create_check(&self, storage: &Storage, project: &str, no_actor: bool) -> Option<Box<dyn UpdateCheck>>;
     /// [`Self::prepare_update_check`] for a move of `task_id` to the project
     /// `target`, whose rules check it (DEV-1992).
     fn prepare_move_check(&self, storage: &Storage, task_id: &str, target: &str) -> Option<Box<dyn UpdateCheck>>;
@@ -220,10 +221,10 @@ pub trait TaskHooks: Sync {
 struct NoHooks;
 
 impl TaskHooks for NoHooks {
-    fn prepare_update_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
+    fn prepare_update_check(&self, _: &Storage, _: &str, _: bool) -> Option<Box<dyn UpdateCheck>> {
         None
     }
-    fn prepare_create_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
+    fn prepare_create_check(&self, _: &Storage, _: &str, _: bool) -> Option<Box<dyn UpdateCheck>> {
         None
     }
     fn prepare_move_check(&self, _: &Storage, _: &str, _: &str) -> Option<Box<dyn UpdateCheck>> {

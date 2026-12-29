@@ -2,7 +2,7 @@ use crate::automation::types::{AutomationAction, AutomationComment, AutomationCo
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use crate::services::automation_matching::{SpanOperator, is_past_moment, span_fits};
+use crate::services::automation_matching::{SpanOperator, has_actor_condition, is_past_moment, span_fits};
 use crate::services::automation_service::{CheckedField, SetPlan};
 use crate::types::{Priority, TaskStatus, TaskType};
 use std::time::Duration;
@@ -69,6 +69,12 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         // Before an update is saved (DEV-955): `refuse` there and only there.
         validate_action(rule.on.updating.as_ref(), (&name, "updating"), config, &mut result);
         let updating = rule.on.updating.as_ref();
+        if updating.is_none() && has_actor_condition(rule) {
+            result.add_error(ValidationError::warning(
+                Some("automation".to_string()),
+                format!("Rule '{name}': an actor condition never matches without an updating hook. For a custom field named actor, write field:actor."),
+            ));
+        }
         if let Some(action) = updating
             && (action.refuse.is_none() || *action != (AutomationAction { refuse: action.refuse.clone(), ..AutomationAction::default() }))
         {
@@ -122,6 +128,9 @@ fn validate_condition_group(group: &AutomationConditionGroup, config: &ResolvedC
     }
     if let Some(status) = group.job.as_ref().and_then(|job| job.status.as_ref()) {
         validate_condition_value("status", status, config, result);
+    }
+    if let Some(actor) = group.actor.as_ref() {
+        validate_condition_value("actor", actor, config, result);
     }
     for (field, condition) in group.fields.iter() {
         validate_condition_value(field, condition, config, result);

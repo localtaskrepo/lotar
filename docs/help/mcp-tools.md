@@ -299,7 +299,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `agent_run`
 - **Params:** `ticket_id` (required, e.g. `PROJ-1`), `prompt` (required), optional `runner` (one of the [runners](agent.md#runners), such as `claude`, `codex` or `t3`), `agent` (profile name from config), and `model` / `effort` / `provider` to override the profile's settings for this run.
-- **Validation:** Supply either `runner` or `agent`. `model`, `effort` and `provider` accept letters, digits and `. _ - : / @ [ ]`. Unknown tickets, unsupported runners, and unknown profiles return explanatory tool-execution `isError` results; malformed argument types still return `-32602`.
+- **Validation:** Supply either `runner` or `agent`. `model`, `effort` and `provider` accept letters, digits and `. _ - : / @ [ ]`. Unknown tickets, unsupported runners, unknown profiles, and a start an automation [refusal rule](automation.md#starting-an-agent-job) turns down return explanatory tool-execution `isError` results; malformed argument types still return `-32602`.
 - **Behavior:** With a `lotar serve` instance on the folder, the job starts there. Otherwise it is checked as `lotar agent run` checks it and queued for the queue worker, so it outlives the MCP session; a ticket already queued or running for that agent is an `isError` result.
 - **Response:** Job details including the job ID used for status tracking (`status: queued` for a queued job).
 

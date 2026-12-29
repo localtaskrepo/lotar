@@ -1,17 +1,67 @@
 title: 'lotar comment --review: a finding at src/b.rs:42:5 or src/a.rs:7-9 stores the line number as part of the file name'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T13:37:15.711502+00:00
-modified: 2026-12-29T13:39:15.126543+00:00
+modified: 2026-12-29T13:56:24.179915+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2315
+  - DEV-2320
+comments:
+- date: 2026-12-29T13:47:17.053841+00:00
+  author: claude
+  text: |-
+    `lotar comment --review` now stores the right file and first line for `42:5`, `7-9` and `12,15`.
+
+    - `src/b.rs:42:5: col` stores line 42, the column is dropped. `src/a.rs:7-9: range` stores line 7 and the summary `range (lines 7-9)`; lists work the same.
+    - Forms the ticket didn't name: `42:5-43:2` stores line 42 and keeps `(lines 42:5-43:2)`. `7-end` is no line number and stays in the file.
+    - A 0 anywhere in the line part is refused (`0-3`, `0:5`, also `3,0`). A column of 0 is accepted.
+    - The two new tests in `task_reviews.rs` failed before the fix. The ticket's example, run with the built `lotar` in a scratch project, stores the expected values.
+    - `docs/help/comment.md` (Reviews) names the forms. REST, MCP and stored reviews are unchanged.
+    - Overlap: none on main (`git merge-tree` is clean). DEV-2320 edits another line of `docs/help/comment.md`.
+  report:
+    commits:
+    - hash: e693c68e5
+      what: split line, column, range and list from the file of a review finding
+    checks:
+    - command: cargo nextest run --cargo-profile dev (task_reviews, dev489_review_comments_test, dev1943_dash_value_test)
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review agent checks the change
+  job: job-20261229T133830.502Z-18
+- date: 2026-12-29T13:56:06.383333+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `e693c68e5` on `agent/DEV-2322` (`crates/lotar-tasks/src/services/task_reviews.rs`, `docs/help/comment.md`), related tickets `DEV-2315` and `DEV-2320`, CLI wiring in `crates/lotar-lib/src/cli/handlers/comment.rs`, and `git merge-tree` against `main` (clean).
+    - `parse_finding` and `split_lines`/`first_line` cover every item in "Done when": line:col drops the column, ranges/lists store the first line and append `(lines ...)`, non-numeric `:` suffixes stay in `file`, zero lines are refused in all forms, `--finding` and `--blocker` share `parse_finding`, and `docs/help/comment.md` documents the forms.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, targeted Rust tests (`task_reviews`, `dev489_review_comments_test`, `dev1943_dash_value_test`), `npm run lint`, and `npm run test:changed` (all passed), plus verified the ticket's CLI example in a scratch project.
+    - Findings: none. Tickets filed: none.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/task_reviews|dev489_review_comments_test|dev1943_dash_value_test/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261229T135400.869Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afc1f6cffe4e7bdbd1ba67392d3ac4b84e34d19505bf6a14a512ef545efad08
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8144520777a07ef7941a3cfd83be20ff1309c45cec3d614eae9e757deef44611
 description: |-
   `lotar comment --review` reads a finding as `[<file>[:<line>]: ]<summary>`. Two common ways to write a location are split wrongly, without a message:
 
@@ -35,13 +85,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, beside `parse_finding_reads_file_and_line`.
-  - [ ] `src/b.rs:42:5: col` stores `file: src/b.rs`, `line: 42`; the column is dropped.
-  - [ ] `src/a.rs:7-9: range` stores `file: src/a.rs`, `line: 7`, and the summary keeps the range, such as `range (lines 7-9)`. `src/c.rs:12,15: list` does the same with `line: 12` and `(lines 12,15)`.
-  - [ ] Unchanged: `src/main.rs:42: x`, `README.md: x`, `Note: x`, and a `:` part that is no line number (`src/a.rs:main: x`), which stays in the file as now.
-  - [ ] A line of 0 is still refused in every form (`src/a.rs:0-3: x`, `src/a.rs:0:5: x`).
-  - [ ] `--finding` and `--blocker` behave the same. Reviews already stored are not rewritten; REST and MCP take `file` and `line` as separate fields and don't change.
-  - [ ] `docs/help/comment.md` (Reviews) names the accepted forms.
+  - [x] A failing test comes first, beside `parse_finding_reads_file_and_line`.
+  - [x] `src/b.rs:42:5: col` stores `file: src/b.rs`, `line: 42`; the column is dropped.
+  - [x] `src/a.rs:7-9: range` stores `file: src/a.rs`, `line: 7`, and the summary keeps the range, such as `range (lines 7-9)`. `src/c.rs:12,15: list` does the same with `line: 12` and `(lines 12,15)`.
+  - [x] Unchanged: `src/main.rs:42: x`, `README.md: x`, `Note: x`, and a `:` part that is no line number (`src/a.rs:main: x`), which stays in the file as now.
+  - [x] A line of 0 is still refused in every form (`src/a.rs:0-3: x`, `src/a.rs:0:5: x`).
+  - [x] `--finding` and `--blocker` behave the same. Reviews already stored are not rewritten; REST and MCP take `file` and `line` as separate fields and don't change.
+  - [x] `docs/help/comment.md` (Reviews) names the accepted forms.
 tags:
 - spare
 history:
@@ -72,3 +122,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afc1f6cffe4e7bdbd1ba67392d3ac4b84e34d19505bf6a14a512ef545efad08
+- at: 2026-12-29T13:47:16.156852+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-29T13:47:19.845740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2320"]}'
+- at: 2026-12-29T13:47:45.115207+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T13:54:17.215853+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8144520777a07ef7941a3cfd83be20ff1309c45cec3d614eae9e757deef44611
+- at: 2026-12-29T13:56:21.286186+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T13:56:24.179915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

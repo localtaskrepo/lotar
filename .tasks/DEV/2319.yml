@@ -1,11 +1,11 @@
 title: 'macOS: a command can hang because a process started at the same time inherits its output pipe'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T13:16:02.915432+00:00
-modified: 2026-12-29T13:39:00.469643+00:00
+modified: 2026-12-29T14:08:46.695136+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -21,8 +21,67 @@ comments:
     - Not covered by a lock in lotar: agent sessions. The harnessmux library starts those itself (`src/backend/acp_process.rs`, `amp.rs`). I will file a follow-up for that.
     - Overlap: no running ticket touches these files.
   job: job-20261229T131712.834Z-7
+- date: 2026-12-29T13:59:15.862490+00:00
+  author: claude
+  text: |-
+    Fixed for the processes lotar starts itself: on macOS they no longer inherit each other's output pipes. Agent sessions are not covered yet.
+
+    - **How:** lotar starts one process at a time on macOS. The lock is held only while a process starts, not while it runs. A start waits at most 5 seconds for it, then goes ahead without the lock.
+    - **Test:** the new test failed in 6 of 10 runs without the lock and passed 30 of 30 with it.
+    - **Kept in place:** clippy now refuses a direct `spawn`, `output` or `status` outside tests. One exception: the small agent wrapper program, which has one thread and one child.
+    - **Linux and Windows:** the lock isn't compiled in there. I didn't build for them here.
+    - **Still open:** harnessmux starts agent sessions itself, without this lock. That is [HARN-359](https://standards.pyxzl.net/task/HARN-359).
+    - **Overlap:** `13ee3f8a0` merges cleanly with main. DEV-2307 changes `automation_service.rs` too; its branch already conflicts with main there, and none of the conflicts come from my one line.
+  report:
+    commits:
+    - hash: 13ee3f8a0
+      what: all process starts go through utils/spawn.rs, with a lock on macOS
+    checks:
+    - command: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      result: passed
+    - command: 'npm run lint parts: lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:workflows, lint:gates'
+      result: passed
+    - command: cargo nextest run test(utils::spawn::), 30 stress iterations
+      result: passed
+    - command: cargo nextest run, lotar-core, lotar-agent, lotar-agent-t3 and related lotar-lib tests (2405)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: Linux and Windows builds
+      result: not_run
+      reason: only macOS here
+    next: merge; HARN-359 covers agent sessions
+  job: job-20261229T131712.834Z-7
+- date: 2026-12-29T14:08:26.812613+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `13ee3f8a0` (`28` files) against `main`, `DEV-2319`, `DEV-2307`, and follow-up `HARN-359`. Merges cleanly with `main`.
+    - **Implementation:** all lotar process starts (including `crates/lotar-core/src/utils/git.rs`, `crates/lotar-agent/src/services/agent_job_service/process.rs`, and non-macOS `#[cfg(...)]` branches) route through `crates/lotar-core/src/utils/spawn.rs`. On Apple targets, `turn::take` serializes spawns with a 5s `Condvar::wait_timeout_while` bound and falls back to spawning without the lock on timeout; Linux and Windows compile without the lock.
+    - **Enforcement & exceptions:** `clippy.toml` disallows direct `std::process::Command::{spawn,output,status}` outside tests; the sole non-test exception is single-threaded `src/bin/lotar_agent_wrapper.rs` (one child, inherited stdio).
+    - **Follow-up:** `HARN-359` exists in `harnessmux` with its own Done when covering harnessmux's agent spawns and a follow-up DEV ticket to share the lock.
+    - **Checks rerun:** `npm run lint`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --cargo-profile dev -E 'test(utils::spawn::)' --stress-count 10`, and `npm run test:changed` (9 smoke files, 76 tests) all passed; worktree is clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(utils::spawn::)' --stress-count 10
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: merge agent/DEV-2319
+  job: job-20261229T135931.840Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb9aeb18dfc8a8f48ddd379735a57ad17bdc431d4f30ff0703eb5879c454af94
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6a02f6f56b90f4cd31a970e8d3585b86391a8c8165421e7cad9a4943be4c504
 description: |-
   On macOS a process can inherit the output pipe of another one that lotar starts at the same moment from a second thread. Whoever reads that pipe then waits until the wrong process ends, which for an agent job can be an hour. Found on DEV-2307 (2026-12-29).
 
@@ -39,11 +98,11 @@ description: |-
   Start child processes through one place that holds a process-wide lock while the pipes are made and the child starts, or that closes inherited descriptors in the child.
 
   ## Done when
-  - [ ] a test that starts long and short children from two threads fails before the fix and passes after it
-  - [ ] the server's and the worker's process starts use the fix: every start in lotar's own code goes through one place, and lint refuses a direct `spawn`, `output` or `status` outside tests
-  - [ ] a start that hangs (a folder macOS holds behind a permission prompt) doesn't block the other starts for good: they wait a limited time, then start without the lock
-  - [ ] Linux and Windows start processes as before (their pipes have no such gap)
-  - [ ] agent sessions, which the harnessmux library starts, are a follow-up ticket with its own Done when
+  - [x] a test that starts long and short children from two threads fails before the fix and passes after it
+  - [x] the server's and the worker's process starts use the fix: every start in lotar's own code goes through one place, and lint refuses a direct `spawn`, `output` or `status` outside tests
+  - [x] a start that hangs (a folder macOS holds behind a permission prompt) doesn't block the other starts for good: they wait a limited time, then start without the lock
+  - [x] Linux and Windows start processes as before (their pipes have no such gap)
+  - [x] agent sessions, which the harnessmux library starts, are a follow-up ticket with its own Done when
 tags:
 - spare
 history:
@@ -79,3 +138,41 @@ history:
   changes:
   - field: description
     new: +4 -1 lines
+- at: 2026-12-29T13:59:15.226622+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-29T13:59:30.649944+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T14:05:19.051926+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6a02f6f56b90f4cd31a970e8d3585b86391a8c8165421e7cad9a4943be4c504
+- at: 2026-12-29T14:08:27.935981+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T14:08:46.695136+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

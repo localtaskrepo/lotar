@@ -1,11 +1,11 @@
 title: 'lotar comment --check "npm test: passed" refuses the whole hand-off comment: accept a colon before the result'
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T13:28:16.454844+00:00
-modified: 2026-12-29T13:28:58.398371+00:00
+modified: 2026-12-29T13:59:12.569448+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -17,6 +17,61 @@ relationships:
   - DEV-2257
   - DEV-2262
   - DEV-2279
+  - DEV-2322
+comments:
+- date: 2026-12-29T13:51:00.788637+00:00
+  author: claude
+  text: |-
+    `lotar comment --check "npm test: passed"` is now saved instead of refusing the whole comment.
+
+    - `=` still wins: a colon is read only when no `=<result>` is found, so values accepted before are saved the same.
+    - After a colon only exactly `passed`, `failed` or `not_run` counts. `npm test: passed before the change` stays refused.
+    - Two such words (`npm run test:failed: passed`) stay refused; the error shows the `=` form and nothing is saved.
+    - The new test failed before the fix and covers each case in "Done when". I also tried the built CLI in a scratch workspace.
+    - Changed: `crates/lotar-lib/src/cli/args/task.rs`, `docs/help/comment.md`, `crates/lotar-lib/tests/dev490_report_comment_test.rs`.
+    - No overlap with `main`. I told the running DEV-2322 thread which lines changed, as it works on the same command.
+    - No guidance correction needed.
+  report:
+    commits:
+    - hash: d749fd85f
+      what: --check reads a colon before the result, with tests and help
+    checks:
+    - command: dev490_report_comment_test, dev1677_dash_text_test, dev18_show_update_aliases_test (nextest, 20 tests)
+      result: passed
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 spec picked, docLinks
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review on another model
+  job: job-20261229T132858.729Z-15
+- date: 2026-12-29T13:58:41.908857+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `d749fd85f` on `agent/DEV-2320` against `main` (`303efced2`), `DEV-2320` and related tickets (`DEV-1626`, `DEV-2318`, `DEV-2322`), plus recent `main` commits on the touched files.
+    - `parse_report_check` and `colon_check_result` in `crates/lotar-lib/src/cli/args/task.rs` meet every "Done when" item: `=` always wins (including `x: passed=failed` and `x=failed: y: passed`), colon fallback matches only exact `passed`/`failed`/`not_run` up to the end or next colon, empty commands and two colon-results stay refused with the `=` error, and commands containing `=` (`FOO=1 npm test: failed: x`) work.
+    - Help text in `crates/lotar-lib/src/cli/args/task.rs` and `docs/help/comment.md` keeps `<command>=<result>` as the primary form and documents the colon form concisely; verified via `./target/debug/lotar comment --help`.
+    - Reran targeted nextest suites (20/20 passed, including `cli_takes_a_colon_before_a_check_result`), `npm run lint`, and `npm run test:changed` (1 spec, 4 tests) after `node ~/Development/standards/scripts/worktree.ts create`. Working tree stays clean; no findings or follow-ups.
+  report:
+    checks:
+    - command: cargo nextest (dev490_report_comment_test, dev1677_dash_text_test, dev18_show_update_aliases_test)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261229T135643.752Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1767997713b8476fb55fd944f494e9fc721ee713c9f9a8981423d4b377aa40a8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9b4ad7997bea77c605171d9139355ba42efd35d86d69f581f694a0ca5a4fdbb
 description: |-
   Agents write a check result as `<command>: passed` instead of `<command>=passed`. lotar then refuses the whole hand-off comment, and the agent has to send all of it again. The colon is an easy slip: the other hand-off options, `--commit` and `--dropped`, take `<sha>: <text>`.
 
@@ -62,3 +117,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T13:43:28.182130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:43:41.836053+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1767997713b8476fb55fd944f494e9fc721ee713c9f9a8981423d4b377aa40a8
+- at: 2026-12-29T13:47:19.845297+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2322"]}'
+- at: 2026-12-29T13:51:18.453915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T13:57:07.917461+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9b4ad7997bea77c605171d9139355ba42efd35d86d69f581f694a0ca5a4fdbb
+- at: 2026-12-29T13:58:42.905744+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T13:59:12.569448+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

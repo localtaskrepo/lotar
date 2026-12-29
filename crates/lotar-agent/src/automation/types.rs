@@ -311,6 +311,11 @@ pub struct AutomationConditionGroup {
     /// (DEV-955), on every event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work: Option<AutomationWorkCondition>,
+    /// Who makes the change an `updating` rule checks (DEV-2298), matched
+    /// like `assignee` (`@user`, `@agent`, `@any` included). It never
+    /// matches on other events.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor: Option<AutomationFieldCondition>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub custom_fields: BTreeMap<String, AutomationFieldCondition>,
     #[serde(flatten)]

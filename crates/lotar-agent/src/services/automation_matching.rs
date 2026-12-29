@@ -31,6 +31,14 @@ pub(crate) struct ChangeSet {
     comment: Option<CommentFacts>,
     /// The agent job of a job event (DEV-617).
     job: Option<JobFacts>,
+    /// The update a refusal rule checks (DEV-2298).
+    update: Option<UpdateFacts>,
+}
+
+#[derive(Debug, Clone)]
+struct UpdateFacts {
+    /// Who makes the change; `None` when that isn't known.
+    actor: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -110,7 +118,7 @@ impl ChangeSet {
             }
         }
 
-        Self { fields, custom_fields, comment: None, job: None }
+        Self { fields, custom_fields, comment: None, job: None, update: None }
     }
 
     pub(crate) fn empty(current: &TaskDTO) -> Self {
@@ -141,6 +149,11 @@ impl ChangeSet {
             status: outcome.and_then(|outcome| outcome.status.clone()),
         };
         Self { job: Some(facts), ..Self::empty(current) }
+    }
+
+    /// The changes of an update a refusal rule checks, made by `actor`.
+    pub(crate) fn updating(previous: Option<&TaskDTO>, next: &TaskDTO, actor: Option<&str>) -> Self {
+        Self { update: Some(UpdateFacts { actor: actor.map(str::to_string) }), ..Self::new(previous, next) }
     }
 
     fn changed_field(&self, field: &str) -> Option<&FieldChange> {
@@ -204,7 +217,7 @@ impl ChangeSet {
     /// as `current`. The values before the update are unknown.
     fn only(current: &TaskDTO, fields: &[String]) -> Self {
         let mut all = Self::new(None, current);
-        let mut out = Self { fields: HashMap::new(), custom_fields: BTreeMap::new(), comment: None, job: None };
+        let mut out = Self { fields: HashMap::new(), custom_fields: BTreeMap::new(), comment: None, job: None, update: None };
         for field in fields {
             let key = change_key(field);
             if let Some(change) = all.fields.remove(&key) {
@@ -300,6 +313,15 @@ pub(crate) fn has_work_condition(rule: &AutomationRule) -> bool {
 pub(crate) fn has_comment_condition(rule: &AutomationRule) -> bool {
     fn walk(group: &AutomationConditionGroup) -> bool {
         group.comment.is_some()
+            || group.all.iter().flatten().chain(group.any.iter().flatten()).chain(group.not.as_deref()).chain(group.current.as_deref()).any(walk)
+    }
+    rule.when.as_ref().is_some_and(walk)
+}
+
+/// Whether `rule` has a condition on who makes the change (DEV-2298).
+pub(crate) fn has_actor_condition(rule: &AutomationRule) -> bool {
+    fn walk(group: &AutomationConditionGroup) -> bool {
+        group.actor.is_some()
             || group.all.iter().flatten().chain(group.any.iter().flatten()).chain(group.not.as_deref()).chain(group.current.as_deref()).any(walk)
     }
     rule.when.as_ref().is_some_and(walk)
@@ -418,6 +440,12 @@ fn matches_group(
         return false;
     }
 
+    if let Some(actor) = group.actor.as_ref()
+        && !matches_actor(actor, changes, config)
+    {
+        return false;
+    }
+
     // Counted on the task as it is now, like sprints (DEV-950).
     if let Some(open) = group.questions.as_ref().and_then(|questions| questions.open.as_ref())
         && !open.matches(crate::types::open_questions(&current.comments).len() as u64)
@@ -494,6 +522,16 @@ fn matches_comment(condition: &AutomationCommentCondition, changes: &ChangeSet, 
     let author = comment.author.as_deref();
     matches_assignee_placeholder_str(author_condition, author, config)
         || matches_value_condition(author_condition, author.map(|value| AutomationValue::String(value.to_string())).as_ref())
+}
+
+fn matches_actor(condition: &AutomationFieldCondition, changes: &ChangeSet, config: &ResolvedConfig) -> bool {
+    let Some(update) = changes.update.as_ref() else {
+        return false;
+    };
+    let actor = update.actor.as_deref();
+    // An unknown actor is nobody, so `none: [<name>]` matches it.
+    let value = actor.map_or_else(|| AutomationValue::List(Vec::new()), |actor| AutomationValue::String(actor.to_string()));
+    matches_assignee_placeholder_str(condition, actor, config) || matches_value_condition(condition, Some(&value))
 }
 
 fn matches_job(condition: &AutomationJobCondition, changes: &ChangeSet) -> bool {
