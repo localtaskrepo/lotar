@@ -1,12 +1,55 @@
 title: 'Spare pass (2026-12-25T07, round 110): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T04:52:31.335731+00:00
-modified: 2026-12-29T04:53:42.445906+00:00
+modified: 2026-12-29T04:59:52.465088+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2255
+comments:
+- date: 2026-12-29T04:59:41.890247+00:00
+  author: claude
+  text: |-
+    Nothing to commit: this pass only looks and files tickets. It found one bug worth a ticket, [DEV-2255](https://lotar.pyxzl.net/task/DEV-2255).
+
+    - **Bug:** two `lotar edit --tag` commands on one ticket at the same time lose a tag, and both report success (10 of 10 tries). `--untag` and `--field` lose changes too; `--append` doesn't.
+    - **Security:** no open GitHub alerts; `npm audit` and `cargo deny` are clean.
+    - **Dependencies:** `jsdom`, `vue-router` and `mermaid` 13 have newer versions, left for the monthly pass. Newer Rust crates weren't looked up.
+    - **Web UI:** 16 pages at phone and desktop width had no page errors and no sideways scrolling. I looked at 2 of the 32 screenshots myself.
+    - **GitHub sync:** worked as documented against a local mock server. Jira and the real GitHub weren't tried.
+    - **Seen, not filed:** `knip` lists 8 unused exported types, as in earlier rounds. `repos.ts` names 3 things: a commit on `main` that isn't pushed, the removable worktree of `DEV-1473`, and `.tasks/DEV/automation.yml` one commit behind the standard copy.
+    - **Test gaps, not looked into:** lowest coverage is `FileViewer.vue` (30 %), `api/client.ts` (42 %) and the MCP `agent.rs` handler (50 %).
+    - **Not used:** `scorecard.ts` and the skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+
+    Filed: DEV-2255
+  report:
+    checks:
+    - command: npm audit --omit=dev
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx --no-install knip
+      result: failed
+      reason: 8 unused exported types
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 findings, listed above
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: DEV-2255 waits for the planner
+  job: job-20261229T045238.279Z-61
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A917700afc508cf6d9ee621e41747590cafdaa3898842fb97fe697198c0e71456
 description: |-
@@ -51,3 +94,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A917700afc508cf6d9ee621e41747590cafdaa3898842fb97fe697198c0e71456
+- at: 2026-12-29T04:59:32.246078+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2255"]}'
+- at: 2026-12-29T04:59:52.465088+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

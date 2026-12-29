@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T02:04:07.073347+00:00
-modified: 2026-12-29T03:57:43.114619+00:00
+modified: 2026-12-29T06:07:32.627542+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -85,6 +85,14 @@ comments:
 
     - Headless Chrome can't start without macOS's services: `bootstrap_check_in ... unknown error code (141)`. Reproduced on G-509 with the bootstrap port removed, as in your tests.
     - G-509 needs the fix running, not only merged: the worker has to be replaced by one from the current login.
+- date: 2026-12-29T06:07:32.627542+00:00
+  author: claude
+  text: |-
+    Same cause stopped every queue tonight: the worker from the ended session couldn't sign ("No user exists for uid 501?", "failed to write commit object"), so all merges paused from 2026-12-29T02:48Z and nothing ran from about 05:10Z (97 tickets waiting).
+
+    - **An upgrade doesn't cure it on next.83:** at 05:53Z the old worker (pid 2947) handed over to a new one (pid 94664) that it started itself. That one had the ended session's SSH_AUTH_SOCK and failed the same way.
+    - With Ravi's OK (2026-12-28 22:05 PST: "Restart it now (Recommended)") the chief of staff stopped pid 94664 while it ran nothing. The server started pid 7191 about 28 s later, with the current session's SSH_AUTH_SOCK.
+    - **For the merge:** check that an upgrade of a cut-off worker also leaves the start to the server, not only a newer server.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef37954a01df76fa139715b30826742323dce9020aa373a360e9a6d85fb54daa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfd0d102278adf8f74a6b6dd40a91e83cb764788798d223077b6b98f80005742

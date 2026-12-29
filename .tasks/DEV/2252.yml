@@ -1,17 +1,74 @@
 title: 'Web ticket panel: Sync issue says ''complete'' and closes when the push or pull failed, and never shows the reason'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-29T04:51:08.277645+00:00
-modified: 2026-12-29T04:53:04.882245+00:00
+modified: 2026-12-29T05:01:52.760671+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2251
+comments:
+- date: 2026-12-29T05:01:40.858005+00:00
+  author: claude
+  text: |-
+    **Sync issue** now stays open and shows why a pull or push failed; it no longer says "complete".
+
+    - Failed: a red line such as `Push to tracker failed: 0 created, 0 updated, 0 skipped, 1 failed`, with the warnings below it, else the messages of the failed report entries. It goes on a new run or when the dialog closes.
+    - Nothing failed: closes with the counts, plus warnings and info as toasts. A failed request: as before.
+    - The ticket reloads after every answer. Exception: if you moved to another ticket meanwhile, that one is not reloaded (it wasn't synced). A late failure then appears as a 10 s toast titled with the synced ticket's ID.
+    - Tests: `view/__tests__/TaskPanel.syncOutcome.spec.ts` covers each case for pull and push (12 of 14 fail on the old code; the 2 for a failed request pass on both, as that behaviour is unchanged). New smoke spec `ui.panel-sync` pushes to a local Jira stub that first refuses, then accepts.
+    - Contrast was judged from the screenshots, not measured; `role="alert"` was checked in the tests, not with a screen reader.
+    - No overlap with `main` in the changed files; test merge is clean. No guidance problem found.
+
+    Screenshots, before and after, light and dark, at 1920, 1440 and 390 px:
+
+    - [panel-sync-failed-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/6582df3fc1f2592aa287150b6474e045/panel-sync-failed-after-dark-1440.png?project=DEV)
+    - [panel-sync-failed-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/8e4bf4621c8cdcb04aa59d36d495bb03/panel-sync-failed-after-dark-1920.png?project=DEV)
+    - [panel-sync-failed-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/c1ac1cf6cacf9da7eec994994769d802/panel-sync-failed-after-dark-390.png?project=DEV)
+    - [panel-sync-failed-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/e6f5d288b518d14e26824bf490de47da/panel-sync-failed-after-light-1440.png?project=DEV)
+    - [panel-sync-failed-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/925d2285bdf31fd3d8a475c30fa63ff4/panel-sync-failed-after-light-1920.png?project=DEV)
+    - [panel-sync-failed-after-light-390](https://lotar.pyxzl.net/api/attachments/h/b61850ff574423e61c022c664386a71e/panel-sync-failed-after-light-390.png?project=DEV)
+    - [panel-sync-failed-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/72c524ebf1e426a261be97045ed04091/panel-sync-failed-before-dark-1440.png?project=DEV)
+    - [panel-sync-failed-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/dedda26374dc78c49cbc01bbcd589527/panel-sync-failed-before-dark-1920.png?project=DEV)
+    - [panel-sync-failed-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/732730901c79daef791ae9b3a04eb448/panel-sync-failed-before-dark-390.png?project=DEV)
+    - [panel-sync-failed-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/d43157da19937dc9e0ed6861a750166f/panel-sync-failed-before-light-1440.png?project=DEV)
+    - [panel-sync-failed-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/599de93727f57f83eab14ed64751f493/panel-sync-failed-before-light-1920.png?project=DEV)
+    - [panel-sync-failed-before-light-390](https://lotar.pyxzl.net/api/attachments/h/e3978d89e88abe008074e326cad4e579/panel-sync-failed-before-light-390.png?project=DEV)
+  report:
+    commits:
+    - hash: 572d7cc3e
+      what: dialog stays open with the reason, tests, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui -- view/__tests__/TaskPanel
+      result: passed
+    - command: npm run test:smoke:quick -- ui.panel-sync ui.sync-scope
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261229T045221.675Z-59
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa28306c4ccb73835ffa1e43458da7657f65f86583aa16c5b013a101b7ad36290
+- attachment: panel-sync-failed-after-dark-1440.6582df3fc1f2592aa287150b6474e045.png
+- attachment: panel-sync-failed-after-dark-1920.8e4bf4621c8cdcb04aa59d36d495bb03.png
+- attachment: panel-sync-failed-after-dark-390.c1ac1cf6cacf9da7eec994994769d802.png
+- attachment: panel-sync-failed-after-light-1440.e6f5d288b518d14e26824bf490de47da.png
+- attachment: panel-sync-failed-after-light-1920.925d2285bdf31fd3d8a475c30fa63ff4.png
+- attachment: panel-sync-failed-after-light-390.b61850ff574423e61c022c664386a71e.png
+- attachment: panel-sync-failed-before-dark-1440.72c524ebf1e426a261be97045ed04091.png
+- attachment: panel-sync-failed-before-dark-1920.dedda26374dc78c49cbc01bbcd589527.png
+- attachment: panel-sync-failed-before-dark-390.732730901c79daef791ae9b3a04eb448.png
+- attachment: panel-sync-failed-before-light-1440.d43157da19937dc9e0ed6861a750166f.png
+- attachment: panel-sync-failed-before-light-1920.599de93727f57f83eab14ed64751f493.png
+- attachment: panel-sync-failed-before-light-390.e3978d89e88abe008074e326cad4e579.png
 description: |-
   In the web ticket panel, **Sync issue** says "Sync push complete: 0 created, 0 updated, 0 skipped, 1 failed" and closes, also when the one ticket it was asked to sync failed. The reason is in the response's `warnings`, which the panel ignores.
 
@@ -23,15 +80,15 @@ description: |-
 
   ## Done when
 
-  - [ ] `summary.failed` above 0: no text says the sync is complete. The dialog stays open and shows the response's warnings, so the user can read them, change remote or direction, and run it again.
-  - [ ] Failed without warnings: the dialog shows the messages of the failed `report_entries`, else a plain "failed" line with the counts.
-  - [ ] Nothing failed: the dialog closes with the counts as today, and warnings and info are shown as toasts, as on the Sync page.
-  - [ ] The request itself fails (server error): the message is shown and the dialog stays open, as today.
-  - [ ] A message from an earlier run goes when a new run starts or the dialog closes, and never shows on another ticket.
-  - [ ] In every case where the request was answered, the ticket reloads (a push can save an issue and link it, and still count as failed).
-  - [ ] The new message is announced to screen readers and readable in light and dark.
-  - [ ] Unit tests cover each case above, for pull and push; the first one fails before the fix.
-  - [ ] `docs/developers/sync.md` says what the dialog shows after a failure, if it describes the outcome.
+  - [x] `summary.failed` above 0: no text says the sync is complete. The dialog stays open and shows the response's warnings, so the user can read them, change remote or direction, and run it again.
+  - [x] Failed without warnings: the dialog shows the messages of the failed `report_entries`, else a plain "failed" line with the counts.
+  - [x] Nothing failed: the dialog closes with the counts as today, and warnings and info are shown as toasts, as on the Sync page.
+  - [x] The request itself fails (server error): the message is shown and the dialog stays open, as today.
+  - [x] A message from an earlier run goes when a new run starts or the dialog closes, and never shows on another ticket.
+  - [x] In every case where the request was answered, the ticket reloads (a push can save an issue and link it, and still count as failed).
+  - [x] The new message is announced to screen readers and readable in light and dark.
+  - [x] Unit tests cover each case above, for pull and push; the first one fails before the fix.
+  - [x] `docs/developers/sync.md` says what the dialog shows after a failure, if it describes the outcome.
 tags:
 - ui
 - spare
@@ -63,3 +120,78 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa28306c4ccb73835ffa1e43458da7657f65f86583aa16c5b013a101b7ad36290
+- at: 2026-12-29T05:01:24.615504+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-after-dark-1440.6582df3fc1f2592aa287150b6474e045.png
+- at: 2026-12-29T05:01:24.806778+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-after-dark-1920.8e4bf4621c8cdcb04aa59d36d495bb03.png
+- at: 2026-12-29T05:01:25.007684+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-after-dark-390.c1ac1cf6cacf9da7eec994994769d802.png
+- at: 2026-12-29T05:01:25.189510+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-after-light-1440.e6f5d288b518d14e26824bf490de47da.png
+- at: 2026-12-29T05:01:25.373438+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-after-light-1920.925d2285bdf31fd3d8a475c30fa63ff4.png
+- at: 2026-12-29T05:01:25.546025+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-after-light-390.b61850ff574423e61c022c664386a71e.png
+- at: 2026-12-29T05:01:25.728417+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-before-dark-1440.72c524ebf1e426a261be97045ed04091.png
+- at: 2026-12-29T05:01:25.901124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-before-dark-1920.dedda26374dc78c49cbc01bbcd589527.png
+- at: 2026-12-29T05:01:26.066593+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-before-dark-390.732730901c79daef791ae9b3a04eb448.png
+- at: 2026-12-29T05:01:26.232050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-before-light-1440.d43157da19937dc9e0ed6861a750166f.png
+- at: 2026-12-29T05:01:26.403467+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-before-light-1920.599de93727f57f83eab14ed64751f493.png
+- at: 2026-12-29T05:01:26.590625+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-failed-before-light-390.e3978d89e88abe008074e326cad4e579.png
+- at: 2026-12-29T05:01:26.956782+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-29T05:01:52.760671+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

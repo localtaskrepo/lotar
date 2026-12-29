@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T14:47:45.748131+00:00
-modified: 2026-12-29T03:27:09.361766+00:00
+modified: 2026-12-29T04:56:26.506848+00:00
 relationships:
   related:
   - DEV-1233
@@ -158,6 +158,7 @@ description: |-
   - [ ] A week without load over 8 per core in lotar's log.
 tags:
 - continues
+- job-paused
 history:
 - at: 2026-12-28T14:48:00.538565+00:00
   actor: claude
@@ -282,4 +283,10 @@ history:
   - field: tags
     old: continues, review-passed
     new: continues
+- at: 2026-12-29T04:56:26.506848+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: continues
+    new: continues, job-paused
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: 'Merges: several reviewed tickets of one repo share one check run when they pile up'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T22:33:16.471585+00:00
-modified: 2026-12-29T03:59:56.047997+00:00
+modified: 2026-12-29T04:58:01.871260+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -15,6 +14,10 @@ relationships:
   - DEV-1192
   - DEV-2234
   - DEV-2245
+  - DEV-2249
+  - DEV-2250
+  - DEV-1523
+  - DEV-2253
 comments:
 - date: 2026-12-29T02:12:57.017699+00:00
   author: claude
@@ -112,10 +115,49 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-29T04:55:45.429989+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed: `a446d32a1`.
+
+    - **Earlier failure:** not the work. The first merge attempt had no working network (DNS for `pypi.org`, certificate check for GitHub), so lint couldn't fetch `zizmor`. GitHub was reachable this time.
+    - **Checks:** the full CI run passed on `4b4e363b9`, which was already on top of `main`. The landed commit differs from it only in `.tasks` files.
+    - **Ticket files:** the main checkout's pending `.tasks` changes, also other tickets', went into the commit.
+    - **`lotar trust`:** not needed, no automation or config file changed.
+    - **Cleanup:** temporary branch `merge/DEV-2243` deleted on GitHub.
+    - **Left for later:** it takes effect once the new lotar is installed; the comparison of the waits is DEV-2245.
+  report:
+    commits:
+    - hash: a446d32a1
+      what: one check run for several waiting merges, with tests and docs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52445291056'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52445291056'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52445291056'
+    next: DEV-2245 compares the waits, due 2027-01-08
+  job: job-20261229T034200.610Z-86
+- date: 2026-12-29T04:57:10.587689+00:00
+  author: automation
+  text: DEV-2243 is on main (`@localtaskrepo/lotar` at `a446d32a1`, `step lotar` at `a446d32a1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a446d32a1af6c42bdef46f1cece8c7c52bcd953b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f8c37a1f0b5a2ed1f7214aac2ebba62919d2c7ca90adda3051a02ea2eeb0704
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6965f6b54061cf6a4cfe06867ee466eed4446809bf60553fbb96fb7d878d7a0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3809501ec80dfd12ff6eb494f9f96045d356230766b1228f5873e473b1df2c98
+releases:
+- 34
 description: |-
   Reviewed tickets wait hours for their merge, because each one runs the repo's full checks alone, one after the other.
 
@@ -145,7 +187,6 @@ description: |-
   - [x] The wait from Merging to Done for the week before is recorded, and DEV-2245 compares it with the week after
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-28T22:33:50.161910+00:00
   actor: claude
@@ -237,4 +278,58 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3809501ec80dfd12ff6eb494f9f96045d356230766b1228f5873e473b1df2c98
+- at: 2026-12-29T04:55:50.018923+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2249"]}'
+- at: 2026-12-29T04:55:53.187848+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2250"]}'
+- at: 2026-12-29T04:55:57.223881+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-29T04:57:08.973557+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T04:57:10.914117+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T04:57:11.976969+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T04:57:14.008718+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T04:57:18.200850+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T04:57:18.693382+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-29T04:58:01.871260+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2253"]}'
 fix_provider: claude

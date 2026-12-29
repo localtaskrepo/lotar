@@ -1,16 +1,47 @@
 title: 'Automation tests: the sprint condition @active and @random are untested, and the tracker lists covered scenarios as gaps'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T04:43:40.421737+00:00
-modified: 2026-12-29T04:44:58.310438+00:00
+modified: 2026-12-29T04:56:06.243366+00:00
 effort: 1.67pt
 relationships:
   related:
   - DEV-2248
   - DEV-2249
+  - DEV-2243
+comments:
+- date: 2026-12-29T04:55:52.406326+00:00
+  author: claude
+  text: |-
+    The missing automation tests exist now, and the tracker page no longer lists gaps or fixed bugs. No behaviour changed.
+
+    - **Sprint `@active`**: tested as plain value, `equals` and `in`, with a ticket in the active sprint, one in a closed sprint and one in none.
+    - **`@random`**: 20 tickets go only to real members, though three member entries name agent profiles.
+    - **`older_than: 30d`**: a ticket 31 days old matches, one 29 days old doesn't.
+    - **Do the tests catch a break?** With the `@random` filter and the `@active` check broken on purpose (undone since), both new tests failed.
+    - **UI rows**: unit tests covered part of them, with a fake server. A new browser test in `smoke/tests/ui.automation.smoke.spec.ts` covers the rest: each project shows its own rules, invalid YAML shows an error and leaves the file alone, a valid save survives a reload and changes only that project's file.
+    - **Tracker page**: the gap section is gone, since every row has a test. "Bugs" and "Fixed" are gone too; nothing had to move to "Known Gotchas".
+    - **Overlap**: none. `main` moved by `a446d32a1` (DEV-2243), which merges cleanly. DEV-2249 works on `@round_robin` in other files; agreed with its agent.
+    - After the full run of that test file (72 passed) I only removed an unused parameter; the 7 tests around it, clippy and formatting passed again.
+  report:
+    commits:
+    - hash: b511ecd89
+      what: tests and tracker cleanup
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: nextest agent_automation_integration_test
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261229T044436.935Z-44
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ed2204b567897cbdd3507923924bd7764bb43ab445fff70c9ad7c4e87d40c32
 description: |-
@@ -34,12 +65,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Tests cover the sprint condition `@active` as plain value, `equals` and `in`, each with a ticket in the active sprint (matches) and one in a closed sprint or none (doesn't match).
-  - [ ] A test checks that `@random` assigns only a project member, never an agent profile.
-  - [ ] `date_condition_older_than_matches_stale_created` also checks a ticket older than 30 days that matches.
-  - [ ] The gap section names no scenario that has a test. The unchecked UI rows are checked: a covered one goes, a real gap stays or gets its test.
-  - [ ] The page's "Fixed (formerly tracked here)" table and the ticked "Bugs" list go, since docs describe the current state; a fact still needed moves to "Known Gotchas".
-  - [ ] No behaviour changes; the tests that changed and `npm run lint` pass.
+  - [x] Tests cover the sprint condition `@active` as plain value, `equals` and `in`, each with a ticket in the active sprint (matches) and one in a closed sprint or none (doesn't match).
+  - [x] A test checks that `@random` assigns only a project member, never an agent profile.
+  - [x] `date_condition_older_than_matches_stale_created` also checks a ticket older than 30 days that matches.
+  - [x] The gap section names no scenario that has a test. The unchecked UI rows are checked: a covered one goes, a real gap stays or gets its test.
+  - [x] The page's "Fixed (formerly tracked here)" table and the ticked "Bugs" list go, since docs describe the current state; a fact still needed moves to "Known Gotchas".
+  - [x] No behaviour changes; the tests that changed and `npm run lint` pass.
 tags:
 - spare
 history:
@@ -70,3 +101,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ed2204b567897cbdd3507923924bd7764bb43ab445fff70c9ad7c4e87d40c32
+- at: 2026-12-29T04:55:47.840766+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:55:48.820497+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:55:49.495701+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:55:50.413198+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:55:51.231088+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:55:51.961636+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:55:53.188497+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2243"]}'
+- at: 2026-12-29T04:56:06.243366+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

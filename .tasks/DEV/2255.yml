@@ -1,0 +1,61 @@
+title: lotar edit --tag, --untag and --field lose changes made at the same time, though each command reports success
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T04:59:31.165396+00:00
+modified: 2026-12-29T05:00:21.482139+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1553
+  - DEV-2254
+description: |-
+  Two `lotar edit` commands that change tags or custom fields of the same ticket at the same time overwrite each other. Both print `updated successfully` and exit 0, so nobody notices. Found in the spare pass DEV-2254.
+
+  ## Seen
+  Installed `0.18.0-next.82`, scratch workspace, no server running:
+  - `--tag a` and `--tag b` started together on one ticket: one tag was lost in 10 of 10 tries.
+  - 8 parallel `--tag`: 1 of 8 tags kept (3 tries). 8 parallel `--field fN=vN`: 1 of 8 fields kept. 8 parallel `--untag`: 7 of 8 tags still there.
+  - 8 parallel `--append`: all 8 lines kept.
+
+  ## Cause (read in the source at `ec21b659a`)
+  `edit_one` in `crates/lotar-lib/src/cli/handlers/task/edit.rs` loads the ticket without a lock, builds the complete new list, and sends it as `patch.tags` or `patch.custom_fields`. The write under the lock then replaces what another command saved in between.
+
+  `--append`, `--check` and `--uncheck` don't have this: `DescriptionEdit` (DEV-1553) is applied to the stored ticket under the lock in `TaskService`, and `update_with_edit` in `services/instance_writes.rs` retries on a conflict when a server is running.
+
+  ## Do
+  - Carry tag and field changes as add/remove/set operations and apply them to the stored ticket the same way.
+  - Not tried, check: the same edits through a running `lotar serve`; and the places in `crates/lotar-agent/src/services/automation_service.rs` and `budget_planner.rs` that set `patch.tags` or `patch.custom_fields` from a ticket read earlier. Fix those here only if they lose changes too.
+
+  ## Done when
+  - [ ] A test that failed before runs parallel `--tag`, `--untag` and `--field` edits on one ticket and finds every change saved
+  - [ ] The same holds when the edits go through a running server
+  - [ ] `--dry-run`, `Nothing changed in`, and the checks for tags that aren't allowed work as before
+  - [ ] The automation and planner writes named above are checked, and the result is in a comment
+  - [ ] `docs/help/task.md` says tag and field edits at the same time both stay
+tags:
+- spare
+history:
+- at: 2026-12-29T04:59:32.246285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1553","DEV-2254"]}'
+- at: 2026-12-29T04:59:33.932448+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T05:00:21.090921+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T05:00:21.482139+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,16 +1,47 @@
 title: 'Dead Rust code in lotar-core''s config module: public functions with no caller'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T04:51:12.504561+00:00
-modified: 2026-12-29T04:53:41.996178+00:00
+modified: 2026-12-29T04:58:19.411751+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2251
   - DEV-1181
+  - DEV-2243
+comments:
+- date: 2026-12-29T04:58:01.166764+00:00
+  author: claude
+  text: |-
+    The seven unused config functions are gone; behaviour is unchanged.
+
+    - Removed everything on the ticket's list, plus `ensure_global_config_exists`, `create_default_global_config` and `persistence.rs`'s `load_home_config_with_override`, which only they used. 6 files, 10 lines added, 155 removed.
+    - `git grep -nw` over `crates src docs` finds none of the names, except `apply_env_overrides` in `env_overrides.rs`, which stays. No function turned out to have a caller, also not in other Rust code under `~/Development`.
+    - Doc comments in `candidate.rs`, `resolution.rs` and `source_labels.rs` now describe the functions that are left.
+    - No test changed; 561 config tests pass.
+    - Public API: `lotar-core` is on crates.io, so an outside user of these functions would have to change their code.
+    - Overlap: `main` gained DEV-2243 (`a446d32a1`) meanwhile; it touches none of these files and the trial merge is clean. No open ticket names the removed functions.
+    - Guidance: nothing to correct.
+  report:
+    commits:
+    - hash: 21c7365c7
+      what: remove the unused config functions
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/config/) + test(/source_label/) + test(/env_override/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261229T045227.512Z-60
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18aab4ab887a47f549168505037dc8d86d38ac31e57e41c5d998ef261345e028
 description: |-
@@ -27,10 +58,10 @@ description: |-
 
   ## Done when
 
-  - [ ] The functions above are gone, with the two private-use helpers in `persistence.rs` and any import only they needed.
-  - [ ] `git grep -nw <name> -- crates src docs` finds nothing for each removed name, except `apply_env_overrides`, which stays in `env_overrides.rs`. A function that turns out to have a caller stays, and a comment names the caller.
-  - [ ] Doc comments that point to a removed function (`candidate.rs`, `resolution.rs`, `source_labels.rs`) describe the function that is left.
-  - [ ] No behaviour changes: no test is deleted or weakened. `npm run lint` and the config tests pass.
+  - [x] The functions above are gone, with the two private-use helpers in `persistence.rs` and any import only they needed.
+  - [x] `git grep -nw <name> -- crates src docs` finds nothing for each removed name, except `apply_env_overrides`, which stays in `env_overrides.rs`. A function that turns out to have a caller stays, and a comment names the caller.
+  - [x] Doc comments that point to a removed function (`candidate.rs`, `resolution.rs`, `source_labels.rs`) describe the function that is left.
+  - [x] No behaviour changes: no test is deleted or weakened. `npm run lint` and the config tests pass.
 tags:
 - spare
 history:
@@ -71,3 +102,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18aab4ab887a47f549168505037dc8d86d38ac31e57e41c5d998ef261345e028
+- at: 2026-12-29T04:57:59.657161+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:58:00.007178+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:58:00.367899+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:58:00.776900+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:58:01.872241+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2243"]}'
+- at: 2026-12-29T04:58:19.411751+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
