@@ -100,6 +100,19 @@ describe('many tabs of one browser (DEV-2024)', () => {
                 };
             },
         ],
+        [
+            // Chromium drops the error event in about 1 of 100 loads (DEV-2301).
+            "the worker's script does not load and the browser does not say so",
+            () => {
+                const Native = window.SharedWorker;
+                window.SharedWorker = class extends Native {
+                    constructor(_url: string | URL, options?: string | WorkerOptions) {
+                        super('/assets/missing.js', options);
+                        this.addEventListener('error', (event) => event.stopImmediatePropagation());
+                    }
+                };
+            },
+        ],
     ] as const)('gives a tab a stream of its own where %s', async ([, initScript], { expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {

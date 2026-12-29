@@ -1,9 +1,11 @@
 /** What a tab asks of the hub, on a port of its own per stream. */
 export type TabMessage = { type: 'open'; url: string } | { type: 'listen'; kind: string } | { type: 'close' }
 
-/** What the hub tells a tab: the stream's state changed, or an event arrived. */
+/** What the hub tells a tab: it holds the tab's stream, the stream's state changed, or an event arrived. */
 export type HubMessage =
-    { type: 'state'; event: 'open' | 'error'; readyState: number } | { type: 'event'; kind: string; data: string }
+    | { type: 'joined' }
+    | { type: 'state'; event: 'open' | 'error'; readyState: number }
+    | { type: 'event'; kind: string; data: string }
 
 interface Stream {
     es: EventSource
@@ -78,6 +80,7 @@ export function createEventStreamHub(): (port: MessagePort) => void {
                 url = message.url
                 stream = streams.get(url) ?? openStream(url)
                 stream.tabs.set(port, new Set())
+                send(port, { type: 'joined' })
                 const { readyState } = stream.es
                 if (readyState === EventSource.OPEN) send(port, { type: 'state', event: 'open', readyState })
             } else if (stream) {

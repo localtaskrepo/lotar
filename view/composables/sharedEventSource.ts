@@ -3,11 +3,15 @@ import { createEventStreamHub, type HubMessage, type TabMessage } from '../worke
 /** The parts of an EventSource that `useSse` and its callers use. */
 export type EventStream = EventTarget & Pick<EventSource, 'readyState' | 'close'>
 
+/** The worker answers a tab at once; one that says nothing for this long did not start. */
+const WORKER_ANSWER_MS = 5_000
+
 /** An event stream that all tabs of the browser share: a shared worker holds the connection. */
 class SharedEventSource extends EventTarget implements EventStream {
     readyState: number = EventSource.CONNECTING
     private port: MessagePort
     private heard = false
+    private answerTimer: ReturnType<typeof setTimeout> | undefined
     private readonly kinds = new Set<string>()
 
     constructor(private readonly url: string) {
@@ -49,12 +53,17 @@ class SharedEventSource extends EventTarget implements EventStream {
 
     private join() {
         this.port.onmessage = ({ data }: MessageEvent<HubMessage>) => this.receive(data)
+        // Chromium sometimes drops the worker's error event, so silence counts as one (DEV-2301).
+        if (!this.heard) this.answerTimer = setTimeout(() => this.holdHere(), WORKER_ANSWER_MS)
         this.send({ type: 'open', url: this.url })
         for (const kind of this.kinds) this.send({ type: 'listen', kind })
     }
 
     /** The worker can't see a tab close, so the tab says so. */
-    private readonly leave = () => this.send({ type: 'close' })
+    private readonly leave = () => {
+        clearTimeout(this.answerTimer)
+        this.send({ type: 'close' })
+    }
 
     /** Back from the browser's page cache: join again; the `open` that follows makes the page refresh. */
     private readonly comeBack = (event: PageTransitionEvent) => {
@@ -63,7 +72,7 @@ class SharedEventSource extends EventTarget implements EventStream {
         this.join()
     }
 
-    /** The worker's script didn't load: this tab holds a stream of its own. */
+    /** The worker didn't start: this tab holds a stream of its own. */
     private holdHere() {
         if (this.heard || this.readyState === EventSource.CLOSED) return
         this.heard = true
@@ -77,6 +86,8 @@ class SharedEventSource extends EventTarget implements EventStream {
 
     private receive(message: HubMessage) {
         this.heard = true
+        clearTimeout(this.answerTimer)
+        if (message.type === 'joined') return
         if (message.type === 'event') {
             this.dispatchEvent(new MessageEvent(message.kind, { data: message.data }))
             return

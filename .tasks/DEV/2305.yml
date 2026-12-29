@@ -1,11 +1,11 @@
 title: 'Scan and Configuration pages: edits made while settings still load or save are lost without a message'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:53:44.295630+00:00
-modified: 2026-12-29T10:56:57.737182+00:00
+modified: 2026-12-29T12:01:11.195389+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
 references:
 - file: view/pages/ScanView.vue
 - file: view/pages/ConfigView.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac25fcbb8e5ab31a824c3e925afd52205a7c4bdd76cdd02124c7f7f3e9efc535d
 description: |-
   Edits made on two settings pages at the wrong moment are lost without a message. The time window is short, so this is a nice-to-have. Found while fixing DEV-2271.
 
@@ -64,3 +65,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T12:01:03.004621+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T12:01:11.195389+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac25fcbb8e5ab31a824c3e925afd52205a7c4bdd76cdd02124c7f7f3e9efc535d

@@ -93,6 +93,7 @@ describe('event stream shared between tabs (DEV-2024)', () => {
 
     afterEach(() => {
         handles.splice(0).forEach((handle) => handle.close())
+        vi.useRealTimers()
         vi.unstubAllGlobals()
     })
 
@@ -190,6 +191,30 @@ describe('event stream shared between tabs (DEV-2024)', () => {
         source().emit('task_updated', '{}')
         expect(tab.es.readyState).toBe(FakeEventSource.OPEN)
         expect(updated).toHaveBeenCalledOnce()
+    })
+
+    it('opens a stream of its own when the worker never answers and the browser reports no error (DEV-2301)', async () => {
+        vi.useFakeTimers()
+        workerLoads = false
+        const tab = subscribe(await openTab())
+        const updated = vi.fn()
+        tab.on('task_updated', updated)
+        vi.advanceTimersByTime(5_000)
+        expect(FakeEventSource.instances).toHaveLength(1)
+        source().open()
+        source().emit('task_updated', '{}')
+        expect(updated).toHaveBeenCalledOnce()
+        workers[0]!.dispatchEvent(new Event('error'))
+        expect(FakeEventSource.instances).toHaveLength(1)
+    })
+
+    it('stays on the shared stream when the worker answers but the server is slow', async () => {
+        vi.useFakeTimers()
+        subscribe(await openTab())
+        vi.advanceTimersByTime(60_000)
+        subscribe(await openTab())
+        expect(FakeEventSource.instances).toHaveLength(1)
+        expect(source().close).not.toHaveBeenCalled()
     })
 
     it('opens a stream of its own when the browser blocks shared workers', async () => {

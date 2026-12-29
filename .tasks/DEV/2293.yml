@@ -5,12 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:50:34.342322+00:00
-modified: 2026-12-29T10:31:15.331420+00:00
+modified: 2026-12-29T12:02:41.471097+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2289
   - DEV-2294
+  - DEV-2286
+  - DEV-2290
+  - DEV-2285
 comments:
 - date: 2026-12-29T10:24:11.153551+00:00
   author: claude
@@ -85,9 +88,44 @@ comments:
       reason: merge runs full suites
     next: Merge agent/DEV-2293
   job: job-20261229T102749.318Z-16
+- date: 2026-12-29T12:01:34.100418+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/52509352189 failed on `77f0b9388c83`, and again when its failed jobs reran. Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52509352189 --log-failed --attempt 2`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0498840Z       \"/api/tasks/list?order=desc&project=LSUL&ids=LSUL-1%2CLSUL-3\",\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0499892Z       \"/api/tasks/list?order=desc&project=LSUL&ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11\"\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0500729Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0501114Z   },\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0501499Z   {\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0501900Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0502388Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0502818Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0503702Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0504799Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0505576Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0505796Z   },\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0505988Z   {\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0506207Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0506626Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0507010Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0507553Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0508372Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0508802Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0509190Z   }\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0509492Z ]\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.0509609Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.1444408Z  ✓  wall-clock  tests/ui.live-update-requests.smoke.spec.ts (1 test) 8277ms\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.1445617Z    ✓ live task updates on open pages (DEV-1365) (1)\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:17.1446437Z      ✓ costs each open page at most one small request per task update 8275ms\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1094134Z  ✓  wall-clock  tests/ui.waiting-for-you.smoke.spec.ts (2 tests) 1493ms\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1095064Z    ✓ UI waiting for you (DEV-1480) (2)\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1095887Z      ✓ counts my waiting tickets in every project, opens their board and follows changes 1263ms\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1096825Z      ✓ marks a status blocked only where its project waits in it 1490ms\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1176736Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1177621Z ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1178268Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1184244Z  FAIL   parallel  tests/ui.members.smoke.spec.ts > UI strict member smoke scenarios > auto-populates members when assigning a new reporter with strict members disabled\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1189622Z AssertionError: expected 'project:\\n  name: CLI\\n' to contain 'ui-autopop@example.com'\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1190325Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1190556Z - Expected\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1191059Z + Received\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1191316Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1191655Z - ui-autopop@example.com\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1192160Z + project:\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1192628Z +   name: CLI\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1193045Z +\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1193231Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1193931Z  ❯ tests/ui.members.smoke.spec.ts:222:30\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1282110Z     220|             }\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1282678Z     221|\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1283718Z     222|             expect(contents).toContain('ui-autopop@example.com');\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1284595Z        |                              ^\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1285590Z     223|\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1286457Z     224|             const projectConfig = parse(contents) as Record<string, an…\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1287049Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1287503Z ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1287898Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1289512Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1298402Z  Test Files  1 failed | 158 passed (159)\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1314802Z       Tests  1 failed | 525 passed (526)\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1334426Z    Start at  11:40:29\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1335482Z    Duration  349.29s (tests 84%, import 14%, setup 1%, transform 1%)\nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.1336101Z \nSmoke Tests\tRun smoke suite\t2026-12-29T11:46:19.2022549Z ##[error]Process completed with exit code 1.\n```\n\n- Rebased `agent/DEV-2293` onto `main` (`ccdeefd8e7e8`): `77f0b9388c83`\n- Waited 15 min after CI for the merge of DEV-2286, then DEV-2290 to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509352189'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509352189'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509352189'
+    next: The merge agent takes over in a new session
+- date: 2026-12-29T12:02:19.577948+00:00
+  author: claude
+  text: |-
+    Not merged: one smoke test still expects the old behaviour this ticket removes. Back to `@fix`.
+
+    - **Failing test:** `smoke/tests/ui.members.smoke.spec.ts`, "auto-populates members when assigning a new reporter with strict members disabled". It failed in both attempts of the CI run on `77f0b9388`.
+    - **Cause:** the branch, not a flaky test. The test puts `members` in the shared `.tasks/config.yml`, then expects the new name and a copy of the list in `.tasks/CLI/config.yml` (lines 204-231). With the new rule the name belongs in `.tasks/config.yml`, and the project's config gets no list.
+    - **On main it passes:** CI run https://github.com/localtaskrepo/lotar/actions/runs/52507648613 on `ccdeefd8e`, the commit this branch is based on.
+    - **Fix:** expect `ui-autopop@example.com` and `allowed@example.com` in `.tasks/config.yml`, and no `members` in the project's config. From reading the test and the code, the product code needs no change; I did not run it locally.
+    - **Other CI jobs:** all passed in that run, including Rust Quality Checks and UI Unit Tests. The comment before this one marks lint and `test:agent` as failed too, but only the Smoke Tests job failed.
+    - **Why it was missed:** the fix and review ran `npm run test:changed`, and this spec was not among the 4 tests that passed there.
+    - `main` has moved on by 3 commits (DEV-2285, DEV-2286, DEV-2290), so the next merge rebases. Nothing was landed or pushed to `main`.
+  report:
+    checks:
+    - command: npm run -s smoke
+      result: failed
+      reason: '1 of 526 tests, on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509352189'
+    next: 'Fix agent: update the auto-populate test in smoke/tests/ui.members.smoke.spec.ts to the new rule, run that spec, then hand back for review and merge'
+  job: job-20261229T111832.225Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A172127803af7d9a1cf78be940d6c6c340a093ad0fabfab9f6e63b7c286155118
 description: |-
   When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
 
@@ -113,6 +151,7 @@ description: |-
   - [x] `docs/help/config.md` and `docs/help/precedence.md` say where a new name is written.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T09:50:39.674072+00:00
   actor: claude
@@ -183,4 +222,25 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T12:01:38.174021+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286","DEV-2290"]}'
+- at: 2026-12-29T12:01:44.783165+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A172127803af7d9a1cf78be940d6c6c340a093ad0fabfab9f6e63b7c286155118
+- at: 2026-12-29T12:02:24.173462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2285"]}'
+- at: 2026-12-29T12:02:41.471097+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

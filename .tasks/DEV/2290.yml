@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:40:12.391677+00:00
-modified: 2026-12-29T10:40:27.680564+00:00
+modified: 2026-12-29T12:01:38.799434+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-1568
   - DEV-2291
   - DEV-2297
+  - DEV-2286
+  - DEV-2293
 comments:
 - date: 2026-12-29T10:12:37.822168+00:00
   author: claude
@@ -108,6 +110,34 @@ comments:
       result: passed
     next: 'Merge after DEV-2291 using the conflict resolution in comment #2'
   job: job-20261229T103246.901Z-18
+- date: 2026-12-29T12:01:28.935811+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2290` is in `main`.
+
+    - Rebased `agent/DEV-2290` onto `main` (`ccdeefd8e7e8`): `42d8b3344b69`
+    - Waited 21 min after CI for the merge of DEV-2286 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `42d8b3344b69`: https://github.com/localtaskrepo/lotar/actions/runs/52509506641
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2290` onto `main` (`34a5606475fe`): `c812fd0f7972`
+    - The CI run passed on `42d8b3344b69`, and the rebase onto `main` was clean: `c812fd0f7972` landed without a new run
+    - Fast-forwarded `main` to `c812fd0f7972`
+    - Amended the pending `.tasks` changes into the merged commit: `446a6270459d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 446a62704
+      what: 'DEV-2290 Search returns tickets with similar words although others match exactly: lotar list hint finds 1,153 tickets, 87 contain it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509506641, on `42d8b3344b69` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509506641, on `42d8b3344b69` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52509506641, on `42d8b3344b69` before a clean rebase'
 references:
 - file: crates/lotar-core/src/utils/text_search.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa6ea5d0682ddb7898cd5afc778ad8f5b0ffca942b6e930e283ca74338e5151d
@@ -159,6 +189,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-29T09:40:23.635776+00:00
   actor: claude
@@ -279,4 +310,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2297"]}'
+- at: 2026-12-29T12:01:31.105493+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286"]}'
+- at: 2026-12-29T12:01:38.172947+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2293"]}'
+- at: 2026-12-29T12:01:38.799434+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude
