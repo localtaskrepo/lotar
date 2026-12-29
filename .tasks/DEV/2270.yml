@@ -1,17 +1,17 @@
 title: 'lotar scan: the second TODO comment on a line never gets a ticket, though the dry run and lotar verify say it will'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:39:19.938740+00:00
-modified: 2026-12-29T08:52:57.929738+00:00
+modified: 2026-12-29T09:28:49.980967+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2268
   - DEV-2264
   - DEV-2266
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:57:19.202996+00:00
   author: claude
@@ -106,6 +106,47 @@ comments:
       reason: 173 UI specs and 13 smoke specs (26 tests)
     next: merge agent/DEV-2270
   job: job-20261229T083230.414Z-20
+- date: 2026-12-29T09:24:26.205728+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2270` is in `main`.
+
+    - Rebased `agent/DEV-2270` onto `main` (`6f92c54afdaf`): `490221f10a6f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 24 min on `490221f10a6f`: https://github.com/localtaskrepo/lotar/actions/runs/52486770003
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2270` onto `main` (`3179d52ca411`): `ac08d40b394d`
+    - The CI run passed on `490221f10a6f`, and the rebase onto `main` was clean: `ac08d40b394d` landed without a new run
+    - Fast-forwarded `main` to `ac08d40b394d`
+    - Amended the pending `.tasks` changes into the merged commit: `d598114c6021`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2280.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d598114c6
+      what: 'DEV-2270 lotar scan: the second TODO comment on a line never gets a ticket, though the dry run and lotar verify say it will'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486770003, on `490221f10a6f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486770003, on `490221f10a6f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486770003, on `490221f10a6f` before a clean rebase'
+- date: 2026-12-29T09:28:27.164122+00:00
+  author: automation
+  text: DEV-2270 is on main (`@localtaskrepo/lotar` at `d598114c6`, `step lotar` at `d598114c6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d598114c602178092009e1300936113bc5191186
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9
 - attachment: scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png
@@ -121,6 +162,8 @@ references:
 - attachment: scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png
 - attachment: scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57c109e21df77cf1f40668e4599a1706570035f53c0ef37f5356f25c79402bba
+releases:
+- 34
 description: |-
   When one source line holds two TODO comments, `lotar scan` creates a ticket for the first only. The second never gets one, and nothing says so: the dry run promises two tickets, the real run reports the second as up to date, and `lotar verify` keeps saying that `lotar scan` would create it. Found in the spare pass DEV-2268.
 
@@ -429,5 +472,44 @@ history:
     new: '@merge'
   - field: tags
     old: scan, spare, ui, review-passed
+    new: scan, spare, ui
+- at: 2026-12-29T09:24:27.458553+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare, ui
+    new: scan, spare, ui, live-pending
+- at: 2026-12-29T09:28:25.407075+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T09:28:28.630200+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T09:28:31.061267+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, ui, live-pending
+    new: scan, spare, ui, live-closing
+- at: 2026-12-29T09:28:33.272219+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T09:28:49.496651+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T09:28:49.980967+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, ui, live-closing
     new: scan, spare, ui
 fix_provider: claude

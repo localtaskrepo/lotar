@@ -22,23 +22,59 @@ pub fn load_home_automation() -> LoTaRResult<Option<AutomationFile>> {
     load_automation_from_path(&path)
 }
 
+/// The lock file around reading a scope's automation file and writing it again.
+const AUTOMATION_LOCK_NAME: &str = "automation";
+/// The version of a scope without an automation file.
+const NO_FILE_VERSION: &str = "none";
+
+/// A scope's name and file: the project's, else the repository's.
+fn scope_file(tasks_dir: &Path, project: Option<&str>) -> (&'static str, PathBuf) {
+    match project {
+        Some(prefix) => ("project", crate::utils::paths::project_automation_path(tasks_dir, prefix)),
+        None => ("global", crate::utils::paths::global_automation_path(tasks_dir)),
+    }
+}
+
+/// The file's bytes, `None` when there is no file.
+fn read_if_exists(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(content) => Ok(Some(content)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// What a client sends back with its save to show which file it read (DEV-2266).
+/// A leading byte order mark doesn't count: a marked file reads like a plain one (DEV-2034).
+fn version_of(content: Option<&[u8]>) -> String {
+    const BOM: &[u8] = "\u{feff}".as_bytes();
+    content.map_or_else(|| NO_FILE_VERSION.to_string(), |content| blake3::hash(content.strip_prefix(BOM).unwrap_or(content)).to_hex().to_string())
+}
+
 /// Save the rules of a scope (the project's file, else the repository's) and
 /// say whether the file changed (DEV-102: the same rules leave it untouched).
 /// A current file that doesn't parse strictly refuses the save, which would
-/// delete what lotar can't read from it (DEV-1587). A trusted workspace stays
-/// trusted.
-pub fn save_automation(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile) -> LoTaRResult<bool> {
-    let (scope, path) = match project {
-        Some(prefix) => ("project", crate::utils::paths::project_automation_path(tasks_dir, prefix)),
-        None => ("global", crate::utils::paths::global_automation_path(tasks_dir)),
-    };
-    let existing = match fs::read_to_string(&path) {
-        Ok(content) => Some(content),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => return Err(LoTaRError::ValidationError(format!("Failed to read the current {scope} automation file: {err}"))),
-    };
+/// delete what lotar can't read from it (DEV-1587). With `expected_version`,
+/// so does a file that is no longer the one [`load_scope_strict`] read
+/// (DEV-2266). A trusted workspace stays trusted.
+pub fn save_automation(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, expected_version: Option<&str>) -> LoTaRResult<bool> {
+    let (scope, path) = scope_file(tasks_dir, project);
+    let dir = path.parent().unwrap_or(tasks_dir);
+    fs::create_dir_all(dir)?;
+    if crate::utils::paths::global_config_path(tasks_dir).is_file() {
+        crate::storage::manager::ensure_runtime_gitignore(tasks_dir);
+    }
+    let _lock = crate::storage::safety::acquire_storage_lock(dir, AUTOMATION_LOCK_NAME)?;
+    let unreadable = |err: &dyn std::fmt::Display| LoTaRError::ValidationError(format!("Failed to read the current {scope} automation file: {err}"));
+    let existing = read_if_exists(&path).map_err(|err| unreadable(&err))?;
+    if expected_version.is_some_and(|expected| expected != version_of(existing.as_deref())) {
+        return Err(LoTaRError::Conflict(format!(
+            "The {scope} automation rules changed since they were loaded; nothing was saved. Load them again and repeat your change"
+        )));
+    }
     let payload = match existing {
         Some(content) => {
+            let content = String::from_utf8(content).map_err(|err| unreadable(&err))?;
             let content = crate::utils::yaml::without_bom(&content);
             let current = serde_yaml_ng::from_str::<AutomationFile>(content).map_err(|err| {
                 // The lenient parse names the rule.
@@ -136,22 +172,18 @@ pub fn files_effectively_equal(a: &AutomationFile, b: &AutomationFile) -> bool {
         && a.automation.shared() == b.automation.shared()
 }
 
-/// The repository's automation file exactly as written: a key lotar doesn't know fails it (`config validate`).
-pub fn load_global_automation_strict(tasks_dir: &Path) -> LoTaRResult<Option<AutomationFile>> {
-    load_strict(&crate::utils::paths::global_automation_path(tasks_dir))
-}
-
-/// The project's automation file exactly as written, like [`load_global_automation_strict`].
-pub fn load_project_automation_strict(tasks_dir: &Path, project: &str) -> LoTaRResult<Option<AutomationFile>> {
-    load_strict(&crate::utils::paths::project_automation_path(tasks_dir, project))
-}
-
-fn load_strict(path: &Path) -> LoTaRResult<Option<AutomationFile>> {
-    if !path.exists() {
-        return Ok(None);
-    }
-    let content = fs::read_to_string(path)?;
-    crate::utils::yaml::from_str::<AutomationFile>(&content).map(Some).map_err(LoTaRError::from)
+/// A scope's automation file (the project's, else the repository's) exactly as
+/// written: a key lotar doesn't know fails it (`config validate`). `None` when
+/// there is no file.
+pub fn load_scope_strict(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<(Option<AutomationFile>, String)> {
+    let content = read_if_exists(&scope_file(tasks_dir, project).1)?;
+    let version = version_of(content.as_deref());
+    let Some(content) = content else {
+        return Ok((None, version));
+    };
+    let content = String::from_utf8(content).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
+    let file = crate::utils::yaml::from_str::<AutomationFile>(&content).map_err(LoTaRError::from)?;
+    Ok((Some(file), version))
 }
 
 fn load_automation_from_path(path: &Path) -> LoTaRResult<Option<AutomationFile>> {

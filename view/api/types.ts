@@ -1922,11 +1922,15 @@ export interface AutomationInspectResponse {
     scope_yaml: string
     /** Left out when the rules that run are `scope_yaml` itself (DEV-1366). */
     effective_yaml?: string
+    /** The version of the scope's file, also when there is none: `expected_version` of a save. */
+    version: string
 }
 
 export interface AutomationSetRequest {
     yaml: string
     project?: string
+    /** The `version` that was loaded: 409 when the file changed since. */
+    expected_version?: string
 }
 
 export interface AutomationSetResponse {

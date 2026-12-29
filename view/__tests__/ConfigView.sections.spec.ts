@@ -306,4 +306,68 @@ describe('ConfigView sections (DEV-19)', () => {
         expect(wrapper.get('[data-section-link="sprints"]').find('.config-nav__badge--error').exists()).toBe(true)
         wrapper.unmount()
     })
+
+    describe('rules that changed since the page loaded (DEV-2266)', () => {
+        const rulesEditor = (wrapper: ReturnType<typeof mount>) =>
+            wrapper.findComponent({ name: 'AutomationRulesEditor' }) as any
+        async function click(wrapper: ReturnType<typeof mount>, label: string) {
+            await wrapper
+                .findAll('button')
+                .find((button) => button.text() === label)!
+                .trigger('click')
+            await flushPromises()
+        }
+
+        beforeEach(() => {
+            ;(api.inspectAutomation as any).mockResolvedValue({ source: 'global', scope_yaml: 'old', version: 'v1' })
+            ;(api.setConfig as any).mockResolvedValue({ updated: true, warnings: [], info: [], errors: [] })
+            ;(api.setAutomation as any).mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }))
+        })
+
+        it('says so, keeps the edits and reloads only the rules', async () => {
+            const { wrapper, vm } = await mountAt('/config?section=automation')
+            await rulesEditor(wrapper).vm.$emit('update:modelValue', 'mine')
+            await flushPromises()
+            await click(wrapper, 'Save changes')
+            expect(api.setAutomation).toHaveBeenLastCalledWith({
+                yaml: 'mine',
+                project: undefined,
+                expected_version: 'v1',
+            })
+            expect(wrapper.get('[role="alert"]').text()).toContain('rules changed since this page loaded')
+            expect(wrapper.get('[role="alert"]').text()).not.toContain('other settings')
+            expect(rulesEditor(wrapper).props('modelValue')).toBe('mine')
+
+            vm().form.defaultReporter = 'alice'
+            ;(api.inspectAutomation as any).mockResolvedValue({
+                source: 'global',
+                scope_yaml: 'theirs',
+                version: 'v2',
+            })
+            await click(wrapper, 'Reload rules')
+            await click(wrapper, 'Keep editing')
+            expect(rulesEditor(wrapper).props('modelValue')).toBe('mine')
+            await click(wrapper, 'Reload rules')
+            await click(wrapper, 'Discard changes')
+            expect(rulesEditor(wrapper).props('modelValue')).toBe('theirs')
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            expect(vm().form.defaultReporter).toBe('alice')
+            wrapper.unmount()
+        })
+
+        it('says that the other settings of the same save were saved', async () => {
+            const { wrapper, vm } = await mountAt('/config?section=defaults')
+            vm().form.defaultReporter = 'alice'
+            await rulesEditor(wrapper).vm.$emit('update:modelValue', 'mine')
+            await flushPromises()
+            await click(wrapper, 'Save changes')
+            expect(api.setConfig).toHaveBeenCalledTimes(1)
+            expect(wrapper.get('[role="alert"]').text()).toContain('other settings were saved')
+            const badge = (section: string) =>
+                wrapper.get(`[data-section-link="${section}"]`).find('.config-nav__badge--dirty').exists()
+            expect(badge('defaults')).toBe(false)
+            expect(badge('automation')).toBe(true)
+            wrapper.unmount()
+        })
+    })
 })

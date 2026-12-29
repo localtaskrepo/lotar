@@ -23,6 +23,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                         scope_exists: val.scope_exists,
                         scope_yaml: val.scope_yaml,
                         effective_yaml,
+                        version: val.version,
                     },
                 )
             }
@@ -46,8 +47,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(project) => project.flatten(),
             Err(e) => return bad_request(e),
         };
-        match AutomationService::set(resolver.path.as_path(), project.as_deref(), yaml) {
+        match AutomationService::set_expecting(resolver.path.as_path(), project.as_deref(), yaml, body.expected_version.as_deref()) {
             Ok(outcome) => config_write_response(&resolver, outcome.updated, &outcome.validation),
+            Err(LoTaRError::Conflict(message)) => conflict(&message),
             Err(e) => bad_request(e.to_string()),
         }
     });

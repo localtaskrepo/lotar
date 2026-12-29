@@ -21,6 +21,7 @@ The web UI's rule editor and `POST /api/automation/set` change only what differs
 - Comments and formatting stay. A removed rule takes the comment directly above it along; a comment set off by a blank line stays. A moved rule brings the comments above it.
 - A changed rule that can't be edited in place (an old spelling such as `triggers:`) is rewritten and loses the comments inside it; so are rules that use a YAML anchor (`&name`) the change takes away. A rule list written on one line (`rules: [...]`), or one that loses its last rule, is rewritten as a whole. Comments in the YAML a client sends aren't stored.
 - When the file holds something LoTaR can't read, such as a rule with a misspelled key, the save is refused, names the rule and leaves the file as it is: fix it in the file first. `lotar config validate` lists every problem.
+- A save from the web UI is refused when the file changed since the page loaded, for example when an agent added a rule. The page says so, keeps your unsaved edits and offers to reload the rules. An API client gets the same check when it sends the `version` from `GET /api/automation/show` as `expected_version`: the answer is `409`. Without that field the save replaces the rules, whatever the file holds.
 - The file is replaced atomically; a symbolic link stays a link, and the file it points to changes. A [trusted](trust.md) workspace stays trusted.
 
 ### Shared rules of a hub

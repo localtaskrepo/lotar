@@ -86,6 +86,8 @@
           </ul>
         </div>
 
+        <RulesChangedNotice v-if="rulesConflict" @reload="requestReload" />
+
         <AutomationRulesEditor
           v-model="scopeYaml"
           :effective-yaml="effectiveYaml"
@@ -261,6 +263,7 @@ import { showToast } from '../components/toast'
 import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
 import { loadAssigneeProfiles } from '../features/registry'
 import { formatProjectLabel } from '../utils/projectLabels'
+import RulesChangedNotice from '../components/automation/RulesChangedNotice.vue'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
 import HubScopeNote from '../components/HubScopeNote.vue'
 import UiButton from '../components/UiButton.vue'
@@ -276,6 +279,9 @@ const automationSource = ref('')
 const scopeYaml = ref('')
 const effectiveYaml = ref('')
 const baselineYaml = ref('')
+// The version of the file behind baselineYaml; a save names it, and answers 409 when the file changed since.
+const rulesVersion = ref<string>()
+const rulesConflict = ref(false)
 const savingRules = ref(false)
 const rulesSaveError = ref('')
 const saveWarnings = ref<string[]>([])
@@ -341,6 +347,7 @@ async function refresh() {
   loading.value = true
   error.value = ''
   rulesSaveError.value = ''
+  rulesConflict.value = false
   saveWarnings.value = []
   try {
     const [automationResponse, configResponse, profiles] = await Promise.all([
@@ -354,6 +361,7 @@ async function refresh() {
     scopeYaml.value = automationResponse.scope_yaml || ''
     effectiveYaml.value = automationResponse.effective_yaml || ''
     baselineYaml.value = automationResponse.scope_yaml || ''
+    rulesVersion.value = automationResponse.version
     configData.value = configResponse
     loadedScope.value = scope
   } catch (err) {
@@ -370,10 +378,12 @@ async function saveRules() {
   const request = generation
   savingRules.value = true
   rulesSaveError.value = ''
+  rulesConflict.value = false
   try {
     const response = await api.setAutomation({
       yaml: scopeYaml.value,
       project: scope || undefined,
+      expected_version: rulesVersion.value,
     })
     if (request !== generation) return
     if (response.errors?.length) {
@@ -385,7 +395,8 @@ async function saveRules() {
       saveWarnings.value = [...new Set(response.warnings ?? [])]
   } catch (err) {
     if (request !== generation) return
-    rulesSaveError.value = errorText(err)
+    if ((err as { status?: number } | null)?.status === 409) rulesConflict.value = true
+    else rulesSaveError.value = errorText(err)
   } finally {
     if (request === generation) savingRules.value = false
   }

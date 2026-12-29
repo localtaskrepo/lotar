@@ -39,6 +39,12 @@
     <div v-if="error" class="alert alert-error">{{ error }}</div>
     <div v-else-if="loading" class="alert alert-info">Loading configuration…</div>
 
+    <RulesChangedNotice
+      v-if="!loading && rulesConflict"
+      :settings-saved="rulesConflict.settingsSaved"
+      @reload="reloadRules"
+    />
+
     <div v-if="!loading && saveWarnings.length" class="alert alert-warning">
       <p class="alert-title">Configuration saved with warnings:</p>
       <ul>
@@ -719,6 +725,7 @@ import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
+import RulesChangedNotice from '../components/automation/RulesChangedNotice.vue'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
 import ConfigAppearanceSection from '../components/ConfigAppearanceSection.vue'
 import ConfigAutomationSection from '../components/ConfigAutomationSection.vue'
@@ -780,6 +787,9 @@ const error = computed(() => saveError.value ?? loadError.value)
 const automationScopeYaml = ref('')
 const automationEffectiveYaml = ref('')
 const automationBaselineYaml = ref('')
+// The version of the file behind the baseline; a save names it, and answers 409 when the file changed since.
+const automationVersion = ref<string>()
+const rulesConflict = ref<{ settingsSaved: boolean } | null>(null)
 const automationSource = ref('built_in')
 const automationScopeExists = ref(false)
 const automationLoading = ref(false)
@@ -1068,6 +1078,16 @@ async function handleReload() {
   await loadAutomation()
 }
 
+/** Load the rules again after a conflict; other unsaved settings stay. */
+async function reloadRules() {
+  if (
+    automationDirty.value &&
+    !(await confirmDiscard('Reloading the rules discards your rule changes. Other settings you have not saved stay.'))
+  )
+    return
+  await (isDirty.value ? loadAutomation() : handleReload())
+}
+
 async function loadAutomation() {
   automationLoading.value = true
   automationError.value = null
@@ -1076,6 +1096,8 @@ async function loadAutomation() {
     automationScopeYaml.value = response.scope_yaml || ''
     automationEffectiveYaml.value = response.effective_yaml || ''
     automationBaselineYaml.value = response.scope_yaml || ''
+    automationVersion.value = response.version
+    rulesConflict.value = null
     automationSource.value = response.source
     automationScopeExists.value = response.scope_exists
   } catch (err: unknown) {
@@ -1198,6 +1220,7 @@ function resetAll() {
   resetForm()
   automationScopeYaml.value = automationBaselineYaml.value
   automationError.value = null
+  rulesConflict.value = null
 }
 
 async function save() {
@@ -1217,6 +1240,8 @@ async function save() {
   saveError.value = null
   saveWarnings.value = []
   saveInfoMessages.value = []
+  rulesConflict.value = null
+  let settingsSaved = false
   try {
     if (hasConfigChanges) {
       const result = await api.setConfig({
@@ -1230,12 +1255,14 @@ async function save() {
       if (result.errors && result.errors.length) {
         throw new Error(result.errors.join('\n'))
       }
+      settingsSaved = true
     }
 
     if (automationDirty.value) {
       const result = await api.setAutomation({
         yaml: automationScopeYaml.value,
         project: isGlobal.value ? undefined : project.value,
+        expected_version: automationVersion.value,
       })
       saveWarnings.value.push(...(result.warnings || []))
       saveInfoMessages.value.push(...(result.info || []))
@@ -1261,6 +1288,15 @@ async function save() {
     await loadAutomation()
     saveError.value = null
   } catch (err: unknown) {
+    // Refused by the rules, not by the settings sent before them.
+    if (settingsSaved === hasConfigChanges && (err as { status?: number } | null)?.status === 409) {
+      rulesConflict.value = { settingsSaved }
+      if (settingsSaved) {
+        baseline.value = snapshotForm()
+        void refreshCompletionPoliciesForScope(isGlobal.value ? '' : project.value)
+      }
+      return
+    }
     saveError.value = errorMessage(err) || (typeof err === 'string' ? err : 'Unexpected error')
     saveWarnings.value = []
     saveInfoMessages.value = []

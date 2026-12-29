@@ -1,16 +1,45 @@
 title: 'Web sprint form: saving one change puts back the old goal, notes and capacity if someone changed them since the form opened'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T09:19:55.737464+00:00
-modified: 2026-12-29T09:20:34.848220+00:00
+modified: 2026-12-29T09:26:51.135399+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2281
   - DEV-2271
+comments:
+- date: 2026-12-29T09:26:35.717722+00:00
+  author: claude
+  text: |-
+    The sprint edit form now saves only what you changed, so a goal, note or capacity someone else changed meanwhile stays.
+
+    - **Reproduced in a browser first:** with the form open, goal, notes and points were changed over REST; saving a new name put `old goal` back and removed the other two. The same smoke test passes after the fix (`smoke/tests/ui.sprint-form-saving.smoke.spec.ts`).
+    - **Fix:** `updatePayload` in `view/composables/useSprintForm.ts` compares name, goal, notes, points, hours and grace period with the values the form opened with. Emptied fields are still sent and clear the value. Start, end and length stay one group.
+    - **Sprint without a name:** it stays without one when only another field was changed.
+    - **Nothing changed:** saving closes the form without a request, message or list refresh (`useSprintDialogs.ts`).
+    - **Unit tests:** 14 failed before the fix, including one per field; all pass now. Creating a sprint is unchanged.
+    - **Docs:** one sentence in `docs/help/sprints.md`.
+    - No page, component or style changed, so no screenshots. No overlap with `main` or with other running threads.
+  report:
+    commits:
+    - hash: 4e9154e62
+      what: sprint edit form sends only the changed fields
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui (3 sprint form specs)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T092018.841Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
 description: |-
@@ -80,3 +109,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
+- at: 2026-12-29T09:26:51.135399+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

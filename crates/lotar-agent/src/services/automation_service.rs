@@ -412,6 +412,8 @@ pub struct AutomationInspectResult {
     pub scope_exists: bool,
     pub scope_yaml: String,
     pub effective_yaml: String,
+    /// The version of the scope's file, for [`AutomationService::set_expecting`].
+    pub version: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -450,22 +452,15 @@ impl AutomationService {
         let (effective, source) = load_effective_automation(tasks_dir, project, Some(&config))?;
         // The scope's file is what the rule editor saves back, so it is read strictly (DEV-1165): the lenient
         // runtime load leaves out a rule with a key lotar doesn't know, and a save would delete that rule.
-        let strict = |loaded: LoTaRResult<Option<AutomationFile>>| {
-            loaded.map_err(|e| {
-                LoTaRError::ValidationError(format!("The automation file doesn't parse: {e}. Fix it in the file; `lotar config validate` lists every problem"))
-            })
-        };
-        let scope_file = match (scope, project) {
-            (AutomationScope::Project, Some(prefix)) => strict(automation_persistence::load_project_automation_strict(tasks_dir, prefix))?,
-            (AutomationScope::Global, _) => strict(automation_persistence::load_global_automation_strict(tasks_dir))?,
-            _ => None,
-        };
+        let (scope_file, version) = automation_persistence::load_scope_strict(tasks_dir, project).map_err(|e| {
+            LoTaRError::ValidationError(format!("The automation file doesn't parse: {e}. Fix it in the file; `lotar config validate` lists every problem"))
+        })?;
 
         let scope_exists = scope_file.is_some();
         let scope_yaml = automation_persistence::to_canonical_yaml(&scope_file.unwrap_or_default())?;
         let effective_yaml = automation_persistence::to_canonical_yaml(&effective)?;
 
-        Ok(AutomationInspectResult { scope, source, scope_exists, scope_yaml, effective_yaml })
+        Ok(AutomationInspectResult { scope, source, scope_exists, scope_yaml, effective_yaml, version })
     }
 
     /// A line saying the instance's shared rules are off or cut to a list for
@@ -528,10 +523,7 @@ impl AutomationService {
     /// Check the automation file of a scope (the project's, else the
     /// repository's) as saving it would; `None` when there is no file.
     pub fn validate_scope(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<Option<ValidationResult>> {
-        let file = match project {
-            Some(prefix) => automation_persistence::load_project_automation_strict(tasks_dir, prefix)?,
-            None => automation_persistence::load_global_automation_strict(tasks_dir)?,
-        };
+        let (file, _) = automation_persistence::load_scope_strict(tasks_dir, project)?;
         let Some(file) = file else {
             return Ok(None);
         };
@@ -539,7 +531,14 @@ impl AutomationService {
         Ok(Some(validate_file(tasks_dir, project, &file, &config)))
     }
 
+    /// Save the rules of a scope, whatever its file holds now.
     pub fn set(tasks_dir: &Path, project: Option<&str>, yaml: &str) -> LoTaRResult<AutomationSetOutcome> {
+        Self::set_expecting(tasks_dir, project, yaml, None)
+    }
+
+    /// [`Self::set`], refused as a conflict when the scope's file is no longer
+    /// the one with `expected_version` ([`AutomationInspectResult::version`]).
+    pub fn set_expecting(tasks_dir: &Path, project: Option<&str>, yaml: &str, expected_version: Option<&str>) -> LoTaRResult<AutomationSetOutcome> {
         let file: AutomationFile = crate::utils::yaml::from_str(yaml).map_err(LoTaRError::from)?;
         let config = resolve_config_for_project(tasks_dir, project)?;
         let validation = validate_file(tasks_dir, project, &file, &config);
@@ -547,7 +546,7 @@ impl AutomationService {
             return Err(LoTaRError::ValidationError(validation.to_string()));
         }
 
-        let updated = automation_persistence::save_automation(tasks_dir, project, &file)?;
+        let updated = automation_persistence::save_automation(tasks_dir, project, &file, expected_version)?;
         Ok(AutomationSetOutcome { updated, validation })
     }
 

@@ -40,8 +40,9 @@ pub enum LoTaRError {
     Config(ConfigError),
     /// A complete message for the reader, shown without a prefix.
     Message(String),
-    /// The task changed since the caller read it (`expected_modified` no
-    /// longer matches, DEV-301). Nothing was written.
+    /// What the caller read changed since: a task (`expected_modified`,
+    /// DEV-301) or the automation rules (`expected_version`, DEV-2266).
+    /// Nothing was written.
     Conflict(String),
     /// The sprint file is gone but the task reference check or cleanup
     /// after it failed (DEV-1253): a retry finds no sprint, so callers name

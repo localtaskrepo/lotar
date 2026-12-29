@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T08:36:51.061981+00:00
-modified: 2026-12-29T08:59:49.953163+00:00
+modified: 2026-12-29T09:24:12.415544+00:00
 effort: 2.29pt
 comments:
 - date: 2026-12-29T08:59:37.994200+00:00
@@ -40,6 +40,7 @@ comments:
   job: job-20261229T084001.343Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7423388ac23747ce92409ecc1a7ee29af1ad085419a9db4ac6cfd896ffccfb16
 description: |-
   Found on STD-1574 (standards), 2026-12-29.
 
@@ -92,4 +93,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T09:24:12.415544+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7423388ac23747ce92409ecc1a7ee29af1ad085419a9db4ac6cfd896ffccfb16
 fix_provider: claude

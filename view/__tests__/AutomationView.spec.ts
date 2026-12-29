@@ -79,6 +79,14 @@ async function choose(wrapper: ReturnType<typeof mount>, label: 'Keep editing' |
     await flushPromises()
 }
 
+async function click(wrapper: ReturnType<typeof mount>, label: string) {
+    await wrapper
+        .findAll('button')
+        .find((button) => button.text() === label)!
+        .trigger('click')
+    await flushPromises()
+}
+
 const editor = (wrapper: ReturnType<typeof mount>) => wrapper.get('.rules-editor-stub').element as HTMLTextAreaElement
 
 describe('AutomationView unsaved rule guards', () => {
@@ -188,6 +196,47 @@ describe('AutomationView unsaved rule guards', () => {
         await wrapper.get('select[aria-label="Project scope"]').setValue('APP')
         await flushPromises()
         expect(wrapper.find('.alert-warning').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('says the rules changed since the page loaded, keeps the edit and offers a reload (DEV-2266)', async () => {
+        vi.mocked(api.inspectAutomation).mockResolvedValue({ ...automation(''), version: 'v1' } as any)
+        vi.mocked(api.setAutomation).mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }))
+        const { wrapper } = await mountView()
+        await wrapper.get('.rules-editor-stub').setValue('rules: [] # mine\n')
+        await click(wrapper, 'Save rules')
+        expect(api.setAutomation).toHaveBeenLastCalledWith({
+            yaml: 'rules: [] # mine\n',
+            project: undefined,
+            expected_version: 'v1',
+        })
+        expect(wrapper.get('[role="alert"]').text()).toContain('rules changed since this page loaded')
+        expect(editor(wrapper).value).toBe('rules: [] # mine\n')
+
+        // The reload asks before it drops the edit.
+        await click(wrapper, 'Reload rules')
+        await choose(wrapper, 'Keep editing')
+        expect(editor(wrapper).value).toBe('rules: [] # mine\n')
+        expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+
+        vi.mocked(api.inspectAutomation).mockResolvedValue({ ...automation('theirs'), version: 'v2' } as any)
+        await click(wrapper, 'Reload rules')
+        await choose(wrapper, 'Discard changes')
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+        expect(editor(wrapper).value).toBe('rules: # theirs\n')
+        wrapper.unmount()
+    })
+
+    it('sends the new version with a second save (DEV-2266)', async () => {
+        vi.mocked(api.setAutomation).mockResolvedValue({ errors: [] } as any)
+        vi.mocked(api.inspectAutomation).mockResolvedValueOnce({ ...automation(''), version: 'v1' } as any)
+        vi.mocked(api.inspectAutomation).mockResolvedValue({ ...automation(''), version: 'v2' } as any)
+        const { wrapper } = await mountView()
+        for (const version of ['v1', 'v2']) {
+            await wrapper.get('.rules-editor-stub').setValue(`rules: [] # ${version}\n`)
+            await click(wrapper, 'Save rules')
+            expect(vi.mocked(api.setAutomation).mock.lastCall![0].expected_version).toBe(version)
+        }
         wrapper.unmount()
     })
 })

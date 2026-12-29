@@ -515,4 +515,66 @@ describe.concurrent('UI Automation page smoke tests', () => {
             await workspace.dispose();
         }
     });
+
+    it.for([
+        { page: 'Automations', path: '/automations', save: 'Save rules' },
+        { page: 'Configuration', path: '/config?section=automation', save: 'Save changes' },
+    ])('$page: keeps a rule added to the file since the page loaded (DEV-2266)', async ({ path, save }, { expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': BASE_CONFIG, '.tasks/automation.yml': SEED_RULES },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}${path}`, async (page) => {
+                    const added = `${SEED_RULES}    - name: Added meanwhile
+      on:
+        created:
+          add:
+            tags: [meanwhile]
+`;
+                    const saveButton = page.getByRole('button', { name: save, exact: true });
+                    const yaml = page.locator('textarea:not([readonly])').first();
+                    const renameRule = async (from: string, to: string) =>
+                        yaml.fill((await yaml.inputValue()).replace(from, to));
+
+                    await page.waitForSelector('.rule-card', { timeout: 15_000 });
+                    await page.getByText('Advanced YAML and rule engine settings', { exact: true }).click();
+                    await renameRule('Auto-tag bugs', 'My rename');
+                    await workspace.write('.tasks/automation.yml', added);
+                    await saveButton.click();
+
+                    const alert = page.getByRole('alert').filter({ hasText: 'rules changed since this page loaded' });
+                    await alert.waitFor();
+                    expect(await workspace.read('.tasks/automation.yml')).toBe(added);
+                    expect(await yaml.inputValue()).toContain('My rename');
+
+                    await alert.getByRole('button', { name: 'Reload rules', exact: true }).click();
+                    await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+                    await page.getByText('Added meanwhile').first().waitFor();
+                    expect(await alert.count()).toBe(0);
+
+                    // Two saves in a row work without a manual reload.
+                    await page.getByText('Advanced YAML and rule engine settings', { exact: true }).waitFor();
+                    for (const [from, to] of [
+                        ['Auto-tag bugs', 'First save'],
+                        ['First save', 'Second save'],
+                    ] as const) {
+                        if (!(await yaml.isVisible()))
+                            await page.getByText('Advanced YAML and rule engine settings', { exact: true }).click();
+                        await renameRule(from, to);
+                        await saveButton.click();
+                        await expect.poll(() => workspace.read('.tasks/automation.yml')).toContain(to);
+                        await page.locator('.rule-card').getByText(to).first().waitFor();
+                        await expect.poll(() => saveButton.isEnabled()).toBe(false);
+                    }
+                    expect(await workspace.read('.tasks/automation.yml')).toContain('Added meanwhile');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

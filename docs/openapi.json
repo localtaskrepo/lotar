@@ -3190,6 +3190,9 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -11072,13 +11075,18 @@
           "effective_yaml": {
             "type": "string",
             "description": "The rules that run for the scope; left out when they are scope_yaml itself."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the scope's automation file, also when there is none. Send it as expected_version with /api/automation/set."
           }
         },
         "required": [
           "scope",
           "source",
           "scope_exists",
-          "scope_yaml"
+          "scope_yaml",
+          "version"
         ]
       },
       "AutomationSetRequest": {
@@ -11091,6 +11099,10 @@
           "project": {
             "type": ["string", "null"],
             "description": "Prefix or full name of an existing project; the global rules when omitted"
+          },
+          "expected_version": {
+            "type": ["string", "null"],
+            "description": "The version from /api/automation/show. 409 when the scope's file changed since, was created or was deleted; nothing is saved. Without it the rules are saved regardless."
           }
         },
         "required": [

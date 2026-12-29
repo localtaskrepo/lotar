@@ -943,6 +943,9 @@ pub struct AutomationInspectResponse {
     /// itself, which on a large rule file halves the answer (DEV-1366).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effective_yaml: Option<String>,
+    /// The version of the scope's file, also when there is none: send it as
+    /// `expected_version` with the save (DEV-2266).
+    pub version: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -953,6 +956,10 @@ pub struct AutomationSetRequest {
     pub yaml: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub project: Option<String>,
+    /// The `version` the caller read: 409 when the scope's file changed since,
+    /// was created or was deleted. Without it the rules are saved regardless.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub expected_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
