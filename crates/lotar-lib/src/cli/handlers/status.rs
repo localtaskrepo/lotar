@@ -12,8 +12,8 @@ use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::services::description_edit::DescriptionEdit;
 use crate::services::running_jobs::running_job_for_ticket;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::{TaskService, TaskUpdateReceipt};
 use crate::types::TaskStatus;
 use crate::workspace::TasksDirectoryResolver;
@@ -155,7 +155,7 @@ fn handle_set_status(
     let patch = TaskUpdate { status: Some(validated_status.to_string()), assignee: new_assignee, ..TaskUpdate::default() };
 
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default()).map_err(TaskStorageAction::Update.map_err(full_id))?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default()).map_err(TaskStorageAction::Update.map_err(full_id))?;
         render_status_preview(renderer, full_id, &old_status, &validated_status, resolved_assignee.as_deref(), named.as_ref(), explain);
         return Ok(());
     }

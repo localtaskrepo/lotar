@@ -17,6 +17,7 @@ use crate::config::types::{AgentPlannerConfig, AgentPlannerStart, ResolvedConfig
 use crate::errors::AgentResult;
 use crate::services::agent_usage_history::UsageRecord;
 use crate::services::provider_usage::UsageReading;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::{TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
 use jiff::Timestamp;
@@ -961,20 +962,20 @@ fn holds(provider: &str, overviews: &[crate::api_types::AgentQueueOverview]) -> 
 fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> AgentResult<()> {
     let mut storage = Storage::new(folder);
     let task = TaskService::get(&storage, id, None)?;
-    let context = || TaskUpdateContext { emit_api_event: true, any_tag: true, ..TaskUpdateContext::default() };
+    let context = |edit: TaskEdit| TaskUpdateContext { edit: Some(edit), emit_api_event: true, any_tag: true, ..TaskUpdateContext::default() };
     let mut patch = TaskUpdate::default();
+    let mut edit = TaskEdit::default();
     if let Some(tag) = &how.tag {
-        let mut tags: Vec<String> = task.tags.iter().filter(|existing| !existing.eq_ignore_ascii_case(tag)).cloned().collect();
-        if tags.len() != task.tags.len() {
-            TaskService::update_with_context(&mut storage, id, TaskUpdate { tags: Some(tags.clone()), ..TaskUpdate::default() }, context())?;
+        if task.tags.iter().any(|existing| existing.eq_ignore_ascii_case(tag)) {
+            let removal = TaskEdit { remove_tags: vec![tag.clone()], ..TaskEdit::default() };
+            TaskService::update_with_context(&mut storage, id, TaskUpdate::default(), context(removal))?;
         }
-        tags.push(tag.clone());
-        patch.tags = Some(tags);
+        edit.add_tags.push(tag.clone());
     }
     if let Some(assign) = &how.assign {
         patch.assignee = Some(assign.clone());
     }
-    TaskService::update_with_context(&mut storage, id, patch, context())?;
+    TaskService::update_with_context(&mut storage, id, patch, context(edit))?;
     Ok(())
 }
 

@@ -7,6 +7,7 @@ use crate::cli::handlers::task::mutation::{LoadedTask, ensure_membership, load_t
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_list::TaskQueryInput;
 use crate::services::task_service::{TaskService, TaskUpdateReceipt};
 use crate::types::custom_value_string;
@@ -187,6 +188,9 @@ fn edit_one(
 
     // Build a TaskUpdate from validated args
     let mut patch = crate::api_types::TaskUpdate::default();
+    // Made on the task as it is stored when the change is written, so edits
+    // at the same time all stay (DEV-2255).
+    let mut edit = TaskEdit { description: description_edit(args), remove_tags: untag.clone(), ..TaskEdit::default() };
 
     if let Some(title) = title {
         task.title = title.clone();
@@ -251,50 +255,19 @@ fn edit_one(
         patch.description = Some(description.clone());
     }
 
-    if !tags.is_empty() {
-        for value in tags {
-            for tag in validator.validate_tag_list(value).map_err(|e| format!("Tag validation failed: {}", e))? {
-                if !task.tags.contains(&tag) {
-                    task.tags.push(tag);
-                }
-            }
-        }
-        patch.tags = Some(task.tags.clone());
+    for value in tags {
+        edit.add_tags.extend(validator.validate_tag_list(value).map_err(|e| format!("Tag validation failed: {}", e))?);
     }
 
-    // `--untag` removes tags (DEV-283); matching ignores case. A comma list
-    // removes the tag saved as typed, `a,b`, else each of its parts (DEV-1790).
-    if !untag.is_empty() {
-        let mut gone: Vec<&str> = Vec::new();
-        for value in untag {
-            let whole = value.trim();
-            if task.tags.iter().any(|tag| tag.eq_ignore_ascii_case(whole)) {
-                gone.push(whole);
-            } else {
-                gone.extend(crate::utils::tags::split_tag_list(whole));
-            }
-        }
-        task.tags.retain(|tag| !gone.iter().any(|gone| gone.eq_ignore_ascii_case(tag)));
-        patch.tags = Some(task.tags.clone());
-    }
-
-    if !fields.is_empty() {
-        let mut merged = task.custom_fields.clone();
-        for (key, value) in fields {
-            // `=` drops a field stored without a name, which no new field may be.
-            let validated_key = if key.is_empty() && value.trim().is_empty() {
-                String::new()
-            } else {
-                validator.validate_custom_field_name(key).map_err(|e| format!("Custom field validation failed for '{}': {}", key, e))?
-            };
-            // `key=` drops the field, as in `task move` (DEV-394).
-            merged.retain(|existing, _| !existing.trim().eq_ignore_ascii_case(&validated_key));
-            if !value.trim().is_empty() {
-                merged.insert(validated_key, custom_value_string(value.clone()));
-            }
-        }
-        task.custom_fields = merged.clone();
-        patch.custom_fields = Some(merged);
+    for (key, value) in fields {
+        // `=` drops a field stored without a name, which no new field may be.
+        let validated_key = if key.is_empty() && value.trim().is_empty() {
+            String::new()
+        } else {
+            validator.validate_custom_field_name(key).map_err(|e| format!("Custom field validation failed for '{}': {}", key, e))?
+        };
+        // `key=` drops the field, as in `task move` (DEV-394).
+        edit.fields.push((validated_key, (!value.trim().is_empty()).then(|| custom_value_string(value.clone()))));
     }
 
     #[expect(clippy::drop_non_drop, reason = "marks where the validator's borrow ends before the configuration is used again")]
@@ -304,19 +277,18 @@ fn edit_one(
     ensure_membership(&ctx, &task, &project_prefix)?;
 
     if dry_run {
-        let edit = description_edit(args);
-        let with_description = description.is_some() || !edit.is_empty();
+        let with_description = description.is_some() || !edit.description.is_empty();
         let (before, after) = TaskService::preview_update(&ctx.storage, &full_id, patch, &edit)?;
-        if !edit.is_empty() {
-            task.description = Some(edit.apply(task.description.as_deref())?);
-        }
+        let mut edited = crate::api_types::TaskUpdate::default();
+        edit.compose(task.description.as_deref(), &task.tags, &task.custom_fields, &mut edited)?;
+        task.description = edited.description.or(task.description);
+        task.tags = edited.tags.unwrap_or(task.tags);
         render_edit_preview(renderer, id, &task, with_description, (&before, &after));
         return Ok(None);
     }
 
     renderer.log_debug("edit: persisting edits via TaskService");
-    let receipt =
-        crate::services::instance_writes::update_with_edit(&mut ctx.storage, &full_id, patch, description_edit(args), &|note| renderer.log_info(note))?;
+    let receipt = crate::services::instance_writes::update_with_edit(&mut ctx.storage, &full_id, patch, edit, &|note| renderer.log_info(note))?;
     Ok(Some((full_id, receipt)))
 }
 

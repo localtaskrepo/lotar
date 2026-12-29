@@ -10,8 +10,8 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::services::description_edit::DescriptionEdit;
 use crate::services::running_jobs::running_job_for_ticket;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -146,7 +146,7 @@ fn handle_set_assignee(
 
     let patch = TaskUpdate { assignee: Some(validated.clone()), ..TaskUpdate::default() };
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default())?;
         render_assignee_dry_run(renderer, full_id, previous.as_deref(), Some(validated.as_str()), explain);
         return Ok(());
     }

@@ -8,7 +8,7 @@ use crate::cli::handlers::task::render::{
 };
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -89,7 +89,7 @@ fn handle_clear_effort(
     // An empty value clears it.
     let patch = TaskUpdate { effort: Some(String::new()), ..TaskUpdate::default() };
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default())?;
         render_effort_preview(renderer, full_id, previous.as_deref(), None, explain, "Would clear task effort");
         return Ok(());
     }
@@ -120,7 +120,7 @@ fn handle_set_effort(
 
     let patch = TaskUpdate { effort: Some(normalized.clone()), ..TaskUpdate::default() };
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default())?;
         render_effort_preview(renderer, full_id, previous.as_deref(), Some(normalized.as_str()), explain, "Would update task effort");
         return Ok(());
     }

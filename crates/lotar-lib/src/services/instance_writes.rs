@@ -16,8 +16,8 @@ use crate::api_types::{
     ApiErrorDetails, DroppedJob, JobOutcome, TaskCommentResponse, TaskCreate, TaskDTO, TaskDeleteResponse, TaskMoveRequest, TaskMoveResponse, TaskUpdate,
 };
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::description_edit::DescriptionEdit;
 use crate::services::finding_service::{AddOptions, Added, FindingService};
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_questions::{AddedComment, CommentRequest};
 use crate::services::task_service::{TaskService, TaskUpdateContext, TaskUpdateReceipt};
 use crate::storage::manager::Storage;
@@ -34,7 +34,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 /// Pause before a request refused over a busy storage lock is sent again.
 const BUSY_PAUSE: Duration = Duration::from_millis(100);
-/// How often a description edit is made again because the task changed
+/// How often an edit is made again because the task changed
 /// between reading and writing it.
 const EDIT_ATTEMPTS: usize = 50;
 
@@ -479,29 +479,25 @@ pub fn update_as_named(storage: &mut Storage, id: &str, patch: TaskUpdate, keep_
     TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { keep_assignee, ..TaskUpdateContext::default() })
 }
 
-/// [`update`] that also makes `edit` on the description as it is stored when
-/// the change is written (DEV-1553). REST takes only whole descriptions, so
-/// through an instance the edited one is sent for the task as read, and made
-/// again when the task changed meanwhile.
-pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, edit: DescriptionEdit, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
+/// [`update`] that also makes `edit` on the task as it is stored when the
+/// change is written (DEV-1553, DEV-2255). REST takes only whole descriptions,
+/// tag lists and custom fields, so through an instance the edited ones are
+/// sent for the task as read, and made again when the task changed meanwhile.
+pub fn update_with_edit(storage: &mut Storage, id: &str, patch: TaskUpdate, edit: TaskEdit, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
     if edit.is_empty() {
         return update(storage, id, patch, note);
     }
     let project = project_of(&storage.root_path, id);
-    let instance = if patch.description.is_none() { instance_for(&storage.root_path, project.as_deref(), note) } else { None };
-    let Some(instance) = instance else {
-        // Also refuses an edit next to a new description.
+    let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) else {
         return edit_here(storage, id, patch, edit);
     };
     let mut before = TaskService::get(storage, id, project.as_deref())?;
     let mut attempt = 1;
     loop {
-        patch.description = Some(edit.apply(before.description.as_deref())?);
-        match instance.update(id, &patch, Some(&before.modified), false) {
-            Ok(None) => {
-                patch.description = None;
-                return edit_here(storage, id, patch, edit);
-            }
+        let mut edited = patch.clone();
+        edit.compose(before.description.as_deref(), &before.tags, &before.custom_fields, &mut edited)?;
+        match instance.update(id, &edited, Some(&before.modified), false) {
+            Ok(None) => return edit_here(storage, id, patch, edit),
             Ok(Some(UpdateAnswer { dto, deferred, dropped_job })) => {
                 return Ok(TaskUpdateReceipt { changed: before.modified != dto.modified, dto, deferred, dropped_job });
             }
@@ -519,8 +515,8 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
 }
 
 /// Make `edit` in the files here.
-fn edit_here(storage: &mut Storage, id: &str, patch: TaskUpdate, edit: DescriptionEdit) -> LoTaRResult<TaskUpdateReceipt> {
-    TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { description_edit: Some(edit), ..TaskUpdateContext::default() })
+fn edit_here(storage: &mut Storage, id: &str, patch: TaskUpdate, edit: TaskEdit) -> LoTaRResult<TaskUpdateReceipt> {
+    TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { edit: Some(edit), ..TaskUpdateContext::default() })
 }
 
 /// [`TaskService::add_comment_request`], through the running instance when

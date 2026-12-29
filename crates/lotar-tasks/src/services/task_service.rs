@@ -333,9 +333,9 @@ pub struct TaskUpdateContext {
     /// `modified`, as task responses show it, equals this (an optimistic
     /// precondition, DEV-301).
     pub expected_modified: Option<String>,
-    /// Change the description as it is stored when the update is written
-    /// (DEV-1553); refused in a patch that also sets it.
-    pub description_edit: Option<super::description_edit::DescriptionEdit>,
+    /// Change the description, tags and custom fields as they are stored when
+    /// the update is written (DEV-1553, DEV-2255).
+    pub edit: Option<super::task_edit::TaskEdit>,
     /// Run automation on the saved task.
     pub run_automation: bool,
     /// Apply status and assignee changes also while someone holds the
@@ -363,7 +363,7 @@ impl TaskUpdateContext {
         Self {
             question_answer: None,
             expected_modified: None,
-            description_edit: None,
+            edit: None,
             run_automation: false,
             bypass_work_lease: true,
             enforce_review_owner: false,
@@ -380,7 +380,7 @@ impl Default for TaskUpdateContext {
         Self {
             question_answer: None,
             expected_modified: None,
-            description_edit: None,
+            edit: None,
             run_automation: true,
             bypass_work_lease: false,
             enforce_review_owner: true,
@@ -1436,8 +1436,7 @@ impl TaskService {
         }
         let mut held = TaskUpdate { status: patch.status.clone(), assignee: patch.assignee.clone(), ..TaskUpdate::default() };
         let answering = context.question_answer.is_some();
-        let retry_context =
-            TaskUpdateContext { question_answer: None, expected_modified: None, description_edit: None, bypass_work_lease: true, ..context.clone() };
+        let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, edit: None, bypass_work_lease: true, ..context.clone() };
         let mut deferred = None;
         // Tasks parsed and other repos' tickets resolved before the locks;
         // the update tries again when they changed meanwhile (DEV-815).
@@ -1589,11 +1588,8 @@ impl TaskService {
             None
         };
 
-        if let Some(edit) = &context.description_edit {
-            if patch.description.is_some() {
-                return Err(LoTaRError::ValidationError("A new description can't be combined with an append, check or uncheck".into()));
-            }
-            patch.description = Some(edit.apply(existing.description.as_deref())?);
+        if let Some(edit) = &context.edit {
+            edit.compose(existing.description.as_deref(), &existing.tags, &existing.custom_fields, &mut patch)?;
         }
 
         let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
@@ -1801,7 +1797,7 @@ impl TaskService {
     /// record: a default filled into a field the edit doesn't set is in both.
     /// A status or assignee held back for a running job is in the result, but
     /// no rule is asked about it. Sprints are not previewed.
-    pub fn preview_update(storage: &Storage, id: &str, mut patch: TaskUpdate, edit: &super::description_edit::DescriptionEdit) -> LoTaRResult<(Task, Task)> {
+    pub fn preview_update(storage: &Storage, id: &str, mut patch: TaskUpdate, edit: &super::task_edit::TaskEdit) -> LoTaRResult<(Task, Task)> {
         let (id, _) = Self::follow_moves(storage, id, None)?;
         if let Some(relationships) = &mut patch.relationships {
             crate::storage::moves::spell_as_stored(&storage.root_path, relationships);
@@ -1811,9 +1807,7 @@ impl TaskService {
         let existing = storage.get(&id, &project).ok_or_else(|| LoTaRError::TaskNotFound(id.clone()))?;
         Self::ensure_not_deleted(&existing, &id)?;
         let config = Self::resolve_config_for_mutation(&storage.root_path, &project)?;
-        if !edit.is_empty() {
-            patch.description = Some(edit.apply(existing.description.as_deref())?);
-        }
+        edit.compose(existing.description.as_deref(), &existing.tags, &existing.custom_fields, &mut patch)?;
         let parsed = ParsedFields::parse(&patch, &config, &existing)?;
         Self::check_people_and_tags(&storage.root_path, &project, &config, &existing, &patch, &TaskUpdateContext::default())?;
         Self::enforce_review_owner_transition(storage, &project, &id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;

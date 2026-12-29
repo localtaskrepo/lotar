@@ -22,6 +22,7 @@ pub mod sprint_service;
 pub mod sprint_status;
 pub mod sprint_timing;
 pub mod sprint_velocity;
+pub mod task_edit;
 pub mod task_list;
 pub mod task_move;
 pub mod task_order;

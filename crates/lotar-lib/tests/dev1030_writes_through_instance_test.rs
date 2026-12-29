@@ -16,13 +16,13 @@ use std::time::Duration;
 const NOTE: &str = "Writing through the running instance at";
 const FIRED: &str = "rule fired";
 
-struct Workspace {
-    fixtures: TestFixtures,
+pub(crate) struct Workspace {
+    pub(crate) fixtures: TestFixtures,
     root: PathBuf,
 }
 
 /// One ticket, TEST-1, and a rule that comments on it when it goes Done.
-fn workspace() -> Workspace {
+pub(crate) fn workspace() -> Workspace {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\n").unwrap();
@@ -36,7 +36,7 @@ fn workspace() -> Workspace {
     ws
 }
 
-fn lotar(ws: &Workspace) -> Command {
+pub(crate) fn lotar(ws: &Workspace) -> Command {
     let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
     cmd.env_remove("LOTAR_TASKS_DIR")
         .env_remove("LOTAR_WORKSPACE_ROOT")
@@ -47,7 +47,7 @@ fn lotar(ws: &Workspace) -> Command {
 }
 
 /// A running `lotar serve`, stopped on drop.
-struct Server {
+pub(crate) struct Server {
     child: Child,
     /// `host:port` it listens on.
     address: String,
@@ -60,7 +60,7 @@ impl Drop for Server {
     }
 }
 
-fn serve(ws: &Workspace) -> Server {
+pub(crate) fn serve(ws: &Workspace) -> Server {
     // Another identity than the CLI's, so the kept author is the sender's.
     let mut child =
         lotar(ws).env("LOTAR_DEFAULT_REPORTER", "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();

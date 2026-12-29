@@ -384,7 +384,7 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     }
 
     let mut storage = Storage::new(&resolver.path.clone());
-    match crate::services::instance_writes::update_with_edit(&mut storage, id, patch, edit, &|_| {}) {
+    match crate::services::instance_writes::update_with_edit(&mut storage, id, patch, edit.into(), &|_| {}) {
         // A running agent job holds a status/assignee change for its end
         // (DEV-320), or the change took a queued job off the ticket
         // (DEV-1648): the task JSON gains `deferred` or `dropped_job`, and a
@@ -583,7 +583,7 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
     let mut deferred: Vec<Value> = Vec::new();
     let mut dropped_jobs: Vec<Value> = Vec::new();
     for id in once_per_ticket(&resolver.path, ids, |_| None) {
-        match crate::services::instance_writes::update_with_edit(&mut storage, &id, patch.clone(), edit.clone(), &|_| {}) {
+        match crate::services::instance_writes::update_with_edit(&mut storage, &id, patch.clone(), edit.clone().into(), &|_| {}) {
             Ok(receipt) => {
                 if let Some(outcome) = receipt.deferred {
                     deferred.push(json!({"id": receipt.dto.id, "message": crate::api_types::describe_job_outcome(&outcome).join("; "), "outcome": outcome}));

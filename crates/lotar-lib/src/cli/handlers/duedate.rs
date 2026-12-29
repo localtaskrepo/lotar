@@ -9,7 +9,7 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
@@ -83,7 +83,7 @@ fn handle_set_due_date(
 
     let patch = TaskUpdate { due_date: Some(normalized.clone()), ..TaskUpdate::default() };
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default())?;
         render_due_date_dry_run(renderer, full_id, previous.as_deref(), Some(normalized.as_str()), explain);
         return Ok(());
     }

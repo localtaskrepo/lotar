@@ -17,6 +17,7 @@ use crate::services::automation_matching::{
 };
 use crate::services::automation_validation::{parse_cooldown, validate_rules};
 use crate::services::sprint_service::SprintService;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::services::task_validation as validation;
 use crate::storage::manager::Storage;
@@ -3469,28 +3470,32 @@ fn apply_action_steps(
         patch.releases = Some(releases);
     }
 
-    if patch.tags.is_none() && updated_tags != base.tags {
-        patch.tags = Some(updated_tags);
+    // Added and removed on the ticket as it is stored when the rule writes, so
+    // a change made meanwhile stays; `set: tags` replaces the list (DEV-2255).
+    let mut edit = TaskEdit::default();
+    if action.set.as_ref().is_some_and(|set| set.tags.is_some() || set.labels.is_some()) {
+        patch.tags = (updated_tags != base.tags).then_some(updated_tags);
+    } else {
+        edit.change_tags(&base.tags, &updated_tags);
     }
-    if patch.custom_fields.is_none() && custom_fields != base.custom_fields {
-        patch.custom_fields = Some(custom_fields);
-    }
+    edit.change_fields(&base.custom_fields, &custom_fields);
+    let changes = patch_has_changes(&patch) || !edit.is_empty();
+    let update_context = TaskUpdateContext { edit: Some(edit), ..TaskUpdateContext::automation_disabled() };
 
     let mut next_task = None;
     if has_relationship_delta {
         // Under the task's locks: moves come from what the update looked up
         // before them (DEV-815).
-        next_task =
-            Some(TaskService::update_with_relationship_delta(storage, &base.id, patch, TaskUpdateContext::automation_disabled(), |relationships, current| {
-                if let Some(add) = &action.add {
-                    apply_relationship_action(Some(current), add, true, relationships);
-                }
-                if let Some(remove) = &action.remove {
-                    apply_relationship_action(Some(current), remove, false, relationships);
-                }
-            })?);
-    } else if patch_has_changes(&patch) {
-        next_task = Some(TaskService::update_with_context(storage, &base.id, patch, TaskUpdateContext::automation_disabled())?);
+        next_task = Some(TaskService::update_with_relationship_delta(storage, &base.id, patch, update_context, |relationships, current| {
+            if let Some(add) = &action.add {
+                apply_relationship_action(Some(current), add, true, relationships);
+            }
+            if let Some(remove) = &action.remove {
+                apply_relationship_action(Some(current), remove, false, relationships);
+            }
+        })?);
+    } else if changes {
+        next_task = Some(TaskService::update_with_context(storage, &base.id, patch, update_context)?);
     }
     // A manual run that assigns the agent the ticket already has starts its
     // job too, as `tell_agent` does: the run asks for that agent (DEV-701).
@@ -4191,15 +4196,12 @@ fn loop_guard_refusal(tasks_dir: &Path, task: &TaskDTO, config: &ResolvedConfig,
     };
     let mut storage = Storage::new(tasks_dir);
     let _watch = step(&task.id, "the ticket update (tag automation-limit-reached)");
-    let mut tags = task.tags.clone();
-    if !tags.iter().any(|t| t == "automation-limit-reached") {
-        tags.push("automation-limit-reached".to_string());
-    }
+    let tagged = TaskEdit { add_tags: vec!["automation-limit-reached".to_string()], ..TaskEdit::default() };
     let _ = TaskService::update_with_context(
         &mut storage,
         &task.id,
-        TaskUpdate { tags: Some(tags), ..Default::default() },
-        TaskUpdateContext::automation_disabled(),
+        TaskUpdate::default(),
+        TaskUpdateContext { edit: Some(tagged), ..TaskUpdateContext::automation_disabled() },
     );
     // Said on the ticket on every path, the merge after a review too
     // (DEV-1421): status and assignee alone don't tell that no job runs.
@@ -4980,6 +4982,56 @@ mod dev21_cross_root_dependency_tests {
         assert_eq!(after.history.len(), current.history.len() + 1);
         let emitted: Vec<_> = events.try_iter().collect();
         assert_eq!(emitted.iter().filter(|event| event.kind == "task_updated").count(), 2);
+    }
+
+    /// A tag and a field saved between a rule's read and its write stay (DEV-2255).
+    #[test]
+    fn a_rule_keeps_tags_and_fields_saved_while_it_runs() {
+        for (rule, tags, late, fields) in [
+            ("add:\n  tags: [ruled]\nset:\n  custom_fields:\n    ours: rule", vec!["old", "late", "ruled"], Some("late"), Some("rule")),
+            ("remove:\n  tags: [old]", vec!["late"], Some("late"), None),
+            // The whole list is what this rule says.
+            ("set:\n  tags: [only]", vec!["only"], Some("late"), None),
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let workspace = temp.path().join("workspace");
+            write_config(&workspace, "Done");
+            write_task(&workspace, "PX", 1, "Todo");
+            let root = workspace.join(".tasks");
+            let mut storage = Storage { root_path: root.clone() };
+            let save = |edit: TaskEdit| {
+                let context = TaskUpdateContext { edit: Some(edit), ..TaskUpdateContext::automation_disabled() };
+                TaskService::update_with_context(&mut Storage { root_path: root.clone() }, "PX-1", TaskUpdate::default(), context).unwrap()
+            };
+            let current = save(TaskEdit { add_tags: vec!["old".into()], ..TaskEdit::default() });
+            let config = TaskService::resolve_config_for_project(&root, "PX");
+            let action: AutomationAction = serde_yaml_ng::from_str(rule).unwrap();
+            let late_root = root.clone();
+            action_read_barrier::install(move || {
+                let edit = TaskEdit {
+                    add_tags: vec!["late".into()],
+                    fields: vec![("theirs".into(), Some(crate::types::custom_value_string("late")))],
+                    ..TaskEdit::default()
+                };
+                let context = TaskUpdateContext { edit: Some(edit), ..TaskUpdateContext::automation_disabled() };
+                TaskService::update_with_context(&mut Storage { root_path: late_root }, "PX-1", TaskUpdate::default(), context).unwrap();
+            });
+            let context = AutomationActionContext {
+                event: AutomationEvent::Updated,
+                job: None,
+                previous: None,
+                comment: None,
+                unblocked_by: Vec::new(),
+                rule: String::new(),
+                vars: Vec::new(),
+                keep_assignee: false,
+            };
+            apply_action(&mut storage, &current, &config, &action, &context).unwrap();
+            let saved = TaskService::get(&storage, "PX-1", None).unwrap();
+            assert_eq!(saved.tags, tags, "{rule}");
+            assert_eq!(saved.custom_fields.get("theirs").and_then(|value| value.as_str()), late, "{rule}");
+            assert_eq!(saved.custom_fields.get("ours").and_then(|value| value.as_str()), fields, "{rule}");
+        }
     }
 
     #[test]

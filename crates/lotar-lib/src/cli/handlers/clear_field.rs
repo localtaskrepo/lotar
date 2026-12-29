@@ -7,7 +7,7 @@ use crate::cli::handlers::task::elsewhere::refusal;
 use crate::cli::handlers::task::render::{ExplainPlacement, PropertyExplain};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -81,7 +81,7 @@ pub fn clear_task_field(
     let (status, message, changed) = match (&current, dry_run) {
         (None, _) if !to_job => ("success", format!("Task {full_id} has no {label}; no changes"), false),
         (Some(old), true) => {
-            TaskService::preview_update(&ctx.storage, &full_id, patch, &DescriptionEdit::default())?;
+            TaskService::preview_update(&ctx.storage, &full_id, patch, &TaskEdit::default())?;
             ("preview", format!("DRY RUN: would clear the {label} of {full_id} (now {old})"), false)
         }
         _ => {

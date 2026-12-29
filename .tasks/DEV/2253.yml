@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T04:51:12.504561+00:00
-modified: 2026-12-29T07:12:55.904156+00:00
+modified: 2026-12-29T07:18:39.691747+00:00
 effort: 1.68pt
 relationships:
   related:
@@ -73,6 +73,33 @@ comments:
 - date: 2026-12-29T07:12:55.904156+00:00
   author: claude
   text: 'Overlap with `DEV-2258` (`0b57ee0a8`, about to merge): it edits `create_default_global_config` in `crates/lotar-core/src/config/persistence.rs`, which this ticket deletes. Whichever merges second gets a conflict there: keep the deletion. The other files merge cleanly.'
+- date: 2026-12-29T07:18:36.869782+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2253` is in `main`.
+
+    - Rebased `agent/DEV-2253` onto `main` (`a1555b827576`): `4e7bec2be318`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `4e7bec2be318`: https://github.com/localtaskrepo/lotar/actions/runs/52468802112
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2253` onto `main` (`2ab6c2cdaf26`): `4bab7cbd4191`
+    - The CI run passed on `4e7bec2be318`, and the rebase onto `main` was clean: `4bab7cbd4191` landed without a new run
+    - Fast-forwarded `main` to `4bab7cbd4191`
+    - Amended the pending `.tasks` changes into the merged commit: `dfd76abafc20`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: dfd76abaf
+      what: 'DEV-2253 Dead Rust code in lotar-core''s config module: public functions with no caller'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52468802112, on `4e7bec2be318` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52468802112, on `4e7bec2be318` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52468802112, on `4e7bec2be318` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18aab4ab887a47f549168505037dc8d86d38ac31e57e41c5d998ef261345e028
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A092b2619a12d489a042c84b2f4365a851020e5a250951d6d489b99e62e0f5640
@@ -96,6 +123,7 @@ description: |-
   - [x] No behaviour changes: no test is deleted or weakened. `npm run lint` and the config tests pass.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T04:51:14.780252+00:00
   actor: claude
@@ -196,4 +224,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2258"]}'
+- at: 2026-12-29T07:18:39.691747+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

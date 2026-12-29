@@ -8,7 +8,7 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::TaskService;
 use crate::storage::task::Task;
 use crate::types::Priority;
@@ -74,7 +74,7 @@ fn handle_set_priority(
     }
     let patch = crate::api_types::TaskUpdate { priority: Some(validated_priority.to_string()), ..Default::default() };
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default())?;
         let preview = PropertyPreview::new(
             full_id,
             "priority",
