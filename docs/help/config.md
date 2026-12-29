@@ -523,7 +523,7 @@ Explicit reporter edits retain their ordinary update semantics. See
 [status review policy](./status.md#review-resolution).
 
 Automation (defaults inherited from global):
-- `auto.populate_members` - Automatically add new assignees/reporters to the project member list when strict members are enabled (default: true)
+- `auto.populate_members` - Automatically add new assignees/reporters to the project member list, with or without `default.strict_members` (default: true)
 - `auto.set_reporter` - If true, set reporter automatically on create/update when missing
 - `auto.assign_on_status` - If true, the shared mutation service may assign the resolved current user on an effective status transition while unassigned; no-op transitions do not gain an owner. The standalone CLI status handler additionally uses the configured default/first state and may prefer CODEOWNERS when enabled. Do not infer CODEOWNERS parity across all mutation surfaces; see [Identity & Users](./identity.md).
 - `auto.codeowners_assign` - Enable CODEOWNERS fallback when auto-assigning on first status change
@@ -578,7 +578,7 @@ Automation (defaults inherited from global):
     - `auto.branch_infer_type` - Infer task type from branch name prefixes like feat/, fix/, chore/ (default: true)
     - `auto.branch_infer_status` - Infer status from `branch.status_aliases` using the first branch token (default: true)
     - `auto.branch_infer_priority` - Infer priority from `branch.priority_aliases` using the first branch token (default: true)
-    - `auto.populate_members` - Append new assignees/reporters to the configured members list when strict members is enabled (default: true)
+    - `auto.populate_members` - Append new assignees/reporters to the configured members list, with or without `default.strict_members` (default: true)
 
 Branch alias maps (global- and project-level):
 - `branch.type_aliases` - Map branch tokens to task types. Example: `{ feat: Feature, fix: Bug }`
@@ -642,7 +642,7 @@ Notes:
 ## Identity Resolution and @me
 
 - Anywhere a person field is accepted (reporter, assignee, default_reporter), the special value `@me` is allowed.
-- `@me` resolves via `default_reporter` (CLI override and `LOTAR_DEFAULT_REPORTER` first, then project/home/global), repository-local Git identity (when enabled), system user, then best-effort manifest author. Comments and history entries record this identity; a new ticket's default reporter follows the ordinary precedence, where project configuration outranks env/home/global. See [Identity & Users](./identity.md) for toggles, caching, and inspection.
+- `@me` resolves via `default_reporter` (CLI override and `LOTAR_DEFAULT_REPORTER` first, then project/home/global), repository-local Git identity (when enabled), system user, then best-effort manifest author. Comments and history entries record this identity; a new ticket's default reporter follows the same order, so `LOTAR_DEFAULT_REPORTER` outranks the project's `default.reporter`. See [Identity & Users](./identity.md) for toggles, caching, and inspection.
 - This resolution is used consistently by CLI, REST, and MCP.
 
 ## Notes

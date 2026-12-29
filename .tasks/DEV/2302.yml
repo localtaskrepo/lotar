@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T13:05:45.092046+00:00
+modified: 2026-12-29T13:17:46.580274+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-2297
   - DEV-2278
   - DEV-2312
+  - DEV-2286
 comments:
 - date: 2026-12-29T11:25:36.581875+00:00
   author: claude
@@ -77,6 +78,35 @@ comments:
     - Its commit is built on this branch's `68859cc31` and already resolves the conflicts in `merge.rs`, `merge/network.rs`, `docs/help/agent.md` and `dev2243_merge_group_test.rs`.
     - One change to this ticket's behaviour: a first run on an overloaded machine reruns even when its output names tickets, as one with a network error does.
     - Nothing to do here.
+- date: 2026-12-29T13:17:30.482313+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `07719b412` and pushed.
+
+    - **Conflict:** `merge.rs`, `merge/group.rs` and `docs/help/agent.md` overlapped with DEV-2286 (a check waits when the network is down), which landed after the review. Both behaviours are kept.
+    - **How they work together (new since the review):** a first run whose output shows a network error always reruns, even when it names a ticket's file, as the failure may say nothing about the work. The run that decides the failure is the one searched for named files. A wait that reaches its limit still hands off without a smaller group.
+    - **Tests:** the two network tests for groups now print a ticket's file name next to the network error, so they cover this. Two test projects were renamed (`GRN`, `GRO`), because both sides used the same names.
+    - **Docs:** `docs/help/agent.md` describes both.
+    - **Trust:** not needed, no rules or config changed.
+    - The commit also holds the pending ticket files of the main checkout, as usual.
+  report:
+    commits:
+    - hash: 07719b412
+      what: a failed group loses the tickets its output names, combined with DEV-2286's network wait
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52525762632, on 68859cc31 (same code; the landed commit adds only ticket files)'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52525762632, on 68859cc31 (same code; the landed commit adds only ticket files)'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52525762632, on 68859cc31 (same code; the landed commit adds only ticket files)'
+    - command: 'cargo nextest run: merge, merge group and dev605 tests (191), on this machine'
+      result: passed
+    next: None
+  job: job-20261229T125542.571Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b4ae4d99b78ae40b09df95830fcfb8cdc0ce69f3e12dab81607894b3c879a8d
@@ -136,7 +166,7 @@ description: |-
 tags:
 - agent-jobs
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-29T10:40:24.272357+00:00
   actor: claude
@@ -228,4 +258,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86fbd026d6427147bab52febd87aec8232d98a0378b8580fd188076c317f5638
+- at: 2026-12-29T13:17:34.851335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286"]}'
+- at: 2026-12-29T13:17:46.580274+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare, job-paused
+    new: agent-jobs, spare, live-pending
 fix_provider: claude
