@@ -333,8 +333,9 @@ pub struct TaskUpdateContext {
     /// `modified`, as task responses show it, equals this (an optimistic
     /// precondition, DEV-301).
     pub expected_modified: Option<String>,
-    /// Change the description, tags and custom fields as they are stored when
-    /// the update is written (DEV-1553, DEV-2255).
+    /// Change the description, tags and custom fields, and give the task its
+    /// first owner, as it is stored when the update is written (DEV-1553,
+    /// DEV-2255, DEV-2260).
     pub edit: Option<super::task_edit::TaskEdit>,
     /// Run automation on the saved task.
     pub run_automation: bool,
@@ -1436,7 +1437,10 @@ impl TaskService {
         }
         let mut held = TaskUpdate { status: patch.status.clone(), assignee: patch.assignee.clone(), ..TaskUpdate::default() };
         let answering = context.question_answer.is_some();
-        let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, edit: None, bypass_work_lease: true, ..context.clone() };
+        // The held status may still get its first owner.
+        let first_owner = context.edit.as_ref().and_then(|edit| edit.first_owner.clone());
+        let retry_edit = first_owner.map(|owner| super::task_edit::TaskEdit { first_owner: Some(owner), ..Default::default() });
+        let retry_context = TaskUpdateContext { question_answer: None, expected_modified: None, edit: retry_edit, bypass_work_lease: true, ..context.clone() };
         let mut deferred = None;
         // Tasks parsed and other repos' tickets resolved before the locks;
         // the update tries again when they changed meanwhile (DEV-815).
@@ -1589,7 +1593,7 @@ impl TaskService {
         };
 
         if let Some(edit) = &context.edit {
-            edit.compose(existing.description.as_deref(), &existing.tags, &existing.custom_fields, &mut patch)?;
+            edit.compose(&(&existing).into(), &mut patch)?;
         }
 
         let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
@@ -1807,7 +1811,7 @@ impl TaskService {
         let existing = storage.get(&id, &project).ok_or_else(|| LoTaRError::TaskNotFound(id.clone()))?;
         Self::ensure_not_deleted(&existing, &id)?;
         let config = Self::resolve_config_for_mutation(&storage.root_path, &project)?;
-        edit.compose(existing.description.as_deref(), &existing.tags, &existing.custom_fields, &mut patch)?;
+        edit.compose(&(&existing).into(), &mut patch)?;
         let parsed = ParsedFields::parse(&patch, &config, &existing)?;
         Self::check_people_and_tags(&storage.root_path, &project, &config, &existing, &patch, &TaskUpdateContext::default())?;
         Self::enforce_review_owner_transition(storage, &project, &id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;

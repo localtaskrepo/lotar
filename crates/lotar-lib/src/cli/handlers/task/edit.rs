@@ -280,7 +280,7 @@ fn edit_one(
         let with_description = description.is_some() || !edit.description.is_empty();
         let (before, after) = TaskService::preview_update(&ctx.storage, &full_id, patch, &edit)?;
         let mut edited = crate::api_types::TaskUpdate::default();
-        edit.compose(task.description.as_deref(), &task.tags, &task.custom_fields, &mut edited)?;
+        edit.compose(&(&task).into(), &mut edited)?;
         task.description = edited.description.or(task.description);
         task.tags = edited.tags.unwrap_or(task.tags);
         render_edit_preview(renderer, id, &task, with_description, (&before, &after));

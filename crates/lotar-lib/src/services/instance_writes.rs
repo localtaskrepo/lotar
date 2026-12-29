@@ -495,7 +495,7 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, patch: TaskUpdate, edit
     let mut attempt = 1;
     loop {
         let mut edited = patch.clone();
-        edit.compose(before.description.as_deref(), &before.tags, &before.custom_fields, &mut edited)?;
+        edit.compose(&(&before).into(), &mut edited)?;
         match instance.update(id, &edited, Some(&before.modified), false) {
             Ok(None) => return edit_here(storage, id, patch, edit),
             Ok(Some(UpdateAnswer { dto, deferred, dropped_job })) => {

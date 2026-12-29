@@ -1,12 +1,13 @@
 //! Changes to part of a stored task: text and checkboxes of its description,
-//! single tags and custom fields. They are made on the task as it is stored
-//! when the update is written, so edits at the same time all stay (DEV-1553,
-//! DEV-2255).
+//! single tags and custom fields, and an owner while nobody has it. They are
+//! made on the task as it is stored when the update is written, so edits at
+//! the same time all stay (DEV-1553, DEV-2255, DEV-2260).
 
 use super::description_edit::DescriptionEdit;
-use crate::api_types::TaskUpdate;
+use crate::api_types::{TaskDTO, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::types::{CustomFieldValue, CustomFields};
+use crate::storage::task::Task;
+use crate::types::{CustomFieldValue, CustomFields, TaskStatus};
 
 /// Changes to make on a task as it is stored when they are applied.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -21,6 +22,48 @@ pub struct TaskEdit {
     /// Custom fields to set, or with `None` to drop; each replaces the
     /// field's other spellings.
     pub fields: Vec<(String, Option<CustomFieldValue>)>,
+    pub first_owner: Option<FirstOwner>,
+}
+
+/// Who gets a task that leaves `from`, when nobody has it by then and the
+/// patch names no assignee.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstOwner {
+    pub from: TaskStatus,
+    pub assignee: String,
+}
+
+/// The values of a stored task an edit is made on.
+pub struct Stored<'a> {
+    pub description: Option<&'a str>,
+    pub tags: &'a [String],
+    pub fields: &'a CustomFields,
+    pub status: &'a TaskStatus,
+    pub assignee: Option<&'a str>,
+}
+
+impl<'a> From<&'a Task> for Stored<'a> {
+    fn from(task: &'a Task) -> Self {
+        Self {
+            description: task.description.as_deref(),
+            tags: &task.tags,
+            fields: &task.custom_fields,
+            status: &task.status,
+            assignee: task.assignee.as_deref(),
+        }
+    }
+}
+
+impl<'a> From<&'a TaskDTO> for Stored<'a> {
+    fn from(task: &'a TaskDTO) -> Self {
+        Self {
+            description: task.description.as_deref(),
+            tags: &task.tags,
+            fields: &task.custom_fields,
+            status: &task.status,
+            assignee: task.assignee.as_deref(),
+        }
+    }
 }
 
 impl From<DescriptionEdit> for TaskEdit {
@@ -31,7 +74,7 @@ impl From<DescriptionEdit> for TaskEdit {
 
 impl TaskEdit {
     pub fn is_empty(&self) -> bool {
-        self.description.is_empty() && self.add_tags.is_empty() && self.remove_tags.is_empty() && self.fields.is_empty()
+        self.description.is_empty() && self.add_tags.is_empty() && self.remove_tags.is_empty() && self.fields.is_empty() && self.first_owner.is_none()
     }
 
     /// Add the tag changes that turn `before` into `after`.
@@ -46,23 +89,23 @@ impl TaskEdit {
         self.fields.extend(after.iter().filter(|(name, value)| before.get(*name) != Some(value)).map(|(name, value)| (name.clone(), Some(value.clone()))));
     }
 
-    /// Put the edited values of a task that holds `description`, `tags` and
-    /// `fields` into `patch`. Tags and fields the patch sets itself are
-    /// edited instead of the task's; a description it sets is refused.
-    pub fn compose(&self, description: Option<&str>, tags: &[String], fields: &CustomFields, patch: &mut TaskUpdate) -> LoTaRResult<()> {
+    /// Put the edited values of the `stored` task into `patch`. Tags and
+    /// fields the patch sets itself are edited instead of the task's; a
+    /// description it sets is refused.
+    pub fn compose(&self, stored: &Stored<'_>, patch: &mut TaskUpdate) -> LoTaRResult<()> {
         if !self.description.is_empty() {
             if patch.description.is_some() {
                 return Err(LoTaRError::ValidationError("A new description can't be combined with an append, check or uncheck".into()));
             }
-            patch.description = Some(self.description.apply(description)?);
+            patch.description = Some(self.description.apply(stored.description)?);
         }
         if !self.add_tags.is_empty() || !self.remove_tags.is_empty() {
-            let mut edited = patch.tags.take().unwrap_or_else(|| tags.to_vec());
+            let mut edited = patch.tags.take().unwrap_or_else(|| stored.tags.to_vec());
             self.edit_tags(&mut edited);
             patch.tags = Some(edited);
         }
         if !self.fields.is_empty() {
-            let mut edited = patch.custom_fields.take().unwrap_or_else(|| fields.clone());
+            let mut edited = patch.custom_fields.take().unwrap_or_else(|| stored.fields.clone());
             for (name, value) in &self.fields {
                 edited.retain(|existing, _| !existing.trim().eq_ignore_ascii_case(name.trim()));
                 if let Some(value) = value {
@@ -70,6 +113,13 @@ impl TaskEdit {
                 }
             }
             patch.custom_fields = Some(edited);
+        }
+        if let Some(owner) = &self.first_owner
+            && patch.assignee.is_none()
+            && stored.assignee.is_none()
+            && *stored.status == owner.from
+        {
+            patch.assignee = Some(owner.assignee.clone());
         }
         Ok(())
     }
@@ -108,8 +158,12 @@ mod tests {
 
     fn composed(edit: &TaskEdit, tags: &[&str], stored: &[(&str, &str)]) -> TaskUpdate {
         let mut patch = TaskUpdate::default();
-        edit.compose(None, &strings(tags), &fields(stored), &mut patch).unwrap();
+        edit.compose(&(&task(tags, stored)).into(), &mut patch).unwrap();
         patch
+    }
+
+    fn task(tags: &[&str], stored: &[(&str, &str)]) -> Task {
+        Task { tags: strings(tags), custom_fields: fields(stored), ..Task::default() }
     }
 
     #[test]
@@ -145,7 +199,24 @@ mod tests {
     fn a_list_the_patch_sets_is_edited_instead_of_the_stored_one() {
         let edit = TaskEdit { add_tags: strings(&["new"]), ..TaskEdit::default() };
         let mut patch = TaskUpdate { tags: Some(strings(&["set"])), ..TaskUpdate::default() };
-        edit.compose(None, &strings(&["stored"]), &CustomFields::default(), &mut patch).unwrap();
+        edit.compose(&(&task(&["stored"], &[])).into(), &mut patch).unwrap();
         assert_eq!(patch.tags, Some(strings(&["set", "new"])));
+    }
+
+    #[test]
+    fn the_first_owner_gets_only_a_task_nobody_has_in_the_status_it_leaves() {
+        let edit = TaskEdit { first_owner: Some(FirstOwner { from: "Todo".into(), assignee: "ann".into() }), ..TaskEdit::default() };
+        assert!(!edit.is_empty());
+        let assignee = |status: &str, stored: Option<&str>, named: Option<&str>| {
+            let task = Task { status: status.into(), assignee: stored.map(Into::into), ..Task::default() };
+            let mut patch = TaskUpdate { assignee: named.map(Into::into), ..TaskUpdate::default() };
+            edit.compose(&(&task).into(), &mut patch).unwrap();
+            patch.assignee
+        };
+        assert_eq!(assignee("Todo", None, None).as_deref(), Some("ann"));
+        assert_eq!(assignee("Todo", Some("bob"), None), None);
+        assert_eq!(assignee("Done", None, None), None);
+        assert_eq!(assignee("Todo", None, Some("carol")).as_deref(), Some("carol"));
+        assert_eq!(assignee("Todo", None, Some("")).as_deref(), Some(""), "cleared on purpose");
     }
 }

@@ -1,11 +1,11 @@
 title: lotar pull of the old project imports an issue again when its ticket was linked after moving to another project
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T07:38:00.481468+00:00
-modified: 2026-12-29T07:54:52.717500+00:00
+modified: 2026-12-29T07:55:12.830695+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -83,7 +83,6 @@ description: |-
 tags:
 - sync
 - spare
-- review-passed
 history:
 - at: 2026-12-29T07:38:04.253355+00:00
   actor: claude
@@ -143,4 +142,16 @@ history:
   - field: tags
     old: sync, spare
     new: sync, spare, review-passed
+- at: 2026-12-29T07:55:12.830695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
 fix_provider: claude

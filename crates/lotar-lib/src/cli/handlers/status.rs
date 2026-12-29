@@ -13,7 +13,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::running_jobs::running_job_for_ticket;
-use crate::services::task_edit::TaskEdit;
+use crate::services::task_edit::{FirstOwner, TaskEdit};
 use crate::services::task_service::{TaskService, TaskUpdateReceipt};
 use crate::types::TaskStatus;
 use crate::workspace::TasksDirectoryResolver;
@@ -148,14 +148,14 @@ fn handle_set_status(
     let should_assign = named.is_none() && running_job.is_none() && should_auto_assign(&ctx.config, &old_status, &validated_status, was_unassigned);
     let resolved_assignee = if should_assign { resolve_auto_assign_candidate(task, ctx) } else { None };
 
-    let new_assignee = match &named {
-        Some(named) => Some(named.new.clone().unwrap_or_default()),
-        None => resolved_assignee.clone(),
-    };
+    let new_assignee = named.as_ref().map(|named| named.new.clone().unwrap_or_default());
     let patch = TaskUpdate { status: Some(validated_status.to_string()), assignee: new_assignee, ..TaskUpdate::default() };
+    // Only while nobody has the ticket when the change is written (DEV-2260).
+    let first_owner = resolved_assignee.clone().map(|assignee| FirstOwner { from: old_status.clone(), assignee });
+    let edit = TaskEdit { first_owner, ..TaskEdit::default() };
 
     if dry_run {
-        TaskService::preview_update(&ctx.storage, full_id, patch, &TaskEdit::default()).map_err(TaskStorageAction::Update.map_err(full_id))?;
+        TaskService::preview_update(&ctx.storage, full_id, patch, &edit).map_err(TaskStorageAction::Update.map_err(full_id))?;
         render_status_preview(renderer, full_id, &old_status, &validated_status, resolved_assignee.as_deref(), named.as_ref(), explain);
         return Ok(());
     }
@@ -171,8 +171,13 @@ fn handle_set_status(
 
     renderer.log_debug("status: persisting change via TaskService");
 
-    let receipt = crate::services::instance_writes::update_as_named(&mut ctx.storage, full_id, patch, named.is_some(), &|note| renderer.log_info(note))
-        .map_err(TaskStorageAction::Update.map_err(full_id))?;
+    let note = |note: &str| renderer.log_info(note);
+    let receipt = if named.is_some() {
+        crate::services::instance_writes::update_as_named(&mut ctx.storage, full_id, patch, true, &note)
+    } else {
+        crate::services::instance_writes::update_with_edit(&mut ctx.storage, full_id, patch, edit, &note)
+    }
+    .map_err(TaskStorageAction::Update.map_err(full_id))?;
     if let Some(outcome) = receipt.deferred.as_ref() {
         render_job_outcome(renderer, full_id, outcome, explain);
         return Ok(());
@@ -188,7 +193,8 @@ fn handle_set_status(
 
     renderer.log_info("status: updated successfully");
 
-    render_status_success(renderer, full_id, &old_status, &validated_status, named.as_ref(), receipt, explain);
+    let now_assigned = receipt.dto.assignee.clone().filter(|now| named.is_none() && task.assignee.as_ref() != Some(now));
+    render_status_success(renderer, full_id, (&old_status, &validated_status), named.as_ref(), now_assigned.as_deref(), receipt, explain);
     Ok(())
 }
 
@@ -285,9 +291,9 @@ fn render_status_preview(
 fn render_status_success(
     renderer: &OutputRenderer,
     task_id: &str,
-    old_status: &TaskStatus,
-    new_status: &TaskStatus,
+    (old_status, new_status): (&TaskStatus, &TaskStatus),
     named: Option<&NamedAssignee>,
+    now_assigned: Option<&str>,
     receipt: TaskUpdateReceipt,
     explain: Option<PropertyExplain>,
 ) {
@@ -298,6 +304,9 @@ fn render_status_success(
     };
     if let Some(named) = named {
         message = format!("{message}; {}", named.describe(false));
+    }
+    if let Some(assignee) = now_assigned {
+        message = format!("{message}; assignee is now {assignee}");
     }
     let mut payload =
         PropertySuccess::new(task_id, "old_status", "new_status", Some(old_status.to_string()), Some(new_status.to_string()), message.clone(), message)

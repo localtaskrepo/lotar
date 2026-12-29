@@ -1,0 +1,76 @@
+title: MCP sprint tools answer a refused call with command-line flags (--allow-closed, --sprint) that they don't accept
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T07:58:07.831586+00:00
+modified: 2026-12-29T08:00:25.486322+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2274
+references:
+- code: crates/lotar-tasks/src/services/sprint_assignment.rs#521-534
+- file: crates/lotar-lib/src/mcp/server/handlers/sprints.rs
+description: |-
+  When an agent uses the MCP sprint tools and lotar refuses the call, the error tells it to pass a command-line flag. The tools have no such flag and refuse unknown parameters, so following the advice as written fails again. Found in the spare pass DEV-2274.
+
+  ## Seen
+
+  With `0.18.0-next.84` over `lotar mcp`, in a scratch workspace:
+
+  - `sprint_add` and `sprint_reorder` on a closed sprint: `Sprint #1 (B) is closed. Pass --allow-closed to override.` The parameter is `allow_closed`.
+  - `sprint_add` and `sprint_remove` without a sprint while none is active: `No active sprint found. Pass the sprint with --sprint <id>.` The parameter is `sprint`.
+
+  ## Cause
+
+  Both texts are fixed strings in `crates/lotar-tasks/src/services/sprint_assignment.rs` (`resolve_default_sprint`, `ensure_sprint_is_open`), shared by the command line and MCP. REST uses the same service; its answers were not tried.
+
+  ## Plan
+
+  - Name the parameter for each caller. `has_already` in `crates/lotar-tasks/src/services/relationships/mutate.rs` already does it in one text: `--expected-current ... (REST and MCP: expected_current)`.
+  - Add tests for the refusals of the MCP sprint tools. `crates/lotar-lib/src/mcp/server/handlers/sprints.rs` has 123 of 536 lines without a test (CI coverage of `7f89a580b`). These answered correctly by hand, but nothing guards them: an unsupported `sprint_velocity` `metric`, a blank or invalid `sprint`, `sprint_delete` of an unknown sprint, and `sprint_delete` with `cleanup_missing`.
+
+  ## Done when
+
+  - [ ] A test that failed before the fix shows that the MCP errors for a closed sprint and for no active sprint name `allow_closed` and `sprint`.
+  - [ ] The REST answers for the same two cases are checked and name the right fields too.
+  - [ ] The command line still names `--allow-closed` and `--sprint`.
+  - [ ] The four untested cases above have tests.
+  - [ ] `npm run lint` and `npm run test:changed` pass.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-29T07:58:09.430860+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2274"]}'
+- at: 2026-12-29T07:58:11.687183+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T07:58:11.717410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-tasks/src/services/sprint_assignment.rs#521-534
+- at: 2026-12-29T07:58:11.873753+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/mcp/server/handlers/sprints.rs
+- at: 2026-12-29T08:00:25.136343+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-29T08:00:25.486322+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

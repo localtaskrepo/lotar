@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 118): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T07:50:39.050158+00:00
-modified: 2026-12-29T07:52:00.634742+00:00
+modified: 2026-12-29T07:58:33.968933+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2276
+  - DEV-123
+  - DEV-1473
+comments:
+- date: 2026-12-29T07:58:20.007588+00:00
+  author: claude
+  text: |-
+    **The repo is healthy; I found one small bug and filed it. Nothing to commit, because this pass changes no code.**
+
+    - **Bug (DEV-2276, Low):** when an MCP sprint tool refuses a call, its error tells the agent to use `--allow-closed` or `--sprint`. Those are command-line flags the tools don't accept. The ticket also covers missing tests for these tools.
+    - **Security:** no open GitHub alerts, `npm audit` and `cargo deny` are clean.
+    - **Dependencies:** none unused in Rust. `jsdom`, `vue-router` and `mermaid` 13 have newer versions for the monthly pass; TypeScript 7 waits on DEV-123. I did not look up newer Rust crates.
+    - **Tests:** checks on `main` passed for `7f89a580b`, the commit I looked at. Line coverage there is 94.2 % for Rust and 87.6 % for the UI.
+    - **Repo housekeeping (`repos.ts`), left as is:** one commit on `main` was not pushed, the DEV-1473 worktree is merged and can be removed, and `.tasks/DEV/automation.yml` is 2 commits behind the standard copy.
+    - **Tried by hand:** releases, changelog, sprints, config, list filters and the MCP sprint tools, in scratch workspaces.
+    - **Not covered:** the web UI in a browser, sync with a real provider, running agent jobs, and the skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+
+    Filed: DEV-2276
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx --no-install knip --max-issues 22
+      result: passed
+      reason: 8 unused exported types, within the limit
+    - command: node scripts/repos.ts --offline @localtaskrepo/lotar
+      result: failed
+      reason: 3 housekeeping findings, listed above
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: only its help was tried
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: none here; DEV-2276 waits for the planner
+  job: job-20261229T075043.972Z-59
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86145ad89b4c49a7d6d94c1ced8987a204bcb2bf659a77c2f72a65928ac377a1
 description: |-
@@ -51,3 +98,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86145ad89b4c49a7d6d94c1ced8987a204bcb2bf659a77c2f72a65928ac377a1
+- at: 2026-12-29T07:58:09.430641+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2276"]}'
+- at: 2026-12-29T07:58:20.605109+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1473"]}'
+- at: 2026-12-29T07:58:33.968933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

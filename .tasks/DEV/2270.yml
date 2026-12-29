@@ -1,17 +1,97 @@
 title: 'lotar scan: the second TODO comment on a line never gets a ticket, though the dry run and lotar verify say it will'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-29T07:39:19.938740+00:00
-modified: 2026-12-29T07:47:31.263321+00:00
+modified: 2026-12-29T07:57:48.521642+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2268
+  - DEV-2264
+  - DEV-2266
+comments:
+- date: 2026-12-29T07:57:19.202996+00:00
+  author: claude
+  text: |-
+    `lotar scan` now creates a ticket for every TODO comment on a line, each with its key in its own comment.
+
+    - **Cause:** scan knew a finding only by file and line, so the second one read the first comment and its new key.
+    - **Fix:** each finding also has the number of its comment on the line. The CLI, `POST /api/scan/run` and the Scan page all use it.
+    - **Scan page:** applying one of two findings on a line marks and creates only that one. Before, both were shown as applied.
+    - **REST:** scan entries have a new field `comment`. A target may send it too; a target without it covers the whole line, as before. Types, OpenAPI and help are updated.
+    - **Tests:** 7 new Rust tests (CLI and REST) and a Scan page test, all failing before the fix, plus a new smoke test, `ui.scan-one-line`.
+    - **`test:changed`:** 25 of 26 smoke tests passed. The other was the new one, because of a wrong selector in the test. I fixed that and it passes on its own; I did not repeat the whole run.
+    - **Overlap:** merges without conflicts into main and with the two open tickets that change the same files: DEV-2264 (`docs/openapi.json`) and DEV-2266 (`docs/openapi.json`, `view/api/types.ts`).
+
+    Screenshots: `src/a.c` and `src/b.js` with two TODOs each, after applying `alpha`.
+
+    **light, 1920 px**
+
+    ![scan-before-light-1920](attachment:scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png)
+    ![scan-after-light-1920](attachment:scan-after-light-1920.d5063d01d55f889b4acc24a557fa5190.png)
+
+    **light, 1440 px**
+
+    ![scan-before-light-1440](attachment:scan-before-light-1440.8373458a9b40ec74f407f4174134e256.png)
+    ![scan-after-light-1440](attachment:scan-after-light-1440.19f51cf0710240a5f132fdc8be750807.png)
+
+    **light, 390 px**
+
+    ![scan-before-light-390](attachment:scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png)
+    ![scan-after-light-390](attachment:scan-after-light-390.23f871d69986452f22494ae627490095.png)
+
+    **dark, 1920 px**
+
+    ![scan-before-dark-1920](attachment:scan-before-dark-1920.8da853fee36d3ae017b7952f85d621de.png)
+    ![scan-after-dark-1920](attachment:scan-after-dark-1920.125b69b0ff69e8d0f5082f0640f3b6e2.png)
+
+    **dark, 1440 px**
+
+    ![scan-before-dark-1440](attachment:scan-before-dark-1440.054f8309c531c8191ec1f785a1b7218f.png)
+    ![scan-after-dark-1440](attachment:scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png)
+
+    **dark, 390 px**
+
+    ![scan-before-dark-390](attachment:scan-before-dark-390.b781759244a23642a0d52f77ebbcb6b2.png)
+    ![scan-after-dark-390](attachment:scan-after-dark-390.ecf63de603cf88adf7416275e0c7d1e7.png)
+  report:
+    commits:
+    - hash: 0aec2de1d
+      what: the fix, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (258 scan, verify, mention, anchor and openapi tests)
+      result: passed
+    - command: vitest ScanView hubScope
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: only the new smoke test, wrong selector; fixed since
+    - command: npm run test:smoke:quick -- ui.scan-one-line
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review and merge
+  job: job-20261229T074506.793Z-51
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9
+- attachment: scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png
+- attachment: scan-after-dark-1920.125b69b0ff69e8d0f5082f0640f3b6e2.png
+- attachment: scan-after-dark-390.ecf63de603cf88adf7416275e0c7d1e7.png
+- attachment: scan-after-light-1440.19f51cf0710240a5f132fdc8be750807.png
+- attachment: scan-after-light-1920.d5063d01d55f889b4acc24a557fa5190.png
+- attachment: scan-after-light-390.23f871d69986452f22494ae627490095.png
+- attachment: scan-before-dark-1440.054f8309c531c8191ec1f785a1b7218f.png
+- attachment: scan-before-dark-1920.8da853fee36d3ae017b7952f85d621de.png
+- attachment: scan-before-dark-390.b781759244a23642a0d52f77ebbcb6b2.png
+- attachment: scan-before-light-1440.8373458a9b40ec74f407f4174134e256.png
+- attachment: scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png
+- attachment: scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png
 description: |-
   When one source line holds two TODO comments, `lotar scan` creates a ticket for the first only. The second never gets one, and nothing says so: the dry run promises two tickets, the real run reports the second as up to date, and `lotar verify` keeps saying that `lotar scan` would create it. Found in the spare pass DEV-2268.
 
@@ -32,19 +112,20 @@ description: |-
   - `lotar scan` (`crates/lotar-lib/src/cli/handlers/scan_handler.rs`) and `POST /api/scan/run` (`crates/lotar-lib/src/services/scan_service.rs`) both work by line number. REST also picks targets by file and line. The REST scan was not run.
 
   ## Done when
-  - [ ] Tests that failed before the fix cover both example lines
-  - [ ] `lotar scan` creates one ticket per TODO comment, also with several on a line, and writes each key into its own comment
-  - [ ] Each ticket gets the title and `[key=value]` attributes of its own comment
-  - [ ] When one comment on the line fails (such as an invalid attribute), it is reported as failed and the other still gets its ticket
-  - [ ] When the first comment has a key and the second has none, a scan creates the second's ticket and leaves the first as it is
-  - [ ] `--dry-run` shows a separate edit for each comment and the same statuses as the real run
-  - [ ] A second scan changes nothing, and `lotar verify` has no `untracked_todo` for the line
-  - [ ] `POST /api/scan/run` and the Scan page do the same. Applying one of two findings on a line creates only that ticket
-  - [ ] Lines with one TODO comment give the same result as today
-  - [ ] If the REST shape changes: Rust and TypeScript types, `docs/openapi.json` and `docs/help/scan.md` agree
+  - [x] Tests that failed before the fix cover both example lines
+  - [x] `lotar scan` creates one ticket per TODO comment, also with several on a line, and writes each key into its own comment
+  - [x] Each ticket gets the title and `[key=value]` attributes of its own comment
+  - [x] When one comment on the line fails (such as an invalid attribute), it is reported as failed and the other still gets its ticket
+  - [x] When the first comment has a key and the second has none, a scan creates the second's ticket and leaves the first as it is
+  - [x] `--dry-run` shows a separate edit for each comment and the same statuses as the real run
+  - [x] A second scan changes nothing, and `lotar verify` has no `untracked_todo` for the line
+  - [x] `POST /api/scan/run` and the Scan page do the same. Applying one of two findings on a line creates only that ticket
+  - [x] Lines with one TODO comment give the same result as today
+  - [x] If the REST shape changes: Rust and TypeScript types, `docs/openapi.json` and `docs/help/scan.md` agree
 tags:
 - scan
 - spare
+- ui
 history:
 - at: 2026-12-29T07:39:26.884472+00:00
   actor: claude
@@ -73,3 +154,222 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9
+- at: 2026-12-29T07:56:54.210135+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, ui
+- at: 2026-12-29T07:56:54.892210+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png
+- at: 2026-12-29T07:56:55.056954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1920.125b69b0ff69e8d0f5082f0640f3b6e2.png
+- at: 2026-12-29T07:56:55.209066+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-390.ecf63de603cf88adf7416275e0c7d1e7.png
+- at: 2026-12-29T07:56:55.382862+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1440.19f51cf0710240a5f132fdc8be750807.png
+- at: 2026-12-29T07:56:55.601269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1920.d5063d01d55f889b4acc24a557fa5190.png
+- at: 2026-12-29T07:56:55.768353+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-390.23f871d69986452f22494ae627490095.png
+- at: 2026-12-29T07:56:56.000026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1440.054f8309c531c8191ec1f785a1b7218f.png
+- at: 2026-12-29T07:56:56.196579+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1920.8da853fee36d3ae017b7952f85d621de.png
+- at: 2026-12-29T07:56:56.381431+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-390.b781759244a23642a0d52f77ebbcb6b2.png
+- at: 2026-12-29T07:56:56.583176+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1440.8373458a9b40ec74f407f4174134e256.png
+- at: 2026-12-29T07:56:57.019486+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png
+- at: 2026-12-29T07:56:57.219572+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png
+- at: 2026-12-29T07:56:57.785225+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:58.771292+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:59.810963+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:00.805279+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:01.652252+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:02.362884+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:03.137339+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:03.927693+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:04.526314+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:05.135160+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:57:35.430978+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      `lotar scan` now creates a ticket for every TODO comment on a line, each with its key in its own comment.
+
+      - **Cause:** scan knew a finding only by file and line, so the second one read the first comment and its new key.
+      - **Fix:** each finding also has the number of its comment on the line. The CLI, `POST /api/scan/run` and the Scan page all use it.
+      - **Scan page:** applying one of two findings on a line marks and creates only that one. Before, both were shown as applied.
+      - **REST:** scan entries have a new field `comment`. A target may send it too; a target without it covers the whole line, as before. Types, OpenAPI and help are updated.
+      - **Tests:** 7 new Rust tests (CLI and REST) and a Scan page test, all failing before the fix, plus a new smoke test, `ui.scan-one-line`.
+      - **`test:changed`:** 25 of 26 smoke tests passed. The other was the new one, because of a wrong selector in the test. I fixed that and it passes on its own; I did not repeat the whole run.
+      - **Overlap:** merges into main without conflicts.
+
+      Screenshots: `src/a.c` and `src/b.js` with two TODOs each, after applying `alpha`.
+
+      **light, 1920 px**
+
+      ![scan-before-light-1920](attachment:scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png)
+      ![scan-after-light-1920](attachment:scan-after-light-1920.d5063d01d55f889b4acc24a557fa5190.png)
+
+      **light, 1440 px**
+
+      ![scan-before-light-1440](attachment:scan-before-light-1440.8373458a9b40ec74f407f4174134e256.png)
+      ![scan-after-light-1440](attachment:scan-after-light-1440.19f51cf0710240a5f132fdc8be750807.png)
+
+      **light, 390 px**
+
+      ![scan-before-light-390](attachment:scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png)
+      ![scan-after-light-390](attachment:scan-after-light-390.23f871d69986452f22494ae627490095.png)
+
+      **dark, 1920 px**
+
+      ![scan-before-dark-1920](attachment:scan-before-dark-1920.8da853fee36d3ae017b7952f85d621de.png)
+      ![scan-after-dark-1920](attachment:scan-after-dark-1920.125b69b0ff69e8d0f5082f0640f3b6e2.png)
+
+      **dark, 1440 px**
+
+      ![scan-before-dark-1440](attachment:scan-before-dark-1440.054f8309c531c8191ec1f785a1b7218f.png)
+      ![scan-after-dark-1440](attachment:scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png)
+
+      **dark, 390 px**
+
+      ![scan-before-dark-390](attachment:scan-before-dark-390.b781759244a23642a0d52f77ebbcb6b2.png)
+      ![scan-after-dark-390](attachment:scan-after-dark-390.ecf63de603cf88adf7416275e0c7d1e7.png)
+    new: |-
+      `lotar scan` now creates a ticket for every TODO comment on a line, each with its key in its own comment.
+
+      - **Cause:** scan knew a finding only by file and line, so the second one read the first comment and its new key.
+      - **Fix:** each finding also has the number of its comment on the line. The CLI, `POST /api/scan/run` and the Scan page all use it.
+      - **Scan page:** applying one of two findings on a line marks and creates only that one. Before, both were shown as applied.
+      - **REST:** scan entries have a new field `comment`. A target may send it too; a target without it covers the whole line, as before. Types, OpenAPI and help are updated.
+      - **Tests:** 7 new Rust tests (CLI and REST) and a Scan page test, all failing before the fix, plus a new smoke test, `ui.scan-one-line`.
+      - **`test:changed`:** 25 of 26 smoke tests passed. The other was the new one, because of a wrong selector in the test. I fixed that and it passes on its own; I did not repeat the whole run.
+      - **Overlap:** merges without conflicts into main and with the two open tickets that change the same files: DEV-2264 (`docs/openapi.json`) and DEV-2266 (`docs/openapi.json`, `view/api/types.ts`).
+
+      Screenshots: `src/a.c` and `src/b.js` with two TODOs each, after applying `alpha`.
+
+      **light, 1920 px**
+
+      ![scan-before-light-1920](attachment:scan-before-light-1920.b4bbd3c5a86c0d1d92b86e0b72b189f7.png)
+      ![scan-after-light-1920](attachment:scan-after-light-1920.d5063d01d55f889b4acc24a557fa5190.png)
+
+      **light, 1440 px**
+
+      ![scan-before-light-1440](attachment:scan-before-light-1440.8373458a9b40ec74f407f4174134e256.png)
+      ![scan-after-light-1440](attachment:scan-after-light-1440.19f51cf0710240a5f132fdc8be750807.png)
+
+      **light, 390 px**
+
+      ![scan-before-light-390](attachment:scan-before-light-390.7a8aff5bdb42e2f62f7900a08bb5b75e.png)
+      ![scan-after-light-390](attachment:scan-after-light-390.23f871d69986452f22494ae627490095.png)
+
+      **dark, 1920 px**
+
+      ![scan-before-dark-1920](attachment:scan-before-dark-1920.8da853fee36d3ae017b7952f85d621de.png)
+      ![scan-after-dark-1920](attachment:scan-after-dark-1920.125b69b0ff69e8d0f5082f0640f3b6e2.png)
+
+      **dark, 1440 px**
+
+      ![scan-before-dark-1440](attachment:scan-before-dark-1440.054f8309c531c8191ec1f785a1b7218f.png)
+      ![scan-after-dark-1440](attachment:scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png)
+
+      **dark, 390 px**
+
+      ![scan-before-dark-390](attachment:scan-before-dark-390.b781759244a23642a0d52f77ebbcb6b2.png)
+      ![scan-after-dark-390](attachment:scan-after-dark-390.ecf63de603cf88adf7416275e0c7d1e7.png)
+- at: 2026-12-29T07:57:36.737263+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2264","DEV-2266"]}'
+- at: 2026-12-29T07:57:48.521642+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

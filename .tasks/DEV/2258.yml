@@ -1,11 +1,10 @@
 title: lotar config set loses changes made at the same time, also to a lotar add with a new assignee, though each command reports success
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T06:58:19.916433+00:00
-modified: 2026-12-29T07:54:55.872977+00:00
+modified: 2026-12-29T07:56:56.947572+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2253
   - DEV-2271
   - DEV-2275
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:12:55.419853+00:00
   author: claude
@@ -71,10 +71,48 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2258` onto `main` conflicts in `crates/lotar-core/src/config/persistence.rs`; lotar aborted the rebase, `agent/DEV-2258` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-29T07:55:31.760582+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `b9e183278`.
+
+    - **Conflict:** `persistence.rs`. `DEV-2253` deleted `create_default_global_config` and `apply_env_overrides`, which have no callers; I kept the deletion. New global configs are still written under the lock, through `bootstrap.rs`.
+    - **Checks:** they passed on CI on `62b903864`, on the second attempt. `b9e183278` is that commit plus the pending `.tasks` files; no code differs.
+    - **First attempt:** `checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run` hit its 60 s wait. The same commit passed when the failed job ran again, and the test passed 20 of 20 repeats on the Mac. `DEV-1353` saw this timeout before this change. The cause is still unknown: `DEV-2275`.
+    - **Trust:** not needed, no rules or config changed.
+    - **CI branch:** `merge/DEV-2258` is deleted.
+  report:
+    commits:
+    - hash: b9e183278
+      what: DEV-2258 config changes hold a lock from read to write
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52471907652, on 62b903864'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52471907652, on 62b903864; attempt 1 failed on one flaky test, attempt 2 of the same commit passed'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52471907652, on 62b903864'
+    next: none here; the flaky test is DEV-2275
+  job: job-20261229T071831.919Z-31
+- date: 2026-12-29T07:56:40.805763+00:00
+  author: automation
+  text: DEV-2258 is on main (`@localtaskrepo/lotar` at `b9e183278`, `step lotar` at `b9e183278`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b9e183278a133b084f51453bd8c5d4e4f0e07fc9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A834ef3f331b62655b68d0279c8814f539ee5b1e587712eb67f41844d548081dc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21f68312df325aa84c318eac8cf4b2f2de9c93669cfb67f8f5ae7792cc6bb76a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37cdff97c4468a83388532d87d73a61b153bc33717384b9ac1ba0a540bca4944
+releases:
+- 34
 description: |-
   Config changes made at the same time overwrite each other. Every command prints `Successfully updated` and exits 0, so nobody notices. Creating a ticket can also undo a config change, because a new assignee is added to the project's `members`. Found in the spare pass DEV-2256.
 
@@ -221,4 +259,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2275"]}'
+- at: 2026-12-29T07:55:37.816843+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-29T07:56:39.784670+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T07:56:43.370672+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T07:56:46.528254+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T07:56:50.257407+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T07:56:55.966823+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T07:56:56.947572+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -1,15 +1,46 @@
 title: lotar git hooks install silently turns off the hooks of a global core.hooksPath, such as a secret scan, and reports success
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T07:49:08.597121+00:00
-modified: 2026-12-29T07:51:28.583121+00:00
+modified: 2026-12-29T07:56:44.209444+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2272
+comments:
+- date: 2026-12-29T07:56:28.089873+00:00
+  author: claude
+  text: |-
+    `lotar git hooks install` no longer turns off a global hooks folder silently: it stops and names the folder and the config file that sets it.
+
+    - **Global, system or local value:** refused with exit 1, nothing written. `--force` writes only the repository's local config and reports the old path as `previous`. `--dry-run` fails the same way.
+    - **Worktree value:** refused, also with `--force`, because it wins over the local config. The error gives the command that removes it: `git config --worktree --unset-all core.hooksPath`.
+    - **Empty value:** now needs `--force` too. Git runs no hooks with it, so it counts as a setting.
+    - **Included file:** if one still overrides the new local value, the command fails and names it. `.githooks` is already written by then.
+    - **Global value is `.githooks` already:** answers `unchanged` and writes nothing locally. Before, it also wrote the local value.
+    - **Reproduced with real commits:** the global scan still runs after the refused install; the repository hook runs after `--force`.
+    - **Tests:** 4 new ones failed before the fix. They and the smoke spec use a temporary `HOME`. The system config has no test of its own; it takes the same path as the global one.
+    - **Docs:** `docs/help/git.md` lists which configs are read. The command needs git 2.26 or newer now (`git config --show-scope`).
+    - **Overlap with main:** none in the changed files.
+  report:
+    commits:
+    - hash: d9376df46
+      what: install reads the core.hooksPath git really uses and refuses to replace it silently
+    checks:
+    - command: npm run lint (its parts, two lanes)
+      result: passed
+    - command: cargo nextest git_hooks, help and docs tests (61)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke, full
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T075037.000Z-58
 references:
 - file: crates/lotar-lib/src/cli/handlers/git.rs
 - file: docs/help/git.md
@@ -33,14 +64,14 @@ description: |-
   `docs/help/git.md` promises: "Another `core.hooksPath` is set [...] without `--force` → error naming the path or the hooks", and that `--dry-run --force` names what is lost.
 
   ## Done when
-  - [ ] Without `--force`, a `core.hooksPath` from the global or system config that isn't `.githooks` stops the install: the error names the path and which config sets it, exit code 1, and nothing is written
-  - [ ] `--dry-run` fails with the same message and exit code; `--dry-run --force` names the path that would no longer be used
-  - [ ] With `--force` it installs in the repository's local config only, leaves the global config as it is, and gives the old path as `previous`
-  - [ ] A local value of `.githooks` still answers `unchanged` when the global config names another folder
-  - [ ] With a worktree value other than `.githooks`, the command never reports success or "already configured" while git uses that other path. Without `--force` it refuses and names it; with `--force` git uses `.githooks` afterwards, or the command fails and says how to remove the value
-  - [ ] The check for active hooks in `.git/hooks` works as today when no `core.hooksPath` is set anywhere
-  - [ ] Tests that failed before the fix cover the global and the worktree value. They set `HOME` to a temporary folder with a `.gitconfig`, never the developer's own: `clear_repository_env` in `crates/lotar-core/src/utils/git.rs` drops `GIT_CONFIG*`, so `GIT_CONFIG_GLOBAL` would not reach the git that lotar starts
-  - [ ] `docs/help/git.md` says which configs are read
+  - [x] Without `--force`, a `core.hooksPath` from the global or system config that isn't `.githooks` stops the install: the error names the path and which config sets it, exit code 1, and nothing is written
+  - [x] `--dry-run` fails with the same message and exit code; `--dry-run --force` names the path that would no longer be used
+  - [x] With `--force` it installs in the repository's local config only, leaves the global config as it is, and gives the old path as `previous`
+  - [x] A local value of `.githooks` still answers `unchanged` when the global config names another folder
+  - [x] With a worktree value other than `.githooks`, the command never reports success or "already configured" while git uses that other path. Without `--force` it refuses and names it; with `--force` git uses `.githooks` afterwards, or the command fails and says how to remove the value
+  - [x] The check for active hooks in `.git/hooks` works as today when no `core.hooksPath` is set anywhere
+  - [x] Tests that failed before the fix cover the global and the worktree value. They set `HOME` to a temporary folder with a `.gitconfig`, never the developer's own: `clear_repository_env` in `crates/lotar-core/src/utils/git.rs` drops `GIT_CONFIG*`, so `GIT_CONFIG_GLOBAL` would not reach the git that lotar starts
+  - [x] `docs/help/git.md` says which configs are read
 tags:
 - cli
 - spare
@@ -87,3 +118,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51e9800cf127205797be0556f1d197447ad46006feeb8bcfe7dce9d00dcc661a
+- at: 2026-12-29T07:56:20.766027+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:21.368447+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:22.523971+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:23.784399+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:24.966427+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:25.688122+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:26.799264+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:27.573388+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T07:56:44.209444+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

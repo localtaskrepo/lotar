@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:25:38.940419+00:00
-modified: 2026-12-29T07:54:38.097854+00:00
+modified: 2026-12-29T07:57:38.582128+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2271
   - DEV-2268
   - DEV-2257
+  - DEV-2270
 comments:
 - date: 2026-12-29T07:46:06.512728+00:00
   author: claude
@@ -100,6 +101,9 @@ comments:
     - command: npm run test:smoke:quick:agent -- smoke/tests/ui.automation.smoke.spec.ts
       result: passed
   job: job-20261229T074726.671Z-54
+- date: 2026-12-29T07:57:38.582128+00:00
+  author: claude
+  text: 'DEV-2270 (commit 0aec2de1d, not merged yet) also changes `docs/openapi.json` and `view/api/types.ts`: the scan entry and target get a `comment` field. A trial merge of both branches has no conflicts.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27946078ca69e39770856536979225415510ac66096af360389aaf830b2ada0a
 - attachment: automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png
@@ -251,4 +255,9 @@ history:
   - field: tags
     old: automation, web-ui, spare, ui, review-passed
     new: automation, web-ui, spare, ui
+- at: 2026-12-29T07:57:36.736818+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2270"]}'
 fix_provider: claude

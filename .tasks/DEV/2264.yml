@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:19:34.855506+00:00
-modified: 2026-12-29T07:45:38.839277+00:00
+modified: 2026-12-29T07:57:37.491556+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1874
   - DEV-1439
   - DEV-2263
+  - DEV-2270
 comments:
 - date: 2026-12-29T07:31:43.326125+00:00
   author: claude
@@ -87,6 +88,9 @@ comments:
     - command: live browser check (light/dark at 1920, 1440, 390)
       result: passed
   job: job-20261229T073628.566Z-44
+- date: 2026-12-29T07:57:37.491556+00:00
+  author: claude
+  text: 'DEV-2270 (commit 0aec2de1d, not merged yet) also changes `docs/openapi.json`: the scan entry and target get a `comment` field. A trial merge of both branches has no conflicts.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319fde5220115d5586fd7ab89f5e1333c640fb52e6624facb9797fa521a20959
 - attachment: panel-references-after-dark-1440.b799bcbdf41b407fb484d6ade3087312.png
@@ -223,4 +227,9 @@ history:
   - field: tags
     old: attachments, spare, ui, review-passed
     new: attachments, spare, ui
+- at: 2026-12-29T07:57:36.736444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2270"]}'
 fix_provider: claude
