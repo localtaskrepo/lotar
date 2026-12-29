@@ -150,11 +150,9 @@ impl Repo {
             let status = AgentJobService::get_job(id).map(|job| job.status).unwrap_or_default();
             // The end rules and cleanup run after the status is set; the job settles after them.
             if matches!(status.as_str(), "completed" | "failed" | "cancelled" | "paused") && AgentJobService::job_settled(id) {
-                let progress =
-                    AgentJobService::events_for(id).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect();
-                return (progress, status, fs::read_to_string(self.outside.path().join("prompt")).ok());
+                return (progress_of(id), status, fs::read_to_string(self.outside.path().join("prompt")).ok());
             }
-            assert!(Instant::now() < deadline, "the merge job didn't end: {status}");
+            assert!(Instant::now() < deadline, "the merge job didn't end: {status}; its progress:\n{}", progress_of(id).join("\n"));
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -170,6 +168,11 @@ impl Repo {
     fn remote_head(&self) -> String {
         git(self.remote(), &["rev-parse", &self.main])
     }
+}
+
+/// The progress lines of job `id` so far.
+fn progress_of(id: &str) -> Vec<String> {
+    AgentJobService::events_for(id).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect()
 }
 
 const CHECKS: &str = "  merge:\n    checks: ['test -f feature.txt']\n    push: true\n";
@@ -1709,9 +1712,10 @@ fn remote_has(repo: &Repo, branch: &str) -> bool {
 
 #[test]
 fn checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run() {
-    use crate::common::env_mutex::EnvVarGuard;
-    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).and_then(|lock| lock.local_addr()).expect("a free port").port();
-    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let lock = crate::common::check_lock::test_lock();
+    // DEV-2275: another program on a port further on doesn't keep the lock
+    // from the merge: with a port per core of the machine it did.
+    let _other = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, lock.port + 2));
     let state = tempfile::tempdir().expect("tempdir");
     let gh = fake_gh(state.path(), &["success"]);
     // `false` would fail here: it passes only because CI ran it. The local

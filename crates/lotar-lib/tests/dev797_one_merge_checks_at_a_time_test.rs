@@ -11,7 +11,7 @@
 #![cfg(unix)]
 
 use crate::common::TestFixtures;
-use crate::common::env_mutex::EnvVarGuard;
+use crate::common::check_lock::test_lock;
 use crate::common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode, JobStartMode};
@@ -21,8 +21,8 @@ use std::io::Write;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 /// A repository whose ticket `<project>-1` has a fix on its branch. With
 /// `checks`, lotar's merge runs them; the merge agent runs `agent`.
@@ -98,37 +98,6 @@ fn wait_for_end(job: &str) -> (String, Vec<String>) {
         assert!(Instant::now() < deadline, "the merge job {job} didn't end: {status}");
         std::thread::sleep(Duration::from_millis(50));
     }
-}
-
-/// The test's own check lock: a free port, set for lotar, and no lock held
-/// by the run that started the tests. One core (DEV-1078): the lock takes
-/// the port after it too, so both must be free. They come from below the
-/// OSes' ephemeral ranges (Linux 32768+, macOS 49152+), where no outgoing
-/// connection takes the second one while the test runs.
-struct TestLock {
-    port: u16,
-    _env: (EnvVarGuard, EnvVarGuard, EnvVarGuard),
-}
-
-fn test_lock() -> TestLock {
-    static PICKS: AtomicU32 = AtomicU32::new(0);
-    let free = |port: u16| TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok();
-    let port = (0..200)
-        .find_map(|_| {
-            let seed = SystemTime::now().duration_since(UNIX_EPOCH).map(|since| since.subsec_nanos()).unwrap_or_default()
-                ^ std::process::id().rotate_left(16)
-                ^ PICKS.fetch_add(0x9E37_79B9, Ordering::Relaxed);
-            let block = u16::try_from(seed.wrapping_mul(2_654_435_761) % 3_000).expect("a block");
-            let port = 20_001 + block * 4;
-            (free(port) && free(port + 1)).then_some(port)
-        })
-        .expect("a free port and the one after it");
-    let env = (
-        EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()),
-        EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"),
-        EnvVarGuard::set("LOTAR_CHECK_LOCK_CORES", "1"),
-    );
-    TestLock { port, _env: env }
 }
 
 /// Another merge's lock, as its process holds it: dropping it frees it.

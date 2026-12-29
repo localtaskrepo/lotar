@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:49:08.597121+00:00
-modified: 2026-12-29T08:30:53.088179+00:00
+modified: 2026-12-29T09:16:37.290541+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -59,6 +59,33 @@ comments:
     - command: npm run test:changed (docLinks + cli.git-hooks smoke)
       result: passed
   job: job-20261229T075646.520Z-4
+- date: 2026-12-29T09:16:35.884213+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2273` is in `main`.
+
+    - Rebased `agent/DEV-2273` onto `main` (`6f92c54afdaf`): `013b16e01c1e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `013b16e01c1e`: https://github.com/localtaskrepo/lotar/actions/runs/52486011500
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2273` onto `main` (`a6678aad6c54`): `1e19d55645e9`
+    - The CI run passed on `013b16e01c1e`, and the rebase onto `main` was clean: `1e19d55645e9` landed without a new run
+    - Fast-forwarded `main` to `1e19d55645e9`
+    - Amended the pending `.tasks` changes into the merged commit: `d7f188b9cff7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d7f188b9c
+      what: DEV-2273 lotar git hooks install silently turns off the hooks of a global core.hooksPath, such as a secret scan, and reports success
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486011500, on `013b16e01c1e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486011500, on `013b16e01c1e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486011500, on `013b16e01c1e` before a clean rebase'
 references:
 - file: crates/lotar-lib/src/cli/handlers/git.rs
 - file: docs/help/git.md
@@ -94,6 +121,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-29T07:49:20.763972+00:00
   actor: claude
@@ -209,4 +237,10 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-29T09:16:37.290541+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

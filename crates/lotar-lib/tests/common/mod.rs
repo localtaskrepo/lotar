@@ -28,7 +28,8 @@ pub mod openapi_semantics;
 pub mod fake_t3_code;
 
 // Shared instead of copied per test file (DEV-1219): starting `lotar`,
-// running `git`, calling the MCP server in process.
+// running `git`, calling the MCP server in process, a check lock of the test's own.
+pub mod check_lock;
 pub mod cli;
 pub mod git;
 pub mod mcp;

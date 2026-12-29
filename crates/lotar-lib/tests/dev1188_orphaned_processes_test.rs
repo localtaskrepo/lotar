@@ -294,21 +294,11 @@ fn state(pid: u32) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-/// A free lock port and the one after it, below the ephemeral ranges.
-fn free_lock_port() -> u16 {
-    let free = |port: u16| TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok();
-    let seed = std::process::id() % 2_900;
-    (0..2_900u32)
-        .map(|n| 21_001 + u16::try_from((seed + n * 7) % 2_900).unwrap() * 4)
-        .find(|port| free(*port) && free(port + 1))
-        .expect("a free port and the one after it")
-}
-
 #[test]
 fn check_lock_ends_its_check_and_frees_the_lock_on_sigterm() {
     let fixture = TestFixtures::new();
     let pid_file = fixture.get_temp_path().join("check.pid");
-    let port = free_lock_port();
+    let port = crate::common::check_lock::free_lock_port();
     let log = fixture.get_temp_path().join("check-lock.err");
     let mut cli = lotar(&fixture)
         .env("LOTAR_CHECK_LOCK_PORT", port.to_string())
