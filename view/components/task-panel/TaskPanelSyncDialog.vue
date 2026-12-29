@@ -48,6 +48,13 @@
             <input type="checkbox" v-model="syncDialogWriteReport" /> Write report to disk
           </label>
 
+          <div v-if="syncDialogFailure" class="task-panel__sync-failure" role="alert" data-testid="sync-dialog-failure">
+            <p>{{ syncDialogFailure.title }}</p>
+            <ul v-if="syncDialogFailure.messages.length">
+              <li v-for="(message, index) in syncDialogFailure.messages" :key="index">{{ message }}</li>
+            </ul>
+          </div>
+
           <footer class="task-panel-dialog__footer">
             <UiButton variant="primary" type="submit" :disabled="syncDialogSubmitting || !syncDialogRemote">
               {{ syncDialogSubmitting ? 'Syncing…' : syncDialogAction === 'pull' ? 'Run pull' : 'Run push' }}
@@ -79,6 +86,7 @@ const {
   syncDialogAction,
   syncDialogRemote,
   syncDialogWriteReport,
+  syncDialogFailure,
   formatRemote,
   closeSyncDialog,
   submitSyncDialog,
@@ -91,5 +99,19 @@ useModalStack({ open: () => syncDialogOpen.value, overlay: dialog, dialog, onClo
 <style scoped>
 .task-panel__sync-dialog .task-panel-dialog__card {
   width: min(520px, 100%);
+}
+
+.task-panel__sync-failure {
+  overflow-wrap: anywhere;
+}
+
+.task-panel__sync-failure p {
+  margin: 0;
+  color: var(--color-danger-strong, var(--color-danger));
+}
+
+.task-panel__sync-failure ul {
+  margin: var(--space-2, 0.5rem) 0 0;
+  padding-left: var(--space-5, 1.25rem);
 }
 </style>

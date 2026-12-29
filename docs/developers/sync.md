@@ -30,7 +30,7 @@ Flags (shared):
 
 ## UI + MCP entrypoints
 
-- UI: the Sync page has separate Push, Pull, and Check buttons per remote plus reports. An existing task's **Sync issue** dialog chooses a remote and Pull/Push direction and submits `task_id` for that task; save a new task before syncing it. Auth profiles are managed outside the UI, as described below.
+- UI: the Sync page has separate Push, Pull, and Check buttons per remote plus reports. An existing task's **Sync issue** dialog chooses a remote and Pull/Push direction and submits `task_id` for that task; save a new task before syncing it. When something failed, the dialog stays open and lists the run's warnings, or the messages of the failed report entries when there are none; otherwise it closes, and the counts, warnings and info appear as toasts. Auth profiles are managed outside the UI, as described below.
 - MCP: separate tools for `sync_pull` and `sync_push` (no combined sync tool).
 
 ## Identity (platform references)

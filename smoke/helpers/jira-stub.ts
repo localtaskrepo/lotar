@@ -57,6 +57,8 @@ export class JiraStub {
         return `http://${HOST}:${this.port}`;
     }
     private port = 0;
+    /** While set, creating an issue is refused (HTTP 400) with this message. */
+    createRefusal: string | null = null;
     private nextCreatedId = 4000;
     private gate: Promise<void> | null = null;
     private gateRelease: (() => void) | null = null;
@@ -216,6 +218,10 @@ export class JiraStub {
             return;
         }
         if (path === '/rest/api/3/issue' && req.method === 'POST') {
+            if (this.createRefusal) {
+                this.sendJson(res, 400, { errorMessages: [this.createRefusal], errors: {} });
+                return;
+            }
             const key = `${this.projectKey}-${this.nextCreatedId}`;
             this.nextCreatedId += 1;
             const summary = (body as { fields?: { summary?: unknown } } | null)?.fields?.summary;

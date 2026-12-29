@@ -1,11 +1,11 @@
 title: 'Automation @round_robin gives every ticket to the first member when no server runs: the turn is kept in process memory'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T04:43:22.031292+00:00
-modified: 2026-12-29T06:50:41.099073+00:00
+modified: 2026-12-29T07:01:20.928652+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-2250
   - DEV-2243
   - DEV-2255
+  - DEV-1523
 comments:
 - date: 2026-12-29T04:55:49.056674+00:00
   author: claude
@@ -75,9 +76,48 @@ comments:
 
     - DEV-2255 touches `apply_action_steps` and `loop_guard_refusal`
     - `git merge-tree` of the two branches shows no conflict
+- date: 2026-12-29T06:59:58.392853+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2249` is in `main`.
+
+    - Rebased `agent/DEV-2249` onto `main` (`f885fea9a9a2`): `22d7e96376af`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `22d7e96376af`: https://github.com/localtaskrepo/lotar/actions/runs/52466590701
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2249` onto `main` (`a1555b827576`): `e557739c1f3f`
+    - The CI run passed on `22d7e96376af`, and the rebase onto `main` was clean: `e557739c1f3f` landed without a new run
+    - Fast-forwarded `main` to `e557739c1f3f`
+    - Amended the pending `.tasks` changes into the merged commit: `d2a3518c2662`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d2a3518c2
+      what: 'DEV-2249 Automation @round_robin gives every ticket to the first member when no server runs: the turn is kept in process memory'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52466590701, on `22d7e96376af` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52466590701, on `22d7e96376af` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52466590701, on `22d7e96376af` before a clean rebase'
+- date: 2026-12-29T07:01:18.223936+00:00
+  author: automation
+  text: DEV-2249 is on main (`@localtaskrepo/lotar` at `d2a3518c2`, `step lotar` at `d2a3518c2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d2a3518c2662cd37af8f3db79c27b51b00c847fc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1c041281a7d44ff412c7e0d81efcf0a239d0b90ffdf776044cd77c19a7272e9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a51516cfefc1254701a93f8ac6815f848f9819cda342c91833c5f1ef21f338c
+releases:
+- 34
 description: |-
   A rule with `set: { assignee: "@round_robin" }` should give new tickets to the members in turn (the rule editor says "members in turn"). Without a running server every ticket goes to the first member.
 
@@ -103,6 +143,7 @@ description: |-
   - [x] `docs/help/automation.md`, "Assignee tokens for actions", lists `@round_robin`, `@random` and `@least_busy` and says what each does (today it names only four other tokens).
 tags:
 - spare
+- live-closing
 history:
 - at: 2026-12-29T04:43:45.258932+00:00
   actor: claude
@@ -183,4 +224,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2255"]}'
+- at: 2026-12-29T06:59:59.995407+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-29T07:01:17.626873+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T07:01:18.680717+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T07:01:19.585656+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T07:01:20.928652+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

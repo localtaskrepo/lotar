@@ -1,8 +1,19 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { api } from '../../api/client'
-import type { ConfigInspectResult, SyncRemoteConfig, SyncRequest } from '../../api/types'
+import type { ConfigInspectResult, SyncRemoteConfig, SyncRequest, SyncResponse } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { projectPrefixOfTaskId } from '../../utils/text'
+
+type SyncFailure = { title: string; messages: string[] }
+
+/** What a run with failed items says went wrong: its warnings, else the messages of the failed report entries. */
+function syncFailureMessages(response: SyncResponse): string[] {
+    const warnings = (response.warnings ?? []).filter((warning) => warning.trim())
+    if (warnings.length) return warnings
+    return (response.report_entries ?? []).flatMap((entry) =>
+        entry.status === 'failed' && entry.message?.trim() ? [entry.message] : [],
+    )
+}
 
 /** Syncing the shown task with a remote of its project, and the dialog for it. */
 export function useTaskPanelSync(options: {
@@ -27,6 +38,8 @@ export function useTaskPanelSync(options: {
     const syncDialogAction = ref<'pull' | 'push'>('pull')
     const syncDialogRemote = ref('')
     const syncDialogWriteReport = ref(true)
+    /** Why the dialog's last run failed; gone once a new run starts or the dialog closes. */
+    const syncDialogFailure = ref<SyncFailure | null>(null)
 
     function formatRemote(remote: SyncRemoteConfig): string {
         if (remote.provider === 'jira') {
@@ -51,6 +64,7 @@ export function useTaskPanelSync(options: {
         const forced = force === true
         if (syncDialogSubmitting.value && !forced) return
         syncDialogOpen.value = false
+        syncDialogFailure.value = null
     }
 
     async function submitSyncDialog() {
@@ -65,7 +79,9 @@ export function useTaskPanelSync(options: {
             showToast('Select a remote before syncing')
             return
         }
+        const action = syncDialogAction.value
         syncDialogSubmitting.value = true
+        syncDialogFailure.value = null
         try {
             const request: SyncRequest = {
                 remote,
@@ -74,16 +90,24 @@ export function useTaskPanelSync(options: {
                 include_report: true,
                 write_report: syncDialogWriteReport.value,
             }
-            const response =
-                syncDialogAction.value === 'pull' ? await api.syncPull(request) : await api.syncPush(request)
-            const summary = response.summary
-            showToast(
-                `Sync ${syncDialogAction.value} complete: ${summary.created} created, ${summary.updated} updated, ${summary.skipped} skipped, ${summary.failed} failed`,
-            )
-            await reloadTask()
-            closeSyncDialog(true)
+            const response = action === 'pull' ? await api.syncPull(request) : await api.syncPush(request)
+            const { created, updated, skipped, failed } = response.summary
+            const counts = `${created} created, ${updated} updated, ${skipped} skipped, ${failed} failed`
+            // The panel can close or show another ticket while the request runs.
+            const sameTicket = panelTaskId.value === id
+            if (failed > 0) {
+                const title = `${action === 'pull' ? 'Pull from' : 'Push to'} ${remote} failed: ${counts}`
+                const messages = syncFailureMessages(response)
+                if (sameTicket && syncDialogOpen.value) syncDialogFailure.value = { title, messages }
+                else showToast([title, ...messages].join('. '), id, 10_000)
+            } else {
+                showToast(`Sync ${action} complete: ${counts}`)
+                for (const note of [...(response.warnings ?? []), ...(response.info ?? [])]) showToast(note)
+            }
+            if (sameTicket) await reloadTask()
+            if (failed === 0) closeSyncDialog(true)
         } catch (error) {
-            showToast((error as Error | undefined)?.message || `Failed to ${syncDialogAction.value} sync`)
+            showToast((error as Error | undefined)?.message || `Failed to ${action} sync`)
         } finally {
             syncDialogSubmitting.value = false
         }
@@ -103,6 +127,7 @@ export function useTaskPanelSync(options: {
         syncDialogAction,
         syncDialogRemote,
         syncDialogWriteReport,
+        syncDialogFailure,
         formatRemote,
         openSyncDialog,
         closeSyncDialog,

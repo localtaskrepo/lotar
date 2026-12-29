@@ -1,16 +1,19 @@
 title: lotar config set loses changes made at the same time, also to a lotar add with a new assignee, though each command reports success
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T06:58:19.916433+00:00
-modified: 2026-12-29T06:58:29.216881+00:00
+modified: 2026-12-29T07:00:07.877491+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2256
   - DEV-2255
   - DEV-2253
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A834ef3f331b62655b68d0279c8814f539ee5b1e587712eb67f41844d548081dc
 description: |-
   Config changes made at the same time overwrite each other. Every command prints `Successfully updated` and exits 0, so nobody notices. Creating a ticket can also undo a config change, because a new assignee is added to the project's `members`. Found in the spare pass DEV-2256.
 
@@ -40,9 +43,33 @@ description: |-
   - [ ] `--dry-run` and a set that changes nothing still write no file
   - [ ] The commands named under "Not tried" are checked, and the result is in a comment
   - [ ] The header of `transaction.rs` describes the new state
+tags:
+- spare
 history:
 - at: 2026-12-29T06:58:29.216881+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-29T06:59:39.459154+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T06:59:40.091434+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T07:00:04.103586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T07:00:07.877491+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A834ef3f331b62655b68d0279c8814f539ee5b1e587712eb67f41844d548081dc
