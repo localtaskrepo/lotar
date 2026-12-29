@@ -624,6 +624,11 @@ pub struct AgentMergeConfig {
     /// them, one check run at a time.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub check_cores: Option<usize>,
+    /// The most tickets whose merges share one run of the checks on this
+    /// machine while they wait (lotar DEV-2243). Unset: 8; 1: each ticket is
+    /// checked by itself.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub group_size: Option<usize>,
 }
 
 /// `agent.merge.ci`: the merge pushes the rebased branch to

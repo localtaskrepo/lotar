@@ -437,20 +437,96 @@ fn merge_ci_path(tasks_dir: &Path, ticket_id: &str) -> Option<PathBuf> {
 /// Note `ticket_id`'s push for CI, in place of an earlier one. Without the
 /// note, a merge that runs again starts a new run.
 pub fn note_merge_ci_push(tasks_dir: &Path, ticket_id: &str, push: &MergeCiPush) {
-    if let (Some(path), Ok(text)) = (merge_ci_path(tasks_dir, ticket_id), serde_json::to_string(push)) {
-        let _ = std::fs::create_dir_all(dir(tasks_dir)).and_then(|()| std::fs::write(path, text));
+    if let Some(path) = merge_ci_path(tasks_dir, ticket_id) {
+        write_note(tasks_dir, &path, push);
     }
 }
 
 /// The push a merge of `ticket_id` that didn't end made for CI, within
 /// [`TAKEOVER_WINDOW`].
 pub fn merge_ci_push(tasks_dir: &Path, ticket_id: &str) -> Option<MergeCiPush> {
-    let path = merge_ci_path(tasks_dir, ticket_id)?;
-    let recent = std::fs::metadata(&path).and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().unwrap_or_default() < TAKEOVER_WINDOW);
+    recent_note(&merge_ci_path(tasks_dir, ticket_id)?)
+}
+
+/// What a waiting merge knows of the run that checked it with others
+/// (DEV-2243): its own merge lands without another run while its files are
+/// `commit`'s.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct MergeGroupCheck {
+    /// The ticket's branch when the group was made.
+    pub tip: String,
+    /// Its commit in the group.
+    pub commit: String,
+    /// What `commit` was made on: the group's commit before it, or main's.
+    pub onto: String,
+    /// The group's last commit, which the checks passed on.
+    pub checked: String,
+    /// The group's tickets, in the order they land.
+    pub tickets: Vec<String>,
+    /// The checks that passed.
+    pub checks: Vec<String>,
+}
+
+fn merge_group_path(tasks_dir: &Path, ticket_id: &str) -> Option<PathBuf> {
+    safe_name(ticket_id).map(|name| dir(tasks_dir).join(format!("{name}.mergegroup")))
+}
+
+/// Note the group run that checked `ticket_id`, in place of an earlier one.
+/// Without the note, its merge runs the checks itself.
+pub fn note_merge_group_check(tasks_dir: &Path, ticket_id: &str, check: &MergeGroupCheck) {
+    if let Some(path) = merge_group_path(tasks_dir, ticket_id) {
+        write_note(tasks_dir, &path, check);
+    }
+}
+
+/// The group run that checked `ticket_id`, within [`TAKEOVER_WINDOW`].
+pub fn merge_group_check(tasks_dir: &Path, ticket_id: &str) -> Option<MergeGroupCheck> {
+    recent_note(&merge_group_path(tasks_dir, ticket_id)?)
+}
+
+/// The ticket's merge ended: a later one is checked anew.
+pub fn clear_merge_group_check(tasks_dir: &Path, ticket_id: &str) {
+    if let Some(path) = merge_group_path(tasks_dir, ticket_id) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// The tickets of a group whose checks failed, each with its branch's
+/// commit then: at least one of them breaks (DEV-2243).
+pub type FailedMergeGroup = Vec<(String, String)>;
+
+fn failed_merge_groups_path(tasks_dir: &Path) -> PathBuf {
+    dir(tasks_dir).join("merge-groups.failed")
+}
+
+/// The groups of the folder's merges that failed, within
+/// [`TAKEOVER_WINDOW`] of the last one.
+pub fn failed_merge_groups(tasks_dir: &Path) -> Vec<FailedMergeGroup> {
+    recent_note(&failed_merge_groups_path(tasks_dir)).unwrap_or_default()
+}
+
+pub fn note_failed_merge_groups(tasks_dir: &Path, groups: &[FailedMergeGroup]) {
+    let path = failed_merge_groups_path(tasks_dir);
+    if groups.is_empty() {
+        let _ = std::fs::remove_file(path);
+    } else {
+        write_note(tasks_dir, &path, &groups);
+    }
+}
+
+fn write_note(tasks_dir: &Path, path: &Path, note: &impl Serialize) {
+    if let Ok(text) = serde_json::to_string(note) {
+        let _ = std::fs::create_dir_all(dir(tasks_dir)).and_then(|()| std::fs::write(path, text));
+    }
+}
+
+/// The note at `path`, written within [`TAKEOVER_WINDOW`].
+fn recent_note<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+    let recent = std::fs::metadata(path).and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().unwrap_or_default() < TAKEOVER_WINDOW);
     if !recent {
         return None;
     }
-    serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
 /// The merge is done with that push's run.

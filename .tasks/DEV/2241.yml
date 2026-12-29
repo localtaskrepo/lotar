@@ -1,15 +1,18 @@
 title: 'Flaky: a_verdict_in_the_run_a_background_task_started_counts fails often on a busy Mac'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-28T19:35:21.291193+00:00
-modified: 2026-12-28T22:11:41.995097+00:00
+modified: 2026-12-29T04:43:57.966698+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2222
+  - DEV-2239
+  - DEV-2240
+  - DEV-1523
+  - DEV-2248
 comments:
 - date: 2026-12-28T21:05:25.196419+00:00
   author: claude
@@ -60,9 +63,52 @@ comments:
       result: passed
     next: Merge
   job: job-20261228T220630.275Z-8
+- date: 2026-12-28T23:21:09.383544+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2241` is in `main`.
+
+    - Rebased `agent/DEV-2241` onto `main` (`07d13c25df8c`): `3804c4346781`
+    - Waited 19 min after CI for the merge of DEV-2239, then DEV-2240 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `3804c4346781`: https://github.com/localtaskrepo/lotar/actions/runs/52397779863
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2241` onto `main` (`1fa3bd00744e`): `116e462cc67d`
+    - The CI run passed on `3804c4346781`, and the rebase onto `main` was clean: `116e462cc67d` landed without a new run
+    - Fast-forwarded `main` to `116e462cc67d`
+    - Amended the pending `.tasks` changes into the merged commit: `ec21b659ab36`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[flaky:a_verdict_in_the_run_a_background_task_started_counts]`
+  report:
+    commits:
+    - hash: ec21b659a
+      what: 'DEV-2241 Flaky: a_verdict_in_the_run_a_background_task_started_counts fails often on a busy Mac'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52397779863, on `3804c4346781` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52397779863, on `3804c4346781` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52397779863, on `3804c4346781` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-28T23:27:58.104709+00:00
+  author: automation
+  text: DEV-2241 is on main (`@localtaskrepo/lotar` at `ec21b659a`, `step lotar` at `ec21b659a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ec21b659ab365344c4400d28707e131c0bca0664
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41e7105191525676f2d80c7ac31081ba5de698d48a2dc75d017033b8161b9692
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70a8774c4735c2079acd05cd24f0e636641e219e1f1e3e043c20016f58fc309c
+releases:
+- 34
 description: |-
   Found by the security pass 2026-W53 (STD-1544). `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:584` fails on unchanged `main` (`3dfc181a2`) in 7 of 10 runs alone, load average about 50 to 70; with the pass's dependency update 2 of 10. So the update isn't the cause.
 
@@ -140,4 +186,53 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-28T23:21:21.287167+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2239","DEV-2240"]}'
+- at: 2026-12-28T23:22:28.025120+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-28T23:27:56.513879+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T23:28:02.010794+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T23:28:08.241946+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-28T23:28:18.054794+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T23:29:11.483493+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T23:29:14.706378+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-29T04:43:57.966698+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2248"]}'
 fix_provider: claude

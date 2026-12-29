@@ -1,0 +1,73 @@
+title: 'Automation @round_robin gives every ticket to the first member when no server runs: the turn is kept in process memory'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T04:43:22.031292+00:00
+modified: 2026-12-29T04:44:54.743954+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2248
+  - DEV-2250
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1c041281a7d44ff412c7e0d81efcf0a239d0b90ffdf776044cd77c19a7272e9
+description: |-
+  A rule with `set: { assignee: "@round_robin" }` should give new tickets to the members in turn (the rule editor says "members in turn"). Without a running server every ticket goes to the first member.
+
+  Reproduced on `0.18.0-next.82` in a scratch workspace with `default.members: [alice, bob, carol]` and a `created` rule for tickets without an assignee:
+
+  - Six `lotar add` calls in a row, no server: all six assigned to `alice`.
+  - Four tickets over REST on one `lotar serve`: `alice`, `bob`, `carol`, then the next member.
+
+  Cause: `ROUND_ROBIN_COUNTER` in `crates/lotar-agent/src/services/automation_service.rs` is a static in process memory. Each CLI call starts at 0, and so does a restarted server. From the code, not tried: one counter serves all projects and rules, so tickets of one project move another project's turn.
+
+  `assignment_strategy_round_robin` (`crates/lotar-lib/tests/agent_automation_integration_test.rs`) creates all its tickets in one process, so it can't see this.
+
+  `cooldown_store` in the same file already shares cooldowns between processes, in a file in the state directory with a lock; look there before adding a store.
+
+  ## Done when
+
+  - [ ] A test that starts a new `lotar` process per ticket fails before the fix, and after it three `lotar add` calls with members `alice`, `bob`, `carol` assign each member once.
+  - [ ] The rotation goes on after a server restart, and is shared by CLI, REST and MCP writes in the same tasks folder.
+  - [ ] Two projects with their own members each rotate on their own; so do two tasks folders.
+  - [ ] When the member list changes, the next pick is a current member and nothing fails.
+  - [ ] When the stored turn can't be read or written, the ticket is still saved and gets a member.
+  - [ ] Previews (`automation simulate`, dry runs) don't move the turn.
+  - [ ] `docs/help/automation.md`, "Assignee tokens for actions", lists `@round_robin`, `@random` and `@least_busy` and says what each does (today it names only four other tokens).
+tags:
+- spare
+history:
+- at: 2026-12-29T04:43:45.258932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2250"]}'
+- at: 2026-12-29T04:43:45.486389+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T04:44:32.297708+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T04:44:32.529364+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T04:44:51.910860+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T04:44:54.743954+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1c041281a7d44ff412c7e0d81efcf0a239d0b90ffdf776044cd77c19a7272e9

@@ -682,6 +682,16 @@ impl AgentQueueEntry {
         AgentJobService::starts_as_merge_job(tasks_dir, &self.ticket_id, (!self.agent.is_empty()).then_some(self.agent.as_str()))
     }
 
+    /// Whether its merge can join the run of one that starts before it
+    /// (DEV-2243): nothing of its own keeps it from starting.
+    pub(crate) fn merges_next(&self, tasks_dir: &Path) -> bool {
+        self.held_by.is_none()
+            && self.commit_retry.is_none()
+            && self.waiting_until().is_none()
+            && self.retry_waits().is_none()
+            && self.starts_as_merge_job(tasks_dir)
+    }
+
     /// Whether its profile is `light` and its job no merge (DEV-1266): the
     /// CPU load hold and the load supervisor don't hold it.
     fn light(&self, tasks_dir: &Path) -> bool {
@@ -2151,16 +2161,16 @@ fn entries_waits(
     let mut slot_first: Option<String> = taken.iter().find(|item| item.starts_as_merge_job(tasks_dir)).map(|item| item.ticket_id.clone());
     let worker_failed = AgentQueueService::worker_error(tasks_dir);
     let slot_lock_wait = slot_lock_wait(tasks_dir);
-    pending
-        .iter()
-        .map(|entry| {
+    let mut waits: Vec<_> = start_order(tasks_dir, pending)
+        .into_iter()
+        .map(|(index, entry)| {
             // A taken entry's job starts: it holds a slot. Its provider slot
             // is in the ledger already.
             if taken.iter().any(|item| same_entry(item, entry)) {
                 if let Some(slots) = slots.as_mut() {
                     slots.take(entry, false);
                 }
-                return ("starting".to_string(), None);
+                return (index, ("starting".to_string(), None));
             }
             let light = entry.light(tasks_dir);
             provider_slots.set_rank(entry.rank());
@@ -2304,9 +2314,11 @@ fn entries_waits(
                     },
                 }
             };
-            (waits_for, held_until)
+            (index, (waits_for, held_until))
         })
-        .collect()
+        .collect();
+    waits.sort_by_key(|(index, _)| *index);
+    waits.into_iter().map(|(_, waits)| waits).collect()
 }
 
 /// Stop keeping the places in the check lock's line for the folders' merges (DEV-1791).
@@ -3179,14 +3191,15 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
         };
         let mut take = Vec::new();
         let mut keep = Vec::new();
-        for (index, entry) in pending.into_iter().enumerate() {
+        for (index, entry) in start_order(tasks_dir, pending) {
             match round.decide(index, entry) {
-                Decision::Keep(entry) => keep.push(entry),
+                Decision::Keep(entry) => keep.push((index, entry)),
                 Decision::Take(entry) => take.push(entry),
             }
         }
         in_line = round.in_line;
-        state.pending = keep;
+        keep.sort_by_key(|(index, _)| *index);
+        state.pending = keep.into_iter().map(|(_, entry)| entry).collect();
         state.taken.extend(take.iter().cloned());
         entries = Ok(take);
     })?;
@@ -3195,6 +3208,18 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
     // 30 s, or later when a pass is slow (DEV-1791).
     crate::services::check_gate::gate().keep_place(tasks_dir, in_line.as_deref(), still_pending);
     entries
+}
+
+/// The queue's entries with their places, as a pass looks at them: the merge
+/// an earlier one's run checked goes first (DEV-2243). Another merge before it
+/// would change main, and its checks would run again.
+fn start_order<T: std::borrow::Borrow<AgentQueueEntry>>(tasks_dir: &Path, entries: impl IntoIterator<Item = T>) -> Vec<(usize, T)> {
+    let mut order: Vec<(usize, T)> = entries.into_iter().enumerate().collect();
+    let checked = |entry: &AgentQueueEntry| AgentJobService::merge_checked_in_group(tasks_dir, &entry.ticket_id) && entry.starts_as_merge_job(tasks_dir);
+    if let Some(at) = order.iter().position(|(_, entry)| checked(entry.borrow())) {
+        order[..=at].rotate_right(1);
+    }
+    order
 }
 
 /// What a queue pass does with an entry: it stays queued or starts.
@@ -4578,6 +4603,60 @@ mod tests {
         assert_eq!(why_of("TEST-3"), "waiting for the machine's check lock: the merge of TEST-2 starts before it");
         let taken: Vec<String> = dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"], "one merge a round, in queue order");
+    }
+
+    /// DEV-2243: a merge that an earlier one's run checked starts before the
+    /// repository's other merges, and while others hold the check lock.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn a_merge_checked_in_a_group_starts_first_without_the_check_lock() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (port, _lock) = own_check_lock();
+        let root = dir.path().join("repo");
+        let tasks_dir = root.join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let git = |args: &[&str]| {
+            let identity = ["-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgSign=false"];
+            let output = std::process::Command::new("git").args(identity).args(args).current_dir(&root).output().unwrap();
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_string()
+        };
+        git(&["init", "-q"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+        git(&["branch", "agent/TEST-3"]);
+        let head = git(&["rev-parse", "HEAD"]);
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "agent:\n  merge:\n    checks: [npm test]\nagents:\n  merge:\n    runner: claude\n",
+        )
+        .unwrap();
+        for ticket in ["TEST-2", "TEST-3"] {
+            let req = AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "p".into(), agent: Some("merge".into()), ..Default::default() };
+            assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+        }
+        let record = crate::services::agent_active_jobs::MergeGroupCheck {
+            tip: head.clone(),
+            commit: head.clone(),
+            onto: head.clone(),
+            checked: head,
+            tickets: vec!["TEST-1".into(), "TEST-3".into()],
+            checks: vec!["npm test".into()],
+        };
+        crate::services::agent_active_jobs::note_merge_group_check(&tasks_dir, "TEST-3", &record);
+        let waits = || {
+            let pending = AgentQueueService::list_pending(&tasks_dir).unwrap();
+            entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], &[], true)
+        };
+
+        let holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        assert_eq!(waits(), ["waiting for the machine's check lock, held by another check run", "starting with the worker's next round"]);
+        drop(holder);
+        assert_eq!(waits()[1], "starting with the worker's next round");
+        assert!(waits()[0].contains("the merge of TEST-3"), "{:?}", waits());
+        let taken: Vec<String> = dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-3"]);
     }
 
     /// DEV-2205: a merge whose checks run on GitHub Actions takes no check lock;

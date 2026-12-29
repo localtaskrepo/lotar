@@ -1377,9 +1377,18 @@ impl AgentJobService {
     /// Whether a merge job of `ticket_id` waits for the machine's check lock
     /// before it starts: not where its project's `agent.merge.ci` runs the
     /// checks on GitHub Actions (DEV-1079), so several merges check at once.
-    /// A local check in its round still takes the lock inside the job.
+    /// A local check in its round still takes the lock inside the job. Nor
+    /// does one an earlier merge's run checked with it (DEV-2243).
     pub fn merge_takes_check_lock(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
-        crate::services::check_gate::gate().gates_merges() && merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
+        crate::services::check_gate::gate().gates_merges()
+            && merge_agent_takes_check_lock(merge_settings(tasks_dir, ticket_id).as_ref())
+            && !Self::merge_checked_in_group(tasks_dir, ticket_id)
+    }
+
+    /// Whether a merge of `ticket_id` that started now would land on the run
+    /// that checked it with an earlier merge (DEV-2243).
+    pub fn merge_checked_in_group(tasks_dir: &std::path::Path, ticket_id: &str) -> bool {
+        merge::checked_in_group(tasks_dir, ticket_id)
     }
 
     /// Whether a merge job of the ticket waits for this machine's check lock

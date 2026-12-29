@@ -1,16 +1,18 @@
 title: 'Proposal: load reached 134 on 14 cores before WindowServer exited again; pause running jobs earlier'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T14:47:45.748131+00:00
-modified: 2026-12-28T22:38:23.491163+00:00
+modified: 2026-12-29T03:27:09.361766+00:00
 relationships:
   related:
   - DEV-1233
   - DEV-1885
   - DEV-2243
+  - DEV-1284
+  - DEV-1862
 comments:
 - date: 2026-12-28T14:48:57.605967+00:00
   author: claude
@@ -34,8 +36,92 @@ comments:
     to: 2026-12-28T14:48:57.605967+00:00
     choice:
     - yes
+- date: 2026-12-29T01:47:31.475919+00:00
+  author: claude
+  text: |-
+    The WindowServer exits of 12-26 and 12-28 (17:23 PST, a third one) were **not caused by load**: WindowServer ran out of Mach ports.
+
+    - **Evidence:** both times runningboardd logged `termination reported by launchd (30, 305834, 9)`. Namespace 30 is `OS_REASON_PORT_SPACE` in Apple's xnu `reason.h`; 305834 is the port limit others report.
+    - **What uses them up:** 20 starts of Playwright's chrome-headless-shell, one after another, raised WindowServer's port count from 5,752 to 5,775. 390 such starts were logged from 17:20 to 17:24 on 12-28. How much other programs add isn't measured.
+    - **12-08 was different:** the watchdog ended WindowServer after 40 seconds without an answer, so load remains likely there.
+    - **For this proposal:** pausing jobs earlier can still help against overload, but it won't prevent this exit. How to measure: skill admin-mac in local, 'Crash or unexpected restart'.
+- date: 2026-12-29T02:16:55.900906+00:00
+  author: claude
+  text: |-
+    **The load of 134 on 12-26 came from several repos' check runs at the same time, and it fell again before the supervisor's 5-minute wait was over, so no job paused.**
+
+    - **What ran, 09:15 to 09:28 UTC (job logs):**
+      - merge checks of STD-1456, QIS-684 and G-248; the QIS-684 and G-248 checks failed and ran a second time
+      - `cargo nextest` and `cargo check` in the HARN-283 review, and `cargo nextest` in DEV-1862
+      - `vitest` in G-313 and G-248, and worktree setups for FND-401, LOCA-1610 and G-313
+    - **Not known:** each process's share. lotar records no load per process, and I can't tie the 45 Chrome processes or Docker to a job.
+    - **Why nothing paused:** the hold lasted from 09:25:36 to 09:28:07 UTC. A pause needed 5 minutes of overload in a row, and one normal minute started the wait over.
+    - **Two more brakes:** load counted only with the CPU at least 80% busy, and then one job a minute paused. On 12-28 at 23:06 UTC the load was 118.7 with 10 jobs where 1 was allowed; 5 minutes later it was still 114.9.
+    - **Pausing did work at other times:** two jobs on 12-26 at 07:41 and 07:42 UTC, but at loads of 193 and 165.
+    - **WindowServer:** as comment 3 says, that exit was not caused by load. This change won't prevent it.
+  job: job-20261229T020513.592Z-50
+- date: 2026-12-29T02:17:05.179291+00:00
+  author: claude
+  text: |-
+    **The load supervisor now pauses running jobs in the first minute the 1-minute load is over 84 on this Mac (6 per core), instead of after 5 minutes.**
+
+    - **How many:** the newest jobs, all at once, down to the number it allows (half of those running). Before, it was one a minute.
+    - **CPU use doesn't matter above 84:** I chose this from your "pause earlier". Between 56 and 84 your 12-09 choice stands: load counts only with the CPU at least 80% busy, and the 5-minute wait stays. The disk-wait loads of 12-09 were 57 to 74, so they still pause nothing.
+    - **What you'll notice:** a short spike over 84 now pauses jobs too. They resume one a minute, and no queued job starts until all have resumed.
+    - **Test:** 13 jobs and a merge that would drive the load to 140 peak at 107 and fall under 56 within 10 minutes. With the old rule the same test reached 139.8.
+    - **Limits:** merge jobs never pause, and a job in a check under the check lock pauses only when that check ends. The load is read once a minute, so a faster jump can still pass 112.
+    - **Setting:** no new one; the line follows `max_load_per_core`. Each pause is in the job's log with the load and the line.
+    - **Overlap:** none with `main`, and DEV-2243 changes other files.
+    - **Still open:** the week without load over 8 per core, so the ticket has the tag `continues`.
+  report:
+    commits:
+    - hash: 948447fc6
+      what: pause running jobs at once when the 1-minute load is over 1.5 times the limit
+    checks:
+    - command: npm run lint (its parts, run side by side; oxlint with -f agent)
+      result: passed
+    - command: 'cargo nextest run -p lotar-agent -p lotar-tasks (load, memory, queue, pause, status feed: 239 tests)'
+      result: passed
+    - command: 'cargo nextest run (dev623, dev771, dev837, dev881, dev1578, dev2001 and related: 25 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full test suites and smoke
+      result: not_run
+      reason: the merge runs them
+    - command: pausing real jobs under a real overload
+      result: not_run
+      reason: tested with a simulated load only
+    next: 'After the merge and a restart of lotar''s processes: look for a week at the holds in memory-gate-holds.jsonl for a load over 112'
+  job: job-20261229T020513.592Z-50
+- date: 2026-12-29T03:26:24.424072+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `948447fc6` on `agent/DEV-2234` (`crates/lotar-agent/src/services/load_supervisor.rs`, `docs/help/agent.md`), plus callers in `agent_queue_service.rs`, `load_pause.rs`, `memory_gate.rs`, and related tickets (`DEV-1233`, `DEV-1284`, `DEV-2243`).
+    - **Matches Done when:** 1-minute load strictly over `1.5 * limit` (84 on 14 cores) pauses newest pausable jobs down to the allowance in that same minute's step regardless of CPU %, while loads between `limit` and `1.5 * limit` keep the 80% CPU condition and 5-minute wait. Non-pausable jobs, check-lock deferral, 1/min resume, log reason formatting, and `docs/help/agent.md` all match. The simulated 140-load test fails before the fix and passes with it.
+    - **Follow-up / state:** Ticket already has tag `continues` for the remaining 1-week live check after merge. No blocking or minor findings, no tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/load_supervisor|load_pause/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2001_agent_text_output_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: full test suites and smoke
+      result: not_run
+      reason: merge runs them
+  job: job-20261229T032242.307Z-78
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab762540ed038edd7fd62d01832b70ddf04651651aa2ca4db4e942212b30d3d0a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50d7f11d0fa10fedc2e5275ef670756627d1a5fe24215ab3e8df1e101dc9ec62
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A207e270086d3b78f38d8653b55e627638fdccf70fa0acc4f186b3a4ff92cc7fe
 description: |-
   WindowServer exited for the second time this month and took the desktop session, T3 Code and every app with it. Both times the load was far above what the Mac handles: 57 to 80 on 14 cores before 12-08, 134 before 12-26. DEV-1233 (load supervisor, pause running jobs under overload) and STD-762 (nice levels) are Done, yet the load still reached 134, and this morning 108. At this pace the next exit comes within weeks. Found by reliability (2026-12-28).
 
@@ -58,11 +144,20 @@ description: |-
 
   ## Done when
 
-  - [ ] The 12-26 load is explained in a comment.
-  - [ ] Under a test of overload, the supervisor brings load under the limit within 10 minutes.
+  Owner, 2026-12-28: "yes (Find it and pause earlier)", to "find what drove the load to 134 on 12-26 and make the supervisor pause running jobs before about 8 per core".
+
+  - [x] The 12-26 load is explained in a comment, and why no job paused then.
+  - [x] A 1-minute load over 1.5 times the limit (6 per core, 84 on 14 cores with `max_load_per_core: 4`) pauses running jobs in that same minute's step, without the 5-minute wait, newest first, all at once down to the number it allows.
+  - [x] That line counts whatever the CPU use: the newer answer wins over the 80% CPU condition (DEV-1284) there. A load between the limit and that line still counts only with the CPU at least 80% busy, and still pauses one job a minute after 5 minutes.
+  - [x] A load at the line or below doesn't pause early. A memory hold with the load over the line pauses early too; a memory hold alone keeps the 5-minute wait.
+  - [x] Never paused, as before: merge jobs, jobs in a merge step or on an agent host, jobs starting their session, `light` jobs. A job in a check under the check lock pauses once that check ends.
+  - [x] Resuming stays as is: one job a minute, first started first, once the load counts as normal.
+  - [x] Each pause is in the job's log with its reason, which names the load and the line. No new config key: the line follows `max_load_per_core`; with the load reading off or unreadable nothing pauses.
+  - [x] In a test where the running jobs drive the load to about 140, the supervisor brings it under the limit within 10 minutes.
+  - [x] The help (`docs/help/agent.md`) says all this.
   - [ ] A week without load over 8 per core in lotar's log.
 tags:
-- proposal
+- continues
 history:
 - at: 2026-12-28T14:48:00.538565+00:00
   actor: claude
@@ -118,3 +213,73 @@ history:
   - field: tags
     old: proposal, triaged
     new: proposal
+- at: 2026-12-29T02:05:38.431910+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-29T02:05:54.081187+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50d7f11d0fa10fedc2e5275ef670756627d1a5fe24215ab3e8df1e101dc9ec62
+- at: 2026-12-29T02:09:15.545508+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +11 -2 lines
+  - field: tags
+    old: proposal
+    new: ''
+- at: 2026-12-29T02:09:36.436833+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1284"]}'
+- at: 2026-12-29T02:17:00.424741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862"]}'
+- at: 2026-12-29T02:17:17.282355+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+  - field: tags
+    old: ''
+    new: continues
+- at: 2026-12-29T02:17:56.985817+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T03:24:01.304565+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A207e270086d3b78f38d8653b55e627638fdccf70fa0acc4f186b3a4ff92cc7fe
+- at: 2026-12-29T03:27:01.950384+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: continues
+    new: continues, review-passed
+- at: 2026-12-29T03:27:09.361766+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: continues, review-passed
+    new: continues
+fix_provider: claude

@@ -1,0 +1,65 @@
+title: 'Web ticket panel: Sync issue says ''complete'' and closes when the push or pull failed, and never shows the reason'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T04:51:08.277645+00:00
+modified: 2026-12-29T04:53:04.882245+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2251
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa28306c4ccb73835ffa1e43458da7657f65f86583aa16c5b013a101b7ad36290
+description: |-
+  In the web ticket panel, **Sync issue** says "Sync push complete: 0 created, 0 updated, 0 skipped, 1 failed" and closes, also when the one ticket it was asked to sync failed. The reason is in the response's `warnings`, which the panel ignores.
+
+  Reproduced on `ec21b659a` with a throwaway component test: `api.syncPush` answers `status: partial`, `failed: 1` and one warning. The only toast is the line above, the dialog is closed and the warning appears nowhere.
+
+  - Cause: `submitSyncDialog` in `view/composables/task-panel/useTaskPanelSync.ts` reads only `response.summary`.
+  - The Sync page already shows `warnings` and `info` as toasts (`runSync` in `view/composables/sync/useSyncRunner.ts`), and `docs/help/sync.md` says "The warnings say what failed".
+  - CI's UI unit coverage (run `52403799035`) never executes the submit path. A text search found no smoke spec for it either.
+
+  ## Done when
+
+  - [ ] `summary.failed` above 0: no text says the sync is complete. The dialog stays open and shows the response's warnings, so the user can read them, change remote or direction, and run it again.
+  - [ ] Failed without warnings: the dialog shows the messages of the failed `report_entries`, else a plain "failed" line with the counts.
+  - [ ] Nothing failed: the dialog closes with the counts as today, and warnings and info are shown as toasts, as on the Sync page.
+  - [ ] The request itself fails (server error): the message is shown and the dialog stays open, as today.
+  - [ ] A message from an earlier run goes when a new run starts or the dialog closes, and never shows on another ticket.
+  - [ ] In every case where the request was answered, the ticket reloads (a push can save an issue and link it, and still count as failed).
+  - [ ] The new message is announced to screen readers and readable in light and dark.
+  - [ ] Unit tests cover each case above, for pull and push; the first one fails before the fix.
+  - [ ] `docs/developers/sync.md` says what the dialog shows after a failure, if it describes the outcome.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-29T04:51:13.892699+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T04:52:20.160825+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-29T04:52:20.711225+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T04:53:00.787239+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T04:53:04.882245+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa28306c4ccb73835ffa1e43458da7657f65f86583aa16c5b013a101b7ad36290

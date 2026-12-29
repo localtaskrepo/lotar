@@ -14,7 +14,12 @@
 //! it reruns (DEV-1077). With
 //! `agent.merge.ci` the checks it covers run on GitHub Actions instead, from
 //! a temporary `merge/<ticket>` branch, and take no share of the lock
-//! (DEV-1079).
+//! (DEV-1079). Merges that wait while one checks on this machine share its
+//! run (DEV-2243, [`group`]).
+
+mod group;
+
+pub(super) use group::checked_in_group;
 
 use super::check_watch::{Limits, Watch};
 use super::{
@@ -159,6 +164,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         lock: None,
         watch: None,
         past_run: None,
+        installed_for: None,
     };
     let result = merge.land();
     // The merge agent takes over: its own runs count from now on.
@@ -166,6 +172,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         agent_active_jobs::clear_merge_ci_push(tasks_dir, ticket_id);
     }
     if !matches!(result, Err(Stop::Pause(_) | Stop::Cancelled)) {
+        agent_active_jobs::clear_merge_group_check(tasks_dir, ticket_id);
         landing::forget_unfinished_landing(&merge.repo_root, &merge.branch);
     }
     let steps = merge.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
@@ -230,6 +237,7 @@ pub(super) fn after_fast_forward(
         lock: None,
         watch: None,
         past_run: None,
+        installed_for: None,
     };
     let root = merge.repo_root.clone();
     merge.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|_| "HEAD".to_string());
@@ -516,6 +524,9 @@ struct Merge<'a> {
     /// The CI run this merge found last, and its commit: a later push of the
     /// same commit waits for a new run (DEV-2224).
     past_run: Option<(u64, String)>,
+    /// The commit whose dependencies the worktree has; `None` before its
+    /// first install, or after one that failed.
+    installed_for: Option<String>,
 }
 
 /// The CI run an earlier process of this merge pushed for and still waited
@@ -589,6 +600,7 @@ impl Merge<'_> {
         }
         let trusted_before = TrustService::state(self.tasks_dir) == TrustState::Trusted;
         let (worktree, fresh) = self.worktree()?;
+        self.installed_for = if fresh { None } else { rev_parse(&worktree, "HEAD") };
         let main_before = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
         // Main's tip right before the fast-forward: while this merge waited
         // on CI, another may have landed and amended its commit, so
@@ -651,15 +663,17 @@ impl Merge<'_> {
                     }
                 }
             }
-            if let Some(install) = self.settings.install.as_deref().filter(|install| !install.trim().is_empty())
-                && ((fresh && round == 1) || lockfile_changed(&worktree, &before, &after))
-            {
-                self.install(install, &worktree, "")?;
+            let settings = self.settings;
+            let checks: Vec<&str> = settings.checks.iter().map(|check| check.trim()).filter(|check| !check.is_empty()).collect();
+            self.checks.clear();
+            // An earlier merge's run checked these files too (DEV-2243):
+            // nothing to install or run.
+            let in_group = earlier.is_none() && self.passed_in_group(&after, &checks);
+            if !in_group {
+                self.install_for(&worktree, &after)?;
             }
             let passed_on_head = if before == after { passed_checks(self.tasks_dir, self.ticket_id, &after) } else { Vec::new() };
-            let checks: Vec<&str> = self.settings.checks.iter().map(|check| check.trim()).filter(|check| !check.is_empty()).collect();
-            let to_run: Vec<&str> = checks.iter().copied().filter(|check| !passed_on_head.iter().any(|passed| passed == check)).collect();
-            self.checks.clear();
+            let to_run: Vec<&str> = checks.iter().copied().filter(|check| !in_group && !passed_on_head.iter().any(|passed| passed == check)).collect();
             // Checks CI runs take no share of the check lock (DEV-1079).
             let on_ci: Vec<&str> = match self.settings.ci.as_ref() {
                 Some(ci) => to_run.iter().copied().filter(|check| ci_covers(ci, check)).collect(),
@@ -703,7 +717,8 @@ impl Merge<'_> {
             let local: Vec<&str> = to_run.iter().copied().filter(|check| !(ran_on_ci && on_ci.contains(check))).collect();
             let held = !local.is_empty() && self.check_lock(&worktree)?;
             let env: &[(&str, &str)] = if held { &[(crate::services::agent_env::CHECK_LOCK_HELD, "1")] } else { &[] };
-            for check in checks {
+            let in_group = in_group || (!local.is_empty() && !ran_on_ci && self.check_group(&worktree, &target, (&before, &after), &checks, env)?);
+            for check in checks.into_iter().filter(|_| !in_group) {
                 if passed_on_head.iter().any(|passed| passed == check) {
                     self.checks.push(ReportCheck {
                         command: check.to_string(),
@@ -805,15 +820,17 @@ impl Merge<'_> {
     }
 
     /// The worktree that has the ticket's branch checked out, else a new
-    /// one of LoTaR's; `true` for a new one.
+    /// one of LoTaR's; `true` when its dependencies need an install: for a
+    /// new one, or one an earlier merge left on a group's commit.
     fn worktree(&mut self) -> Result<(PathBuf, bool), Stop> {
+        let left_behind = self.end_group_left_behind()?;
         let worktrees = linked_worktrees(&self.repo_root).map_err(|err| hand_off(err.to_string()))?;
         if let Some((path, _)) = worktrees.into_iter().find(|(path, on)| on.as_deref() == Some(self.branch.as_str()) && path.is_dir()) {
             let changes = git(&path, &["status", "--porcelain"]).map_err(hand_off)?;
             if !changes.is_empty() {
                 return Err(hand_off(format!("`{}` has uncommitted changes, which lotar leaves alone", path.display())));
             }
-            return Ok((path, false));
+            return Ok((path, left_behind));
         }
         let context =
             prepare_worktree(self.tasks_dir, self.ticket_id, self.config).map_err(|err| hand_off(format!("no worktree for `{}`: {err}", self.branch)))?;
@@ -853,6 +870,18 @@ impl Merge<'_> {
         }
         let files = conflicts.split_terminator('\0').map(|file| format!("`{file}`")).collect::<Vec<_>>().join(", ");
         Err(hand_off(format!("rebasing `{}` onto `{}` conflicts in {files}; {state}", self.branch, self.main)))
+    }
+
+    /// Run `install` in the worktree when it is new or `commit`'s lockfiles
+    /// aren't those it last installed.
+    fn install_for(&mut self, worktree: &Path, commit: &str) -> Result<(), Stop> {
+        let settings = self.settings;
+        let stale = self.installed_for.take().is_none_or(|installed| lockfile_changed(worktree, &installed, commit));
+        if let Some(install) = settings.install.as_deref().filter(|install| stale && !install.trim().is_empty()) {
+            self.install(install, worktree, "")?;
+        }
+        self.installed_for = Some(commit.to_string());
+        Ok(())
     }
 
     /// Run the repository's `install` in `dir` (`place` names it in the
@@ -1307,14 +1336,19 @@ impl Merge<'_> {
     fn check_lock(&mut self, worktree: &Path) -> Result<bool, Stop> {
         let held = self.take_check_lock(worktree);
         if !matches!(held, Err(Stop::Cancelled)) {
-            let line = self.lock.as_ref().map(|lock| lock.line());
-            self.watch = Some(if crate::services::check_gate::gate().gates_merges() {
-                Watch::new(Limits::from_env(), line)
-            } else {
-                Watch::without_lock(Limits::from_env())
-            });
+            self.start_watch();
         }
         held
+    }
+
+    /// The limits of one run of the checks, from now.
+    fn start_watch(&mut self) {
+        let line = self.lock.as_ref().map(|lock| lock.line());
+        self.watch = Some(if crate::services::check_gate::gate().gates_merges() {
+            Watch::new(Limits::from_env(), line)
+        } else {
+            Watch::without_lock(Limits::from_env())
+        });
     }
 
     fn take_check_lock(&mut self, worktree: &Path) -> Result<bool, Stop> {

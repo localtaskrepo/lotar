@@ -4,13 +4,14 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-28T19:19:42.823221+00:00
-modified: 2026-12-28T22:53:25.342524+00:00
+modified: 2026-12-28T23:21:21.281305+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2216
   - DEV-1523
   - DEV-2240
+  - DEV-2241
 comments:
 - date: 2026-12-28T19:35:05.468242+00:00
   author: claude
@@ -225,4 +226,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2240"]}'
+- at: 2026-12-28T23:21:21.281305+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2241"]}'
 fix_provider: claude

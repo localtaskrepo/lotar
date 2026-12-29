@@ -1,0 +1,168 @@
+title: 'Next prerelease: tagging fails with 403 when main changed a workflow file after the newest green commit'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T04:22:51.558568+00:00
+modified: 2026-12-29T04:43:10.548823+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1763
+  - DEV-2236
+  - DEV-2246
+comments:
+- date: 2026-12-29T04:40:40.916032+00:00
+  author: claude
+  text: |-
+    Fixed on the branch: when main's workflow files changed after the newest green commit, `next.yml` no longer fails. It ends green with a notice and waits for the next fitting commit.
+
+    - **Plan:** `planNext` compares each commit's `.github/workflows` with main's tip. If they differ, it makes no tag and picks no older commit; the last next build is still retried as usual.
+    - **Main moves during the run:** after a refused tag the script fetches main again. Workflow files now differ: same notice, green. Anything else, also a failed fetch: the run fails with GitHub's error.
+    - **The real case:** `15a62f1ba` has another workflows tree than main (`e628f473` against `83c2449e`), so it would have waited; `ec21b659a` matches and gets its tag.
+    - **Tests:** the new tests for the notice cases failed before the fix; 97 of 97 release tests pass now.
+    - **Unchanged:** `next.yml`, its token and permissions.
+    - **Docs:** `docs/release-guide.md`, Release channels and Failed next builds.
+    - **Not seen live:** GitHub's refusal is only simulated in the tests.
+    - **Overlap:** none; no open agent branch changes these files.
+  report:
+    commits:
+    - hash: b62fdcf60
+      what: no tag for a green commit with other workflow files than main's; docs and tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:release
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: live next.yml run on GitHub
+      result: not_run
+      reason: needs the merge
+    next: Review, then merge
+  job: job-20261229T042600.919Z-29
+- date: 2026-12-29T04:42:51.102028+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `b62fdcf60` against `main` (`ec21b659a`), `.github/scripts/next-prerelease.mjs`, `scripts/tests/next-prerelease.test.mjs`, `docs/release-guide.md`, `.github/workflows/next.yml` (unchanged), and related tickets `DEV-1763`, `DEV-2236`, `DEV-2246`.
+    - **Done when:** all items met — `planNext` compares `.github/workflows` tree IDs against `commits[0]`, holds mismatched commits without falling back to older green commits while keeping retry/rerun intact, logs the `::notice::`, and `main` re-fetches `origin main` on a refused `git/refs` call so only a workflow-tree mismatch turns green while any other error (or failed fetch) still fails.
+    - **Verified evidence:** `git ls-tree --full-tree` confirms `15a62f1ba` (`e628f473`) differs from `ec21b659a` (`83c2449e`).
+    - **Checks rerun:** `worktree.ts create`, `npm run test:release` (97/97), `npm run test:changed` (`docLinks.spec.ts`, 4/4), `npm run lint:agent`, and `prettier --check` on both scripts all passed; working tree clean.
+    - **Findings / tickets filed:** none.
+  report:
+    commits:
+    - hash: b62fdcf60
+      what: skip tagging when .github/workflows differs from main's tip, re-check after refused tag, add tests and docs
+    checks:
+    - command: npm run test:release
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx prettier --check .github/scripts/next-prerelease.mjs scripts/tests/next-prerelease.test.mjs
+      result: passed
+  job: job-20261229T044102.718Z-35
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada54e609a708b4b059b17b6b41c018dcdda5b80becb5dd6a325ab19c6a423416
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb9f8e4ff1ba40bfeacf217df4034778534be2ee9708d0bdaa9665a7d6bad07c
+description: |-
+  `next.yml` fails with `gh: Resource not accessible by integration (HTTP 403)` when the newest green commit on main is older than a change to a workflow file. It tries the same commit again on each run, so no next build comes out and CI shows red on main until a commit with main's current workflow files is green.
+
+  ## Evidence (2026-12-28)
+
+  - Runs `52380514202` (tag step 21:17 UTC) and `52402082428` (22:47 UTC) both stopped at `Tagging 15a62f1ba… as v0.18.0-next.82`.
+  - `15a62f1ba` was the newest green commit, but `8a490e319` (DEV-2236) had since changed `.github/workflows/performance.yml` on main. The commits after it were red or cancelled.
+  - Run `52406177333` (23:15 UTC) tagged `ec21b659a`, whose workflow files match main's, without a problem. Next.82 came about two hours late.
+  - Cause: GitHub treats a new tag as creating the workflow files in its commit. If one differs from the default branch's tip, it refuses `GITHUB_TOKEN`, which can't get the `workflows` permission. The dates above fit; the rule itself comes from a public report with a test matrix (https://github.com/blinkbitcoin/shared-workflows/issues/29), not from GitHub's docs.
+
+  ## Where
+
+  - `.github/scripts/next-prerelease.mjs`: `planNext` picks the newest green commit; `main` creates the tag through `git/refs`.
+  - Tests: `scripts/tests/next-prerelease.test.mjs`. Docs: `docs/release-guide.md` (Release channels, Failed next builds).
+
+  ## Done when
+
+  - [x] A test that fails first: the newest green commit has other files under `.github/workflows` than main's tip. The plan makes no tag for it.
+  - [x] In that case the run ends green with a `::notice::` that names the commit and says it waits for a green commit with main's workflow files.
+  - [x] An older green commit is not tagged in its place, and the retry or rerun of the newest next tag works as it does when there is no new commit.
+  - [x] A green commit whose workflow files match main's tip is tagged as before, also when it is not the tip itself.
+  - [x] Main can move between the checkout and the tag call. After a refused tag call the script fetches main again: if the workflow files now differ, it ends with the same notice; any other refusal still fails the run with its error.
+  - [x] No new token, secret or wider workflow permission.
+  - [x] `docs/release-guide.md` says when a green commit gets no next build for this reason.
+tags:
+- spare
+history:
+- at: 2026-12-29T04:23:01.600871+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T04:24:03.100231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2246"]}'
+- at: 2026-12-29T04:25:58.959562+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T04:25:59.650691+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T04:38:00.051407+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T04:38:02.127930+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada54e609a708b4b059b17b6b41c018dcdda5b80becb5dd6a325ab19c6a423416
+- at: 2026-12-29T04:40:40.067360+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-29T04:41:02.025930+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T04:41:14.440595+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb9f8e4ff1ba40bfeacf217df4034778534be2ee9708d0bdaa9665a7d6bad07c
+- at: 2026-12-29T04:42:53.520532+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T04:43:10.548823+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

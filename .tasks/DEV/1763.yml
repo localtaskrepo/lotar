@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-24T18:49:57.351814+00:00
-modified: 2026-12-24T22:17:16.076137+00:00
+modified: 2026-12-29T04:22:54.439949+00:00
 effort: 1.72pt
 relationships:
   blocks:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1684
   - DEV-1555
   - DEV-1523
+  - DEV-2247
 comments:
 - date: 2026-12-24T19:24:32.576536+00:00
   author: claude
@@ -257,4 +258,9 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-29T04:22:54.439949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2247"]}'
 fix_provider: claude

@@ -26,7 +26,7 @@ pub(super) fn branch_landed(repo_root: &std::path::Path, tasks_dir: &std::path::
 /// `main` and the same changes outside the tasks directory. A commit that
 /// differs elsewhere is work, and so is every commit after it.
 pub(super) fn old_copy_base(repo_root: &std::path::Path, tasks_dir: &std::path::Path, main: &str, rev: &str) -> Option<String> {
-    let outside = format!(":(top,exclude,literal){}", tasks_in_repo(tasks_dir)?);
+    let outside = outside_tasks(tasks_dir)?;
     // Hash, parents, then what a copy shares with its original.
     let log = |from: &str, to: &str| {
         let range = format!("{from}..{to}");
@@ -56,6 +56,11 @@ pub(super) fn old_copy_base(repo_root: &std::path::Path, tasks_dir: &std::path::
         base = Some(commit);
     }
     base
+}
+
+/// The pathspec that leaves the tasks directory out.
+pub(super) fn outside_tasks(tasks_dir: &std::path::Path) -> Option<String> {
+    tasks_in_repo(tasks_dir).map(|tasks| format!(":(top,exclude,literal){tasks}"))
 }
 
 /// The tasks directory's path in its repository; another repository's is

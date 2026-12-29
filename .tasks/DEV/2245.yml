@@ -1,0 +1,62 @@
+title: Compare the wait from Merging to Done for a week before and after shared check runs
+status: Blocked
+priority: Medium
+type: Research
+reporter: claude
+created: 2026-12-29T02:39:59.610624+00:00
+modified: 2026-12-29T02:41:14.184737+00:00
+due_date: 2027-01-08
+relationships:
+  depends_on:
+  - DEV-2243
+  related:
+  - DEV-2243
+references:
+- attachment: wait.d608f72c3fadaca028bb159160497fea.py
+description: |-
+  DEV-2243 lets waiting merges of one repo share one check run. This ticket compares how long tickets waited from Merging to Done before and after.
+
+  ## Before
+
+  Tickets that went to Done in the 7 days up to 2026-12-29 00:00 UTC, from the ticket history:
+
+  | Repo | Tickets | Median | Slowest 10% over |
+  | --- | --- | --- | --- |
+  | gairola | 198 | 783 min | 3659 min |
+  | quarter-inch-studio | 213 | 280 min | 844 min |
+  | foundera | 233 | 229 min | 1382 min |
+  | curator | 99 | 214 min | 736 min |
+  | glitchling app | 74 | 90 min | 549 min |
+  | staff | 101 | 76 min | 363 min |
+  | standards | 166 | 59 min | 299 min |
+  | local | 92 | 59 min | 567 min |
+  | lotar (checks on GitHub, no groups) | 512 | 35 min | 123 min |
+
+  ## Plan
+
+  - Run the attached `wait.py <end of the week, ISO time with zone> <tasks folder>...` for 7 full days after the lotar with DEV-2243 was installed. It counts from the first change to Merging since the ticket last had another status.
+  - Count the shared runs: merge comments with `one run with`, and groups that failed (`The checks failed in one run with`).
+  - Name what else changed the wait: number of tickets, load, foundera's GitHub allowance (back from 2027-01-01).
+
+  ## Done when
+
+  - [ ] A comment on this ticket and on DEV-2243 compares both weeks per repo
+  - [ ] If gairola or quarter-inch-studio got no faster, the comment says why and a ticket for the fix exists
+tags:
+- waits
+history:
+- at: 2026-12-29T02:40:39.650507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2243"]}'
+- at: 2026-12-29T02:41:09.740160+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:wait.d608f72c3fadaca028bb159160497fea.py
+- at: 2026-12-29T02:41:14.184737+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2243"]}'

@@ -116,6 +116,8 @@ export interface AgentMergeConfig {
     ci?: AgentMergeCiConfig | null
     /** The cores of the machine's check lock the checks take (DEV-1078); absent: all of them. */
     check_cores?: number | null
+    /** The most waiting tickets that share one run of the checks on this machine (DEV-2243); absent: 8, 1: none. */
+    group_size?: number | null
 }
 
 /** `agent.merge.ci` (DEV-1079): the merge's checks run on GitHub Actions from a temporary `merge/<ticket>` branch. */

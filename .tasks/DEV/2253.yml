@@ -1,0 +1,73 @@
+title: 'Dead Rust code in lotar-core''s config module: public functions with no caller'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T04:51:12.504561+00:00
+modified: 2026-12-29T04:53:41.996178+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2251
+  - DEV-1181
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18aab4ab887a47f549168505037dc8d86d38ac31e57e41c5d998ef261345e028
+description: |-
+  Seven public functions in `crates/lotar-core/src/config/` have no caller: a word search over the repo at `ec21b659a` finds only their definitions and, for some, a doc comment. The compiler doesn't warn, because they are `pub` in a library crate. DEV-1181 removed an earlier set; these are not on its list. Nobody has compiled the crate without them yet.
+
+  - `manager.rs`: `ConfigManager::new_manager_with_tasks_dir_ensure_config`. Only it calls `persistence.rs` `ensure_global_config_exists`, which alone calls `create_default_global_config`.
+  - `manager.rs`: `ConfigManager::load_home_config_with_override`, the only caller of the function of that name in `persistence.rs`.
+  - `operations.rs`: `clear_project_field`.
+  - `resolution.rs`: `overlay_global_into_resolved` (the `_with` version is used).
+  - `source_labels.rs`: `build_global_source_labels` and `build_project_source_labels` (the `_with_port` versions are used).
+  - `persistence.rs`: `apply_env_overrides`, a wrapper without callers. The one in `env_overrides.rs` is used and stays.
+
+  `lotar-core` is published on crates.io, so someone outside could call these. DEV-1181 removed public functions of the same crates.
+
+  ## Done when
+
+  - [ ] The functions above are gone, with the two private-use helpers in `persistence.rs` and any import only they needed.
+  - [ ] `git grep -nw <name> -- crates src docs` finds nothing for each removed name, except `apply_env_overrides`, which stays in `env_overrides.rs`. A function that turns out to have a caller stays, and a comment names the caller.
+  - [ ] Doc comments that point to a removed function (`candidate.rs`, `resolution.rs`, `source_labels.rs`) describe the function that is left.
+  - [ ] No behaviour changes: no test is deleted or weakened. `npm run lint` and the config tests pass.
+tags:
+- spare
+history:
+- at: 2026-12-29T04:51:14.780252+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1181"]}'
+- at: 2026-12-29T04:51:17.994895+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-29T04:51:27.121887+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T04:52:25.461501+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T04:52:26.321068+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T04:53:39.567309+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T04:53:41.996178+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18aab4ab887a47f549168505037dc8d86d38ac31e57e41c5d998ef261345e028

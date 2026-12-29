@@ -1,17 +1,121 @@
 title: 'Merges: several reviewed tickets of one repo share one check run when they pile up'
-status: Todo
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-28T22:33:16.471585+00:00
-modified: 2026-12-28T22:45:34.757413+00:00
+modified: 2026-12-29T03:59:56.047997+00:00
 effort: 3.77pt
 relationships:
+  blocks:
+  - DEV-2245
   related:
   - DEV-1079
   - DEV-1192
   - DEV-2234
+  - DEV-2245
+comments:
+- date: 2026-12-29T02:12:57.017699+00:00
+  author: claude
+  text: |-
+    Plan: one check run for several waiting merges; the description now has the design and exact criteria.
+
+    **How existing merge queues do it**
+    - [GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue): each pull request is checked with those ahead of it; one that fails or conflicts leaves the queue.
+    - [bors-ng](https://github.com/bors-ng/bors-ng): one run per batch; a failed batch is split in two until the culprit is alone.
+    - [Mergify](https://docs.mergify.com/merge-queue/batches/): one run per batch, a failed batch is split, the culprit leaves and the others merge.
+
+    **What I chose**
+    - As bors and Mergify: one run on the whole group, halved when it fails.
+    - The cost, as with them: only the last commit of a group is checked, not each commit between. Undo with `agent.merge.group_size: 1`.
+    - lotar's own repo checks on GitHub Actions, several at a time (DEV-1079), so it changes nothing there. Repos that check on the Mac, such as gairola and standards, gain.
+  job: job-20261229T015951.878Z-44
+- date: 2026-12-29T02:41:26.744432+00:00
+  author: claude
+  text: |-
+    Built: merges of one repo that wait behind each other now share one check run, up to 8 tickets at a time.
+
+    - **When it passes:** the other tickets land one after the other without running the checks again. Each keeps its own commit, comment and Done.
+    - **When it fails:** the group is halved until the failing ticket is alone. Only that one goes back, and lotar remembers the failed groups so the next merges don't repeat them.
+    - **When something changed since the run** (the branch, main or the checks): the ticket runs the checks itself.
+    - **Not covered:** only the last commit of a group is checked, not each one between. `agent.merge.group_size: 1` turns groups off.
+    - **Which repos:** those that check on the Mac, such as gairola and standards. lotar's own merges run on GitHub and stay as they are. It works once the new lotar is installed.
+    - **Wait before:** in the week up to 2026-12-29 the median from Merging to Done was 783 min in gairola, 280 min in quarter-inch-studio and 59 min in standards. DEV-2245 compares it with a week after, due 2027-01-08.
+    - **Overlap with `main`:** none, `main` hasn't moved since the branch started.
+    - **Guidance:** no instruction needed a correction.
+  report:
+    commits:
+    - hash: 4b4e363b9
+      what: one check run for several waiting merges, with tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run: merge, queue, check lock and docs tests (572), 9 new tests on real repositories among them'
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T015951.878Z-44
+- date: 2026-12-29T03:27:48.251547+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `4b4e363b9` (`agent/DEV-2243`, 11 files) against `main` (`ec21b659a`), `DEV-2243` and related tickets (`DEV-1079`, `DEV-1192`, `DEV-2234`, `DEV-2245`), and recent commits on touched files.
+    - **Done when:** all 9 items are met and covered by tests — stacked group checks (`crates/lotar-agent/src/services/agent_job_service/merge/group.rs`, `merge.rs`), file-equivalence & check-coverage guards (`passed_in_group`, `checked_in_group`, `same_files`), binary-search halving & remembered failed groups (`leaving`, `failed_groups`), conflict exclusion via `git merge-tree`, eligibility filters (`waiting_merges`, `merges_next`), queue priority & check-lock bypass (`start_order`, `merge_takes_check_lock`), cut-off worktree recovery (`lotar-merge-group`), `agent.merge.group_size: 1` opt-out, and baseline wait times + `DEV-2245` follow-up.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and the targeted Rust nextest tests (`dev2243_merge_group_test`, `merge::group::tests`, `a_merge_checked_in_a_group_starts_first_without_the_check_lock`) all passed with a clean worktree.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 178 UI unit specs + 10 smoke files (77 tests)
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2243_merge_group_test::/) | test(/merge::group::tests::/) | test(/a_merge_checked_in_a_group_starts_first_without_the_check_lock/)'
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: full suites run in the merge
+    next: Merge
+  job: job-20261229T032052.890Z-75
+- date: 2026-12-29T03:59:49.185068+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s lint:agent` failed, and again when rerun on its own (full output: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261229T034200.610Z-86.check-2.log`, first run: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261229T034200.610Z-86.check-1.log`):
+    ```
+    error: Request failed after 3 retries in 8.5s
+      cause: Failed to fetch: https://pypi.org/simple/zizmor/
+      cause: error sending request for url (https://pypi.org/simple/zizmor/)
+      cause: client error (Connect)
+      cause: dns error
+      cause: error resolving DNS
+      cause: failed to lookup address information: nodename nor servname provided, or not known
+    ```
+
+    - Rebase onto `main` changed nothing (`4b4e363b9a52`)
+    - Ran the checks here, under the machine's check lock: `gh auth status` failed:   - To re-authenticate, run: gh auth login -h github.com
+      - To forget about this account, run: gh auth logout -h github.com -u mallocator
+      - Error: Get "https://api.github.com/": tls: failed to verify certificate: x509: OSStatus -26276
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: first run
+    - command: npm run -s lint:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f8c37a1f0b5a2ed1f7214aac2ebba62919d2c7ca90adda3051a02ea2eeb0704
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6965f6b54061cf6a4cfe06867ee466eed4446809bf60553fbb96fb7d878d7a0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3809501ec80dfd12ff6eb494f9f96045d356230766b1228f5873e473b1df2c98
 description: |-
   Reviewed tickets wait hours for their merge, because each one runs the repo's full checks alone, one after the other.
 
@@ -21,14 +125,27 @@ description: |-
 
   When several merges of one repo wait, rebase them on each other, run the checks once on the result and land them all. If the checks fail, split the group in halves (or fall back to one by one) to find the ticket that breaks. Look first at how existing merge queues do it (GitHub's merge queue groups, bors, Mergify batches) and at DEV-1079 and DEV-1192.
 
+  ## Plan
+
+  - The merge that starts first checks itself plus the merges waiting behind it in one run, on a temporary commit that stacks them. Each ticket keeps its own merge job, commit, comment and Done; the later jobs land without running the checks again.
+  - New key `agent.merge.group_size`: most tickets per run, 8 by default, 1 turns it off.
+  - Only checks that run on this machine are shared. A run on GitHub Actions (`agent.merge.ci`) stays per ticket: those already run side by side.
+  - Code: `crates/lotar-agent/src/services/agent_job_service/merge/group.rs`, hooked into `merge.rs`; queue order in `agent_queue_service.rs`.
+
   ## Done when
 
-  - [ ] Several waiting merges of one repo land after one check run, each ticket still as its own commit with its own Done and comment
-  - [ ] A failing ticket in a group goes back alone, and the others still land; a test covers it
-  - [ ] A ticket whose rebase conflicts with the group leaves it and merges by itself later
-  - [ ] A comment here compares the wait from Merging to Done for a week before and after
+  - [x] Several waiting merges of one repo land after one check run, each ticket still as its own commit with its own Done and comment
+  - [x] The checks count for a later ticket only while its rebased files (ticket files aside) are the ones that run checked; otherwise it runs the checks itself
+  - [x] A failing ticket in a group goes back alone, and the others still land: a failed group is halved, and the halves are remembered for the next merges; a test covers it
+  - [x] A ticket whose rebase conflicts with the group leaves it and merges by itself later
+  - [x] A ticket with a blocking review, uncommitted changes, a start that waits, or work in another repo joins no group
+  - [x] A checked ticket starts before the repo's other merges and doesn't wait for the machine's check lock; the queue page says the same
+  - [x] A merge that was cut off while it checked a group finds its branch again on the retry
+  - [x] `agent.merge.group_size: 1` keeps one run per ticket
+  - [x] The wait from Merging to Done for the week before is recorded, and DEV-2245 compares it with the week after
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-28T22:33:50.161910+00:00
   actor: claude
@@ -46,3 +163,78 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T01:24:13.422154+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T01:24:32.317885+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-29T02:01:05.261809+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f8c37a1f0b5a2ed1f7214aac2ebba62919d2c7ca90adda3051a02ea2eeb0704
+- at: 2026-12-29T02:12:48.228814+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -1 lines
+- at: 2026-12-29T02:40:39.650297+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2245"]}'
+- at: 2026-12-29T02:41:14.184046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2245"]}'
+- at: 2026-12-29T02:41:20.306985+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-29T02:42:28.603679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T03:21:01.853136+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6965f6b54061cf6a4cfe06867ee466eed4446809bf60553fbb96fb7d878d7a0
+- at: 2026-12-29T03:27:52.799648+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-29T03:28:26.753941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
+- at: 2026-12-29T03:59:56.047997+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3809501ec80dfd12ff6eb494f9f96045d356230766b1228f5873e473b1df2c98
+fix_provider: claude

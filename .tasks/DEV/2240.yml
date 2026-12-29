@@ -1,15 +1,17 @@
 title: 'Agent profile option to start jobs despite open prerequisites: a triage is parked Blocked'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-28T19:34:39.701062+00:00
-modified: 2026-12-28T22:53:41.595291+00:00
+modified: 2026-12-28T23:21:21.286002+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-2239
+  - DEV-1523
+  - DEV-2241
 comments:
 - date: 2026-12-28T20:59:58.497172+00:00
   author: claude
@@ -95,9 +97,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52396146240, on `a090a402878c` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-28T23:03:44.289935+00:00
+  author: automation
+  text: DEV-2240 is on main (`@localtaskrepo/lotar` at `1fa3bd007`, `step lotar` at `ec21b659a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1fa3bd00744ed08762b7c56ed057f9df27c87097
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbeadc1ea2c7f779ec1b740b8f57b0750cb6f7e4294fc47712cfc6076643698f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6f3004d949d6435dde75bfa97a9f0444e28fcdbdd2df42adfd1be31ad93be58
+releases:
+- 34
 description: |-
   An agent profile can't start on a ticket with an open prerequisite, even when its job doesn't need the prerequisite finished. The owner's triage (`@triage`) only looks at a question to him, but lotar holds it and sets the ticket Blocked, so the question leaves his list (`status:HelpNeeded assignee:mallox`).
 
@@ -199,4 +213,37 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-28T23:03:36.873594+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T23:03:54.732793+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T23:04:03.332709+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-28T23:04:24.318716+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T23:06:34.010552+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health, live-pending
+- at: 2026-12-28T23:21:21.286002+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2241"]}'
 fix_provider: claude

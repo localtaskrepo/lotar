@@ -828,6 +828,7 @@ agent:
     install: npm ci                    # after a rebase that changed a lockfile, or in a new worktree; in the main checkout after landing a lockfile change
     push: true                         # push the main checkout's branch after landing
     finding_check: node scripts/health.js   # a finding ticket's check; must no longer print [<key>]
+    group_size: 8                      # the most waiting tickets that share one run of the checks here; 1: none
     ci:                                # optional: run the checks on GitHub Actions, below
       workflow: ci.yml
 ```
@@ -856,6 +857,17 @@ A round's checks run under the machine's check lock (DEV-784): full check runs s
 
 The commands run without LoTaR's `LOTAR_*` environment (except `LOTAR_CHECK_LOCK_HELD` above), so a check that runs lotar doesn't change the workspace. What a command leaves running in its process group (a server a test started, also one that writes elsewhere with `> log 2>&1 &`) is stopped 5 seconds after the command exits, so it can't hold up later merges: SIGTERM, then SIGKILL after 5 more seconds (DEV-1226). A shared `sccache` server and the compilers it runs stay: it lives in the group of the build that started it and serves every other build on the machine. A process the command moved to a group of its own (`setsid`) keeps running. `agent.merge` runs commands from the repository: `lotar trust` covers it, and in an untrusted repository the merge agent merges as before.
 
+### One run for several waiting merges
+
+When a merge has the check lock for the checks it runs on this machine, merges of its repository that wait in the queue join that run (DEV-2243). lotar stacks their branches on the merge's own commit, one commit per ticket, checks the last commit out in the merge's worktree (without a branch) and runs `install` when a lockfile differs, and each check once. The tickets don't land together: each still lands in its own merge job, as its own commit, with its own comment and `job_completed` rules.
+
+- **After a run that passed**, the next ticket's merge rebases and lands without `install`, checks or check lock while its files, ticket files aside, are the ones the group had. Its report lists the checks as `passed` with the reason ``one run with <tickets> on `<commit>` ``. It starts before the repository's other merges, and `lotar agent queue` and the Agents page show it so. When its branch or main changed otherwise, or a check was added to `agent.merge.checks`, it runs the checks itself.
+- **After a run that failed** (each check reruns once first), lotar halves the group and checks the first half, until a group passes or the merge is alone and runs its checks as usual. The later half stays queued. lotar remembers the groups that failed for 24 hours, until one of their branches changes, so the next merge doesn't try the same group again. Only the ticket that fails alone goes to the merge agent.
+- **Who joins**: merges in queue order, up to `agent.merge.group_size` tickets with the first (default 8; `1` turns groups off), with the same `agent.merge` settings. A ticket with the tag `review-blocked`, whose worktree has uncommitted changes, whose start waits for a time or a retry, or that has work in another repository stays out, and so does one whose branch conflicts with the group; the comment names those that conflict.
+- **What it doesn't check**: the commits between. Main's tip passes once the whole group has landed; a ticket that passes only together with a later one of its group lands before it.
+- Checks on GitHub Actions ([below](#merge-checks-on-ci)) run per ticket, side by side; only checks that run here are grouped.
+- A merge whose process exits during a group's run leaves its worktree without a branch; its retry checks the branch out again.
+
 ### Merge checks on CI
 
 With `agent.merge.ci`, the checks run on GitHub Actions instead of on this machine (DEV-1079), so several merges check at once and take no share of the machine's check lock. lotar's own merge uses it: its repository is public, so GitHub's standard runners cost nothing (owner 2026-12-05). A repository without `ci` is unchanged; a private repository's Actions minutes are metered, so it opts in only when its owner decides.
@@ -883,7 +895,7 @@ When GitHub can't be used, the round's checks run here, under the lock, as witho
 
 ### Merge checks, once and one at a time
 
-The full suites run once per ticket, in its merge, and one merge runs them on the machine at a time (owner 2026-11-22, DEV-797). Fix, rework and review jobs run only the tests for what they change (the prompts in `.tasks/<PROJECT>/automation.yml` say so); the merge's checks are the full suites. Side by side, merges of several tickets loaded the machine until most check rounds failed on timeouts that passed alone.
+The full suites run in a ticket's merge, or once for several merges that wait ([below](#one-run-for-several-waiting-merges)), and one merge runs them on the machine at a time (owner 2026-11-22, DEV-797). Fix, rework and review jobs run only the tests for what they change (the prompts in `.tasks/<PROJECT>/automation.yml` say so); the merge's checks are the full suites. Side by side, merges of several tickets loaded the machine until most check rounds failed on timeouts that passed alone.
 
 The merge slot is per repository (DEV-1671): one merge of a repository runs at a time, whichever lotar process on the machine runs it (DEV-2205), except while it waits for its CI run. The next one stays queued and takes no job slot; its waiting reason in `lotar serve` names the merge that holds it: `it waits for the merge of <TICKET> to end`, or `it waits in the job queue: the merge of <TICKET> starts before it`, and in `lotar agent queue` `waiting for the merge of <TICKET> to end: a repository's merges land one at a time`, or one of the check lock's reasons below. A merge a lotar process left behind when it exited keeps the slot while its T3 Code thread runs on. A merge that an older lotar process started shows no slot to the others. A merge of another repository can start, check on CI and land meanwhile; only the machine's check lock, which all repositories share, and the job, provider, memory and disk limits hold it.
 

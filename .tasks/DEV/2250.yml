@@ -1,0 +1,72 @@
+title: 'Automation tests: the sprint condition @active and @random are untested, and the tracker lists covered scenarios as gaps'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T04:43:40.421737+00:00
+modified: 2026-12-29T04:44:58.310438+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2248
+  - DEV-2249
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ed2204b567897cbdd3507923924bd7764bb43ab445fff70c9ad7c4e87d40c32
+description: |-
+  `docs/developers/agent-automation-tracker.md`, "Remaining Test Gaps", lists scenarios as "NOT yet covered" that have tests. An agent looking for gaps would write them again.
+
+  Covered, so the row is wrong:
+
+  - `@round_robin`: `assignment_strategy_round_robin` in `crates/lotar-lib/tests/agent_automation_integration_test.rs` (one process only; the bug across processes is the related ticket).
+  - `older_than` on `created`: `hours_work_for_past_moments` in `crates/lotar-lib/tests/dev1639_huge_time_spans_test.rs`.
+  - `agent_send_message` to a running job: `a_message_reaches_the_job_of_another_process` in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`.
+  - Agent worktree list and cleanup with real worktrees: the `cli_cleanup_*` and `cli_worktree_list_*` tests in `crates/lotar-lib/tests/agent_safety_test.rs`.
+  - `POST /api/automation/set` "returns warnings for unknown fields": an unknown action key is refused with 400 now, tested in `crates/lotar-lib/tests/dev241_automation_test.rs`.
+
+  Really missing, as far as a text search shows:
+
+  - The condition `sprint: "@active"` (also `equals:` and `in:`), `matches_sprint_condition` in `crates/lotar-agent/src/services/automation_matching.rs`. The tests found use `@active` only as an action.
+  - `@random`: no test found.
+  - `date_condition_older_than_matches_stale_created` checks only that a new ticket does not match, against its name.
+
+  Not checked: the rows "Project selector scopes rules in UI" and "WebUI Config automation editor".
+
+  ## Done when
+
+  - [ ] Tests cover the sprint condition `@active` as plain value, `equals` and `in`, each with a ticket in the active sprint (matches) and one in a closed sprint or none (doesn't match).
+  - [ ] A test checks that `@random` assigns only a project member, never an agent profile.
+  - [ ] `date_condition_older_than_matches_stale_created` also checks a ticket older than 30 days that matches.
+  - [ ] The gap section names no scenario that has a test. The unchecked UI rows are checked: a covered one goes, a real gap stays or gets its test.
+  - [ ] The page's "Fixed (formerly tracked here)" table and the ticked "Bugs" list go, since docs describe the current state; a fact still needed moves to "Known Gotchas".
+  - [ ] No behaviour changes; the tests that changed and `npm run lint` pass.
+tags:
+- spare
+history:
+- at: 2026-12-29T04:43:52.345651+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2026-12-29T04:44:35.819376+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T04:44:36.413117+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T04:44:55.643322+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T04:44:58.310438+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ed2204b567897cbdd3507923924bd7764bb43ab445fff70c9ad7c4e87d40c32

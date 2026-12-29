@@ -1,0 +1,190 @@
+title: Merge checks with xcodebuild fail at once when the queue worker outlives a server restart
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T02:04:07.073347+00:00
+modified: 2026-12-29T03:57:43.114619+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1753
+comments:
+- date: 2026-12-29T02:32:54.198879+00:00
+  author: claude
+  text: |-
+    The cause was a logout, not the reloaded launchd job. A worker that outlived its login session now hands its queue to the server of the next login.
+
+    **Cause**
+    - Ruled out: with a test launchd job, `caffeinate` and `getconf DARWIN_USER_CACHE_DIR` still worked in the surviving worker after `launchctl bootout`, after a reload and after a kill.
+    - `last` shows a logout on 2026-12-28 at 17:23 and a login at 17:35. The worker (pid 2947) dates from 15:53, so it belongs to the ended session. launchd's log shows a new `gui/501` domain, and worker and server have different `SSH_AUTH_SOCK` values.
+    - MGP-198's failure on 2026-12-26 also came after a new login (02:21 that day).
+    - A process without a working connection to launchd (dead bootstrap port) shows the same errors: `Input/output error` from `getconf`, no sleep assertion from `caffeinate`. The new tests use that instead of a real logout.
+
+    **What changes**
+    - Once a newer `lotar serve` runs, such a worker takes no new jobs, finishes its running ones and exits. The server starts the next worker within 30 s.
+    - A `lotar` command from an ended session also leaves the start to the server, as DEV-1753 does for background priority.
+    - Without a server the worker keeps the queue, as before.
+    - `docs/help/agent.md` describes it.
+
+    **Real run** (scratch workspace)
+    - Jobs on the cut-off worker failed both service calls. After the server's launchd job was loaded, unloaded and loaded again, the next ticket ran on the server's worker and both calls worked.
+
+    **Good to know**
+    - The live worker (pid 2947) is still cut off, so `xcodebuild` UI test checks keep failing in it until it is replaced. The upgrade to a build with this fix should do that: its successor leaves the queue to the server. I didn't touch it.
+    - Jobs already running in the old worker at the new login still lack the services.
+    - Both new integration tests failed before the fix. They run on macOS only, so CI doesn't run them.
+    - No overlap with `main` in the changed files. No instruction problem found.
+  report:
+    commits:
+    - hash: 4fe26b956
+      what: a queue worker whose login session has ended hands its queue to the next login's server
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev1753, worker_priority, dev592, binary_watch, agent_queue_service, docs: 161 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: real run with lotar serve in a launchd job, unloaded and loaded again
+      result: passed
+    - command: a real logout, and xcodebuild test itself
+      result: not_run
+      reason: a logout would end the owner's session; getconf and caffeinate stand in for xcodebuild
+    - command: npm run test:agent, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review, then merge
+  job: job-20261229T020603.928Z-3
+- date: 2026-12-29T03:27:36.721153+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read `4fe26b956` on `agent/DEV-2244` against `main` (`ec21b659a`), ticket `DEV-2244`, related `DEV-1753`, recent `main` history for all 6 touched files, and the full implementation in `crates/lotar-agent/src/services/worker_priority.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-core/src/utils/binary_watch.rs`, `crates/lotar-lib/tests/dev1753_worker_priority_test.rs`, `.config/nextest.toml`, and `docs/help/agent.md`.
+    - `NextLogin` checks `getconf DARWIN_USER_CACHE_DIR` at most once per newer normal-priority server PID and reuses the upgrade hand-off path so a cut-off worker takes no new entries, finishes running jobs, and exits; `runs_here`, `starting_server`, and `await_restarting_server` share `unfit_to_start()` while `started_by_server` prevents a server's own worker from deferring to itself, and without a server the worker keeps running the queue.
+    - Reran `worktree.ts create`, `npm run lint`, 155 targeted Rust nextest tests (including both new macOS ended-session integration tests and `worker_priority` unit tests), and `npm run test:changed`: all passed, working tree clean.
+    - No blocking or minor findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev1753_worker_priority_test, worker_priority, dev592, binary_watch, agent_queue_service: 155 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: merge
+  job: job-20261229T023343.244Z-10
+- date: 2026-12-29T03:57:43.114619+00:00
+  author: claude
+  text: |-
+    This also breaks every gairola merge check that lotar runs in the old worker (pid 2947), so I raised it to High. G-509 waits for it.
+
+    - Headless Chrome can't start without macOS's services: `bootstrap_check_in ... unknown error code (141)`. Reproduced on G-509 with the bootstrap port removed, as in your tests.
+    - G-509 needs the fix running, not only merged: the worker has to be replaced by one from the current login.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef37954a01df76fa139715b30826742323dce9020aa373a360e9a6d85fb54daa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfd0d102278adf8f74a6b6dd40a91e83cb764788798d223077b6b98f80005742
+description: |-
+  ## Problem
+  LoTaR's merge ran `xcodebuild test` for MGP-182 twice on 2026-12-28 at 17:56. Both runs stopped after a few seconds, before any test: `Failed to prevent system sleep during UI testing. Error code: -536870199`. The merge agent ran the same command on the same commit a minute later: 735 tests passed. MGP-198 hit the same error on 2026-12-26. Each time it costs an agent run.
+
+  ## Found
+  - The failing xcodebuild could not use macOS services at all: `IOPMAssertionCreateWithName` failed, `confstr(DARWIN_USER_CACHE_DIR)` gave an I/O error, the fs event stream did not start, and the system log shows libxpc assertions with `0x8d` in that process.
+  - `caffeinate` got a sleep assertion from an agent's shell at 17:56:16.
+  - `lotar agent worker` (pid 2947, parent 1) started at 15:53:55. The launchd job `net.pyxzl.lotar.standards` (pid 78760) started at 17:35:51 with `runs = 1`, so it was probably unloaded and loaded again while the worker lived on.
+
+  ## Likely cause, not proven
+  The worker belongs to the launchd job that started it. Once that job is unloaded, the worker and what it starts lose their connection to macOS services. DEV-1753 was a similar inheritance (background priority).
+
+  ## Check
+  Start a worker from a test launchd job, `launchctl bootout` the job, then let the worker run `caffeinate -i true` and `getconf DARWIN_USER_CACHE_DIR`. Not tried on the live worker.
+
+  ## Done when
+  - [x] The cause is confirmed or ruled out with that test
+  - [x] A merge check that needs macOS services passes after the server's launchd job was reloaded
+tags:
+- health
+- spare
+custom_fields:
+  finding: merge-check:worker-outlives-launchd-job
+history:
+- at: 2026-12-29T02:04:11.777012+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T02:06:02.097771+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T02:06:02.513862+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T02:07:58.375856+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T02:08:23.444811+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef37954a01df76fa139715b30826742323dce9020aa373a360e9a6d85fb54daa
+- at: 2026-12-29T02:32:25.755153+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T02:32:46.876754+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T02:33:35.131490+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T03:20:31.016811+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfd0d102278adf8f74a6b6dd40a91e83cb764788798d223077b6b98f80005742
+- at: 2026-12-29T03:27:42.378437+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-29T03:28:15.847125+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-29T03:57:40.331706+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+fix_provider: claude
