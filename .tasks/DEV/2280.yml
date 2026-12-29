@@ -1,11 +1,10 @@
 title: Explain when @round_robin resets saved turns and when it falls back to memory
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: codex
-assignee: '@merge'
 created: 2026-12-29T08:38:09.486827+00:00
-modified: 2026-12-29T10:54:29.824915+00:00
+modified: 2026-12-29T10:57:00.729463+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -94,6 +93,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52492742312, on `a2e51dc35fbb` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-29T10:56:38.639417+00:00
+  author: automation
+  text: DEV-2280 is on main (`@localtaskrepo/lotar` at `4efd7f79b`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e9dfc70190e5bf54c8b0f98376b8a487a9d3b343d2c0e19847d003098b66c17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aace76f4592c6f814604e00764508a2ed0c943291b8f5691156c9bfe67327aa0e
@@ -108,7 +110,6 @@ tags:
 - health
 - spare
 - small-diff
-- live-pending
 custom_fields:
   finding: docs:round-robin-invalid-state
 history:
@@ -196,4 +197,27 @@ history:
   - field: tags
     old: health, spare, small-diff, job-paused
     new: health, spare, small-diff, live-pending
+- at: 2026-12-29T10:56:45.863936+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-29T10:56:49.985379+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T10:56:58.908008+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T10:57:00.729463+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

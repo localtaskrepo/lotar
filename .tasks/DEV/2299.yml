@@ -1,15 +1,28 @@
 title: 'history-by-field, time-in-status and effort --transitions show status changes that never happened after a branch merge: a Done ticket counts as Todo'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:30:48.279432+00:00
-modified: 2026-12-29T10:33:42.009421+00:00
+modified: 2026-12-29T10:57:44.342706+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2295
+comments:
+- date: 2026-12-29T10:57:44.342706+00:00
+  author: claude
+  text: |-
+    Plan: one shared helper reads each version of a ticket together with its real parents, and the three commands use it.
+
+    - A change counts only against the commit's own parent. A merge counts as a change only when its value differs from every side.
+    - `time-in-status` also returns to the merged value at the merge's date.
+    - Histories without a merge of the ticket keep today's path.
+    - No running thread touches these files.
+  job: job-20261229T105448.884Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d336ad871e2c24c50978e8d9ebe3d93a4797ffa839dcff37702c6abf2c6ac5
 description: |-
   When a ticket was changed on two git branches that were later merged, three commands report status changes that never happened. A ticket that is Done can count as Todo from then on.
 
@@ -72,3 +85,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T10:55:16.003905+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T10:55:19.534268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d336ad871e2c24c50978e8d9ebe3d93a4797ffa839dcff37702c6abf2c6ac5

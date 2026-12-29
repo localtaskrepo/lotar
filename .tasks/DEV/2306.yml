@@ -1,0 +1,44 @@
+title: task relationships remove does nothing when the target ticket is missing
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T10:55:04.716222+00:00
+modified: 2026-12-29T10:59:41.600641+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1
+description: |-
+  Found (STD-1587, 2026-12-29, 0.18.0-next.87): `lotar task relationships remove --kind related STD-1587 DEV-1` printed changed: false, changed_tasks: 0 while STD-1587 listed DEV-1, whose ticket file was gone. `relationships check` reported it as an error [missing] and `relationships repair` offered no change, so only editing the YAML file removed the link.
+
+  Check: a test with a ticket that links to a missing ticket; `remove` on that link.
+
+  Done when:
+  - [ ] `relationships remove` drops a link whose target is missing
+  - [ ] a failing test came first
+tags:
+- spare
+history:
+- at: 2026-12-29T10:55:06.411950+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1"]}'
+- at: 2026-12-29T10:55:08.859392+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T10:59:38.848820+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T10:59:41.600641+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,16 +1,18 @@
 title: A failed group of merges is halved and rechecked up to 8 times, though the first log names the tickets at fault
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T10:44:20.011108+00:00
+modified: 2026-12-29T11:02:59.145428+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-2243
   - DEV-2297
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
 description: |-
   When merges share one check run (DEV-2243) and it fails, lotar halves the group blindly and runs each size twice. On 2026-12-29 the first log already named the files at fault each time in gairola, and four merges still spent 96 minutes on 20 check runs under the machine's check lock. Found in DEV-2297.
 
@@ -75,3 +77,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T11:02:54.785997+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T11:02:59.145428+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175

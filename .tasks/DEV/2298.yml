@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:30:38.525293+00:00
-modified: 2026-12-29T10:49:28.356392+00:00
+modified: 2026-12-29T10:55:20.195353+00:00
 effort: 3.77pt
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ebf60e073ba6578566d244ba21d1db1cf7990367011321671f998131411c4a0
@@ -21,6 +21,21 @@ description: |-
   - [ ] When the actor is unknown, a condition on it counts as not that person.
   - [ ] Rules without an actor condition behave as before.
   - [ ] Tests for the CLI, MCP and REST start and for each kind of actor; `docs/help/automation.md` updated.
+
+  ## Settled cases
+
+  **Job start** (`lotar agent run` with and without `--wait`, MCP `agent_run`, REST `POST /api/jobs`)
+  - The refusal rules see the ticket as an update to `@<profile>` would leave it. This holds too when the ticket is already assigned to that profile: the assignee counts as changed.
+  - A run with only `--runner` counts as assigned to `@<runner>`, and `@agent` matches it. Otherwise it would be a way around the rule.
+  - First matching rule wins, as for updates. Refused: nothing queued, no job, no comment on the ticket; the caller gets the rule's text.
+  - An automation file that can't be read refuses the start, as it refuses updates.
+  - Not checked again: jobs automation starts (their assignee change was checked), queued jobs when the worker takes them, retries.
+
+  **`actor` condition**
+  - Written `actor: <name>`, with the same operators as `comment.author`. It means something only on `updating` rules; saving a rule without that hook warns.
+  - The actor is the name the history records for the change: `LOTAR_DEFAULT_REPORTER` first, for CLI and MCP also through a running server; REST and web UI without the `X-Lotar-Actor` header count as the server's own user.
+  - Unknown actor: changes automation makes itself (a rule's `set`, the status a job's end applies, an epic closed by its last child, the planner's start) and values a sync pull brings in. `actor: X` doesn't match, `not: { actor: X }` and `actor: { none: [X] }` do.
+  - A custom field called `actor` stays reachable as `field:actor`.
 tags:
 - security
 - spare
@@ -52,3 +67,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ebf60e073ba6578566d244ba21d1db1cf7990367011321671f998131411c4a0
+- at: 2026-12-29T10:55:20.195353+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +15 -0 lines

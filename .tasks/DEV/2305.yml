@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T10:53:44.295630+00:00
-modified: 2026-12-29T10:53:56.972158+00:00
+modified: 2026-12-29T10:56:57.737182+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -30,6 +31,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- spare
 history:
 - at: 2026-12-29T10:53:47.895324+00:00
   actor: claude
@@ -51,3 +53,14 @@ history:
   changes:
   - field: reference_added
     new: file:view/pages/ConfigView.vue
+- at: 2026-12-29T10:56:55.011924+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, spare
+- at: 2026-12-29T10:56:57.737182+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

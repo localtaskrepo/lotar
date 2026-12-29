@@ -5,7 +5,7 @@ type: Chore
 reporter: codex
 assignee: '@merge'
 created: 2026-12-29T08:37:50.044724+00:00
-modified: 2026-12-29T09:53:21.946419+00:00
+modified: 2026-12-29T11:04:19.093447+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -58,6 +58,36 @@ comments:
       result: passed
       reason: no UI or smoke spec reaches this file
   job: job-20261229T085454.458Z-1
+- date: 2026-12-29T11:04:14.534795+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2279` is in `main`.
+
+    - The lotar process that pushed `c8795afe8012` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 80 min on `c8795afe8012`: https://github.com/localtaskrepo/lotar/actions/runs/52492328756
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2279` onto `main` (`4efd7f79bf93`): `d95c22334b64`
+    - The CI run passed on `c8795afe8012`, and the rebase onto `main` was clean: `d95c22334b64` landed without a new run
+    - Fast-forwarded `main` to `d95c22334b64`
+    - Amended the pending `.tasks` changes into the merged commit: `6f8ad3091cdd`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[tests:least-busy-project-policies]`
+  report:
+    commits:
+    - hash: 6f8ad3091
+      what: DEV-2279 Test @least_busy across projects with different completion rules and tied workloads
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52492328756, on `c8795afe8012` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52492328756, on `c8795afe8012` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52492328756, on `c8795afe8012` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c205c908b272ffa46aa876e1a547cbbce302c506f324ac99aac8bdf0e58b75
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1874336c508d197a532a82a3c56733b78416fcbe32f185fa1b3ef4699db28336
@@ -71,7 +101,7 @@ description: |-
 tags:
 - health
 - spare
-- job-paused
+- live-pending
 custom_fields:
   finding: tests:least-busy-project-policies
 history:
@@ -155,4 +185,10 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, job-paused
+- at: 2026-12-29T11:04:19.093447+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, job-paused
+    new: health, spare, live-pending
 fix_provider: claude

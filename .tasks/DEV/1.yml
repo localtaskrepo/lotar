@@ -5,7 +5,7 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.685592+00:00
-modified: 2026-12-10T04:51:33.100998+00:00
+modified: 2026-12-29T10:55:06.411500+00:00
 relationships:
   related:
   - DEV-268
@@ -15,6 +15,7 @@ relationships:
   - DEV-385
   - DEV-727
   - DEV-1300
+  - DEV-2306
 comments:
 - date: 2026-09-06T13:12:53.690451+00:00
   text: |-
@@ -147,3 +148,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1300"]}'
+- at: 2026-12-29T10:55:06.411500+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2306"]}'

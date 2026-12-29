@@ -4586,7 +4586,8 @@ fn mark_task_blocked(storage: &mut Storage, task: &TaskDTO, config: &ResolvedCon
         }
     }
     let agent = &entry.agent;
-    let message = format!("The @{agent} job waits for its open prerequisites: {}. It starts once they are done.", blocked_by.join(", "));
+    let from = held_until_due(config, task, earlier.as_deref()).map(|due| format!(", on {due} at the earliest")).unwrap_or_default();
+    let message = format!("The @{agent} job waits for its open prerequisites: {}. It starts once they are done{from}.", blocked_by.join(", "));
     if let Err(err) = append_automation_note(storage, &task.id, &message) {
         report_automation_failure(&task.id, "dependency check", &format!("{message} The note could not be written: {err}"));
     }
@@ -4599,11 +4600,25 @@ fn mark_task_blocked(storage: &mut Storage, task: &TaskDTO, config: &ResolvedCon
     Ok(())
 }
 
+/// The due date a held-back job still waits for once its prerequisites are
+/// done (DEV-2278): a future one, on a ticket that was blocked before the
+/// hold too (`earlier`, its status then; `None`: the one the hold sets) and
+/// still is. On any other ticket the due date is a deadline.
+fn held_until_due(config: &ResolvedConfig, task: &TaskDTO, earlier: Option<&str>) -> Option<jiff::civil::Date> {
+    let is_blocked = |status: &str| config.blocked_states().iter().any(|state| state.eq_ignore_case(status));
+    if !is_blocked(task.status.as_str()) || !earlier.is_none_or(is_blocked) {
+        return None;
+    }
+    let due = crate::utils::time::parse_stored_due(task.due_date.as_deref()?)?.local_date();
+    (due > crate::utils::time::local_today()).then_some(due)
+}
+
 /// Start the job the dependency check held back for `ticket_id`, as it was,
 /// and give the ticket back the status it had (DEV-530). The job stays
 /// parked until it is handed to the queue: a ticket that can't be read, a
 /// status that can't be restored or a job that can't be queued keeps it for
-/// the next try (`lotar automation run`, or assigning the agent again).
+/// the next try (`lotar automation run`, or assigning the agent again), and
+/// so does a due date it waits for ([`held_until_due`]).
 /// `true` when the ticket has such a job, resumed or kept for the next try,
 /// so the `unblocked` rules leave it alone; `false` when it has none (also a
 /// ticket blocked before lotar kept jobs) or was given to someone else.
@@ -4637,10 +4652,13 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
         }
         return false;
     }
+    let config = crate::services::agent_job_service::backend::ticket_config(&tasks_dir, ticket_id);
+    if config.as_ref().is_some_and(|config| held_until_due(config, &task, parked.status.as_deref()).is_some()) {
+        return true;
+    }
     // Still in the blocked status the hold set (DEV-1482: one of its
     // project's `issue.blocked_states`), not moved on by someone meanwhile.
-    let blocked = crate::services::agent_job_service::backend::ticket_config(&tasks_dir, ticket_id)
-        .is_some_and(|config| config.blocked_states().iter().any(|state| state.eq_ignore_case(task.status.as_str())));
+    let blocked = config.is_some_and(|config| config.blocked_states().iter().any(|state| state.eq_ignore_case(task.status.as_str())));
     if let Some(status) = parked.status
         && blocked
     {
@@ -5443,6 +5461,36 @@ mod dev21_cross_root_dependency_tests {
         assert_eq!(parked_and_pending(&tasks), (0, 1));
         assert_eq!(AgentQueueService::list_pending(&tasks).unwrap()[0].prompt, "Review PX-2");
         assert_eq!(TaskService::get(&storage, "PX-2", None).unwrap().status.as_str(), "Reviewing");
+    }
+
+    /// DEV-2278: a ticket that was blocked before its job was held back waits
+    /// for its due date too. One held back from an open status starts at once
+    /// (its due date is a deadline), and so does one moved out of Blocked.
+    #[test]
+    fn a_parked_job_on_a_ticket_filed_blocked_waits_for_its_due_date() {
+        let day = |days: i64| (crate::utils::time::local_today() + crate::utils::time::days(days)).to_string();
+        for (due, before, now, waits) in [
+            (day(7), None, "Blocked", true),
+            (day(7), Some("OnHold"), "Blocked", true),
+            (day(0), None, "Blocked", false),
+            (day(-1), None, "Blocked", false),
+            (day(7), Some("Reviewing"), "Blocked", false),
+            (day(7), None, "Reviewing", false),
+        ] {
+            let case = format!("due {due}, before {before:?}, now {now}");
+            let tmp = tempfile::tempdir().unwrap();
+            let tasks = parked_review(tmp.path(), "Review PX-2");
+            let config = std::fs::read_to_string(tasks.join("config.yml")).unwrap();
+            let config = config.replace("[Todo, Blocked,", "[Todo, Blocked, OnHold,").replace("blocked_states: [Blocked]", "blocked_states: [Blocked, OnHold]");
+            std::fs::write(tasks.join("config.yml"), config).unwrap();
+            let task = std::fs::read_to_string(tasks.join("PX/2.yml")).unwrap();
+            std::fs::write(tasks.join("PX/2.yml"), task.replace("status: Blocked", &format!("status: {now}\ndue_date: {due}"))).unwrap();
+            let entry = AgentQueueService::take_parked(&tasks, "PX-2").unwrap().unwrap().entry;
+            AgentQueueService::park(&tasks, &entry, before).unwrap();
+
+            assert!(resume_parked_job(&mut Storage::new(&tasks), "PX-2"), "{case}: the rules leave the ticket to its job");
+            assert_eq!(parked_and_pending(&tasks), if waits { (1, 0) } else { (0, 1) }, "{case}");
+        }
     }
 
     /// DEV-1482: the ticket gets its status back from whichever status its
