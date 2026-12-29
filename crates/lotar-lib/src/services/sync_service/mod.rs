@@ -339,7 +339,13 @@ impl SyncService {
         let outcome = (|| {
             let mut journal = SyncJournal::open(&resolver.path, dry_run)?;
             if let Some(client) = client.as_ref() {
-                journal.reconcile(resolver, &pending_scope(&remote_config, client), run_project.as_deref(), task_id, &remote_config)?;
+                let scope = pending_scope(&remote_config, client);
+                if direction == SyncDirection::Push && task_id.is_none() {
+                    journal.reconcile_for_push(resolver, &scope, run_project.as_deref(), &remote_config)?;
+                } else {
+                    // A pull that went on would import the unlinked issue as a new task.
+                    journal.reconcile(resolver, &scope, run_project.as_deref(), task_id, &remote_config)?;
+                }
             } else if !journal.links.is_empty() {
                 warnings.push("Pending sync recovery exists; dry-run creation estimates do not reconcile it".into());
             }

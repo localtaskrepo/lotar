@@ -1,5 +1,6 @@
 //! DEV-2170: what a push does when the remote clearly refuses a request, limits
 //! the rate, or fails in a way that leaves open whether an issue was created.
+//! DEV-2262: and when a ticket is deleted, archived or moved while it runs.
 use std::sync::Arc;
 use std::sync::atomic::AtomicU16;
 
@@ -237,5 +238,190 @@ fn a_refused_create_whose_entry_cannot_be_removed_stops_the_push() {
         fs::set_permissions(&resolver.path, fs::Permissions::from_mode(0o755)).unwrap();
         pushed.result.unwrap_err();
         assert_eq!((server.count(is_create), pending(&resolver)), (1, 1), "{provider:?}");
+    }
+}
+
+/// What happens to a ticket while the push runs.
+#[derive(Clone, Copy, Debug)]
+enum Meanwhile {
+    Deleted,
+    Archived,
+    Moved,
+}
+
+impl Meanwhile {
+    const ALL: [(Self, &str); 3] = [
+        (Self::Deleted, "Local task is deleted; skipped"),
+        (Self::Archived, "Local task is archived; skipped"),
+        (Self::Moved, "Local task was moved to OPS-1; skipped"),
+    ];
+
+    fn apply(self, root: &Path, id: &str) {
+        let mut storage = Storage::new(root);
+        match self {
+            Self::Deleted => assert!(TaskService::delete(&mut storage, id, None).unwrap()),
+            Self::Archived => archive(root, id, true),
+            Self::Moved => {
+                let request = crate::api_types::TaskMoveRequest { id: id.into(), project: "OPS".into(), ..Default::default() };
+                TaskService::move_task(&mut storage, &request).unwrap();
+            }
+        }
+    }
+}
+
+fn archive(root: &Path, id: &str, archived: bool) {
+    TaskService::archive_with_receipt(&mut Storage::new(root), id, None, archived).unwrap();
+}
+
+/// The OPS project, which tickets can be moved to.
+fn add_ops(resolver: &TasksDirectoryResolver) {
+    fs::create_dir_all(resolver.path.join("OPS")).unwrap();
+    fs::write(resolver.path.join("OPS/config.yml"), "project:\n  name: OPS\n").unwrap();
+}
+
+/// A healthy remote that runs `change` before it answers the first request `when` picks.
+fn changing(when: fn(&RecordedRequest) -> bool, change: impl Fn() + Send + Sync + 'static) -> MockApi {
+    let (count, seen) = (AtomicU64::new(0), AtomicU64::new(0));
+    MockApi::start(move |request| {
+        if when(request) && seen.fetch_add(1, Ordering::SeqCst) == 0 {
+            change();
+        }
+        let number = if is_create(request) { count.fetch_add(1, Ordering::SeqCst) + 1 } else { 0 };
+        (200, healthy(request, number))
+    })
+}
+
+/// DEV-2262
+#[test]
+fn a_ticket_gone_during_the_push_is_skipped_and_the_others_are_sent() {
+    for provider in PROVIDERS {
+        for (meanwhile, reason) in Meanwhile::ALL {
+            let case = format!("{provider:?} {meanwhile:?}");
+            let (_temp, resolver, remote) = fixture(provider, 3);
+            add_ops(&resolver);
+            let root = resolver.path.clone();
+            let server = changing(is_create, move || meanwhile.apply(&root, "TEST-2"));
+            let pushed = push(&resolver, &remote, &server, false);
+            pushed.result.as_ref().unwrap_or_else(|err| panic!("{case}: {err}"));
+            assert_eq!(counts(&pushed), (2, 0, 1, 0), "{case}: {:?}", pushed.warnings);
+            assert_eq!((server.count(is_create), pending(&resolver)), (2, 0), "{case}");
+            let skipped = pushed.entries.iter().find(|entry| entry.status == "skipped").unwrap();
+            assert_eq!((skipped.task_id.as_deref(), skipped.message.as_deref()), (Some("TEST-2"), Some(reason)), "{case}");
+        }
+    }
+}
+
+/// The lookups for a ticket's own fields come after the push read it.
+#[test]
+fn a_ticket_gone_during_its_own_lookups_gets_no_issue() {
+    for (meanwhile, reason) in Meanwhile::ALL {
+        let (_temp, resolver, remote) = fixture(SyncProvider::Jira, 1);
+        add_ops(&resolver);
+        let root = resolver.path.clone();
+        let server = changing(|request| request.method == "GET", move || meanwhile.apply(&root, "TEST-1"));
+        let pushed = push(&resolver, &remote, &server, false);
+        pushed.result.as_ref().unwrap_or_else(|err| panic!("{meanwhile:?}: {err}"));
+        assert_eq!((counts(&pushed), server.count(is_create), pending(&resolver)), ((0, 0, 1, 0), 0, 0), "{meanwhile:?}");
+        assert_eq!(pushed.entries[0].message.as_deref(), Some(reason));
+    }
+}
+
+/// A push as a run does it: it links what an earlier one left first.
+fn run_push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, server: &MockApi, task_id: Option<&str>, dry_run: bool) -> Pushed {
+    let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
+    let mut recorder = recorder(SyncDirection::Push, dry_run);
+    let mut warnings = Vec::new();
+    let client = server.client(remote.provider);
+    let scope = pending_scope(remote, &client);
+    let linked = if task_id.is_none() {
+        journal.reconcile_for_push(resolver, &scope, Some("TEST"), remote)
+    } else {
+        journal.reconcile(resolver, &scope, Some("TEST"), task_id, remote)
+    };
+    let result = linked.and_then(|()| {
+        perform_push(
+            SyncTarget { resolver, remote, task_id, dry_run },
+            Some("TEST"),
+            Some(&client),
+            SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal },
+        )
+    });
+    Pushed { result, summary: recorder.summary, entries: recorder.entries, warnings }
+}
+
+fn add_task(resolver: &TasksDirectoryResolver) {
+    let create = TaskCreate { title: "Later".into(), project: Some("TEST".into()), ..Default::default() };
+    TaskService::create(&mut Storage::new(&resolver.path), create).unwrap();
+}
+
+#[test]
+fn an_issue_whose_ticket_was_archived_meanwhile_is_linked_once_it_is_back() {
+    for provider in PROVIDERS {
+        let (_temp, resolver, remote) = fixture(provider, 1);
+        let root = resolver.path.clone();
+        let server = changing(is_create, move || archive(&root, "TEST-1", true));
+        let first = run_push(&resolver, &remote, &server, None, false);
+        first.result.as_ref().unwrap();
+        assert_eq!((counts(&first), pending(&resolver)), ((0, 0, 0, 1), 1), "{provider:?}");
+
+        add_task(&resolver);
+        for dry_run in [true, false] {
+            let next = run_push(&resolver, &remote, &server, None, dry_run);
+            next.result.as_ref().unwrap_or_else(|err| panic!("{provider:?} dry_run={dry_run}: {err}"));
+            assert_eq!((counts(&next), pending(&resolver)), ((1, 0, 0, 1), 1), "{provider:?} dry_run={dry_run}: {:?}", next.warnings);
+            let failed = next.entries.iter().find(|entry| entry.status == "failed").unwrap();
+            let reference = if provider == SyncProvider::Jira { "ENG-1" } else { "org/repo#1" };
+            assert_eq!((failed.task_id.as_deref(), failed.reference.as_deref()), (Some("TEST-1"), Some(reference)));
+            assert!(failed.message.as_deref().unwrap().contains("unarchive it and push again"), "{failed:?}");
+            assert_eq!(mentions(&next.warnings, "TEST-1"), 1, "{:?}", next.warnings);
+        }
+        assert_eq!(server.count(is_create), 2, "{provider:?}: one for each ticket");
+
+        let named = run_push(&resolver, &remote, &server, Some("TEST-1"), false);
+        assert!(named.result.unwrap_err().to_string().contains("is archived and read-only"));
+
+        archive(&resolver.path, "TEST-1", false);
+        let last = run_push(&resolver, &remote, &server, None, false);
+        last.result.as_ref().unwrap();
+        assert_eq!((last.summary.created, last.summary.failed, pending(&resolver)), (0, 0, 0), "{:?}", last.warnings);
+        assert_eq!((linked(&resolver, &remote), server.count(is_create)), (2, 2), "{provider:?}");
+    }
+}
+
+/// Linked, but its entry still there: archiving the ticket then changes nothing about the link.
+#[test]
+fn the_entry_of_an_archived_ticket_that_is_linked_already_is_removed() {
+    let (_temp, resolver, remote) = fixture(SyncProvider::Github, 1);
+    let server = creating(|_| None);
+    let link = PendingLink {
+        scope: pending_scope(&remote, &server.client(SyncProvider::Github)),
+        project: "TEST".into(),
+        task_id: Some("TEST-1".into()),
+        reference: Some("org/repo#1".into()),
+    };
+    SyncJournal::open(&resolver.path, false).unwrap().begin(link).unwrap();
+    attach_sync_reference(&mut Storage::new(&resolver.path), "TEST-1", "github", "org/repo#1").unwrap();
+    archive(&resolver.path, "TEST-1", true);
+    let pushed = run_push(&resolver, &remote, &server, None, false);
+    pushed.result.as_ref().unwrap();
+    assert_eq!((counts(&pushed), pending(&resolver)), ((0, 0, 0, 0), 0), "{:?}", pushed.warnings);
+}
+
+#[test]
+fn an_entry_without_a_reference_or_a_ticket_still_stops_the_push() {
+    for (task_id, reference) in [(Some("TEST-1"), None), (None, Some("org/repo#1"))] {
+        let (_temp, resolver, remote) = fixture(SyncProvider::Github, 2);
+        let server = creating(|_| None);
+        let link = PendingLink {
+            scope: pending_scope(&remote, &server.client(SyncProvider::Github)),
+            project: "TEST".into(),
+            task_id: task_id.map(str::to_string),
+            reference: reference.map(str::to_string),
+        };
+        SyncJournal::open(&resolver.path, false).unwrap().begin(link).unwrap();
+        archive(&resolver.path, "TEST-1", true);
+        let stopped = run_push(&resolver, &remote, &server, None, false).result.unwrap_err();
+        assert!(stopped.to_string().contains("Indeterminate"), "{stopped}");
+        assert_eq!((server.write_count(), pending(&resolver)), (0, 1));
     }
 }

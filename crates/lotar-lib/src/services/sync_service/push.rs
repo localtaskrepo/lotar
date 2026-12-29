@@ -34,6 +34,17 @@ fn fail_task(
     );
 }
 
+/// Records a task that was deleted, archived or moved since the push began.
+fn skip_gone(task: &TaskDTO, gone: &Gone, recorder: &mut SyncReportRecorder) {
+    let reason = match gone {
+        Gone::Deleted => "Local task is deleted; skipped".to_string(),
+        Gone::Archived => "Local task is archived; skipped".to_string(),
+        Gone::Moved(id) => format!("Local task was moved to {id}; skipped"),
+    };
+    let entry = make_entry(SyncEntryStatus::Skipped, Some(task.id.clone()), None, Some(task.title.clone()), Some(reason));
+    recorder.record(SyncEntryStatus::Skipped, entry);
+}
+
 /// The payload for one task. A rate limit during its lookups is an error: the
 /// payload would lack what they were for, and the push stops there. The error
 /// then stands for the warnings those lookups gave.
@@ -84,7 +95,21 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
     let mut selected = HashSet::new();
     let label = provider_display_name(remote.provider);
 
-    for (_id, mut task) in tasks {
+    for UnlinkedIssue { task_id, reference, err } in &journal.unlinked {
+        let current = crate::storage::moves::current_id(&resolver.path, task_id);
+        let hint = match gone_meanwhile(&resolver.path, &current) {
+            Some(Gone::Deleted) => "the task is deleted; restore it and push again".to_string(),
+            Some(Gone::Archived) => "the task is archived; unarchive it and push again".to_string(),
+            Some(Gone::Moved(_)) | None => format!("{err}; fix this and push again"),
+        };
+        failures.push(format!("{label} issue {reference} is not linked to {task_id} yet: {hint}"));
+        let message = format!("{label} issue created, but not linked yet: {hint}");
+        recorder.record(SyncEntryStatus::Failed, make_entry(SyncEntryStatus::Failed, Some(task_id.clone()), Some(reference.clone()), None, Some(message)));
+        // Without its reference the task looks like one that has no issue.
+        selected.insert(current);
+    }
+
+    for (_id, task) in tasks {
         // Sending more while limited can get an integration banned.
         if client.is_some_and(|client| client.rate_limit().is_some()) {
             break;
@@ -93,13 +118,32 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
         if task_id.is_none() && !carries_push_tag(remote, &task) {
             continue;
         }
-        let prefix = crate::storage::operations::StorageOperations::get_project_for_task(&task.id).ok_or_else(|| LoTaRError::InvalidTaskId(task.id.clone()))?;
-        task.id = canonical_sync_task_id(&resolver.path, &prefix, &task.id)?;
-        if !selected.insert(task.id.clone()) {
+        if task_id.is_none()
+            && let Some(gone) = gone_meanwhile(&resolver.path, &task.id)
+        {
+            skip_gone(&task, &gone, recorder);
             continue;
         }
-        // Read again, to send it as it is by now.
-        let task = TaskService::get_without_progress(&storage, &task.id, None)?;
+        let prefix_of =
+            |id: &str| crate::storage::operations::StorageOperations::get_project_for_task(id).ok_or_else(|| LoTaRError::InvalidTaskId(id.to_string()));
+        let mut read_again = |id: &str| {
+            let id = canonical_sync_task_id(&resolver.path, &prefix_of(id)?, id)?;
+            if !selected.insert(id.clone()) {
+                return Ok(None);
+            }
+            let task = TaskService::get_without_progress(&storage, &id, None)?;
+            Ok(Some((prefix_of(&task.id)?, task)))
+        };
+        // Send it as it is by now.
+        let (prefix, task) = match read_again(&task.id) {
+            Ok(Some(read)) => read,
+            Ok(None) => continue,
+            Err(err) if task_id.is_some() => return Err(err),
+            Err(err) => {
+                fail_task(remote, &task, None, "push", &err, &mut failures, recorder);
+                continue;
+            }
+        };
         if !carries_push_tag(remote, &task) {
             // A project push leaves untagged tasks out silently; a named task says why.
             if task_id.is_some() {
@@ -153,7 +197,14 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                     continue;
                 }
                 let client = require_sync_client(client)?;
-                let target = PushTarget::for_reference(remote, &reference)?;
+                let target = match PushTarget::for_reference(remote, &reference) {
+                    Ok(target) => target,
+                    Err(err) if task_id.is_some() => return Err(err),
+                    Err(err) => {
+                        fail_task(remote, &task, Some(&reference), "update", &err, &mut failures, recorder);
+                        continue;
+                    }
+                };
                 let config = crate::config::resolution::config_for_project(&resolver.path, Some(&prefix)).ok();
                 let replaceable = replaceable_labels(remote, &task, config.as_ref());
                 match payload.diff_against_remote(client, &target, &changed_fields, replaceable.as_ref()) {
@@ -229,16 +280,6 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 }
                 let client = require_sync_client(client)?;
                 let mut storage = Storage::new(&resolver.path.clone());
-                // Use the same identity prerequisites as the reference writer before
-                // issuing a non-idempotent remote request.
-                let local_project = crate::storage::TaskId::parse(&task.id).map_err(|err| LoTaRError::InvalidTaskId(format!("{}: {err}", task.id)))?.project;
-                crate::storage::safety::validate_project_prefix(&local_project).map_err(LoTaRError::ValidationError)?;
-                TaskService::get_without_progress(&storage, &task.id, Some(&local_project))?;
-                let task_path = sync_task_path(resolver, &local_project, &task.id)?;
-                OpenOptions::new().write(true).open(&task_path)?;
-                if task_path.parent().expect("task has parent").metadata()?.permissions().readonly() {
-                    return Err(LoTaRError::ValidationError("Local task directory is read-only; cannot attach sync reference".into()));
-                }
                 let payload = match build_payload(remote, &task, SyncOperation::Create, Some(client), &mut lookup, warnings) {
                     Ok(payload) => payload,
                     Err(limit) => {
@@ -247,15 +288,28 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                     }
                 };
                 let destination = create_destination(remote)?;
+                // The lookups above take time: check last that the issue can be linked,
+                // as its create can't be repeated.
+                if task_id.is_none()
+                    && let Some(gone) = gone_meanwhile(&resolver.path, &task.id)
+                {
+                    skip_gone(&task, &gone, recorder);
+                    continue;
+                }
+                let linkable = TaskService::get_without_progress(&storage, &task.id, Some(&prefix)).and_then(|_| ensure_linkable(resolver, &task.id));
+                match linkable {
+                    Ok(()) => {}
+                    Err(err) if task_id.is_some() => return Err(err),
+                    Err(err) => {
+                        fail_task(remote, &task, None, "create", &err, &mut failures, recorder);
+                        continue;
+                    }
+                }
                 // Journal order is the recovery contract: begin before the
                 // non-idempotent create, save_result once the remote identity is
                 // known, attach the local reference, then finish.
-                let pending = journal.begin(PendingLink {
-                    scope: pending_scope(remote, client),
-                    project: local_project,
-                    task_id: Some(task.id.clone()),
-                    reference: None,
-                })?;
+                let pending =
+                    journal.begin(PendingLink { scope: pending_scope(remote, client), project: prefix, task_id: Some(task.id.clone()), reference: None })?;
                 let (reference, target) = match payload.create(client, destination) {
                     Ok(created) => created,
                     Err(failure) if failure.refused() => {

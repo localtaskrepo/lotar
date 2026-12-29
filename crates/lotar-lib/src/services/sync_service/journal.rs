@@ -34,7 +34,17 @@ pub(super) struct SyncJournal {
     pub(super) path: PathBuf,
     pub(super) _lock: Option<File>,
     pub(super) links: Vec<PendingLink>,
+    /// The entries a project push went on without.
+    pub(super) unlinked: Vec<UnlinkedIssue>,
     pub(super) dry_run: bool,
+}
+
+/// An issue a push created, whose ticket can't take its reference now. Its
+/// entry stays, for a later sync to link.
+pub(super) struct UnlinkedIssue {
+    pub(super) task_id: String,
+    pub(super) reference: String,
+    pub(super) err: LoTaRError,
 }
 
 impl SyncJournal {
@@ -72,7 +82,7 @@ impl SyncJournal {
                 ))
             })?;
         }
-        Ok(Self { path, _lock: lock, links, dry_run })
+        Ok(Self { path, _lock: lock, links, unlinked: Vec::new(), dry_run })
     }
 
     pub(super) fn save(&self) -> LoTaRResult<()> {
@@ -133,6 +143,7 @@ impl SyncJournal {
         ))
     }
 
+    /// Links the issues and tasks an earlier run left unlinked, or stops at the first it can't.
     pub(super) fn reconcile(
         &mut self,
         resolver: &TasksDirectoryResolver,
@@ -141,6 +152,35 @@ impl SyncJournal {
         task_id: Option<&str>,
         remote: &SyncRemoteConfig,
     ) -> LoTaRResult<()> {
+        match self.link_known(resolver, scope, project, task_id, remote)?.into_iter().next() {
+            Some(unlinked) => Err(unlinked.err),
+            None => Ok(()),
+        }
+    }
+
+    /// [`Self::reconcile`] for a push of a whole project: a ticket that can't
+    /// be linked now, such as an archived one, doesn't hold up the others.
+    pub(super) fn reconcile_for_push(
+        &mut self,
+        resolver: &TasksDirectoryResolver,
+        scope: &PendingScope,
+        project: Option<&str>,
+        remote: &SyncRemoteConfig,
+    ) -> LoTaRResult<()> {
+        self.unlinked = self.link_known(resolver, scope, project, None, remote)?;
+        Ok(())
+    }
+
+    /// Returns the entries whose ticket can't be linked. What makes an entry
+    /// itself unusable is an error.
+    fn link_known(
+        &mut self,
+        resolver: &TasksDirectoryResolver,
+        scope: &PendingScope,
+        project: Option<&str>,
+        task_id: Option<&str>,
+        remote: &SyncRemoteConfig,
+    ) -> LoTaRResult<Vec<UnlinkedIssue>> {
         let project = project.map(|project| canonical_sync_project(&resolver.path, project)).transpose()?;
         let project = project.as_deref();
         let task_id = task_id
@@ -152,6 +192,7 @@ impl SyncJournal {
             .transpose()?;
         let task_id = task_id.as_deref();
         let mut storage = Storage::new(&resolver.path);
+        let mut unlinked = Vec::new();
         let mut index = 0;
         while index < self.links.len() {
             let link = &self.links[index];
@@ -174,38 +215,89 @@ impl SyncJournal {
             if !canonical_prefix_matches || normalize_reference_for_remote(remote, reference).as_deref() != Some(reference) {
                 return Err(LoTaRError::ValidationError("Pending sync identity does not match its project/remote".into()));
             }
-            let existing = TaskService::get(&storage, id, Some(&link.project))?;
-            sync_task_path(resolver, &link.project, id)?;
-            match determine_reference_state(remote, &existing) {
-                ReferenceState::None => {}
-                ReferenceState::Matching(value) if value == *reference => {}
-                _ => {
+            let linked = TaskService::get(&storage, id, Some(&link.project)).and_then(|task| {
+                let attached = match determine_reference_state(remote, &task) {
+                    ReferenceState::None => false,
+                    ReferenceState::Matching(value) if value == *reference => true,
+                    _ => return Ok(false),
+                };
+                if !attached {
+                    ensure_linkable(resolver, &task.id)?;
+                }
+                if !self.dry_run {
+                    if !attached {
+                        attach_sync_reference(&mut storage, id, &scope.provider, reference)?;
+                    }
+                    sync_linked_task(resolver, link)?;
+                }
+                Ok(true)
+            });
+            match linked {
+                Ok(true) if self.dry_run => index += 1,
+                Ok(true) => self.withdraw(index)?,
+                Ok(false) => {
                     return Err(LoTaRError::ValidationError(format!(
                         "Pending sync reference conflicts with task {id}; reconcile {} manually",
                         self.path.display()
                     )));
                 }
+                Err(err) => {
+                    unlinked.push(UnlinkedIssue { task_id: id.clone(), reference: reference.clone(), err });
+                    index += 1;
+                }
             }
-            if self.dry_run {
-                index += 1;
-                continue;
-            }
-            attach_sync_reference(&mut storage, id, &scope.provider, reference)?;
-            self.finish(index, resolver)?;
         }
-        Ok(())
+        Ok(unlinked)
     }
 
     pub(super) fn finish(&mut self, index: usize, resolver: &TasksDirectoryResolver) -> LoTaRResult<()> {
-        let link = &self.links[index];
-        let id = link.task_id.as_deref().ok_or_else(|| self.indeterminate())?;
         // Make the link durable before forgetting its recovery identity.
-        let path = sync_task_path(resolver, &link.project, id)?;
-        OpenOptions::new().write(true).open(&path)?.sync_all()?;
-        #[cfg(unix)]
-        File::open(path.parent().expect("task has parent"))?.sync_all()?;
-        self.links.remove(index);
-        self.save()
+        sync_linked_task(resolver, &self.links[index])?;
+        self.withdraw(index)
+    }
+}
+
+/// Writes the linked task's file through to disk.
+fn sync_linked_task(resolver: &TasksDirectoryResolver, link: &PendingLink) -> LoTaRResult<()> {
+    let id = link.task_id.as_deref().ok_or_else(|| LoTaRError::ValidationError("Pending sync has no task".into()))?;
+    let path = sync_task_path(resolver, &link.project, id)?;
+    OpenOptions::new().write(true).open(&path)?.sync_all()?;
+    #[cfg(unix)]
+    File::open(path.parent().expect("task has parent"))?.sync_all()?;
+    Ok(())
+}
+
+/// Refuses a task whose file the reference can't be saved in.
+pub(super) fn ensure_linkable(resolver: &TasksDirectoryResolver, id: &str) -> LoTaRResult<()> {
+    let project = crate::storage::TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?.project;
+    crate::storage::safety::validate_project_prefix(&project).map_err(LoTaRError::ValidationError)?;
+    let path = sync_task_path(resolver, &project, id)?;
+    crate::storage::operations::ensure_writable(&resolver.path.join(&project), &path, id)?;
+    OpenOptions::new().write(true).open(&path)?;
+    if path.parent().expect("task has parent").metadata()?.permissions().readonly() {
+        return Err(LoTaRError::ValidationError("Local task directory is read-only; cannot attach sync reference".into()));
+    }
+    Ok(())
+}
+
+/// Why a project push leaves out a task that was there when it began.
+pub(super) enum Gone {
+    Deleted,
+    Archived,
+    /// Holds the task's new ID.
+    Moved(String),
+}
+
+pub(super) fn gone_meanwhile(root: &Path, id: &str) -> Option<Gone> {
+    let parsed = crate::storage::TaskId::parse(id).ok()?;
+    if crate::storage::layout::find(&root.join(&parsed.project), parsed.number).is_empty() {
+        return Some(Gone::Deleted);
+    }
+    // A file that can't be read is not gone.
+    match crate::storage::operations::StorageOperations::get_in_root(root, id, &parsed.project)? {
+        crate::storage::task::Task { moved_to: Some(id), .. } => Some(Gone::Moved(id)),
+        crate::storage::task::Task { deleted_at: Some(_), .. } => Some(Gone::Deleted),
+        task => task.archived.then_some(Gone::Archived),
     }
 }
 

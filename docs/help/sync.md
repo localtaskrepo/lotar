@@ -32,7 +32,7 @@ references:
 - jira: ENG-12          # or: github: your-org/your-repo#12
 ```
 
-If you remove the reference after a sync, the next push creates a new issue. A pull skips issues linked to a task that was deleted, archived or moved to another project, so they are not imported again. If another task that is neither deleted nor archived is linked to the same issue, the pull updates that task.
+If you remove the reference after a sync, the next push creates a new issue. A pull skips issues linked to a task that was deleted, archived or moved to another project, so they are not imported again. A push without `--task` skips a task that is deleted, archived or moved to another project while the push runs: it creates no issue for it, sends the others, and the report gives the reason. With `--task`, a deleted or archived task without an issue is an error, and a moved one is pushed under its new ID. If another task that is neither deleted nor archived is linked to the same issue, the pull updates that task.
 
 ## Options
 
@@ -274,7 +274,7 @@ A pull leaves the task's value alone, with a warning, when the Jira field holds 
 
 ## Results and reports
 
-Each run prints how many tasks or issues it created, updated, skipped and failed, followed by any warnings. A failed task or issue does not stop the run (a rate limit does, see below), but the command then exits with status 1 and the result's `status` is `partial` instead of `ok` (also over REST and MCP, and in the report), so scripts and cron jobs notice. The warnings say what failed. A push that saved an issue but could not set its Jira status, or close a new GitHub issue, counts as failed too: the message says what was done, such as `ENG-9 created, status not set`, and the report lists only the fields that were sent. A new issue stays linked to its task, so the next push updates it and tries the status again. `--format json` prints the same summary.
+Each run prints how many tasks or issues it created, updated, skipped and failed, followed by any warnings. A failed task or issue does not stop the run, for example a task whose file is read-only (a rate limit does, see below), but the command then exits with status 1 and the result's `status` is `partial` instead of `ok` (also over REST and MCP, and in the report), so scripts and cron jobs notice. The warnings say what failed. A push that saved an issue but could not set its Jira status, or close a new GitHub issue, counts as failed too: the message says what was done, such as `ENG-9 created, status not set`, and the report lists only the fields that were sent. A new issue stays linked to its task, so the next push updates it and tries the status again. `--format json` prints the same summary.
 
 When GitHub or Jira limits the rate, a push stops at that task: it counts as failed, the message says when to retry, and nothing more is sent. What was pushed before stays, with its links and in the report. The tasks after it are not in the report; push again later to send them. A pull that hits a rate limit stops with an error.
 
@@ -289,6 +289,8 @@ To fix it:
 1. Look on the remote and in your tasks to see whether the item was created.
 2. If it was, put the issue key in the entry's `reference` (or the new task ID in `task_id`) and run the same command again. Sync then links them.
 3. If it was not, remove that entry from the file and run the command again.
+
+An entry that has both a `task_id` and a `reference` stands for an issue that was created but not linked yet, for example because its task was archived at that moment. The next push links it and removes the entry. If the task is still archived, deleted or read-only then, a push without `--task` counts it as failed, says what to do (such as unarchiving it) and sends the other tasks; it never creates a second issue. A pull, or a push of that task with `--task`, stops with an error until the task can be changed again.
 
 Do not delete the file to get rid of the error. Leave `.tasks/.sync-pending.lock` alone too. Both are runtime files, kept out of git by the `.tasks/.gitignore` LoTaR writes; an older `.gitignore` needs a `.sync-pending.json` line added by hand (see [serve](serve.md)).
 

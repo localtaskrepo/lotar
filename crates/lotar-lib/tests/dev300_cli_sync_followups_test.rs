@@ -275,3 +275,75 @@ fn a_pull_whose_ticket_the_project_refuses_fails_alone_and_is_tried_again() {
         assert_eq!(titles(root), ["one", "push me", "two"]);
     }
 }
+
+/// The exit code and standard error of a push of one ticket.
+fn push_one(root: &Path, id: &str) -> (Option<i32>, String) {
+    let out = lotar(root, root).output_of(&["push", "origin", "--task", id]);
+    (out.status.code(), String::from_utf8_lossy(&out.stderr).into())
+}
+
+/// DEV-2262: one ticket the push can't link is no reason to keep the others back.
+#[test]
+fn a_read_only_ticket_fails_alone() {
+    let requests = Arc::new(Mutex::new(0));
+    let sent = requests.clone();
+    let url = server(move || {
+        let mut sent = sent.lock().unwrap();
+        *sent += 1;
+        ("200 OK", json!({"number": *sent}).to_string())
+    });
+    let fixtures = sync_workspace("dev2262-fake-token", &url);
+    let root = fixtures.get_temp_path();
+    for title in ["two", "three"] {
+        assert!(lotar(root, root).output_of(&["add", title, "-p", "GH"]).status.success());
+    }
+    let read_only = std::os::unix::fs::PermissionsExt::from_mode(0o444);
+    std::fs::set_permissions(root.join(".tasks/GH/2.yml"), read_only).unwrap();
+
+    let out = lotar(root, root).output_of(&["push", "origin", "--format", "json"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let line = stdout.lines().find(|line| line.contains("\"summary\"")).unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&out.stderr)));
+    let value: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{value}");
+    assert_eq!((&value["status"], &value["summary"]["created"], &value["summary"]["failed"]), (&"partial".into(), &2.into(), &1.into()), "{value}");
+    assert!(value["warnings"].to_string().contains("GH-2: IO error: Permission denied"), "{value}");
+    assert_eq!(*requests.lock().unwrap(), 2, "no issue is created for it");
+    let stored = value["report"]["stored_path"].as_str().unwrap_or_else(|| panic!("no stored report: {value}"));
+    let report: Value = serde_yaml_ng::from_str(&std::fs::read_to_string(root.join(".tasks/@reports").join(stored)).unwrap()).unwrap();
+    let failed = entries(&report, "failed");
+    assert_eq!((failed.len(), &failed[0]["task_id"]), (1, &"GH-2".into()), "{report}");
+
+    let (code, stderr) = push_one(root, "GH-2");
+    assert!(code == Some(1) && stderr.contains("Permission denied"), "{stderr}");
+}
+
+/// DEV-2262: a push of one ticket names what is wrong with it, or follows it to its new project.
+#[test]
+fn a_push_of_one_ticket_says_why_it_cannot_send_it() {
+    let requests = Arc::new(Mutex::new(0));
+    let sent = requests.clone();
+    let url = server(move || {
+        *sent.lock().unwrap() += 1;
+        ("200 OK", json!({"number": 1}).to_string())
+    });
+    let fixtures = sync_workspace("dev2262-fake-token", &url);
+    let root = fixtures.get_temp_path();
+    for args in [["add", "two", "-p", "GH"], ["add", "three", "-p", "GH"], ["add", "other", "-p", "OPS"]] {
+        assert!(lotar(root, root).output_of(&args).status.success());
+    }
+    let mut storage = lotar::storage::manager::Storage::new(&root.join(".tasks"));
+    use lotar::services::task_service::TaskService;
+    assert!(TaskService::delete(&mut storage, "GH-1", None).unwrap());
+    TaskService::archive_with_receipt(&mut storage, "GH-2", None, true).unwrap();
+    let request = lotar::api_types::TaskMoveRequest { id: "GH-3".into(), project: "OPS".into(), ..Default::default() };
+    TaskService::move_task(&mut storage, &request).unwrap();
+
+    let (code, stderr) = push_one(root, "GH-1");
+    assert!(code == Some(1) && stderr.contains("Task not found: GH-1"), "{stderr}");
+    let (code, stderr) = push_one(root, "GH-2");
+    assert!(code == Some(1) && stderr.contains("Task 'GH-2' is archived and read-only"), "{stderr}");
+    assert_eq!(*requests.lock().unwrap(), 0, "no issue is created that can't be linked");
+    let (code, stderr) = push_one(root, "GH-3");
+    assert_eq!(code, Some(0), "{stderr}");
+    assert!(std::fs::read_to_string(root.join(".tasks/OPS/2.yml")).unwrap().contains("acme/demo#1"));
+}
