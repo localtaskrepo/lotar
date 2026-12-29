@@ -363,6 +363,8 @@ impl AutomationActionContext {
 /// every event it handles, then its legacy `on.start` when `legacy_start`
 /// (on the first event), and records its cooldown when any action ran.
 /// `context` adds the event's own fields to [`AutomationActionContext::for_rule`].
+/// The jobs of the rules go to `starts`, for [`start_agents`] once every rule
+/// ran (DEV-2307).
 /// Returns the failures; later rules still run after one fails.
 #[expect(
     clippy::too_many_arguments,
@@ -377,6 +379,7 @@ fn fire_rules(
     config: &ResolvedConfig,
     events: &[AutomationEvent],
     legacy_start: bool,
+    starts: &mut AgentStarts,
     context: impl Fn(AutomationActionContext) -> AutomationActionContext,
 ) -> Vec<String> {
     let tasks_dir = storage.root_path.clone();
@@ -398,9 +401,13 @@ fn fire_rules(
         }
         for &(event, action) in &actions {
             let action_context = context(AutomationActionContext::for_rule(event, rule_label(rule, &rk)));
-            if let Err(err) = apply_action(storage, task, config, action, &action_context) {
+            starts.save(storage, assigns(action) || action.run.is_some() || action.set.as_ref().is_some_and(|set| set.status.is_some()));
+            if let Err(err) = apply_action(storage, task, config, action, &action_context, starts) {
                 failures.push(rule_failure(rule, &rk, &task.id, &err));
             }
+            starts.save(storage, false);
+            #[cfg(test)]
+            checkpoint_fault::exit_at("rule");
         }
         cooldown_record(rule, &rk, &task.id, &tasks_dir);
     }
@@ -631,30 +638,39 @@ impl AutomationService {
         config: &ResolvedConfig,
         keep_assignee: bool,
     ) -> LoTaRResult<()> {
-        let tasks_dir = storage.root_path.clone();
-        let before = previous.and_then(|t| t.assignee.as_deref());
-        Self::apply_task_update_queued_by(storage, previous, current, config, keep_assignee, |run| {
-            maybe_queue_agent_on_assignment(&tasks_dir, before, current.assignee.as_deref(), current, config, run);
-        })
+        let mut starts = AgentStarts::default();
+        let mut failures = Self::run_update_rules(storage, previous, current, config, keep_assignee, &mut starts, |storage, start, starts| {
+            starts.add(storage, start);
+        })?;
+        failures.extend(start_agents(storage, &current.id, config, starts.jobs).1);
+        failures_result(&failures)
     }
 
-    /// [`Self::apply_task_update`], where `queue` starts the job of an agent
-    /// the change assigned, before the rules run.
-    fn apply_task_update_queued_by(
+    /// The rules of [`Self::apply_task_update`]: `assigned` gets the job of an
+    /// agent the change itself assigned, before they run. Returns their failures.
+    fn run_update_rules(
         storage: &mut Storage,
         previous: Option<&TaskDTO>,
         current: &TaskDTO,
         config: &ResolvedConfig,
         keep_assignee: bool,
-        queue: impl FnOnce(AgentRunSettings),
-    ) -> LoTaRResult<()> {
+        starts: &mut AgentStarts,
+        assigned: impl FnOnce(&Storage, Option<AgentStart>, &mut AgentStarts),
+    ) -> LoTaRResult<Vec<String>> {
         let tasks_dir = storage.root_path.clone();
         let project = crate::storage::TaskId::parse(&current.id).map(|parsed| parsed.project).unwrap_or_default();
         let (automation, _) = load_effective_automation(&tasks_dir, if project.is_empty() { None } else { Some(project.as_str()) }, Some(config))?;
         let changes = ChangeSet::new(previous, current);
 
         // Implicit agent job queueing: when assignee changes to an agent profile, start a job
-        queue(assignment_run_settings(&automation, current));
+        let start = AgentStart::on_assignment(
+            None,
+            previous.and_then(|t| t.assignee.as_deref()),
+            current.assignee.as_deref(),
+            config,
+            assignment_run_settings(&automation, current),
+        );
+        assigned(storage, start, starts);
 
         // Determine which events to fire
         let is_create = previous.is_none();
@@ -678,10 +694,9 @@ impl AutomationService {
             evts
         };
 
-        let failures = fire_rules(storage, automation.automation.rules(), current, &changes, MatchMode::OnChange, config, &events, true, |context| {
+        Ok(fire_rules(storage, automation.automation.rules(), current, &changes, MatchMode::OnChange, config, &events, true, starts, |context| {
             AutomationActionContext { previous: previous.cloned(), keep_assignee, ..context }
-        });
-        failures_result(&failures)
+        }))
     }
 
     /// Fire automation rules for a comment being added to a task.
@@ -690,10 +705,20 @@ impl AutomationService {
         let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
         let (automation, _) = load_effective_automation(&tasks_dir, if project.is_empty() { None } else { Some(project.as_str()) }, Some(config))?;
         let changes = ChangeSet::commented(task, Some(comment));
-        let failures =
-            fire_rules(storage, automation.automation.rules(), task, &changes, MatchMode::Current, config, &[AutomationEvent::Commented], false, |context| {
-                AutomationActionContext { comment: Some(comment.clone()), ..context }
-            });
+        let mut starts = AgentStarts::default();
+        let mut failures = fire_rules(
+            storage,
+            automation.automation.rules(),
+            task,
+            &changes,
+            MatchMode::Current,
+            config,
+            &[AutomationEvent::Commented],
+            false,
+            &mut starts,
+            |context| AutomationActionContext { comment: Some(comment.clone()), ..context },
+        );
+        failures.extend(start_agents(storage, &task.id, config, starts.jobs).1);
         failures_result(&failures)
     }
 
@@ -797,7 +822,8 @@ impl AutomationService {
         let config = resolve_config_for_project(&tasks_dir, Some(&project))?;
         let task = TaskService::get(storage, dependent_id, None)?;
         let (automation, _) = load_effective_automation(&tasks_dir, Some(project.as_str()), Some(&config))?;
-        let failures = fire_rules(
+        let mut starts = AgentStarts::default();
+        let mut failures = fire_rules(
             storage,
             automation.automation.rules(),
             &task,
@@ -806,8 +832,10 @@ impl AutomationService {
             &config,
             &[AutomationEvent::Unblocked],
             false,
+            &mut starts,
             |context| AutomationActionContext { unblocked_by: by.to_vec(), ..context },
         );
+        failures.extend(start_agents(storage, &task.id, &config, starts.jobs).1);
         failures_result(&failures)
     }
 
@@ -825,14 +853,24 @@ impl AutomationService {
         let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
         let config = resolve_config_for_project(&tasks_dir, Some(&project))?;
         let (automation, _) = load_effective_automation(&tasks_dir, Some(project.as_str()), Some(&config))?;
-        let failures =
-            fire_rules(storage, automation.automation.rules(), task, &ChangeSet::empty(task), MatchMode::Current, &config, &[event], false, |context| {
-                AutomationActionContext {
-                    previous: previous.cloned(),
-                    vars: vars.iter().map(|(key, value)| ((*key).to_string(), value.clone())).collect(),
-                    ..context
-                }
-            });
+        let mut starts = AgentStarts::default();
+        let mut failures = fire_rules(
+            storage,
+            automation.automation.rules(),
+            task,
+            &ChangeSet::empty(task),
+            MatchMode::Current,
+            &config,
+            &[event],
+            false,
+            &mut starts,
+            |context| AutomationActionContext {
+                previous: previous.cloned(),
+                vars: vars.iter().map(|(key, value)| ((*key).to_string(), value.clone())).collect(),
+                ..context
+            },
+        );
+        failures.extend(start_agents(storage, &task.id, &config, starts.jobs).1);
         failures_result(&failures)
     }
 
@@ -898,6 +936,7 @@ impl AutomationService {
         }
         let mut end_actions = Vec::new();
         let mut end_rules = Vec::new();
+        let mut starts = AgentStarts::default();
         for (rule, rk, action) in actions {
             let action = without_outcome_fields(action, recorded.as_ref());
             action_context.rule = rule_label(rule, &rk);
@@ -906,11 +945,12 @@ impl AutomationService {
                 end_rules.push((rule, rk));
                 continue;
             }
-            if let Err(err) = retry_while_busy(|| apply_action(&mut storage, &task, &config, &action, &action_context)) {
+            if let Err(err) = retry_while_busy(|| apply_action(&mut storage, &task, &config, &action, &action_context, &mut starts)) {
                 failures.push(rule_failure(rule, &rk, ticket_id, &err));
             }
             cooldown_record(rule, &rk, ticket_id, tasks_dir);
         }
+        failures.extend(start_agents(&mut storage, ticket_id, &config, starts.jobs).1);
 
         // Only once their checkpoint is saved: an exit before that leaves
         // these rules to the next look, which a cooldown would hold back.
@@ -921,7 +961,16 @@ impl AutomationService {
         };
         if let Some(job_id) = ending_job.as_deref() {
             let steps = end_action_steps(&end_actions);
-            let pending = PendingEndAction { current: task.clone(), event, job: action_context.job.clone(), rule_assigns, before: None, steps };
+            let pending = PendingEndAction {
+                current: task.clone(),
+                event,
+                job: action_context.job.clone(),
+                rule_assigns,
+                before: None,
+                rule_moves: false,
+                steps,
+                starts: Vec::new(),
+            };
             if let Err(err) = apply_durable_end_action(&mut storage, &config, pending, job_id, start_cooldowns) {
                 failures.push(format!("End rules for {ticket_id}: {err}"));
             }
@@ -1111,7 +1160,7 @@ impl AutomationService {
         let mut skipped: Vec<String> = Vec::new();
         // Like a real event (DEV-477): every rule is matched on the ticket as
         // it was, and each matching rule acts on the result of the ones before.
-        let mut matched_rules: Vec<SimulatedRule> = Vec::new();
+        let mut matched_rules = Vec::new();
         let mut task_after = task.clone();
         let mut warnings: Vec<String> = Vec::new();
 
@@ -1181,14 +1230,22 @@ impl AutomationService {
                     let by = prerequisites_of(storage, task);
                     preview.tmpl = std::mem::take(&mut preview.tmpl).with_unblocked(&by);
                 }
-                let actions = describe_action(action, task, event, config, &mut preview);
                 task_after = simulate_action(task, &task_after, action, config, storage, &mut preview);
-                notes.extend(preview.into_warnings());
-                warnings.extend(notes.iter().cloned());
                 let name = rule.name.clone().unwrap_or_else(|| format!("Rule {}", rule_idx + 1));
-                matched_rules.push(SimulatedRule { name, actions, warnings: notes });
+                matched_rules.push((name, action, preview, notes));
             }
         }
+        // Described last: a job starts with the ticket every rule left (DEV-2307).
+        let matched_rules: Vec<SimulatedRule> = matched_rules
+            .into_iter()
+            .map(|(name, action, mut preview, mut notes)| {
+                preview.at_start = TemplateContext::from_task(&task_after);
+                let actions = describe_action(action, task, event, config, &mut preview);
+                notes.extend(preview.into_warnings());
+                warnings.extend(notes.iter().cloned());
+                SimulatedRule { name, actions, warnings: notes }
+            })
+            .collect();
         if matched_rules.is_empty() {
             return Ok(SimulateResult { matched: false, rules: vec![], actions: vec![], task_after: None, warnings: skipped });
         }
@@ -1287,6 +1344,8 @@ impl AutomationService {
                 crate::storage::moves::current_relationships(&active_sprints.moves, &mut task.relationships);
             }
             let mut changed = false;
+            let mut starts = AgentStarts::default();
+            let first_entry = entries.len();
             let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
             if !cache.contains_key(&project) {
                 let config = resolve_config_for_project(&tasks_dir, Some(&project))?;
@@ -1341,7 +1400,7 @@ impl AutomationService {
                         vars: Vec::new(),
                         keep_assignee: false,
                     };
-                    match apply_action(storage, &task, config, action, &context) {
+                    match apply_action(storage, &task, config, action, &context, &mut starts) {
                         Ok(note) => {
                             entry.warnings.extend(note);
                             changed = true;
@@ -1352,6 +1411,7 @@ impl AutomationService {
                 }
                 entries.push(entry);
             }
+            start_for_entries(storage, &task.id, config, starts.jobs, &mut entries[first_entry..]);
             entries.extend(Self::run_unblocked(storage, &task, changed, config, file, &wanted, dry_run));
             if wanted.is_empty() || wanted.iter().any(|name| name == EPIC_CLOSE) {
                 found.insert(EPIC_CLOSE.into());
@@ -1422,6 +1482,7 @@ impl AutomationService {
     ) -> Vec<ManualRunEntry> {
         let tasks_dir = storage.root_path.clone();
         let mut entries = Vec::new();
+        let mut starts = AgentStarts::default();
         let waits = |task: &TaskDTO| !task.relationships.depends_on.is_empty() && !task.task_state.as_ref().is_some_and(|state| state.is_done);
         // Read again when a manual rule just changed it; its epic progress
         // reads every ticket, so only when it can matter (DEV-1565).
@@ -1487,7 +1548,7 @@ impl AutomationService {
                     vars: Vec::new(),
                     keep_assignee: false,
                 };
-                match apply_action(storage, task, config, action, &context) {
+                match apply_action(storage, task, config, action, &context, &mut starts) {
                     Ok(note) => {
                         entry.warnings.extend(note);
                         cooldown_record(rule, &key, &task.id, &tasks_dir);
@@ -1497,6 +1558,7 @@ impl AutomationService {
             }
             entries.push(entry);
         }
+        start_for_entries(storage, &task.id, config, starts.jobs, &mut entries);
         entries
     }
 }
@@ -1713,15 +1775,15 @@ fn describe_action(
         if let Some(agent) = action.agent.as_ref() {
             let mut settings: Vec<String> = Vec::new();
             for (name, value) in [("model", &agent.model), ("effort", &agent.effort), ("provider", &agent.provider)] {
-                if let Some(value) = expand_run_setting(value.as_deref(), |raw| preview.expand(raw)) {
+                if let Some(value) = expand_run_setting(value.as_deref(), |raw| preview.expand_at_start(raw)) {
                     settings.push(format!("{name} {value}"));
                 }
             }
-            if let Some(name) = expand_run_setting(agent.thread_name.as_deref(), |raw| preview.expand(raw)) {
+            if let Some(name) = expand_run_setting(agent.thread_name.as_deref(), |raw| preview.expand_at_start(raw)) {
                 settings.push(format!("thread name {name}"));
             }
             if let Some(prompt) = agent.prompt.as_ref() {
-                settings.push(format!("prompt: {}", preview.expand(prompt)));
+                settings.push(format!("prompt: {}", preview.expand_at_start(prompt)));
             }
             if !settings.is_empty() {
                 description.push_str(&format!(" ({})", settings.join(", ")));
@@ -1741,17 +1803,25 @@ fn tag_action_values(action: &AutomationTagAction) -> Vec<String> {
 /// Template expansion and warnings for one preview (DEV-118).
 struct PreviewContext {
     tmpl: TemplateContext,
+    /// The ticket as an agent job this action starts finds it.
+    at_start: TemplateContext,
     unresolved: Vec<String>,
     warnings: Vec<String>,
 }
 
 impl PreviewContext {
     fn new(task: &TaskDTO) -> Self {
-        Self { tmpl: TemplateContext::from_task(task), unresolved: Vec::new(), warnings: Vec::new() }
+        Self { tmpl: TemplateContext::from_task(task), at_start: TemplateContext::from_task(task), unresolved: Vec::new(), warnings: Vec::new() }
     }
 
     fn expand(&mut self, input: &str) -> String {
         self.tmpl.expand_preview(input, &mut self.unresolved)
+    }
+
+    /// An agent setting: its `${{ticket.*}}` come from the ticket at the job's start.
+    fn expand_at_start(&mut self, input: &str) -> String {
+        let input = self.at_start.expand_ticket_only(input);
+        self.expand(&input)
     }
 
     fn warn(&mut self, message: String) {
@@ -2939,7 +3009,9 @@ pub(crate) mod checkpoint_fault {
         static EXITS_AT: Cell<Option<&'static str>> = const { Cell::new(None) };
     }
     /// Exit at the next pass of `point`: "assigned", a ticket that has its new
-    /// agent but no job yet, or "queued", once it has the job.
+    /// agent but no job yet, "queued", once it has the job, "changed", an
+    /// outcome's change before its rules, "rule" after one of those, or
+    /// "step" after an end rule's step.
     pub(crate) fn set_exits_at(point: Option<&'static str>) {
         EXITS_AT.with(|slot| slot.set(point));
     }
@@ -3164,12 +3236,29 @@ struct PendingEndAction {
     /// [`SavedEndRules::assign`].
     #[serde(default)]
     rule_assigns: bool,
-    /// The ticket before the first of `steps`, saved once that step is about
-    /// to hand it to someone (DEV-2296).
+    /// The ticket before the first of `steps`, or of `starts` once no step is
+    /// left, when a job depends on what happens to it from there (DEV-2296).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     before: Option<TicketBefore>,
+    /// A change rule that sets the status or assignee runs since `before`: a
+    /// moved ticket is no sign that someone else moved it.
+    #[serde(default)]
+    rule_moves: bool,
     /// Each step with the name of the rule it comes from.
     steps: Vec<(String, AutomationAction)>,
+    /// The jobs of the steps that ran; they start after the last step.
+    #[serde(default)]
+    starts: Vec<AgentStart>,
+}
+
+impl PendingEndAction {
+    /// Note the ticket as it is before the next step or start, for a process
+    /// that goes on from here after an exit.
+    fn note_ticket(&mut self, storage: &Storage) {
+        self.rule_moves = false;
+        let needed = !self.starts.is_empty() || self.steps.first().is_some_and(|(_, step)| assigns(step));
+        self.before = needed.then(|| TaskService::get_without_progress(storage, &self.current.id, None).ok()).flatten().map(TicketBefore::of);
+    }
 }
 
 fn end_actions_dir(tasks_dir: &Path) -> std::path::PathBuf {
@@ -3248,9 +3337,21 @@ fn is_retryable(err: &LoTaRError) -> bool {
     is_busy(err) || is_storage_full(err)
 }
 
-fn finish_end_action(path: &Path, storage: &mut Storage, config: &ResolvedConfig, pending: &mut PendingEndAction) -> LoTaRResult<()> {
+/// Run what is left of a job end's checkpoint: its steps, then the jobs they
+/// start. `resumed` when an exit may have cut the first of them off.
+fn finish_end_action(path: &Path, storage: &mut Storage, config: &ResolvedConfig, pending: &mut PendingEndAction, resumed: bool) -> LoTaRResult<()> {
+    let tasks_dir = storage.root_path.clone();
     // From here on the checkpoint runs them, also after an exit.
-    hold_only_outcome(&storage.root_path, pending);
+    hold_only_outcome(&tasks_dir, pending);
+    let mut cut_off = pending.before.clone().filter(|_| resumed);
+    let resumed = cut_off.is_some();
+    if pending.before.is_none() {
+        pending.note_ticket(storage);
+        if pending.before.is_some() {
+            save_end_action(path, pending)?;
+        }
+    }
+    let mut failure = None;
     while let Some((rule, step)) = pending.steps.first().cloned() {
         let context = AutomationActionContext {
             event: pending.event,
@@ -3262,92 +3363,141 @@ fn finish_end_action(path: &Path, storage: &mut Storage, config: &ResolvedConfig
             vars: Vec::new(),
             keep_assignee: false,
         };
-        let hands_over = step.tell_agent.is_some() || step.set.as_ref().is_some_and(|set| set.assignee.is_some());
-        let cut_off = pending.before.clone();
-        let step = match &cut_off {
-            Some(before) => rest_of_handover(storage, config, &pending.current, step, &context, before),
-            None => {
-                if hands_over && let Ok(ticket) = TaskService::get_without_progress(storage, &pending.current.id, None) {
-                    pending.before = Some(TicketBefore::of(ticket));
+        let step = match cut_off.take() {
+            Some(before) => rest_of_step(storage, config, &pending.current, step, &context, &before, &mut pending.starts),
+            None => step,
+        };
+        let mut starts = AgentStarts { jobs: std::mem::take(&mut pending.starts), checkpoint: None };
+        let result = retry_while_busy(|| apply_action(storage, &pending.current, config, &step, &context, &mut starts));
+        pending.starts = starts.jobs;
+        if let Err(err) = result {
+            if is_retryable(&err) {
+                // Nothing cut the step off: it runs as a whole again.
+                pending.before = None;
+                save_end_action(path, pending)?;
+                return Err(err);
+            }
+            // Permanent failures must not replay external commands on every
+            // poll. The jobs of the steps before it still start.
+            failure = Some(err);
+            pending.steps.clear();
+            pending.note_ticket(storage);
+            if let Err(err) = save_end_action(path, pending) {
+                std::fs::remove_file(path)?;
+                eprintln!("The jobs the end rules of {} start are not saved: {err}", pending.current.id);
+            }
+            break;
+        }
+        pending.steps.remove(0);
+        pending.note_ticket(storage);
+        save_end_action(path, pending)?;
+        #[cfg(test)]
+        checkpoint_fault::exit_at("step");
+    }
+    while let Some(start) = pending.starts.first().cloned() {
+        if let Some(before) = cut_off.take()
+            && let Ok(ticket) = TaskService::get_without_progress(storage, &pending.current.id, None)
+        {
+            if has_job_since(&tasks_dir, &ticket, start.assignee.as_deref(), &before) {
+                pending.starts.remove(0);
+                pending.note_ticket(storage);
+                save_end_action(path, pending)?;
+                continue;
+            }
+            // Someone moved the ticket since: it stays as it is, without a job.
+            if !pending.rule_moves && !before.moves(&ticket).is_empty() {
+                break;
+            }
+        }
+        let has_job = |pending: &PendingEndAction| {
+            let (Some(before), Some(agent)) = (&pending.before, start.assignee.as_deref()) else {
+                return false;
+            };
+            has_job_since(&tasks_dir, &pending.current, Some(agent), before)
+        };
+        let had_job = resumed && has_job(pending);
+        match retry_while_busy(|| start_agent(storage, &pending.current.id, config, &start)) {
+            Err(err) if is_retryable(&err) => {
+                // Not started: the next look starts it.
+                pending.before = None;
+                if path.exists() {
                     save_end_action(path, pending)?;
                 }
-                step
+                return Err(err);
             }
-        };
-        if let Err(err) = retry_while_busy(|| apply_action(storage, &pending.current, config, &step, &context)) {
-            // Permanent failures must not replay external commands on every poll.
-            if !is_retryable(&err) {
-                std::fs::remove_file(path)?;
-            } else if pending.before.take().is_some() {
-                // Nothing cut the step off: it runs as a whole again.
-                save_end_action(path, pending)?;
+            Err(err) => failure = failure.or(Some(err)),
+            Ok(_) => {
+                if resumed
+                    && !had_job
+                    && has_job(pending)
+                    && let (Some(job), Some(agent)) = (&pending.job, start.assignee.as_deref())
+                {
+                    note_queued_for_exited(&tasks_dir, config, &job.job_id, &pending.current.id, agent);
+                }
             }
-            return Err(err);
         }
-        if step.tell_agent.is_some()
-            && let (Some(before), Some(job)) = (&cut_off, &pending.job)
-            && let Ok(ticket) = TaskService::get_without_progress(storage, &pending.current.id, None)
-            && has_job_since(&storage.root_path, &ticket, before)
-        {
-            note_queued_for_exited(&storage.root_path, config, &job.job_id, &ticket);
+        pending.starts.remove(0);
+        pending.note_ticket(storage);
+        if path.exists() {
+            save_end_action(path, pending)?;
         }
-        pending.before = None;
-        pending.steps.remove(0);
-        save_end_action(path, pending)?;
     }
-    std::fs::remove_file(path)?;
-    Ok(())
+    if path.exists() {
+        std::fs::remove_file(path)?;
+    }
+    failure.map_or(Ok(()), Err)
 }
 
-/// What is left of an end rule's `step` that an exit cut off after it saved
-/// `before` (DEV-2296). When the step had handed the ticket to its agent and
-/// nobody moved it since, the agent's job is queued here; a ticket someone
-/// moved keeps its status and assignee and gets no job.
-fn rest_of_handover(
+fn assigns(action: &AutomationAction) -> bool {
+    action.tell_agent.is_some() || action.set.as_ref().is_some_and(|set| set.assignee.is_some())
+}
+
+/// What is left of an end rule's `step` that an exit cut off after `before`
+/// was saved (DEV-2296). When the step had handed the ticket to its agent and
+/// nobody moved it since, the agent's job goes to `starts` here; a ticket
+/// someone moved keeps its status and assignee and gets no job, also none of
+/// the steps before.
+fn rest_of_step(
     storage: &Storage,
     config: &ResolvedConfig,
     current: &TaskDTO,
     mut step: AutomationAction,
     context: &AutomationActionContext,
     before: &TicketBefore,
+    starts: &mut Vec<AgentStart>,
 ) -> AutomationAction {
     let Ok(ticket) = TaskService::get_without_progress(storage, &current.id, None) else {
         return step;
     };
+    let tmpl = TemplateContext::from_task(current).with_job(context.job.as_ref());
     let moves = before.moves(&ticket);
-    let handed_over = matches!(moves.as_slice(), [changes] if changes.iter().any(|change| change.field == "assignee"));
-    let ours = moves.is_empty() || handed_over;
+    let handed_over = assigns(&step) && matches!(moves.as_slice(), [changes] if changes.iter().any(|change| change.field == "assignee"));
+    let status = step.set.as_ref().and_then(|set| set.status.as_deref()).map(|status| tmpl.expand(status));
+    let set_status = matches!(moves.as_slice(), [changes] if changes.iter().all(|change| {
+        change.field == "status" && change.new.as_deref().zip(status.as_deref()).is_some_and(|(new, status)| new.eq_ignore_ascii_case(status.trim()))
+    }));
+    let ours = moves.is_empty() || handed_over || set_status;
+    if !ours {
+        starts.clear();
+    }
     if step.tell_agent.is_some() {
-        // It queues the job also for an agent the ticket has already.
-        if !ours || has_job_since(&storage.root_path, &ticket, before) {
+        // It starts the job also for an agent the ticket has already.
+        if !ours || has_job_since(&storage.root_path, &ticket, ticket.assignee.as_deref(), before) {
             step.tell_agent = None;
         }
         return step;
     }
-    if handed_over {
-        let tmpl = TemplateContext::from_task(current).with_job(context.job.as_ref());
+    // A build before DEV-2307 queued the job within the step.
+    if handed_over && !has_job_since(&storage.root_path, &ticket, ticket.assignee.as_deref(), before) {
         let run = step.agent.as_ref().map(|agent| AgentRunSettings::from_action(agent, &tmpl)).unwrap_or_default();
-        queue_for_exited(&storage.root_path, config, context.job.as_ref().map(|job| job.job_id.as_str()), &ticket, before, run);
+        starts.extend(AgentStart::on_assignment(Some(&context.rule), before.ticket.assignee.as_deref(), ticket.assignee.as_deref(), config, run));
     }
     if moves.is_empty() { step } else { without_set_fields(&step, true, true).into_owned() }
 }
 
-/// Queue the job of the agent `ticket` went to right before an exit, unless
-/// it was queued (DEV-2296), and say so in the log of the ended job `job_id`.
-fn queue_for_exited(tasks_dir: &Path, config: &ResolvedConfig, job_id: Option<&str>, ticket: &TaskDTO, before: &TicketBefore, run: AgentRunSettings) {
-    if has_job_since(tasks_dir, ticket, before) {
-        return;
-    }
-    maybe_queue_agent_on_assignment(tasks_dir, before.ticket.assignee.as_deref(), ticket.assignee.as_deref(), ticket, config, run);
-    if let Some(job_id) = job_id.filter(|_| has_job_since(tasks_dir, ticket, before)) {
-        note_queued_for_exited(tasks_dir, config, job_id, ticket);
-    }
-}
-
-fn note_queued_for_exited(tasks_dir: &Path, config: &ResolvedConfig, job_id: &str, ticket: &TaskDTO) {
-    let agent = ticket.assignee.as_deref().unwrap_or_default();
+fn note_queued_for_exited(tasks_dir: &Path, config: &ResolvedConfig, job_id: &str, ticket_id: &str, agent: &str) {
     let message =
-        format!("The lotar process exited before it queued the {agent} job of {}; lotar (pid {}) queued the {agent} job.", ticket.id, std::process::id());
+        format!("The lotar process exited before it queued the {agent} job of {ticket_id}; lotar (pid {}) queued the {agent} job.", std::process::id());
     let entry = crate::services::agent_log_service::JobLogEntry {
         kind: "agent_job_progress".to_string(),
         at: time::now_rfc3339(),
@@ -3365,14 +3515,12 @@ fn note_queued_for_exited(tasks_dir: &Path, config: &ResolvedConfig, job_id: &st
     }
 }
 
-/// Whether the agent `ticket` is assigned to got a job on it after `before`:
-/// one that waits, runs or has ended. The queue is read first, as a job
-/// goes from there to the records and logs.
-fn has_job_since(tasks_dir: &Path, ticket: &TaskDTO, before: &TicketBefore) -> bool {
-    let Some(agent) = ticket.assignee.as_deref().and_then(|assignee| assignee.strip_prefix('@')) else {
-        return false;
-    };
-    let ours = |id: &str, profile: Option<&str>| crate::storage::identity::aliases_match(id, &ticket.id) && profile == Some(agent);
+/// Whether `assignee`, an agent as `@name` (`None`: any), got a job on
+/// `ticket` after `before`: one that waits, runs or has ended. The queue is
+/// read first, as a job goes from there to the records and logs.
+fn has_job_since(tasks_dir: &Path, ticket: &TaskDTO, assignee: Option<&str>, before: &TicketBefore) -> bool {
+    let agent = assignee.map(|assignee| assignee.trim_start_matches('@'));
+    let ours = |id: &str, profile: Option<&str>| crate::storage::identity::aliases_match(id, &ticket.id) && (agent.is_none() || profile == agent);
     let since = |at: &str| matches!((time::parse_rfc3339(at), time::parse_rfc3339(&before.at)), (Ok(at), Ok(before)) if at >= before);
     let entries = |entry: &AgentQueueEntry| ours(&entry.ticket_id, Some(&entry.agent));
     AgentQueueService::list_pending(tasks_dir).is_ok_and(|pending| pending.iter().any(entries))
@@ -3468,7 +3616,8 @@ fn apply_durable_end_action(storage: &mut Storage, config: &ResolvedConfig, fres
         fresh
     };
     on_kept();
-    finish_end_action(&path, storage, config, &mut pending)
+    let resumed = pending.before.is_some();
+    finish_end_action(&path, storage, config, &mut pending, resumed)
 }
 
 /// Save the checkpoints of this tasks directory's kept job ends, so the replay
@@ -3517,7 +3666,7 @@ fn replay_end_actions(tasks_dir: &Path) {
         };
         let project = crate::storage::TaskId::parse(&pending.current.id).map(|id| id.project).unwrap_or_default();
         if let Ok(config) = resolve_config_for_project(tasks_dir, Some(&project))
-            && let Err(err) = finish_end_action(&path, &mut Storage::new(tasks_dir), &config, &mut pending)
+            && let Err(err) = finish_end_action(&path, &mut Storage::new(tasks_dir), &config, &mut pending, true)
         {
             eprintln!("Pending end rule for {}: {err}", pending.current.id);
         }
@@ -3533,23 +3682,36 @@ fn replay_end_actions(tasks_dir: &Path) {
 /// event-time snapshot: templates and assignee alias tokens keep resolving
 /// the pre-change values that conditions were matched against.
 ///
-/// Returns notes for the manual run, including deferred agent assignments and skipped questions.
+/// The agent job it starts goes to `starts`, for once the event's other rules
+/// ran; it stays there when a later part of the action fails.
+/// Returns notes for the manual run, such as a skipped question.
 fn apply_action(
     storage: &mut Storage,
     current: &TaskDTO,
     config: &ResolvedConfig,
     action: &AutomationAction,
     action_context: &AutomationActionContext,
+    starts: &mut AgentStarts,
 ) -> LoTaRResult<Vec<String>> {
     let job_end = action_context.job.as_ref().filter(|_| is_job_end(action_context.event)).map(|job| job.job_id.as_str());
-    let before = crate::rule_changes::collecting().then(|| TaskService::get_without_progress(storage, &current.id, None).ok()).flatten();
-    let result = noting_refusal(storage, &current.id, job_end, |storage| apply_action_steps(storage, current, config, action, action_context));
+    recording_changes(storage, &current.id, &action_context.rule, |storage| {
+        noting_refusal(storage, &current.id, job_end, |storage| apply_action_steps(storage, current, config, action, action_context, starts))
+    })
+}
+
+/// Run `act` and record what it changed on the ticket as the changes of `rule`.
+fn recording_changes<T>(storage: &mut Storage, ticket_id: &str, rule: &str, act: impl FnOnce(&mut Storage) -> T) -> T {
+    let before = crate::rule_changes::collecting().then(|| TaskService::get_without_progress(storage, ticket_id, None).ok()).flatten();
+    let result = act(storage);
     // A rule that failed partway may have changed the ticket too.
     if let Some(before) = before
-        && let Ok(after) = TaskService::get_without_progress(storage, &current.id, None)
+        && let Ok(after) = TaskService::get_without_progress(storage, ticket_id, None)
     {
-        let rule = &action_context.rule;
-        crate::rule_changes::record(changes_between(&before, &after).into_iter().map(|change| RuleChange { id: after.id.clone(), rule: rule.clone(), change }));
+        crate::rule_changes::record(changes_between(&before, &after).into_iter().map(|change| RuleChange {
+            id: after.id.clone(),
+            rule: rule.to_string(),
+            change,
+        }));
     }
     result
 }
@@ -3578,6 +3740,7 @@ fn apply_action_steps(
     config: &ResolvedConfig,
     action: &AutomationAction,
     action_context: &AutomationActionContext,
+    starts: &mut AgentStarts,
 ) -> LoTaRResult<Vec<String>> {
     let action = &*without_set_fields(action, false, action_context.keep_assignee);
     // Compose against the latest persisted state, including side effects of
@@ -3663,16 +3826,9 @@ fn apply_action_steps(
     let reassigns_agent = matches!(action_context.event, AutomationEvent::Manual) && action.set.as_ref().is_some_and(|set| set.assignee.is_some());
     let mut notes = Vec::new();
     if let Some(updated) = next_task.as_ref().or(reassigns_agent.then_some(&base)) {
-        let run = action.agent.as_ref().map(|agent| AgentRunSettings::from_action(agent, &tmpl));
+        let run = action.agent.as_ref().map(|agent| AgentRunSettings::from_action(agent, &tmpl)).unwrap_or_default();
         let previous = if reassigns_agent { None } else { base.assignee.as_deref() };
-        notes.extend(maybe_queue_agent_on_assignment(
-            storage.root_path.as_path(),
-            previous,
-            updated.assignee.as_deref(),
-            updated,
-            config,
-            run.unwrap_or_default(),
-        ));
+        starts.add(storage, AgentStart::on_assignment(Some(&action_context.rule), previous, updated.assignee.as_deref(), config, run));
     }
 
     // A value the ticket can't take, or a date nobody can read, changes
@@ -3756,27 +3912,10 @@ fn apply_action_steps(
     if let Some(tell) = action.tell_agent.as_ref() {
         let message = tmpl.expand(&tell.message).trim().to_string();
         if !message.is_empty() {
-            let run = action.agent.as_ref().map(|agent| AgentRunSettings {
-                model: expand_run_setting(agent.model.as_deref(), |raw| tmpl.expand(raw)),
-                effort: expand_run_setting(agent.effort.as_deref(), |raw| tmpl.expand(raw)),
-                provider: expand_run_setting(agent.provider.as_deref(), |raw| tmpl.expand(raw)),
-                thread_name: thread_name_template(agent.thread_name.as_deref()),
-                ..AgentRunSettings::default()
-            });
-            // A message that reaches no agent says why on the ticket (DEV-525).
-            let rule = &action_context.rule;
-            match tell_agent(storage, &current.id, config, &message, tell.agent.as_deref(), run.unwrap_or_default()) {
-                Ok(None) => {}
-                Ok(Some(why)) => append_automation_note(
-                    storage,
-                    &current.id,
-                    &format!("Automation rule '{rule}' told no agent on {} yet. {}.", current.id, why.trim_end_matches('.')),
-                )?,
-                Err(err) => {
-                    append_automation_comment(storage, &current.id, &format!("Automation rule '{rule}' told no agent on {}: {err}", current.id))?;
-                    return Err(err);
-                }
-            }
+            let run = action.agent.as_ref().map(|agent| AgentRunSettings::from_action(agent, &tmpl)).unwrap_or_default();
+            let told = tell_agent(storage, &current.id, config, &message, tell.agent.as_deref(), run, false);
+            let start = note_told(storage, &current.id, &action_context.rule, told)?;
+            starts.add(storage, start);
         }
     }
 
@@ -3836,9 +3975,10 @@ fn without_set_fields(action: &AutomationAction, status: bool, assignee: bool) -
 /// its job.
 ///
 /// `before` is set when an exit cut this off (DEV-2296): once the ticket has
-/// the change, only the agent's job and the change rules are left, and a
+/// the change, only the change rules and the agent's job are left, and a
 /// ticket someone moved since stays as it is. An exit while the change rules
-/// run drops the rest of them, so none runs twice.
+/// run drops the rest of them, so none runs twice; the jobs asked for by then
+/// still start.
 fn apply_job_outcome(
     storage: &mut Storage,
     ticket_id: &str,
@@ -3847,8 +3987,6 @@ fn apply_job_outcome(
     before: Option<&TicketBefore>,
 ) -> LoTaRResult<()> {
     let tasks_dir = storage.root_path.clone();
-    let keep_assignee = outcome.keep_assignee && outcome.assignee.is_some();
-    let queued = || crate::services::agent_active_jobs::settle_outcome(&tasks_dir, &outcome.holder);
     let base = TaskService::get(storage, ticket_id, None)?;
     if let Some(before) = before {
         let moves = before.moves(&base);
@@ -3860,10 +3998,7 @@ fn apply_job_outcome(
             if !later.is_empty() || !changes.iter().all(recorded) {
                 return Ok(());
             }
-            return AutomationService::apply_task_update_queued_by(storage, Some(&before.ticket), &base, config, keep_assignee, |run| {
-                queue_for_exited(&tasks_dir, config, Some(&outcome.holder), &base, before, run);
-                queued();
-            });
+            return run_outcome_rules(storage, config, outcome, &before.ticket, &base, Some(before));
         }
     }
     crate::services::agent_active_jobs::note_applying(&tasks_dir, &outcome.holder, &base)?;
@@ -3874,11 +4009,63 @@ fn apply_job_outcome(
     if !receipt.changed {
         return Ok(());
     }
-    let updated = &receipt.dto;
-    AutomationService::apply_task_update_queued_by(storage, Some(&base), updated, config, keep_assignee, |run| {
-        maybe_queue_agent_on_assignment(&tasks_dir, base.assignee.as_deref(), updated.assignee.as_deref(), updated, config, run);
-        queued();
-    })
+    #[cfg(test)]
+    checkpoint_fault::exit_at("changed");
+    run_outcome_rules(storage, config, outcome, &base, &receipt.dto, None)
+}
+
+/// Run the change rules of an applied outcome, then start its agent's job and
+/// theirs. The jobs are in the job end's checkpoint before the outcome is
+/// settled, so an exit from there on leaves them to the next process and
+/// runs no rule twice. `cut_off` when an exit came before that.
+fn run_outcome_rules(
+    storage: &mut Storage,
+    config: &ResolvedConfig,
+    outcome: &crate::api_types::JobOutcome,
+    previous: &TaskDTO,
+    updated: &TaskDTO,
+    cut_off: Option<&TicketBefore>,
+) -> LoTaRResult<()> {
+    let tasks_dir = storage.root_path.clone();
+    let lock = lock_end_action(&tasks_dir, &outcome.holder);
+    let checkpoint = PendingEndAction {
+        current: updated.clone(),
+        event: AutomationEvent::JobCompleted,
+        job: Some(AutomationJobContext {
+            job_id: outcome.holder.clone(),
+            runner: String::new(),
+            agent: None,
+            worktree_path: None,
+            worktree_branch: None,
+            usage: None,
+            assignee_at_start: None,
+            error: None,
+            provider: None,
+            pause: None,
+        }),
+        rule_assigns: false,
+        before: None,
+        rule_moves: false,
+        steps: Vec::new(),
+        starts: Vec::new(),
+    };
+    let mut starts = AgentStarts { jobs: Vec::new(), checkpoint: lock.is_ok().then(|| (end_action_path(&tasks_dir, &outcome.holder), checkpoint)) };
+    let keep_assignee = outcome.keep_assignee && outcome.assignee.is_some();
+    let mut failures = AutomationService::run_update_rules(storage, Some(previous), updated, config, keep_assignee, &mut starts, |storage, start, starts| {
+        // A build before DEV-2307 queued the job before it settled the outcome.
+        let queued = cut_off.is_some_and(|before| has_job_since(&tasks_dir, updated, updated.assignee.as_deref(), before));
+        starts.add(storage, start.filter(|_| !queued));
+        crate::services::agent_active_jobs::settle_outcome(&tasks_dir, &outcome.holder);
+    })?;
+    if let Some((path, mut pending)) = starts.checkpoint {
+        pending.starts = starts.jobs;
+        if let Err(err) = finish_end_action(&path, storage, config, &mut pending, cut_off.is_some()) {
+            failures.push(err.to_string());
+        }
+    } else {
+        failures.extend(start_agents(storage, &updated.id, config, starts.jobs).1);
+    }
+    failures_result(&failures)
 }
 
 /// Fields of a `set` block whose values are checked, named as in automation YAML.
@@ -4304,8 +4491,10 @@ fn expand_run_setting(raw: Option<&str>, expand: impl FnOnce(&str) -> String) ->
 }
 
 /// Run settings an automation action gives the job its assignment starts.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 struct AgentRunSettings {
+    /// `model`, `effort` and `provider` keep `${{ticket.*}}` as a template until
+    /// the event's rules ran ([`Self::for_ticket`]).
     model: Option<String>,
     effort: Option<String>,
     provider: Option<String>,
@@ -4319,14 +4508,140 @@ struct AgentRunSettings {
 impl AgentRunSettings {
     fn from_action(agent: &crate::automation::types::AutomationAgentAction, tmpl: &TemplateContext) -> Self {
         Self {
-            model: expand_run_setting(agent.model.as_deref(), |raw| tmpl.expand(raw)),
-            effort: expand_run_setting(agent.effort.as_deref(), |raw| tmpl.expand(raw)),
-            provider: expand_run_setting(agent.provider.as_deref(), |raw| tmpl.expand(raw)),
+            model: expand_run_setting(agent.model.as_deref(), |raw| tmpl.expand_keeping_ticket(raw)),
+            effort: expand_run_setting(agent.effort.as_deref(), |raw| tmpl.expand_keeping_ticket(raw)),
+            provider: expand_run_setting(agent.provider.as_deref(), |raw| tmpl.expand_keeping_ticket(raw)),
             session: agent.session,
             prompt: agent.prompt.as_ref().map(|prompt| tmpl.expand_keeping_ticket(prompt)).filter(|prompt| !prompt.trim().is_empty()),
             thread_name: thread_name_template(agent.thread_name.as_deref()),
         }
     }
+
+    /// The settings with the model, effort and provider `task` gives them.
+    fn for_ticket(self, task: &TaskDTO) -> Self {
+        let tmpl = TemplateContext::from_task(task);
+        let fill = |raw: Option<String>| expand_run_setting(raw.as_deref(), |raw| tmpl.expand_ticket_only(raw));
+        Self { model: fill(self.model), effort: fill(self.effort), provider: fill(self.provider), ..self }
+    }
+}
+
+/// An agent job an event starts once all its rules ran, so it gets the
+/// ticket's fields as they left them (DEV-2307).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+struct AgentStart {
+    /// The rule that starts it; `None` for the change's own assignment.
+    rule: Option<String>,
+    /// The agent the ticket was assigned to, as `@name`; `None` for a
+    /// message's follow-up to a running job, which takes that job's agent.
+    assignee: Option<String>,
+    run: AgentRunSettings,
+    /// The message of a `tell_agent` that found no running job.
+    message: Option<String>,
+}
+
+/// The jobs an event's rules asked for so far.
+#[derive(Default)]
+struct AgentStarts {
+    jobs: Vec<AgentStart>,
+    /// Where they are saved as they come, so an exit while the rules run
+    /// leaves them to the next process; `None` for an event that isn't resumed.
+    checkpoint: Option<(std::path::PathBuf, PendingEndAction)>,
+}
+
+impl AgentStarts {
+    fn add(&mut self, storage: &Storage, start: Option<AgentStart>) {
+        if let Some(start) = start {
+            self.jobs.push(start);
+            self.save(storage, false);
+        }
+    }
+
+    /// `rule_moves` before a rule that sets the status or assignee runs.
+    fn save(&mut self, storage: &Storage, rule_moves: bool) {
+        let Some((path, pending)) = self.checkpoint.as_mut() else {
+            return;
+        };
+        pending.starts.clone_from(&self.jobs);
+        if pending.starts.is_empty() && !path.exists() {
+            return;
+        }
+        pending.note_ticket(storage);
+        pending.rule_moves = rule_moves;
+        if let Err(err) = save_end_action(path, pending) {
+            eprintln!("The agent jobs of {} are lost if this process exits before they start: {err}", pending.current.id);
+        }
+    }
+}
+
+impl AgentStart {
+    /// The job an assignment starts: `None` when the assignee stays or is no agent.
+    fn on_assignment(rule: Option<&str>, previous: Option<&str>, new: Option<&str>, config: &ResolvedConfig, run: AgentRunSettings) -> Option<Self> {
+        let assignee = new.filter(|new| previous != Some(*new) && new.strip_prefix('@').is_some_and(|name| config.is_agent(name)))?;
+        Some(Self { rule: rule.map(str::to_string), assignee: Some(assignee.to_string()), run, message: None })
+    }
+}
+
+/// Start the jobs of an event whose rules ran, in the order they were asked
+/// for. Returns why some don't run now, by rule, and the failures.
+fn start_agents(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, starts: Vec<AgentStart>) -> (Vec<(String, String)>, Vec<String>) {
+    let mut notes = Vec::new();
+    let mut failures = Vec::new();
+    for start in starts {
+        match retry_while_busy(|| start_agent(storage, ticket_id, config, &start)) {
+            Ok(note) => notes.extend(start.rule.zip(note)),
+            Err(err) => {
+                let message = format!("Could not start the {} job on {ticket_id}: {err}", start.assignee.as_deref().unwrap_or("follow-up"));
+                report_automation_failure(ticket_id, start.rule.as_deref().unwrap_or("agent assignment"), &message);
+                failures.push(message);
+            }
+        }
+    }
+    (notes, failures)
+}
+
+/// [`start_agents`] for a manual run: each rule's entry says why its job doesn't run now.
+fn start_for_entries(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, starts: Vec<AgentStart>, entries: &mut [ManualRunEntry]) {
+    for start in starts {
+        let entry = entries.iter_mut().find(|entry| Some(&entry.rule) == start.rule.as_ref());
+        let (notes, failures) = start_agents(storage, ticket_id, config, vec![start]);
+        if let Some(entry) = entry {
+            entry.warnings.extend(notes.into_iter().map(|(_, note)| note));
+            if entry.error.is_none() {
+                entry.error = failures.into_iter().next();
+            }
+        }
+    }
+}
+
+/// Start one job with the ticket as it is now. A ticket that a later rule
+/// took from the agent gets none. Returns why the job doesn't run now.
+fn start_agent(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, start: &AgentStart) -> LoTaRResult<Option<String>> {
+    let task = TaskService::get_without_progress(storage, ticket_id, None)?;
+    if let Some(agent) = start.assignee.as_deref().filter(|agent| task.assignee.as_deref() != Some(*agent)) {
+        let now = task.assignee.as_deref().map_or_else(|| "is unassigned".to_string(), |assignee| format!("is assigned to {assignee}"));
+        let why = format!("No {agent} job: {} {now} since the event's other rules ran.", task.id);
+        append_automation_note(storage, &task.id, &why)?;
+        return Ok(Some(why));
+    }
+    let start_job = |storage: &Storage, task: &TaskDTO, run: AgentRunSettings| {
+        maybe_queue_agent_on_assignment(&storage.root_path, None, task.assignee.as_deref(), task, config, run.for_ticket(task))
+    };
+    let Some(rule) = start.rule.as_deref() else {
+        return Ok(start_job(storage, &task, start.run.clone()));
+    };
+    recording_changes(storage, ticket_id, rule, |storage| {
+        let Some(message) = start.message.as_deref() else {
+            return Ok(start_job(storage, &task, start.run.clone()));
+        };
+        // A job may have started since: it gets the message instead.
+        let told = match tell_agent(storage, ticket_id, config, message, None, start.run.clone(), true) {
+            Ok(Told::Starts { run, .. }) => {
+                TaskService::get_without_progress(storage, ticket_id, None).map(|task| start_job(storage, &task, run).map_or(Told::Done, Told::Later))
+            }
+            told => told,
+        };
+        note_told(storage, ticket_id, rule, told).map(|_| None)
+    })
 }
 
 /// A rule's `thread_name`, left as a template: the job fills it in from the
@@ -4594,7 +4909,8 @@ pub(crate) fn report_automation_failure(ticket: &str, rule: &str, message: &str)
 /// Otherwise the ticket goes to its agent, which starts with the message as
 /// the next turn of the ticket's last session where there is one. A job
 /// never tells itself: an agent's own comment doesn't come back to it.
-/// Returns why the agent doesn't get the message now (DEV-525).
+/// The job itself is the caller's to start ([`Told::Starts`]), also the
+/// follow-up unless the event's rules ran (`rules_ran`).
 fn tell_agent(
     storage: &mut Storage,
     ticket_id: &str,
@@ -4602,31 +4918,36 @@ fn tell_agent(
     message: &str,
     fallback: Option<&str>,
     mut run: AgentRunSettings,
-) -> LoTaRResult<Option<String>> {
+    rules_ran: bool,
+) -> LoTaRResult<Told> {
     let tasks_dir = storage.root_path.clone();
     let task = TaskService::get(storage, ticket_id, None)?;
     run.session = Some(crate::config::types::AgentSession::Continue);
     run.prompt = Some(message.to_string());
     // An Epic gets no agent, nor the assignment (DEV-1060).
     if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(&task) {
-        return Ok(Some(reason));
+        return Ok(Told::Later(reason));
     }
     let watch = step(&task.id, "its running jobs");
     let running = crate::services::agent_active_jobs::for_ticket(&tasks_dir, &task.id);
     drop(watch);
     if let Some(job) = running {
         if crate::job_env::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|own| own == job.job_id) {
-            return Ok(None);
+            return Ok(Told::Done);
         }
         let watch = step(&task.id, &format!("its running job {} to take the message", job.job_id));
         let told = crate::services::agent_job_service::tell_running_job(&job, message);
         drop(watch);
         if told {
-            return Ok(None);
+            return Ok(Told::Done);
         }
         let Some(agent) = job.agent.clone() else {
             return Err(LoTaRError::ValidationError(format!("The job running on {} has no agent profile to tell", task.id)));
         };
+        if !rules_ran {
+            return Ok(Told::Starts { assignee: None, message: message.to_string(), run });
+        }
+        let run = run.for_ticket(&task);
         let req = AgentJobCreateRequest {
             ticket_id: task.id.clone(),
             prompt: message.to_string(),
@@ -4641,12 +4962,12 @@ fn tell_agent(
         };
         let _watch = step(&task.id, "the agent queue to take the follow-up job");
         AgentQueueService::enqueue(&tasks_dir, req)?;
-        return AgentQueueService::ensure_worker(&tasks_dir).map(|()| None);
+        return AgentQueueService::ensure_worker(&tasks_dir).map(|()| Told::Done);
     }
     if let Some(job_id) = AgentJobService::active_job_id(&task.id) {
         // Queued in this process: the job reads the ticket when it starts.
         let reason = AgentJobService::waiting_reason(&job_id).unwrap_or_else(|| "it is starting".to_string());
-        return Ok(Some(format!("Agent job {job_id} is queued: {reason}. It reads the ticket when it starts")));
+        return Ok(Told::Later(format!("Agent job {job_id} is queued: {reason}. It reads the ticket when it starts")));
     }
     let Some(agent) = ticket_agent(&task, config, fallback) else {
         return Err(LoTaRError::ValidationError(format!("{} has no agent to tell: set tell_agent.agent", task.id)));
@@ -4655,15 +4976,40 @@ fn tell_agent(
         return Err(LoTaRError::ValidationError(format!("Unknown agent profile '{agent}' for {}", task.id)));
     }
     let assignee = format!("@{agent}");
-    let (previous, updated) = if task.assignee.as_deref() == Some(assignee.as_str()) {
-        (None, task)
-    } else {
-        let patch = TaskUpdate { assignee: Some(assignee), ..TaskUpdate::default() };
+    if task.assignee.as_deref() != Some(assignee.as_str()) {
+        let patch = TaskUpdate { assignee: Some(assignee.clone()), ..TaskUpdate::default() };
         let _watch = step(&task.id, "the assignee change");
-        let updated = TaskService::update_with_context(storage, &task.id, patch, TaskUpdateContext::automation_disabled())?;
-        (task.assignee.clone(), updated)
-    };
-    Ok(maybe_queue_agent_on_assignment(&tasks_dir, previous.as_deref(), updated.assignee.as_deref(), &updated, config, run))
+        TaskService::update_with_context(storage, &task.id, patch, TaskUpdateContext::automation_disabled())?;
+    }
+    Ok(Told::Starts { assignee: Some(assignee), message: message.to_string(), run })
+}
+
+/// What became of a `tell_agent` message.
+#[derive(Debug, PartialEq)]
+enum Told {
+    /// A job has it, or it needs none.
+    Done,
+    /// Why the agent doesn't get it now (DEV-525).
+    Later(String),
+    /// A job starts with it: see [`AgentStart::assignee`].
+    Starts { assignee: Option<String>, message: String, run: AgentRunSettings },
+}
+
+/// Say on the ticket why a message reaches no agent (DEV-525); `Some` is the
+/// job that starts with it.
+fn note_told(storage: &mut Storage, ticket_id: &str, rule: &str, told: LoTaRResult<Told>) -> LoTaRResult<Option<AgentStart>> {
+    match told {
+        Ok(Told::Done) => Ok(None),
+        Ok(Told::Starts { assignee, message, run }) => Ok(Some(AgentStart { rule: Some(rule.to_string()), assignee, run, message: Some(message) })),
+        Ok(Told::Later(why)) => {
+            let text = format!("Automation rule '{rule}' told no agent on {ticket_id} yet. {}.", why.trim_end_matches('.'));
+            append_automation_note(storage, ticket_id, &text).map(|()| None)
+        }
+        Err(err) => {
+            append_automation_comment(storage, ticket_id, &format!("Automation rule '{rule}' told no agent on {ticket_id}: {err}"))?;
+            Err(err)
+        }
+    }
 }
 
 /// The ticket's agent profile: its assignee when that is one, else the
@@ -5188,12 +5534,12 @@ mod dev21_cross_root_dependency_tests {
         let before_target = std::fs::read(&target).unwrap();
         let events = crate::api_events::subscribe();
         let add: AutomationAction = serde_yaml_ng::from_str("add:\n  depends_on: [BB-001]\n").unwrap();
-        apply_action(&mut storage, &current, &config, &add, &context).unwrap();
+        apply_action(&mut storage, &current, &config, &add, &context, &mut AgentStarts::default()).unwrap();
         assert_eq!(std::fs::read(&source).unwrap(), before_source);
         assert_eq!(std::fs::read(&target).unwrap(), before_target);
         assert!(events.try_iter().next().is_none());
         let remove: AutomationAction = serde_yaml_ng::from_str("remove:\n  depends_on: [BB-001]\n").unwrap();
-        apply_action(&mut storage, &current, &config, &remove, &context).unwrap();
+        apply_action(&mut storage, &current, &config, &remove, &context, &mut AgentStarts::default()).unwrap();
         let after = TaskService::get(&storage, "PX-1", None).unwrap();
         assert!(after.relationships.depends_on.is_empty());
         assert!(TaskService::get(&storage, "BB-1", None).unwrap().relationships.blocks.is_empty());
@@ -5244,7 +5590,7 @@ mod dev21_cross_root_dependency_tests {
                 vars: Vec::new(),
                 keep_assignee: false,
             };
-            apply_action(&mut storage, &current, &config, &action, &context).unwrap();
+            apply_action(&mut storage, &current, &config, &action, &context, &mut AgentStarts::default()).unwrap();
             let saved = TaskService::get(&storage, "PX-1", None).unwrap();
             assert_eq!(saved.tags, tags, "{rule}");
             assert_eq!(saved.custom_fields.get("theirs").and_then(|value| value.as_str()), late, "{rule}");
@@ -5288,7 +5634,7 @@ mod dev21_cross_root_dependency_tests {
                 vars: Vec::new(),
                 keep_assignee: false,
             };
-            apply_action(&mut storage, &current, &config, &action, &context).unwrap();
+            apply_action(&mut storage, &current, &config, &action, &context, &mut AgentStarts::default()).unwrap();
             assert_eq!(TaskService::get(&storage, "PX-1", None).unwrap().releases, releases, "{rule}");
         }
     }
@@ -5345,6 +5691,7 @@ mod dev21_cross_root_dependency_tests {
                         vars: Vec::new(),
                         keep_assignee: false,
                     },
+                    &mut AgentStarts::default(),
                 )
             });
             read_rx.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -5381,7 +5728,8 @@ mod dev21_cross_root_dependency_tests {
                         rule: String::new(),
                         vars: Vec::new(),
                         keep_assignee: false,
-                    }
+                    },
+                    &mut AgentStarts::default(),
                 )
                 .is_err()
             );
@@ -5610,8 +5958,8 @@ mod dev21_cross_root_dependency_tests {
         assert_eq!(said, [format!("No @fix job: {reason}")]);
         assert!(AgentQueueService::list_pending(&tasks).unwrap().is_empty());
 
-        let told = tell_agent(&mut storage, "PX-1", &config, "Work it", Some("fix"), AgentRunSettings::default()).unwrap();
-        assert_eq!(told.as_deref(), Some(reason));
+        let told = tell_agent(&mut storage, "PX-1", &config, "Work it", Some("fix"), AgentRunSettings::default(), false).unwrap();
+        assert_eq!(told, Told::Later(reason.to_string()));
         assert_eq!(TaskService::get(&storage, "PX-1", None).unwrap().assignee, None, "not assigned to the agent");
 
         let action: AutomationAction = serde_yaml_ng::from_str("set:\n  assignee: '@fix'\n").unwrap();
@@ -6054,6 +6402,57 @@ mod pending_outcome_tests {
     fn held_by_another_writer(project: &Path) -> crate::storage::safety::StorageLock {
         let project = project.to_path_buf();
         std::thread::spawn(move || crate::storage::safety::acquire_storage_lock(&project, "task").unwrap()).join().unwrap()
+    }
+
+    /// DEV-2307: the job a finished step asked for is in the checkpoint, so
+    /// an exit before the last step doesn't lose it; it takes the fields the
+    /// steps after the exit set. A checkpoint of an older lotar has no jobs.
+    #[test]
+    fn a_resumed_job_end_starts_the_job_its_finished_step_asked_for() {
+        let temp = tempfile::tempdir().unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", temp.path().join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "custom_fields: [provider]\nagents:\n  fix:\n    runner: command\n    command: 'true'\n").unwrap();
+        std::fs::write(
+            tasks_dir.join("PX/1.yml"),
+            "title: t1\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\n",
+        )
+        .unwrap();
+        let mut storage = Storage::new(&tasks_dir);
+        let task = TaskService::get(&storage, "PX-1", None).unwrap();
+        let assigned = TaskUpdate { assignee: Some("@fix".into()), ..TaskUpdate::default() };
+        TaskService::update_with_context(&mut storage, "PX-1", assigned, TaskUpdateContext::automation_disabled()).unwrap();
+        let pick: AutomationAction = serde_yaml_ng::from_str("set:\n  custom_fields: { provider: claudeAgent }\n").unwrap();
+        let start = AgentStart {
+            rule: Some("Start".into()),
+            assignee: Some("@fix".into()),
+            run: AgentRunSettings { provider: Some("${{ticket.field:provider}}".into()), ..Default::default() },
+            message: None,
+        };
+        let pending = PendingEndAction {
+            current: task,
+            event: AutomationEvent::JobCompleted,
+            job: None,
+            rule_assigns: true,
+            before: None,
+            rule_moves: false,
+            steps: vec![("Pick".into(), pick)],
+            starts: vec![start],
+        };
+        save_new_end_action(&tasks_dir, "exited", &pending).unwrap();
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        let queued = AgentQueueService::list_pending(&tasks_dir).unwrap();
+        assert_eq!(queued.iter().map(|entry| (entry.agent.as_str(), entry.provider.as_deref())).collect::<Vec<_>>(), [("fix", Some("claudeAgent"))]);
+        assert!(!end_action_path(&tasks_dir, "exited").exists());
+
+        let mut older = serde_json::to_value(&pending).unwrap();
+        older.as_object_mut().unwrap().remove("starts");
+        assert_eq!(serde_json::from_value::<PendingEndAction>(older).unwrap().starts, []);
     }
 
     #[test]

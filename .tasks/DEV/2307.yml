@@ -1,11 +1,11 @@
 title: A rule's agent provider and model use the ticket's fields from before the event
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T11:06:20.667681+00:00
-modified: 2026-12-29T13:53:22.775841+00:00
+modified: 2026-12-29T14:40:04.248195+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2319
   - DEV-2296
   - DEV-2298
+  - DEV-2304
 comments:
 - date: 2026-12-29T12:13:58.095552+00:00
   author: claude
@@ -177,12 +178,51 @@ comments:
       reason: rebase conflicts
     next: 'Fix agent: rebase agent/DEV-2307 onto main, join it with DEV-2296 as described, rerun the targeted tests, then review again'
   job: job-20261229T135104.131Z-39
+- date: 2026-12-29T14:38:37.559743+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed commit `5bc589af0` on `agent/DEV-2307` (joining DEV-2307 with DEV-2296 `a2d291b75`, on top of previously reviewed `0198aedc7`).
+
+    - **DEV-2296 + DEV-2307 join (`crates/lotar-agent/src/services/automation_service.rs`):** All five hand-off requirements from comment #7 are satisfied:
+      - `rest_of_step` collects missing `AgentStart` entries (and keeps `tell_agent` to emit `Told::Starts`) instead of queueing immediately, so later end rules still populate `provider`/`model`/`effort` before `start_agent` runs.
+      - `PendingEndAction.before` is maintained across steps and starts (`note_ticket`), and `finish_end_action` checks `has_job_since` before starting so an exit after queueing never double-starts even if the job already ran.
+      - Reassignment or closing between exit and replay stops job starts (`!pending.rule_moves && !before.moves(&ticket).is_empty()` in `finish_end_action`, `ours` check in `rest_of_step`, and `apply_job_outcome`).
+      - `run_outcome_rules` saves collected starts to the job-end checkpoint before `settle_outcome` and checkpoints around each rule action in `fire_rules` (with `rule_moves`), preventing both lost jobs and duplicate rule runs.
+      - `finish_end_action` records `note_queued_for_exited` on the ended job's log when a resumed process queues the job.
+    - **Tests & docs:** `an_agent_a_job_end_assigned_gets_its_job_from_the_next_process` (`crates/lotar-agent/src/services/agent_job_service/tests/output.rs`) extends coverage to `both`, `step`, `changed`, and `rule` exit points; `docs/help/agent.md` accurately describes the joined order. `docs/help/automation.md` and `crates/lotar-lib/tests/dev2307_agent_settings_after_rules_test.rs` are unchanged from the previously passed round.
+    - **Merge note (fix agent's sandbox couldn't rebase or post its comment):** `agent/DEV-2307` is still based on `8eb8ed72a` and includes DEV-2296 (`a2d291b75`), so rebasing onto `main` (`9cde42477`) will need the merge agent. Verified with `git merge-file` that `automation_service.rs`, `tests/output.rs`, `docs/help/agent.md`, and `docs/help/automation.md` 3-way merge cleanly against `main` using `a2d291b75` as base (preserving DEV-2298 and DEV-2304), and `agent_active_jobs.rs`, `api.rs`, `registry.rs`, `tests/jobs.rs` match `a2d291b75` verbatim so `main`'s versions should be taken.
+    - **Checks:** `worktree.ts create`, DEV-2296 + `pending_outcome_tests` nextest, `dev2307_agent_settings_after_rules_test` nextest, `npm run -s lint:agent`, and `npm run test:changed -- --no-build` (4/4 `docLinks.spec.ts` + 76/76 across 9 smoke specs) all passed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/an_agent_a_job_end_assigned_gets_its_job_from_the_next_process|pending_outcome_tests/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2307_agent_settings_after_rules_test::/)'
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 1 UI spec (4/4) + 9 smoke specs (76/76)
+    next: 'Merge agent: rebase/squash agent/DEV-2307 onto main using a2d291b75 as 3-way base for automation_service.rs, tests/output.rs, docs/help/agent.md, docs/help/automation.md and main''s versions for the untouched DEV-2296 files'
+  job: job-20261229T142421.481Z-13
+- date: 2026-12-29T14:40:02.518671+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2307` onto `main` conflicts in `crates/lotar-agent/src/services/automation_service.rs`; lotar aborted the rebase, `agent/DEV-2307` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A093beac26e89cb1f005c5d01036fe129899a4ea29d055e721854f0e4701e387a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A075a9eaee2f28fa42eb049acc3e2fd9f9ddf690f88ca80ac55e0c65ad53cd30a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e5ac8e4b61c6d8b46b84a6596b86b9a7e805a6b43f9c144027befe2a49a981
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f16250fc08f7e1a3195db40f964dba3930c5c4c5fee021ed9d9aea68589ff0a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d931e0627cedf553f0e98a4d787972b86b71aa209cb002339cc4ac8d3577ec3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c3ac08d710aba68a8d6d203e5d94539833c1c08fe0a495474b2a9564678e6e1
 description: |-
   Found (STD-1587, 2026-12-29, 0.18.0-next.87): a `created` or `updated` rule sets `custom_fields.provider: claudeAgent`; a later rule in the same event starts @fix with `agent: { provider: "${{ticket.field:provider}}" }`. The ticket gets the field, the queued job gets no provider and runs on the profile's. `AgentRunSettings::from_action` expands provider and model from the ticket as the event fired; `prompt` keeps `${{ticket.*}}` for the job's start (DEV-843). The same for `lotar add --assignee @fix`, whose settings are filled in before the created rules run.
 
@@ -364,4 +404,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f16250fc08f7e1a3195db40f964dba3930c5c4c5fee021ed9d9aea68589ff0a
+- at: 2026-12-29T14:22:48.503043+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T14:24:49.080729+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d931e0627cedf553f0e98a4d787972b86b71aa209cb002339cc4ac8d3577ec3
+- at: 2026-12-29T14:38:38.353314+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2304"]}'
+- at: 2026-12-29T14:38:39.659020+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, review-passed
+- at: 2026-12-29T14:39:23.098338+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, live-pending, review-passed
+    new: spare, live-pending
+- at: 2026-12-29T14:40:04.248195+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c3ac08d710aba68a8d6d203e5d94539833c1c08fe0a495474b2a9564678e6e1
 fix_provider: claude

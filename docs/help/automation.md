@@ -61,6 +61,8 @@ A `lotar` command in a served folder (`lotar automation run`, `lotar automation 
 
 When you assign a ticket to an agent profile (e.g., `@claude-review`), LoTaR automatically starts an agent job. No explicit action is needed in your automation rules—assigning to an agent **is** the trigger.
 
+The jobs an event starts wait until all its rules have run, whether the change itself or a rule assigned the agent, so they get the fields those rules set, in any rule order. A failed rule doesn't stop them; a rule with a long `run` delays them. When a later rule gives the ticket to someone else or to nobody, the earlier agent gets no job and the ticket's event log says so.
+
 An Epic is the exception: it groups child tickets, it is planned, not worked, and LoTaR never starts an agent job for one, whatever the rules say (the type name `Epic`, in any case). Assigning an Epic to an agent profile queues no job and comments `No @<agent> job: <ID> is an Epic: it groups child tickets, and lotar starts no agent job for it.` on the ticket; `tell_agent` leaves it unassigned and says the same; `lotar automation simulate` shows "No agent job". A job queued before the ticket became an Epic leaves the queue without starting and says why on the ticket; a commit-only retry of a finished job still makes its commit. `lotar agent run` and the REST API refuse an Epic with that reason.
 
 Automation rules define what happens during the job lifecycle:
@@ -491,7 +493,7 @@ Saving the rules (web UI, REST) and `lotar config validate` refuse a question wi
 
 ### Agent run settings
 
-When an action hands the ticket to an agent profile, `agent` sets how that job runs: `model`, `effort`, `provider` and `thread_name` (for the [`t3` runner](agent.md#t3-code-threads)), `session` and `prompt`. `session: continue` runs the job as the next turn of the ticket's session of the same profile, else of its newest session (see [Sessions](agent.md#sessions)); `session: fresh` starts a new session, for a reviewer that shouldn't check its own work. Each value overrides the profile's own; leave one out to keep the profile's. `prompt` replaces the default request ("work on the ticket") and accepts the same templates as comments: the event's (`previous`, `comment`, `job`, `unblocked`) are filled in when the rule fires, the `${{ticket.…}}` ones when the job starts, so a job that waited in the queue gets the ticket's current title. A queued job also remembers its ticket: when that ticket is deleted, the job leaves the queue unstarted, also when a new ticket took its ID, and a job queued for the new ticket replaces it. `thread_name` names the job's T3 Code thread, also a continued one; the job fills in its `${{ticket.…}}` templates from the ticket when it starts, so other template contexts (`previous`, `comment`, `job`) stay empty there. Settings on an action that doesn't assign an agent have no effect. Assigning an agent profile by hand (CLI, web UI, REST) starts its job with the `agent` settings of the first rule whose action assigns that profile, so a reviewer assigned by hand gets the review prompt; with no such rule it gets the default request.
+When an action hands the ticket to an agent profile, `agent` sets how that job runs: `model`, `effort`, `provider` and `thread_name` (for the [`t3` runner](agent.md#t3-code-threads)), `session` and `prompt`. `session: continue` runs the job as the next turn of the ticket's session of the same profile, else of its newest session (see [Sessions](agent.md#sessions)); `session: fresh` starts a new session, for a reviewer that shouldn't check its own work. Each value overrides the profile's own; leave one out to keep the profile's. `prompt` replaces the default request ("work on the ticket") and accepts the same templates as comments. A queued job also remembers its ticket: when that ticket is deleted, the job leaves the queue unstarted, also when a new ticket took its ID, and a job queued for the new ticket replaces it. `thread_name` names the job's T3 Code thread, also a continued one. Settings on an action that doesn't assign an agent have no effect. Assigning an agent profile by hand (CLI, web UI, REST) starts its job with the `agent` settings of the first rule whose action assigns that profile, so a reviewer assigned by hand gets the review prompt; with no such rule it gets the default request.
 
 ```yaml
 - name: Hand over to testing
@@ -508,7 +510,15 @@ When an action hands the ticket to an agent profile, `agent` sets how that job r
         prompt: "Run the test suite for ${{ticket.id}} and report failures as a comment."
 ```
 
-`model`, `effort` and `provider` accept templates too, so a ticket can pick its own model. A value that expands to nothing counts as not set, so a ticket without the field gets the profile's values:
+When the templates in each setting are filled in:
+
+| Setting | `${{ticket.…}}` | `previous`, `comment`, `job`, `unblocked` |
+| --- | --- | --- |
+| `model`, `effort`, `provider` | once all rules of the event have run, before the job is queued | when the rule fires |
+| `prompt` | when the job starts, so a job that waited in the queue gets the ticket's current title | when the rule fires |
+| `thread_name` | when the job starts | stay empty |
+
+So a ticket can pick its own model, and a rule can pick it for a job that another rule of the same event starts. A value that expands to nothing counts as not set, so a ticket without the field gets the profile's values:
 
 ```yaml
 - name: Fix new findings
@@ -535,7 +545,7 @@ A merge that runs in the fix agent's thread, with its context, instead of a thre
         session: continue
 ```
 
-`lotar automation simulate` lists these settings next to the job it would queue.
+`lotar automation simulate` lists these settings next to the job it would queue, with the ticket's fields as all rules of the event leave them. `lotar automation run --dry-run` shows them with the ticket's fields as they are now.
 
 ### Telling the ticket's agent
 
@@ -545,7 +555,7 @@ A merge that runs in the fix agent's thread, with its context, instead of a thre
 - No job runs: the ticket goes to its agent, which starts with the message as its prompt, as the next turn of the ticket's session of that profile where there is one (as `session: continue` does). The ticket's agent is its assignee when that is an agent profile, else the profile in `agent`, else the last agent profile it was assigned to. Without any of them the action fails and says so. Name `agent` when the last profile may be the wrong one: a ticket a merge agent handed back was last assigned to `@merge`.
 - The agent doesn't get the message now: the action leaves a comment on the ticket that says why (`Automation rule '<name>' told no agent on <ID> yet. ...`). Its job waits for a free slot under `agent.worktree.max_parallel_jobs` or for another merge of its repository, another job on the ticket is still waiting to start, the ticket waits for its prerequisites, it reached `max_iterations`, or the job couldn't start. A waiting job starts on its own when a slot frees up. It has no job log until then, and `lotar agent queue` (the queue file of `lotar` processes outside the server) doesn't list it.
 
-`message` takes the same templates as comments; `agent` (optional) is a profile name, with or without `@`. The `model`, `effort` and `provider` of the action's `agent` settings apply to a job it starts.
+`message` takes the same templates as comments; `agent` (optional) is a profile name, with or without `@`. The `model`, `effort` and `provider` of the action's `agent` settings apply to a job it starts, which waits for the event's other rules like any other ([when each setting is filled in](#agent-run-settings)). A message to a running job goes out when the rule fires.
 
 Who may talk to the agent is up to the rule's conditions. Pair it with a [comment condition](#comment-conditions), or an agent's own comments come back to it as messages: only runners that get LoTaR's environment (not T3 Code threads) are kept from telling themselves. A job runs at most 10 queued turns; later messages stay on the ticket.
 

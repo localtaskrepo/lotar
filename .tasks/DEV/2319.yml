@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T13:16:02.915432+00:00
-modified: 2026-12-29T14:16:58.005535+00:00
+modified: 2026-12-29T14:53:21.794310+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -107,6 +107,7 @@ description: |-
   - [x] agent sessions, which the harnessmux library starts, are a follow-up ticket with its own Done when
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-29T13:16:06.434896+00:00
   actor: claude
@@ -182,4 +183,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-2324"]}'
+- at: 2026-12-29T14:53:21.794310+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

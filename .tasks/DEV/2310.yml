@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T11:52:01.919201+00:00
-modified: 2026-12-29T14:21:33.755574+00:00
+modified: 2026-12-29T14:21:49.280199+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -203,7 +202,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-closing
 custom_fields:
   provider: claudeAgent
 history:
@@ -445,4 +443,15 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-29T14:21:48.578044+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T14:21:49.280199+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

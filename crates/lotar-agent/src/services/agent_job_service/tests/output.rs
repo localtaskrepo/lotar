@@ -302,6 +302,12 @@ fn an_agent_a_job_end_assigned_gets_its_job_from_the_next_process() {
     let rules = [
         rule("set", &format!("          set:\n            status: InProgress\n            assignee: \"@review\"\n{settings}          comment: handed over\n")),
         rule("tell", "          tell_agent:\n            message: Look again\n            agent: review\n          comment: handed over\n"),
+        rule(
+            "both",
+            &format!(
+                "          set:\n            assignee: \"@review\"\n{settings}          tell_agent:\n            message: Look again\n          comment: handed over\n"
+            ),
+        ),
         "    - name: Told\n      when:\n        assignee: \"@review\"\n      on:\n        assigned:\n          comment: handed over\n".to_string(),
     ];
     fs::write(tasks_dir.join("automation.yml"), format!("automation:\n  rules:\n{}", rules.concat())).expect("rules");
@@ -338,6 +344,17 @@ fn an_agent_a_job_end_assigned_gets_its_job_from_the_next_process() {
             (by, vec!["assigned"], "closed", false),
         ]);
     }
+    // DEV-2307: the job waits for the event's other steps or rules, so an exit may come before or between them, or
+    // between two starts.
+    for by in ["set", "tell", "both"] {
+        cases.extend([(by, vec!["step"], "", true), (by, vec!["step", "step", "queued"], "", true)]);
+    }
+    cases.extend([("set", vec!["step"], "reassigned", false), ("set", vec!["step"], "closed", false)]);
+    cases.extend([("both", vec!["queued"], "", true), ("both", vec!["queued", "queued"], "", true)]);
+    for exit in ["changed", "rule"] {
+        cases.extend([("outcome", vec![exit], "", true), ("outcome", vec![exit, "assigned"], "", true)]);
+        cases.extend([("outcome", vec![exit], "reassigned", false), ("outcome", vec![exit], "closed", false)]);
+    }
     for (number, (by, exits, meanwhile, queued)) in cases.into_iter().enumerate() {
         let case = format!("{by}, exits: {exits:?}, meanwhile: {meanwhile:?}");
         let task = crate::api_types::TaskCreate { title: case.clone(), project: Some("AJB".into()), reporter: Some(by.into()), ..Default::default() };
@@ -371,7 +388,9 @@ fn an_agent_a_job_end_assigned_gets_its_job_from_the_next_process() {
         agent_active_jobs::orphan_pending_outcome(&tasks_dir, &job_id);
 
         let task = || TaskService::get(&Storage::new(&tasks_dir), &ticket, None).expect("ticket");
-        assert_eq!(task().assignee.as_deref(), Some("@review"), "{case}: the ticket has its next agent");
+        // The first step of `tell` changes nothing yet: the next process runs the one that assigns.
+        let early = by == "tell" && exits[0] == "step";
+        assert_eq!(task().assignee.as_deref(), (!early).then_some("@review"), "{case}: the ticket has its next agent");
         let patch = |patch: crate::api_types::TaskUpdate| {
             let context = crate::services::task_service::TaskUpdateContext::automation_disabled();
             TaskService::update_with_context(&mut Storage::new(&tasks_dir), &ticket, patch, context).expect("update");
@@ -385,7 +404,7 @@ fn an_agent_a_job_end_assigned_gets_its_job_from_the_next_process() {
             "closed" => patch(crate::api_types::TaskUpdate { status: Some("Done".into()), ..Default::default() }),
             _ => {}
         }
-        let (before, moved) = (task().status, task().assignee);
+        let (before, moved) = (task().status, if early { Some("@review".to_string()) } else { task().assignee });
         for exit in &exits[1..] {
             assert!(exits_at(exit, &|| AgentJobService::recover_orphaned_jobs(&tasks_dir)), "{case}: the replay's exit");
         }
@@ -405,11 +424,11 @@ fn an_agent_a_job_end_assigned_gets_its_job_from_the_next_process() {
         }
         assert_eq!((task().status, task().assignee), (before, moved), "{case}: the ticket stays as it was");
         let comments = task().comments.iter().filter(|comment| comment.text == "handed over").count();
-        // Someone's own change ends what the recorded one set off.
-        assert_eq!(comments, usize::from(by != "outcome" || meanwhile.is_empty() || meanwhile == "ran"), "{case}: {:?}", task().comments);
+        // Someone's own change ends what the recorded one set off, unless its rules ran before the exit.
+        assert_eq!(comments, usize::from(exits[0] != "changed" || meanwhile.is_empty()), "{case}: {:?}", task().comments);
         let events = AgentLogService::load_events(&workspace, &logs_dir, &job_id).expect("events");
         let said = events.iter().filter(|event| event.message.as_deref().is_some_and(|text| text.contains("queued the @review job"))).count();
-        assert_eq!(said, usize::from(exits == ["assigned"] && meanwhile.is_empty()), "{case}: {events:?}");
+        assert_eq!(said, usize::from(exits.last() != Some(&"queued") && meanwhile.is_empty() && !early), "{case}: {events:?}");
     }
 }
 
