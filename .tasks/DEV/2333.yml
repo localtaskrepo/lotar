@@ -1,0 +1,42 @@
+title: Configuration page cannot pin an inherited reporter, assignee, default tags or branch aliases without an intermediate save
+status: Todo
+priority: Medium
+type: Bug
+reporter: codex
+created: 2026-12-29T17:45:34.038745+00:00
+modified: 2026-12-29T17:46:05.521310+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2328
+  related:
+  - DEV-2328
+description: |-
+  With no project override, the web form fills these controls with inherited values. Retyping the same value produces no change, so a user who wants the project to keep it has to save a different value first. DEV-2328 handles explicit requests once sent.
+
+  Reproduced with Vite loading the project rules in `view/utils/configSections.ts:155-157,405`. With empty project_raw and inherited bot, ann, [ops] and feat: Feature, each rule populated that value and built {} for the same input. See `view/utils/configFieldRules.ts:124,150,222` and `view/pages/ConfigView.vue:1249`. Priority already distinguishes absent overrides.
+
+  ## Done when
+  - [ ] With no override, users can explicitly store the inherited reporter, assignee, default tags and branch aliases in one project save. Untouched fields stay absent.
+  - [ ] Clearing a stored override restores inheritance. Changing shared settings later affects only inherited fields.
+  - [ ] Form tests and a Configuration page smoke test cover the request and saved project file. Attach UI evidence for changed controls.
+tags:
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-29T17:45:49.663726+00:00
+  actor: codex
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T17:45:59.513219+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T17:46:05.521310+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2328"]}'

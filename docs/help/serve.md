@@ -347,6 +347,7 @@ macOS: save as `~/Library/LaunchAgents/com.example.lotar.myrepo.plist`, then run
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>MallocSpaceEfficient</key><string>1</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -355,6 +356,8 @@ macOS: save as `~/Library/LaunchAgents/com.example.lotar.myrepo.plist`, then run
 </dict>
 </plist>
 ```
+
+`MallocSpaceEfficient` makes macOS take back the memory the server frees after large answers. Without it, macOS leaves that memory with the server, which matters with thousands of tickets: serving 10,700 tickets and 11,400 job logs, the server took 160 MB after a busy minute instead of 540 MB, and answered as fast (measured on macOS 27.2). Apple doesn't document the setting, so a later macOS may drop it. The agent jobs the server starts inherit it.
 
 Linux: save as `~/.config/systemd/user/lotar-myrepo.service`, then run `systemctl --user daemon-reload && systemctl --user enable --now lotar-myrepo`. Run `loginctl enable-linger` if it should also run while you are logged out. `Restart=always` matters: with `--exit-on-upgrade` the server exits with status 0, which `Restart=on-failure` would not restart.
 

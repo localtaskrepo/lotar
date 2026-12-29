@@ -11,8 +11,8 @@ pub(super) fn left_refs(branch: &str) -> String {
 }
 
 /// The ticket's last job before `job_id`, by when it ended.
-fn last_job(tasks_dir: &std::path::Path, ticket_id: &str, job_id: &str) -> Option<SavedJob> {
-    let ended = |job: &SavedJob| {
+fn last_job(tasks_dir: &std::path::Path, ticket_id: &str, job_id: &str) -> Option<Arc<SavedJob>> {
+    let ended = |job: &Arc<SavedJob>| {
         let at = job.status.as_ref().map(|status| &status.at).or_else(|| job.events.last().map(|event| &event.at)).unwrap_or(&job.header.created_at);
         time::parse_rfc3339(at).ok()
     };

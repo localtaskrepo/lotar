@@ -159,7 +159,7 @@ pub(crate) fn thread_first_job(tasks_dir: &std::path::Path, session: Option<&str
     saved_job_summaries(tasks_dir)
         .into_iter()
         .filter(|job| job.header.runner == t3 && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread.as_str()))
-        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.header.created_at).ok().map(|at| (at, job.header.created_at)))
+        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.header.created_at).ok().map(|at| (at, job.header.created_at.clone())))
         .min_by_key(|(at, _)| *at)
         .map(|(_, created_at)| created_at)
 }
@@ -303,7 +303,10 @@ pub(crate) fn running_t3_thread(tasks_dir: &std::path::Path, ticket_id: &str) ->
     let mut threads: Vec<_> = saved_job_summaries(tasks_dir)
         .into_iter()
         .filter(|job| job.header.runner == AgentRunnerKind::T3.as_str() && crate::storage::identity::aliases_match(&job.header.ticket_id, ticket_id))
-        .filter_map(|job| job.status.and_then(|status| Some((status.at, status.agent_session?, job.header.job_id, job.header.agent_profile))))
+        .filter_map(|job| {
+            let status = job.status.as_ref()?;
+            Some((status.at.clone(), status.agent_session.clone()?, job.header.job_id.clone(), job.header.agent_profile.clone()))
+        })
         .collect();
     if threads.is_empty() {
         return None;
@@ -635,7 +638,7 @@ impl RunnerBackend for T3 {
             .into_iter()
             .filter(|job| job.header.job_id != job_id && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread))
             .min_by(|a, b| a.header.created_at.cmp(&b.header.created_at))
-            .and_then(|job| job.header.effort)
+            .and_then(|job| job.header.effort.clone())
     }
 
     /// Its provider's agent (`claudeAgent` is `claude`), so `comment.author`
@@ -729,7 +732,7 @@ impl RunnerBackend for T3 {
     }
 
     #[cfg(feature = "machine")]
-    fn route_saved(&self, tasks_dir: &std::path::Path, jobs: &[crate::services::agent_log_service::SavedJob]) {
+    fn route_saved(&self, tasks_dir: &std::path::Path, jobs: &[std::sync::Arc<crate::services::agent_log_service::SavedJob>]) {
         host::route_saved(tasks_dir, jobs);
     }
 

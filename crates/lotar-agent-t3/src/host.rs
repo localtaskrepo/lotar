@@ -143,7 +143,7 @@ pub(crate) fn thread_route(thread: &str) -> Option<Ssh> {
 }
 
 /// Learn the threads of saved host jobs, so a later process routes them too.
-pub(crate) fn route_saved(tasks_dir: &Path, jobs: &[crate::services::agent_log_service::SavedJob]) {
+pub(crate) fn route_saved(tasks_dir: &Path, jobs: &[std::sync::Arc<crate::services::agent_log_service::SavedJob>]) {
     let hosted: Vec<_> = jobs.iter().filter_map(|job| Some((job.header.host.clone()?, job.status.as_ref()?.agent_session.clone()?))).collect();
     if hosted.is_empty() {
         return;

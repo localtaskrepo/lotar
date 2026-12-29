@@ -1,10 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: Blocked
+status: Merging
 priority: High
 type: Bug
 reporter: triage
+assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-28T18:35:19.499096+00:00
+modified: 2026-12-29T17:18:30.428484+00:00
 relationships:
   blocks:
   - DEV-1386
@@ -127,6 +128,7 @@ relationships:
   - DEV-2207
   - DEV-2215
   - DEV-2238
+  - DEV-2325
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -706,6 +708,101 @@ comments:
 
     - Nobody works on it: agents gave up (comment 40). No date brings it back, only a new merge or removing tag `stuck`.
     - The goal is still missed: 498 MB after 1 h on 2026-12-25 (comment 41).
+- date: 2026-12-29T16:07:53.561135+00:00
+  author: claude
+  text: |-
+    Reading from the proposals pass DEV-2325: the standards server is at 647 MB after 1 h 13 min, so the 400 MB goal is still missed.
+
+    - **Measured** 2026-12-29, 08:06 PST: `footprint 67937` shows 647 MB, of which 576 MB is small malloc blocks and 20 MB is reclaimable. PID 67937 listens on port 19305. The installed lotar is `0.18.0-next.90`; I did not check that this process runs that build.
+    - **Earlier reading:** 498 MB after about 1 h on 2026-12-25 (comment 41). Single readings at different loads, so they don't prove growth.
+    - **CPU:** 15 min 12 s in those 73 minutes, about 21 % of a core. That includes requests, so it says nothing about idle CPU.
+    - **The 24-hour check:** this process started today at 06:53, so it is again far from 24 h.
+
+    I changed nothing on this ticket; tag `stuck` stays.
+- date: 2026-12-29T16:14:37.048764+00:00
+  author: claude
+  text: 'Queued again (STD-404): the 400 MB goal is still missed, 647 MB after 1 h 13 min today (comment 43), 576 MB of it in small malloc blocks. The 24-hour check can''t happen while next builds restart the server, so measure after one hour, or on a separate server that isn''t upgraded, and look for what holds the small blocks.'
+- date: 2026-12-29T17:00:18.229274+00:00
+  author: claude
+  text: |-
+    **The server holds 26% less live data, and a macOS setting stops it from keeping freed memory. The 400 MB goal is not proven on the live server yet.**
+
+    Measured on a copy of the served tickets and job logs (10,700 tickets, 11,400 logs), 160 requests in under a minute:
+
+    | | at start | after the load | live data |
+    |---|---|---|---|
+    | main | 229 MB | 624 MB | 368 MB |
+    | this branch | 148 MB | 542 MB | 272 MB |
+    | this branch + `MallocSpaceEfficient=1` | 67 MB | 160-169 MB | 270 MB |
+
+    The footprint can be under the live data, probably because macOS compresses or drops idle pages; I didn't check which. Main with the setting: 231 MB. Answer times are the same.
+
+    **What held the small blocks**
+    - Each cached ticket's change lists had room for 4 entries and mostly used 1 or 2: about 90 MB. They are now kept at their exact size.
+    - Every full job list, also the server's own regular checks, copied all 11,400 job summaries. They are now shared.
+    - The rest is freed memory macOS leaves with the process. The code alone doesn't get under 400 MB under load; the setting does.
+
+    **Changed**
+    - `crates/lotar-core/src/storage/search.rs`, `crates/lotar-agent/src/services/agent_log_service.rs` and the callers of the job summaries; two new tests. The ticket one fails without the fix, the job one without its buffer fix.
+    - `docs/help/serve.md`: the launchd example has the setting, with what it does.
+
+    **The setting is yours to switch on**: [STD-1632](https://standards.pyxzl.net/task/STD-1632). Apple doesn't document it, so a later macOS may drop it. Agent jobs inherit it.
+
+    - Overlap with main: none, merges cleanly.
+    - Outside sources: Apple's `libmalloc` source (`malloc.c` reads the setting; seen through a summary, not line by line) and `malloc.3` (doesn't list it); a web search found nothing on it.
+    - Still open: under 400 MB after 24 h, idle CPU, results on DEV-1386.
+  report:
+    checks:
+    - command: npm run lint
+      result: failed
+      reason: all code linters pass; only lint:workflows (uvx zizmor) stops, the sandbox refuses uv's cache; no workflow file changed
+    - command: 'nextest: search, job logs, verdict, orphans, hosts, kept, resumed, merge (207)'
+      result: failed
+      reason: 198 pass, 9 fail in the sandbox (writes outside the worktree, ssh); 8 of them fail the same without the change, the 9th on Operation not permitted
+    - command: 'nextest: lotar-core search/cache/parse and help/docs tests'
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 smoke tests pass, 25 can't run here (24 need a browser, 1 writes to /tmp)
+    - command: footprint under 400 MB after 24 h on the standards server
+      result: not_run
+      reason: needs the release and STD-1632
+    next: Merge; then set MallocSpaceEfficient=1 on the standards server (STD-1632) and measure after 24 h
+- date: 2026-12-29T17:18:18.388423+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - No findings on `1ebdd4c31` against `main` at `7be95d4ae`. Checked the ticket history, DEV-1386, DEV-1387, DEV-1340, STD-1632 and recent changes to all 14 files. Clean merge and worktree.
+    - Both cache reads in `storage/search.rs` compact the parsed ticket. `agent_log_service.rs` shares summaries and trims event buffers. Log invalidation and full-log cleanup in `orphans.rs` are intact.
+    - Both new regressions passed. Targeted nextest selections differed from #45. Lint and all 76 changed smoke tests passed here without overrides.
+    - Validated the plist in `docs/help/serve.md` and checked Apple's [malloc.c](https://github.com/apple-oss-distributions/libmalloc/blob/main/src/malloc.c#L1616-L1636). No server setting changed.
+    - `continues` and `live-pending` remain. The reported 542 MB without the setting and 160–169 MB with it are short load tests. Still need under 400 MB at 24 h, under 5% CPU for a verified request-free hour, and the release, PID, uptime and readings on DEV-1386.
+  report:
+    commits:
+    - hash: 1ebdd4c31
+      what: reviewed ticket cache compaction and shared job summaries
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace --cargo-profile dev (targeted)
+      result: passed
+      reason: 104 plus 96 additional tests
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests
+    - command: plutil -lint and git merge-tree --write-tree main HEAD
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: 24 h footprint and request-free CPU hour
+      result: not_run
+      reason: after release
+    next: Merge, then verify the deployed listener and report both windows on DEV-1386. STD-1632 tracks the owner setting.
+  job: job-20261229T170521.775Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -715,6 +812,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1704bd075e9259cb95f76a8f308263a58046d3e7166303c870643b2b0900243
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777c4729b07e94ce1b73a7fd568db41c777a0963b0fd92e3d1a752c785c822ce
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A702a175551d157d22757ba7294bc8bc7ea2939c884eba81b27d9054147920321
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c49e738be649d7118c02c01fe941f21ff0b930d33893eb3b3571c750e594cf2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d6af162a5551770cbb38344ae600307f164376df201ba83f9d93716a8be68da
 releases:
 - 21
 description: |-
@@ -734,10 +833,10 @@ tags:
 - health
 - backend
 - live-pending
-- waits
-- stuck
+- continues
 custom_fields:
   finding: live:DEV-1386-v0.16.19
+  provider: claudeAgent
 history:
 - at: 2026-12-17T08:02:31.594289+00:00
   actor: triage
@@ -1746,4 +1845,77 @@ history:
   changes:
   - field: due_date
     old: 2026-12-24T23:55:50.100+00:00
+- at: 2026-12-29T16:07:54.741506+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2325"]}'
+- at: 2026-12-29T16:14:38.169811+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+  - field: tags
+    old: health, backend, live-pending, waits, stuck
+    new: health, backend, live-pending, waits
+- at: 2026-12-29T16:14:48.385249+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T16:14:50.209597+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-29T16:32:38.697273+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T16:32:43.977745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c49e738be649d7118c02c01fe941f21ff0b930d33893eb3b3571c750e594cf2
+- at: 2026-12-29T17:00:17.972956+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending, waits
+    new: health, backend, live-pending, continues
+- at: 2026-12-29T17:01:06.497974+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T17:05:54.336785+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d6af162a5551770cbb38344ae600307f164376df201ba83f9d93716a8be68da
+- at: 2026-12-29T17:18:29.485069+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend, live-pending, continues
+    new: health, backend, live-pending, continues, review-passed
+- at: 2026-12-29T17:18:30.428484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, backend, live-pending, continues, review-passed
+    new: health, backend, live-pending, continues
 fix_provider: claude

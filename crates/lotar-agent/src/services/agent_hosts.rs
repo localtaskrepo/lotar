@@ -723,7 +723,11 @@ pub(crate) fn median(mut durations: Vec<SignedDuration>) -> SignedDuration {
 
 /// How long the profile's jobs take: the median of its last ten finished
 /// jobs, from the job logs; without any, [`DEFAULT_EXPECTED`].
-pub(crate) fn expected_duration(tasks_dir: &Path, profile: &str, jobs: impl FnOnce() -> Vec<crate::services::agent_log_service::SavedJob>) -> SignedDuration {
+pub(crate) fn expected_duration(
+    tasks_dir: &Path,
+    profile: &str,
+    jobs: impl FnOnce() -> Vec<std::sync::Arc<crate::services::agent_log_service::SavedJob>>,
+) -> SignedDuration {
     let key = format!("{}\u{0}{profile}", tasks_dir.display());
     if let Some((at, duration)) = EXPECTED.lock().ok().and_then(|cache| cache.get(&key).copied())
         && at.elapsed() < EXPECTED_TTL
@@ -734,13 +738,13 @@ pub(crate) fn expected_duration(tasks_dir: &Path, profile: &str, jobs: impl FnOn
         .into_iter()
         .filter(|job| job.header.agent_profile.as_deref().map(|name| name.trim_start_matches('@')) == Some(profile))
         .filter_map(|job| {
-            let status = job.status?;
+            let status = job.status.as_ref()?;
             if matches!(status.status.as_str(), "running" | "queued") {
                 return None;
             }
             let start = crate::utils::time::parse_rfc3339(&job.header.created_at).ok()?;
             let end = crate::utils::time::parse_rfc3339(&status.at).ok()?;
-            Some((status.at, end.duration_since(start).max(SignedDuration::ZERO)))
+            Some((status.at.clone(), end.duration_since(start).max(SignedDuration::ZERO)))
         })
         .collect();
     finished.sort_by(|a, b| b.0.cmp(&a.0));
@@ -801,7 +805,7 @@ pub(crate) fn place(
     ticket_id: &str,
     agent: Option<&str>,
     taken: &HashMap<String, usize>,
-    jobs: impl FnOnce() -> Vec<crate::services::agent_log_service::SavedJob>,
+    jobs: impl FnOnce() -> Vec<std::sync::Arc<crate::services::agent_log_service::SavedJob>>,
     check: impl FnOnce(&AgentProfileDetail) -> AgentResult<Check>,
     may_wake: bool,
 ) -> Option<AgentResult<Placement>> {

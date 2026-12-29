@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobLogEntry {
@@ -506,20 +507,21 @@ impl AgentLogService {
     /// [`Self::load_jobs`] for job lists (DEV-962): each log with only the events a list shows (see
     /// [`SavedJob::for_list`]), read again once the file changed (see [`LogStamp`]). A log that couldn't be read
     /// in full is read again on the next list. A list re-read every log in full on every request, slow on a busy
-    /// machine with many logs.
-    pub fn load_job_summaries(workspace_root: &Path, logs_dir: &str) -> Vec<SavedJob> {
+    /// machine with many logs. The jobs are the cache's own, not copies: the server asks every 30 s, and copies of
+    /// 11,000 jobs each time left hundreds of megabytes of freed memory behind (DEV-1423).
+    pub fn load_job_summaries(workspace_root: &Path, logs_dir: &str) -> Vec<Arc<SavedJob>> {
         Self::summaries_read_with(workspace_root, logs_dir, read_log)
     }
 
     /// [`Self::load_job_summaries`] with `read` reading each log, so a test can fail a read without changing the
     /// log's metadata (DEV-1043).
-    fn summaries_read_with(workspace_root: &Path, logs_dir: &str, read: impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<SavedJob> {
+    fn summaries_read_with(workspace_root: &Path, logs_dir: &str, read: impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<Arc<SavedJob>> {
         let dir = resolve_logs_dir(workspace_root, logs_dir);
         let Ok(entries) = fs::read_dir(&dir) else {
             return Vec::new();
         };
         let Ok(mut cache) = SUMMARY_CACHE.lock() else {
-            return Self::load_jobs(workspace_root, logs_dir).into_iter().map(SavedJob::for_list).collect();
+            return Self::load_jobs(workspace_root, logs_dir).into_iter().map(|job| Arc::new(job.for_list())).collect();
         };
         let mut seen = std::collections::HashSet::new();
         let mut jobs = Vec::new();
@@ -534,11 +536,11 @@ impl AgentLogService {
     }
 
     /// One job's log as [`Self::load_job_summaries`] lists it, without a look at the other logs (DEV-1611).
-    pub fn load_job_summary(workspace_root: &Path, logs_dir: &str, job_id: &str) -> Option<SavedJob> {
+    pub fn load_job_summary(workspace_root: &Path, logs_dir: &str, job_id: &str) -> Option<Arc<SavedJob>> {
         let path = resolve_log_path(workspace_root, logs_dir, job_id).ok()?;
         match SUMMARY_CACHE.lock() {
             Ok(mut cache) => cached_summary(&mut cache, &path, &read_log)?,
-            Err(_) => read_saved_job(&path).map(SavedJob::for_list),
+            Err(_) => read_saved_job(&path).map(|job| Arc::new(job.for_list())),
         }
     }
 
@@ -567,7 +569,7 @@ impl AgentLogService {
 }
 
 /// The log's list summary, from the cache unless the file changed; the outer `None`: there is no such log.
-fn cached_summary(cache: &mut SummaryCache, path: &Path, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Option<Option<SavedJob>> {
+fn cached_summary(cache: &mut SummaryCache, path: &Path, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Option<Option<Arc<SavedJob>>> {
     let stamp = LogStamp::of(&fs::metadata(path).ok()?);
     if let Some((cached, job)) = cache.get(path)
         && *cached == stamp
@@ -577,7 +579,7 @@ fn cached_summary(cache: &mut SummaryCache, path: &Path, read: &impl Fn(&Path) -
     #[cfg(any(test, feature = "test-support"))]
     SUMMARY_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let (job, whole) = read(path);
-    let job = job.map(SavedJob::for_list);
+    let job = job.map(|job| Arc::new(job.for_list()));
     if whole {
         cache.insert(path.to_path_buf(), (stamp, job.clone()));
     } else {
@@ -626,7 +628,7 @@ impl LogStamp {
     }
 }
 
-type SummaryCache = std::collections::HashMap<PathBuf, (LogStamp, Option<SavedJob>)>;
+type SummaryCache = std::collections::HashMap<PathBuf, (LogStamp, Option<Arc<SavedJob>>)>;
 
 /// [`AgentLogService::load_job_summaries`]'s logs by path, with the size and time they were read at.
 static SUMMARY_CACHE: std::sync::LazyLock<std::sync::Mutex<SummaryCache>> = std::sync::LazyLock::new(Default::default);
@@ -670,7 +672,9 @@ impl SavedJob {
         let mut keep: Vec<usize> = [started, message, marked, shown, last].into_iter().flatten().collect();
         keep.sort_unstable();
         keep.dedup();
-        let events = self.events.into_iter().enumerate().filter(|(index, _)| keep.contains(index)).map(|(_, entry)| entry).collect();
+        let mut events: Vec<_> = self.events.into_iter().enumerate().filter(|(index, _)| keep.contains(index)).map(|(_, entry)| entry).collect();
+        // Collected in place: without this the list keeps the room of the log's every event (DEV-1423).
+        events.shrink_to_fit();
         SavedJob { events, ..self }
     }
 }
@@ -1124,6 +1128,25 @@ mod tests {
     fn listed_message(root: &Path) -> Option<String> {
         let jobs = AgentLogService::load_job_summaries(root, "logs");
         jobs.into_iter().find(|job| job.header.job_id == "job-a")?.events.last()?.message.clone()
+    }
+
+    /// DEV-1423: the server lists the jobs every 30 s, so a list shares them instead of copying them all.
+    #[test]
+    fn job_summaries_are_shared_with_the_cache() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("logs")).unwrap();
+        fs::write(root.join("logs/job-a.jsonl"), log_with_message("hello")).unwrap();
+        for _ in 0..50 {
+            AgentLogService::append_event(root, Some("logs"), "job-a", entry("agent_job_tool", "2026-01-01T00:00:02Z", None)).unwrap();
+        }
+
+        let first = AgentLogService::load_job_summaries(root, "logs");
+        let second = AgentLogService::load_job_summaries(root, "logs");
+        let one = AgentLogService::load_job_summary(root, "logs", "job-a").unwrap();
+
+        assert!(Arc::ptr_eq(&first[0], &second[0]) && Arc::ptr_eq(&first[0], &one));
+        assert_eq!((one.events.len(), one.events.capacity()), (2, 2), "no room for the events it leaves out");
     }
 
     #[cfg(unix)]

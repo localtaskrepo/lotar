@@ -1852,7 +1852,7 @@ fn next_job_deadline(tasks_dir: &Path, ticket: &str) -> Option<jiff::Timestamp> 
     let ended = super::saved_job_summaries(tasks_dir)
         .into_iter()
         .filter(|job| crate::storage::identity::aliases_match(&job.header.ticket_id, ticket))
-        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.status?.at).ok())
+        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.status.as_ref()?.at).ok())
         .max()?;
     ended.checked_add(NEXT_JOB_LIMIT).ok()
 }

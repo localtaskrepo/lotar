@@ -140,9 +140,9 @@ fn since_last_move(task: &crate::api_types::TaskDTO) -> Vec<crate::types::TaskCo
 /// and runner. Any other job in between (a rework, a review that ended) ends
 /// the round. A job without a thread (a retry that only makes the commit, or
 /// one paused before its session started) is passed over.
-fn continued_jobs(mut jobs: Vec<crate::services::agent_log_service::SavedJob>, job_id: &str) -> Vec<String> {
+fn continued_jobs(mut jobs: Vec<Arc<crate::services::agent_log_service::SavedJob>>, job_id: &str) -> Vec<String> {
     jobs.sort_by_cached_key(|job| std::cmp::Reverse(crate::utils::time::parse_rfc3339(&job.header.created_at).ok()));
-    let thread_of = |job: &crate::services::agent_log_service::SavedJob| job.status.as_ref().and_then(|status| status.agent_session.clone());
+    let thread_of = |job: &Arc<crate::services::agent_log_service::SavedJob>| job.status.as_ref().and_then(|status| status.agent_session.clone());
     let mut jobs = jobs.into_iter().skip_while(|job| job.header.job_id != job_id);
     let Some(ending) = jobs.next() else {
         return Vec::new();
@@ -160,7 +160,7 @@ fn continued_jobs(mut jobs: Vec<crate::services::agent_log_service::SavedJob>, j
         if thread.get_or_insert_with(|| ran_in.clone()) != &ran_in {
             break;
         }
-        continued.push(job.header.job_id);
+        continued.push(job.header.job_id.clone());
     }
     continued
 }
@@ -352,16 +352,16 @@ mod tests {
     /// DEV-1838: only paused jobs right before the ending one, in its thread, are continued.
     #[test]
     fn a_job_continues_the_paused_jobs_of_its_thread_until_another_job_ran() {
-        let job = |at: u32, status: &str, thread: Option<&str>, profile: &str| -> crate::services::agent_log_service::SavedJob {
+        let job = |at: u32, status: &str, thread: Option<&str>, profile: &str| -> Arc<crate::services::agent_log_service::SavedJob> {
             let at = format!("2026-12-22T03:{at:02}:00Z");
-            crate::services::agent_log_service::SavedJob {
+            Arc::new(crate::services::agent_log_service::SavedJob {
                 header: serde_json::from_value(serde_json::json!({
                     "job_id": format!("job-{}", &at[14..16]), "ticket_id": "TEST-1", "runner": "t3", "created_at": at, "agent_profile": profile,
                 }))
                 .unwrap(),
                 events: Vec::new(),
                 status: Some(serde_json::from_value(serde_json::json!({"status": status, "at": at, "agent_session": thread})).unwrap()),
-            }
+            })
         };
         let paused = |at, thread| job(at, "paused", thread, "review");
         let ending = || job(40, "completed", Some("t1"), "review");

@@ -280,7 +280,7 @@ pub trait RunnerBackend: Sync {
     fn route_thread(&self, _thread: &str, _ssh: &crate::services::agent_hosts::Ssh) {}
 
     /// Learn the threads of saved host jobs, so a later process routes them too.
-    fn route_saved(&self, _tasks_dir: &std::path::Path, _jobs: &[crate::services::agent_log_service::SavedJob]) {}
+    fn route_saved(&self, _tasks_dir: &std::path::Path, _jobs: &[std::sync::Arc<crate::services::agent_log_service::SavedJob>]) {}
 
     /// An earlier job's thread on the ticket that runs or waits for an answer.
     fn thread_hold(&self, _tasks_dir: &std::path::Path, _ticket_id: &str) -> Option<ThreadHold> {

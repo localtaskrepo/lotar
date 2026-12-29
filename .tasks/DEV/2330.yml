@@ -1,0 +1,206 @@
+title: lotar agent queue list and lotar task relationships list <ID> are refused without naming the command that works
+status: Merging
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T16:36:42.620020+00:00
+modified: 2026-12-29T17:40:57.857817+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1764
+  - DEV-2327
+  - DEV-2223
+comments:
+- date: 2026-12-29T16:50:32.690016+00:00
+  author: claude
+  text: |-
+    `list` after `lotar agent queue` or `lotar task relationships` is now refused with a tip naming the command that works.
+
+    - `lotar agent queue list` / `ls`: `the command is 'lotar agent queue'`
+    - `lotar task relationships list T-1` (also `ls`, `show`): `the command is 'lotar task relationships T-1'`; without an ID the tip says `<ID>`. The error now blames the word `list`, not the ID.
+    - Global options before or between the words don't hide the tip. The exit code stays 1 and nothing is changed or queued.
+    - No new commands or aliases. `lotar agent list`, the DEV-1764 tips and other unknown words, such as `agent queue show`, answer as before.
+    - Code: `crates/lotar-lib/src/cli/command_tip.rs`, and one line in `args/task.rs` so that `list` is no longer read as an ID.
+    - Tests: in `dev1764_command_tip_test.rs`; the two for the new tips failed before the fix.
+    - No overlap with main. No commit hash: this job's sandbox can't sign, so lotar commits the work when the job ends.
+  report:
+    checks:
+    - command: dev1764_command_tip_test (nextest)
+      result: passed
+    - command: related CLI tests, 228 (nextest)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm run lint, all parts but zizmor
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow file changed
+    next: Review, then merge
+- date: 2026-12-29T17:40:42.598385+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `e3c9ff797` against `7be95d4ae`, recent file history and DEV-1764, DEV-2327 and DEV-2223. No findings or follow-ups.
+    - Checked `src/main.rs`, `command_tip.rs` and `args/task.rs`. The errors name the extra word and give one tip with the typed ID or `<ID>` where needed. They exit 1 before dispatch.
+    - Confirmed both new tip tests failed before the fix. `dev1764_command_tip_test.rs` covers global options, unchanged tickets and queue, existing tips and valid commands.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1764_command_tip_test::/)'
+      result: passed
+      reason: 9 tests
+    - command: cargo nextest run --cargo-profile dev -E 'test(/relationship|command_tip|dash_text|separator|subcommand_help|preprocess|dev494|dev2217/)'
+      result: passed
+      reason: 228 tests
+    - command: npm run lint
+      result: passed
+      reason: including zizmor
+    - command: npm run test:changed
+      result: passed
+      reason: no affected UI or smoke specs
+    - command: Full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge DEV-2330
+  job: job-20261229T173408.160Z-39
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abef5018aa014017e9c9e65ee3671e61431f17d139d1abf9ecf87072975af01ea
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada0de367fe08f2ef7ee47133b50694c0a581814b99e5bee2f7a6b4f12a9eb241
+description: |-
+  Two commands show their list when run bare, but agents type `list` or `show` after them. The error doesn't say that the bare command is the answer, so they open the help or guess again. Tried on `0.18.0-next.90`:
+
+  - `lotar agent queue list`: `unrecognized subcommand 'list'`, no tip. The command is `lotar agent queue`.
+  - `lotar task relationships list DEV-1` and `... show DEV-1`: `the subcommand 'DEV-1' cannot be used with '[ID]'`, which blames the ticket ID. The command is `lotar task relationships DEV-1`.
+  - `lotar task relationships list`: `Invalid task ID format: 'list'`.
+
+  **How often:** in Claude sessions from 2026-12-25 to 12-29, five hit each of the first two:
+  - queue: QIS-683, LOCA-1630, STD-1560, one in local, one in standards
+  - relationships: QIS-638, FND-398, G-327, MGP-250, OPGA-258
+
+  Each costs one or two extra calls. DEV-2223 left the queue form out as too rare on 2026-12-28; it has come up twice more since.
+
+  **Where:** `crates/lotar-lib/src/cli/command_tip.rs` (DEV-1764). `subcommand_tip` looks only at the first word and returns no tip when the unknown word comes later.
+
+  **Proposal:** better errors only, no new subcommands or aliases, as in DEV-1764.
+
+  ## Done when
+  - [x] `lotar agent queue list` and `lotar agent queue ls` are refused with one tip: `the command is 'lotar agent queue'`.
+  - [x] `lotar task relationships list <ID>`, `ls <ID>` and `show <ID>` are refused with a tip that names `lotar task relationships <ID>`, with the ID that was typed, and no longer blame the ID.
+  - [x] The same three words without an ID are refused with a tip that names `lotar task relationships <ID>`.
+  - [x] The tips also appear with a global option such as `--tasks-dir <dir>` or `-p <PROJECT>` before or between the words.
+  - [x] The exit code stays 1, and nothing is changed or queued.
+  - [x] `lotar agent list` keeps its tip (`list-running`, `list-jobs`), the tips of DEV-1764 stay the same, and other unknown words keep today's error.
+  - [x] `lotar agent queue`, `lotar task relationships <ID>` and their real subcommands work as before.
+  - [x] CLI tests cover each case above; the ones for the new tips fail before the fix.
+tags:
+- spare
+history:
+- at: 2026-12-29T16:36:56.859856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2223"]}'
+- at: 2026-12-29T16:37:08.603824+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-29T16:38:02.753152+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T16:38:03.692852+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T16:38:37.100224+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T16:38:42.216837+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abef5018aa014017e9c9e65ee3671e61431f17d139d1abf9ecf87072975af01ea
+- at: 2026-12-29T16:50:28.817353+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:29.308508+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:29.775436+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:30.234021+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:30.734897+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:31.257318+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:31.759196+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:50:32.295946+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T16:51:04.345914+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T17:34:39.705022+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada0de367fe08f2ef7ee47133b50694c0a581814b99e5bee2f7a6b4f12a9eb241
+- at: 2026-12-29T17:40:56.718404+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T17:40:57.857817+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -224,9 +224,9 @@ pub fn workspace_root_of(tasks_dir: &std::path::Path) -> std::path::PathBuf {
 /// that need only headers and status lines use [`saved_job_summaries`]: the
 /// server's 30 s loop read every log in full this way, a third of a core and
 /// gigabytes at peak on a host with 360 MB of logs (DEV-1340).
-pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
+pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<Arc<crate::services::agent_log_service::SavedJob>> {
     let root = workspace_root_of(tasks_dir);
-    let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_jobs(&root, dir)).collect();
+    let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_jobs(&root, dir)).map(Arc::new).collect();
     for backend in thread_backends() {
         backend.route_saved(tasks_dir, &jobs);
     }
@@ -234,7 +234,7 @@ pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::ag
 }
 
 /// [`saved_jobs`] with only the events a job list reads, cached per log (DEV-962).
-pub fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
+pub fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<Arc<crate::services::agent_log_service::SavedJob>> {
     let root = workspace_root_of(tasks_dir);
     let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_job_summaries(&root, dir)).collect();
     for backend in thread_backends() {
@@ -244,7 +244,10 @@ pub fn saved_job_summaries(tasks_dir: &std::path::Path) -> Vec<crate::services::
 }
 
 /// [`saved_job_summaries`] of the jobs `ids` names, without a look at the other logs (DEV-1611).
-pub(super) fn saved_summaries_of<'a>(tasks_dir: &std::path::Path, ids: impl Iterator<Item = &'a str>) -> Vec<crate::services::agent_log_service::SavedJob> {
+pub(super) fn saved_summaries_of<'a>(
+    tasks_dir: &std::path::Path,
+    ids: impl Iterator<Item = &'a str>,
+) -> Vec<Arc<crate::services::agent_log_service::SavedJob>> {
     let mut ids = ids.peekable();
     if ids.peek().is_none() {
         return Vec::new();

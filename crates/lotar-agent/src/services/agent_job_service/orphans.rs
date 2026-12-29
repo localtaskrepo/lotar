@@ -294,7 +294,7 @@ pub(super) fn branch_keeping(tasks_dir: &std::path::Path, repo_root: &std::path:
 }
 
 /// The branches `jobs` logged as their worktree's.
-pub(super) fn logged_branches(jobs: &[crate::services::agent_log_service::SavedJob]) -> Vec<&str> {
+pub(super) fn logged_branches(jobs: &[Arc<crate::services::agent_log_service::SavedJob>]) -> Vec<&str> {
     jobs.iter()
         .flat_map(|job| [job.header.worktree_branch.as_deref(), job.status.as_ref().and_then(|status| status.worktree_branch.as_deref())])
         .flatten()
@@ -326,7 +326,7 @@ pub(super) fn finished_job_worktree(tasks_dir: &std::path::Path, path: &std::pat
     let active: Vec<_> = crate::services::agent_active_jobs::list(tasks_dir).into_iter().filter(|job| Some(job.job_id.as_str()) != ending).collect();
     // A log with an end event but no status ended too, when its job no longer
     // runs: its end rules failed before they wrote the status (DEV-675).
-    let ended = |job: &crate::services::agent_log_service::SavedJob| {
+    let ended = |job: &Arc<crate::services::agent_log_service::SavedJob>| {
         job.status.is_some()
             || (job.events.iter().any(|event| ["agent_job_completed", "agent_job_failed", "agent_job_cancelled"].contains(&event.kind.as_str()))
                 && !active.iter().any(|running| running.job_id == job.header.job_id))

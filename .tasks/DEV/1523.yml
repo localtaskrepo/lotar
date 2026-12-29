@@ -1,10 +1,11 @@
 title: Release v0.18.0
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-21T08:33:06.308156+00:00
-modified: 2026-12-29T15:46:33.021523+00:00
+modified: 2026-12-29T17:26:00.549818+00:00
 due_date: 2026-12-28
 relationships:
   blocks:
@@ -595,6 +596,47 @@ relationships:
   - DEV-2316
   - DEV-2320
   - DEV-2309
+  - DEV-2324
+  - DEV-2325
+  - DEV-2326
+comments:
+- date: 2026-12-29T16:14:51.058142+00:00
+  author: claude
+  text: 'Queued for @fix (STD-404): due since 2026-12-28 and nothing it waits for is open. The weekly stable release is approved (owner 2026-12-15, "Yes, weekly stable"). DEV-1579, DEV-1617, DEV-1665, DEV-1757 and DEV-1471 wait for it. Next builds come about hourly, so pin `lotar-next` during the 24-hour soak, as DEV-1410 did.'
+- date: 2026-12-29T16:52:17.465223+00:00
+  author: claude
+  text: |-
+    v0.18.0 can't ship yet: harnessmux must be released first, and this sandboxed job can't do that. Nothing was tagged, pushed or changed.
+
+    - **Skill step 0:** `main`'s `Cargo.toml` takes harnessmux from git (`[patch.crates-io]`, `rev 0f13384`). A stable ships only crates.io versions; the newest there is `0.6.3`
+    - **No current build qualifies:** `v0.18.0-next.90` and `next.91` both carry a harnessmux git patch (`rev 37e6301`)
+    - **Soak:** `next.90` was installed on this Mac today at 06:53, so it is hours old, not 24. I could not read the service log or `ps` here (`Operation not permitted`)
+    - **Refused here:** harnessmux's `git ls-remote origin` fails with `deny network-outbound github.com:22`; the job's sandbox also bars signing, `gh` and pushes. The lotar tag needs the same access later
+
+    What the normal instance does, in order:
+    - Release harnessmux at `0f13384` as its `AGENTS.md` Release line says (181 commits since `v0.6.3`; it picks patch or minor). Agents may do this without asking (STD-311)
+    - Once crates.io lists it: set that version in `Cargo.toml`, drop the patch and the `deny.toml` `allow-git` entry, `cargo build`, commit on `agent/DEV-1523`, tag this ticket `continues` so the merge hands it back
+    - `brew pin lotar-next` on the first next build with that commit, wait 24 hours, then skill steps 1 to 8
+
+    So the stable is at least a day away after the harnessmux release. The record `0.18.0` stays as it is until a build is picked.
+- date: 2026-12-29T16:52:19.022524+00:00
+  author: claude
+  text: |-
+    Run the v0.18.0 release on the normal instance? It needs signed tags, pushes and gh. The sandbox refuses them: git ls-remote origin fails with 'deny network-outbound github.com:22'. First step there: release harnessmux.
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - wait: Leave v0.18.0 for later
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: wait
+      label: Leave v0.18.0 for later
+    recommended: normal-instance
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A706dd128e0ada589a4fb70118861c696c2f1d9335c01cb3da3e84359a9a95ae2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d9b2bff83cd83ad0735739fe94ebc3ca364b48b91ba0f514a75b50bc8e9ef6
 releases:
 - 34
 description: |-
@@ -608,7 +650,9 @@ description: |-
 
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
 tags:
-- waits
+- triaged
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-21T08:33:06.795508+00:00
   actor: claude
@@ -3545,3 +3589,109 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2309"]}'
+- at: 2026-12-29T16:07:39.440175+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2324"]}'
+- at: 2026-12-29T16:07:56.514976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2325"]}'
+- at: 2026-12-29T16:14:53.385939+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-29T16:14:59.389521+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T16:14:59.904116+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-29T16:30:34.982038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2326"]}'
+- at: 2026-12-29T16:51:29.618916+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T16:51:38.034544+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A706dd128e0ada589a4fb70118861c696c2f1d9335c01cb3da3e84359a9a95ae2
+- at: 2026-12-29T16:52:19.612464+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-29T16:52:20.820182+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-29T16:52:21.427295+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-29T17:23:30.315152+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-29T17:23:34.971975+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-29T17:23:39.549280+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-29T17:24:18.744480+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2026-12-29T17:24:21.476955+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d9b2bff83cd83ad0735739fe94ebc3ca364b48b91ba0f514a75b50bc8e9ef6
+- at: 2026-12-29T17:26:00.549818+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

@@ -1,0 +1,165 @@
+title: Web, REST and MCP config set drop a project setting that equals your personal or environment default, so colleagues get another value
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-29T16:29:06.243481+00:00
+modified: 2026-12-29T17:46:05.518161+00:00
+effort: 2.29pt
+relationships:
+  blocks:
+  - DEV-2333
+  related:
+  - DEV-2326
+  - DEV-2293
+  - DEV-2333
+comments:
+- date: 2026-12-29T17:40:15.167682+00:00
+  author: claude
+  text: |-
+    A project setting saved over REST, the web page or MCP is now always stored as given, as the CLI does.
+
+    - **Choice:** I removed the comparison with the inherited value altogether, the simpler of the ticket's two options (an agent's choice, not the owner's). The web page doesn't need it: it sends only changed fields, and an empty value for "Inherit global".
+    - **What changes for users:** a value equal to the shared one in `.tasks/config.yml` is now stored too, so the project keeps it when the shared one changes later. An empty value still clears it. Creating a project with values stores those values as well.
+    - **Hub:** a value equal to the instance config's is written too.
+    - **Code:** `ConfigService::set_in_scope` only calls the shared write path now; `value_matches_global` is gone (about 160 lines).
+    - **Tests:** new `dev2328_config_set_equal_value_test.rs` covers five fields over REST and MCP against home, hub and shared values, with and without a stored override; the environment case covers `default_reporter`.
+    - **Changed tests:** two expected the old drop and now expect the value to be stored: one in `dev2214_config_list_commas_test.rs`, one in `config_service_branch_alias_test.rs`.
+    - **Docs:** `docs/help/config.md`, under `config set`.
+    - **Overlap with main:** none; a trial merge is clean. LoTaR makes the commit when this job ends, so there is no hash here.
+  report:
+    checks:
+    - command: cargo nextest run (dev2328 tests; 3 of 6 failed on the old code)
+      result: passed
+    - command: cargo nextest run (config, REST, MCP and serve tests)
+      result: failed
+      reason: 14 tests that need agent processes or file events, the same 14 fail without the change in this sandbox; the rest pass
+    - command: vitest useConfigForm ConfigView
+      result: passed
+    - command: cargo clippy, cargo fmt, oxlint, eslint, prettier, actionlint, lint:gates
+      result: passed
+    - command: zizmor (part of npm run lint)
+      result: not_run
+      reason: the sandbox denies uv's folders; no workflow file changed
+    - command: npm run test:changed
+      result: not_run
+      reason: its smoke spec ui.config-coverage needs a browser, which can't start in the sandbox
+    next: Review; the merge runs the full suites and the smoke tests
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef2078c8f15fb549672eb291519de3f6817fffac14e2c4f604897fd2eea9ebb9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94399358c16751278c512a3af30a250b22012cb8cd141594a5a14e759f2346e6
+description: |-
+  Saving a project setting over REST (which the web Configuration page uses) or MCP stores nothing when the value equals the saver's own default from `~/.lotar` or a `LOTAR_*` variable. A stored project value is even deleted. The project's file is shared, the personal default isn't, so everyone else gets another value.
+
+  ## Reproduced (2026-12-29, build of `7be95d4ae`, scratch project)
+
+  `~/.lotar` has `default.priority: High`, `.tasks/config.yml` sets no priority.
+
+  - `.tasks/APP/config.yml` has `default.priority: Low`; `POST /api/config/set` with `{"project":"APP","values":{"default_priority":"High"}}` answers `updated: true` and removes the line. A user without that home config then gets `Medium`.
+  - Without a stored value: `updated: false`, nothing written. The same for `default_reporter` and `auto_set_reporter`.
+  - `LOTAR_DEFAULT_REPORTER=bot` on the server and `default_reporter: bot`: nothing written.
+  - MCP `config_set`: says "Configuration updated" and removes the line.
+  - CLI `lotar config set default.priority High --project=APP` writes the value, as it should.
+
+  ## Cause
+
+  `ConfigService::set_in_scope` (`crates/lotar-lib/src/services/config_service.rs`) turns a project value that equals the global one into a clear (`value_matches_global`). It compares with `ConfigManager::new_manager_with_tasks_dir_readonly(..).get_resolved_config()`, which also holds home and environment values. The coverage run of 2026-12-29 shows many of the function's branches untested.
+
+  ## Done when
+
+  What a save stores must not depend on who saves it, nor on the server's environment.
+
+  - [x] A failing test first, over REST and MCP: a project value equal to the home config's or an environment variable's, but not to the repository's own shared value, is written to `.tasks/<PROJECT>/config.yml`; a stored override is replaced, never removed.
+  - [x] A project value equal to the shared value (`.tasks/config.yml`, else the built-in default) may still be stored as a clear, but only when the saver's effective value is then the one saved. Example: home `High`, shared `Medium`, project saved as `Medium`: it is written, else the home value wins.
+  - [x] Holds for `default_priority`, `default_reporter`, `auto_set_reporter`, a list (`tags`) and an alias map (`branch_type_aliases`), each tested.
+  - [x] An empty value still clears the override; the pinned lists (`issue.done_states` and the other status roles, `issue.bug_types`) are still never cleared for being equal.
+  - [x] In a folder a hub serves, a value that equals only the instance config's or home's is written too, or the comment says why not.
+  - [x] `docs/help/config.md` says when REST, the web page and MCP store a value equal to the shared one, and that the CLI always writes it.
+
+  Dropping the comparison altogether, as the CLI does, also meets this and is simpler; check first what the web page's inherit display and the existing tests (`dev102_config_noop_test.rs`, `config_integration_test.rs`) rely on. This choice is a proposal by the agent, not the owner's decision.
+tags:
+- spare
+history:
+- at: 2026-12-29T16:30:25.058974+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T16:30:38.947868+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T16:30:42.096790+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T17:08:28.870026+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T17:08:36.313043+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef2078c8f15fb549672eb291519de3f6817fffac14e2c4f604897fd2eea9ebb9
+- at: 2026-12-29T17:40:11.685389+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T17:40:12.271250+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T17:40:12.974742+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T17:40:13.562212+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T17:40:14.267886+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T17:40:14.812216+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T17:41:07.022436+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T17:43:19.036798+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94399358c16751278c512a3af30a250b22012cb8cd141594a5a14e759f2346e6
+- at: 2026-12-29T17:45:43.521495+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2333"]}'
+- at: 2026-12-29T17:46:05.518161+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2333"]}'
+fix_provider: claude

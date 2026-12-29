@@ -51,7 +51,7 @@ pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
     let mut by_thread: HashMap<String, Thread> = HashMap::new();
     for logs_dir in super::job_log_dirs(tasks_dir) {
         for job in AgentLogService::load_job_summaries(&root, &logs_dir).into_iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()) {
-            let Some(status) = job.status else { continue };
+            let Some(status) = &job.status else { continue };
             let Some(thread) = status.agent_session.clone() else { continue };
             if by_thread.get(&thread).is_some_and(|newer| newer.ended_at >= status.at) {
                 continue;
@@ -59,11 +59,11 @@ pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
             let Ok(ticket) = crate::storage::TaskId::parse(&job.header.ticket_id) else { continue };
             let kept = Thread {
                 ticket_id: ticket.canonical(),
-                job: Some((job.header.job_id, logs_dir.clone())),
-                agent: job.header.agent_profile,
+                job: Some((job.header.job_id.clone(), logs_dir.clone())),
+                agent: job.header.agent_profile.clone(),
                 thread: thread.clone(),
-                ended_at: status.at,
-                host: job.header.host,
+                ended_at: status.at.clone(),
+                host: job.header.host.clone(),
             };
             by_thread.insert(thread, kept);
         }

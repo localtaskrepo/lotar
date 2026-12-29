@@ -131,7 +131,7 @@ fn look_at_threads(tasks_dir: &Path) {
 fn ended_threads(tasks_dir: &Path) -> Vec<Resumed> {
     let mut threads: HashMap<String, Resumed> = HashMap::new();
     for job in saved_job_summaries(tasks_dir).into_iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()) {
-        let Some(status) = job.status else {
+        let Some(status) = &job.status else {
             continue;
         };
         let Some(thread) = status.agent_session.clone() else {
@@ -147,16 +147,16 @@ fn ended_threads(tasks_dir: &Path) -> Vec<Resumed> {
             cancelled: status.status == AgentJobStatus::Cancelled.as_str(),
             answered: status.status == AgentJobStatus::Failed.as_str() && status.exit_code == Some(super::WAITS_FOR_ANSWER),
             ticket_id: ticket.canonical(),
-            job_id: job.header.job_id,
-            agent: job.header.agent_profile,
+            job_id: job.header.job_id.clone(),
+            agent: job.header.agent_profile.clone(),
             thread: thread.clone(),
             run: String::new(),
             link: None,
             waiting: false,
-            ended_at: status.at,
-            worktree_path: status.worktree_path.or(job.header.worktree_path),
-            worktree_branch: status.worktree_branch.or(job.header.worktree_branch),
-            host: job.header.host,
+            ended_at: status.at.clone(),
+            worktree_path: status.worktree_path.clone().or_else(|| job.header.worktree_path.clone()),
+            worktree_branch: status.worktree_branch.clone().or_else(|| job.header.worktree_branch.clone()),
+            host: job.header.host.clone(),
         };
         threads.insert(thread, resumed);
     }
@@ -412,8 +412,7 @@ fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
         .into_iter()
         .filter(|job| crate::storage::identity::aliases_match(&job.header.ticket_id, ticket_id))
         .max_by(|a, b| a.header.created_at.cmp(&b.header.created_at))
-        .and_then(|job| job.status)
-        .is_some_and(|status| status.status == AgentJobStatus::Cancelled.as_str())
+        .is_some_and(|job| job.status.as_ref().is_some_and(|status| status.status == AgentJobStatus::Cancelled.as_str()))
 }
 
 /// Stop a thread T3 Code runs again `why` ("beside the job …"), and comment

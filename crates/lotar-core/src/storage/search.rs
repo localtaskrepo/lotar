@@ -98,7 +98,7 @@ impl StorageSearch {
             return Some(Arc::clone(&hit.task));
         }
 
-        let task = Arc::new(Self::parse(path, &content)?);
+        let task = Self::parse_to_keep(path, &content)?;
         Self::remember(cache_key, CachedTask { key, read_at, digest, task: Arc::clone(&task) });
         Some(task)
     }
@@ -115,6 +115,14 @@ impl StorageSearch {
                 None
             }),
         }
+    }
+
+    /// [`Self::parse`] for the cache: a copy, as its lists take only the room
+    /// they use. The parser leaves room for four entries in each, which kept
+    /// about 90 MB for 10,700 tickets (DEV-1423).
+    fn parse_to_keep(path: &Path, content: &str) -> Option<Arc<Task>> {
+        let parsed = Self::parse(path, content)?;
+        Some(Arc::new(parsed.clone()))
     }
 
     fn remember(path: PathBuf, entry: CachedTask) {
@@ -140,7 +148,7 @@ impl StorageSearch {
             return Some(task);
         }
         READ_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let task = Arc::new(Self::parse(path, std::str::from_utf8(content).ok()?)?);
+        let task = Self::parse_to_keep(path, std::str::from_utf8(content).ok()?)?;
         // No metadata key: the next keyed read compares the content instead.
         Self::remember(path.to_path_buf(), CachedTask { key: None, read_at: 0, digest, task: Arc::clone(&task) });
         Some(task)
@@ -393,5 +401,23 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_eq!(first[0].id, "TST-1");
         assert!(Arc::ptr_eq(&first[0].task, &second[0].task), "repeated shared searches should share the cached Arc<Task>");
+    }
+
+    /// DEV-1423: a server keeps every ticket's history, most changes with one or two fields.
+    #[test]
+    fn cached_tasks_keep_no_spare_room() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("1.yml");
+        let content = "title: Kept\nstatus: Todo\npriority: Medium\ntype: Task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n\
+                       history:\n- at: 2026-01-01T00:00:00Z\n  actor: ann\n  changes:\n  - field: status\n    old: Todo\n    new: Done\n";
+        fs::write(&file, content).unwrap();
+
+        let read = StorageSearch::load_task_file_shared_keyed(&file, None, 0).unwrap();
+        let shared = StorageSearch::shared_task(&dir.path().join("2.yml"), content.as_bytes()).unwrap();
+
+        for task in [read, shared] {
+            assert_eq!((task.history.len(), task.history.capacity()), (1, 1));
+            assert_eq!((task.history[0].changes.len(), task.history[0].changes.capacity()), (1, 1));
+        }
     }
 }
