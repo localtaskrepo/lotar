@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-27T09:00:47.463524+00:00
-modified: 2026-12-27T20:50:54.605510+00:00
+modified: 2026-12-29T10:23:26.589470+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -15,6 +15,8 @@ relationships:
   - DEV-2039
   - DEV-2056
   - DEV-1523
+  - DEV-2296
+  - DEV-2292
 comments:
 - date: 2026-12-27T09:28:32.364708+00:00
   author: claude
@@ -307,4 +309,14 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-29T10:23:18.593479+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2296"]}'
+- at: 2026-12-29T10:23:26.589470+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2292"]}'
 fix_provider: claude

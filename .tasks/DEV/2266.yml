@@ -1,11 +1,10 @@
 title: Saving automation rules in the web UI deletes rules added to the file since the page loaded, without a warning
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:25:38.940419+00:00
-modified: 2026-12-29T09:33:26.559139+00:00
+modified: 2026-12-29T09:37:34.518059+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -22,6 +21,8 @@ relationships:
   - DEV-2267
   - DEV-2269
   - DEV-2287
+  - DEV-2276
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:46:06.512728+00:00
   author: claude
@@ -233,6 +234,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52487801093, on `c035a7b36ffc` before a clean rebase'
+- date: 2026-12-29T09:37:00.789552+00:00
+  author: automation
+  text: DEV-2266 is on main (`@localtaskrepo/lotar` at `bd35d2297`, `step lotar` at `cba113474`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bd35d2297b664b8c128b8640aaaf9a04f6daf69f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27946078ca69e39770856536979225415510ac66096af360389aaf830b2ada0a
 - attachment: automations-conflict-after-dark-1440.94e6896866999811f29e4d4c839b9f73.png
@@ -263,6 +274,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3a5950f750fdea5422b0ca176b69514d2a48682d71ce364837f956a0b13d119
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fb5237a2b2e42e9f9f966f2b99f4c45842127bc16fe062aae7dd7ca2bb47ef9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc93e6a78fe369d78084640d84bfe431a7dafd911b9737aaa8789928993f86b6
+releases:
+- 34
 description: |-
   The web UI saves the whole rules file as it was when the page loaded. A rule that an agent, an editor, `git pull` or another tab added in between is deleted, and the save reports success.
 
@@ -290,7 +303,6 @@ tags:
 - web-ui
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-29T07:26:11.303048+00:00
   actor: claude
@@ -481,4 +493,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2287"]}'
+- at: 2026-12-29T09:34:22.139662+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2276"]}'
+- at: 2026-12-29T09:36:59.930604+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T09:37:02.086026+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T09:37:03.728372+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, web-ui, spare, ui, live-pending
+    new: automation, web-ui, spare, ui, live-closing
+- at: 2026-12-29T09:37:06.081078+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T09:37:33.700902+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T09:37:34.518059+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, web-ui, spare, ui, live-closing
+    new: automation, web-ui, spare, ui
 fix_provider: claude

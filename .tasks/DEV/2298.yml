@@ -1,0 +1,41 @@
+title: Refusal rules don't see agent run or who makes the change, so an agent can start a job a rule forbids
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T10:30:38.525293+00:00
+modified: 2026-12-29T10:33:24.069721+00:00
+effort: 3.77pt
+description: |-
+  Found while working STD-1603 (standards): rules with `updating: {refuse}` keep an agent off a ticket from an outside GitHub issue until the owner says yes. Two gaps leave that a guard against mistakes, not a boundary.
+
+  - `lotar agent run <ID> --agent fix` (also the MCP and REST agent run) starts a job without changing the assignee, so no refusal rule is asked.
+  - A refusal's conditions can't see who makes the change (`author` works for comments only). A rule that lets only the owner set a tag has to use a stand-in, such as "together with assignee @fix", which any agent can write too.
+
+  ## Done when
+  - [ ] A job start by CLI, MCP or REST is checked by the refusal rules as if the ticket were assigned to that profile. A refused start queues nothing and returns the rule's reason.
+  - [ ] A refusal's conditions can test the actor of the update; the help says how far the name can be trusted (`LOTAR_DEFAULT_REPORTER` is free text).
+  - [ ] When the actor is unknown, a condition on it counts as not that person.
+  - [ ] Rules without an actor condition behave as before.
+  - [ ] Tests for the CLI, MCP and REST start and for each kind of actor; `docs/help/automation.md` updated.
+tags:
+- security
+- spare
+history:
+- at: 2026-12-29T10:30:43.616282+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-29T10:33:21.179393+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: security
+    new: security, spare
+- at: 2026-12-29T10:33:24.069721+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

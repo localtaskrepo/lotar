@@ -1,0 +1,186 @@
+title: The first new assignee copies the shared or personal members list into the project's config, so later changes to the shared list no longer apply
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T09:50:34.342322+00:00
+modified: 2026-12-29T10:31:15.331420+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2289
+  - DEV-2294
+comments:
+- date: 2026-12-29T10:24:11.153551+00:00
+  author: claude
+  text: |-
+    A new assignee or reporter now joins the members list the project really uses, so a shared list keeps applying to it.
+
+    **Where the name goes** (the rule proposed in the ticket)
+    - Project's own `members`, or no list anywhere: the project's config, as before.
+    - List in `.tasks/config.yml`: added there; the project's config gets no list.
+    - List from `~/.lotar`, `LOTAR_MEMBERS`, `--config` or a hub's instance config: no config changes. The same goes for a `.tasks/config.yml` that is a symbolic link.
+
+    **Behaviour to know**
+    - With `default.strict_members` and a list from outside the repository, an unlisted name is now refused, and the error names the source. Before, it was silently added to a copy.
+    - Projects that already got a copied list keep it. Remove `members` from their config to follow the shared list again.
+
+    **How**
+    - `crates/lotar-core/src/config/members.rs` finds the list's source and plans the write.
+    - The transaction can now include `.tasks/config.yml`, under its lock, so ticket and list are saved or rolled back together, also after a crash.
+    - `lotar scan` follows the same rule.
+
+    **Tests**
+    - New `dev2293_shared_members_list_test.rs`: each source through `add`, `assignee`, `edit`, REST and MCP (`--config` through the CLI only).
+    - Before the fix the shared-list, outside-list, strict, crash and concurrent tests failed. The own-list and no-list tests passed, as that behaviour stays. The dry-run test timed out then through a mistake in the test, so it has no valid failing run before the fix.
+    - `dev2046_me_letter_case_test.rs::members_get_the_current_user` expected the copying; it now reads the shared list.
+
+    No overlap with `main`; it merges cleanly.
+  report:
+    commits:
+    - hash: a1356095e
+      what: new names join the members list in use; outside lists are not copied
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev2293, dev2046, member, transaction, help, docs: 198 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge
+  job: job-20261229T095926.139Z-7
+- date: 2026-12-29T10:24:30.644314+00:00
+  author: automation
+  text: 'The queued @review job waits: T3 Code still runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87 of the job job-20261229T095926.139Z-7. The job starts once the thread ends.'
+- date: 2026-12-29T10:27:16.204070+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2294 (`3251aa9f2` on `agent/DEV-2294`, not merged yet): docs only.
+
+    - It changes the same two `auto.populate_members` bullets in `docs/help/config.md`. On a conflict keep this ticket's wording ("members list in use"): it covers DEV-2294's point, as it no longer limits the rule to strict members.
+    - It also changes the `@me` bullet in `config.md`, the `default_reporter` row in `environment.md` and the `auto.set_reporter` bullet in `precedence.md`: keep DEV-2294's text there.
+- date: 2026-12-29T10:30:58.711265+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Checked `a1356095e` on `agent/DEV-2293` against `main` (`cba113474`), `DEV-2293` "Done when", related `DEV-2289`/`DEV-2294`, and `crates/lotar-core/src/config/resolution.rs` precedence order.
+    - `crates/lotar-core/src/config/members.rs` matches `resolve_project_layers` precedence (CLI, env, project, home/global/instance with `home_lowest`, symlinked `.tasks/config.yml` treated as outside), and `TaskService::plan_configs` + `MultiFileTransaction::lock_global_config` stage and roll back `.tasks/config.yml` atomically with deadlock-free lock order (sprints -> project -> global config).
+    - All 7 mutation surfaces (`add`, `assignee`, `edit`, REST add/update, MCP create/update) plus `scan` use `new_names_join`/`outside_list_note` and are covered in `crates/lotar-lib/tests/dev2293_shared_members_list_test.rs`; `docs/help/config.md` and `docs/help/precedence.md` document the rule cleanly (docs overlap with `DEV-2294` already noted in comment #3).
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed` (4 passed), and targeted `cargo nextest run` (190 passed); no files changed and no findings to file.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev2293, dev2046, member, transaction, help, docs: 190 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent/DEV-2293
+  job: job-20261229T102749.318Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
+description: |-
+  When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
+
+  Seen with `0.18.0-next.85` in scratch projects, one try per case:
+
+  - **Shared list stops applying** (`members: [ann, xavier]` and strict members in `.tasks/config.yml`): `lotar add one --assignee bob` writes `[ann, bob, xavier]` to the project. After `lotar config set --global members ann,xavier,zoe` and `auto.populate_members false`, `lotar add two --assignee zoe` is refused: "Allowed members: ann, bob, xavier". A second project without its own list accepts `zoe`. A name removed from the shared list is still accepted in the first project.
+  - **Personal names reach the repository**: with `members: [private-friend, ann]` in `~/.lotar`, `lotar add three --assignee dora` writes `private-friend` into the project's config, which is usually committed.
+  - **Environment**: `LOTAR_MEMBERS=ann` ends up in the project file the same way.
+  - A project with its own list is fine: only the new name is added.
+
+  Cause: `plan_auto_populated_project_config` (`crates/lotar-core/src/config/operations.rs`) starts from the resolved members when the project has none. Its caller is `TaskService::plan_project_config` (`crates/lotar-tasks/src/services/task_service.rs`).
+
+  Proposed rule (the filing agent's, not the owner's): the new name goes into the repository file that holds the list in use; a list from outside the repository's files is never copied.
+
+  ## Done when
+
+  - [x] Project with its own `members`: the new name is added there, as today.
+  - [x] No list anywhere: the project gets a list with the new names, as today.
+  - [x] List in use comes from `.tasks/config.yml`: the new name is added there, the project's config gets no `members`, and a later change to the shared list applies to the project.
+  - [x] List in use comes from `~/.lotar`, the environment, `--config` or a hub's instance config: no config file changes. Without strict members the ticket is saved; with strict members a name not in the list is refused, and the error says where the list comes from.
+  - [x] Ticket and config are still written together: when one write fails, neither changes. Comments and other lines of the changed config stay as written. `--dry-run` writes nothing.
+  - [x] The same for `lotar add`, `lotar assignee`, `lotar edit`, REST and MCP, with tests for each list source that failed before the fix.
+  - [x] `docs/help/config.md` and `docs/help/precedence.md` say where a new name is written.
+tags:
+- spare
+history:
+- at: 2026-12-29T09:50:39.674072+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T09:51:34.600023+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T09:51:37.324712+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T10:00:01.759434+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T10:00:17.283189+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
+- at: 2026-12-29T10:24:10.799184+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-29T10:24:23.935928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T10:24:31.395336+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2294"]}'
+- at: 2026-12-29T10:28:06.609851+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
+- at: 2026-12-29T10:30:59.431349+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T10:31:15.331420+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

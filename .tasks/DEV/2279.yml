@@ -5,7 +5,7 @@ type: Chore
 reporter: codex
 assignee: '@merge'
 created: 2026-12-29T08:37:50.044724+00:00
-modified: 2026-12-29T09:21:37.705647+00:00
+modified: 2026-12-29T09:53:21.946419+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -71,6 +71,7 @@ description: |-
 tags:
 - health
 - spare
+- job-paused
 custom_fields:
   finding: tests:least-busy-project-policies
 history:
@@ -148,4 +149,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-29T09:53:21.946419+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, job-paused
 fix_provider: claude

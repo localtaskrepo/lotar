@@ -1,9 +1,49 @@
 title: 'Spare pass (2026-12-25T07, round 16): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T09:33:28.703151+00:00
+modified: 2026-12-29T09:41:18.269718+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2290
+  - DEV-2291
+  - DEV-2285
+  - DEV-2286
+comments:
+- date: 2026-12-29T09:40:54.468690+00:00
+  author: claude
+  text: |-
+    Two tickets filed, both about text search: agents search for an existing ticket before they file one, and get hundreds of results. No code changed.
+
+    - DEV-2290 (Bug, Medium): a correctly spelled word also finds similar words. `lotar list hint` finds 1,153 tickets, 87 contain "hint".
+    - DEV-2291 (Feature, Low): 941 of the 951 tickets found for `fast-forward` have it in neither title, description nor criteria, and the output doesn't say so. It asks for a one-line hint; results and order stay.
+    - How often: 83 Claude sessions in the last 3 days ran a search that found 100 or more tickets.
+
+    Looked at, not filed:
+
+    - Rebase conflicts are the most common reason a merge goes to an agent. The large group was harnessmux's `CHANGELOG.md`, fixed there (HARN-227, HARN-228).
+    - Pushes stopped by unpushed commits on main, and network failures: DEV-2285 and DEV-2286 are open.
+    - The merge of ASP-29 said `homebrew-lotar` holds 74 unpushed commits, but 73 were already on GitHub: it compared with an outdated local `main`. Seen once in 5 days.
+
+    Read: both evidence files, the scorecard, Claude sessions of 4 days, Codex sessions of 10 days, and lotar's own comments in all repos since 2026-12-24. Not read: Antigravity sessions (stored in a format my scan can't read) and outside sources.
+
+    Filed: DEV-2290, DEV-2291
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+  job: job-20261229T093337.403Z-14
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43f8578ccea73c4cb4969798ca6ef063d5348260c72066b265e779437487308f
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -14,5 +54,58 @@ description: |-
   - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
 tags:
 - spare-pass
+- spare
 custom_fields:
   finding: spare-pass:2026-12-25T07:lotar-friction:@localtaskrepo_lotar:16
+history:
+- at: 2026-12-29T09:33:34.561877+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-29T09:33:34.883513+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2026-12-29T09:33:35.889410+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T09:34:22.410337+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T09:34:25.200730+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43f8578ccea73c4cb4969798ca6ef063d5348260c72066b265e779437487308f
+- at: 2026-12-29T09:40:18.660784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2290"]}'
+- at: 2026-12-29T09:40:36.037113+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2291"]}'
+- at: 2026-12-29T09:40:56.654571+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2285","DEV-2286"]}'
+- at: 2026-12-29T09:41:18.269718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

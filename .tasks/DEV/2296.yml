@@ -1,0 +1,85 @@
+title: An exit between a job end's ticket change and queueing the next agent leaves the ticket in review with no job
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T10:23:17.778151+00:00
+modified: 2026-12-29T10:40:27.681239+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2039
+  - DEV-2045
+  - DEV-2056
+  - DEV-2292
+  - DEV-2297
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e2d5e91fef7c47b03190a5364dc7eeea49eef24aa5f4106391a67abc827972b
+description: |-
+  When `lotar serve` exits (an upgrade, a stop signal) while a job's end rule hands the ticket to the next agent, the ticket can end up assigned to that agent with no job queued and nothing on the ticket or in the job log that says so. It then waits about 30 minutes until the standards live check restarts it as "Stalled … with no lotar job".
+
+  DEV-2039, DEV-2045 and DEV-2056 (in next.60 to next.70) closed the neighbouring gaps. This one is left.
+
+  **Seen after those fixes** (UTC)
+
+  - GLIT-369, `job-20261228T111448.225Z-20`: completed 11:51:18, ticket set to Reviewing on `@review` 11:52:30, next.80 served from 11:54:06, restarted by the live check about 12:25.
+  - STD-1587, `job-20261228T225756.022Z-32`: completed 23:53:15, Reviewing on `@review-light` 23:53:21, next.82 served from 23:53:53, restarted 00:24.
+
+  HARN-239 and CUR-136 looked the same on 2026-12-25, before the fixes. In all four, the job log ends at `agent_job_completed`: the "is now Reviewing, assigned to …" line is missing.
+
+  **Likely cause** (from reading the code, not reproduced)
+
+  - `apply_action_steps` (`crates/lotar-agent/src/services/automation_service.rs`) saves the ticket with the new assignee, then calls `maybe_queue_agent_on_assignment`. Both are one step of the job end's checkpoint.
+  - An exit between the two leaves the step open, so the next process runs it again. The ticket already has the new values: the patch changes nothing, or the previous and new assignee are equal, and no agent is queued. The step then counts as done.
+  - `end_rules_an_exit_cut_off_run_once_in_the_next_process` (`agent_job_service/tests/output.rs`) exits only between steps and before the ticket is written, and its rules assign a person, not an agent.
+
+  **Check too**
+
+  - In server mode the next job starts in the process's own queue. One added after `leave_jobs_for_exit` has collected that queue would be lost the same way.
+  - A status or assignee recorded during the job (`apply_job_outcome`) may have the same gap between the ticket change and the queue.
+
+  ## Done when
+
+  - [ ] A test fails before the fix: the process exits after an end rule saved the new agent assignee and before that agent's job is queued; the next process queues the job, with the rule's `agent` settings (prompt, session).
+  - [ ] The job is queued exactly once, also when the exit comes just after it was queued, or when the replay is cut off too.
+  - [ ] A ticket someone reassigned or closed between the exit and the replay gets no job from the old rule.
+  - [ ] The two paths under "Check too" are covered by a test, or a comment says why they can't lose the job.
+  - [ ] The job's log says that the next process queued the agent.
+  - [ ] `docs/help/agent.md` ("Jobs whose process died") describes it.
+tags:
+- health
+- spare
+history:
+- at: 2026-12-29T10:23:20.316014+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T10:23:55.530517+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T10:23:55.984827+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T10:34:57.805233+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T10:35:01.268095+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e2d5e91fef7c47b03190a5364dc7eeea49eef24aa5f4106391a67abc827972b
+- at: 2026-12-29T10:40:27.681239+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2297"]}'

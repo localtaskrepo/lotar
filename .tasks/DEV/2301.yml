@@ -1,0 +1,39 @@
+title: 'Flaky smoke test: a tab opens no event stream within 15 s where the shared worker''s script does not load'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T10:39:51.750677+00:00
+modified: 2026-12-29T10:40:17.226757+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2262
+  - DEV-2024
+description: |-
+  The smoke test failed once in the merge checks of DEV-2262, whose changes are only in `lotar push`. The other 521 smoke tests passed.
+
+  ## Seen
+  - `ui.many-tabs.smoke.spec.ts:113`, "gives a tab a stream of its own where the worker's script does not load": `expected +0 to be 1`, after the full 15 s poll. The ticket list had loaded; the tab had opened no `/api/events` request.
+  - On `c9634125e`: https://github.com/localtaskrepo/lotar/actions/runs/52476998467 (job "Smoke Tests"). Main passed with the same patch: https://github.com/localtaskrepo/lotar/actions/runs/52485049314
+  - The case without shared workers passed in the same run.
+
+  ## Possible cause (not tested)
+  15 s is long for load alone. The tab may miss the worker's error, or not fall back after it. A user would then get no live updates until a reload.
+
+  ## Do
+  - Repeat the test, also under load, and find whether the worker's `error` event arrives and what the tab does with it.
+  - Fix the cause; don't just raise the limit.
+
+  ## Done when
+  - [ ] The cause is shown by a failing test or a reproduced hang, and fixed
+tags:
+- health
+custom_fields:
+  finding: smoke:ui.many-tabs:worker-script-does-not-load
+history:
+- at: 2026-12-29T10:40:17.226757+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

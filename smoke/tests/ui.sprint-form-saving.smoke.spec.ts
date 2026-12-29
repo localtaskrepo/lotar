@@ -64,4 +64,42 @@ describe.concurrent('UI sprint form while it saves (DEV-2111)', () => {
             await workspace.dispose();
         }
     });
+
+    it('keeps what someone else changed since the form opened (DEV-2283)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            name: 'ui-sprint-form-stale-',
+            seedFiles: {
+                '.tasks/config.yml': 'default.project: FORM\n',
+                '.tasks/FORM/config.yml': 'project.name: Form\n',
+                '.tasks/@sprints/1.yml': 'plan:\n  label: First sprint\n  goal: old goal\n',
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage('about:blank', async (page) => {
+                    await page.addInitScript(() => localStorage.setItem('lotar.sprints.window.v2', 'all'));
+                    await page.goto(`${server.url}/sprints`);
+                    await page.getByRole('button', { name: 'Edit First sprint', exact: true }).click();
+                    const form = page.getByRole('dialog', { name: 'Edit sprint', exact: true });
+                    await form.getByPlaceholder('Sprint name').fill('Renamed sprint');
+
+                    const elsewhere = { goal: 'new goal', notes: 'added by agent', capacity_points: 20 };
+                    const response = await page.request.post(`${server.url}/api/sprints/update`, {
+                        data: { sprint: 1, ...elsewhere },
+                    });
+                    expect(response.ok()).toBe(true);
+
+                    await form.getByRole('button', { name: 'Save changes', exact: true }).click();
+                    await form.waitFor({ state: 'detached' });
+                    const list = await (await page.request.get(`${server.url}/api/sprints/list`)).json();
+                    expect(list.data.sprints[0]).toMatchObject({ label: 'Renamed sprint', ...elsewhere });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

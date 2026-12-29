@@ -1,11 +1,11 @@
 title: 'Web sprint form: saving one change puts back the old goal, notes and capacity if someone changed them since the form opened'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T09:19:55.737464+00:00
-modified: 2026-12-29T09:32:53.258022+00:00
+modified: 2026-12-29T09:53:26.673142+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -40,6 +40,31 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261229T092018.841Z-6
+- date: 2026-12-29T09:35:28.645583+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Checked commit `4e9154e62` on `agent/DEV-2283` against `main` (merge base `3179d52ca`, no overlap with `main` in the 7 touched files).
+    - Verified all `## Done when` items in `view/composables/useSprintForm.ts`, `view/composables/sprints/useSprintDialogs.ts`, `docs/help/sprints.md`, unit tests (`view/__tests__/sprintPlanning.spec.ts`, `view/__tests__/sprintDates.spec.ts`, `view/__tests__/useSprintDialogs.spec.ts`), and browser smoke test (`smoke/tests/ui.sprint-form-saving.smoke.spec.ts`):
+      - Only changed fields are sent (`label`, `goal`, `notes`, `capacity_points`, `capacity_hours`, `overdue_after`), including cleared values (`''` or `null`), and number-input coercion (`20` vs `'20'`) does not mark unchanged capacities dirty.
+      - `starts_at`, `ends_at`, and `plan_length` stay grouped as before.
+      - A sprint without a stored `label` keeps no `label` when only another field changes.
+      - Saving with no changes closes the dialog without a request, toast, or refresh; failed saves keep typed values; sprint creation is unchanged.
+    - No page, component, or style files changed, so no UI screenshots apply.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, targeted sprint UI unit tests (52/52 passed), and `npm run test:changed` (10 UI specs + 29 smoke specs, 84/84 passed). No blocking or minor findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- __tests__/sprintPlanning.spec.ts __tests__/sprintDates.spec.ts __tests__/useSprintDialogs.spec.ts
+      result: passed
+      reason: 3 files, 52 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 10 UI unit specs and 29 smoke specs (84 tests)
+    next: Merge agent/DEV-2283
+  job: job-20261229T092653.592Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93422d8120e6ac7acdda8936d09ccc5a07a1b771f9f1560a79a95b40b0462283
@@ -76,6 +101,7 @@ description: |-
 tags:
 - web-ui
 - spare
+- job-paused
 history:
 - at: 2026-12-29T09:19:58.036631+00:00
   actor: claude
@@ -124,4 +150,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93422d8120e6ac7acdda8936d09ccc5a07a1b771f9f1560a79a95b40b0462283
+- at: 2026-12-29T09:35:30.021764+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, review-passed
+- at: 2026-12-29T09:35:45.276126+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, review-passed
+    new: web-ui, spare
+- at: 2026-12-29T09:53:26.673142+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, job-paused
 fix_provider: claude

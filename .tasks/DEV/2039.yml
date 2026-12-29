@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-27T08:33:09.009983+00:00
-modified: 2026-12-27T10:26:03.742328+00:00
+modified: 2026-12-29T10:23:26.589142+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -16,6 +16,8 @@ relationships:
   - DEV-2035
   - DEV-2041
   - DEV-1523
+  - DEV-2296
+  - DEV-2292
 comments:
 - date: 2026-12-27T09:00:48.468825+00:00
   author: claude
@@ -254,4 +256,14 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-29T10:23:18.593138+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2296"]}'
+- at: 2026-12-29T10:23:26.589142+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2292"]}'
 fix_provider: claude

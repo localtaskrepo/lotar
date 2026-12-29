@@ -1,11 +1,11 @@
 title: lotar's merge starts a merge agent for every merge that lands above a ticket still being worked on, though the agent only leaves main unpushed
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T09:30:16.162008+00:00
-modified: 2026-12-29T09:33:13.414411+00:00
+modified: 2026-12-29T10:40:27.679866+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,73 @@ relationships:
   - DEV-2231
   - DEV-2243
   - DEV-1792
+  - DEV-2288
+  - DEV-2286
+  - DEV-2297
+comments:
+- date: 2026-12-29T09:45:05.784568+00:00
+  author: claude
+  text: |-
+    lotar's merge now leaves main unpushed by itself, without a merge agent, when a ticket below it is still being worked on.
+
+    - **In work:** the other ticket isn't done and has a running or waiting job. The merge completes, and its comment names the ticket and lists the unpushed commits.
+    - **Several merges in a row:** lotar notes each commit it left as a git ref under `refs/lotar/unpushed/`, so later merges don't stop at it. The unfinished ticket's merge pushes them all, and the refs go away.
+    - **Between two jobs:** when the ticket's last job ended less than 2 minutes ago, lotar waits for the next one, up to 2 minutes after that end. It reads the job logs for this; with logs off it doesn't wait.
+    - **Still goes to the agent:** one commit that is neither finished nor being worked on, with the full list as before. A ticket dropped after its commit landed counts here too, unless its new status is in `issue.done_states`.
+    - **My choice:** a commit lotar noted this way is pushed whatever its ticket's status is later, because its own merge would have pushed it already.
+    - **Wording:** the push comment now says `The push included commits of other tickets` (without "finished").
+
+    Four new tests failed before the fix and pass now; the 160 targeted tests pass. The code is in `crates/lotar-agent/src/services/agent_job_service/merge.rs` and `landing.rs`, the docs in `docs/help/agent.md`, step 7.
+
+    Overlap: DEV-2286 also changes `merge.rs` and `docs/help/agent.md`, in other parts, as agreed with its agent. It had no commits when I checked, so whichever merges second may need a rebase. The branch sits on current `main`.
+  report:
+    commits:
+    - hash: d8ccf0ea9
+      what: the fix, its tests and the help page
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev605 merge tests, merge and landing unit tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261229T093315.146Z-12
+- date: 2026-12-29T09:48:24.696365+00:00
+  author: claude
+  text: DEV-2286 (`5214a6d32`) also changes `merge.rs`, `docs/help/agent.md` ("lotar's own merge") and the end of `dev605_merge_without_agent_test.rs`. It leaves `Merge::push`, `is_finished` and `others_unpushed` alone; whichever lands second rebases.
+- date: 2026-12-29T09:58:52.559050+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `d8ccf0ea9` on `agent/DEV-2285` (`crates/lotar-agent/src/services/agent_job_service/merge.rs`, `landing.rs`, `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`, `docs/help/agent.md`), ticket `DEV-2285`, related tickets (`DEV-2231`, `DEV-2286`, `DEV-2282`), `~/Development/standards/docs/decisions/2026-11-12-push-finished-work.md`, and the fix session log confirming the new tests failed before the fix.
+    - **Checks:** all 10 `Done when` items are met with no hardcoded status/member/profile names and no stray files or duplicate branches. Reran `node ~/Development/standards/scripts/worktree.ts create`, targeted `cargo nextest` (`dev605_merge_without_agent_test` + `lotar-agent` merge/landing tests), `npm run lint`, and `npm run test:changed` (4/4 UI unit, 76/76 smoke) — all passed.
+    - **Findings:** none blocking or minor; ready to merge.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev605 merge tests, merge and landing unit tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite runs on merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs on merge
+  job: job-20261229T095427.019Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc2de4b2468777e54dc69d4868bff4d46d484d785c868a7797a21ef3d3029a1f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9814b6a8d5de1a4ed470517d5685d5adbecb3eb77ff665cb17659ece02239001
 description: |-
   With `agent.merge.push: true`, lotar's merge starts a merge agent whenever one unpushed commit below it belongs to an unfinished ticket. When that ticket is still being worked on, the agent has nothing to do: it writes "not pushed, the next merge of X pushes both" and ends. Every merge that lands before X is finished starts another such agent.
 
@@ -42,16 +109,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: main holds an unpushed commit of a ticket that isn't done and has a running or waiting job; the merge lands, pushes nothing, starts no merge agent and completes.
-  - [ ] The comment says main stays unpushed, lists the commits (`<hash> <subject>`) and names the ticket whose merge will push them.
-  - [ ] A chain works: a commit that an earlier merge left unpushed for this same reason doesn't lead to an agent, also while its own ticket isn't done yet and has no job (STD-1548 and STD-1551 above). A test covers three merges in a row over one unfinished ticket.
-  - [ ] A ticket between two jobs (fix ended, review not queued yet) doesn't lead to an agent because of that gap alone. At STD-1548's hand-off, 07:47:25, STD-1586 was between its fix job and the review job created at 07:47:50.
-  - [ ] Which wins: one commit that is neither finished nor being worked on is enough to hand off as today, with the full list. That covers no ticket ID, a ticket that can't be found or read, one that isn't done and has no job, and a project without `issue.done_states`. Tests cover each.
-  - [ ] All other commits finished: pushed as today (DEV-2231). The wait for a merge in another lotar process (DEV-1792) still comes first.
-  - [ ] No status, member or profile name in the code; done statuses come from `issue.done_states`.
-  - [ ] Unchanged: tracked changes in the main checkout hand off, and `push: false` pushes nothing.
-  - [ ] When the unfinished ticket's merge lands, it pushes the commits left before it. A test covers it.
-  - [ ] `docs/help/agent.md` ("lotar's own merge", step 7 and the list of steps that need judgment) describes it.
+  - [x] A failing test first: main holds an unpushed commit of a ticket that isn't done and has a running or waiting job; the merge lands, pushes nothing, starts no merge agent and completes.
+  - [x] The comment says main stays unpushed, lists the commits (`<hash> <subject>`) and names the ticket whose merge will push them.
+  - [x] A chain works: a commit that an earlier merge left unpushed for this same reason doesn't lead to an agent, also while its own ticket isn't done yet and has no job (STD-1548 and STD-1551 above). A test covers three merges in a row over one unfinished ticket.
+  - [x] A ticket between two jobs (fix ended, review not queued yet) doesn't lead to an agent because of that gap alone. At STD-1548's hand-off, 07:47:25, STD-1586 was between its fix job and the review job created at 07:47:50.
+  - [x] Which wins: one commit that is neither finished nor being worked on is enough to hand off as today, with the full list. That covers no ticket ID, a ticket that can't be found or read, one that isn't done and has no job, and a project without `issue.done_states`. Tests cover each.
+  - [x] All other commits finished: pushed as today (DEV-2231). The wait for a merge in another lotar process (DEV-1792) still comes first.
+  - [x] No status, member or profile name in the code; done statuses come from `issue.done_states`.
+  - [x] Unchanged: tracked changes in the main checkout hand off, and `push: false` pushes nothing.
+  - [x] When the unfinished ticket's merge lands, it pushes the commits left before it. A test covers it.
+  - [x] `docs/help/agent.md` ("lotar's own merge", step 7 and the list of steps that need judgment) describes it.
 
   To decide in the work: what happens when the unfinished ticket is dropped and never merges again. As today, the next merge finds its commit unfinished and without a job, and hands off.
 
@@ -80,3 +147,112 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T09:34:18.734009+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T09:34:22.608931+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc2de4b2468777e54dc69d4868bff4d46d484d785c868a7797a21ef3d3029a1f
+- at: 2026-12-29T09:40:56.654275+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2288"]}'
+- at: 2026-12-29T09:44:56.961614+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:44:58.033347+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:44:59.197557+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:00.150640+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:00.984720+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:01.575406+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:02.454836+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:02.943170+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:03.718011+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:04.817852+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T09:45:08.746033+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2286"]}'
+- at: 2026-12-29T09:45:24.035686+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T09:54:43.540195+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9814b6a8d5de1a4ed470517d5685d5adbecb3eb77ff665cb17659ece02239001
+- at: 2026-12-29T09:58:55.614045+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T09:59:13.654334+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-29T10:40:27.679866+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2297"]}'
+fix_provider: claude

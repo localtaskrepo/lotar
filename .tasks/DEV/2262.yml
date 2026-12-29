@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:12:38.043622+00:00
-modified: 2026-12-29T07:38:34.461787+00:00
+modified: 2026-12-29T10:40:33.565485+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2261
   - DEV-2170
   - DEV-2267
+  - DEV-2301
 comments:
 - date: 2026-12-29T07:26:40.682669+00:00
   author: claude
@@ -67,9 +68,87 @@ comments:
 - date: 2026-12-29T07:38:34.461787+00:00
   author: claude
   text: 'DEV-2267 builds on this branch: `agent/DEV-2267` holds a copy of `3a4e12986` plus `84cf841ea`, which changes `link_known` in `journal.rs` and small parts of `push.rs` and `pull.rs`. Nothing to do here; merge this one first.'
+- date: 2026-12-29T10:37:53.220224+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own (full output: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261229T075540.621Z-3.check-2.log`, first run: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261229T075540.621Z-3.check-1.log`):
+    ```
+
+        thread 'dev605_merge_without_agent_test::a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes' (751944777) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:157:13:
+        the merge job didn't end: running
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 9 tests still running
+    ────────────
+         Summary [ 927.366s] 4179/5199 tests run: 4178 passed (4 slow), 1 failed, 0 skipped
+            FAIL [  61.086s] (4170/5199) lotar-lib::integration dev605_merge_without_agent_test::a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes
+      stdout ───
+
+        running 1 test
+        test dev605_merge_without_agent_test::a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes has been running for over 60 seconds
+        test dev605_merge_without_agent_test::a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes ... FAILED
+
+        failures:
+
+        failures:
+            dev605_merge_without_agent_test::a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3280 filtered out; finished in 61.06s
+
+      stderr ───
+
+        thread 'dev605_merge_without_agent_test::a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes' (751944777) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:157:13:
+        the merge job didn't end: running
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 1020/5199 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```
+
+    - Rebased `agent/DEV-2262` onto `main` (`b9e183278a13`): `c9634125e9cb`
+    - The CI run https://github.com/localtaskrepo/lotar/actions/runs/52476998467 didn't finish within 120 min: lotar cancelled it
+    - Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/52476998467 ran
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-29T10:40:10.089752+00:00
+  author: claude
+  text: |-
+    Already merged: this work landed on `main` and was pushed at 00:49, together with DEV-2267, which was built on it.
+
+    - **Commit:** `faf76516e`, the same patch as `c9634125e` on this branch. Rebasing onto `main` left nothing to merge; `agent/DEV-2262` now equals `main` (`cba113474`).
+    - **Checks:** I ran none again. CI passed on `main` at `6f92c54af`, which is this commit plus DEV-2267: https://github.com/localtaskrepo/lotar/actions/runs/52485049314
+    - **The failures in the hand-off:** two different sets of tests hit their 60 s limit in the two local runs (`dev2243_merge_group_test`, then `dev605_merge_without_agent_test`). They test merging, not sync, and passed on CI. Load is the likely cause (the Mac was at load 60 when I looked); I didn't confirm it.
+    - **The cancelled CI run:** it hung in the Windows arm64 build, and one smoke test about browser tabs had failed in it. That test passed on `main`; filed as a flaky test, related to this ticket.
+    - **Trust:** still trusted; no rules or profiles changed.
+  report:
+    commits:
+    - hash: faf76516e
+      what: DEV-2262 lotar push goes on after a ticket that is deleted, archived, moved or read-only
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52485049314, on main 6f92c54af, which contains faf76516e'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52485049314, on main 6f92c54af, which contains faf76516e'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52485049314, on main 6f92c54af, which contains faf76516e'
+  job: job-20261229T075540.621Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbbaab195740ec8c1f3806d1bd5dd46003e5c7780817b5fcfb108cfa25c3dccf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae37371f9be0c91c98d2ba29e58376d692a70602150d5cb4e3f14c2f48d739614
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65b8a64e31617160ad8534c47a2ebbf8599948584c1db8b364bb7ba088decf98
 description: |-
   One ticket that is deleted, archived or read-only while `lotar push` runs can stop the whole push, or block every later one. `docs/help/sync.md` promises: "A failed task or issue does not stop the run". Found in the spare pass DEV-2261.
 
@@ -104,6 +183,7 @@ description: |-
   - [x] `docs/help/sync.md` says what happens to a ticket that is deleted, archived or moved during a push
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-29T07:12:44.385969+00:00
   actor: claude
@@ -204,4 +284,20 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-29T10:38:27.111247+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65b8a64e31617160ad8534c47a2ebbf8599948584c1db8b364bb7ba088decf98
+- at: 2026-12-29T10:39:59.101467+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2301"]}'
+- at: 2026-12-29T10:40:33.565485+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

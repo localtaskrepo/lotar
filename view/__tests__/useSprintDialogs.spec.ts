@@ -103,7 +103,7 @@ describe('sprint form (DEV-2111)', () => {
             name: 'Edit sprint',
             open: () => dialogs.openEdit(sprint(1, 'One')),
             request: api.sprintUpdate,
-            sent: [expect.objectContaining({ sprint: 1, label: 'Typed' })],
+            sent: [{ sprint: 1, label: 'Typed' }],
             done: 'Updated Typed',
             failed: 'Failed to update sprint',
         },
@@ -181,6 +181,7 @@ describe('sprint form (DEV-2111)', () => {
         api.sprintUpdate.mockResolvedValueOnce({ sprint: { display_name: 'One' } })
         dialogs.openEdit(sprint(1, 'One'))
         await flushPromises()
+        await typeLabel('Renamed')
         await submit()
 
         const save = held()
@@ -199,6 +200,16 @@ describe('sprint form (DEV-2111)', () => {
         save.resolve({ sprint: { display_name: 'Typed' } })
         await flushPromises()
         expect(dialog('Edit sprint')).toBeNull()
+    })
+
+    it('closes without a request when nothing was changed (DEV-2283)', async () => {
+        dialogs.openEdit(sprint(1, 'One'))
+        await flushPromises()
+        await submit()
+        expect(dialog('Edit sprint')).toBeNull()
+        expect(api.sprintUpdate).not.toHaveBeenCalled()
+        expect(refreshAll).not.toHaveBeenCalled()
+        expect(showToast).not.toHaveBeenCalled()
     })
 
     it('asks for a label before it saves', async () => {

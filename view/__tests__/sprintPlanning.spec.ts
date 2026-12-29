@@ -155,11 +155,12 @@ describe('useSprintForm', () => {
 
     it('builds create payloads from filled fields only and update payloads that clear blanks', () => {
         const { form, createPayload, updatePayload } = useSprintForm()
+        form.label = 'S1'
         form.goal = '  Ship it '
         form.capacity_points = '20'
         form.notes = '  keep  '
         expect(createPayload('S1')).toEqual({ label: 'S1', goal: 'Ship it', capacity_points: 20, notes: '  keep  ' })
-        expect(updatePayload(4, 'S1')).toMatchObject({
+        expect(updatePayload(4)).toMatchObject({
             sprint: 4,
             label: 'S1',
             goal: 'Ship it',
@@ -195,7 +196,7 @@ describe('useSprintForm', () => {
         } as SprintListItem)
         await nextTick()
         form.label = 'Renamed'
-        const renamed = updatePayload(4, 'Renamed')
+        const renamed = updatePayload(4)
         for (const field of ['starts_at', 'ends_at', 'plan_length', 'overdue_after']) {
             expect(renamed).not.toHaveProperty(field)
         }
@@ -203,10 +204,64 @@ describe('useSprintForm', () => {
         form.ends_at = '2026-07-01T09:00'
         form.overdue_after = ''
         await nextTick()
-        const edited = updatePayload(4, 'Renamed')
+        const edited = updatePayload(4)
         expect(edited.starts_at).toBeTruthy()
         expect(edited.ends_at).toBeTruthy()
         expect(edited.plan_length).toBe('')
         expect(edited.overdue_after).toBe('')
+    })
+
+    describe('an edit sends only what the user changed (DEV-2283)', () => {
+        function opened(over: Partial<SprintListItem> = {}) {
+            const state = useSprintForm()
+            state.fillFormFromSprint({
+                id: 4,
+                display_name: 'Old',
+                label: 'Old',
+                goal: 'old goal',
+                notes: 'old notes',
+                capacity_points: 20,
+                capacity_hours: 30,
+                ...over,
+            } as SprintListItem)
+            return { ...state, payload: () => state.updatePayload(4) }
+        }
+
+        it.each([
+            ['label', 'New', 'New'],
+            ['goal', ' new goal ', 'new goal'],
+            ['notes', 'new notes\n', 'new notes\n'],
+            ['capacity_points', '25', 25],
+            ['capacity_hours', '35', 35],
+        ] as const)('%s', (field, typed, sent) => {
+            const { form, payload } = opened()
+            form[field] = typed
+            expect(payload()).toEqual({ sprint: 4, [field]: sent })
+        })
+
+        it.each([
+            ['goal', ''],
+            ['notes', ''],
+            ['capacity_points', null],
+            ['capacity_hours', null],
+        ] as const)('an emptied %s, to clear it', (field, sent) => {
+            const { form, payload } = opened()
+            form[field] = ''
+            expect(payload()).toEqual({ sprint: 4, [field]: sent })
+        })
+
+        it('not a value typed again as it was', () => {
+            const { form, payload } = opened()
+            // A number input gives v-model a number.
+            Object.assign(form, { label: 'Old ', goal: 'old goal ', capacity_points: 20, capacity_hours: 30 })
+            expect(payload()).toEqual({ sprint: 4 })
+        })
+
+        it('not the shown name of a sprint without one', () => {
+            const { form, payload } = opened({ display_name: 'Sprint 4', label: undefined })
+            expect(form.label).toBe('Sprint 4')
+            form.goal = 'new goal'
+            expect(payload()).toEqual({ sprint: 4, goal: 'new goal' })
+        })
     })
 })

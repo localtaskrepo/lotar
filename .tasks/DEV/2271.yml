@@ -1,10 +1,11 @@
 title: Saving a list on the web Configuration page removes entries added since the page loaded, such as a new member, without a warning
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T09:31:45.685525+00:00
+modified: 2026-12-29T10:02:10.585127+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -25,6 +26,11 @@ comments:
     - `saveAllSettings` in `view/pages/ScanView.vue` sends the whole list of signal words or ticket patterns from when the page loaded, plus the edit. An entry added to the config in between is removed.
     - It uses the same `POST /api/config/set`, so it can send the version this ticket adds and show the same message on a 409.
     - Read in the code during the spare pass DEV-2284, not reproduced.
+- date: 2026-12-29T09:56:15.643668+00:00
+  author: claude
+  text: DEV-2287 removes the unused `globalToggleSummary` from `view/composables/useConfigForm.ts`, four lines of `view/pages/ConfigView.vue` and the People, Scanning and Automation config sections. It changes nothing else in `ConfigView.vue` or `useConfigForm.ts`, so this ticket's save, load and conflict-notice edits should merge cleanly.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -52,8 +58,13 @@ description: |-
   - [ ] A second save right after a successful one works without a manual reload
   - [ ] Tests that failed before the fix cover the lost member over REST and the message on the page
   - [ ] The Rust and TypeScript types, `docs/openapi.json` and `docs/help/api-quick-reference.md` describe it
+
+  - [ ] The Scan page sends the version it loaded with its scanner settings too, and shows the same message on a 409 (comment from DEV-2284)
+  - [ ] Adding, editing or removing a remote on the Sync page sends the version of the config it has just read, which closes the short gap between its read and its write
 tags:
 - web-ui
+- spare
+- ui
 history:
 - at: 2026-12-29T07:39:32.397017+00:00
   actor: claude
@@ -75,3 +86,45 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2284"]}'
+- at: 2026-12-29T09:40:32.211069+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-29T09:42:17.526219+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui
+- at: 2026-12-29T09:42:18.162167+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-29T09:42:18.790220+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T09:55:26.764014+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T09:55:32.341549+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
+- at: 2026-12-29T10:02:10.585127+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -0 lines
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, ui

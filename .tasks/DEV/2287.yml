@@ -1,10 +1,11 @@
 title: 'Web UI: dead handlers, events and props between components that knip doesn''t report'
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@review'
 created: 2026-12-29T09:31:34.527630+00:00
-modified: 2026-12-29T09:31:46.296723+00:00
+modified: 2026-12-29T10:33:15.640876+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -13,6 +14,170 @@ relationships:
   - DEV-1568
   - DEV-2266
   - DEV-2271
+comments:
+- date: 2026-12-29T09:56:46.073336+00:00
+  author: claude
+  text: |-
+    All listed dead handlers, events and props are gone; every page looks as before.
+
+    - None of the listed items had a user in `view/` or `smoke/`, so nothing on the list was kept. `maxNodes` stays, as asked.
+    - Fixed values are now constants or literals: `PieChart.vue` (size 160, thickness 18), `ColumnChart.vue` (height 200), `TrendChart.vue` (height 180), `ThemeSelect.vue` ("Configured"), `ChipListField.vue` (100 characters, "Add value").
+    - Also gone because only removed items used it: `selectAnalyticsSprint`, the deleted-task guard in `TasksList.vue`, and the `.selectable` and focus styles in `ColumnChart.vue`.
+    - No test used a removed item, so no test changed. The unused-code limit stays at 8.
+    - Overlap: DEV-2266 is already in this branch. DEV-2271 is in progress with no commit yet; its agent knows about the four lines removed from `ConfigView.vue` and leaves them alone. The branch merges cleanly with main.
+    - `npm run lint` ran as its separate parts, side by side. The Rust and workflow parts ran before the last edit, which removed one unused import in `TasksList.vue`; the frontend parts ran again after it. `test:changed` also ran before that edit.
+    - Screenshots: 55 of 60 before/after pairs are byte-identical. The other five (`config-people` dark-1440, light-1440, light-1920; `task-charts` dark-1440, dark-390) differ by rendering noise too faint to see: at most 2 of 255 per colour in the two I measured.
+    - Seen, not caused by this: opening the task with charts logs one HTTP 400 in the browser console, before and after alike. Cause not looked into.
+    - No durable guidance finding.
+
+    Screenshots (before / after):
+    - assignee-picker: light 1920 [before](attachment:assignee-picker-before-light-1920.ace5c04d1a42331efe79be4e4a1ffc85.png) / [after](attachment:assignee-picker-after-light-1920.ace5c04d1a42331efe79be4e4a1ffc85.png), light 1440 [before](attachment:assignee-picker-before-light-1440.cad637a1f84c5bcd5f8d56b0e7a69600.png) / [after](attachment:assignee-picker-after-light-1440.cad637a1f84c5bcd5f8d56b0e7a69600.png), light 390 [before](attachment:assignee-picker-before-light-390.a50eb5399a0596eeb3d52d5125fcd79d.png) / [after](attachment:assignee-picker-after-light-390.a50eb5399a0596eeb3d52d5125fcd79d.png), dark 1920 [before](attachment:assignee-picker-before-dark-1920.0428f78df70d2600d6c1a9fba524032e.png) / [after](attachment:assignee-picker-after-dark-1920.0428f78df70d2600d6c1a9fba524032e.png), dark 1440 [before](attachment:assignee-picker-before-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png) / [after](attachment:assignee-picker-after-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png), dark 390 [before](attachment:assignee-picker-before-dark-390.17e5d8a13945820c55d6a6840a279f30.png) / [after](attachment:assignee-picker-after-dark-390.17e5d8a13945820c55d6a6840a279f30.png)
+    - automations: light 1920 [before](attachment:automations-before-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png) / [after](attachment:automations-after-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png), light 1440 [before](attachment:automations-before-light-1440.052286c91f09aebdfa2e89f932e603a5.png) / [after](attachment:automations-after-light-1440.052286c91f09aebdfa2e89f932e603a5.png), light 390 [before](attachment:automations-before-light-390.961c03c2b62714a089cc3cc9ae6fb53e.png) / [after](attachment:automations-after-light-390.961c03c2b62714a089cc3cc9ae6fb53e.png), dark 1920 [before](attachment:automations-before-dark-1920.939b53d17f60ead011070324d5fd1acc.png) / [after](attachment:automations-after-dark-1920.939b53d17f60ead011070324d5fd1acc.png), dark 1440 [before](attachment:automations-before-dark-1440.19b65281e1f051e3c29b77316e7125c5.png) / [after](attachment:automations-after-dark-1440.19b65281e1f051e3c29b77316e7125c5.png), dark 390 [before](attachment:automations-before-dark-390.76bb7c85457df8be33f861fbe0b1eba0.png) / [after](attachment:automations-after-dark-390.76bb7c85457df8be33f861fbe0b1eba0.png)
+    - config-automation: light 1920 [before](attachment:config-automation-before-light-1920.307bb3878aede46022a41b703388d5e4.png) / [after](attachment:config-automation-after-light-1920.307bb3878aede46022a41b703388d5e4.png), light 1440 [before](attachment:config-automation-before-light-1440.c234f0c1c32ddde95bf5c7dd5c9032da.png) / [after](attachment:config-automation-after-light-1440.c234f0c1c32ddde95bf5c7dd5c9032da.png), light 390 [before](attachment:config-automation-before-light-390.9c3d95410d3bcd3f78ff7e5fb4cfcca6.png) / [after](attachment:config-automation-after-light-390.9c3d95410d3bcd3f78ff7e5fb4cfcca6.png), dark 1920 [before](attachment:config-automation-before-dark-1920.f5dfe6e416af8b498addde697e518e0d.png) / [after](attachment:config-automation-after-dark-1920.f5dfe6e416af8b498addde697e518e0d.png), dark 1440 [before](attachment:config-automation-before-dark-1440.d8b91b00f21ab5a3554f4d651e21af43.png) / [after](attachment:config-automation-after-dark-1440.d8b91b00f21ab5a3554f4d651e21af43.png), dark 390 [before](attachment:config-automation-before-dark-390.ea50417842c0086399b60c4bfc07aade.png) / [after](attachment:config-automation-after-dark-390.ea50417842c0086399b60c4bfc07aade.png)
+    - config-git: light 1920 [before](attachment:config-git-before-light-1920.e83b5890b35d8d35941a008f04d26b04.png) / [after](attachment:config-git-after-light-1920.e83b5890b35d8d35941a008f04d26b04.png), light 1440 [before](attachment:config-git-before-light-1440.bd95a9ddd0ea4578507979477ca8ca75.png) / [after](attachment:config-git-after-light-1440.bd95a9ddd0ea4578507979477ca8ca75.png), light 390 [before](attachment:config-git-before-light-390.d1ea524e4d004135850937025cf67246.png) / [after](attachment:config-git-after-light-390.d1ea524e4d004135850937025cf67246.png), dark 1920 [before](attachment:config-git-before-dark-1920.5fe5125362655087dab1f23189dde505.png) / [after](attachment:config-git-after-dark-1920.5fe5125362655087dab1f23189dde505.png), dark 1440 [before](attachment:config-git-before-dark-1440.e644b5829162be51cb479eec10bc1b4e.png) / [after](attachment:config-git-after-dark-1440.e644b5829162be51cb479eec10bc1b4e.png), dark 390 [before](attachment:config-git-before-dark-390.60f7b1c5a916f26a16206e373e337d00.png) / [after](attachment:config-git-after-dark-390.60f7b1c5a916f26a16206e373e337d00.png)
+    - config-people: light 1920 [before](attachment:config-people-before-light-1920.931c3e306ec486ed5f3306cd8562d5d4.png) / [after](attachment:config-people-after-light-1920.186fc78e414f7c3965220dff4adaf0f1.png), light 1440 [before](attachment:config-people-before-light-1440.a9ca05e2ba439d8f1892ecef9f407f56.png) / [after](attachment:config-people-after-light-1440.c34f570cebf21a722873e165a3bfd9f4.png), light 390 [before](attachment:config-people-before-light-390.339cdd20d4e9ef27315d2c4021b2b2cf.png) / [after](attachment:config-people-after-light-390.339cdd20d4e9ef27315d2c4021b2b2cf.png), dark 1920 [before](attachment:config-people-before-dark-1920.188ec64fdd9e3a9ea2e6c22ad4a1c049.png) / [after](attachment:config-people-after-dark-1920.188ec64fdd9e3a9ea2e6c22ad4a1c049.png), dark 1440 [before](attachment:config-people-before-dark-1440.89065493c7b12a2eae5ddae41f618f5e.png) / [after](attachment:config-people-after-dark-1440.b8836b079d76ae0a8cf814f9bd27f549.png), dark 390 [before](attachment:config-people-before-dark-390.a53bc4073cf6becfd1cdc90a59165982.png) / [after](attachment:config-people-after-dark-390.a53bc4073cf6becfd1cdc90a59165982.png)
+    - insights: light 1920 [before](attachment:insights-before-light-1920.ac4bcf63ca875b3cb1c010adfb467c6d.png) / [after](attachment:insights-after-light-1920.ac4bcf63ca875b3cb1c010adfb467c6d.png), light 1440 [before](attachment:insights-before-light-1440.ec32908ff81ac3f071b614d1a886993c.png) / [after](attachment:insights-after-light-1440.ec32908ff81ac3f071b614d1a886993c.png), light 390 [before](attachment:insights-before-light-390.818e99eb1a5b2c1a885611534b60ad98.png) / [after](attachment:insights-after-light-390.818e99eb1a5b2c1a885611534b60ad98.png), dark 1920 [before](attachment:insights-before-dark-1920.a825f8a34944dc766e89ab03322bf187.png) / [after](attachment:insights-after-dark-1920.a825f8a34944dc766e89ab03322bf187.png), dark 1440 [before](attachment:insights-before-dark-1440.409fc82c5d4a26cd0bf55710b44eb046.png) / [after](attachment:insights-after-dark-1440.409fc82c5d4a26cd0bf55710b44eb046.png), dark 390 [before](attachment:insights-before-dark-390.f7f39d7c9fef54a7ab3a4eb774a81754.png) / [after](attachment:insights-after-dark-390.f7f39d7c9fef54a7ab3a4eb774a81754.png)
+    - preferences: light 1920 [before](attachment:preferences-before-light-1920.231388b216a87a3ec2f6a428896af51c.png) / [after](attachment:preferences-after-light-1920.231388b216a87a3ec2f6a428896af51c.png), light 1440 [before](attachment:preferences-before-light-1440.827bf2964eb378381e687ca4dbd52711.png) / [after](attachment:preferences-after-light-1440.827bf2964eb378381e687ca4dbd52711.png), light 390 [before](attachment:preferences-before-light-390.4810aa80551714d1c6686e9aeecbf35d.png) / [after](attachment:preferences-after-light-390.4810aa80551714d1c6686e9aeecbf35d.png), dark 1920 [before](attachment:preferences-before-dark-1920.a4e3ec281a85ca4a19f55ffad70f008c.png) / [after](attachment:preferences-after-dark-1920.a4e3ec281a85ca4a19f55ffad70f008c.png), dark 1440 [before](attachment:preferences-before-dark-1440.761cb48a26c7e7178c737e0b75c5354e.png) / [after](attachment:preferences-after-dark-1440.761cb48a26c7e7178c737e0b75c5354e.png), dark 390 [before](attachment:preferences-before-dark-390.251f3c54f308c64c1ff23ed2e80da69e.png) / [after](attachment:preferences-after-dark-390.251f3c54f308c64c1ff23ed2e80da69e.png)
+    - sprint-analytics: light 1920 [before](attachment:sprint-analytics-before-light-1920.772b35aab90a1a95d5a21de37e3a596d.png) / [after](attachment:sprint-analytics-after-light-1920.772b35aab90a1a95d5a21de37e3a596d.png), light 1440 [before](attachment:sprint-analytics-before-light-1440.e6fbb31ba1402ed57b5619bdc5cd6ebe.png) / [after](attachment:sprint-analytics-after-light-1440.e6fbb31ba1402ed57b5619bdc5cd6ebe.png), light 390 [before](attachment:sprint-analytics-before-light-390.5aa823926d54737260f17306a8837fd6.png) / [after](attachment:sprint-analytics-after-light-390.5aa823926d54737260f17306a8837fd6.png), dark 1920 [before](attachment:sprint-analytics-before-dark-1920.d5db7cae83cace9ad309578de102277f.png) / [after](attachment:sprint-analytics-after-dark-1920.d5db7cae83cace9ad309578de102277f.png), dark 1440 [before](attachment:sprint-analytics-before-dark-1440.450a8bfd890aec5fadbc73b554a88b23.png) / [after](attachment:sprint-analytics-after-dark-1440.450a8bfd890aec5fadbc73b554a88b23.png), dark 390 [before](attachment:sprint-analytics-before-dark-390.7a09b307e8698269d12872f2f4cb13c2.png) / [after](attachment:sprint-analytics-after-dark-390.7a09b307e8698269d12872f2f4cb13c2.png)
+    - task-charts: light 1920 [before](attachment:task-charts-before-light-1920.73ede1fa1e5119491bc7a2bd6d2db1bf.png) / [after](attachment:task-charts-after-light-1920.73ede1fa1e5119491bc7a2bd6d2db1bf.png), light 1440 [before](attachment:task-charts-before-light-1440.8a3882305e187e7bef4be382c42cd079.png) / [after](attachment:task-charts-after-light-1440.8a3882305e187e7bef4be382c42cd079.png), light 390 [before](attachment:task-charts-before-light-390.06c559a2e2f159fa89de6ec0d0243025.png) / [after](attachment:task-charts-after-light-390.06c559a2e2f159fa89de6ec0d0243025.png), dark 1920 [before](attachment:task-charts-before-dark-1920.cf4c1b7483257aafaa02f8ec1cd253f3.png) / [after](attachment:task-charts-after-dark-1920.cf4c1b7483257aafaa02f8ec1cd253f3.png), dark 1440 [before](attachment:task-charts-before-dark-1440.799a22e670b2ff01c4bc8af96ed4ee65.png) / [after](attachment:task-charts-after-dark-1440.ad97b2293858d579e9fa0e3c05876450.png), dark 390 [before](attachment:task-charts-before-dark-390.2fb234a5a84e642facd4641e72f87f4e.png) / [after](attachment:task-charts-after-dark-390.b01ea5bec5973c570f853dc7fa86d026.png)
+    - tasks: light 1920 [before](attachment:tasks-before-light-1920.168b25a21710f262ce9fc2ea2485d3c9.png) / [after](attachment:tasks-after-light-1920.168b25a21710f262ce9fc2ea2485d3c9.png), light 1440 [before](attachment:tasks-before-light-1440.38bcaa9a18d2dbbd1a9fef18bca70948.png) / [after](attachment:tasks-after-light-1440.38bcaa9a18d2dbbd1a9fef18bca70948.png), light 390 [before](attachment:tasks-before-light-390.8eab05b1447dbdd7d92c3738733e753e.png) / [after](attachment:tasks-after-light-390.8eab05b1447dbdd7d92c3738733e753e.png), dark 1920 [before](attachment:tasks-before-dark-1920.3cc50c3252f50c7c61ebfa75f0868187.png) / [after](attachment:tasks-after-dark-1920.3cc50c3252f50c7c61ebfa75f0868187.png), dark 1440 [before](attachment:tasks-before-dark-1440.8a117e97f508b87ea148e9c35d4c5b38.png) / [after](attachment:tasks-after-dark-1440.8a117e97f508b87ea148e9c35d4c5b38.png), dark 390 [before](attachment:tasks-before-dark-390.40d52feee9c71a5ac1e41361554ff44f.png) / [after](attachment:tasks-after-dark-390.40d52feee9c71a5ac1e41361554ff44f.png)
+  report:
+    commits:
+    - hash: 70b7b6401
+      what: removes the dead handlers, events and props
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: review, then merge
+  job: job-20261229T093446.911Z-16
+- date: 2026-12-29T10:32:59.762355+00:00
+  author: automation
+  text: 'Screenshot check passed: 120 shots, 10 views; the review starts (STD-1041)'
+  job: job-20261229T095720.892Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb171094f635cd145f7e86ac710727c2ecc799ca00b4efbdfa0f4622b07e03ce
+- attachment: assignee-picker-before-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png
+- attachment: assignee-picker-before-dark-1920.0428f78df70d2600d6c1a9fba524032e.png
+- attachment: assignee-picker-before-dark-390.17e5d8a13945820c55d6a6840a279f30.png
+- attachment: assignee-picker-before-light-1440.cad637a1f84c5bcd5f8d56b0e7a69600.png
+- attachment: assignee-picker-before-light-1920.ace5c04d1a42331efe79be4e4a1ffc85.png
+- attachment: assignee-picker-before-light-390.a50eb5399a0596eeb3d52d5125fcd79d.png
+- attachment: automations-before-dark-1440.19b65281e1f051e3c29b77316e7125c5.png
+- attachment: automations-before-dark-1920.939b53d17f60ead011070324d5fd1acc.png
+- attachment: automations-before-dark-390.76bb7c85457df8be33f861fbe0b1eba0.png
+- attachment: automations-before-light-1440.052286c91f09aebdfa2e89f932e603a5.png
+- attachment: automations-before-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png
+- attachment: automations-before-light-390.961c03c2b62714a089cc3cc9ae6fb53e.png
+- attachment: config-automation-before-dark-1440.d8b91b00f21ab5a3554f4d651e21af43.png
+- attachment: config-automation-before-dark-1920.f5dfe6e416af8b498addde697e518e0d.png
+- attachment: config-automation-before-dark-390.ea50417842c0086399b60c4bfc07aade.png
+- attachment: config-automation-before-light-1440.c234f0c1c32ddde95bf5c7dd5c9032da.png
+- attachment: config-automation-before-light-1920.307bb3878aede46022a41b703388d5e4.png
+- attachment: config-automation-before-light-390.9c3d95410d3bcd3f78ff7e5fb4cfcca6.png
+- attachment: config-git-before-dark-1440.e644b5829162be51cb479eec10bc1b4e.png
+- attachment: config-git-before-dark-1920.5fe5125362655087dab1f23189dde505.png
+- attachment: config-git-before-dark-390.60f7b1c5a916f26a16206e373e337d00.png
+- attachment: config-git-before-light-1440.bd95a9ddd0ea4578507979477ca8ca75.png
+- attachment: config-git-before-light-1920.e83b5890b35d8d35941a008f04d26b04.png
+- attachment: config-git-before-light-390.d1ea524e4d004135850937025cf67246.png
+- attachment: config-people-before-dark-1440.89065493c7b12a2eae5ddae41f618f5e.png
+- attachment: config-people-before-dark-1920.188ec64fdd9e3a9ea2e6c22ad4a1c049.png
+- attachment: config-people-before-dark-390.a53bc4073cf6becfd1cdc90a59165982.png
+- attachment: config-people-before-light-1440.a9ca05e2ba439d8f1892ecef9f407f56.png
+- attachment: config-people-before-light-1920.931c3e306ec486ed5f3306cd8562d5d4.png
+- attachment: config-people-before-light-390.339cdd20d4e9ef27315d2c4021b2b2cf.png
+- attachment: insights-before-dark-1440.409fc82c5d4a26cd0bf55710b44eb046.png
+- attachment: insights-before-dark-1920.a825f8a34944dc766e89ab03322bf187.png
+- attachment: insights-before-dark-390.f7f39d7c9fef54a7ab3a4eb774a81754.png
+- attachment: insights-before-light-1440.ec32908ff81ac3f071b614d1a886993c.png
+- attachment: insights-before-light-1920.ac4bcf63ca875b3cb1c010adfb467c6d.png
+- attachment: insights-before-light-390.818e99eb1a5b2c1a885611534b60ad98.png
+- attachment: preferences-before-dark-1440.761cb48a26c7e7178c737e0b75c5354e.png
+- attachment: preferences-before-dark-1920.a4e3ec281a85ca4a19f55ffad70f008c.png
+- attachment: preferences-before-dark-390.251f3c54f308c64c1ff23ed2e80da69e.png
+- attachment: preferences-before-light-1440.827bf2964eb378381e687ca4dbd52711.png
+- attachment: preferences-before-light-1920.231388b216a87a3ec2f6a428896af51c.png
+- attachment: preferences-before-light-390.4810aa80551714d1c6686e9aeecbf35d.png
+- attachment: sprint-analytics-before-dark-1440.450a8bfd890aec5fadbc73b554a88b23.png
+- attachment: sprint-analytics-before-dark-1920.d5db7cae83cace9ad309578de102277f.png
+- attachment: sprint-analytics-before-dark-390.7a09b307e8698269d12872f2f4cb13c2.png
+- attachment: sprint-analytics-before-light-1440.e6fbb31ba1402ed57b5619bdc5cd6ebe.png
+- attachment: sprint-analytics-before-light-1920.772b35aab90a1a95d5a21de37e3a596d.png
+- attachment: sprint-analytics-before-light-390.5aa823926d54737260f17306a8837fd6.png
+- attachment: task-charts-before-dark-1440.799a22e670b2ff01c4bc8af96ed4ee65.png
+- attachment: task-charts-before-dark-1920.cf4c1b7483257aafaa02f8ec1cd253f3.png
+- attachment: task-charts-before-dark-390.2fb234a5a84e642facd4641e72f87f4e.png
+- attachment: task-charts-before-light-1440.8a3882305e187e7bef4be382c42cd079.png
+- attachment: task-charts-before-light-1920.73ede1fa1e5119491bc7a2bd6d2db1bf.png
+- attachment: task-charts-before-light-390.06c559a2e2f159fa89de6ec0d0243025.png
+- attachment: tasks-before-dark-1440.8a117e97f508b87ea148e9c35d4c5b38.png
+- attachment: tasks-before-dark-1920.3cc50c3252f50c7c61ebfa75f0868187.png
+- attachment: tasks-before-dark-390.40d52feee9c71a5ac1e41361554ff44f.png
+- attachment: tasks-before-light-1440.38bcaa9a18d2dbbd1a9fef18bca70948.png
+- attachment: tasks-before-light-1920.168b25a21710f262ce9fc2ea2485d3c9.png
+- attachment: tasks-before-light-390.8eab05b1447dbdd7d92c3738733e753e.png
+- attachment: assignee-picker-after-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png
+- attachment: assignee-picker-after-dark-1920.0428f78df70d2600d6c1a9fba524032e.png
+- attachment: assignee-picker-after-dark-390.17e5d8a13945820c55d6a6840a279f30.png
+- attachment: assignee-picker-after-light-1440.cad637a1f84c5bcd5f8d56b0e7a69600.png
+- attachment: assignee-picker-after-light-1920.ace5c04d1a42331efe79be4e4a1ffc85.png
+- attachment: assignee-picker-after-light-390.a50eb5399a0596eeb3d52d5125fcd79d.png
+- attachment: automations-after-dark-1440.19b65281e1f051e3c29b77316e7125c5.png
+- attachment: automations-after-dark-1920.939b53d17f60ead011070324d5fd1acc.png
+- attachment: automations-after-dark-390.76bb7c85457df8be33f861fbe0b1eba0.png
+- attachment: automations-after-light-1440.052286c91f09aebdfa2e89f932e603a5.png
+- attachment: automations-after-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png
+- attachment: automations-after-light-390.961c03c2b62714a089cc3cc9ae6fb53e.png
+- attachment: config-automation-after-dark-1440.d8b91b00f21ab5a3554f4d651e21af43.png
+- attachment: config-automation-after-dark-1920.f5dfe6e416af8b498addde697e518e0d.png
+- attachment: config-automation-after-dark-390.ea50417842c0086399b60c4bfc07aade.png
+- attachment: config-automation-after-light-1440.c234f0c1c32ddde95bf5c7dd5c9032da.png
+- attachment: config-automation-after-light-1920.307bb3878aede46022a41b703388d5e4.png
+- attachment: config-automation-after-light-390.9c3d95410d3bcd3f78ff7e5fb4cfcca6.png
+- attachment: config-git-after-dark-1440.e644b5829162be51cb479eec10bc1b4e.png
+- attachment: config-git-after-dark-1920.5fe5125362655087dab1f23189dde505.png
+- attachment: config-git-after-dark-390.60f7b1c5a916f26a16206e373e337d00.png
+- attachment: config-git-after-light-1440.bd95a9ddd0ea4578507979477ca8ca75.png
+- attachment: config-git-after-light-1920.e83b5890b35d8d35941a008f04d26b04.png
+- attachment: config-git-after-light-390.d1ea524e4d004135850937025cf67246.png
+- attachment: config-people-after-dark-1440.b8836b079d76ae0a8cf814f9bd27f549.png
+- attachment: config-people-after-dark-1920.188ec64fdd9e3a9ea2e6c22ad4a1c049.png
+- attachment: config-people-after-dark-390.a53bc4073cf6becfd1cdc90a59165982.png
+- attachment: config-people-after-light-1440.c34f570cebf21a722873e165a3bfd9f4.png
+- attachment: config-people-after-light-1920.186fc78e414f7c3965220dff4adaf0f1.png
+- attachment: config-people-after-light-390.339cdd20d4e9ef27315d2c4021b2b2cf.png
+- attachment: insights-after-dark-1440.409fc82c5d4a26cd0bf55710b44eb046.png
+- attachment: insights-after-dark-1920.a825f8a34944dc766e89ab03322bf187.png
+- attachment: insights-after-dark-390.f7f39d7c9fef54a7ab3a4eb774a81754.png
+- attachment: insights-after-light-1440.ec32908ff81ac3f071b614d1a886993c.png
+- attachment: insights-after-light-1920.ac4bcf63ca875b3cb1c010adfb467c6d.png
+- attachment: insights-after-light-390.818e99eb1a5b2c1a885611534b60ad98.png
+- attachment: preferences-after-dark-1440.761cb48a26c7e7178c737e0b75c5354e.png
+- attachment: preferences-after-dark-1920.a4e3ec281a85ca4a19f55ffad70f008c.png
+- attachment: preferences-after-dark-390.251f3c54f308c64c1ff23ed2e80da69e.png
+- attachment: preferences-after-light-1440.827bf2964eb378381e687ca4dbd52711.png
+- attachment: preferences-after-light-1920.231388b216a87a3ec2f6a428896af51c.png
+- attachment: preferences-after-light-390.4810aa80551714d1c6686e9aeecbf35d.png
+- attachment: sprint-analytics-after-dark-1440.450a8bfd890aec5fadbc73b554a88b23.png
+- attachment: sprint-analytics-after-dark-1920.d5db7cae83cace9ad309578de102277f.png
+- attachment: sprint-analytics-after-dark-390.7a09b307e8698269d12872f2f4cb13c2.png
+- attachment: sprint-analytics-after-light-1440.e6fbb31ba1402ed57b5619bdc5cd6ebe.png
+- attachment: sprint-analytics-after-light-1920.772b35aab90a1a95d5a21de37e3a596d.png
+- attachment: sprint-analytics-after-light-390.5aa823926d54737260f17306a8837fd6.png
+- attachment: task-charts-after-dark-1440.ad97b2293858d579e9fa0e3c05876450.png
+- attachment: task-charts-after-dark-1920.cf4c1b7483257aafaa02f8ec1cd253f3.png
+- attachment: task-charts-after-dark-390.b01ea5bec5973c570f853dc7fa86d026.png
+- attachment: task-charts-after-light-1440.8a3882305e187e7bef4be382c42cd079.png
+- attachment: task-charts-after-light-1920.73ede1fa1e5119491bc7a2bd6d2db1bf.png
+- attachment: task-charts-after-light-390.06c559a2e2f159fa89de6ec0d0243025.png
+- attachment: tasks-after-dark-1440.8a117e97f508b87ea148e9c35d4c5b38.png
+- attachment: tasks-after-dark-1920.3cc50c3252f50c7c61ebfa75f0868187.png
+- attachment: tasks-after-dark-390.40d52feee9c71a5ac1e41361554ff44f.png
+- attachment: tasks-after-light-1440.38bcaa9a18d2dbbd1a9fef18bca70948.png
+- attachment: tasks-after-light-1920.168b25a21710f262ce9fc2ea2485d3c9.png
+- attachment: tasks-after-light-390.8eab05b1447dbdd7d92c3738733e753e.png
 description: |-
   Several components declare events nobody emits and props nobody passes, so the code behind them never runs. `knip` checks exports, not Vue events and props, so lint stays green. Found in the spare pass DEV-2284 (2026-12-29) at `d598114c6` with a throwaway script, then checked by text search over `view/`, including `view/__tests__`.
 
@@ -40,15 +205,17 @@ description: |-
 
   ## Done when
 
-  - [ ] Each item above is gone, or a search over `view/` and `smoke/` finds a user and the hand-off comment names it
-  - [ ] A removed prop's default value stays as a constant where the component needs it, so every page looks and works as before
-  - [ ] Code, imports and styles that only served a removed item are gone too, such as the `.selectable` rule in `ColumnChart.vue`
-  - [ ] The unused-code limit of `npm run lint:gates:js` is not raised
-  - [ ] Tests that only covered a removed item go with it; no other test changes
-  - [ ] `npm run lint` and `npm run test:changed` pass
-  - [ ] If DEV-2266 (`ConfigView.vue`) or DEV-2271 is still open, the branch is checked against theirs for overlap
+  - [x] Each item above is gone, or a search over `view/` and `smoke/` finds a user and the hand-off comment names it
+  - [x] A removed prop's default value stays as a constant where the component needs it, so every page looks and works as before
+  - [x] Code, imports and styles that only served a removed item are gone too, such as the `.selectable` rule in `ColumnChart.vue`
+  - [x] The unused-code limit of `npm run lint:gates:js` is not raised
+  - [x] Tests that only covered a removed item go with it; no other test changes
+  - [x] `npm run lint` and `npm run test:changed` pass
+  - [x] If DEV-2266 (`ConfigView.vue`) or DEV-2271 is still open, the branch is checked against theirs for overlap
 tags:
 - web-ui
+- spare
+- ui
 history:
 - at: 2026-12-29T09:31:39.461028+00:00
   actor: claude
@@ -60,3 +227,59 @@ history:
   changes:
   - field: effort
     new: 1.67pt
+- at: 2026-12-29T09:34:46.243591+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-29T09:34:46.496625+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T09:49:37.687980+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T09:49:42.334141+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb171094f635cd145f7e86ac710727c2ecc799ca00b4efbdfa0f4622b07e03ce
+- at: 2026-12-29T09:56:29.897735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:assignee-picker-before-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png, attachment:assignee-picker-before-dark-1920.0428f78df70d2600d6c1a9fba524032e.png, attachment:assignee-picker-before-dark-390.17e5d8a13945820c55d6a6840a279f30.png, attachment:assignee-picker-before-light-1440.cad637a1f84c5bcd5f8d56b0e7a69600.png, attachment:assignee-picker-before-light-1920.ace5c04d1a42331efe79be4e4a1ffc85.png, attachment:assignee-picker-before-light-390.a50eb5399a0596eeb3d52d5125fcd79d.png, attachment:automations-before-dark-1440.19b65281e1f051e3c29b77316e7125c5.png, attachment:automations-before-dark-1920.939b53d17f60ead011070324d5fd1acc.png, attachment:automations-before-dark-390.76bb7c85457df8be33f861fbe0b1eba0.png, attachment:automations-before-light-1440.052286c91f09aebdfa2e89f932e603a5.png, attachment:automations-before-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png, attachment:automations-before-light-390.961c03c2b62714a089cc3cc9ae6fb53e.png, attachment:config-automation-before-dark-1440.d8b91b00f21ab5a3554f4d651e21af43.png, attachment:config-automation-before-dark-1920.f5dfe6e416af8b498addde697e518e0d.png, attachment:config-automation-before-dark-390.ea50417842c0086399b60c4bfc07aade.png, attachment:config-automation-before-light-1440.c234f0c1c32ddde95bf5c7dd5c9032da.png, attachment:config-automation-before-light-1920.307bb3878aede46022a41b703388d5e4.png, attachment:config-automation-before-light-390.9c3d95410d3bcd3f78ff7e5fb4cfcca6.png, attachment:config-git-before-dark-1440.e644b5829162be51cb479eec10bc1b4e.png, attachment:config-git-before-dark-1920.5fe5125362655087dab1f23189dde505.png, attachment:config-git-before-dark-390.60f7b1c5a916f26a16206e373e337d00.png, attachment:config-git-before-light-1440.bd95a9ddd0ea4578507979477ca8ca75.png, attachment:config-git-before-light-1920.e83b5890b35d8d35941a008f04d26b04.png, attachment:config-git-before-light-390.d1ea524e4d004135850937025cf67246.png, attachment:config-people-before-dark-1440.89065493c7b12a2eae5ddae41f618f5e.png, attachment:config-people-before-dark-1920.188ec64fdd9e3a9ea2e6c22ad4a1c049.png, attachment:config-people-before-dark-390.a53bc4073cf6becfd1cdc90a59165982.png, attachment:config-people-before-light-1440.a9ca05e2ba439d8f1892ecef9f407f56.png, attachment:config-people-before-light-1920.931c3e306ec486ed5f3306cd8562d5d4.png, attachment:config-people-before-light-390.339cdd20d4e9ef27315d2c4021b2b2cf.png, attachment:insights-before-dark-1440.409fc82c5d4a26cd0bf55710b44eb046.png, attachment:insights-before-dark-1920.a825f8a34944dc766e89ab03322bf187.png, attachment:insights-before-dark-390.f7f39d7c9fef54a7ab3a4eb774a81754.png, attachment:insights-before-light-1440.ec32908ff81ac3f071b614d1a886993c.png, attachment:insights-before-light-1920.ac4bcf63ca875b3cb1c010adfb467c6d.png, attachment:insights-before-light-390.818e99eb1a5b2c1a885611534b60ad98.png, attachment:preferences-before-dark-1440.761cb48a26c7e7178c737e0b75c5354e.png, attachment:preferences-before-dark-1920.a4e3ec281a85ca4a19f55ffad70f008c.png, attachment:preferences-before-dark-390.251f3c54f308c64c1ff23ed2e80da69e.png, attachment:preferences-before-light-1440.827bf2964eb378381e687ca4dbd52711.png, attachment:preferences-before-light-1920.231388b216a87a3ec2f6a428896af51c.png, attachment:preferences-before-light-390.4810aa80551714d1c6686e9aeecbf35d.png, attachment:sprint-analytics-before-dark-1440.450a8bfd890aec5fadbc73b554a88b23.png, attachment:sprint-analytics-before-dark-1920.d5db7cae83cace9ad309578de102277f.png, attachment:sprint-analytics-before-dark-390.7a09b307e8698269d12872f2f4cb13c2.png, attachment:sprint-analytics-before-light-1440.e6fbb31ba1402ed57b5619bdc5cd6ebe.png, attachment:sprint-analytics-before-light-1920.772b35aab90a1a95d5a21de37e3a596d.png, attachment:sprint-analytics-before-light-390.5aa823926d54737260f17306a8837fd6.png, attachment:task-charts-before-dark-1440.799a22e670b2ff01c4bc8af96ed4ee65.png, attachment:task-charts-before-dark-1920.cf4c1b7483257aafaa02f8ec1cd253f3.png, attachment:task-charts-before-dark-390.2fb234a5a84e642facd4641e72f87f4e.png, attachment:task-charts-before-light-1440.8a3882305e187e7bef4be382c42cd079.png, attachment:task-charts-before-light-1920.73ede1fa1e5119491bc7a2bd6d2db1bf.png, attachment:task-charts-before-light-390.06c559a2e2f159fa89de6ec0d0243025.png, attachment:tasks-before-dark-1440.8a117e97f508b87ea148e9c35d4c5b38.png, attachment:tasks-before-dark-1920.3cc50c3252f50c7c61ebfa75f0868187.png, attachment:tasks-before-dark-390.40d52feee9c71a5ac1e41361554ff44f.png, attachment:tasks-before-light-1440.38bcaa9a18d2dbbd1a9fef18bca70948.png, attachment:tasks-before-light-1920.168b25a21710f262ce9fc2ea2485d3c9.png, attachment:tasks-before-light-390.8eab05b1447dbdd7d92c3738733e753e.png
+- at: 2026-12-29T09:56:31.798623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:assignee-picker-after-dark-1440.f72931e3dbd3fc2e7488ae631efc7cfe.png, attachment:assignee-picker-after-dark-1920.0428f78df70d2600d6c1a9fba524032e.png, attachment:assignee-picker-after-dark-390.17e5d8a13945820c55d6a6840a279f30.png, attachment:assignee-picker-after-light-1440.cad637a1f84c5bcd5f8d56b0e7a69600.png, attachment:assignee-picker-after-light-1920.ace5c04d1a42331efe79be4e4a1ffc85.png, attachment:assignee-picker-after-light-390.a50eb5399a0596eeb3d52d5125fcd79d.png, attachment:automations-after-dark-1440.19b65281e1f051e3c29b77316e7125c5.png, attachment:automations-after-dark-1920.939b53d17f60ead011070324d5fd1acc.png, attachment:automations-after-dark-390.76bb7c85457df8be33f861fbe0b1eba0.png, attachment:automations-after-light-1440.052286c91f09aebdfa2e89f932e603a5.png, attachment:automations-after-light-1920.46721d00d6c37bdd79bc0c98bc6fd4c1.png, attachment:automations-after-light-390.961c03c2b62714a089cc3cc9ae6fb53e.png, attachment:config-automation-after-dark-1440.d8b91b00f21ab5a3554f4d651e21af43.png, attachment:config-automation-after-dark-1920.f5dfe6e416af8b498addde697e518e0d.png, attachment:config-automation-after-dark-390.ea50417842c0086399b60c4bfc07aade.png, attachment:config-automation-after-light-1440.c234f0c1c32ddde95bf5c7dd5c9032da.png, attachment:config-automation-after-light-1920.307bb3878aede46022a41b703388d5e4.png, attachment:config-automation-after-light-390.9c3d95410d3bcd3f78ff7e5fb4cfcca6.png, attachment:config-git-after-dark-1440.e644b5829162be51cb479eec10bc1b4e.png, attachment:config-git-after-dark-1920.5fe5125362655087dab1f23189dde505.png, attachment:config-git-after-dark-390.60f7b1c5a916f26a16206e373e337d00.png, attachment:config-git-after-light-1440.bd95a9ddd0ea4578507979477ca8ca75.png, attachment:config-git-after-light-1920.e83b5890b35d8d35941a008f04d26b04.png, attachment:config-git-after-light-390.d1ea524e4d004135850937025cf67246.png, attachment:config-people-after-dark-1440.b8836b079d76ae0a8cf814f9bd27f549.png, attachment:config-people-after-dark-1920.188ec64fdd9e3a9ea2e6c22ad4a1c049.png, attachment:config-people-after-dark-390.a53bc4073cf6becfd1cdc90a59165982.png, attachment:config-people-after-light-1440.c34f570cebf21a722873e165a3bfd9f4.png, attachment:config-people-after-light-1920.186fc78e414f7c3965220dff4adaf0f1.png, attachment:config-people-after-light-390.339cdd20d4e9ef27315d2c4021b2b2cf.png, attachment:insights-after-dark-1440.409fc82c5d4a26cd0bf55710b44eb046.png, attachment:insights-after-dark-1920.a825f8a34944dc766e89ab03322bf187.png, attachment:insights-after-dark-390.f7f39d7c9fef54a7ab3a4eb774a81754.png, attachment:insights-after-light-1440.ec32908ff81ac3f071b614d1a886993c.png, attachment:insights-after-light-1920.ac4bcf63ca875b3cb1c010adfb467c6d.png, attachment:insights-after-light-390.818e99eb1a5b2c1a885611534b60ad98.png, attachment:preferences-after-dark-1440.761cb48a26c7e7178c737e0b75c5354e.png, attachment:preferences-after-dark-1920.a4e3ec281a85ca4a19f55ffad70f008c.png, attachment:preferences-after-dark-390.251f3c54f308c64c1ff23ed2e80da69e.png, attachment:preferences-after-light-1440.827bf2964eb378381e687ca4dbd52711.png, attachment:preferences-after-light-1920.231388b216a87a3ec2f6a428896af51c.png, attachment:preferences-after-light-390.4810aa80551714d1c6686e9aeecbf35d.png, attachment:sprint-analytics-after-dark-1440.450a8bfd890aec5fadbc73b554a88b23.png, attachment:sprint-analytics-after-dark-1920.d5db7cae83cace9ad309578de102277f.png, attachment:sprint-analytics-after-dark-390.7a09b307e8698269d12872f2f4cb13c2.png, attachment:sprint-analytics-after-light-1440.e6fbb31ba1402ed57b5619bdc5cd6ebe.png, attachment:sprint-analytics-after-light-1920.772b35aab90a1a95d5a21de37e3a596d.png, attachment:sprint-analytics-after-light-390.5aa823926d54737260f17306a8837fd6.png, attachment:task-charts-after-dark-1440.ad97b2293858d579e9fa0e3c05876450.png, attachment:task-charts-after-dark-1920.cf4c1b7483257aafaa02f8ec1cd253f3.png, attachment:task-charts-after-dark-390.b01ea5bec5973c570f853dc7fa86d026.png, attachment:task-charts-after-light-1440.8a3882305e187e7bef4be382c42cd079.png, attachment:task-charts-after-light-1920.73ede1fa1e5119491bc7a2bd6d2db1bf.png, attachment:task-charts-after-light-390.06c559a2e2f159fa89de6ec0d0243025.png, attachment:tasks-after-dark-1440.8a117e97f508b87ea148e9c35d4c5b38.png, attachment:tasks-after-dark-1920.3cc50c3252f50c7c61ebfa75f0868187.png, attachment:tasks-after-dark-390.40d52feee9c71a5ac1e41361554ff44f.png, attachment:tasks-after-light-1440.38bcaa9a18d2dbbd1a9fef18bca70948.png, attachment:tasks-after-light-1920.168b25a21710f262ce9fc2ea2485d3c9.png, attachment:tasks-after-light-390.8eab05b1447dbdd7d92c3738733e753e.png
+- at: 2026-12-29T09:56:33.070308+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, ui
+- at: 2026-12-29T09:57:09.087719+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T10:33:15.640876+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

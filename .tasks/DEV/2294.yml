@@ -1,0 +1,159 @@
+title: 'Help pages contradict lotar: LOTAR_DEFAULT_REPORTER against the project''s default reporter, and when auto.populate_members adds names'
+status: Merging
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-12-29T09:50:37.600423+00:00
+modified: 2026-12-29T10:33:45.865441+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2289
+  - DEV-2293
+comments:
+- date: 2026-12-29T10:24:30.374785+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2293 (`a1356095e` on `agent/DEV-2293`, finished, not merged): it edits the same `auto.populate_members` bullets and members note in `docs/help/config.md`, plus `precedence.md` and `environment.md`.
+
+    - Whoever merges second resolves the conflict.
+    - "Added with or without strict members" holds only for a list in the project's config or `.tasks/config.yml`, or when there is none. After DEV-2293, a list from outside the repository's files never gets the name, and strict members refuse it.
+    - DEV-2293 adds the section "Where a new name is written" to `config.md`; the bullets can link to it.
+- date: 2026-12-29T10:27:06.672138+00:00
+  author: claude
+  text: |-
+    The help pages now match what lotar does; no behaviour changed.
+
+    - `docs/help/precedence.md` and `docs/help/environment.md`: `LOTAR_DEFAULT_REPORTER` wins over the project's `default.reporter`, also for a new ticket's reporter.
+    - `docs/help/config.md`: both `auto.populate_members` bullets say "with or without `default.strict_members`".
+    - The search found one more wrong line, also fixed: the `@me` bullet in `config.md` said project config outranks the environment for a new ticket's reporter.
+    - Checked in a scratch project, strict members off and on: `Reporter: envrep` despite `default.reporter: projrep`, and the new names were added to `members` both times.
+    - Overlap: DEV-2293 (in progress, not on main) rewrites the same two `auto.populate_members` bullets and the `auto_populate_members` row in `environment.md`. Whichever merges second may get a small conflict; DEV-2293's wording fits this change. I told its thread.
+  report:
+    commits:
+    - hash: 3251aa9f2
+      what: help pages corrected
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261229T102337.740Z-13
+- date: 2026-12-29T10:33:22.798272+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `3251aa9f2` (`docs/help/config.md`, `docs/help/environment.md`, `docs/help/precedence.md`) against `main` (`cba113474`), `DEV-2294`, and related `DEV-2289` / `DEV-2293`; no behaviour changes or stray files.
+    - Verified all "Done when" items: `precedence.md` and `environment.md` state `LOTAR_DEFAULT_REPORTER` wins over project `default.reporter` for new tickets too; both `auto.populate_members` bullets in `config.md` cover with and without `default.strict_members`; the extra fix to the `@me` bullet in `config.md` removes the remaining contradiction.
+    - Searched `docs/help`, `README.md`, and `site` for `default_reporter`, `default.reporter`, `LOTAR_DEFAULT_REPORTER`, and `populate_members`: no remaining contradictions found.
+    - Confirmed both behaviours in a scratch project (`Reporter: envrep` over `default.reporter: projrep`, and `members` populated without `default.strict_members`).
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint` and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed) both passed.
+    - No findings or follow-up tickets filed. Overlap with `DEV-2293` (currently `Merging`) in `docs/help/config.md` is already noted on both tickets.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: scratch project verification
+      result: passed
+  job: job-20261229T103116.992Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa42b4e0988da00581d26aa2ce225e13efad546c70edf6c6871a46497845e851
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81d74ec885621668b098894fb17e2b70b36f386276c150b8132ce90b37f001c7
+description: |-
+  Three help pages contradict what lotar does. Checked with `0.18.0-next.85` in scratch projects.
+
+  - **Reporter of a new ticket:** `docs/help/precedence.md` (Automation semantics, `auto.set_reporter`) says "project over environment", and `docs/help/environment.md` (row `default_reporter`) says the variable is "a default reporter for new tickets below project config". In fact `LOTAR_DEFAULT_REPORTER=envrep lotar add x` in a project with `default.reporter: projrep` gives `Reporter: envrep`. That is the intended order: `docs/help/identity.md` and the precedence list at the top of `precedence.md` say the environment comes first.
+  - **`auto.populate_members`:** `docs/help/config.md` says in two places (the `auto.populate_members` bullets) that new names are added "when strict members are enabled". In fact they are added without strict members too: in a new project `lotar add one --assignee bob` writes `members: [ann, bob]`.
+
+  ## Done when
+
+  - [x] `precedence.md` and `environment.md` say that `LOTAR_DEFAULT_REPORTER` wins over the project's `default.reporter` for a new ticket's reporter too.
+  - [x] Both `auto.populate_members` bullets in `config.md` say it works with and without strict members.
+  - [x] A search of `docs/help`, `README.md` and `site` for `default_reporter`, `default.reporter`, `LOTAR_DEFAULT_REPORTER` and `populate_members` finds no other line that says otherwise.
+  - [x] No change to lotar's behaviour.
+tags:
+- docs
+- spare
+- small-diff
+history:
+- at: 2026-12-29T09:50:42.830445+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-29T09:51:45.934030+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-29T09:51:47.147964+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T10:24:06.980928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T10:24:09.389679+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa42b4e0988da00581d26aa2ce225e13efad546c70edf6c6871a46497845e851
+- at: 2026-12-29T10:24:31.395532+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2293"]}'
+- at: 2026-12-29T10:27:05.554031+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff
+- at: 2026-12-29T10:27:44.649425+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-29T10:32:19.497890+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81d74ec885621668b098894fb17e2b70b36f386276c150b8132ce90b37f001c7
+- at: 2026-12-29T10:33:25.088802+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, review-passed
+- at: 2026-12-29T10:33:45.865441+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+fix_provider: claude

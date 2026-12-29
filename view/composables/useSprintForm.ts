@@ -186,26 +186,35 @@ export function useSprintForm() {
         return payload
     }
 
-    /**
-     * Update payload; blanks clear the stored value. Dates and the grace
-     * period are sent only when edited: the server checks what it is sent,
-     * and an older sprint may hold values it would refuse.
-     */
-    function updatePayload(sprint: number, label: string): SprintUpdateRequest {
-        const payload: SprintUpdateRequest = {
-            sprint,
-            label,
-            goal: toTrimmedString(form.goal),
-            notes: toStringValue(form.notes),
-            capacity_points: parseNumberInput(form.capacity_points),
-            capacity_hours: parseNumberInput(form.capacity_hours),
+    /** The fields saved one by one, as the server takes them. */
+    function plainFields(state: SprintFormState) {
+        return {
+            label: toTrimmedString(state.label),
+            goal: toTrimmedString(state.goal),
+            notes: toStringValue(state.notes),
+            capacity_points: parseNumberInput(state.capacity_points),
+            capacity_hours: parseNumberInput(state.capacity_hours),
+            overdue_after: toTrimmedString(state.overdue_after),
         }
+    }
+
+    /**
+     * Update payload with only the fields the user changed; blanks clear the
+     * stored value. Someone else may have changed the others since the form
+     * opened, and an older sprint may hold values the server would refuse.
+     * Start, end and plan length go together.
+     */
+    function updatePayload(sprint: number): SprintUpdateRequest {
+        const before = filled && plainFields(filled)
+        const changed = Object.entries(plainFields(form)).filter(
+            ([field, value]) => value !== before?.[field as keyof typeof before],
+        )
+        const payload: SprintUpdateRequest = { sprint, ...Object.fromEntries(changed) }
         if (edited('starts_at', 'ends_at', 'plan_length')) {
             payload.plan_length = lengthToSend()
             payload.ends_at = timeToSend(form.ends_at, plainDates.planned_end ?? plainDates.computed_end) ?? ''
             payload.starts_at = timeToSend(form.starts_at, plainDates.planned_start) ?? ''
         }
-        if (edited('overdue_after')) payload.overdue_after = toTrimmedString(form.overdue_after)
         return payload
     }
 

@@ -1,11 +1,11 @@
 title: A merge check that fails because the network or DNS is down starts a merge agent instead of waiting and running again
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T09:30:41.585252+00:00
-modified: 2026-12-29T09:33:21.932214+00:00
+modified: 2026-12-29T10:40:27.680252+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +14,72 @@ relationships:
   - DEV-2243
   - DEV-1854
   - DEV-1863
+  - DEV-2288
+  - DEV-2285
+  - DEV-2297
+comments:
+- date: 2026-12-29T09:48:22.837103+00:00
+  author: claude
+  text: |-
+    A merge check that fails because the network or DNS is down now waits for the network and runs again, without a merge agent.
+
+    - **When it waits:** the check failed twice, the rerun's output shows a network error, and `git ls-remote` can't reach the main branch's remote.
+    - **Meanwhile:** the check lock and the merge slot are free, and the ticket stays as it is. Cancelling ends the wait.
+    - **After it:** only that check and the later ones run. If main moved, the merge rebases and runs all checks; if the branch moved, it hands off.
+    - **Network already back (STAF-349):** the check runs once more, and that result decides.
+    - **Limit:** 2 hours per check (my choice), set with `LOTAR_MERGE_NETWORK_WAIT`; `0` turns the wait off. Then it hands off and says how long it waited and for which remote.
+    - **Shared check run:** a network failure doesn't halve the group.
+    - **As today:** other failures, a full disk or signing error in the output, and a repo without a remote. A failed `install` doesn't wait either.
+    - **Not the paused queue:** it would hold other jobs and run every check again.
+
+    Code in `merge/network.rs`, docs in `docs/help/agent.md`. The new tests failed before the fix. The tests simulate the outage; no real one was tried.
+
+    Overlap: DEV-2285 also edits `merge.rs`, `docs/help/agent.md` and `dev605_merge_without_agent_test.rs`, in other places; whichever lands second rebases. No conflict with main now.
+  report:
+    commits:
+    - hash: 5214a6d32
+      what: merge checks wait for the network and run again
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: before the commit; after it only a code comment was rewrapped, checked with rustfmt
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests
+    - command: cargo nextest run (agent_job_service, dev605, dev2243, dev604, dev797, dev592, dev626)
+      result: passed
+      reason: 522 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review
+  job: job-20261229T093323.595Z-13
+- date: 2026-12-29T10:01:39.708033+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read commit `5214a6d32` on `agent/DEV-2286` (14 files, `+620/-72`), `DEV-2286`, related tickets (`DEV-1862`, `DEV-2243`, `DEV-2282`, `DEV-2285`, `DEV-2288`), `crates/lotar-agent/src/services/agent_job_service/merge/network.rs`, `merge.rs`, `merge/group.rs`, `dispatch.rs`, `pause.rs`, `run.rs`, `docs/help/agent.md`, and the new unit/integration tests.
+    - All `## Done when` items are met: two-failure network detection + `git ls-remote` probe on the main branch's remote (no hard-coded hosts/tools/repos; repos without a remote hand off as before), freeing check lock and merge slot without mutating the ticket, resuming from the failed check (or rebasing if main moved / handing off if the branch moved), STAF-349 immediate-recovery single extra run, 2 h cap (`LOTAR_MERGE_NETWORK_WAIT`, `0` disables waiting) documented in `docs/help/agent.md`, full-disk/signing exclusion via `pause_cause_in`, cancel handling, and shared check groups (`DEV-2243`) not halving or recording a failed group on network stops.
+    - Reruns after `node ~/Development/standards/scripts/worktree.ts create` all passed with a clean worktree: `npm run lint`, `npm run test:changed` (76 smoke tests + `docLinks.spec.ts`), and 470 targeted Rust tests via `cargo nextest`.
+    - No blocking or minor findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 UI unit spec + 9 smoke specs (76 tests)
+    - command: cargo nextest run --cargo-profile dev -E 'test(/agent_job_service::|^dev605_merge_without_agent_test::|^dev2243_merge_group_test::/)'
+      result: passed
+      reason: 470 tests
+  job: job-20261229T095439.421Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d757a3b772aed17cafb8be898ea4f5986e14b91dbf2d3eac784173420d41455
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4599688b4c2f1be260c7e9a44af3b3efd09ca8a96accdc4f31cec2cccc27c913
 description: |-
   When the machine has no network or DNS, a merge check that downloads something fails, its immediate rerun fails too, and lotar hands the merge to a merge agent as if the work were broken. The work is fine: the same check passes later on the same code. The agent run is wasted, and if the provider's API is unreachable too, the merge job fails or pauses on top.
 
@@ -41,16 +107,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: a check fails twice with `Could not resolve host`, the remote can't be reached, then both work again; the merge completes without a merge agent.
-  - [ ] STAF-349's case works too: the network is back by the time lotar looks. The check runs once more, and its result decides.
-  - [ ] While it waits, the merge holds neither the machine's check lock nor the merge slot, and the ticket keeps its status, assignee and tags.
-  - [ ] After the wait only the failed check and those after it run again, as long as the branch and main haven't moved.
-  - [ ] The wait has a limit, written in the docs. After it, lotar hands off as today, and the comment says how long it waited and for what.
-  - [ ] Which wins: a check that fails for another reason hands off as today, also when its output mentions a network error but the network works and the extra run fails again. A full disk or signing failure pauses as today.
-  - [ ] A shared check run (DEV-2243) that fails this way doesn't count as a failed group, so the group isn't halved.
-  - [ ] The job log and the comment say what lotar waits for. Cancelling the job ends the wait.
-  - [ ] No host, tool or repo name is hard-coded; a repo without a remote behaves as today.
-  - [ ] `docs/help/agent.md` ("lotar's own merge", step 2, and "Paused queue" if it is used) describes it.
+  - [x] A failing test first: a check fails twice with `Could not resolve host`, the remote can't be reached, then both work again; the merge completes without a merge agent.
+  - [x] STAF-349's case works too: the network is back by the time lotar looks. The check runs once more, and its result decides.
+  - [x] While it waits, the merge holds neither the machine's check lock nor the merge slot, and the ticket keeps its status, assignee and tags.
+  - [x] After the wait only the failed check and those after it run again, as long as the branch and main haven't moved.
+  - [x] The wait has a limit, written in the docs. After it, lotar hands off as today, and the comment says how long it waited and for what.
+  - [x] Which wins: a check that fails for another reason hands off as today, also when its output mentions a network error but the network works and the extra run fails again. A full disk or signing failure pauses as today.
+  - [x] A shared check run (DEV-2243) that fails this way doesn't count as a failed group, so the group isn't halved.
+  - [x] The job log and the comment say what lotar waits for. Cancelling the job ends the wait.
+  - [x] No host, tool or repo name is hard-coded; a repo without a remote behaves as today.
+  - [x] `docs/help/agent.md` ("lotar's own merge", step 2, and "Paused queue" if it is used) describes it.
 tags:
 - spare
 history:
@@ -75,3 +141,67 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T09:34:18.516269+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T09:34:22.513880+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d757a3b772aed17cafb8be898ea4f5986e14b91dbf2d3eac784173420d41455
+- at: 2026-12-29T09:40:56.654437+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2288"]}'
+- at: 2026-12-29T09:45:08.746298+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2285"]}'
+- at: 2026-12-29T09:48:22.569065+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2026-12-29T09:48:38.422819+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T09:54:52.016469+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4599688b4c2f1be260c7e9a44af3b3efd09ca8a96accdc4f31cec2cccc27c913
+- at: 2026-12-29T10:02:12.701258+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T10:02:13.760112+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-29T10:40:27.680252+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2297"]}'
+fix_provider: claude

@@ -126,9 +126,9 @@ describe('sprint dates without a time, browser west of the server (DEV-1799)', (
         expect([form.starts_at, form.ends_at]).toEqual(['2026-12-21T00:00', '2026-12-25T00:00'])
 
         form.ends_at = '2026-12-28T00:00'
-        expect(updatePayload(1, 'Winter')).toMatchObject({ starts_at: '2026-12-21', ends_at: '2026-12-28' })
+        expect(updatePayload(1)).toMatchObject({ starts_at: '2026-12-21', ends_at: '2026-12-28' })
         form.ends_at = '2026-12-28T18:00'
-        expect(updatePayload(1, 'Winter')).toMatchObject({
+        expect(updatePayload(1)).toMatchObject({
             starts_at: '2026-12-21',
             ends_at: new Date(2026, 11, 28, 18).toISOString(),
         })
@@ -146,7 +146,7 @@ describe('sprint dates without a time, browser west of the server (DEV-1799)', (
             dates: { planned_start: '2026-12-21', computed_end: '2026-12-28' },
         })
         form.ends_at = '2026-12-30T00:00'
-        expect(updatePayload(1, 'Winter')).toMatchObject({ starts_at: '2026-12-21', ends_at: '2026-12-30' })
+        expect(updatePayload(1)).toMatchObject({ starts_at: '2026-12-21', ends_at: '2026-12-30' })
     })
 
     it('the edit form keeps timestamps as timestamps, and forgets the last sprint', () => {
@@ -155,7 +155,7 @@ describe('sprint dates without a time, browser west of the server (DEV-1799)', (
         fillFormFromSprint(sprint())
         expect(form.starts_at).toBe('2026-12-20T15:00')
         form.starts_at = '2026-12-20T00:00'
-        expect(updatePayload(1, 'Winter').starts_at).toBe(new Date(2026, 11, 20).toISOString())
+        expect(updatePayload(1).starts_at).toBe(new Date(2026, 11, 20).toISOString())
 
         fillFormFromSprint(sprint({ dates }))
         resetForm()

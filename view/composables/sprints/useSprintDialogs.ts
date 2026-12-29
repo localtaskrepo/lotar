@@ -193,7 +193,13 @@ export function useSprintDialogs(options: {
                     response.warnings.forEach((warning) => showToast(`Warning: ${warning}`))
                 }
             } else if (modal.sprintId !== null) {
-                const response = await api.sprintUpdate(updatePayload(modal.sprintId, trimmedLabel))
+                const payload = updatePayload(modal.sprintId)
+                if (Object.keys(payload).length === 1) {
+                    submitting.value = false
+                    closeModal()
+                    return
+                }
+                const response = await api.sprintUpdate(payload)
                 showToast(`Updated ${response.sprint.display_name}`)
                 if (response.warnings?.length) {
                     response.warnings.forEach((warning) => showToast(`Warning: ${warning}`))

@@ -1,0 +1,74 @@
+title: 'history-by-field, time-in-status and effort --transitions show status changes that never happened after a branch merge: a Done ticket counts as Todo'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T10:30:48.279432+00:00
+modified: 2026-12-29T10:33:42.009421+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2295
+description: |-
+  When a ticket was changed on two git branches that were later merged, three commands report status changes that never happened. A ticket that is Done can count as Todo from then on.
+
+  Reproduced with `0.18.0-next.86` in a scratch repository, one try, with set commit dates:
+
+  - 1 Dec: ticket created (`Todo`), branch `br` started
+  - 5 Dec, `main`: status set to `Done`
+  - 10 Dec, `br`: priority set to `High` (the ticket is still `Todo` there)
+  - 12 Dec: `br` merged into `main`, conflict resolved to `Done` and `High`
+
+  Results on `main`:
+
+  - `lotar task history-by-field status 1` lists `Done → Todo` in the branch's commit. That commit only changed the priority, as `lotar task diff 1 --fields` says.
+  - `lotar stats time-in-status --since 2026-12-01 --until 2026-12-28` gives 120 h `Done` and 550 h `Todo`.
+  - `lotar stats effort --transitions Todo --since 2026-12-08` counts the ticket as moved to `Todo`.
+
+  A second try: a status chosen only while resolving the merge conflict (file says `InProgress`, both sides said `Done`) appears in neither `history-by-field` nor `time-in-status`, which keeps counting `Done`.
+
+  Not affected in a test: a ticket changed on one branch only, then merged. By reading the code: the web UI's Insights use the history saved in the ticket, not git.
+
+  ## Cause
+
+  `GitHistory::list_commits_for_task` (`crates/lotar-lib/src/services/git_history/commits.rs`) returns the commits of all branches as one list, without merge commits. These callers then compare neighbours in that list as if each followed the other:
+
+  - `handle_history_by_field` in `crates/lotar-lib/src/cli/handlers/task/history.rs`
+  - `status_durations` in `crates/lotar-lib/src/cli/handlers/stats/status.rs`
+  - the `--transitions` filter in `crates/lotar-lib/src/cli/handlers/stats/effort.rs`
+
+  ## Proposed rule (the agent's, not the owner's)
+
+  A commit changes a field only when its version differs from its own parent's version, as `task diff --fields` already compares. After a merge commit, the merged version counts from the merge's date. One shared helper serves all three callers.
+
+  ## Done when
+
+  - [ ] A failing test comes first, with the history above and fixed commit dates.
+  - [ ] `history-by-field` (`status`, `priority`, `assignee`, `tags`) lists no change that the named commit didn't make; for the example, `status` has only `Todo → Done`.
+  - [ ] `stats time-in-status` and `stats status <ID> --time-in-status` count the example as `Done` from 5 Dec on.
+  - [ ] `stats effort --transitions Todo` leaves the example out; `--transitions Done` over 5 Dec still includes it.
+  - [ ] A value chosen only in the merge commit counts from the merge's date in all three, and `history-by-field` names the merge commit for it.
+  - [ ] A ticket changed on one branch only keeps the results and dates it has today, with a test. So do tickets that were archived or moved to another project.
+  - [ ] A commit whose ticket file can't be read, such as one with conflict markers, still doesn't fail the command.
+  - [ ] `lotar task history` and `lotar task diff` keep leaving out merge commits, as `docs/help/history.md` says.
+  - [ ] `docs/help/history.md` and `docs/help/stats.md` say how merged branches count.
+tags:
+- spare
+history:
+- at: 2026-12-29T10:30:53.252827+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T10:33:40.750796+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T10:33:42.009421+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

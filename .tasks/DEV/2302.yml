@@ -1,0 +1,64 @@
+title: A failed group of merges is halved and rechecked up to 8 times, though the first log names the tickets at fault
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-29T10:39:58.559992+00:00
+modified: 2026-12-29T10:40:24.272357+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-2243
+  - DEV-2297
+description: |-
+  When merges share one check run (DEV-2243) and it fails, lotar halves the group blindly and runs each size twice. On 2026-12-29 the first log already named the files at fault each time in gairola, and four merges still spent 96 minutes on 20 check runs under the machine's check lock. Found in DEV-2297.
+
+  ## Seen on 2026-12-29 in gairola
+
+  The same test failed: "the test files of a run share one browser". Its message lists the test files that break the rule, and every list was in the first log.
+
+  | Merge | Runs | Time | Named in the first log |
+  | --- | --- | --- | --- |
+  | G-484 | 8 (groups of 8, 4, 2, then alone) | 27 min | 5 files, one of them G-484's own |
+  | G-469 | 6 (8, 4, 2) | 33 min | 2 files |
+  | G-507 | 4 (8, 4) | 25 min | 3 files |
+  | G-38 | 2 (8) | 11 min | 1 file |
+
+  - The first runs took 28 of the 96 minutes. The rest repeated or narrowed down the failure.
+  - G-484's fix agent found that G-456, G-457, G-462 and G-467 each add such a file too. All four were in its first group.
+  - In G-469, two of the six runs failed on 30 s test timeouts instead, so a failure in a group isn't always the tickets' fault.
+  - Logs: `~/Development/gairola/.tasks/@agent-logs/`, `job-20261229T084713.582Z-31`, `job-20261229T061641.741Z-17`, `job-20261229T092450.694Z-16` and `job-20261229T075521.904Z-2`, each `.check-<n>.log`.
+
+  ## Cause
+
+  - `check_group` in `crates/lotar-agent/src/services/agent_job_service/merge/group.rs` keeps only the first line of the failure. `leaving` then drops the later half of the group, whatever the output says.
+  - Each check that fails in a group is rerun before the group is made smaller, though the smaller group runs it again anyway.
+
+  ## Proposed fix
+
+  An agent's proposal, not an owner decision:
+
+  - **Take out the named tickets.** Compare the files named in the failed output with the files each ticket of the group changes. A ticket that alone in the group changes a named file leaves it, and the rest is checked next. Match whole paths, or a file name only when a single changed file has it.
+  - **A name is a hint, not a verdict.** A ticket that was taken out stays queued and is checked in its own merge. Only a failure there sends it to the merge agent, as today.
+  - **Halve as now** when the output names no such file, or names files of every ticket in the group.
+  - **Decide about the rerun in a group.** Without it, a failure that names tickets costs one run instead of two. A flaky failure would then make a group smaller for nothing, so keep the rerun when nothing is named.
+
+  ## Done when
+
+  - [ ] A failed group whose output names files that only some of its tickets change is checked again without those tickets; a test covers one and several named tickets
+  - [ ] The merge that runs the checks can be the named one: it then checks alone, and the others stay queued; a test covers it
+  - [ ] Output that names no changed file, or files of all tickets, halves the group as now; a test covers it
+  - [ ] A ticket that was taken out goes to the merge agent only after its own checks fail
+  - [ ] The next merges don't put the named tickets back into a group until their branch changes, as with failed groups now
+  - [ ] The merge comment says which tickets left the group and which file named them
+  - [ ] Whether a group's failure is rerun first is decided, with the reason in the ticket, and tested
+  - [ ] `docs/help/agent.md`, "One run for several waiting merges", describes it
+  - [ ] Nothing in the code assumes a test runner or this owner's repos
+tags:
+- agent-jobs
+history:
+- at: 2026-12-29T10:40:24.272357+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
