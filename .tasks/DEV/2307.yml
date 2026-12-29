@@ -1,0 +1,39 @@
+title: A rule's agent provider and model use the ticket's fields from before the event
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T11:06:20.667681+00:00
+modified: 2026-12-29T11:20:32.638336+00:00
+effort: 2.29pt
+description: |-
+  Found (STD-1587, 2026-12-29, 0.18.0-next.87): a `created` or `updated` rule sets `custom_fields.provider: claudeAgent`; a later rule in the same event starts @fix with `agent: { provider: "${{ticket.field:provider}}" }`. The ticket gets the field, the queued job gets no provider and runs on the profile's. `AgentRunSettings::from_action` expands provider and model from the ticket as the event fired; `prompt` keeps `${{ticket.*}}` for the job's start (DEV-843). The same for `lotar add --assignee @fix`, whose settings are filled in before the created rules run.
+
+  standards works around it with one more start rule per event ("... on the host" in configs/lotar/automation.yml); only `lotar add --assignee @fix` stays open there.
+
+  Check: the paths of `scripts/outside-issues.test.ts` in standards, test "a ticket that needs the host queues its first job on the normal instance".
+
+  Done when:
+  - [ ] a job a rule or an assignment starts takes provider and model from the ticket's fields after the event's rules ran
+  - [ ] also for `lotar add --assignee @fix`
+  - [ ] docs/help/automation.md says when each agent setting is filled in
+tags:
+- spare
+history:
+- at: 2026-12-29T11:07:21.065630+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T11:20:31.637024+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T11:20:32.638336+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

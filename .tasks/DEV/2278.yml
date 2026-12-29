@@ -1,15 +1,18 @@
 title: A job held for open prerequisites starts before the ticket's due date once they are done
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T08:36:51.061981+00:00
-modified: 2026-12-29T10:54:26.906902+00:00
+modified: 2026-12-29T11:25:41.114080+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2280
+  - DEV-2279
+  - DEV-1523
+  - DEV-2298
+  - DEV-2302
 comments:
 - date: 2026-12-29T08:59:37.994200+00:00
   author: claude
@@ -66,9 +69,56 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261229T085950.642Z-4
+- date: 2026-12-29T11:12:39.012973+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2278` is in `main`.
+
+    - The lotar process that pushed `aaf4b549ddd8` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - Waited 4 min after CI for the merge of DEV-2279 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 79 min on `aaf4b549ddd8`: https://github.com/localtaskrepo/lotar/actions/runs/52493537166
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2278` onto `main` (`6f8ad3091cdd`): `9bc6d5113017`
+    - The CI run passed on `aaf4b549ddd8`, and the rebase onto `main` was clean: `9bc6d5113017` landed without a new run
+    - Fast-forwarded `main` to `9bc6d5113017`
+    - Amended the pending `.tasks` changes into the merged commit: `ccdeefd8e7e8`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2271.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent-queue:held-job-ignores-due-date]`
+  report:
+    commits:
+    - hash: ccdeefd8e
+      what: DEV-2278 A job held for open prerequisites starts before the ticket's due date once they are done
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52493537166, on `aaf4b549ddd8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52493537166, on `aaf4b549ddd8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52493537166, on `aaf4b549ddd8` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-29T11:16:56.034276+00:00
+  author: automation
+  text: DEV-2278 is on main (`@localtaskrepo/lotar` at `ccdeefd8e`, `step lotar` at `ccdeefd8e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ccdeefd8e7e81600992718bda388b5a40a414d7c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76f9b0b98c740abf8654cf1bef6bf124488fa8e89c4565c599031fc7561bddfe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7423388ac23747ce92409ecc1a7ee29af1ad085419a9db4ac6cfd896ffccfb16
+releases:
+- 34
 description: |-
   Found on STD-1574 (standards), 2026-12-29.
 
@@ -82,7 +132,6 @@ description: |-
 tags:
 - health
 - spare
-- job-paused
 custom_fields:
   finding: agent-queue:held-job-ignores-due-date
 history:
@@ -156,4 +205,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2280"]}'
+- at: 2026-12-29T11:12:39.648607+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2279"]}'
+- at: 2026-12-29T11:12:41.062103+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, job-paused
+    new: health, spare, live-pending
+- at: 2026-12-29T11:16:54.121489+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T11:16:58.016076+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T11:16:59.797438+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-29T11:17:01.091896+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T11:17:08.630309+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T11:17:09.607137+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-29T11:23:45.360548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2298"]}'
+- at: 2026-12-29T11:25:41.114080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2302"]}'
 fix_provider: claude

@@ -1,12 +1,46 @@
 title: Refusal rules don't see agent run or who makes the change, so an agent can start a job a rule forbids
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T10:30:38.525293+00:00
-modified: 2026-12-29T10:55:20.195353+00:00
+modified: 2026-12-29T11:24:04.702798+00:00
 effort: 3.77pt
+relationships:
+  related:
+  - DEV-2278
+comments:
+- date: 2026-12-29T11:23:42.643975+00:00
+  author: claude
+  text: |-
+    Refusal rules now also check a job someone starts by hand, and their conditions can test who makes the change.
+
+    - **Job start:** `lotar agent run` (with and without `--wait`), MCP `agent_run` and `POST /api/jobs` are checked as if the ticket were assigned to that profile. A refused start leaves no job and no change on the ticket, and the caller gets the rule's text. A start with only `--runner` counts as an agent too.
+    - **`actor` condition:** `not: { actor: mallox }` in an `updating` rule lets only mallox make that change. An unknown actor counts as nobody, so such a rule refuses it.
+    - **Unknown actor:** changes by rules, the budget planner, the end of a job, a closing epic and a sync pull. That includes a status or assignee a person sets while a job runs: it is applied when the job ends.
+    - **Limit:** the name is free text. The rule stops an agent that works under its own name, not one that sets another name. The help says so.
+    - `lotar config validate` warns when `actor` stands in a rule without `updating`.
+    - **Existing rules:** those without `actor` match as before. A rule on `assignee: "@agent"` or a profile now also stops hand starts.
+    - **Overlap:** DEV-2278, now on main, changed `automation_service.rs` and `docs/help/automation.md` too. A test merge has no conflicts.
+
+    Help: `docs/help/automation.md`, sections "Starting an agent job" and "Who makes the change". Tests: `crates/lotar-lib/tests/dev2298_refusal_actor_test.rs`.
+  report:
+    commits:
+    - hash: '0e5019028'
+      what: refusal rules check job starts and see the actor
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest: dev2298 and the automation, job, epic, planner and sync tests (1166)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review 0e5019028, then merge
+  job: job-20261229T103326.800Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ebf60e073ba6578566d244ba21d1db1cf7990367011321671f998131411c4a0
 description: |-
@@ -16,11 +50,11 @@ description: |-
   - A refusal's conditions can't see who makes the change (`author` works for comments only). A rule that lets only the owner set a tag has to use a stand-in, such as "together with assignee @fix", which any agent can write too.
 
   ## Done when
-  - [ ] A job start by CLI, MCP or REST is checked by the refusal rules as if the ticket were assigned to that profile. A refused start queues nothing and returns the rule's reason.
-  - [ ] A refusal's conditions can test the actor of the update; the help says how far the name can be trusted (`LOTAR_DEFAULT_REPORTER` is free text).
-  - [ ] When the actor is unknown, a condition on it counts as not that person.
-  - [ ] Rules without an actor condition behave as before.
-  - [ ] Tests for the CLI, MCP and REST start and for each kind of actor; `docs/help/automation.md` updated.
+  - [x] A job start by CLI, MCP or REST is checked by the refusal rules as if the ticket were assigned to that profile. A refused start queues nothing and returns the rule's reason.
+  - [x] A refusal's conditions can test the actor of the update; the help says how far the name can be trusted (`LOTAR_DEFAULT_REPORTER` is free text).
+  - [x] When the actor is unknown, a condition on it counts as not that person.
+  - [x] Rules without an actor condition behave as before.
+  - [x] Tests for the CLI, MCP and REST start and for each kind of actor; `docs/help/automation.md` updated.
 
   ## Settled cases
 
@@ -72,3 +106,23 @@ history:
   changes:
   - field: description
     new: +15 -0 lines
+- at: 2026-12-29T11:23:41.737013+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-29T11:23:45.362549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2278"]}'
+- at: 2026-12-29T11:24:04.702798+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

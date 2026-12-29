@@ -483,6 +483,26 @@ pub(super) fn forget_unfinished_landing(repo_root: &std::path::Path, branch: &st
     }
 }
 
+/// Where merges note the commits they landed but didn't push because a
+/// ticket below them was still being worked on (DEV-2285), one ref per commit.
+pub(super) const UNPUSHED_REFS: &str = "refs/lotar/unpushed/";
+
+/// Note that the merge that landed `commit` left its push to a later one.
+pub(super) fn note_left_unpushed(repo_root: &std::path::Path, commit: &str) -> LoTaRResult<()> {
+    let commit = rev_parse(repo_root, commit).ok_or_else(|| LoTaRError::from(format!("no commit {commit}")))?;
+    run_git_command(repo_root, &["update-ref", &format!("{UNPUSHED_REFS}{commit}"), &commit])
+}
+
+/// Drop the notes of [`note_left_unpushed`] on commits that are on the
+/// current branch's upstream now.
+pub(super) fn forget_pushed(repo_root: &std::path::Path) {
+    let listed = git_command(repo_root).args(["for-each-ref", "--merged=@{u}", "--format=%(refname)", UNPUSHED_REFS]).current_dir(repo_root).output();
+    let Ok(output) = listed else { return };
+    for reference in String::from_utf8_lossy(&output.stdout).lines() {
+        let _ = run_git_command(repo_root, &["update-ref", "-d", reference]);
+    }
+}
+
 /// Drop the landing records of a deleted branch.
 pub(crate) fn forget_landings(repo_root: &std::path::Path, branch: &str) {
     forget_unfinished_landing(repo_root, branch);

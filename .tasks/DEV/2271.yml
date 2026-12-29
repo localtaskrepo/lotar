@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T10:54:43.432951+00:00
+modified: 2026-12-29T11:24:44.487049+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -137,6 +137,56 @@ comments:
     - `viewport-scan-settings-conflict-after-dark-1440`
     - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
   job: job-20261229T105435.761Z-2
+- date: 2026-12-29T11:06:57.012297+00:00
+  author: claude
+  text: |-
+    The 16 missing screenshots are attached; the set is complete. No code changed.
+
+    - My extra phone shots of one screen (`viewport-…-390`) counted as views of their own, so the check also wanted them at 1920 and 1440. These are now taken: what fits in a 1000 px high window, right after the save.
+    - They come from the same before and after builds as the first set. All 8 saves before the fix answered 200 and lost the other entry; all 8 after it answered 409 and kept it.
+    - I looked at all 16. The notice and "Reload settings" are on screen without scrolling.
+
+    ### Configuration page, before, one screen
+
+    ![Configuration page before, light, 1920, one screen](attachment:viewport-config-settings-conflict-before-light-1920.b0ca6bf2fb170d1bb81bb3bb4081f957.png)
+    ![Configuration page before, light, 1440, one screen](attachment:viewport-config-settings-conflict-before-light-1440.b7696d99c0b32554519de1eb3a2c14c4.png)
+    ![Configuration page before, dark, 1920, one screen](attachment:viewport-config-settings-conflict-before-dark-1920.10073215ab4cc149c41fb34428dd690a.png)
+    ![Configuration page before, dark, 1440, one screen](attachment:viewport-config-settings-conflict-before-dark-1440.b35403b315f9c1d3684e6062649b22db.png)
+
+    ### Configuration page, after, one screen
+
+    ![Configuration page after, light, 1920, one screen](attachment:viewport-config-settings-conflict-after-light-1920.b14b01e9723f46f363d5001034428ce0.png)
+    ![Configuration page after, light, 1440, one screen](attachment:viewport-config-settings-conflict-after-light-1440.0b280a5032fa2fee307613cebd94255a.png)
+    ![Configuration page after, dark, 1920, one screen](attachment:viewport-config-settings-conflict-after-dark-1920.9a72bfc0a1aa59b5d4ff03bd802f1e73.png)
+    ![Configuration page after, dark, 1440, one screen](attachment:viewport-config-settings-conflict-after-dark-1440.1113e1bf51585ba50ef076e70863fe3c.png)
+
+    ### Scan page, before, one screen
+
+    ![Scan page before, light, 1920, one screen](attachment:viewport-scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png)
+    ![Scan page before, light, 1440, one screen](attachment:viewport-scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png)
+    ![Scan page before, dark, 1920, one screen](attachment:viewport-scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png)
+    ![Scan page before, dark, 1440, one screen](attachment:viewport-scan-settings-conflict-before-dark-1440.7f30ff0298db5641977e79cbab4f3e82.png)
+
+    ### Scan page, after, one screen
+
+    ![Scan page after, light, 1920, one screen](attachment:viewport-scan-settings-conflict-after-light-1920.05679f41ad001d9cb24ca6b7828c3a9d.png)
+    ![Scan page after, light, 1440, one screen](attachment:viewport-scan-settings-conflict-after-light-1440.82c9e121166cac282aaa499f1996e7e7.png)
+    ![Scan page after, dark, 1920, one screen](attachment:viewport-scan-settings-conflict-after-dark-1920.e544607dda85799577c7c95390cc1c59.png)
+    ![Scan page after, dark, 1440, one screen](attachment:viewport-scan-settings-conflict-after-dark-1440.726a4cbd288f486d7944e8ceda55863c.png)
+  report:
+    commits:
+    - hash: e8f7dcee9c8533e3f71096d9afd5e17153851c39
+      what: the fix, unchanged in this round
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed in this round
+    next: review, then merge
+  job: job-20261229T110441.098Z-9
+- date: 2026-12-29T11:24:38.270209+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261229T112425.116Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
 - attachment: config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png
@@ -171,6 +221,22 @@ references:
 - attachment: viewport-config-settings-conflict-after-light-390.f30e0e7f6ee54ce49fc54be90451a7bb.png
 - attachment: viewport-scan-settings-conflict-after-dark-390.03b292857d1696c2171ae9576778c74a.png
 - attachment: viewport-scan-settings-conflict-after-light-390.f18f3afe0b3505af98973f6d7c78bedf.png
+- attachment: viewport-config-settings-conflict-after-dark-1440.1113e1bf51585ba50ef076e70863fe3c.png
+- attachment: viewport-config-settings-conflict-after-dark-1920.9a72bfc0a1aa59b5d4ff03bd802f1e73.png
+- attachment: viewport-config-settings-conflict-after-light-1440.0b280a5032fa2fee307613cebd94255a.png
+- attachment: viewport-config-settings-conflict-after-light-1920.b14b01e9723f46f363d5001034428ce0.png
+- attachment: viewport-scan-settings-conflict-after-dark-1440.726a4cbd288f486d7944e8ceda55863c.png
+- attachment: viewport-scan-settings-conflict-after-dark-1920.e544607dda85799577c7c95390cc1c59.png
+- attachment: viewport-scan-settings-conflict-after-light-1440.82c9e121166cac282aaa499f1996e7e7.png
+- attachment: viewport-scan-settings-conflict-after-light-1920.05679f41ad001d9cb24ca6b7828c3a9d.png
+- attachment: viewport-config-settings-conflict-before-dark-1440.b35403b315f9c1d3684e6062649b22db.png
+- attachment: viewport-config-settings-conflict-before-dark-1920.10073215ab4cc149c41fb34428dd690a.png
+- attachment: viewport-config-settings-conflict-before-light-1440.b7696d99c0b32554519de1eb3a2c14c4.png
+- attachment: viewport-config-settings-conflict-before-light-1920.b0ca6bf2fb170d1bb81bb3bb4081f957.png
+- attachment: viewport-scan-settings-conflict-before-dark-1440.7f30ff0298db5641977e79cbab4f3e82.png
+- attachment: viewport-scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png
+- attachment: viewport-scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png
+- attachment: viewport-scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -205,7 +271,6 @@ tags:
 - web-ui
 - spare
 - ui
-- shots-returned
 history:
 - at: 2026-12-29T07:39:32.397017+00:00
   actor: claude
@@ -513,4 +578,108 @@ history:
   - field: tags
     old: web-ui, spare, ui, shots-missing
     new: web-ui, spare, ui, shots-returned
+- at: 2026-12-29T11:05:12.069932+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-29T11:06:31.309557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-after-dark-1440.1113e1bf51585ba50ef076e70863fe3c.png
+- at: 2026-12-29T11:06:31.782128+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-after-dark-1920.9a72bfc0a1aa59b5d4ff03bd802f1e73.png
+- at: 2026-12-29T11:06:32.427813+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-after-light-1440.0b280a5032fa2fee307613cebd94255a.png
+- at: 2026-12-29T11:06:32.972751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-after-light-1920.b14b01e9723f46f363d5001034428ce0.png
+- at: 2026-12-29T11:06:33.464648+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-after-dark-1440.726a4cbd288f486d7944e8ceda55863c.png
+- at: 2026-12-29T11:06:33.998382+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-after-dark-1920.e544607dda85799577c7c95390cc1c59.png
+- at: 2026-12-29T11:06:39.352806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-after-light-1440.82c9e121166cac282aaa499f1996e7e7.png
+- at: 2026-12-29T11:06:39.900092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-after-light-1920.05679f41ad001d9cb24ca6b7828c3a9d.png
+- at: 2026-12-29T11:06:40.523394+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-before-dark-1440.b35403b315f9c1d3684e6062649b22db.png
+- at: 2026-12-29T11:06:40.864078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-before-dark-1920.10073215ab4cc149c41fb34428dd690a.png
+- at: 2026-12-29T11:06:41.503451+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-before-light-1440.b7696d99c0b32554519de1eb3a2c14c4.png
+- at: 2026-12-29T11:06:42.035823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-before-light-1920.b0ca6bf2fb170d1bb81bb3bb4081f957.png
+- at: 2026-12-29T11:06:42.537725+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-before-dark-1440.7f30ff0298db5641977e79cbab4f3e82.png
+- at: 2026-12-29T11:06:43.143480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png
+- at: 2026-12-29T11:06:43.555714+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png
+- at: 2026-12-29T11:06:44.109956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png
+- at: 2026-12-29T11:07:44.151878+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T11:24:44.487049+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+  - field: tags
+    old: web-ui, spare, ui, shots-returned
+    new: web-ui, spare, ui
 fix_provider: claude

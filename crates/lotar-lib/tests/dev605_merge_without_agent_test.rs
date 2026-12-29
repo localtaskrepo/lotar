@@ -810,6 +810,23 @@ fn assert_hands_off_over(repo: &Repo, commit: &str) {
     assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
 }
 
+/// A running job of `ticket` in another lotar process, stood in for by a `sleep`.
+fn job_elsewhere(repo: &Repo, ticket: &str) -> std::process::Child {
+    let owner = Command::new("sleep").arg("120").spawn().expect("the other process");
+    let job = serde_json::json!({
+        "job_id": "job-elsewhere", "ticket_id": ticket, "runner": "command", "owner_pid": owner.id(), "child_pid": 0,
+        "started_at": "2026-01-01T00:00:00Z",
+    });
+    agent_active_jobs::register(&repo.fixtures.tasks_root, &serde_json::from_value(job).expect("record"));
+    owner
+}
+
+/// A job of `ticket` that waits in the queue.
+fn waiting_job(repo: &Repo, ticket: &str) {
+    let request = AgentJobCreateRequest { ticket_id: ticket.to_string(), prompt: "Fix it".to_string(), agent: Some("fix".to_string()), ..Default::default() };
+    AgentQueueService::park(&repo.fixtures.tasks_root, &AgentQueueEntry::retry_of(&request, None, None), None).expect("park a job");
+}
+
 /// DEV-2231: the other unpushed commits are finished work, their tickets are
 /// in a done status and have no job: the merge pushes them with its own.
 #[test]
@@ -858,12 +875,7 @@ fn an_unpushed_commit_of_a_done_ticket_with_a_running_job_hands_off() {
     let repo = Repo::new(CHECKS);
     let ticket = other_ticket(&repo, "Shipped");
     let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
-    let mut owner = Command::new("sleep").arg("120").spawn().expect("the other process");
-    let job = serde_json::json!({
-        "job_id": "job-elsewhere", "ticket_id": ticket, "runner": "command", "owner_pid": owner.id(), "child_pid": 0,
-        "started_at": "2026-01-01T00:00:00Z",
-    });
-    agent_active_jobs::register(&repo.fixtures.tasks_root, &serde_json::from_value(job).expect("record"));
+    let mut owner = job_elsewhere(&repo, &ticket);
     assert_hands_off_over(&repo, &commit);
     owner.kill().and_then(|()| owner.wait()).expect("end the other process");
 }
@@ -873,8 +885,7 @@ fn an_unpushed_commit_of_a_done_ticket_with_a_waiting_job_hands_off() {
     let repo = Repo::new(CHECKS);
     let ticket = other_ticket(&repo, "Shipped");
     let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
-    let request = AgentJobCreateRequest { ticket_id: ticket, prompt: "Fix it".to_string(), agent: Some("fix".to_string()), ..Default::default() };
-    AgentQueueService::park(&repo.fixtures.tasks_root, &AgentQueueEntry::retry_of(&request, None, None), None).expect("park a job");
+    waiting_job(&repo, &ticket);
     assert_hands_off_over(&repo, &commit);
 }
 
@@ -900,6 +911,178 @@ fn an_unpushed_commit_of_an_unreadable_ticket_hands_off() {
 fn an_unpushed_commit_that_only_mentions_a_done_ticket_hands_off() {
     let repo = Repo::new(CHECKS);
     let commit = unpushed_commit(&repo, &format!("Revert {}", other_ticket(&repo, "Shipped")));
+    assert_hands_off_over(&repo, &commit);
+}
+
+/// Merge `MRG-1` over `commit` of `ticket`, which is still being worked on:
+/// lotar lands it, pushes nothing, starts no agent and says why.
+fn assert_stays_unpushed_over(repo: &Repo, ticket: &str, commit: &str) {
+    repo.commit_fix("feature.txt", "feature\n");
+    let pushed = repo.remote_head();
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(status, "completed", "{progress:?}");
+    assert!(repo.on_main("feature.txt"), "the merge landed");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+    let merged = merged_text_of(repo, TICKET);
+    let expected = format!("`{}` stays unpushed: {ticket} is still being worked on; its merge pushes these commits:", repo.main);
+    assert!(merged.contains(&expected) && merged.contains(commit) && merged.contains("MRG-1 Merge me"), "{merged}");
+}
+
+/// The comment of lotar's own merge of `ticket`.
+fn merged_text_of(repo: &Repo, ticket: &str) -> String {
+    let comments = TaskService::get(&repo.fixtures.create_storage(), ticket, None).expect("ticket").comments;
+    comments.into_iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment").text
+}
+
+/// DEV-2285: an agent could only leave main unpushed too.
+#[test]
+fn an_unpushed_commit_of_a_ticket_with_a_running_job_stays_unpushed_without_an_agent() {
+    let repo = Repo::new(CHECKS);
+    unpushed_commit(&repo, &format!("{} Finished", other_ticket(&repo, "Shipped")));
+    let ticket = other_ticket(&repo, "Todo");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    let mut owner = job_elsewhere(&repo, &ticket);
+    assert_stays_unpushed_over(&repo, &ticket, &commit);
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+}
+
+#[test]
+fn an_unpushed_commit_of_a_ticket_with_a_waiting_job_stays_unpushed_without_an_agent() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Todo");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    waiting_job(&repo, &ticket);
+    assert_stays_unpushed_over(&repo, &ticket, &commit);
+}
+
+/// DEV-2285: one commit nobody works on is enough for the merge agent, which
+/// gets the full list.
+#[test]
+fn an_unpushed_commit_nobody_works_on_beside_one_in_work_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Todo");
+    let in_work = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    let mut owner = job_elsewhere(&repo, &ticket);
+    let stuck = unpushed_commit(&repo, "work without a ticket");
+    assert_hands_off_over(&repo, &format!("{stuck}\n{in_work}"));
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+}
+
+/// DEV-2285: a job alone isn't enough when the ticket's status can't be
+/// judged: its project has no `issue.done_states`.
+#[test]
+fn an_unpushed_commit_in_work_of_a_project_without_done_states_hands_off() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Todo");
+    fs::write(repo.fixtures.tasks_root.join("OTH").join("config.yml"), "issue:\n  states: [Todo, Done]\n").expect("write project config");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    let mut owner = job_elsewhere(&repo, &ticket);
+    assert_hands_off_over(&repo, &commit);
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+}
+
+/// A ticket's branch `agent/<ticket>` with one commit that adds `<ticket>.txt`.
+fn branch_with_work(repo: &Repo, ticket: &str) {
+    let worktree = repo.outside.path().join(format!("work-{ticket}"));
+    git(repo.root(), &["worktree", "add", "-q", "-b", &format!("agent/{ticket}"), &worktree.to_string_lossy()]);
+    fs::write(worktree.join(format!("{ticket}.txt")), "work\n").expect("write work");
+    git(&worktree, &["add", "."]);
+    git(&worktree, &["commit", "-qm", &format!("{ticket} Its work")]);
+}
+
+/// Merge `ticket` to its end; its progress lines, status and the agent's prompt.
+fn merge_ticket(repo: &Repo, ticket: &str) -> (Vec<String>, String, Option<String>) {
+    let request =
+        AgentJobCreateRequest { ticket_id: ticket.to_string(), prompt: "Merge the ticket".to_string(), agent: Some("merge".to_string()), ..Default::default() };
+    let job = AgentJobService::start_job_with_tasks_dir(request, &repo.fixtures.tasks_root).expect("start the merge").id;
+    repo.wait(&job)
+}
+
+/// DEV-2285: three merges in a row land above a ticket still being worked
+/// on. Their own tickets aren't done and have no job, which leads to no agent
+/// either. The unfinished ticket's merge then pushes everything.
+#[test]
+fn merges_in_a_row_over_a_ticket_in_work_stay_unpushed_until_its_merge() {
+    let repo = Repo::new("  merge:\n    push: true\n");
+    fs::write(repo.fixtures.tasks_root.join("MRG").join("config.yml"), "issue:\n  done_states: [Done]\n").expect("write project config");
+    let in_work = other_ticket(&repo, "Todo");
+    let commit = unpushed_commit(&repo, &format!("{in_work} Another ticket"));
+    let mut owner = job_elsewhere(&repo, &in_work);
+    let landed: Vec<String> = (0..3).map(|_| new_ticket(&repo)).collect();
+    let pushed = repo.remote_head();
+
+    for ticket in &landed {
+        branch_with_work(&repo, ticket);
+        let (progress, status, prompt) = merge_ticket(&repo, ticket);
+        assert_eq!(prompt, None, "no agent started for {ticket}");
+        assert_eq!(status, "completed", "{progress:?}");
+        assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+        let merged = merged_text_of(&repo, ticket);
+        assert!(merged.contains(&format!("{in_work} is still being worked on")) && merged.contains(&commit), "{merged}");
+    }
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+    agent_active_jobs::unregister(&repo.fixtures.tasks_root, "job-elsewhere");
+    branch_with_work(&repo, &in_work);
+    let (progress, status, prompt) = merge_ticket(&repo, &in_work);
+
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let merged = merged_text_of(&repo, &in_work);
+    assert!(merged.contains("Pushed 5 commits to") && landed.iter().all(|ticket| merged.contains(&format!("{ticket} Its work"))), "{merged}");
+    assert_eq!(git(repo.root(), &["for-each-ref", "refs/lotar/unpushed/"]), "", "the notes about the pushed commits are gone");
+}
+
+/// Another ticket of the repository's own project.
+fn new_ticket(repo: &Repo) -> String {
+    let create =
+        TaskCreate { title: "One more".to_string(), project: Some("MRG".to_string()), reporter: Some("Agent Tests".to_string()), ..Default::default() };
+    TaskService::create(&mut repo.fixtures.create_storage(), create).expect("create ticket").id
+}
+
+/// The log of a job of `ticket` that ended `ago`.
+fn ended_job(repo: &Repo, ticket: &str, ago: Duration) {
+    let at = (jiff::Timestamp::now() - ago).to_string();
+    let header = serde_json::json!({ "type": "header", "job_id": "job-ended", "ticket_id": ticket, "runner": "command", "created_at": at });
+    let status = serde_json::json!({ "type": "status", "status": "completed", "at": at });
+    let logs = lotar::services::agent_log_service::effective_logs_dir(&repo.fixtures.tasks_root, None).expect("a log folder");
+    fs::create_dir_all(&logs).expect("create the log folder");
+    fs::write(Path::new(&logs).join("job-ended.jsonl"), format!("{header}\n{status}\n")).expect("write the log");
+}
+
+/// DEV-2285: the ticket's fix just ended and its review isn't queued yet.
+#[test]
+fn a_ticket_between_two_jobs_is_waited_for() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Todo");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    ended_job(&repo, &ticket, Duration::from_secs(5));
+    repo.commit_fix("feature.txt", "feature\n");
+    let pushed = repo.remote_head();
+
+    let job = repo.start("merge");
+    wait_until("the merge didn't wait for the next job", || progress_of(&job).iter().any(|line| line.contains(&format!("the next job of {ticket}"))));
+    waiting_job(&repo, &ticket);
+    let (progress, status, prompt) = repo.wait(&job);
+
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+    let merged = merged_text_of(&repo, TICKET);
+    assert!(merged.contains(&format!("{ticket} is still being worked on")) && merged.contains(&commit), "{merged}");
+}
+
+/// DEV-2285: the ticket's last job ended a while ago: nobody works on it, so
+/// lotar hands off without a wait.
+#[test]
+fn a_ticket_whose_last_job_ended_long_ago_hands_off_at_once() {
+    let repo = Repo::new(CHECKS);
+    let ticket = other_ticket(&repo, "Todo");
+    let commit = unpushed_commit(&repo, &format!("{ticket} Another ticket"));
+    ended_job(&repo, &ticket, Duration::from_hours(1));
     assert_hands_off_over(&repo, &commit);
 }
 

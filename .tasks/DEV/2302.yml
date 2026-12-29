@@ -1,16 +1,55 @@
 title: A failed group of merges is halved and rechecked up to 8 times, though the first log names the tickets at fault
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T11:02:59.145428+00:00
+modified: 2026-12-29T11:26:01.093472+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-2243
   - DEV-2297
+  - DEV-2278
+comments:
+- date: 2026-12-29T11:25:36.581875+00:00
+  author: claude
+  text: |-
+    When a shared check run fails, lotar now takes out the tickets whose files the output names, instead of halving the group blindly.
+
+    - **Named tickets leave at once:** a ticket leaves when it alone in the group changes a file the output names. The rest is checked next, after one failed run instead of two.
+    - **A name is only a hint:** the ticket stays queued and its own merge checks it alone. Only a failure there sends it to the merge agent.
+    - **The running merge is named itself:** it goes on alone and the others stay queued.
+    - **Nothing named, or all tickets:** the check reruns once, then the group is halved as before. A flaky failure shouldn't shrink a group for nothing.
+    - **The next merges** keep a named ticket out of groups until its branch changes, for up to 24 hours.
+    - **The comment** lists who left and which file named them.
+    - **Limit:** output that also lists files that passed can take out a ticket that isn't at fault. That costs one run of its own. The last 30 lines count first, to make this rare.
+    - **Not seen yet:** a real gairola merge with it. The tests use small repositories and the message format from the gairola logs; I didn't replay the logs themselves.
+    - **`npm run test:changed`** first failed 18 tests of the Agents page, because I had built the web files and the binary at the same time. After building them in order, all passed.
+    - **Overlap with `main`:** none. `ccdeefd8e` (DEV-2278) landed meanwhile and touches other files; the branch merges cleanly.
+    - **Code:** `merge/named.rs` (new), `merge/group.rs`, `merge.rs`; docs in `docs/help/agent.md`.
+    - **Guidance:** no instruction needed a correction.
+  report:
+    commits:
+    - hash: c1a0f49d9
+      what: a failed group loses the tickets its output names, with tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: each of its parts, run separately
+    - command: 'cargo nextest run: merge group tests (13) and merge unit tests (77)'
+      result: passed
+    - command: 'cargo nextest run: docs and help tests (48)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 UI unit and 76 smoke tests
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261229T110226.589Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
 description: |-
@@ -48,15 +87,23 @@ description: |-
 
   ## Done when
 
-  - [ ] A failed group whose output names files that only some of its tickets change is checked again without those tickets; a test covers one and several named tickets
-  - [ ] The merge that runs the checks can be the named one: it then checks alone, and the others stay queued; a test covers it
-  - [ ] Output that names no changed file, or files of all tickets, halves the group as now; a test covers it
-  - [ ] A ticket that was taken out goes to the merge agent only after its own checks fail
-  - [ ] The next merges don't put the named tickets back into a group until their branch changes, as with failed groups now
-  - [ ] The merge comment says which tickets left the group and which file named them
-  - [ ] Whether a group's failure is rerun first is decided, with the reason in the ticket, and tested
-  - [ ] `docs/help/agent.md`, "One run for several waiting merges", describes it
-  - [ ] Nothing in the code assumes a test runner or this owner's repos
+  - [x] A failed group whose output names files that only some of its tickets change is checked again without those tickets; a test covers one and several named tickets
+  - [x] The merge that runs the checks can be the named one: it then checks alone, and the others stay queued; a test covers it
+  - [x] Output that names no changed file, or files of all tickets, halves the group as now; a test covers it
+  - [x] A ticket that was taken out goes to the merge agent only after its own checks fail
+  - [x] The next merges don't put the named tickets back into a group until their branch changes, as with failed groups now
+  - [x] The merge comment says which tickets left the group and which file named them
+  - [x] Whether a group's failure is rerun first is decided, with the reason in the ticket, and tested
+  - [x] `docs/help/agent.md`, "One run for several waiting merges", describes it
+  - [x] Nothing in the code assumes a test runner or this owner's repos
+
+  ## Decided while building (agent, 2026-12-29)
+
+  - **Rerun in a group:** none when the first run's output names some of the tickets, because they are checked by themselves anyway. When it names none, or all, the check reruns once, because a flaky failure would otherwise shrink the group for nothing.
+  - **Named** means: the output has a file that this ticket alone in the group changes. A file two tickets change names neither.
+  - **Which value wins:** a whole path over the end of a path; the output's last 30 lines over the rest of it, as other lines can list files that passed.
+  - **Several named, one of them the merge that runs the checks:** it goes on alone, and all others stay queued.
+  - **A larger failed group** that a named ticket was in is forgotten: that ticket explains it.
 tags:
 - agent-jobs
 - spare
@@ -88,3 +135,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
+- at: 2026-12-29T11:21:13.612002+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-29T11:25:35.504368+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-29T11:25:41.114942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2278"]}'
+- at: 2026-12-29T11:26:01.093472+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

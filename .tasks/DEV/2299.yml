@@ -1,15 +1,16 @@
 title: 'history-by-field, time-in-status and effort --transitions show status changes that never happened after a branch merge: a Done ticket counts as Todo'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T10:30:48.279432+00:00
-modified: 2026-12-29T10:57:44.342706+00:00
+modified: 2026-12-29T11:14:14.253840+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2295
+  - DEV-2308
 comments:
 - date: 2026-12-29T10:57:44.342706+00:00
   author: claude
@@ -20,6 +21,40 @@ comments:
     - `time-in-status` also returns to the merged value at the merge's date.
     - Histories without a merge of the ticket keep today's path.
     - No running thread touches these files.
+  job: job-20261229T105448.884Z-3
+- date: 2026-12-29T11:14:04.804355+00:00
+  author: claude
+  text: |-
+    A ticket that is `Done` no longer counts as `Todo` after a branch merge, in all three commands.
+
+    - **Your example:** `history-by-field status` lists only `Todo → Done`. `time-in-status` and `stats status` count `Done` from 5 Dec on. `effort --transitions Todo` leaves the ticket out.
+    - **Rule:** a commit counts only for what it changed against its own branch. A merge is listed only for a value it changed itself, such as one chosen in a conflict.
+    - **Both branches set a status:** both commits are listed. In `time-in-status` the later one counts until the merge, then the merged status does.
+    - **Unchanged:** tickets without such a merge. Old and new build gave the same output for 8 real DEV tickets, 3 commands each.
+    - **Tests:** `dev2299_merged_branches_test.rs`. 8 of the first 10 failed before the fix; the other 2 guard what must stay. An 11th covers a merge that undoes a change.
+    - **Code:** one shared helper, `crates/lotar-lib/src/services/git_history/values.rs`. Help pages `history.md` and `stats.md` say how merged branches count.
+    - **Overlap with main:** none; the branch sits on `ccdeefd8e`.
+    - **Found on the way:** `task history` misses an edit made on a branch where the ticket wasn't archived yet. Filed as [DEV-2308](https://lotar.pyxzl.net/task/DEV-2308).
+  report:
+    commits:
+    - hash: ff4463a06
+      what: own-parent comparison for history-by-field, time-in-status and effort --transitions
+    dropped:
+    - hash: d95c22334
+      what: older copy of DEV-2279 the branch started from; main has it as 6f8ad3091 with the same test file
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: every part before the final edits; Clippy, rustfmt and the docs' Prettier check again on main's tip
+    - command: npm run test:changed
+      result: passed
+      reason: before the rebase; it picked only docLinks, which ran again after
+    - command: 'nextest: 239 tests of the changed code, then 88 again after the rebase'
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
   job: job-20261229T105448.884Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d336ad871e2c24c50978e8d9ebe3d93a4797ffa839dcff37702c6abf2c6ac5
@@ -57,15 +92,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, with the history above and fixed commit dates.
-  - [ ] `history-by-field` (`status`, `priority`, `assignee`, `tags`) lists no change that the named commit didn't make; for the example, `status` has only `Todo → Done`.
-  - [ ] `stats time-in-status` and `stats status <ID> --time-in-status` count the example as `Done` from 5 Dec on.
-  - [ ] `stats effort --transitions Todo` leaves the example out; `--transitions Done` over 5 Dec still includes it.
-  - [ ] A value chosen only in the merge commit counts from the merge's date in all three, and `history-by-field` names the merge commit for it.
-  - [ ] A ticket changed on one branch only keeps the results and dates it has today, with a test. So do tickets that were archived or moved to another project.
-  - [ ] A commit whose ticket file can't be read, such as one with conflict markers, still doesn't fail the command.
-  - [ ] `lotar task history` and `lotar task diff` keep leaving out merge commits, as `docs/help/history.md` says.
-  - [ ] `docs/help/history.md` and `docs/help/stats.md` say how merged branches count.
+  - [x] A failing test comes first, with the history above and fixed commit dates.
+  - [x] `history-by-field` (`status`, `priority`, `assignee`, `tags`) lists no change that the named commit didn't make; for the example, `status` has only `Todo → Done`.
+  - [x] `stats time-in-status` and `stats status <ID> --time-in-status` count the example as `Done` from 5 Dec on.
+  - [x] `stats effort --transitions Todo` leaves the example out; `--transitions Done` over 5 Dec still includes it.
+  - [x] A value chosen only in the merge commit counts from the merge's date in all three, and `history-by-field` names the merge commit for it.
+  - [x] A ticket changed on one branch only keeps the results and dates it has today, with a test. So do tickets that were archived or moved to another project.
+  - [x] A commit whose ticket file can't be read, such as one with conflict markers, still doesn't fail the command.
+  - [x] `lotar task history` and `lotar task diff` keep leaving out merge commits, as `docs/help/history.md` says.
+  - [x] `docs/help/history.md` and `docs/help/stats.md` say how merged branches count.
 tags:
 - spare
 history:
@@ -96,3 +131,63 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d336ad871e2c24c50978e8d9ebe3d93a4797ffa839dcff37702c6abf2c6ac5
+- at: 2026-12-29T11:13:52.406206+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2308"]}'
+- at: 2026-12-29T11:13:53.543105+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:53.968742+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:54.277170+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:54.671696+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:55.028024+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:55.368596+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:55.775055+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:56.317993+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:13:56.716436+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:14:14.253840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

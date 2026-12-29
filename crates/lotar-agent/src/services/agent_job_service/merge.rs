@@ -3,8 +3,8 @@
 //! branch, runs the repository's checks, fast-forwards, pushes and reruns a
 //! finding's check, the steps the merge agent's prompt names, before any
 //! agent starts. Only what needs judgment starts the merge agent: a
-//! conflict, a check that fails twice, others' unfinished unpushed commits, a
-//! refused push.
+//! conflict, a check that fails twice, others' unfinished unpushed commits
+//! nobody works on, a refused push.
 //! A rebase or an amend that signing or a full disk fails starts none: an
 //! agent couldn't commit either, so the queue pauses and the merge runs again
 //! after it (DEV-2226).
@@ -69,6 +69,9 @@ const INDEX_LOCK_POLL: Duration = Duration::from_millis(250);
 const OTHERS_PUSH_LIMIT: Duration = Duration::from_mins(10);
 /// How long that wait pauses before it looks again.
 const OTHERS_PUSH_POLL: Duration = Duration::from_secs(1);
+/// How long after its last job a ticket may still get its next one: the end
+/// rules run and assign the next agent meanwhile (DEV-2285).
+const NEXT_JOB_LIMIT: Duration = Duration::from_mins(2);
 /// How long asking the remote for the pushed branch may take.
 const REMOTE_LIMIT: Duration = Duration::from_mins(1);
 /// How often a running push is looked at for a wait for the check lock.
@@ -1537,33 +1540,114 @@ impl Merge<'_> {
         Some(tickets)
     }
 
-    /// Whether the unpushed commit `line` (`<hash> <subject>`) of another
-    /// ticket is finished work: its subject starts with the ID of a ticket in
-    /// a status its project lists in `issue.done_states`, without a running or
-    /// waiting job. What can't be read is not finished, and neither is a
-    /// status that counts as done only by inference.
-    fn is_finished(&self, line: &str) -> bool {
+    /// What the unpushed commit `line` (`<hash> <subject>`) of another ticket
+    /// means for the push. `left` are the commits earlier merges left
+    /// unpushed. Its subject has to start with the ID of a ticket whose project
+    /// lists its `issue.done_states`; what can't be read is stuck, and a status
+    /// that counts as done only by inference isn't enough.
+    fn standing(&self, line: &str, left: &[String]) -> Standing {
+        if line.split_once(' ').is_some_and(|(hash, _)| left.iter().any(|commit| commit.starts_with(hash))) {
+            return Standing::Pushable;
+        }
         let Some(id) = leading_ticket(subject_of(line)) else {
-            return false;
+            return Standing::Stuck;
         };
         let ticket = id.canonical();
         let Some((root, config)) = super::ticket_root_config(self.tasks_dir, &ticket) else {
-            return false;
+            return Standing::Stuck;
         };
-        if config.issue_done_states.is_none() || super::ticket_done_state(self.tasks_dir, &ticket) != Some(true) {
-            return false;
+        let Some(done) = super::ticket_done_state(self.tasks_dir, &ticket).filter(|_| config.issue_done_states.is_some()) else {
+            return Standing::Stuck;
+        };
+        let dirs = [self.tasks_dir, root.as_path()];
+        let has_job = dirs.iter().any(|dir| agent_job_states(dir).iter().any(|(other, _)| TaskId::parse(other).is_ok_and(|other| other.same_in_any_case(&id))));
+        let queue_read = dirs.iter().all(|dir| AgentQueueService::list_pending(dir).is_ok());
+        match (done, has_job) {
+            (false, true) => Standing::InWork(ticket),
+            (true, false) if queue_read => Standing::Pushable,
+            (false, false) if queue_read => Standing::Idle(ticket, root),
+            _ => Standing::Stuck,
         }
-        [self.tasks_dir, root.as_path()].into_iter().all(|dir| {
-            AgentQueueService::list_pending(dir).is_ok()
-                && !agent_job_states(dir).iter().any(|(other, _)| TaskId::parse(other).is_ok_and(|other| other.same_in_any_case(&id)))
-        })
+    }
+
+    /// The tickets that keep main unpushed because they are still being worked
+    /// on; none when each of main's unpushed commits of others can be pushed.
+    /// A hand-off when one can't and nobody works on its ticket. A ticket whose
+    /// last job ended just now gets time for its next one first.
+    fn tickets_in_work(&mut self, main_before: &str) -> Result<Vec<String>, Stop> {
+        let since = std::time::Instant::now();
+        let mut deadlines = std::collections::HashMap::new();
+        let mut waited_for: Option<String> = None;
+        loop {
+            let others = self.others_unpushed(main_before)?;
+            let left = left_unpushed(&self.repo_root)?;
+            let (mut in_work, mut idle, mut stuck) = (Vec::new(), Vec::new(), false);
+            for line in &others {
+                match self.standing(line, &left) {
+                    Standing::Pushable => {}
+                    Standing::InWork(ticket) => in_work.push(ticket),
+                    Standing::Idle(ticket, root) => {
+                        let until = *deadlines.entry(ticket.clone()).or_insert_with(|| next_job_deadline(&root, &ticket));
+                        stuck |= until.is_none_or(|until| jiff::Timestamp::now() >= until);
+                        idle.push(ticket);
+                    }
+                    Standing::Stuck => stuck = true,
+                }
+            }
+            if stuck || idle.is_empty() {
+                let waited =
+                    waited_for.take().map(|tickets| format!("Waited {} for the next job of {tickets}", crate::services::text::duration_text(since.elapsed())));
+                self.done.extend(waited);
+            }
+            if stuck {
+                return Err(hand_off(format!(
+                    "`{}` holds unpushed commits that aren't this merge's, so lotar didn't push:\n```\n{}\n```",
+                    self.main,
+                    first_lines(&others.join("\n"), 10)
+                )));
+            }
+            if idle.is_empty() {
+                in_work.sort();
+                in_work.dedup();
+                return Ok(in_work);
+            }
+            idle.sort();
+            idle.dedup();
+            let tickets = idle.join(", ");
+            if waited_for.as_ref() != Some(&tickets) {
+                let limit = crate::services::text::duration_text(NEXT_JOB_LIMIT);
+                self.progress(&format!("Waiting up to {limit} for the next job of {tickets}: the last one ended just now"));
+                waited_for = Some(tickets);
+            }
+            self.pause(OTHERS_PUSH_POLL)?;
+        }
+    }
+
+    /// Leave main unpushed while `tickets` are still being worked on: the last
+    /// of their merges pushes it, with this merge's commits, which are noted
+    /// for it and for the merges until then.
+    fn leave_unpushed(&mut self, main_before: &str, tickets: &[String]) -> Result<(), Stop> {
+        let others = self.others_unpushed(main_before)?;
+        let commits = git(&self.repo_root, &["log", "--format=%h %s", "@{u}..HEAD"]).map_err(hand_off)?;
+        let ours = commits.lines().filter(|line| !others.iter().any(|other| other == line));
+        for hash in ours.filter_map(|line| line.split_once(' ')).map(|(hash, _)| hash) {
+            landing::note_left_unpushed(&self.repo_root, hash).map_err(|err| hand_off(format!("noting that `{hash}` stays unpushed failed: {err}")))?;
+        }
+        let (are, merge) = if tickets.len() == 1 { ("is", "its merge pushes") } else { ("are", "the last of their merges pushes") };
+        self.done.push(format!(
+            "`{}` stays unpushed: {} {are} still being worked on; {merge} these commits:\n```\n{commits}\n```",
+            self.main,
+            tickets.join(", ")
+        ));
+        Ok(())
     }
 
     /// Push only finished work (owner 2026-11-12): a clean main checkout
-    /// whose unpushed commits are this ticket's or [finished](Self::is_finished)
+    /// whose unpushed commits are this ticket's or [pushable](Self::standing)
     /// ones of others, after a wait for merges in other lotar processes that
-    /// still push theirs (DEV-1792). Untracked files can't
-    /// be in the pushed commits, so they don't count (DEV-1199), and neither
+    /// still push theirs (DEV-1792). Main stays unpushed while a ticket with
+    /// an unpushed commit is still being worked on (DEV-2285). Untracked files
+    /// can't be in the pushed commits, so they don't count (DEV-1199), and neither
     /// do ticket changes, which other sessions write at any time (DEV-1659).
     fn push(&mut self, main_before: &str) -> Result<(), Stop> {
         let root = self.repo_root.clone();
@@ -1574,6 +1658,7 @@ impl Merge<'_> {
             self.done.extend(waited);
         }
         if head_is_pushed(&root).map_err(hand_off)? {
+            landing::forget_pushed(&root);
             let upstream = git(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).unwrap_or_else(|_| "@{u}".to_string());
             self.done.push(format!("`{}` is already on `{upstream}`: nothing to push", self.main));
             return Ok(());
@@ -1594,22 +1679,20 @@ impl Merge<'_> {
         }
         let upstream = git(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
             .map_err(|_| hand_off(format!("`{}` has no upstream, so lotar didn't push", self.main)))?;
+        let in_work = self.tickets_in_work(main_before)?;
+        if !in_work.is_empty() {
+            return self.leave_unpushed(main_before, &in_work);
+        }
         let ours = git(&root, &["rev-list", "@{u}..HEAD"]).map_err(hand_off)?;
         let others = self.others_unpushed(main_before)?;
-        if !others.iter().all(|line| self.is_finished(line)) {
-            return Err(hand_off(format!(
-                "`{}` holds unpushed commits that aren't this merge's, so lotar didn't push:\n```\n{}\n```",
-                self.main,
-                first_lines(&others.join("\n"), 10)
-            )));
-        }
         let waits = |pid| crate::services::check_gate::gate().waits_below(pid);
         let note = push_head(Some(self.job_id), &root, Limits::for_push(), &waits, &|line| self.progress(line))?;
+        landing::forget_pushed(&root);
         let count = ours.lines().count();
         let note = note.unwrap_or_default();
         self.done.push(format!("Pushed {count} commit{} to `{upstream}`{note}", if count == 1 { "" } else { "s" }));
         if !others.is_empty() {
-            self.done.push(format!("The push included finished commits of other tickets:\n```\n{}\n```", others.join("\n")));
+            self.done.push(format!("The push included commits of other tickets:\n```\n{}\n```", others.join("\n")));
         }
         Ok(())
     }
@@ -1690,6 +1773,34 @@ fn pause(job_id: &str, duration: Duration) -> Result<(), Stop> {
         std::thread::sleep(Duration::from_millis(100));
     }
     Ok(())
+}
+
+/// What another ticket's unpushed commit means for the push.
+enum Standing {
+    /// Its ticket is finished, or its own merge left the push to a later one.
+    Pushable,
+    /// Its ticket isn't done and has a running or waiting job.
+    InWork(String),
+    /// Its ticket, in this tasks root, isn't done and has no job.
+    Idle(String, PathBuf),
+    /// Neither finished nor being worked on, or it can't be told.
+    Stuck,
+}
+
+fn left_unpushed(root: &Path) -> Result<Vec<String>, Stop> {
+    let commits = git(root, &["for-each-ref", "--format=%(objectname)", landing::UNPUSHED_REFS]).map_err(hand_off)?;
+    Ok(commits.lines().map(str::to_string).collect())
+}
+
+/// Until when `ticket` may get its next job, by the end of its last one in the
+/// job logs; `None` without one.
+fn next_job_deadline(tasks_dir: &Path, ticket: &str) -> Option<jiff::Timestamp> {
+    let ended = super::saved_job_summaries(tasks_dir)
+        .into_iter()
+        .filter(|job| crate::storage::identity::aliases_match(&job.header.ticket_id, ticket))
+        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.status?.at).ok())
+        .max()?;
+    ended.checked_add(NEXT_JOB_LIMIT).ok()
 }
 
 /// Wait while `pushing` names tickets whose merges still push, for up to

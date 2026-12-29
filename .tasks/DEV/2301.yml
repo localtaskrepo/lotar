@@ -1,18 +1,66 @@
 title: 'Flaky smoke test: a tab opens no event stream within 15 s where the shared worker''s script does not load'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T10:39:51.750677+00:00
-modified: 2026-12-29T10:55:20.344174+00:00
+modified: 2026-12-29T11:28:36.624320+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2262
   - DEV-2024
+comments:
+- date: 2026-12-29T11:08:16.075772+00:00
+  author: claude
+  text: |-
+    Fixed: a tab no longer stays without live updates when the browser hides that the shared worker failed.
+
+    - **Cause:** Chromium sometimes never sends the worker's `error` event, although the script request was answered. The tab waited for that event only. Reproduced in 2 of 208 plain page loads (nothing for 20 s), so a user could hit it too.
+    - **Not the cause:** cleanup of the worker object by the browser (garbage collection). It also happened with the object kept alive.
+    - **Fix:** the worker now answers each tab that joins. A tab that hears nothing for 5 s opens its own stream (`view/composables/sharedEventSource.ts`, `view/workers/eventStreamHub.ts`).
+    - **After the fix:** 645 loads, none without a stream. In 4 of them the browser dropped the event and the tab recovered.
+    - **Tests:** a new unit test and a new smoke case swallow the `error` event. Both failed before the fix, the smoke case with the same message as on CI.
+    - **Side effect:** if the worker takes over 5 s to start, that tab keeps a stream of its own until it reloads. `docs/help/sse.md` says so.
+    - No overlap with `main`; it merges cleanly.
+  report:
+    commits:
+    - hash: 24d6770dc
+      what: a tab opens its own event stream when the shared worker stays silent for 5 s
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: npm run test:agent and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261229T105451.983Z-4
+- date: 2026-12-29T11:28:11.555736+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `24d6770dc` on `agent/DEV-2301` (`view/composables/sharedEventSource.ts`, `view/workers/eventStreamHub.ts`, `view/__tests__/sharedEventSource.spec.ts`, `smoke/tests/ui.many-tabs.smoke.spec.ts`, `docs/help/sse.md`) along with `DEV-2301`, `DEV-2024`, `DEV-2262`, `view/composables/useSse.ts`, and `view/workers/eventStreams.ts`.
+    - The `{ type: 'joined' }` handshake and 5 s `answerTimer` fallback cleanly handle Chromium dropping the worker `error` event, clear timers on `receive`, `pagehide`, `close`, and `holdHere`, and send `close` to the worker port so a slow worker doesn't leak a stream.
+    - Unit and smoke tests cover both the swallowed-error fallback (reproducing the CI failure mode) and slow-server non-fallback; `docs/help/sse.md` documents the 5 s fallback.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint:agent`, and `npm run test:changed -- --no-build` (149 UI unit specs / 2145 tests, 2 smoke specs / 5 tests including `ui.many-tabs.smoke.spec.ts`): all passed. Clean merge with `main`, no findings.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+  job: job-20261229T112502.070Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f71e5d376c1cc88fa930f9e7181b412bee44e7eb5c80a920a4a1387a14e5ba9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fa120562b96881a2ae0ff9960513d0f31c6bee71a486eb6c39d63430baf1e38
 description: |-
   The smoke test failed once in the merge checks of DEV-2262, whose changes are only in `lotar push`. The other 521 smoke tests passed.
 
@@ -29,7 +77,7 @@ description: |-
   - Fix the cause; don't just raise the limit.
 
   ## Done when
-  - [ ] The cause is shown by a failing test or a reproduced hang, and fixed
+  - [x] The cause is shown by a failing test or a reproduced hang, and fixed
 tags:
 - health
 - spare
@@ -63,3 +111,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f71e5d376c1cc88fa930f9e7181b412bee44e7eb5c80a920a4a1387a14e5ba9
+- at: 2026-12-29T11:08:12.333417+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T11:09:13.028628+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T11:25:31.132171+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fa120562b96881a2ae0ff9960513d0f31c6bee71a486eb6c39d63430baf1e38
+- at: 2026-12-29T11:28:12.188604+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-29T11:28:36.624320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

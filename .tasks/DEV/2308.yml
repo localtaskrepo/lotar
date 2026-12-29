@@ -1,0 +1,50 @@
+title: task history leaves out an edit made on a branch that still had the ticket outside the archive
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T11:13:51.780808+00:00
+modified: 2026-12-29T11:20:49.621141+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2299
+description: |-
+  `lotar task history` misses a commit, and `lotar task diff --commit` refuses it, when a ticket was archived on one branch and edited later on another branch that was then merged.
+
+  Reproduced in a scratch repository with the build of DEV-2299, one try:
+
+  - 1 Dec: ticket added, branch `br` started
+  - 7 Dec, `main`: ticket archived
+  - 10 Dec, `br`: priority set to `High` in `.tasks/TEST/1.yml`
+  - 12 Dec: `br` merged, `High` kept in the archived file
+
+  `lotar task history TEST-1` lists only the first two commits. `lotar task diff TEST-1 --fields --commit br` says the commit is not in the history. `history-by-field priority` does name the commit since DEV-2299.
+
+  Cause, by reading: `follow_ticket` in `crates/lotar-lib/src/services/git_history/commits.rs` walks one path at a time by date, so it skips a commit on the old path that is newer than the archiving. DEV-2299's `value_history` (`values.rs`) recognises such commits by the ticket's `created` time.
+
+  ## Done when
+
+  - [ ] A failing test comes first, with the history above.
+  - [ ] `task history` lists the commit on `br`, and `task diff --fields --commit` shows `priority` `Low` to `High`.
+  - [ ] Merge commits stay out of both, and another ticket that had the same path is still not taken for this one.
+tags:
+- spare
+history:
+- at: 2026-12-29T11:13:53.745477+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T11:20:48.780634+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T11:20:49.621141+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
