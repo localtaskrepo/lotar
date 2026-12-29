@@ -150,8 +150,8 @@ impl Merge<'_> {
             // Also after a cancel: the worktree goes back to its branch.
             let back = self.end_group(worktree);
             match (ran, back) {
-                // The network's failure isn't the group's (DEV-2286).
-                (Err(Stop::HandOff(why)), Ok(())) if !self.network_stop => {
+                // A failure for the network or the load isn't the group's (DEV-2286, DEV-2312).
+                (Err(Stop::HandOff(why)), Ok(())) if !self.wait_stop => {
                     self.done.truncate(steps);
                     self.checks.clear();
                     let why = why.lines().next().unwrap_or_default().trim_end_matches(':');

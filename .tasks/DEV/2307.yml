@@ -1,11 +1,10 @@
 title: A rule's agent provider and model use the ticket's fields from before the event
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T11:06:20.667681+00:00
-modified: 2026-12-29T14:58:20.897420+00:00
+modified: 2026-12-29T15:02:29.142401+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -15,6 +14,8 @@ relationships:
   - DEV-2296
   - DEV-2298
   - DEV-2304
+  - DEV-1523
+  - DEV-2314
 comments:
 - date: 2026-12-29T12:13:58.095552+00:00
   author: claude
@@ -245,6 +246,16 @@ comments:
       reason: STD-1609 runs it
     next: STD-1609 removes the workaround rules in standards
   job: job-20261229T143940.573Z-18
+- date: 2026-12-29T15:01:58.016102+00:00
+  author: automation
+  text: DEV-2307 is on main (`@localtaskrepo/lotar` at `3db6caf0d`, `step lotar` at `feea64697`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3db6caf0d044a5221458690b8d92078951950e8a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A093beac26e89cb1f005c5d01036fe129899a4ea29d055e721854f0e4701e387a
@@ -253,6 +264,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f16250fc08f7e1a3195db40f964dba3930c5c4c5fee021ed9d9aea68589ff0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d931e0627cedf553f0e98a4d787972b86b71aa209cb002339cc4ac8d3577ec3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c3ac08d710aba68a8d6d203e5d94539833c1c08fe0a495474b2a9564678e6e1
+releases:
+- 34
 description: |-
   Found (STD-1587, 2026-12-29, 0.18.0-next.87): a `created` or `updated` rule sets `custom_fields.provider: claudeAgent`; a later rule in the same event starts @fix with `agent: { provider: "${{ticket.field:provider}}" }`. The ticket gets the field, the queued job gets no provider and runs on the profile's. `AgentRunSettings::from_action` expands provider and model from the ticket as the event fired; `prompt` keeps `${{ticket.*}}` for the job's start (DEV-843). The same for `lotar add --assignee @fix`, whose settings are filled in before the created rules run.
 
@@ -266,7 +279,6 @@ description: |-
   - [x] docs/help/automation.md says when each agent setting is filled in
 tags:
 - spare
-- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -476,4 +488,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c3ac08d710aba68a8d6d203e5d94539833c1c08fe0a495474b2a9564678e6e1
+- at: 2026-12-29T15:01:57.233176+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T15:02:01.672525+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T15:02:04.027611+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T15:02:08.246502+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T15:02:18.562804+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T15:02:20.403132+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-29T15:02:29.142401+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2314"]}'
 fix_provider: claude

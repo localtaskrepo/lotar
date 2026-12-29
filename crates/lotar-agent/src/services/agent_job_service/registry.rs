@@ -184,8 +184,8 @@ pub struct AgentJobState {
     /// goes back in its place when a usage hold takes the job's provider
     /// before that (DEV-964).
     pub queue_entry: Option<AgentQueueEntry>,
-    /// A merge job waits for its CI run (DEV-1079) or the network
-    /// (DEV-2286): meanwhile it doesn't hold the merge slot, so other merges
+    /// A merge job waits for its CI run (DEV-1079), the network
+    /// (DEV-2286) or the load to fall (DEV-2312): meanwhile it doesn't hold the merge slot, so other merges
     /// start and check at once. It takes the slot back before it lands or
     /// hands off.
     pub merge_slot_freed: bool,

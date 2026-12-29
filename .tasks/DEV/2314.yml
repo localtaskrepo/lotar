@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T12:44:58.743811+00:00
-modified: 2026-12-29T13:35:30.939650+00:00
+modified: 2026-12-29T15:02:33.425319+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2311
   - DEV-1011
+  - DEV-2307
 comments:
 - date: 2026-12-29T13:27:31.739581+00:00
   author: claude
@@ -106,6 +107,38 @@ comments:
     - **UI review:** inspected the ticket's before/after/new screenshots across 1920, 1440, and 390 px in light and dark modes, and ran a live hub instance with `target/debug/lotar serve` to capture and inspect fresh after screenshots at 1440 and 390 px (`scrollWidth=390`, no overflow or visual defects; controls reachable at 390 px directly in the page header/toolbar and collapsible `Problems shown in this graph` section).
     - **Findings / tickets filed:** none.
   job: job-20261229T133050.586Z-27
+- date: 2026-12-29T15:02:28.353921+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2314` is in `main`.
+
+    - Rebased `agent/DEV-2314` onto `main` (`9cde42477c37`): `5483fefe9110`
+    - Waited 16 min after CI for the merge of DEV-2307 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `5483fefe9110`: https://github.com/localtaskrepo/lotar/actions/runs/52540470388
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2314` onto `main` (`3db6caf0d044`): `4212674c1fa8`
+    - The CI run passed on `5483fefe9110`, and the rebase onto `main` was clean: `4212674c1fa8` landed without a new run
+    - Fast-forwarded `main` to `4212674c1fa8`
+    - Amended the pending `.tasks` changes into the merged commit: `feea64697320`
+    - Pushed 1 commit to `origin/main` (on the second try; the first was refused); the first try printed last (all of it: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261229T142249.847Z-10.push-1.log`):
+    ```
+    ✓ Rust: formatting and clippy
+    ✓ Frontend: typecheck, oxlint, ESLint and Prettier
+    ```
+  report:
+    commits:
+    - hash: feea64697
+      what: DEV-2314 On a hub, Validate workspace and the dependency graph without a project cover only the server folder and still report complete
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540470388, on `5483fefe9110` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540470388, on `5483fefe9110` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52540470388, on `5483fefe9110` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb66e1ffe55880c72252548c07a1068382d8df6855fcc19bc27f7439541a8f7
 - attachment: dependencies-fix-problem-new-dark-1440.de2db58ee9ad80e305a87564e6681712.png
@@ -176,6 +209,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-29T12:45:05.768971+00:00
   actor: claude
@@ -413,4 +447,15 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-29T15:02:29.149879+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2307"]}'
+- at: 2026-12-29T15:02:33.425319+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

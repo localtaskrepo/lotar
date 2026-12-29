@@ -657,6 +657,22 @@ pub(crate) fn load_now(tasks_dir: &Path) -> Option<LoadNow> {
     Some(LoadNow { load, limit: f64::from(config.max_load_per_core) * load.cores as f64, cpu, hold })
 }
 
+/// The load now, for a merge check that failed (DEV-2312): also with the gate
+/// off, as it holds no job. `None` with the load reading off
+/// (`max_load_per_core: 0`) or a load that can't be read.
+pub(crate) fn machine_load(tasks_dir: &Path) -> Option<Load> {
+    let fake = std::env::var("LOTAR_MEMORY_READING").ok();
+    // Unit tests never read this machine's load, as in `load_now`.
+    if (cfg!(test) && fake.is_none()) || gate_config(tasks_dir).max_load_per_core == 0 {
+        return None;
+    }
+    let load = match fake {
+        Some(fake) => parse_fake(&fake).ok()?.load,
+        None => read_load(),
+    };
+    load.filter(|load| load.cores > 0)
+}
+
 /// This machine's load and memory gates against their limits, for the status
 /// feed (DEV-1477), without its disk and allowance: reads memory and the load now; saves nothing. A gate
 /// holds when the last reading's hold does, or when the reading now would

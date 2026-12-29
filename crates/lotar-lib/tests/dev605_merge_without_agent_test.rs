@@ -3563,3 +3563,161 @@ fn a_branch_that_moved_during_the_wait_for_the_network_hands_off() {
     assert!(prompt.expect("the merge agent ran").contains("moved during the wait for the network"));
     assert!(!repo.on_main("feature.txt"));
 }
+
+/// Fails like a test that timed out until `up` exists.
+const NEEDS_CALM: &str = "test -e up || { echo \"test ran into its limit\"; exit 1; }";
+
+/// This machine's load as the merge reads it; back to none when dropped.
+fn load_of(average: u32) -> crate::common::env_mutex::EnvVarGuard {
+    crate::common::env_mutex::EnvVarGuard::set("LOTAR_MEMORY_READING", &format!("load={average}/14"))
+}
+
+/// Start the merge of `repo` on an overloaded machine, up to its wait.
+fn start_until_overloaded(repo: &Repo) -> String {
+    repo.commit_fix("feature.txt", "feature\n");
+    let id = repo.start("merge");
+    wait_until("the merge never waited for the load to fall", || progress_of(&id).iter().any(|line| line.contains("Waiting up to")));
+    id
+}
+
+/// DEV-2312: a check that fails twice on an overloaded machine waits for the
+/// load to fall, without the check lock and the merge slot, and runs again.
+#[test]
+fn a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("a port").local_addr().expect("its number").port();
+    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let high = load_of(44);
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
+
+    let id = start_until_overloaded(&repo);
+
+    assert!(!holds_merge_slot(), "the merge slot is free");
+    drop(std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).expect("the check lock is free"));
+    let log = progress_of(&id).join("\n");
+    assert!(log.contains("its first run failed (1-minute load up to 44 on 14 cores)"), "{log}");
+    assert!(log.contains("failed again (1-minute load up to 44 on 14 cores)") && log.contains("for the load to fall to 28"), "{log}");
+    fs::write(state.path().join("up"), "").expect("write up");
+    drop(high);
+    let _low = load_of(20);
+    let (progress, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress:?}");
+    assert!(repo.on_main("feature.txt"));
+    assert_eq!(checks_run(state.path()), "first net net net last");
+    let merged = merged_comment(&repo);
+    assert!(merged.text.contains("highest 1-minute load on 14 cores: 44 in run 1, 44 in run 2"), "{}", merged.text);
+    let results: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().map(|check| check.result.as_str()).collect();
+    assert_eq!(results, ["passed", "failed", "failed", "passed", "passed"]);
+}
+
+/// DEV-2312: the check fails once the load has fallen too: a hand-off.
+#[test]
+fn a_check_that_fails_again_after_the_load_fell_hands_off() {
+    let high = load_of(44);
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
+    let id = start_until_overloaded(&repo);
+
+    drop(high);
+    let _low = load_of(20);
+    let (_, _, prompt) = repo.wait(&id);
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("again when rerun on its own, and again after a wait for the load to fall"), "{prompt}");
+    assert!(prompt.contains("44 in run 1, 44 in run 2, 20 in run 3") && prompt.contains("test ran into its limit"), "{prompt}");
+    assert_eq!(checks_run(state.path()), "first net net net");
+}
+
+/// DEV-2312: at a normal load, with a load that can't be read and with the
+/// wait turned off, a failed check hands off after its rerun.
+#[test]
+fn a_failed_check_without_an_overload_hands_off_without_a_wait() {
+    use crate::common::env_mutex::EnvVarGuard;
+    for (project, reading, wait, loads) in
+        [("LDA", "load=28/14", "1h", "28 in run 1, 28 in run 2"), ("LDB", "normal", "1h", ""), ("LDC", "load=44/14", "0", "44 in run 1, 44 in run 2")]
+    {
+        let _env = (EnvVarGuard::set("LOTAR_MEMORY_READING", reading), EnvVarGuard::set("LOTAR_MERGE_LOAD_WAIT", wait));
+        let state = tempfile::tempdir().expect("tempdir");
+        let repo = Repo::of_project(project, &outage_config(state.path(), NEEDS_CALM));
+        repo.commit_fix("feature.txt", "feature\n");
+
+        let (progress, _, prompt) = repo.merge_job();
+
+        let prompt = prompt.expect("the merge agent ran");
+        assert!(prompt.contains("again when rerun on its own") && prompt.contains(loads), "{project}: {prompt}");
+        assert_eq!(prompt.contains("1-minute load"), !loads.is_empty(), "{project}: {prompt}");
+        assert!(!progress.iter().any(|line| line.contains("Waiting up to")), "{project}: {progress:?}");
+        assert_eq!(checks_run(state.path()), "first net net", "{project}");
+    }
+}
+
+/// DEV-2312: the wait ends at its limit, and the comment says so.
+#[test]
+fn a_load_that_stays_high_hands_off_after_the_limit() {
+    let _limit = crate::common::env_mutex::EnvVarGuard::set("LOTAR_MERGE_LOAD_WAIT", "1s");
+    let _high = load_of(44);
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (_, _, prompt) = repo.merge_job();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("the load was still 44 after a wait of") && prompt.contains("LOTAR_MERGE_LOAD_WAIT"), "{prompt}");
+    assert!(prompt.contains("44 in run 1, 44 in run 2") && prompt.contains("test ran into its limit"), "{prompt}");
+    assert_eq!(checks_run(state.path()), "first net net");
+    assert!(repo.comments().iter().any(|comment| comment.text.contains("after a wait of")));
+}
+
+#[test]
+fn cancelling_the_merge_ends_its_wait_for_the_load() {
+    let _high = load_of(44);
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
+    let id = start_until_overloaded(&repo);
+
+    AgentJobService::cancel_job(&id).expect("cancel");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("cancelled", None));
+    assert!(!repo.on_main("feature.txt"));
+}
+
+/// DEV-2312: main moved during the wait: the merge rebases and runs every check.
+#[test]
+fn main_moved_during_the_wait_for_the_load_starts_a_new_round() {
+    let high = load_of(44);
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
+    let id = start_until_overloaded(&repo);
+
+    repo.commit_main("other.txt", "other\n");
+    fs::write(state.path().join("up"), "").expect("write up");
+    drop(high);
+    let _low = load_of(20);
+    let (progress, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress:?}");
+    assert!(repo.on_main("feature.txt") && repo.on_main("other.txt"));
+    assert_eq!(checks_run(state.path()), "first net net first net last");
+}
+
+/// DEV-2312: a commit that came onto the branch during the wait wasn't checked.
+#[test]
+fn a_branch_that_moved_during_the_wait_for_the_load_hands_off() {
+    let high = load_of(44);
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
+    let id = start_until_overloaded(&repo);
+
+    repo.commit_fix("more.txt", "more\n");
+    fs::write(state.path().join("up"), "").expect("write up");
+    drop(high);
+    let _low = load_of(20);
+    let (_, _, prompt) = repo.wait(&id);
+
+    assert!(prompt.expect("the merge agent ran").contains("moved during the wait for the load to fall"));
+    assert!(!repo.on_main("feature.txt"));
+}

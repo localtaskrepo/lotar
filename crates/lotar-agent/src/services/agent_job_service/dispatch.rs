@@ -395,13 +395,13 @@ pub(super) fn merge_wait_reason(registry: &JobRegistry, pending: &PendingJob) ->
         .map(|first| format!("it waits in the job queue: the merge of {} starts before it", first.ticket_id))
 }
 
-/// A queued or running merge job, unless it waits for its CI run or the network.
+/// A queued or running merge job, unless it waits for its CI run, the network or the load.
 pub(super) fn holds_merge_slot(state: &AgentJobState) -> bool {
     state.record.is_merge_job && !state.merge_slot_freed && matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running)
 }
 
-/// The merge job `job_id` waits for its CI run (DEV-1079) or the network
-/// (DEV-2286): it frees the merge slot for the next merge.
+/// The merge job `job_id` waits for its CI run (DEV-1079), the network
+/// (DEV-2286) or the load to fall (DEV-2312): it frees the merge slot for the next merge.
 pub(in crate::services) fn free_merge_slot(job_id: &str) {
     let mut tasks_dir = None;
     update_job(job_id, |state| {

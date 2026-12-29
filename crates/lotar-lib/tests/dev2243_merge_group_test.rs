@@ -84,17 +84,37 @@ impl Repo {
 
     /// Run the ticket's merge job to its end; its status.
     fn merge(&self, ticket: &str) -> String {
+        let id = self.start(ticket);
+        self.wait(ticket, &id)
+    }
+
+    fn start(&self, ticket: &str) -> String {
         let _ = AgentQueueService::remove(&self.fixtures.tasks_root, ticket);
-        let id = AgentJobService::start_job_with_tasks_dir(request(ticket), &self.fixtures.tasks_root).expect("start merge job").id;
+        AgentJobService::start_job_with_tasks_dir(request(ticket), &self.fixtures.tasks_root).expect("start merge job").id
+    }
+
+    /// The status the merge job `id` ends with.
+    fn wait(&self, ticket: &str, id: &str) -> String {
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
-            let status = AgentJobService::get_job(&id).map(|job| job.status).unwrap_or_default();
-            if matches!(status.as_str(), "completed" | "failed" | "cancelled" | "paused") && AgentJobService::job_settled(&id) {
+            let status = AgentJobService::get_job(id).map(|job| job.status).unwrap_or_default();
+            if matches!(status.as_str(), "completed" | "failed" | "cancelled" | "paused") && AgentJobService::job_settled(id) {
                 return status;
             }
             assert!(Instant::now() < deadline, "the merge job of {ticket} didn't end: {status}");
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    /// Start the merge of `ticket`, up to its wait before a check runs again.
+    fn start_until_waiting(&self, ticket: &str) -> String {
+        let id = self.start(ticket);
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !AgentJobService::events_for(&id).iter().any(|event| event.message.as_deref().is_some_and(|text| text.contains("Waiting up to"))) {
+            assert!(Instant::now() < deadline, "the merge of {ticket} never waited");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        id
     }
 
     /// The files each run of the checks saw.
@@ -350,15 +370,21 @@ fn the_record_goes_with_the_merge() {
     assert_eq!(record("GRI-2"), None);
 }
 
-/// The checks need a network until the file `up` exists, and it is down.
-/// Their output names a ticket's file, which doesn't count then (DEV-2302).
-fn cut_network(repo: &Repo) -> PathBuf {
+/// The checks fail until the file `up` exists, and print `error`.
+fn fail_checks(repo: &Repo, error: &str) -> PathBuf {
     let up = repo.outside.path().join("up");
     let config = repo.fixtures.tasks_root.join("config.yml");
     let text = fs::read_to_string(&config).expect("config");
-    let needs = format!("test -e {} || {{ echo \"b.txt: Could not resolve host: files.example\"; exit 1; }}", up.display());
+    let needs = format!("test -e {} || {{ echo \"{error}\"; exit 1; }}", up.display());
     assert!(text.contains("test ! -f bad.txt"));
     fs::write(&config, text.replace("test ! -f bad.txt", &needs)).expect("write config");
+    up
+}
+
+/// The checks need a network until the file `up` exists, and it is down.
+/// Their output names a ticket's file, which doesn't count then (DEV-2302).
+fn cut_network(repo: &Repo) -> PathBuf {
+    let up = fail_checks(repo, "b.txt: Could not resolve host: files.example");
     git(repo.root(), &["remote", "add", "origin", "git://127.0.0.1:1/gone"]);
     up
 }
@@ -370,21 +396,11 @@ fn a_group_checked_without_a_network_runs_again_whole() {
     let repo = Repo::new("GRJ", "", &[("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n")]);
     repo.queue(&["GRJ-2", "GRJ-3"]);
     let up = cut_network(&repo);
-    let root = repo.root().to_path_buf();
-    let runs = root.join(".git/runs");
-    let back = std::thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while fs::read_to_string(&runs).unwrap_or_default().lines().count() < 2 && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        // The merge has asked the remote and waits.
-        std::thread::sleep(Duration::from_secs(2));
-        fs::write(up, "").expect("write up");
-        git(&root, &["remote", "set-url", "origin", &root.to_string_lossy()]);
-    });
 
-    assert_eq!(repo.merge("GRJ-1"), "completed");
-    back.join().expect("the network is back");
+    let id = repo.start_until_waiting("GRJ-1");
+    fs::write(up, "").expect("write up");
+    git(repo.root(), &["remote", "set-url", "origin", &repo.root().to_string_lossy()]);
+    assert_eq!(repo.wait("GRJ-1", &id), "completed");
 
     let all = "a.txt b.txt c.txt";
     assert_eq!(repo.runs(), [all, all, all]);
@@ -401,6 +417,43 @@ fn a_group_whose_network_stays_down_is_not_halved() {
     cut_network(&repo);
 
     repo.merge("GRK-1");
+
+    let all = "a.txt b.txt c.txt";
+    assert_eq!(repo.runs(), [all, all]);
+    assert!(repo.agent_ran());
+    assert_eq!(agent_active_jobs::failed_merge_groups(&repo.fixtures.tasks_root), Vec::<agent_active_jobs::FailedMergeGroup>::new());
+}
+
+/// DEV-2312: a group's run that fails on an overloaded machine runs again,
+/// whole, once the load has fallen, also when its output names a ticket's file.
+#[test]
+fn a_group_checked_on_an_overloaded_machine_runs_again_whole() {
+    let high = crate::common::env_mutex::EnvVarGuard::set("LOTAR_MEMORY_READING", "load=44/14");
+    let repo = Repo::new("GRP", "", &[("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n")]);
+    repo.queue(&["GRP-2", "GRP-3"]);
+    let up = fail_checks(&repo, "b.txt: test ran into its limit");
+
+    let id = repo.start_until_waiting("GRP-1");
+    fs::write(up, "").expect("write up");
+    drop(high);
+    assert_eq!(repo.wait("GRP-1", &id), "completed");
+
+    let all = "a.txt b.txt c.txt";
+    assert_eq!(repo.runs(), [all, all, all]);
+    assert!(!repo.agent_ran() && repo.checked("GRP-2"));
+}
+
+/// DEV-2312: at the wait's limit the merge hands off without trying a
+/// smaller group, and the group doesn't count as failed.
+#[test]
+fn a_group_on_a_machine_that_stays_overloaded_is_not_halved() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let _env = (EnvVarGuard::set("LOTAR_MEMORY_READING", "load=44/14"), EnvVarGuard::set("LOTAR_MERGE_LOAD_WAIT", "1s"));
+    let repo = Repo::new("GRQ", "", &[("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n")]);
+    repo.queue(&["GRQ-2", "GRQ-3"]);
+    fail_checks(&repo, "b.txt: test ran into its limit");
+
+    repo.merge("GRQ-1");
 
     let all = "a.txt b.txt c.txt";
     assert_eq!(repo.runs(), [all, all]);

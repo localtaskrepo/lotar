@@ -16,14 +16,18 @@
 //! a temporary `merge/<ticket>` branch, and take no share of the lock
 //! (DEV-1079). Merges that wait while one checks on this machine share its
 //! run (DEV-2243, [`group`]). A check that fails because the network is down
-//! waits for it and runs again (DEV-2286, [`network`]).
+//! or the machine overloaded waits and runs again ([`rerun`]).
 
 mod group;
+mod load;
 mod named;
 mod network;
+mod rerun;
 
 pub(super) use group::checked_in_group;
 
+use self::load::{Loads, PeakLoad};
+use self::rerun::{FailedRun, Failures};
 use super::check_watch::{Limits, Watch};
 use super::{
     JOB_REGISTRY, git_command, landing, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job,
@@ -131,7 +135,7 @@ pub(super) enum Stop {
     HandOff(String),
     /// Signing or a full disk failed a commit.
     Pause(String),
-    /// Main moved while a check waited for the network: rebase and check again.
+    /// Main moved while a check waited to run again: rebase and check again.
     Rebase(String),
     Cancelled,
 }
@@ -174,7 +178,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         past_run: None,
         installed_for: None,
         lock_held: false,
-        network_stop: false,
+        wait_stop: false,
     };
     let result = merge.land();
     // The merge agent takes over: its own runs count from now on.
@@ -249,7 +253,7 @@ pub(super) fn after_fast_forward(
         past_run: None,
         installed_for: None,
         lock_held: false,
-        network_stop: false,
+        wait_stop: false,
     };
     let root = merge.repo_root.clone();
     merge.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|_| "HEAD".to_string());
@@ -541,9 +545,9 @@ struct Merge<'a> {
     installed_for: Option<String>,
     /// Whether the checks' own scripts are told that the check lock is held.
     lock_held: bool,
-    /// The merge stopped in a wait for the network, which says nothing about
-    /// the tickets whose checks it ran (DEV-2286).
-    network_stop: bool,
+    /// The merge stopped in a wait for the network or the load, which says
+    /// nothing about the tickets whose checks it ran (DEV-2286, DEV-2312).
+    wait_stop: bool,
 }
 
 /// The CI run an earlier process of this merge pushed for and still waited
@@ -759,7 +763,7 @@ impl Merge<'_> {
             self.watch = None;
             match checked {
                 Err(Stop::Rebase(why)) if round < MAX_CI_ROUNDS => {
-                    self.network_stop = false;
+                    self.wait_stop = false;
                     self.done.push(format!("{why}: rebasing again"));
                     continue;
                 }
@@ -948,15 +952,16 @@ impl Merge<'_> {
     /// next check starts, and the merge goes on when that run passes: most
     /// failures of lotar's own merge were tests that pass alone (DEV-783).
     /// The comment quotes a failed run's last lines and names the file with
-    /// all of its output: the failure can come first (DEV-1872). A failure
-    /// for want of a network goes to [`Self::check_without_network`].
+    /// all of its output: the failure can come first (DEV-1872). A check
+    /// that fails twice goes to [`Self::check_again`].
     /// `explained` sees a failed run's last output and that file; when the
     /// first run's is enough for it, the check doesn't run again (DEV-2302).
-    /// A first run with a network error always does, as its failure may say
-    /// nothing about the work.
+    /// A first run with a network error or on an overloaded machine always
+    /// does, as its failure may say nothing about the work.
     fn check(&mut self, command: &str, dir: &Path, explained: &mut dyn FnMut(&str, Option<&Path>) -> bool) -> Result<(), Stop> {
         self.progress(&format!("Running the check `{command}` in {}", dir.display()));
-        let (ran, first_file) = run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut())?;
+        let (ran, first_file, first_load) = self.run_measured(command, dir)?;
+        let load_note = first_load.map(PeakLoad::note).unwrap_or_default();
         let output = match ran {
             Ok((true, _)) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "passed".to_string(), ..ReportCheck::default() });
@@ -966,16 +971,21 @@ impl Merge<'_> {
             Ok((false, output)) => output,
             Err(err) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "failed".to_string(), ..ReportCheck::default() });
-                return Err(hand_off(format!("the check `{command}` could not run or finish: {err}{}", output_note(&[("its output", &first_file)]))));
+                return Err(hand_off(format!(
+                    "the check `{command}` could not run or finish: {err}{load_note}{}",
+                    output_note(&[("its output", &first_file)])
+                )));
             }
         };
-        let first_run = network::FailedRun { output, file: first_file.clone() };
-        if first_run.offline_line().is_none() && explained(&first_run.output, first_file.as_deref()) {
-            return Err(hand_off(format!("the check `{command}` failed{}", output_note(&[("full output", &first_file)]))));
+        let first_run = FailedRun { output, file: first_file.clone() };
+        let of_the_work = first_run.offline_line().is_none() && !first_load.is_some_and(PeakLoad::is_overload);
+        if of_the_work && explained(&first_run.output, first_file.as_deref()) {
+            return Err(hand_off(format!("the check `{command}` failed{load_note}{}", output_note(&[("full output", &first_file)]))));
         }
         let first = last_lines(&first_run.output, OUTPUT_TAIL_LINES);
-        self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed"));
-        let (rerun, rerun_file) = run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut())?;
+        self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed{load_note}"));
+        let (rerun, rerun_file, rerun_load) = self.run_measured(command, dir)?;
+        let loads = Loads(vec![first_load, rerun_load]);
         let passed = matches!(rerun, Ok((true, _)));
         self.checks.push(ReportCheck {
             command: command.to_string(),
@@ -992,14 +1002,19 @@ impl Merge<'_> {
         match rerun {
             Ok((true, _)) => {
                 self.done.push(format!(
-                    "The check `{command}` failed, then passed when rerun on its own. Its first run's output{}:\n```\n{first}\n```",
+                    "The check `{command}` failed{load_note}, then passed when rerun on its own. Its first run's output{}:\n```\n{first}\n```",
                     output_note(&[("all of it", &first_file)])
                 ));
                 Ok(())
             }
-            Ok((false, output)) => self.check_without_network(command, dir, network::FailedRun { output, file: rerun_file }, &first_file, explained),
+            Ok((false, output)) => {
+                self.progress(&format!("The check `{command}` failed again{}", rerun_load.map(PeakLoad::note).unwrap_or_default()));
+                let last = FailedRun { output, file: rerun_file };
+                self.check_again(Failures { command, dir, first_file, last, loads }, explained)
+            }
             Err(err) => Err(hand_off(format!(
-                "the check `{command}` failed, and its rerun could not run or finish: {err}{}",
+                "the check `{command}` failed, and its rerun could not run or finish: {err}{}{}",
+                loads.note(),
                 output_note(&[("its output", &rerun_file), ("first run", &first_file)])
             ))),
         }
