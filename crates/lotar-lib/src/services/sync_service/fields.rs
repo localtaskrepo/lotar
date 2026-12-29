@@ -127,18 +127,6 @@ pub(super) fn dedupe_list(values: Vec<String>) -> Vec<String> {
     out
 }
 
-pub(super) fn merge_custom_fields(existing: Option<&CustomFields>, updates: CustomFields) -> CustomFields {
-    let mut merged = existing.cloned().unwrap_or_default();
-    for (key, value) in updates {
-        if custom_field_value_is_null(&value) {
-            merged.remove(&key);
-        } else {
-            merged.insert(key, value);
-        }
-    }
-    merged
-}
-
 pub(super) fn custom_field_value_is_null(value: &CustomFieldValue) -> bool {
     matches!(value, serde_yaml_ng::Value::Null)
 }

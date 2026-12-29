@@ -1795,6 +1795,83 @@ mod empty_fields {
             assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], "second");
         }
     }
+
+    fn custom(fields: &[(&str, &str)]) -> crate::types::CustomFields {
+        fields.iter().map(|(name, value)| ((*name).to_string(), crate::types::custom_value_string(*value))).collect()
+    }
+
+    /// `component` takes the milestone, `area` is cleared by an empty one of its own.
+    fn milestone_remote() -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig, String) {
+        let provider = SyncProvider::Github;
+        let mapping = vec![("component", detail("milestone", None, &[])), ("area", detail("body", Some(SyncWhenEmpty::Clear), &[]))];
+        let (temp, resolver, remote) = mapped(provider, mapping);
+        let fields = custom(&[("component", "M1"), ("area", "api"), ("team", "red"), ("gone", "x")]);
+        let id = task(&resolver, provider, true, TaskCreate { custom_fields: Some(fields), ..Default::default() });
+        (temp, resolver, remote, id)
+    }
+
+    fn milestone_reply(request: &RecordedRequest) -> (u16, JsonValue) {
+        let issue = json!({"number": 7, "title": "T", "body": null, "state": "open", "labels": [], "assignees": [], "milestone": {"title": "M2"}});
+        ok(if request.path.split('?').next().unwrap_or_default().ends_with("/issues") { json!([issue]) } else { issue })
+    }
+
+    /// Someone changes `team` and `component`, adds `late` and removes `gone`.
+    const EDITED: [(&str, &str); 4] = [("component", "M3"), ("area", "api"), ("team", "blue"), ("late", "new")];
+
+    /// DEV-2336: the pull put back the custom fields it had read before.
+    #[test]
+    fn a_pull_keeps_custom_fields_edited_while_the_remote_answers() {
+        for one in [true, false] {
+            let (_temp, resolver, remote, id) = milestone_remote();
+            let (path, edited) = (resolver.path.clone(), id.clone());
+            let api = MockApi::start(move |request| {
+                let update = TaskUpdate { custom_fields: Some(custom(&EDITED)), ..Default::default() };
+                TaskService::update(&mut Storage::new(&path), &edited, update).unwrap();
+                milestone_reply(request)
+            });
+            assert_report(&pull_report(&resolver, &remote, &api, one.then_some(id.as_str()), false), &["custom_fields"], "edited");
+            let saved = TaskService::get(&Storage::new(&resolver.path), &id, None).unwrap().custom_fields;
+            assert_eq!(saved, custom(&[("component", "M2"), ("team", "blue"), ("late", "new")]), "one task: {one}");
+        }
+    }
+
+    /// DEV-2336: a pull of all tickets reads them once, after the remote
+    /// answered, and then writes one by one.
+    #[test]
+    fn a_pull_of_all_tickets_keeps_custom_fields_edited_before_it_writes() {
+        let (_temp, resolver, remote, id) = milestone_remote();
+        let api = MockApi::start(milestone_reply);
+        let file = resolver.path.join("TEST/1.yml");
+        let before = fs::read_to_string(&file).unwrap();
+        TaskService::update(&mut Storage::new(&resolver.path), &id, TaskUpdate { custom_fields: Some(custom(&EDITED)), ..Default::default() }).unwrap();
+        let after = fs::read_to_string(&file).unwrap();
+        fs::write(&file, before).unwrap();
+
+        // The pull reads the ticket, then waits for the lock to write it.
+        let lock = crate::storage::safety::acquire_storage_lock(&resolver.path.join("TEST"), "task").unwrap();
+        std::thread::scope(|scope| {
+            let pull = scope.spawn(|| pull_report(&resolver, &remote, &api, None, false));
+            std::thread::sleep(Duration::from_millis(700));
+            fs::write(&file, after).unwrap();
+            drop(lock);
+            assert_report(&pull.join().unwrap(), &["custom_fields"], "edited");
+        });
+        let saved = TaskService::get(&Storage::new(&resolver.path), &id, None).unwrap().custom_fields;
+        assert_eq!(saved, custom(&[("component", "M2"), ("team", "blue"), ("late", "new")]));
+    }
+
+    #[test]
+    fn a_pull_without_changes_leaves_the_file_alone() {
+        let (_temp, resolver, remote, id) = milestone_remote();
+        let api = MockApi::start(milestone_reply);
+        assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &["custom_fields"], "first");
+        let file = resolver.path.join("TEST/1.yml");
+        let before = fs::read_to_string(&file).unwrap();
+        for target in [Some(id.as_str()), None] {
+            assert_report(&pull_report(&resolver, &remote, &api, target, false), &[], "second");
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), before);
+    }
 }
 
 mod push_tags {

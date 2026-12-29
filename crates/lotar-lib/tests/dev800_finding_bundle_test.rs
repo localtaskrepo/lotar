@@ -5,6 +5,7 @@ use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
 use crate::common::{TestFixtures, cargo_bin_in};
 use lotar::services::agent_active_jobs::{self, ActiveJob};
+use lotar::services::finding_service::FindingService;
 use serde_json::{Value, json};
 
 const CONFIG: &str = "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Reviewing, Merging, Done, WontDo]\n  done_states: [Done, WontDo]\n  wont_do_states: [WontDo]\n  work_states: [InProgress]\n  review_states: [Reviewing]\n  merging_states: [Merging]\ncustom:\n  fields: [product]\n";
@@ -72,6 +73,45 @@ fn findings_of_one_day_share_one_bundle_ticket() {
     let next = report(&fixtures, "Old dependency", "c:z", "jest 29");
     assert_eq!(outcome(&next), (json!(true), json!("new"), json!("REPO-2")));
     assert_eq!(next["task"]["custom_fields"]["finding"], json!("c:z"));
+}
+
+/// DEV-2336: joining wrote back the title, description, custom fields and
+/// relationships it had read before someone else's edit.
+#[test]
+fn a_finding_that_joins_keeps_an_edit_made_meanwhile() {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, CONFIG);
+    report(&fixtures, "Stale worktree", "a:x", "2 left");
+    let other = lotar(&fixtures, &["add", "Other"]);
+    assert!(other.status.success(), "{}", String::from_utf8_lossy(&other.stderr));
+    let file = fixtures.tasks_root.join("REPO/1.yml");
+    let before = std::fs::read_to_string(&file).unwrap();
+    let edit = lotar(&fixtures, &["task", "edit", "REPO-1", "--title", "My title", "--append", "My note", "--field", "product=web"]);
+    assert!(edit.status.success(), "{}", String::from_utf8_lossy(&edit.stderr));
+    let link = lotar(&fixtures, &["task", "relationships", "add", "REPO-1", "--related", "REPO-2"]);
+    assert!(link.status.success(), "{}", String::from_utf8_lossy(&link.stderr));
+    let after = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, before).unwrap();
+
+    // The join reads the ticket, then waits for the lock to write it.
+    let lock = lotar::storage::safety::acquire_storage_lock(&fixtures.tasks_root.join("REPO"), "task").unwrap();
+    let joined = std::thread::scope(|scope| {
+        let join = scope.spawn(|| {
+            let mut storage = lotar::storage::manager::Storage::new(&fixtures.tasks_root);
+            FindingService::join_bundle(&mut storage, "REPO-1", "b:y", "Red CI", Some("main is red"), None).unwrap()
+        });
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        std::fs::write(&file, after).unwrap();
+        drop(lock);
+        join.join().unwrap()
+    });
+    let task = serde_json::to_value(&joined).unwrap();
+    assert_eq!(task["title"], json!("My title"));
+    let description = task["description"].as_str().unwrap();
+    assert!(description.contains("My note") && description.contains("## Red CI"), "{description}");
+    assert_eq!(task["custom_fields"]["product"], json!("web"));
+    assert_eq!(task["custom_fields"]["finding"], json!(["a:x", "b:y"]));
+    assert_eq!(task["relationships"]["related"], json!(["REPO-2"]));
 }
 
 #[test]

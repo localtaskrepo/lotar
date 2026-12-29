@@ -1,12 +1,19 @@
 //! Pull: apply remote issues to local tasks.
 
 use super::*;
+use crate::services::task_edit::TaskEdit;
 use crate::storage::task::single_line_title;
 
+/// Save what [`build_task_update_from_issue`] found. The custom fields are set
+/// on the task as it is stored by then, so an edit of another field made
+/// during the pull stays (DEV-2336).
 /// A pull saves the names and labels the remote gives, whatever they are (DEV-1653, DEV-1713).
 /// The values are the remote's, not the caller's (DEV-2298).
-fn pulled() -> TaskUpdateContext {
-    TaskUpdateContext { any_person: true, any_tag: true, no_actor: true, ..TaskUpdateContext::default() }
+fn save_pulled(storage: &mut Storage, id: &str, mut update: TaskUpdate) -> LoTaRResult<TaskDTO> {
+    let fields = update.custom_fields.take().unwrap_or_default();
+    let fields = fields.into_iter().map(|(name, value)| (name, Some(value).filter(|value| !custom_field_value_is_null(value)))).collect();
+    let edit = Some(TaskEdit { fields, ..TaskEdit::default() });
+    TaskService::update_with_context(storage, id, update, TaskUpdateContext { edit, any_person: true, any_tag: true, no_actor: true, ..Default::default() })
 }
 
 pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: Option<&str>, client: &SyncClient, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
@@ -94,7 +101,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
         }
 
         let mut storage = Storage::new(&resolver.path.clone());
-        if let Err(err) = TaskService::update_with_context(&mut storage, &existing.id, update, pulled()) {
+        if let Err(err) = save_pulled(&mut storage, &existing.id, update) {
             recorder.record(
                 SyncEntryStatus::Failed,
                 make_entry(
@@ -256,7 +263,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 );
                 continue;
             }
-            if let Err(err) = TaskService::update_with_context(&mut storage, task_id, update, pulled()) {
+            if let Err(err) = save_pulled(&mut storage, task_id, update) {
                 failures.push(format!("Failed to update local task {}: {}", task_id, err));
                 recorder.record(
                     SyncEntryStatus::Failed,
@@ -371,6 +378,8 @@ pub(super) fn resolve_pull_project_prefix(project_prefix: Option<String>, remote
     Err(LoTaRError::ValidationError("Pull sync requires --project or default_project".to_string()))
 }
 
+/// What the issue changes on the task. `custom_fields` holds only the mapped
+/// fields, null for one to remove; save it with [`save_pulled`].
 pub(super) fn build_task_update_from_issue(
     provider: SyncProvider,
     remote: &SyncRemoteConfig,
@@ -397,7 +406,6 @@ pub(super) fn build_task_update_from_issue(
             }
         }
     }
-    let custom_fields = local.custom_fields.map(|fields| merge_custom_fields(existing.map(|task| &task.custom_fields), fields));
     let mut update = TaskUpdate {
         // On one line, as it is saved: unchanged, it is no change.
         title: local.title.map(single_line_title),
@@ -412,7 +420,7 @@ pub(super) fn build_task_update_from_issue(
         tags: local.tags,
         acceptance_criteria: None,
         relationships: None,
-        custom_fields,
+        custom_fields: local.custom_fields,
         sprints: None,
         releases: None,
     };
@@ -448,7 +456,11 @@ pub(super) fn build_task_update_from_issue(
         {
             update.tags = None;
         }
-        if update.custom_fields.as_ref() == Some(&existing.custom_fields) {
+        let holds = |(name, value): (&String, &CustomFieldValue)| match existing.custom_fields.get(name) {
+            Some(held) => held == value,
+            None => custom_field_value_is_null(value),
+        };
+        if update.custom_fields.as_ref().is_some_and(|fields| fields.iter().all(holds)) {
             update.custom_fields = None;
         }
     }

@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-29T17:45:34.038745+00:00
-modified: 2026-12-29T20:24:58.535654+00:00
+modified: 2026-12-29T21:06:56.800291+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -103,6 +103,30 @@ comments:
     - command: lighthouse agentic-browsing
       result: not_run
   job: job-20261229T195445.324Z-11
+- date: 2026-12-29T21:06:54.524359+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2333` is in `main`.
+
+    - Rebased `agent/DEV-2333` onto `main` (`8c68fdcc783e`): `4001eb248c75`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `4001eb248c75`: https://github.com/localtaskrepo/lotar/actions/runs/52611123663
+    - Fast-forwarded `main` to `4001eb248c75`
+    - Amended the pending `.tasks` changes into the merged commit: `34ba3300e7a2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 34ba3300e
+      what: DEV-2333 Configuration page cannot pin an inherited reporter, assignee, default tags or branch aliases without an intermediate save
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52611123663'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52611123663'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52611123663'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae920d099c270df71c8cba10445adaa14b699841b3a836fa44b51743a260654bc
 - attachment: config-aliases-after-dark-1440.77de2e5cc1de41faa1a37df1a3a0e196.png
@@ -150,6 +174,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -270,4 +295,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-29T21:06:56.800291+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

@@ -23,7 +23,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_active_jobs::ActiveJob;
 use crate::services::automation_service::AutomationService;
-use crate::services::task_service::{CommentContext, CreateOptions, TaskService};
+use crate::services::task_service::{CommentContext, CreateOptions, TaskService, TaskUpdateContext};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use crate::storage::{TaskFilter, TaskId};
@@ -40,6 +40,9 @@ const SIMILAR_TITLE_PERCENT: usize = 60;
 /// Words that say nothing about the problem.
 const STOP_WORDS: &[&str] =
     &["a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "in", "is", "it", "its", "of", "on", "or", "the", "to", "when", "with"];
+
+/// How often a finding tries to join a bundle that others edit meanwhile.
+const JOIN_TRIES: usize = 10;
 
 /// A busy finding lock is waited for this long: the holder only checks the
 /// project and writes one ticket or comment.
@@ -164,8 +167,22 @@ impl FindingService {
 
     /// Add a finding to bundle ticket `id`: its key to the `finding` list, a
     /// section to the description, `related` (a done ticket of the key) to
-    /// the relationships, and the count to the title.
+    /// the relationships, and the count to the title. An edit saved since the
+    /// ticket was read stays: the finding is then added to the newer ticket
+    /// (DEV-2336).
     pub fn join_bundle(storage: &mut Storage, id: &str, key: &str, title: &str, description: Option<&str>, related: Option<&str>) -> LoTaRResult<TaskDTO> {
+        let mut tries = JOIN_TRIES;
+        loop {
+            tries -= 1;
+            match Self::try_join_bundle(storage, id, key, title, description, related) {
+                Err(LoTaRError::Conflict(_)) if tries > 0 => {}
+                result => return result,
+            }
+        }
+    }
+
+    /// Fails with [`LoTaRError::Conflict`] when the ticket changed since it was read.
+    fn try_join_bundle(storage: &mut Storage, id: &str, key: &str, title: &str, description: Option<&str>, related: Option<&str>) -> LoTaRResult<TaskDTO> {
         let task = TaskService::get(storage, id, None)?;
         let mut keys = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, FINDING_FIELD).unwrap_or_default();
         keys.push(key.to_string());
@@ -189,7 +206,7 @@ impl FindingService {
             relationships: Some(relationships),
             ..TaskUpdate::default()
         };
-        TaskService::update(storage, id, patch)
+        TaskService::update_with_context(storage, id, patch, TaskUpdateContext { expected_modified: Some(task.modified), ..TaskUpdateContext::default() })
     }
 
     /// Hold the project's finding lock while checking and writing.

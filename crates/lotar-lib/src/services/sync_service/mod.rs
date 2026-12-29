@@ -494,7 +494,6 @@ fn provider_label(provider: &SyncProvider) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::custom_value_string;
 
     fn sample_task() -> TaskDTO {
         TaskDTO {
@@ -637,21 +636,5 @@ mod tests {
         });
         let update = build_task_update_from_issue(SyncProvider::Jira, &remote, &issue, None, None, &mut Vec::new());
         assert_eq!(update.status.unwrap().to_string(), "In Progress");
-    }
-
-    #[test]
-    fn merge_custom_fields_removes_null_updates() {
-        let mut existing: CustomFields = Default::default();
-        existing.insert("keep".to_string(), custom_value_string("value"));
-        existing.insert("drop".to_string(), custom_value_string("old"));
-
-        let mut updates: CustomFields = Default::default();
-        updates.insert("drop".to_string(), custom_value_null());
-        updates.insert("new".to_string(), custom_value_string("fresh"));
-
-        let merged = merge_custom_fields(Some(&existing), updates);
-        assert!(merged.contains_key("keep"));
-        assert!(!merged.contains_key("drop"));
-        assert!(merged.contains_key("new"));
     }
 }
