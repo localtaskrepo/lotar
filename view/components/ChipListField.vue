@@ -26,18 +26,31 @@
 
       <span v-if="!values.length" class="chip-field__empty">{{ emptyLabel }}</span>
 
-      <button
-        type="button"
-        class="chip-field__add"
-        :aria-expanded="composerOpen"
-        :aria-label="addAriaLabel"
-        :title="addTooltip"
-        :disabled="disabled"
-        @click.stop="handleAddClick"
-      >
-        <IconGlyph name="plus" aria-hidden="true" />
-        <span class="chip-field__add-label">{{ addLabel }}</span>
-      </button>
+      <span class="chip-field__actions">
+        <button
+          v-if="inheritLabel && !values.length"
+          type="button"
+          class="chip-field__add"
+          :aria-label="inheritLabel"
+          :title="inheritLabel"
+          :disabled="disabled"
+          @click="emit('inherit')"
+        >
+          <span class="chip-field__add-label">Inherit global</span>
+        </button>
+        <button
+          type="button"
+          class="chip-field__add"
+          :aria-expanded="composerOpen"
+          :aria-label="addAriaLabel"
+          :title="addTooltip"
+          :disabled="disabled"
+          @click.stop="handleAddClick"
+        >
+          <IconGlyph name="plus" aria-hidden="true" />
+          <span class="chip-field__add-label">{{ addLabel }}</span>
+        </button>
+      </span>
     </div>
 
     <slot
@@ -103,6 +116,8 @@ const props = withDefaults(
     modelValue?: string[]
     placeholder?: string
     emptyLabel?: string
+    /** Names the button that sets a stored empty list back to inherit; without it there is none. */
+    inheritLabel?: string
     addLabel?: string
     composerLabel?: string
     suggestions?: string[]
@@ -127,6 +142,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string[]): void
   (e: 'add-click'): void
+  (e: 'inherit'): void
 }>()
 
 const slots = useSlots()
@@ -293,8 +309,15 @@ const filteredSuggestions = computed(() => {
   color: var(--color-muted);
 }
 
-.chip-field__add {
+.chip-field__actions {
   margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.chip-field__add {
   display: inline-flex;
   align-items: center;
   gap: 6px;

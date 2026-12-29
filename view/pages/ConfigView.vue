@@ -172,6 +172,7 @@
               :global-reporter="inspectData.global_effective?.default_reporter"
               :global-assignee="inspectData.global_effective?.default_assignee"
               :inherited-tags="inheritedTags"
+              @inherit="inheritList"
               :source-for="sourceFor"
               :provenance-label="provenanceLabel"
               :provenance-class="provenanceClass"
@@ -369,6 +370,7 @@
               :ticket-patterns-source="sourceFor('scan_ticket_patterns')"
               :inherited-signal-words="inheritedSignalWords"
               :inherited-ticket-patterns="inheritedTicketPatterns"
+              @inherit="inheritList"
               @validate="validateField"
             />
           </div>
@@ -767,7 +769,12 @@ import UiModal from '../components/UiModal.vue'
 import UiSelect from '../components/UiSelect.vue'
 import { showToast } from '../components/toast'
 import './config-form.css'
-import { useConfigForm, type BranchAliasEntry } from '../composables/useConfigForm'
+import {
+  useConfigForm,
+  type AliasField,
+  type BranchAliasEntry,
+  type InheritingListField,
+} from '../composables/useConfigForm'
 import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
 import { refreshCompletionPoliciesForScope } from '../composables/useCompletionPolicy'
 import { useConfigScope } from '../composables/useConfigScope'
@@ -975,33 +982,39 @@ const {
 
 const saveDisabledCombined = computed(() => saving.value || !hasChanges.value)
 
-type ListKey = 'default_tags' | 'scan_signal_words' | 'scan_ticket_patterns'
-type AliasKey = 'branch_type_aliases' | 'branch_status_aliases' | 'branch_priority_aliases'
+/** An empty list inherits in project scope, unless the project stores it as empty, which means none. */
+function emptyInherits(field: InheritingListField | AliasField): boolean {
+  return !!inspectData.value && !isGlobal.value && !form[`${field}StoredEmpty`]
+}
 
-/** Whether an empty list inherits: in project scope, unless the project stores an empty list, which means none. */
-function emptyInherits(key: ListKey | AliasKey): boolean {
-  const data = inspectData.value
-  if (!data || isGlobal.value) return false
-  const own = data.project_raw?.[key]
-  return !own || Object.keys(own).length > 0
+/** Drops the project's stored empty list on the next save. */
+function inheritList(field: InheritingListField) {
+  form[`${field}StoredEmpty`] = false
 }
 
 /** What an empty list inherits; null where empty means none. */
-function inheritedList(key: ListKey): string[] | null {
-  return emptyInherits(key) ? (inspectData.value?.global_effective?.[key] ?? []) : null
+function inheritedList(
+  field: InheritingListField,
+  key: 'default_tags' | 'scan_signal_words' | 'scan_ticket_patterns',
+): string[] | null {
+  return emptyInherits(field) ? (inspectData.value?.global_effective?.[key] ?? []) : null
 }
 
-const inheritedTags = computed(() => inheritedList('default_tags'))
-const inheritedSignalWords = computed(() => inheritedList('scan_signal_words'))
-const inheritedTicketPatterns = computed(() => inheritedList('scan_ticket_patterns'))
+const inheritedTags = computed(() => inheritedList('defaultTags', 'default_tags'))
+const inheritedSignalWords = computed(() => inheritedList('scanSignalWords', 'scan_signal_words'))
+const inheritedTicketPatterns = computed(() => inheritedList('scanTicketPatterns', 'scan_ticket_patterns'))
 
 const inheritedAliases = computed(() => {
-  const keys: AliasKey[] = ['branch_type_aliases', 'branch_status_aliases', 'branch_priority_aliases']
+  const keys = [
+    ['branchTypeAliases', 'branch_type_aliases'],
+    ['branchStatusAliases', 'branch_status_aliases'],
+    ['branchPriorityAliases', 'branch_priority_aliases'],
+  ] as const
   return Object.fromEntries(
     keys
-      .filter(emptyInherits)
-      .map((key) => [key, mapToAliasEntries(inspectData.value?.global_effective?.[key])] as const),
-  ) as Partial<Record<AliasKey, BranchAliasEntry[]>>
+      .filter(([field]) => emptyInherits(field))
+      .map(([, key]) => [key, mapToAliasEntries(inspectData.value?.global_effective?.[key])] as const),
+  ) as Partial<Record<(typeof keys)[number][1], BranchAliasEntry[]>>
 })
 
 function formatValue(value: string | null | undefined): string {

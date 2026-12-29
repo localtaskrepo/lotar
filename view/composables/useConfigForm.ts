@@ -31,8 +31,19 @@ export interface TagColorEntry {
     color: string
 }
 
+export type AliasField = 'branchTypeAliases' | 'branchStatusAliases' | 'branchPriorityAliases'
+
+/** The lists that name what they inherit while a project leaves them empty. */
+export type InheritingListField = 'defaultTags' | 'scanSignalWords' | 'scanTicketPatterns'
+
+/**
+ * Whether a project stores the list as empty, so an empty list means none.
+ * False inherits; a config loads it, and only going back to inherit changes it (DEV-2342).
+ */
+type StoredEmptyFlags = Record<`${InheritingListField | AliasField}StoredEmpty`, boolean>
+
 /** The page's settings; a feature adds its own section's fields by declaration merging. */
-export interface ConfigFormState {
+export interface ConfigFormState extends StoredEmptyFlags {
     serverPort: string
     defaultProject: string
     attachmentsDir: string
@@ -109,8 +120,6 @@ export interface ConfigFormState {
 export type ToggleField = {
     [K in keyof ConfigFormState]: ConfigFormState[K] extends ToggleValue ? K : never
 }[keyof ConfigFormState]
-
-export type AliasField = 'branchTypeAliases' | 'branchStatusAliases' | 'branchPriorityAliases'
 
 type AliasFieldKeyMap = Record<AliasField, 'branch_type_aliases' | 'branch_status_aliases' | 'branch_priority_aliases'>
 
@@ -191,6 +200,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         defaultReporter: '',
         defaultAssignee: '',
         defaultTags: [],
+        defaultTagsStoredEmpty: false,
         defaultPriority: '',
         defaultStatus: '',
         issueStates: [],
@@ -218,13 +228,18 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         autoIdentity: 'true',
         autoIdentityGit: 'true',
         scanSignalWords: [],
+        scanSignalWordsStoredEmpty: false,
         scanTicketPatterns: [],
+        scanTicketPatternsStoredEmpty: false,
         scanEnableTicketWords: 'inherit',
         scanEnableMentions: 'inherit',
         scanStripAttributes: 'inherit',
         branchTypeAliases: [],
+        branchTypeAliasesStoredEmpty: false,
         branchStatusAliases: [],
+        branchStatusAliasesStoredEmpty: false,
         branchPriorityAliases: [],
+        branchPriorityAliasesStoredEmpty: false,
         tagColors: [],
         versionFields: [],
         syncReportsDir: '',
@@ -462,6 +477,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
 
     function clearAliasField(field: AliasField) {
         form[field] = []
+        form[`${field}StoredEmpty`] = false
         validateField(aliasFieldKey[field])
     }
 

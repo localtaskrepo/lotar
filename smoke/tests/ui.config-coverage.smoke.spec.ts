@@ -391,6 +391,75 @@ describe.concurrent('UI configuration coverage (DEV-146)', { timeout: 300_000 },
         }
     });
 
+    // DEV-2342: a stored empty list means none; one save sets it back to inherit.
+    it('sets stored empty lists and aliases of a project back to inherit in one save', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            name: 'dev2342-config-',
+            seedFiles: {
+                '.tasks/config.yml': stringify({
+                    default: { project: 'ALPHA', tags: ['ops'] },
+                    branch: { status_aliases: { wip: 'InProgress' } },
+                    scan: { signal_words: ['TODO', 'HACK'], ticket_patterns: ['[A-Z]{2,}-\\d+'] },
+                }),
+                '.tasks/ALPHA/config.yml': stringify({
+                    project: { name: 'Alpha' },
+                    default: { tags: [] },
+                    branch: { status_aliases: {} },
+                    scan: { signal_words: [], ticket_patterns: [] },
+                }),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                expect((await inspect(server.url, 'ALPHA')).effective).toMatchObject({
+                    default_tags: [],
+                    branch_status_aliases: {},
+                    scan_signal_words: [],
+                    scan_ticket_patterns: [],
+                });
+                await withPage(`${server.url}/config?section=defaults&project=ALPHA`, async (page) => {
+                    const save = page.getByRole('button', { name: 'Save changes', exact: true });
+                    const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+                    const defaults = page.getByTestId('config-defaults');
+                    await defaults.getByText('No default tags').waitFor();
+                    expect(await save.isDisabled()).toBe(true);
+                    await click('Inherit global default tags');
+                    await defaults.getByText('Inherit global (ops)').waitFor();
+
+                    await page.locator('[data-section-link="git"]').click();
+                    await click('Inherit global signal words');
+                    await click('Inherit global ticket patterns');
+                    await click('Clear overrides: status aliases');
+                    await page.getByText('Inherit global (wip → InProgress)').waitFor();
+                    const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/config/set');
+                    await save.click();
+                    const response = await saved;
+                    expect(response.ok()).toBe(true);
+                    expect(response.request().postDataJSON().values).toEqual({
+                        default_tags: '',
+                        branch_status_aliases: '',
+                        scan_signal_words: '',
+                        scan_ticket_patterns: '',
+                    });
+                });
+                await expect
+                    .poll(async () => parse(await workspace.read('.tasks/ALPHA/config.yml')))
+                    .toEqual({ project: { name: 'Alpha' } });
+                expect((await inspect(server.url, 'ALPHA')).effective).toMatchObject({
+                    default_tags: ['ops'],
+                    branch_status_aliases: { wip: 'InProgress' },
+                    scan_signal_words: ['TODO', 'HACK'],
+                    scan_ticket_patterns: ['[A-Z]{2,}-\\d+'],
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     // DEV-157: one control size and aligned settings rows in every section.
     it('aligns setting rows and sizes controls consistently in both scopes', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({

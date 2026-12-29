@@ -15,6 +15,8 @@
           composer-label="Signal word"
           :suggestions="inheritedSignalWords ?? []"
           :empty-label="emptyLabel(inheritedSignalWords, 'No signal words')"
+          :inherit-label="isGlobal || inheritedSignalWords ? undefined : 'Inherit global signal words'"
+          @inherit="emit('inherit', 'scanSignalWords')"
           @update:modelValue="handleUpdate('scan_signal_words')"
         />
         <p class="field-hint">
@@ -39,6 +41,8 @@
           composer-label="Pattern"
           :suggestions="inheritedTicketPatterns ?? []"
           :empty-label="emptyLabel(inheritedTicketPatterns, 'No ticket patterns')"
+          :inherit-label="isGlobal || inheritedTicketPatterns ? undefined : 'Inherit global ticket patterns'"
+          @inherit="emit('inherit', 'scanTicketPatterns')"
           @update:modelValue="handleUpdate('scan_ticket_patterns')"
         />
         <p class="field-hint">
@@ -117,6 +121,7 @@ defineProps<{
 
 const emit = defineEmits<{
   (e: 'validate', field: ValidateField): void
+  (e: 'inherit', field: 'scanSignalWords' | 'scanTicketPatterns'): void
 }>()
 
 function emptyLabel(inherited: string[] | null | undefined, none: string): string {

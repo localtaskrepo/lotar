@@ -155,6 +155,7 @@ function edit(form: ConfigFormState, global: boolean) {
         projectName: 'Renamed',
         defaultReporter: ' carol ',
         defaultAssignee: '',
+        defaultTagsStoredEmpty: false,
         defaultTags: [' ops ', '', 'ui'],
         defaultPriority: 'Low',
         defaultStatus: '',
@@ -182,13 +183,18 @@ function edit(form: ConfigFormState, global: boolean) {
         autoBranchInferPriority: 'false',
         autoIdentity: 'true',
         autoIdentityGit: 'false',
+        scanSignalWordsStoredEmpty: false,
         scanSignalWords: [],
+        scanTicketPatternsStoredEmpty: false,
         scanTicketPatterns: ['#\\d+'],
         scanEnableTicketWords: 'false',
         scanEnableMentions: global ? 'true' : 'inherit',
         scanStripAttributes: 'false',
+        branchTypeAliasesStoredEmpty: false,
         branchTypeAliases: [{ key: 'Feat', value: 'Feature' }],
+        branchStatusAliasesStoredEmpty: false,
         branchStatusAliases: [],
+        branchPriorityAliasesStoredEmpty: false,
         branchPriorityAliases: [{ key: 'urgent', value: 'High' }],
         tagColors: [{ tag: 'ops', color: 'red' }],
         versionFields: ['release', 'build'],
@@ -279,12 +285,14 @@ describe('config form fields (DEV-1511)', () => {
             "autoSetReporter": "true",
             "autoTagsFromPath": "false",
             "branchPriorityAliases": [],
+            "branchPriorityAliasesStoredEmpty": false,
             "branchStatusAliases": [
               {
                 "key": "wip",
                 "value": "Doing",
               },
             ],
+            "branchStatusAliasesStoredEmpty": false,
             "branchTypeAliases": [
               {
                 "key": "feat",
@@ -295,6 +303,7 @@ describe('config form fields (DEV-1511)', () => {
                 "value": "Bug",
               },
             ],
+            "branchTypeAliasesStoredEmpty": false,
             "customFields": [],
             "customFieldsMode": "any",
             "defaultAssignee": "alice",
@@ -305,6 +314,7 @@ describe('config form fields (DEV-1511)', () => {
             "defaultTags": [
               "ops",
             ],
+            "defaultTagsStoredEmpty": false,
             "issueDoneStates": [
               "Done",
             ],
@@ -349,10 +359,12 @@ describe('config form fields (DEV-1511)', () => {
               "TODO",
               "FIXME",
             ],
+            "scanSignalWordsStoredEmpty": false,
             "scanStripAttributes": "true",
             "scanTicketPatterns": [
               "[A-Z]+-\\d+",
             ],
+            "scanTicketPatternsStoredEmpty": false,
             "serverPort": "8080",
             "sprintCapacityHours": "80",
             "sprintCapacityPoints": "20",
@@ -433,8 +445,11 @@ describe('config form fields (DEV-1511)', () => {
                 "value": "High",
               },
             ],
+            "branchPriorityAliasesStoredEmpty": false,
             "branchStatusAliases": [],
+            "branchStatusAliasesStoredEmpty": false,
             "branchTypeAliases": [],
+            "branchTypeAliasesStoredEmpty": false,
             "customFields": [
               "area",
             ],
@@ -445,6 +460,7 @@ describe('config form fields (DEV-1511)', () => {
             "defaultReporter": "",
             "defaultStatus": "Doing",
             "defaultTags": [],
+            "defaultTagsStoredEmpty": false,
             "issueDoneStates": [
               "Done",
             ],
@@ -489,8 +505,10 @@ describe('config form fields (DEV-1511)', () => {
             "scanSignalWords": [
               "HACK",
             ],
+            "scanSignalWordsStoredEmpty": false,
             "scanStripAttributes": "inherit",
             "scanTicketPatterns": [],
+            "scanTicketPatternsStoredEmpty": false,
             "serverPort": "8080",
             "sprintCapacityHours": "80",
             "sprintCapacityPoints": "20",
@@ -790,6 +808,23 @@ describe('config form fields (DEV-1511)', () => {
             attachments_dir: '',
             attachments_max_upload_mb: '',
         })
+    })
+
+    // DEV-2342: a stored empty list means none until it is cleared; editing it and back changes nothing.
+    it('keeps a stored empty list until it is set back to inherit', () => {
+        const data = inspect('TEST')
+        data.project_raw = { project_name: 'Test project', default_tags: [], branch_status_aliases: {} }
+        const config = load('TEST', data)
+        config.form.defaultTags = ['ui']
+        config.addAliasEntry('branchStatusAliases')
+        expect(config.buildPayload()).toEqual({ default_tags: ['ui'] })
+        config.form.defaultTags = []
+        config.removeAliasEntry('branchStatusAliases', 0)
+        expect(config.isDirty.value).toBe(false)
+        config.form.defaultTagsStoredEmpty = false
+        config.clearAliasField('branchStatusAliases')
+        expect(config.isDirty.value).toBe(true)
+        expect(config.buildPayload()).toEqual({ default_tags: '', branch_status_aliases: '' })
     })
 
     it('restores the payload to nothing when edits are undone', () => {

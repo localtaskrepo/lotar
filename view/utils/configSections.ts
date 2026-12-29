@@ -8,6 +8,7 @@ import {
     choiceError,
     doneStates,
     findDuplicateValue,
+    inheritingList,
     list,
     requiredTextError,
     restrictedList,
@@ -154,7 +155,7 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
             ),
             text('defaultReporter', 'default_reporter', (c) => (c.raw ?? c.effective).default_reporter ?? ''),
             text('defaultAssignee', 'default_assignee', (c) => (c.raw ?? c.effective).default_assignee ?? ''),
-            list('defaultTags', 'default_tags', (c) => (c.raw ?? c.effective).default_tags ?? []),
+            inheritingList('defaultTags', 'default_tags'),
         ],
         checks: {
             default_project: {
@@ -374,12 +375,8 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
         label: 'Git & scanning',
         summary: 'Source scanning and branch name aliases.',
         rules: [
-            list('scanSignalWords', 'scan_signal_words', (c) => (c.raw ?? c.effective).scan_signal_words ?? []),
-            list(
-                'scanTicketPatterns',
-                'scan_ticket_patterns',
-                (c) => (c.raw ?? c.effective).scan_ticket_patterns ?? [],
-            ),
+            inheritingList('scanSignalWords', 'scan_signal_words'),
+            inheritingList('scanTicketPatterns', 'scan_ticket_patterns'),
             toggle(
                 'scanEnableTicketWords',
                 'scan_enable_ticket_words',

@@ -111,6 +111,8 @@
           add-label="Add tag"
           composer-label="Tag"
           :empty-label="inheritedTags ? `Inherit global (${inheritedTags.join(', ') || 'none'})` : 'No default tags'"
+          :inherit-label="isGlobal || inheritedTags ? undefined : 'Inherit global default tags'"
+          @inherit="emit('inherit', 'defaultTags')"
           @update:modelValue="emit('validate', 'default_tags')"
         />
         <p class="field-hint">
@@ -176,7 +178,10 @@ const {
   provenanceClass: (source: ConfigSource | undefined) => string
 }>()
 
-const emit = defineEmits<{ (e: 'validate', field: DefaultsField): void }>()
+const emit = defineEmits<{
+  (e: 'validate', field: DefaultsField): void
+  (e: 'inherit', field: 'defaultTags'): void
+}>()
 
 const uid = useId()
 </script>

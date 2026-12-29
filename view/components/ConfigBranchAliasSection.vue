@@ -114,9 +114,14 @@ const typeSourceClass = computed(() => props.provenanceClass(typeSource.value))
 const statusSourceClass = computed(() => props.provenanceClass(statusSource.value))
 const prioritySourceClass = computed(() => props.provenanceClass(prioritySource.value))
 
-const typeShowClear = computed(() => !props.isGlobal && typeEntries.value.length > 0)
-const statusShowClear = computed(() => !props.isGlobal && statusEntries.value.length > 0)
-const priorityShowClear = computed(() => !props.isGlobal && priorityEntries.value.length > 0)
+/** Also for an empty list the project stores: clearing it inherits again. */
+function showClear(entries: AliasEntry[], field: BranchAliasConfigField): boolean {
+  return !props.isGlobal && (entries.length > 0 || !props.inherited[field])
+}
+
+const typeShowClear = computed(() => showClear(typeEntries.value, 'branch_type_aliases'))
+const statusShowClear = computed(() => showClear(statusEntries.value, 'branch_status_aliases'))
+const priorityShowClear = computed(() => showClear(priorityEntries.value, 'branch_priority_aliases'))
 
 function handleAdd(field: BranchAliasField) {
   emit('add', field)

@@ -251,6 +251,62 @@ describe('ConfigView branch alias handling', () => {
         wrapper.unmount()
     })
 
+    // DEV-2342: a stored empty list goes back to inherit in one save.
+    it('sets stored empty lists and alias maps back to inherit', async () => {
+        const own = {
+            default_tags: [],
+            scan_signal_words: [],
+            scan_ticket_patterns: [],
+            branch_type_aliases: {},
+            branch_status_aliases: {},
+            branch_priority_aliases: {},
+        }
+        ;(api.inspectConfig as any).mockResolvedValue(
+            createInspectResult({ project_raw: { project_name: 'APP', ...own }, project_exists: true }),
+        )
+        const { wrapper } = await mountConfigView('/?project=APP')
+        await flushPromises()
+        const vm = wrapper.vm as any
+        expect(vm.buildPayload()).toEqual({})
+        expect(vm.isDirty).toBe(false)
+
+        const controls = [
+            'Inherit global default tags',
+            'Inherit global signal words',
+            'Inherit global ticket patterns',
+            'Clear overrides: type aliases',
+            'Clear overrides: status aliases',
+            'Clear overrides: priority aliases',
+        ]
+        for (const label of controls) {
+            await wrapper.get(`[aria-label="${label}"]`).trigger('click')
+            expect(wrapper.find(`[aria-label="${label}"]`).exists()).toBe(false)
+        }
+        expect(vm.isDirty).toBe(true)
+        expect(vm.buildPayload()).toEqual(Object.fromEntries(Object.keys(own).map((key) => [key, ''])))
+        expect(wrapper.findAll('.alias-empty').map((label) => label.text())).toEqual([
+            'Inherit global (feat → Feature)',
+            'Inherit global (wip → InProgress)',
+            'Inherit global (hotfix → High)',
+        ])
+        vm.resetForm()
+        expect(vm.buildPayload()).toEqual({})
+        wrapper.unmount()
+    })
+
+    it('offers no way back to inherit where a list already inherits or in global scope', async () => {
+        ;(api.inspectConfig as any).mockResolvedValue(
+            createInspectResult({ project_raw: { project_name: 'APP' }, project_exists: true }),
+        )
+        for (const route of ['/?project=APP', '/']) {
+            const { wrapper } = await mountConfigView(route)
+            await flushPromises()
+            expect(wrapper.find('[aria-label^="Inherit global "]').exists()).toBe(false)
+            expect(wrapper.find('[aria-label^="Clear overrides"]').exists()).toBe(false)
+            wrapper.unmount()
+        }
+    })
+
     // DEV-2340: the scan lists name what they inherit and offer it, also when that is nothing.
     it('shows what unset scan lists inherit; a stored empty list inherits nothing', async () => {
         const inspected = (project_raw: ConfigInspectResult['project_raw']) => {

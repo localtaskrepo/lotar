@@ -1,11 +1,11 @@
 title: Comment help asks Go? before --answer fix, which belongs to the previous question
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review-light'
+assignee: '@merge'
 created: 2026-12-29T23:14:14.819591+00:00
-modified: 2026-12-29T23:43:28.621976+00:00
+modified: 2026-12-29T23:46:08.850704+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -38,6 +38,32 @@ comments:
       result: not_run
       reason: sandbox refuses writes to ~/.cache/uv; no workflow file changed
     next: review the wording in docs/help/comment.md
+- date: 2026-12-29T23:45:37.080697+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Only `docs/help/comment.md:112-125` changed in `b55a8b5ad`. Checked both tickets, main history and `task_questions.rs:435-465`. No findings.
+    - With `target/debug/lotar` and scratch tasks allowing `WontDo`, main failed on `fix` (options `a, b`). Each revised answer worked separately on `AUTH-1`. Only `AUTH-2` stayed open for questions, with the background before `Go?`.
+    - Installed CLI `0.18.0-next.95` still rejects background text. The branch includes DEV-2338.
+    - Lint including zizmor, Prettier, 4 link tests and 8 background tests passed. Full suites left to merge.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npx prettier --check docs/help/comment.md
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2338_question_background_test::/)'
+      result: passed
+    - command: scratch examples with target/debug/lotar
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge b55a8b5ad
+  job: job-20261229T234247.608Z-28
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae63f27ddbebb602f7c393972b1a10b7e8ac8dfef8d39c43866b6e371884b8717
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cf3e23c01b348376b524ec8b5d1ac06c12dbdc9f841cc880a4e60e1dbe54e81
@@ -106,4 +132,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cf3e23c01b348376b524ec8b5d1ac06c12dbdc9f841cc880a4e60e1dbe54e81
+- at: 2026-12-29T23:46:03.484523+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, review-passed
+- at: 2026-12-29T23:46:08.850704+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
 fix_provider: claude

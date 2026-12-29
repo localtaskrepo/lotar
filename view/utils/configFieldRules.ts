@@ -11,6 +11,7 @@ import type {
     BranchAliasEntry,
     ConfigFormState,
     FormTextField,
+    InheritingListField,
     ListMode,
     TagColorEntry,
     ToggleField,
@@ -153,6 +154,30 @@ export function list(
     }
 }
 
+/** Whether the project stores this list or map as empty, which means none instead of inherit. */
+function storedEmpty(value: string[] | Record<string, string> | null | undefined): boolean {
+    return !!value && !Object.keys(value).length
+}
+
+/** A list a project inherits while it is empty, unless the project stores it as empty. */
+export function inheritingList(
+    field: InheritingListField,
+    key: 'default_tags' | 'scan_signal_words' | 'scan_ticket_patterns',
+): ConfigFieldRule {
+    const flag = `${field}StoredEmpty` as const
+    return {
+        fields: [field, flag],
+        populate: (form, { raw, effective }) => {
+            form[field] = [...((raw ?? effective)[key] ?? [])]
+            form[flag] = storedEmpty(raw?.[key])
+        },
+        build: ({ current, base, payload }) => {
+            if (current[flag] === base[flag] && listsEqual(current[field], base[field])) return
+            payload[key] = listValue(current[field])
+        },
+    }
+}
+
 /**
  * An on/off setting. Global scope shows the effective value; with `project`
  * a project shows its own value or inherit, else the effective one too.
@@ -209,19 +234,21 @@ function aliasEntriesEqual(a: BranchAliasEntry[], b: BranchAliasEntry[]): boolea
     return leftKeys.every((key, i) => key === rightKeys[i] && left[key] === right[key])
 }
 
-/** Branch name aliases; a project shows only its own map, empty means inherit. Saved as JSON. */
+/** Branch name aliases; a project shows only its own map, empty means inherit unless stored so. Saved as JSON. */
 export function aliases(
     field: AliasField,
     key: string,
     pick: (config: ResolvedConfigDTO | ProjectConfigRaw) => Record<string, string> | null | undefined,
 ): ConfigFieldRule {
+    const flag = `${field}StoredEmpty` as const
     return {
-        fields: [field],
+        fields: [field, flag],
         populate: (form, ctx) => {
             form[field] = mapToAliasEntries(pick(ctx.raw ?? ctx.effective))
+            form[flag] = storedEmpty(ctx.raw && pick(ctx.raw))
         },
         build: ({ current, base, isGlobal, payload }) => {
-            if (aliasEntriesEqual(current[field], base[field])) return
+            if (current[flag] === base[flag] && aliasEntriesEqual(current[field], base[field])) return
             const normalized = normalizedAlias(current[field])
             payload[key] = !Object.keys(normalized).length && !isGlobal ? '' : JSON.stringify(normalized)
         },

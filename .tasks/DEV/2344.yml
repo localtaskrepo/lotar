@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T21:03:49.945914+00:00
-modified: 2026-12-29T23:26:55.330432+00:00
+modified: 2026-12-29T23:49:55.979955+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -60,6 +60,40 @@ comments:
       reason: reserved for merge
     next: Merge
   job: job-20261229T232139.516Z-16
+- date: 2026-12-29T23:49:54.598147+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2344` is in `main`.
+
+    - Rebase onto `main` changed nothing (`b6d8e54831ae`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `b6d8e54831ae`: https://github.com/localtaskrepo/lotar/actions/runs/52637008068
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2344` onto `main` (`527df7f28f58`): `44de2e6be257`
+    - The CI run passed on `b6d8e54831ae`, and the rebase onto `main` was clean: `44de2e6be257` landed without a new run
+    - Fast-forwarded `main` to `44de2e6be257`
+    - Amended the pending `.tasks` changes into the merged commit: `2e7cacd9f6fa`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2347.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[docs-link:agent-attachments-folder]`
+  report:
+    commits:
+    - hash: 2e7cacd9f
+      what: 'DEV-2344 Help: the merge rule''s ''attachments folder'' link opens a page that doesn''t describe the folder'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52637008068, on `b6d8e54831ae` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52637008068, on `b6d8e54831ae` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52637008068, on `b6d8e54831ae` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1a8160d02ae32230b7a21f445eee08d38e1762daac04bcb0e0134ff16f42b6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2d96f6a83112e8210998bf93fbbd5bb711efcb5ba797b5616c5d18973544a39
@@ -76,6 +110,7 @@ tags:
 - health
 - spare
 - small-diff
+- live-pending
 custom_fields:
   finding: docs-link:agent-attachments-folder
 history:
@@ -151,4 +186,10 @@ history:
   - field: tags
     old: health, spare, small-diff, review-passed
     new: health, spare, small-diff
+- at: 2026-12-29T23:49:55.979955+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
 fix_provider: claude
