@@ -1,10 +1,11 @@
 title: Configuration page cannot set a project's stored empty default tags or branch aliases back to inherit
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-29T20:23:35.754122+00:00
-modified: 2026-12-29T21:59:37.612044+00:00
+modified: 2026-12-29T23:28:20.176044+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -13,19 +14,135 @@ relationships:
   related:
   - DEV-2333
   - DEV-2340
+  - DEV-2346
+comments:
+- date: 2026-12-29T23:11:58.696426+00:00
+  author: claude
+  text: |-
+    A project's stored empty list or alias map can now be set back to inherit in one save on the Configuration page.
+
+    - **Default tags, signal words, ticket patterns:** a stored empty list shows a new **Inherit global** button next to Add. After the click the field reads `Inherit global (…)` and Save is enabled.
+    - **Branch aliases:** **Clear overrides** now also shows for a stored empty map.
+    - `docs/help/config.md` has one sentence on it.
+    - **Tests:** 2 page tests in `ConfigView.alias.spec.ts`, 1 form test in `useConfigForm.fields.spec.ts`, 1 smoke test in `ui.config-coverage.smoke.spec.ts`. The page test for the bug failed on the old code.
+    - **Overlap:** none. `main` has no new commits, a trial merge is clean, and no other unmerged local branch touches these files.
+
+    **Screenshots** (32, no two identical)
+    - New tasks, before: [light 1920](attachment:config-defaults-stored-empty-before-light-1920.4ae31b4a82147b481399e823df45e9ba.png), [light 1440](attachment:config-defaults-stored-empty-before-light-1440.c2a46c4d81e5130d6180153b5da3aff4.png), [light 390](attachment:config-defaults-stored-empty-before-light-390.ff214e060d6ccdf3e8f34030d1f06188.png), [light 390 one screen](attachment:viewport-config-defaults-stored-empty-before-light-390.9671a077d4f41e0476ed083f6947884d.png), [dark 1920](attachment:config-defaults-stored-empty-before-dark-1920.a6e42ff7615256642bd72459ac87476f.png), [dark 1440](attachment:config-defaults-stored-empty-before-dark-1440.577fc3017fb1d22aa26b4ef6f19de4b6.png), [dark 390](attachment:config-defaults-stored-empty-before-dark-390.b3d83c21a888b98c06c85216a438ebe3.png), [dark 390 one screen](attachment:viewport-config-defaults-stored-empty-before-dark-390.c7c60a4f06be33b4f329dfa3af0f2fa9.png)
+    - New tasks, after: [light 1920](attachment:config-defaults-stored-empty-after-light-1920.9e47783e0560734905f3d6ea8fa94d2d.png), [light 1440](attachment:config-defaults-stored-empty-after-light-1440.fd81bff65e411cd00302ff409471597d.png), [light 390](attachment:config-defaults-stored-empty-after-light-390.88d51f8e52ff2aa5a69e184830ce4695.png), [light 390 one screen](attachment:viewport-config-defaults-stored-empty-after-light-390.b20a5fe56f6794ded23aeb07ab10a6d1.png), [dark 1920](attachment:config-defaults-stored-empty-after-dark-1920.ac6ad4688f91d8a81331450bbe49c067.png), [dark 1440](attachment:config-defaults-stored-empty-after-dark-1440.a8c5da46ddcc91c2f9e76becf360b67e.png), [dark 390](attachment:config-defaults-stored-empty-after-dark-390.e8cf8f350345c993ddab89f9530fc63a.png), [dark 390 one screen](attachment:viewport-config-defaults-stored-empty-after-dark-390.079a2c87f7fe434383bda66e90d65c32.png)
+    - Git & scanning, before: [light 1920](attachment:config-git-stored-empty-before-light-1920.5cd5c20c3b1f3a9dc0eb3691f40188bd.png), [light 1440](attachment:config-git-stored-empty-before-light-1440.d27e97b75c828e563f0b46c95e39f205.png), [light 390](attachment:config-git-stored-empty-before-light-390.d05c9dae00f6017016f5bcb3940b530d.png), [light 390 one screen](attachment:viewport-config-git-stored-empty-before-light-390.d8e0bbe67ed422e2bcdd6edf3041259b.png), [dark 1920](attachment:config-git-stored-empty-before-dark-1920.ff69fdcaf05f34fb9b2c5a669495246e.png), [dark 1440](attachment:config-git-stored-empty-before-dark-1440.b7594a540d0168b286a8af5591667d49.png), [dark 390](attachment:config-git-stored-empty-before-dark-390.d5376bc201c0737e1692ca15595638f6.png), [dark 390 one screen](attachment:viewport-config-git-stored-empty-before-dark-390.14cf5f08a61e882fc3e90139889acc29.png)
+    - Git & scanning, after: [light 1920](attachment:config-git-stored-empty-after-light-1920.6f57bd75da14840cd7f6ce52678a1dac.png), [light 1440](attachment:config-git-stored-empty-after-light-1440.89c7acd57d65bf7f88c46ba121ac4c31.png), [light 390](attachment:config-git-stored-empty-after-light-390.72a0e987124c4f1cac68a7b52d6f3f4b.png), [light 390 one screen](attachment:viewport-config-git-stored-empty-after-light-390.aab7daf47e0268c02a21668a143cfc1e.png), [dark 1920](attachment:config-git-stored-empty-after-dark-1920.8c01a38202129a86c6e582981ada4dfb.png), [dark 1440](attachment:config-git-stored-empty-after-dark-1440.f37017325d230f1118e1dd928af30eb5.png), [dark 390](attachment:config-git-stored-empty-after-dark-390.0e239092fd81ab44440abee28118a3ff.png), [dark 390 one screen](attachment:viewport-config-git-stored-empty-after-dark-390.67babd4793e2af8305e6ec57c97500c8.png)
+
+    In full-page shots the floating Save bar covers part of the page, before and after alike; the one-screen shots show where it really sits. No sideways scrolling at any width.
+  report:
+    commits:
+    - hash: 6bf615246
+      what: stored empty lists and alias maps can be set back to inherit
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts were run one by one; the Rust, workflow and dead-code parts before a last edit to ChipListField.vue
+    - command: vitest unit specs picked by test:changed
+      result: passed
+      reason: 150 files, 2168 tests
+    - command: vitest smoke specs picked by test:changed
+      result: passed
+      reason: 17 files, 57 tests, plus the 2 perf specs
+    - command: npm run test:changed
+      result: not_run
+      reason: its picks ran in parts instead, as listed
+    - command: full unit and smoke suites
+      result: not_run
+      reason: the merge runs them
+    - command: agent-browser snapshot -i
+      result: not_run
+      reason: Playwright accessibility snapshots of both sections were used instead
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: not run in this job
+    next: Review the commit on agent/DEV-2342
+  job: job-20261229T225539.068Z-3
+- date: 2026-12-29T23:21:58.618719+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261229T231214.546Z-10
+- date: 2026-12-29T23:27:56.845420+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `b7bf82a5d..6bf615246`, recent file history, DEV-2333, DEV-2340 and the UI decisions. No findings or follow-ups. DEV-2346 touches two files for separate wrapping work.
+    - `view/utils/configFieldRules.ts` preserves stored empties until cleared. The new `ConfigView.alias.spec.ts` regression requires controls absent on main. The smoke test verifies the saved file and inherited values.
+    - Read all 32 ticket shots and 16 fresh captures of both sections in light and dark at 1920, 1440 and 390 px. At 390, scrolled to Clear overrides and Inherit global in Git & scanning, then used the New tasks tab for tags. All six buttons had distinct accessible names. No sideways scrolling or blocked controls.
+    - One Save sent exactly six clears to `/api/config/set` (200). Only the project name remained in scratch YAML. Worktree clean.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 2168 unit and 59 smoke tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Playwright phone save and visual review
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: agent-browser and Lighthouse
+      result: not_run
+      reason: unpinned tools, used Playwright accessibility snapshots
+    next: Merge 6bf615246 through the normal checks
+  job: job-20261229T232203.161Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69d83e0d33b67912eed2a0e7da52486c4beda0bef1ca3b35a7ff13cfce9339b4
+- attachment: config-defaults-stored-empty-after-dark-1440.a8c5da46ddcc91c2f9e76becf360b67e.png
+- attachment: config-defaults-stored-empty-after-dark-1920.ac6ad4688f91d8a81331450bbe49c067.png
+- attachment: config-defaults-stored-empty-after-dark-390.e8cf8f350345c993ddab89f9530fc63a.png
+- attachment: config-defaults-stored-empty-after-light-1440.fd81bff65e411cd00302ff409471597d.png
+- attachment: config-defaults-stored-empty-after-light-1920.9e47783e0560734905f3d6ea8fa94d2d.png
+- attachment: config-defaults-stored-empty-after-light-390.88d51f8e52ff2aa5a69e184830ce4695.png
+- attachment: config-defaults-stored-empty-before-dark-1440.577fc3017fb1d22aa26b4ef6f19de4b6.png
+- attachment: config-defaults-stored-empty-before-dark-1920.a6e42ff7615256642bd72459ac87476f.png
+- attachment: config-defaults-stored-empty-before-dark-390.b3d83c21a888b98c06c85216a438ebe3.png
+- attachment: config-defaults-stored-empty-before-light-1440.c2a46c4d81e5130d6180153b5da3aff4.png
+- attachment: config-defaults-stored-empty-before-light-1920.4ae31b4a82147b481399e823df45e9ba.png
+- attachment: config-defaults-stored-empty-before-light-390.ff214e060d6ccdf3e8f34030d1f06188.png
+- attachment: config-git-stored-empty-after-dark-1440.f37017325d230f1118e1dd928af30eb5.png
+- attachment: config-git-stored-empty-after-dark-1920.8c01a38202129a86c6e582981ada4dfb.png
+- attachment: config-git-stored-empty-after-dark-390.0e239092fd81ab44440abee28118a3ff.png
+- attachment: config-git-stored-empty-after-light-1440.89c7acd57d65bf7f88c46ba121ac4c31.png
+- attachment: config-git-stored-empty-after-light-1920.6f57bd75da14840cd7f6ce52678a1dac.png
+- attachment: config-git-stored-empty-after-light-390.72a0e987124c4f1cac68a7b52d6f3f4b.png
+- attachment: config-git-stored-empty-before-dark-1440.b7594a540d0168b286a8af5591667d49.png
+- attachment: config-git-stored-empty-before-dark-1920.ff69fdcaf05f34fb9b2c5a669495246e.png
+- attachment: config-git-stored-empty-before-dark-390.d5376bc201c0737e1692ca15595638f6.png
+- attachment: config-git-stored-empty-before-light-1440.d27e97b75c828e563f0b46c95e39f205.png
+- attachment: config-git-stored-empty-before-light-1920.5cd5c20c3b1f3a9dc0eb3691f40188bd.png
+- attachment: config-git-stored-empty-before-light-390.d05c9dae00f6017016f5bcb3940b530d.png
+- attachment: viewport-config-defaults-stored-empty-after-dark-390.079a2c87f7fe434383bda66e90d65c32.png
+- attachment: viewport-config-defaults-stored-empty-after-light-390.b20a5fe56f6794ded23aeb07ab10a6d1.png
+- attachment: viewport-config-defaults-stored-empty-before-dark-390.c7c60a4f06be33b4f329dfa3af0f2fa9.png
+- attachment: viewport-config-defaults-stored-empty-before-light-390.9671a077d4f41e0476ed083f6947884d.png
+- attachment: viewport-config-git-stored-empty-after-dark-390.67babd4793e2af8305e6ec57c97500c8.png
+- attachment: viewport-config-git-stored-empty-after-light-390.aab7daf47e0268c02a21668a143cfc1e.png
+- attachment: viewport-config-git-stored-empty-before-dark-390.14cf5f08a61e882fc3e90139889acc29.png
+- attachment: viewport-config-git-stored-empty-before-light-390.d8e0bbe67ed422e2bcdd6edf3041259b.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5e418186391e6db00d61acde82d6809bbe988c91418d65aefc27c1059a14b43
 description: |-
   Found in the review of DEV-2333. A project that stores an explicitly empty list (`default.tags: []`, `branch.status_aliases: {}`) shows "No default tags" / "No aliases" with source PROJECT, but the Configuration page has no control to inherit again: Clear overrides is hidden for an empty list (`view/components/ConfigBranchAliasSection.vue:117-119`) and an empty form equals the loaded one, so Save stays disabled (`listsEqual`, `aliasEntriesEqual` in `view/utils/configFieldRules.ts`). Not new in DEV-2333. Workaround: `lotar config set <key> '' --project=<ID>`.
 
   Check: store `branch.status_aliases: {}` in a project, open Git & scanning: no way to inherit the shared aliases without first saving another value.
 
   ## Done when
-  - [ ] A stored empty default tags list or alias map can be set back to inherit in one save on the Configuration page.
-  - [ ] A form test and a smoke test cover it.
+  - [x] A stored empty default tags list or alias map can be set back to inherit in one save on the Configuration page.
+  - [x] A form test and a smoke test cover it.
 
-  - [ ] The same works for a stored empty signal word or ticket pattern list (`scan.signal_words: []`, `scan.ticket_patterns: []`), which DEV-2340 leaves as it was.
+  - [x] The same works for a stored empty signal word or ticket pattern list (`scan.signal_words: []`, `scan.ticket_patterns: []`), which DEV-2340 leaves as it was.
 tags:
 - ui
 - health
+- spare
 custom_fields:
   finding: config-form:empty-list-cannot-inherit
   provider: claudeAgent
@@ -60,3 +177,79 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2340"]}'
+- at: 2026-12-29T22:55:33.249533+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-29T22:55:35.208983+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T22:59:24.415580+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T22:59:58.141747+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A69d83e0d33b67912eed2a0e7da52486c4beda0bef1ca3b35a7ff13cfce9339b4
+- at: 2026-12-29T23:11:46.831278+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-stored-empty-after-dark-1440.a8c5da46ddcc91c2f9e76becf360b67e.png, attachment:config-defaults-stored-empty-after-dark-1920.ac6ad4688f91d8a81331450bbe49c067.png, attachment:config-defaults-stored-empty-after-dark-390.e8cf8f350345c993ddab89f9530fc63a.png, attachment:config-defaults-stored-empty-after-light-1440.fd81bff65e411cd00302ff409471597d.png, attachment:config-defaults-stored-empty-after-light-1920.9e47783e0560734905f3d6ea8fa94d2d.png, attachment:config-defaults-stored-empty-after-light-390.88d51f8e52ff2aa5a69e184830ce4695.png, attachment:config-defaults-stored-empty-before-dark-1440.577fc3017fb1d22aa26b4ef6f19de4b6.png, attachment:config-defaults-stored-empty-before-dark-1920.a6e42ff7615256642bd72459ac87476f.png, attachment:config-defaults-stored-empty-before-dark-390.b3d83c21a888b98c06c85216a438ebe3.png, attachment:config-defaults-stored-empty-before-light-1440.c2a46c4d81e5130d6180153b5da3aff4.png, attachment:config-defaults-stored-empty-before-light-1920.4ae31b4a82147b481399e823df45e9ba.png, attachment:config-defaults-stored-empty-before-light-390.ff214e060d6ccdf3e8f34030d1f06188.png, attachment:config-git-stored-empty-after-dark-1440.f37017325d230f1118e1dd928af30eb5.png, attachment:config-git-stored-empty-after-dark-1920.8c01a38202129a86c6e582981ada4dfb.png, attachment:config-git-stored-empty-after-dark-390.0e239092fd81ab44440abee28118a3ff.png, attachment:config-git-stored-empty-after-light-1440.89c7acd57d65bf7f88c46ba121ac4c31.png, attachment:config-git-stored-empty-after-light-1920.6f57bd75da14840cd7f6ce52678a1dac.png, attachment:config-git-stored-empty-after-light-390.72a0e987124c4f1cac68a7b52d6f3f4b.png, attachment:config-git-stored-empty-before-dark-1440.b7594a540d0168b286a8af5591667d49.png, attachment:config-git-stored-empty-before-dark-1920.ff69fdcaf05f34fb9b2c5a669495246e.png, attachment:config-git-stored-empty-before-dark-390.d5376bc201c0737e1692ca15595638f6.png, attachment:config-git-stored-empty-before-light-1440.d27e97b75c828e563f0b46c95e39f205.png, attachment:config-git-stored-empty-before-light-1920.5cd5c20c3b1f3a9dc0eb3691f40188bd.png, attachment:config-git-stored-empty-before-light-390.d05c9dae00f6017016f5bcb3940b530d.png, attachment:viewport-config-defaults-stored-empty-after-dark-390.079a2c87f7fe434383bda66e90d65c32.png, attachment:viewport-config-defaults-stored-empty-after-light-390.b20a5fe56f6794ded23aeb07ab10a6d1.png, attachment:viewport-config-defaults-stored-empty-before-dark-390.c7c60a4f06be33b4f329dfa3af0f2fa9.png, attachment:viewport-config-defaults-stored-empty-before-light-390.9671a077d4f41e0476ed083f6947884d.png, attachment:viewport-config-git-stored-empty-after-dark-390.67babd4793e2af8305e6ec57c97500c8.png, attachment:viewport-config-git-stored-empty-after-light-390.aab7daf47e0268c02a21668a143cfc1e.png, attachment:viewport-config-git-stored-empty-before-dark-390.14cf5f08a61e882fc3e90139889acc29.png, attachment:viewport-config-git-stored-empty-before-light-390.d8e0bbe67ed422e2bcdd6edf3041259b.png
+- at: 2026-12-29T23:11:58.207132+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-29T23:12:12.168982+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T23:22:01.599822+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T23:25:45.398500+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5e418186391e6db00d61acde82d6809bbe988c91418d65aefc27c1059a14b43
+- at: 2026-12-29T23:28:03.898953+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2346"]}'
+- at: 2026-12-29T23:28:18.082295+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, review-passed
+- at: 2026-12-29T23:28:20.176044+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, health, spare, review-passed
+    new: ui, health, spare
+fix_provider: claude

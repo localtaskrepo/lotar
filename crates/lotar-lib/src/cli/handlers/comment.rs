@@ -5,8 +5,9 @@ use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::instance_writes;
-use crate::services::task_questions::{AddedComment, AnswerInput, CommentRequest, OPTION_SET_FIELDS};
+use crate::services::task_questions::{AddedComment, AnswerInput, CommentRequest, DraftedQuestion, OPTION_SET_FIELDS, QuestionBackground, background_date};
 use crate::services::task_reviews::parse_finding;
+use crate::services::task_service::TaskService;
 use crate::types::{CommentQuestion, CommentReport, CommentReview, OptionSet, QuestionOption, TaskComment};
 use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
@@ -49,10 +50,21 @@ impl CommentArgs {
 /// review, or a change to an existing comment (DEV-809).
 enum CommentKind {
     Plain(String),
-    Question { prompt: String, question: CommentQuestion },
+    /// `background` is the comment text, saved as its own comment before the question (DEV-2338).
+    Question {
+        prompt: String,
+        question: CommentQuestion,
+        background: Option<String>,
+    },
     Answer(AnswerInput),
-    Review { summary: Option<String>, review: CommentReview },
-    Edit { target: String, text: String },
+    Review {
+        summary: Option<String>,
+        review: CommentReview,
+    },
+    Edit {
+        target: String,
+        text: String,
+    },
     Delete(String),
     Restore(String),
 }
@@ -76,10 +88,8 @@ impl CommentKind {
             return Ok(Some(Self::Restore(target)));
         }
         if let Some(prompt) = ask.question {
-            if text.is_some() {
-                return Err("--question takes the question; leave out the comment text".into());
-            }
-            return Ok(Some(Self::Question { prompt, question: question_from_args(&ask.options, &ask.sets, ask.recommend, ask.multiple, !ask.no_other)? }));
+            let question = question_from_args(&ask.options, &ask.sets, ask.recommend, ask.multiple, !ask.no_other)?;
+            return Ok(Some(Self::Question { prompt, question, background: text }));
         }
         if let Some(verdict) = ask.review {
             let blocking = ask.blockers.iter().map(|raw| parse_finding(raw, true));
@@ -147,13 +157,21 @@ impl CommandHandler for CommentHandler {
         }
         let blank_given = text.as_deref().is_some_and(|given| given.trim().is_empty());
         let comment = CommentKind::from_args(text.filter(|_| !blank_given), ask)?;
-        // A blank text was meant as a comment, not as a request to list them (DEV-1652).
-        let blank_comment = blank_given && comment.is_none() && !include_deleted;
+        // A blank text was meant as a comment, not as a request to list them (DEV-1652)
+        // or to ask without a background.
+        let asks = matches!(comment, Some(CommentKind::Question { .. }));
+        let blank_comment = blank_given && (comment.is_none() || asks) && !include_deleted;
         // A report goes with a plain comment, whose text is the prose summary.
-        if report.is_some() && !blank_comment && !matches!(comment, Some(CommentKind::Plain(_))) {
-            return Err("A report comment needs its text, the prose summary, and goes without --question, --answer, --review, --edit, --delete or --restore"
-                .to_string()
-                .into());
+        if report.is_some() && !blank_comment {
+            match &comment {
+                Some(CommentKind::Plain(_) | CommentKind::Question { background: Some(_), .. }) => {}
+                Some(CommentKind::Question { .. }) => {
+                    return Err("--commit, --dropped, --check and --next need a text next to --question (TEXT, -m or -F): it is saved with them as a comment before the question".into());
+                }
+                _ => {
+                    return Err("A report comment needs its text, the prose summary, and goes without --answer, --review, --edit, --delete or --restore".into());
+                }
+            }
         }
         if include_deleted && comment.is_some() {
             return Err("--deleted lists the comments; leave out the comment text".into());
@@ -174,7 +192,8 @@ impl CommandHandler for CommentHandler {
         ));
 
         if blank_comment {
-            return Err(format!("The comment on {full_id} was not saved: its text is empty. Leave the text out to list the comments.").into());
+            let without = if asks { "ask the question alone" } else { "list the comments" };
+            return Err(format!("The comment on {full_id} was not saved: its text is empty. Leave the text out to {without}.").into());
         }
 
         let resolved_project = ctx
@@ -188,13 +207,13 @@ impl CommandHandler for CommentHandler {
                 handle_add_comment(&mut ctx, renderer, &full_id, add_inputs)
             }
             Some(
-                CommentKind::Question { .. }
+                CommentKind::Question { background: None, .. }
                 | CommentKind::Answer(_)
                 | CommentKind::Review { .. }
                 | CommentKind::Edit { .. }
                 | CommentKind::Delete(_)
                 | CommentKind::Restore(_),
-            ) if dry_run => Err("--dry-run does not apply to --question, --answer, --review, --edit, --delete or --restore".into()),
+            ) if dry_run => Err("--dry-run does not apply to --question without a text, --answer, --review, --edit, --delete or --restore".into()),
             Some(CommentKind::Edit { target, text }) => {
                 let index = resolve_comment_target(&task.comments, &target)?;
                 let text = text.trim();
@@ -217,11 +236,28 @@ impl CommandHandler for CommentHandler {
                 render_comment_change(renderer, &full_id, resolved_project.as_deref(), &receipt, index, CommentChange::Restore);
                 Ok(())
             }
-            Some(CommentKind::Question { prompt, question }) => {
-                let asked = add_comment(&mut ctx, renderer, &full_id, CommentRequest::Question { prompt, question })?;
-                if let Some(open) = asked.identical_open.as_deref() {
-                    render_identical_question(renderer, &full_id, resolved_project.as_deref(), open, live_count(&asked.dto.comments));
+            Some(CommentKind::Question { prompt, question, background }) => {
+                let project = resolved_project.as_deref();
+                let background = background.map(|text| QuestionBackground { text, report });
+                let with_background = background.is_some();
+                if dry_run {
+                    match TaskService::preview_question(&ctx.storage, &full_id, &task, &prompt, question, background)? {
+                        DraftedQuestion::New(comments) => {
+                            render_question_preview(renderer, &full_id, project, &comments, live_count(&task.comments) + comments.len(), explain);
+                        }
+                        DraftedQuestion::AlreadyOpen(open) => {
+                            render_identical_question(renderer, &full_id, project, &open, live_count(&task.comments), with_background);
+                        }
+                    }
                     return Ok(());
+                }
+                let asked = add_comment(&mut ctx, renderer, &full_id, CommentRequest::Question { prompt, question, background })?;
+                if let Some(open) = asked.identical_open.as_deref() {
+                    render_identical_question(renderer, &full_id, project, open, live_count(&asked.dto.comments), with_background);
+                    return Ok(());
+                }
+                if with_background {
+                    return render_question_with_background(renderer, &full_id, project, &asked.dto);
                 }
                 render_last_comment(renderer, &full_id, resolved_project.as_deref(), &asked.dto, |comment| comment.question.is_some())
             }
@@ -301,8 +337,59 @@ fn render_last_comment(
     Ok(())
 }
 
-/// The question was already open: nothing was written (DEV-949).
-fn render_identical_question(renderer: &OutputRenderer, task_id: &str, project: Option<&str>, open: &str, total: usize) {
+/// Report the background and the question after it, known by their dates, so
+/// a rule's own question after them is not taken for it.
+fn render_question_with_background(renderer: &OutputRenderer, task_id: &str, project: Option<&str>, dto: &crate::api_types::TaskDTO) -> LoTaRResult<()> {
+    let index = dto
+        .comments
+        .windows(2)
+        .rposition(|pair| pair[0].question.is_none() && pair[1].question.is_some() && background_date(&pair[1].date).as_ref() == Some(&pair[0].date))
+        .ok_or("comment was not stored")?;
+    let total = live_count(&dto.comments);
+    match renderer.format {
+        OutputFormat::Json => {
+            let payload = question_payload("success", task_id, project, &dto.comments[index], &dto.comments[index + 1], total);
+            renderer.emit_json(&Value::Object(payload));
+        }
+        _ => renderer.emit_success(format_args!("Comment #{} and question #{} added to {task_id} ({total} total)", index + 1, index + 2)),
+    }
+    Ok(())
+}
+
+/// `added_comment` is the question, as when it is asked alone.
+fn question_payload(status: &str, task_id: &str, project: Option<&str>, background: &TaskComment, question: &TaskComment, total: usize) -> Map<String, Value> {
+    let mut payload = build_comment_payload(status, "task.comment", task_id, total);
+    payload.insert("background_comment".to_string(), comment_to_json(background));
+    payload.insert("added_comment".to_string(), comment_to_json(question));
+    insert_project(&mut payload, project);
+    payload
+}
+
+fn render_question_preview(renderer: &OutputRenderer, task_id: &str, project: Option<&str>, comments: &[TaskComment], total_after: usize, explain: bool) {
+    let [background, question] = comments else { return };
+    match renderer.format {
+        OutputFormat::Json => {
+            let mut payload = question_payload("preview", task_id, project, background, question, total_after);
+            insert_explain(&mut payload, explain.then_some(COMMENT_PREVIEW_EXPLANATION));
+            renderer.emit_json(&Value::Object(payload));
+        }
+        _ => {
+            renderer.emit_info(format_args!("DRY RUN: Would add a comment and a question to {task_id} ({total_after} total)"));
+            renderer.emit_info(format_args!("Comment: {}", background.text));
+            for line in background.report.iter().flat_map(report_lines) {
+                renderer.emit_info(format_args!("  {line}"));
+            }
+            renderer.emit_info(format_args!("Question: {}", question.text));
+            if explain {
+                renderer.emit_info(COMMENT_PREVIEW_EXPLANATION);
+            }
+        }
+    }
+}
+
+/// The question was already open: nothing was written (DEV-949), also not
+/// the text given with it.
+fn render_identical_question(renderer: &OutputRenderer, task_id: &str, project: Option<&str>, open: &str, total: usize, with_background: bool) {
     match renderer.format {
         OutputFormat::Json => {
             let mut payload = build_comment_payload("skipped", "task.comment", task_id, total);
@@ -310,7 +397,10 @@ fn render_identical_question(renderer: &OutputRenderer, task_id: &str, project: 
             insert_project(&mut payload, project);
             renderer.emit_json(&Value::Object(payload));
         }
-        _ => renderer.emit_info(format_args!("Not posted: {task_id} has this question open since {open}")),
+        _ => {
+            let text = if with_background { "; the comment text was not saved either: send it without --question to add it" } else { "" };
+            renderer.emit_info(format_args!("Not posted: {task_id} has this question open since {open}{text}"));
+        }
     }
 }
 

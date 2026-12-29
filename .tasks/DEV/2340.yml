@@ -1,11 +1,10 @@
 title: Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T19:05:40.974865+00:00
-modified: 2026-12-29T22:00:03.751754+00:00
+modified: 2026-12-29T22:57:01.677834+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -17,6 +16,8 @@ relationships:
   - DEV-2333
   - DEV-2342
   - DEV-2346
+  - DEV-1523
+  - DEV-2338
 comments:
 - date: 2026-12-29T20:19:26.893741+00:00
   author: claude
@@ -153,6 +154,43 @@ comments:
       reason: the merge runs them; no Rust file changed
     next: Merge agent/DEV-2340
   job: job-20261229T215148.282Z-36
+- date: 2026-12-29T22:34:09.056166+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2340` is in `main`.
+
+    - Rebased `agent/DEV-2340` onto `main` (`cfa51fa2c413`): `7413e9fe1f56`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `7413e9fe1f56`: https://github.com/localtaskrepo/lotar/actions/runs/52625211698
+    - Fast-forwarded `main` to `7413e9fe1f56`
+    - Amended the pending `.tasks` changes into the merged commit: `b7bf82a5da0a`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[config-form:cannot-pin-scan-attachments]`
+  report:
+    commits:
+    - hash: b7bf82a5d
+      what: DEV-2340 Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52625211698'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52625211698'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52625211698'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-29T22:36:50.208011+00:00
+  author: automation
+  text: DEV-2340 is on main (`@localtaskrepo/lotar` at `b7bf82a5d`, `step lotar` at `b7bf82a5d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b7bf82a5da0ace5e15eea4b1f85c88e4e8abfc85
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad38e48438131e8ce50be9cfd74829ef3ad95550f7ce23ae8fe7a6452875aff87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaacb6f6672ea2cdfa59b070ddda7b07d1731f1b54180d0c5df888e6bf4adbeb5
@@ -189,6 +227,8 @@ references:
 - attachment: viewport-config-scanning-before-dark-390.b4a8c0f0ef7706ea27962c58116aefae.png
 - attachment: viewport-config-scanning-before-light-390.433bf2c0d93081c4c599b30833883786.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada04ddfbad960ec670212b6d1a5cfa4963f57df6d2f05d1aeaccda52813307b4
+releases:
+- 34
 description: |-
   Found in DEV-2333: in a project, `scanSignalWords`, `scanTicketPatterns`, `attachmentsDir` and `attachmentsMaxUploadMb` (`view/utils/configSections.ts`) still load the inherited value when the project stores none. Saving the same value is no change, so it can't be stored without first saving another value. DEV-2333 fixed this for reporter, assignee, default tags and branch aliases.
 
@@ -529,4 +569,48 @@ history:
   - field: tags
     old: health, ui, spare, review-passed
     new: health, ui, spare
+- at: 2026-12-29T22:34:10.986324+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
+- at: 2026-12-29T22:36:48.530027+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T22:36:55.693169+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T22:37:00.697915+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-29T22:37:04.788715+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T22:37:14.638862+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T22:37:15.626383+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
+    new: health, ui, spare
+- at: 2026-12-29T22:57:01.677834+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2338"]}'
 fix_provider: claude

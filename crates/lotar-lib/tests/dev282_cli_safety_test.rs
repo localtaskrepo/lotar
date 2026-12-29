@@ -124,6 +124,7 @@ fn a_blank_comment_text_has_the_json_error_of_other_comment_errors() {
 }
 
 /// DEV-1652: without a text, and where a blank one never was a new comment, nothing changed.
+/// Next to `--question` a blank text is refused (DEV-2338): the question the rows answer has none.
 #[test]
 fn blank_text_keeps_its_meaning_elsewhere() {
     let fixtures = workspace();
@@ -136,7 +137,7 @@ fn blank_text_keeps_its_meaning_elsewhere() {
         assert!(ok && printed.contains("No comments for SAFE-1"), "{args:?}: {printed}");
     }
     for args in [
-        &["--question", "Ship?", "--option", "yes: Yes", ""][..],
+        &["--question", "Ship?", "--option", "yes: Yes"][..],
         &["--answer", "yes", "--", ""],
         &["--review", "pass", "-m", ""],
         &["--delete", "3", ""],

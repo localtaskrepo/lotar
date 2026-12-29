@@ -17,7 +17,7 @@ lotar c <TASK_ID> [TEXT]
 lotar task comment <TASK_ID> [TEXT]
 
 # Ask a question with options; answer it
-lotar comment <TASK_ID> --question <TEXT> --option "<key>: <label>"... [--set "<key>:<field>=<value>"...] [--recommend <key>] [--multiple] [--no-other]
+lotar comment <TASK_ID> [TEXT] --question <QUESTION> --option "<key>: <label>"... [--set "<key>:<field>=<value>"...] [--recommend <key>] [--multiple] [--no-other]
 lotar comment <TASK_ID> --answer [<keys>] [--to <DATE>] [NOTE]
 
 # Report a review's verdict
@@ -31,7 +31,7 @@ lotar comment <TASK_ID> --deleted
 ```
 
 - `-F -` reads the comment from stdin, and so does a lone `-` as TEXT. A file that can't be read is an error (exit 1), never a silent listing.
-- An empty text (nothing, or only spaces and line breaks) given as TEXT, `-m`, `-F <file>`, `-F -` or `-` is an error too (exit 1, also with `--dry-run`): `The comment on AUTH-1 was not saved: its text is empty.` So a script whose variable, file or heredoc came out empty notices. Leave the text out to list the comments.
+- An empty text (nothing, or only spaces and line breaks) given as TEXT, `-m`, `-F <file>`, `-F -` or `-` is an error too (exit 1, also with `--dry-run`): `The comment on AUTH-1 was not saved: its text is empty.` So a script whose variable, file or heredoc came out empty notices. Leave the text out to list the comments, or with `--question` to ask the question alone.
 - If neither TEXT, -m, nor -F are provided, the command reads from stdin when piped and data arrives within a moment; otherwise (a terminal, or a pipe that stays silent, as in many agent and CI harnesses) it lists existing comments for the task right away. An empty pipe without `-F -` or `-` lists them too.
 - Give the text one way: TEXT, -m/--message or -F/--file. More than one of them (also `-m <text> -`) is an error (exit 1) with a hint, so no text is silently dropped.
 - TEXT that starts with a dash and contains a space, such as a list item, is saved as given. Where it could be a short option with its value (`"-F is ignored"`, `"-m is ignored"`) it is refused; pass it with `-m "<text>"` or after `--`. `-m"two words"`, without a space after `-m`, is the message option.
@@ -109,6 +109,10 @@ lotar comment AUTH-1 --question "Rework or close?" \
   --option "close: Close as WontDo" --set "close:status=WontDo" \
   --recommend fix
 
+# Give the background with the question: saved as a comment before it
+lotar comment AUTH-1 -m "The migration takes 5 minutes; logins fail while it runs." \
+  --question "Go?" --option "a: Yes" --option "b: No"
+
 # Answer the last open question by its key, with a note
 lotar comment AUTH-1 --answer fix "Keep the old endpoint"
 
@@ -123,8 +127,9 @@ lotar list --has question
 ```
 
 - `--option "<key>: <label>"` adds an option; keys are letters, digits, `-` and `_`. `--recommend <key>` marks one, `--multiple` lets the reader choose several (`--answer a,b`), `--no-other` allows only the options.
+- A comment text given with `--question` (TEXT, `-m`, `-F` or piped stdin) is the background: it is saved as its own comment, right before the question. `--commit`, `--dropped`, `--check` and `--next` go on that comment; without a text they are refused. Both comments are saved in one write or neither is, and `on.commented` rules see each once, in order. The text output names both (`Comment #3 and question #4 added to AUTH-1 (4 total)`); in JSON `added_comment` is the question, as when it is asked alone, and `background_comment` the text. `--dry-run` with a text shows both and saves neither; it does not apply to a question alone. REST takes the background as `background: { text, report? }` next to `question`; MCP clients add it as a comment of its own first.
 - `--set "<key>:<field>=<value>"` sets a field when that option is chosen, as an automation `set:` does: `status`, `assignee`, `reporter`, `priority`, `type`, `due_date`, `effort` or `tags` (comma-separated; replaces the tags). An empty value clears the field: `--set "free:assignee="`, in a rule, REST or MCP also `null` (`set: { assignee: null }`). This works for `assignee`, `reporter`, `due_date`, `effort` and `tags`; every ticket has a `status`, `priority` and `type`, so an empty value for one of them is refused when you ask. A field the option leaves out stays as it is. When several chosen options (`--multiple`) set the same field, the ticket gets the `tags` of all of them, each once, and an option with empty `tags` adds none; of any other field, the last chosen option's value wins, also an empty one. The order is that of the question's options, not of the answer. A relative `due_date` such as `+3d` counts from the day of the answer. Options only set fields; they never run commands or start anything else. Unknown fields and values the project does not allow, such as a tag outside `issue.tags`, are refused when you ask and again when you answer, as is an `assignee` or `reporter` that isn't an [accepted name](./assignee.md#accepted-assignee-formats).
-- A question whose text and option keys equal those of a question still open on the ticket is not posted: a retried or parallel job asking again leaves one question. The command succeeds (exit 0), says `Not posted: AUTH-1 has this question open since <DATE>`, and its JSON result has `"status": "skipped"` and the open question's date in `open_question`. Labels, `--set` and `--recommend` don't count; a different question, or one asked again after it was answered or withdrawn (`--delete`), is posted, so several different questions can be open side by side. A rule's question, MCP `task_comment_add` and `POST /api/tasks/comment` do the same (MCP: `"status": "skipped"`, REST: `"skipped": true`, both with `open_question`).
+- A question whose text and option keys equal those of a question still open on the ticket is not posted: a retried or parallel job asking again leaves one question. The command succeeds (exit 0), says `Not posted: AUTH-1 has this question open since <DATE>`, and its JSON result has `"status": "skipped"` and the open question's date in `open_question`. A background given with it is not saved either, and the text output says so. Labels, `--set` and `--recommend` don't count; a different question, or one asked again after it was answered or withdrawn (`--delete`), is posted, so several different questions can be open side by side. A rule's question, MCP `task_comment_add` and `POST /api/tasks/comment` do the same (MCP: `"status": "skipped"`, REST: `"skipped": true`, both with `open_question`).
 - `--answer <keys>` answers the newest open question, or the one asked at `--to <DATE>` (its comment date, or a unique start of it). Without keys, the comment text is a free-text answer. A question is answered once.
 - A relayed answer, one the answerer gave elsewhere and someone else posts, names where it came from with `--via <SOURCE>` (an inbox ticket, a thread) and who passed it on with `--relayed-by <NAME>`. Neither flag changes the author: as for any comment, it is whoever runs the command ([Identity & Users](./identity.md)), so a relayer under its own name becomes the author. To make the answerer the author, run the command as them: `LOTAR_DEFAULT_REPORTER=mallox` in front of it, or `--config default.reporter=mallox`; either wins over the name an agent job sets. The text ends with `(Relayed by staff from INBOX-12)`, and the web UI's answer line reads `mallox · answered <date> · relayed by staff from INBOX-12`, so it doesn't read like the answerer's own click. An answer with neither was given here.
 - The answer applies the chosen options' fields as an update by the comment's author, recorded in history under their name; `on.updated`/`on.assigned` rules fire as for any change, then `on.commented` rules see the answer (`comment: { answer: fix }`, `${{comment.choice}}`; see [Automation](./automation.md#comment-conditions)).
@@ -220,7 +225,7 @@ lotar comment AUTH-1 --deleted
 
 ## Hand-off reports
 
-A report belongs to a plain comment only. Combining it with a question, answer or review verdict is refused. With `--review`, `--commit <sha>` identifies the reviewed commit; without `--review`, repeat `--commit "<sha>: <what>"` to list report commits.
+A report belongs to a plain comment only, which includes the text given with a `--question` ([Questions and answers](#questions-and-answers)). Combining it with a question alone, an answer or a review verdict is refused. With `--review`, `--commit <sha>` identifies the reviewed commit; without `--review`, repeat `--commit "<sha>: <what>"` to list report commits.
 
 An agent ending its work adds the parts of its hand-off as a `report` on the comment, so they show as a checklist and a missing "not run" stands out:
 

@@ -259,7 +259,7 @@ pub struct AddArgs {
 /// editing, deleting and restoring a comment (DEV-809).
 #[derive(Args, Debug, Clone, Default)]
 pub struct CommentAskArgs {
-    /// Ask this question; the owner answers by choosing an --option
+    /// Ask this question; the owner answers by choosing an --option. A comment text given with it is saved as its own comment before the question, with --commit, --dropped, --check and --next.
     #[arg(long, value_name = "QUESTION", conflicts_with = "answer")]
     pub question: Option<String>,
     /// An option of the --question as "<key>: <label>" (repeatable)

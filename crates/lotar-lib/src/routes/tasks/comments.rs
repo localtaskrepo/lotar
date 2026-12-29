@@ -3,12 +3,12 @@
 use super::*;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    // POST /api/tasks/comment { id, text, report? }
+    // POST /api/tasks/comment { id, text, question?, background?, answer?, review?, report? }
 
     api_server.register_handler("POST", "/api/tasks/comment", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        let body = try_response!(parse_object(req, &["id", "text", "question", "answer", "review", "report"]));
+        let body = try_response!(parse_object(req, &["id", "text", "question", "background", "answer", "review", "report"]));
         let id = match body.get("id").and_then(|v| v.as_str()) {
             Some(s) if !s.is_empty() => s.to_string(),
             _ => return bad_request("Missing id".into()),

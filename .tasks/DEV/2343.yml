@@ -1,16 +1,80 @@
 title: Two DEV-2336 tests with a 700 ms sleep aren't in the wall-clock group, so a busy machine can fail them
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-29T20:42:05.210607+00:00
-modified: 2026-12-29T20:42:51.990681+00:00
+modified: 2026-12-29T23:18:49.820184+00:00
 effort: 1.68pt
 relationships:
   depends_on:
   - DEV-2336
   related:
   - DEV-2336
+comments:
+- date: 2026-12-29T23:05:18.284771+00:00
+  author: claude
+  text: |-
+    Both DEV-2336 tests now run in the serial `wall-clock` group.
+
+    - Added by exact name to the filter in `.config/nextest.toml` (2 lines):
+      - `a_pull_of_all_tickets_keeps_custom_fields_edited_before_it_writes`
+      - `a_finding_that_joins_keeps_an_edit_made_meanwhile`
+    - `cargo nextest show-config test-groups` lists both in the group.
+    - The 700 ms sleeps stay: the group lowers the load risk, as `AGENTS.md` prescribes. It also gives these tests 2 retries in plain runs, like the rest of the group.
+    - No overlap with main, and no conflict (`git merge-tree`).
+    - No commit hash: the sandbox can't sign, so lotar commits when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run (the 2 tests, --retries 0)
+      result: passed
+    - command: 'npm run lint: frontend, js, prettier, clippy, rustfmt, actionlint, lint:gates'
+      result: passed
+    - command: zizmor (last part of lint:workflows)
+      result: not_run
+      reason: sandbox refuses writes to ~/.cache/uv; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: gate.ts pre-commit
+      result: passed
+    next: Light review, then merge
+- date: 2026-12-29T23:18:19.402967+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Checked DEV-2343, DEV-2336, both tests, `AGENTS.md` and recent filter changes on `main`. Only two exact names added in `.config/nextest.toml:136-137`. Clean merge.
+    - Nextest assigns both to `wall-clock` with `max-threads = 1`. Both passed without retries. The 700 ms sleeps remain, so overlap still depends on scheduling.
+    - Fix comment lacks `Predicts`, `Must not change` and `Check on`. Existing filters, retries and assertions are unchanged.
+    - No blocking or minor findings. No tickets filed.
+  report:
+    commits:
+    - hash: bf639caca
+      what: reviewed both exact filters
+    checks:
+    - command: cargo nextest show-config test-groups
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --retries 0 (both DEV-2336 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: including zizmor
+    - command: npm run test:changed
+      result: passed
+      reason: no applicable specs
+    - command: gate.ts pre-commit
+      result: passed
+      reason: clean index
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261229T230552.958Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A357aad6502cb5d60d68397f32e21b157f92b6e056d8716c39a797e74bc9e3e24
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638f298d25b60f61b038570d562217c922e5bb5d7a31f16d247918d07c6e4715
 description: |-
   Two tests added in DEV-2336 hold the project's task lock during a fixed 700 ms sleep, while another thread waits for that lock:
 
@@ -23,10 +87,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Both tests are in the `wall-clock` filter in `.config/nextest.toml` by exact name, or no longer depend on a fixed sleep
-  - [ ] Both pass
+  - [x] Both tests are in the `wall-clock` filter in `.config/nextest.toml` by exact name, or no longer depend on a fixed sleep
+  - [x] Both pass
 tags:
 - tests
+- spare
+- small-diff
 history:
 - at: 2026-12-29T20:42:48.593406+00:00
   actor: claude
@@ -38,3 +104,71 @@ history:
   changes:
   - field: effort
     new: 1.68pt
+- at: 2026-12-29T22:55:47.605379+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: tests
+    new: tests, spare
+- at: 2026-12-29T22:55:49.868859+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T23:00:50.047443+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T23:00:56.919966+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A357aad6502cb5d60d68397f32e21b157f92b6e056d8716c39a797e74bc9e3e24
+- at: 2026-12-29T23:05:17.627063+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: tests, spare
+    new: tests, spare, small-diff
+- at: 2026-12-29T23:05:18.005738+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T23:05:46.618027+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-29T23:15:06.660914+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638f298d25b60f61b038570d562217c922e5bb5d7a31f16d247918d07c6e4715
+- at: 2026-12-29T23:18:42.257654+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: tests, spare, small-diff
+    new: tests, spare, small-diff, review-passed
+- at: 2026-12-29T23:18:49.820184+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: tests, spare, small-diff, review-passed
+    new: tests, spare, small-diff
+fix_provider: claude

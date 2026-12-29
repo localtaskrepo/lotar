@@ -58,9 +58,11 @@ Do not call both transports for each operation or repeatedly dump every schema.
 
 When the owner has to choose between options, ask with a question comment rather
 than listing "A, B or C?" in prose: the UI shows the options as buttons and the
-answer is recorded with its choice. An option can set fields when chosen
-(`--set "b:assignee=@fix"`), so the answer routes the ticket without another
-agent reading it. Read an answer from the comment's `answer.choice`.
+answer is recorded with its choice. In the CLI, a text given in the same call
+(`-m`, `-F -`) is saved as its own comment before the question. An option can
+set fields when chosen (`--set "b:assignee=@fix"`), so the answer routes the
+ticket without another agent reading it. Read an answer from the comment's
+`answer.choice`.
 
 Set `STATUS` (and `WAITING`, the project's waiting state such as `Blocked`) to a
 configured value before transitioning. Give a new ticket its links when you create

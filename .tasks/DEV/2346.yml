@@ -1,16 +1,132 @@
 title: 'Configuration page on phones: a long suggestion in a list field sticks out of its box'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-29T21:58:22.879023+00:00
-modified: 2026-12-29T21:59:22.718625+00:00
+modified: 2026-12-29T23:32:49.870326+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2340
   related:
   - DEV-2340
+  - DEV-2342
+comments:
+- date: 2026-12-29T23:27:58.642694+00:00
+  author: claude
+  text: |-
+    Long suggestions now wrap inside the box on phones, and a long chosen value keeps its remove button.
+
+    - **Suggestion:** `.chip-field__suggestion` in `view/components/ChipListField.vue` wraps with `overflow-wrap: anywhere`. At 390 px a 52-character word ended at 436 px, now at 348 px; the box ends at 361 px.
+    - **Also fixed, found in the screenshots:** once chosen, a long value pushed its remove button out of view (445 px), so it could not be removed on a phone. The text now shortens with `…` and the button stays visible.
+    - **Correction to the ticket:** the page did scroll sideways with my sample word (436 px wide); now it is 390 px.
+    - **Test:** new smoke case in `smoke/tests/ui.config-coverage.smoke.spec.ts`; it failed before each of the two fixes and passes now.
+    - **Overlap with main:** none.
+
+    **Screenshots** (Git & scanning in a project, invented sample values)
+
+    - suggestions open, before, 390 phone screen: [light](attachment:viewport-config-scanning-suggestions-before-light-390.89788e598dc7707df75724b5ad854a78.png), [dark](attachment:viewport-config-scanning-suggestions-before-dark-390.50270e51505fede4d2e67a35e608c6eb.png)
+    - suggestions open, before, 390 full page: [light](attachment:config-scanning-suggestions-before-light-390.8ae140bd3a38b0d8c17465c492ec5d90.png), [dark](attachment:config-scanning-suggestions-before-dark-390.0ed8ca65a4c7f78459a611692ec725b5.png)
+    - suggestions open, before, 1440 full page: [light](attachment:config-scanning-suggestions-before-light-1440.610559ecfe807ce2564d25cc4eefd9f0.png), [dark](attachment:config-scanning-suggestions-before-dark-1440.c8dd12fcd37f0b0e676ba24c953ed195.png)
+    - suggestions open, before, 1920 full page: [light](attachment:config-scanning-suggestions-before-light-1920.ba9fdb01e7c437e5ea5b603973451aaf.png), [dark](attachment:config-scanning-suggestions-before-dark-1920.62c01d74515a23444e1e1b2f16c05672.png)
+    - suggestions open, after, 390 phone screen: [light](attachment:viewport-config-scanning-suggestions-after-light-390.5af994982d32182cd131b912765f07cd.png), [dark](attachment:viewport-config-scanning-suggestions-after-dark-390.5aa4aa927dddb7d3ac1e9d83343bd69c.png)
+    - suggestions open, after, 390 full page: [light](attachment:config-scanning-suggestions-after-light-390.1950884cb454c35f2dcc6cf208fa95af.png), [dark](attachment:config-scanning-suggestions-after-dark-390.7ea7030a2a44d2631eddf49f87c1286b.png)
+    - suggestions open, after, 1440 full page: [light](attachment:config-scanning-suggestions-after-light-1440.0812d7a6277f6d6c48f40b68a784cfee.png), [dark](attachment:config-scanning-suggestions-after-dark-1440.787b620ed509c4e0437fef83f8f5604e.png)
+    - suggestions open, after, 1920 full page: [light](attachment:config-scanning-suggestions-after-light-1920.4cf550d8ca12f796e721b5a47901a595.png), [dark](attachment:config-scanning-suggestions-after-dark-1920.0578740b5c41538642f6b607d426a12c.png)
+    - long value chosen, before, 390 phone screen: [light](attachment:viewport-config-scanning-chosen-before-light-390.c58253cf80c6f3acedf8d8ab179b1dc7.png), [dark](attachment:viewport-config-scanning-chosen-before-dark-390.f2d4cadd06dd54a35dc58fa8b9ae8b7e.png)
+    - long value chosen, before, 390 full page: [light](attachment:config-scanning-chosen-before-light-390.754b23e6a7a038d4c89556c5f13c2c15.png), [dark](attachment:config-scanning-chosen-before-dark-390.a3d83590f38eb4acb91841bef9c2556a.png)
+    - long value chosen, before, 1440 full page: [light](attachment:config-scanning-chosen-before-light-1440.a0ca2078ef2b812b6e0e59cb3e77176a.png), [dark](attachment:config-scanning-chosen-before-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png)
+    - long value chosen, before, 1920 full page: [light](attachment:config-scanning-chosen-before-light-1920.09b80b177444595b67141c0eba89a399.png), [dark](attachment:config-scanning-chosen-before-dark-1920.b10e07f0a0cff4997bd4183cf11f1f51.png)
+    - long value chosen, after, 390 phone screen: [light](attachment:viewport-config-scanning-chosen-after-light-390.5a63b6308d952917117128d81b7174a3.png), [dark](attachment:viewport-config-scanning-chosen-after-dark-390.95a7ee8b2a93263d55800d40c5655bda.png)
+    - long value chosen, after, 390 full page: [light](attachment:config-scanning-chosen-after-light-390.453cf158b79cf979a8a4bab4ee31a11c.png), [dark](attachment:config-scanning-chosen-after-dark-390.79f1af26c0eb246b6dad5cbb8f409b52.png)
+    - long value chosen, after, 1440 full page: [light](attachment:config-scanning-chosen-after-light-1440.a0ca2078ef2b812b6e0e59cb3e77176a.png), [dark](attachment:config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png)
+    - long value chosen, after, 1920 full page: [light](attachment:config-scanning-chosen-after-light-1920.09b80b177444595b67141c0eba89a399.png), [dark](attachment:config-scanning-chosen-after-dark-1920.b10e07f0a0cff4997bd4183cf11f1f51.png)
+
+    Identical files, as expected on wide screens: `config-scanning-chosen` before = after at 1440 and at 1920, light and dark.
+  report:
+    commits:
+    - hash: 6502f5ce4
+      what: wrap long suggestions, keep the remove button visible, smoke test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: Lighthouse agentic-browsing
+      result: not_run
+      reason: CSS-only change, no controls added or renamed
+    next: Review
+  job: job-20261229T231448.100Z-12
+- date: 2026-12-29T23:29:00.682880+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261229T232817.399Z-20
+- date: 2026-12-29T23:32:34.220084+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - At 390 px in both themes, choose the smoke test’s 70-character word under Git & scanning → Add word. The chip fits, but the error quoting the word runs offscreen. The page grows from 390 to 608 px. Pasting the word and clicking Add value reproduces it too. Removing it restores 390 px.
+    - `view/components/ConfigScanningSection.vue:25` renders the error. Allow long tokens to wrap in `view/pages/config-form.css:52` with `overflow-wrap: anywhere`. In `smoke/tests/ui.config-coverage.smoke.spec.ts:429`, wait for the error and assert `document.scrollingElement.scrollWidth` stays 390. Checking the remove button alone misses this.
+    - Reviewed `6502f5ce4` against `b7bf82a5d`, related tickets, prior failing assertions and all 32 ticket views including the four identical desktop pairs. Checked fresh Playwright captures at 390, 1440 and 1920 in both themes. Add word and Add pattern suggestions wrap correctly. A 41-character word and long regex kept the page at 390 px after selection.
+    - Worktree setup, `npm run lint` and `npm run test:changed` passed. No separate findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Playwright 390 px selected word
+      result: failed
+      reason: validation message widens page to 608 px
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: Lighthouse
+      result: not_run
+      reason: not installed or pinned
+    next: Wrap the field error and assert the page width after selection.
+  job: job-20261229T232905.322Z-22
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa386cd3756dc4442e63e51152ff72a6f54498b268a53ce4bce190f06170ff020
+- attachment: config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
+- attachment: config-scanning-chosen-after-dark-1920.b10e07f0a0cff4997bd4183cf11f1f51.png
+- attachment: config-scanning-chosen-after-dark-390.79f1af26c0eb246b6dad5cbb8f409b52.png
+- attachment: config-scanning-chosen-after-light-1440.a0ca2078ef2b812b6e0e59cb3e77176a.png
+- attachment: config-scanning-chosen-after-light-1920.09b80b177444595b67141c0eba89a399.png
+- attachment: config-scanning-chosen-after-light-390.453cf158b79cf979a8a4bab4ee31a11c.png
+- attachment: config-scanning-chosen-before-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
+- attachment: config-scanning-chosen-before-dark-1920.b10e07f0a0cff4997bd4183cf11f1f51.png
+- attachment: config-scanning-chosen-before-dark-390.a3d83590f38eb4acb91841bef9c2556a.png
+- attachment: config-scanning-chosen-before-light-1440.a0ca2078ef2b812b6e0e59cb3e77176a.png
+- attachment: config-scanning-chosen-before-light-1920.09b80b177444595b67141c0eba89a399.png
+- attachment: config-scanning-chosen-before-light-390.754b23e6a7a038d4c89556c5f13c2c15.png
+- attachment: config-scanning-suggestions-after-dark-1440.787b620ed509c4e0437fef83f8f5604e.png
+- attachment: config-scanning-suggestions-after-dark-1920.0578740b5c41538642f6b607d426a12c.png
+- attachment: config-scanning-suggestions-after-dark-390.7ea7030a2a44d2631eddf49f87c1286b.png
+- attachment: config-scanning-suggestions-after-light-1440.0812d7a6277f6d6c48f40b68a784cfee.png
+- attachment: config-scanning-suggestions-after-light-1920.4cf550d8ca12f796e721b5a47901a595.png
+- attachment: config-scanning-suggestions-after-light-390.1950884cb454c35f2dcc6cf208fa95af.png
+- attachment: config-scanning-suggestions-before-dark-1440.c8dd12fcd37f0b0e676ba24c953ed195.png
+- attachment: config-scanning-suggestions-before-dark-1920.62c01d74515a23444e1e1b2f16c05672.png
+- attachment: config-scanning-suggestions-before-dark-390.0ed8ca65a4c7f78459a611692ec725b5.png
+- attachment: config-scanning-suggestions-before-light-1440.610559ecfe807ce2564d25cc4eefd9f0.png
+- attachment: config-scanning-suggestions-before-light-1920.ba9fdb01e7c437e5ea5b603973451aaf.png
+- attachment: config-scanning-suggestions-before-light-390.8ae140bd3a38b0d8c17465c492ec5d90.png
+- attachment: viewport-config-scanning-chosen-after-dark-390.95a7ee8b2a93263d55800d40c5655bda.png
+- attachment: viewport-config-scanning-chosen-after-light-390.5a63b6308d952917117128d81b7174a3.png
+- attachment: viewport-config-scanning-chosen-before-dark-390.f2d4cadd06dd54a35dc58fa8b9ae8b7e.png
+- attachment: viewport-config-scanning-chosen-before-light-390.c58253cf80c6f3acedf8d8ab179b1dc7.png
+- attachment: viewport-config-scanning-suggestions-after-dark-390.5aa4aa927dddb7d3ac1e9d83343bd69c.png
+- attachment: viewport-config-scanning-suggestions-after-light-390.5af994982d32182cd131b912765f07cd.png
+- attachment: viewport-config-scanning-suggestions-before-dark-390.50270e51505fede4d2e67a35e608c6eb.png
+- attachment: viewport-config-scanning-suggestions-before-light-390.89788e598dc7707df75724b5ad854a78.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A534a99b7faddc0a1b18afc7058a22ffecff7be499936b61eea757e98e71fa186
 description: |-
   Found in the review of DEV-2340. At 390 px, open **Add word** or **Add pattern** in a project (Git & scanning): a suggestion longer than the box runs past its right edge. DEV-2340 made this easier to reach, because inherited ticket patterns are now offered there and regular expressions are often long. The page itself doesn't scroll sideways.
 
@@ -21,11 +137,13 @@ description: |-
   Set a shared signal word of about 40 characters without spaces, open **Add word** in a project at 390 px.
 
   ## Done when
-  - [ ] A long suggestion wraps inside the box at 390 px, in light and dark mode.
-  - [ ] Before and after screenshots are on the ticket.
+  - [x] A long suggestion wraps inside the box at 390 px, in light and dark mode.
+  - [x] Before and after screenshots are on the ticket.
 tags:
 - ui
 - health
+- spare
+- review-returned
 custom_fields:
   finding: config-form:suggestion-overflow
   provider: claudeAgent
@@ -45,3 +163,237 @@ history:
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-29T23:14:45.046334+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-29T23:14:45.773218+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T23:22:36.438289+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T23:22:38.233279+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa386cd3756dc4442e63e51152ff72a6f54498b268a53ce4bce190f06170ff020
+- at: 2026-12-29T23:27:38.986110+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
+- at: 2026-12-29T23:27:39.143674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-after-dark-1920.b10e07f0a0cff4997bd4183cf11f1f51.png
+- at: 2026-12-29T23:27:39.315700+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-after-dark-390.79f1af26c0eb246b6dad5cbb8f409b52.png
+- at: 2026-12-29T23:27:39.467235+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-after-light-1440.a0ca2078ef2b812b6e0e59cb3e77176a.png
+- at: 2026-12-29T23:27:39.639407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-after-light-1920.09b80b177444595b67141c0eba89a399.png
+- at: 2026-12-29T23:27:39.795239+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-after-light-390.453cf158b79cf979a8a4bab4ee31a11c.png
+- at: 2026-12-29T23:27:39.955253+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-before-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
+- at: 2026-12-29T23:27:40.120055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-before-dark-1920.b10e07f0a0cff4997bd4183cf11f1f51.png
+- at: 2026-12-29T23:27:40.298842+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-before-dark-390.a3d83590f38eb4acb91841bef9c2556a.png
+- at: 2026-12-29T23:27:40.461835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-before-light-1440.a0ca2078ef2b812b6e0e59cb3e77176a.png
+- at: 2026-12-29T23:27:40.618716+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-before-light-1920.09b80b177444595b67141c0eba89a399.png
+- at: 2026-12-29T23:27:40.799225+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-chosen-before-light-390.754b23e6a7a038d4c89556c5f13c2c15.png
+- at: 2026-12-29T23:27:40.961820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-after-dark-1440.787b620ed509c4e0437fef83f8f5604e.png
+- at: 2026-12-29T23:27:41.143230+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-after-dark-1920.0578740b5c41538642f6b607d426a12c.png
+- at: 2026-12-29T23:27:41.298448+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-after-dark-390.7ea7030a2a44d2631eddf49f87c1286b.png
+- at: 2026-12-29T23:27:41.474444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-after-light-1440.0812d7a6277f6d6c48f40b68a784cfee.png
+- at: 2026-12-29T23:27:41.631328+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-after-light-1920.4cf550d8ca12f796e721b5a47901a595.png
+- at: 2026-12-29T23:27:41.789348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-after-light-390.1950884cb454c35f2dcc6cf208fa95af.png
+- at: 2026-12-29T23:27:41.948301+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-before-dark-1440.c8dd12fcd37f0b0e676ba24c953ed195.png
+- at: 2026-12-29T23:27:42.120907+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-before-dark-1920.62c01d74515a23444e1e1b2f16c05672.png
+- at: 2026-12-29T23:27:42.302396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-before-dark-390.0ed8ca65a4c7f78459a611692ec725b5.png
+- at: 2026-12-29T23:27:42.508468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-before-light-1440.610559ecfe807ce2564d25cc4eefd9f0.png
+- at: 2026-12-29T23:27:42.717924+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-before-light-1920.ba9fdb01e7c437e5ea5b603973451aaf.png
+- at: 2026-12-29T23:27:42.916926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-suggestions-before-light-390.8ae140bd3a38b0d8c17465c492ec5d90.png
+- at: 2026-12-29T23:27:43.083639+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-chosen-after-dark-390.95a7ee8b2a93263d55800d40c5655bda.png
+- at: 2026-12-29T23:27:43.248444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-chosen-after-light-390.5a63b6308d952917117128d81b7174a3.png
+- at: 2026-12-29T23:27:43.410890+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-chosen-before-dark-390.f2d4cadd06dd54a35dc58fa8b9ae8b7e.png
+- at: 2026-12-29T23:27:43.568207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-chosen-before-light-390.c58253cf80c6f3acedf8d8ab179b1dc7.png
+- at: 2026-12-29T23:27:43.738963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-suggestions-after-dark-390.5aa4aa927dddb7d3ac1e9d83343bd69c.png
+- at: 2026-12-29T23:27:43.903840+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-suggestions-after-light-390.5af994982d32182cd131b912765f07cd.png
+- at: 2026-12-29T23:27:44.064695+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-suggestions-before-dark-390.50270e51505fede4d2e67a35e608c6eb.png
+- at: 2026-12-29T23:27:44.236122+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-suggestions-before-light-390.89788e598dc7707df75724b5ad854a78.png
+- at: 2026-12-29T23:27:56.392249+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-29T23:28:03.899346+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2342"]}'
+- at: 2026-12-29T23:28:14.965901+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T23:29:03.752588+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T23:30:00.106157+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A534a99b7faddc0a1b18afc7058a22ffecff7be499936b61eea757e98e71fa186
+- at: 2026-12-29T23:32:34.541517+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, review-blocked
+- at: 2026-12-29T23:32:43.066453+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, health, spare, review-blocked
+    new: ui, health, spare, review-returned
+- at: 2026-12-29T23:32:49.870326+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+fix_provider: claude

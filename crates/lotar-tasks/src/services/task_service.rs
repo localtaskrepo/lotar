@@ -441,10 +441,11 @@ pub struct TaskUpdateReceipt {
     pub dropped_job: Option<crate::hooks::DroppedWork>,
 }
 
-/// A comment just written by [`TaskService::push_comment`].
+/// The comments one write just added, in order: one, or a question's
+/// background and the question (DEV-2338).
 pub(crate) struct PushedComment {
     pub dto: TaskDTO,
-    pub comment: crate::types::TaskComment,
+    pub comments: Vec<crate::types::TaskComment>,
     pub config: ResolvedConfig,
     pub project: String,
     /// `false` when the comment repeated a recent one and was left out.
@@ -1156,19 +1157,20 @@ impl TaskService {
         context: CommentContext,
         build: impl FnOnce(&Task, String, Option<String>) -> LoTaRResult<crate::types::TaskComment>,
     ) -> LoTaRResult<PushedComment> {
-        match Self::push_comment_unless(storage, id, context, |task, now, actor| build(task, now, actor).map(Some))? {
+        match Self::push_comment_unless(storage, id, context, |task, now, actor| build(task, now, actor).map(|comment| vec![comment]))? {
             Pushed::Added(pushed) => Ok(*pushed),
             Pushed::Kept(_) => Err(LoTaRError::ValidationError("the comment was not stored".to_string())),
         }
     }
 
-    /// [`Self::push_comment`] where `build` may return `None`: then nothing
-    /// is written and the current task comes back (DEV-949).
+    /// [`Self::push_comment`] where `build` may return several comments,
+    /// saved in one write, or none: then nothing is written and the current
+    /// task comes back (DEV-949).
     pub(crate) fn push_comment_unless(
         storage: &mut Storage,
         id: &str,
         context: CommentContext,
-        build: impl FnOnce(&Task, String, Option<String>) -> LoTaRResult<Option<crate::types::TaskComment>>,
+        build: impl FnOnce(&Task, String, Option<String>) -> LoTaRResult<Vec<crate::types::TaskComment>>,
     ) -> LoTaRResult<Pushed> {
         let (id, _) = Self::follow_moves(storage, id, None)?;
         let id = id.as_str();
@@ -1184,54 +1186,56 @@ impl TaskService {
         // Outside the task lock: finding a T3 job's thread reads its records.
         let posting = if actor_override.is_some() { None } else { crate::hooks::get().comment_lease(&root_path, &canonical) };
         let skip_repeat = context.skip_repeat;
-        let mut repeated = None;
+        let mut added = Vec::new();
         let outcome = storage.mutate_task(&canonical, |task| {
             // Lifecycle guard (DEV-92): no comments on a tombstone.
             Self::ensure_not_deleted(task, &canonical_guard)?;
             let stamp = Timestamp::now();
             let now = time::Rfc3339::to_rfc3339(&stamp);
             let actor = actor_override.or_else(|| resolve_current_user_for_project(Some(root_path.as_path()), Some(&identity_project)));
-            let Some(mut comment) = build(task, now.clone(), actor.clone())? else {
-                return Ok(false);
-            };
-            if comment.job.is_none() {
-                comment.job = posting.clone();
+            added = build(task, now.clone(), actor)?;
+            for comment in &mut added {
+                if comment.job.is_none() {
+                    comment.job = posting.clone();
+                }
             }
-            if skip_repeat && repeats(&task.comments, &comment, stamp) {
-                repeated = Some(comment);
+            if added.is_empty() || (skip_repeat && added.iter().all(|comment| repeats(&task.comments, comment, stamp))) {
                 return Ok(false);
             }
-            // The comment carries its own time and author: no history entry
+            // A comment carries its own time and author: no history entry
             // (DEV-1035).
-            task.comments.push(comment);
+            task.comments.extend(added.iter().cloned());
             task.modified = now;
             Ok(true)
         })?;
 
         let config = Self::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
         let sprint_lookup = Self::load_sprint_lookup(storage);
-        let comment = outcome.after.comments.last().cloned().filter(|_| outcome.changed);
         let dto = Self::to_dto(&canonical, outcome.after, Some(&sprint_lookup), &config, Timestamp::now());
-        Ok(match (repeated, comment) {
-            (Some(comment), _) => Pushed::Added(Box::new(PushedComment { dto, comment, config, project: parsed.project, stored: false })),
-            (None, Some(comment)) => Pushed::Added(Box::new(PushedComment { dto, comment, config, project: parsed.project, stored: true })),
-            (None, None) => Pushed::Kept(Box::new(Self::with_current_links(storage, dto))),
+        Ok(if added.is_empty() {
+            Pushed::Kept(Box::new(Self::with_current_links(storage, dto)))
+        } else {
+            Pushed::Added(Box::new(PushedComment { dto, comments: added, config, project: parsed.project, stored: outcome.changed }))
         })
     }
 
-    /// Link the ticket IDs the new comment mentions and fire `on.commented`;
-    /// the task as it is after both.
+    /// Link the ticket IDs the new comments mention, then fire `on.commented`
+    /// for each in order; the task as it is after both.
     pub(crate) fn finish_comment(storage: &mut Storage, pushed: PushedComment, fire_commented: bool) -> TaskDTO {
-        let PushedComment { mut dto, comment, config, project, stored } = pushed;
+        let PushedComment { mut dto, comments, config, project, stored } = pushed;
         if !stored {
             return Self::with_current_links(storage, dto);
         }
-        if Self::link_mentions(storage, &dto.id, Some(&comment.text), None) {
-            dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
+        for comment in &comments {
+            if Self::link_mentions(storage, &dto.id, Some(&comment.text), None) {
+                dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
+            }
         }
         if fire_commented {
-            crate::hooks::get().comment_added(storage, &dto, &comment, &config);
-            dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
+            for comment in &comments {
+                crate::hooks::get().comment_added(storage, &dto, comment, &config);
+                dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
+            }
         }
         Self::with_current_links(storage, dto)
     }

@@ -1,0 +1,32 @@
+title: Comment help asks Go? before --answer fix, which belongs to the previous question
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-29T23:14:14.819591+00:00
+modified: 2026-12-29T23:14:22.670848+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-2338
+  related:
+  - DEV-2338
+description: |-
+  In `docs/help/comment.md:112-117` at `d9d226887`, follow the Questions and answers block in order on AUTH-1. After Rework or close? the new example asks Go? with keys a and b. The next command answers the newest question with fix, which fails because that key belongs to the earlier question (`crates/lotar-tasks/src/services/task_questions.rs:435,465`).
+
+  ## Done when
+  - [ ] Keep the background example and make the next keyed answer work in sequence, for example by using a different task for Go? or moving it after the matching answer.
+  - [ ] Check the example on scratch tasks and distinguish alternative answers where necessary.
+tags:
+- docs
+history:
+- at: 2026-12-29T23:14:20.231840+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T23:14:22.670848+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2338"]}'

@@ -5,11 +5,12 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T18:47:26.021491+00:00
-modified: 2026-12-29T22:21:02.424149+00:00
+modified: 2026-12-29T23:15:16.981967+00:00
 effort: 3.77pt
 relationships:
   blocks:
   - DEV-2345
+  - DEV-2347
   related:
   - DEV-2331
   - DEV-2203
@@ -17,6 +18,9 @@ relationships:
   - DEV-948
   - DEV-2337
   - DEV-2339
+  - DEV-1652
+  - DEV-2340
+  - DEV-2347
 comments:
 - date: 2026-12-29T21:24:13.448664+00:00
   author: claude
@@ -147,10 +151,107 @@ comments:
       reason: reserved for merge
     next: Merge through the normal automation
   job: job-20261229T221442.878Z-11
+- date: 2026-12-29T22:52:06.884610+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/52626436649 failed on `d8ecb250ede9`, and again when its failed jobs reran. Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 52626436649 --log-failed --attempt 2`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6293801Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6293957Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6294590Z     test dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6295109Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6295245Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6295436Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6295564Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6296224Z         dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6296975Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6297488Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3457 filtered out; finished in 0.07s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6298182Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6298667Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6298966Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6300058Z     thread 'dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere' (141810) panicked at crates/lotar-lib/tests/dev282_cli_safety_test.rs:146:9:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6301814Z     [\"--question\", \"Ship?\", \"--option\", \"yes: Yes\", \"\"]: ❌ The comment on SAFE-1 was not saved: its text is empty. Leave the text out to ask the question alone.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6302776Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6302933Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6303363Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6304138Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6304913Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6305688Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6307121Z        2: <integration::dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6307970Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6308597Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6309290Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6309609Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:48:41.6309949Z   Cancelling due to test failure: 3 tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3904359Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3906130Z      Summary [ 381.278s] 3814/5416 tests run: 3813 passed (2 slow, 2 leaky), 1 failed, 0 skipped\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3907571Z         FAIL [   0.076s] (3811/5416) lotar-lib::integration dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3908277Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3908487Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3908597Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3909009Z     test dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3909304Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3909409Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3909571Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3909704Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3910032Z         dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3910278Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3910578Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3457 filtered out; finished in 0.07s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3911013Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3911327Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3911525Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3912159Z     thread 'dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere' (141810) panicked at crates/lotar-lib/tests/dev282_cli_safety_test.rs:146:9:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3913199Z     [\"--question\", \"Ship?\", \"--option\", \"yes: Yes\", \"\"]: ❌ The comment on SAFE-1 was not saved: its text is empty. Leave the text out to ask the question alone.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3913648Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3913752Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3914032Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3914509Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3914962Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3915413Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3916702Z        2: <integration::dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3917453Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3918071Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3918753Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3919065Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.3919747Z warning: 1602/5416 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.4077081Z error: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-29T22:51:26.4109479Z ##[error]Process completed with exit code 100.\n```\n\n- Rebased `agent/DEV-2338` onto `main` (`cfa51fa2c413`): `d8ecb250ede9`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52626436649'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52626436649'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52626436649'
+    next: The merge agent takes over in a new session
+- date: 2026-12-29T22:56:55.526404+00:00
+  author: claude
+  text: |-
+    Not merged: one older test contradicts this ticket's change, so the work goes back to the fix agent.
+
+    - **Fails:** `dev282_cli_safety_test::blank_text_keeps_its_meaning_elsewhere` (`crates/lotar-lib/tests/dev282_cli_safety_test.rs:146`), on CI twice and on this Mac at `d8ecb250e`. CI on `main` (`cfa51fa2c`, `b7bf82a5d`) passes.
+    - **Cause:** the test, from DEV-1652, expects `lotar comment SAFE-1 --question "Ship?" --option "yes: Yes" ""` to succeed and ignore the empty text. The branch now refuses it (`blank_comment` in `crates/lotar-lib/src/cli/handlers/comment.rs`).
+    - **Which side is right:** the branch. "Done when" says an empty text with `--question` is refused and saves nothing. Its word "still" is wrong: `main` accepts it today.
+    - **Fix:** take the `--question` row out of that test's list of accepted calls. `dev2338_question_background_test.rs` already covers the refusal. Leave the other rows as they are.
+    - **State:** `main` is unchanged by this job and nothing was pushed to it. `main` has since moved to `b7bf82a5d` (DEV-2340), so the next merge rebases again.
+  report:
+    checks:
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52626436649, blank_text_keeps_its_meaning_elsewhere; 1602 of 5416 tests did not run after it'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52626436649, on d8ecb250e'
+    - command: 'nextest --no-fail-fast: comment, question, review, report, help, openapi, dev282 (602)'
+      result: failed
+      reason: 601 passed, only the same test fails
+    next: 'fix: update the --question row in blank_text_keeps_its_meaning_elsewhere, run dev282_cli_safety_test and dev2338_question_background_test, then review and merge again'
+  job: job-20261229T222106.019Z-14
+- date: 2026-12-29T23:05:25.538128+00:00
+  author: claude
+  text: |-
+    Fixed: the older test that stopped the merge now matches this ticket, and passes.
+
+    - **Cause:** `blank_text_keeps_its_meaning_elsewhere` expected an empty text next to `--question` to be ignored. This ticket refuses it.
+    - **Fix:** in `crates/lotar-lib/tests/dev282_cli_safety_test.rs` the question is now asked without the empty text. I kept the row instead of removing it, because the later rows answer that question and count on its comment number.
+    - **Refusal still tested:** `a_refused_question_saves_no_text` in `dev2338_question_background_test.rs` covers the empty text.
+    - **Code:** unchanged since the review. The two earlier commits (`f236895c4`, `d8ecb250e`) and this test fix are now one commit.
+    - **Overlap:** `main` has moved to `b7bf82a5d` (DEV-2340); it touches none of these files and merges without conflicts.
+
+    Predicts: agents stop getting `--question takes the question; leave out the comment text`.
+    Must not change: a question asked alone, its JSON, and asking the owner through a question comment.
+    Check on: 2027-01-19, in DEV-2345.
+  report:
+    commits:
+    - hash: d9d226887
+      what: the whole change as one signed commit, with the updated older test
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: 'nextest --no-fail-fast: dev282, dev2338, comment, question, review, report (552)'
+      result: passed
+    - command: npm run -s test:changed
+      result: passed
+    - command: full test:agent and smoke
+      result: not_run
+      reason: the merge runs them; 1602 of 5416 Rust tests did not run in the last CI run
+    next: Review the change to dev282_cli_safety_test.rs, then merge
+  job: job-20261229T230026.878Z-2
+- date: 2026-12-29T23:15:05.867289+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `d9d226887` against `main` at `b7bf82a5d`, related tickets, file history and the Nov 29 decision. No blockers.
+    - Only `crates/lotar-lib/tests/dev282_cli_safety_test.rs` changed since `d8ecb250e`. The formerly failing test now asks without text. `dev2338_question_background_test.rs` checks refusal for empty positional text, blank `-m` and empty `-F -`.
+    - Verified atomic saving locally and through the server, report placement, preview, distinct dates, default answer, ordered rules and question-only JSON. No new command or status or assignee change.
+    - Filed minor DEV-2347, dependent on this ticket. In `docs/help/comment.md:112-117`, the new question takes `a` or `b`, so the next `--answer fix` targets the wrong question. DEV-2345 covers the Jan 19 usage check.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --no-fail-fast -E 'test(/dev282|dev2338|comment|question|review|report|openapi|help/)'
+      result: passed
+      reason: 602 passed
+    - command: npm run -s test:changed
+      result: passed
+      reason: doc links and 6 smoke tests
+    - command: full test:agent and smoke
+      result: not_run
+      reason: reserved for merge
+    next: Retry merge with full CI
+  job: job-20261229T231230.189Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c36d8469a6e5d57bde331458c06e45571ffd1b4ea3e5d5a3e58d323a392bcf8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9a05a220418e9047c1b7856dec15bb76ef2495052bedcb81d94e2b49489438
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58108e5b84bfa0dc5a8af06ad825f839b6c4290c27ba86c920c43dab25afc619
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f5cb9978509b5bca98f3b6adad5c29a25d01085f755e13d9decc83533f00119
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2aa9c02a65f20847d8cb4ad6f67de4a20246d557bf25b60162f7aeca4d580cbf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67f1c6ad04760745425f16d9c7f6a04519e244324d7ce94badd47061b74dde27
 description: |-
   Agents give `lotar comment` the background as text and the question with `--question` in one call. lotar refuses the whole comment: `--question takes the question; leave out the comment text`. The agent then has to send both again as two comments.
 
@@ -178,7 +279,9 @@ description: |-
   - [x] Tests cover the points above; `docs/help/comment.md` and `lotar comment --help` describe it.
 tags:
 - spare
-- review-returned
+- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-29T18:47:48.324718+00:00
   actor: claude
@@ -329,4 +432,81 @@ history:
   - field: tags
     old: spare, review-returned, review-passed
     new: spare, review-returned
+- at: 2026-12-29T22:52:08.235400+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f5cb9978509b5bca98f3b6adad5c29a25d01085f755e13d9decc83533f00119
+- at: 2026-12-29T22:57:01.677249+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1652","DEV-2340"]}'
+- at: 2026-12-29T22:57:29.967763+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, live-pending
+- at: 2026-12-29T22:57:38.642346+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-29T22:57:42.567488+00:00
+  actor: mallox
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-29T23:02:00.485203+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2aa9c02a65f20847d8cb4ad6f67de4a20246d557bf25b60162f7aeca4d580cbf
+- at: 2026-12-29T23:05:42.604210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T23:12:58.514681+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67f1c6ad04760745425f16d9c7f6a04519e244324d7ce94badd47061b74dde27
+- at: 2026-12-29T23:14:16.290302+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2347"]}'
+- at: 2026-12-29T23:14:22.670123+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2347"]}'
+- at: 2026-12-29T23:15:15.660738+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, review-passed
+- at: 2026-12-29T23:15:16.981967+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, live-pending, review-passed
+    new: spare, live-pending
 fix_provider: claude

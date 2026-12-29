@@ -38,13 +38,23 @@ pub struct AnswerInput {
     pub relayed_by: Option<String>,
 }
 
+/// The background a question is asked with: a plain comment saved right
+/// before the question, in the same write (DEV-2338).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestionBackground {
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report: Option<CommentReport>,
+}
+
 /// A comment as REST and MCP take it: `text`, plus `question` to ask,
 /// `answer` to answer (`text` is then the note) or `review` to report a
 /// review (`text` is then the summary, DEV-489).
 #[derive(Debug, Clone)]
 pub enum CommentRequest {
     Plain { text: String, report: Option<CommentReport> },
-    Question { prompt: String, question: CommentQuestion },
+    Question { prompt: String, question: CommentQuestion, background: Option<QuestionBackground> },
     Answer(AnswerInput),
     Review { summary: Option<String>, review: crate::types::CommentReview },
 }
@@ -54,6 +64,9 @@ impl CommentRequest {
     pub fn from_json(body: &serde_json::Value) -> Result<Self, String> {
         let text = body.get("text").and_then(serde_json::Value::as_str).map(str::trim).filter(|text| !text.is_empty()).map(str::to_string);
         let present = |key: &str| body.get(key).is_some_and(|value| !value.is_null());
+        if present("background") && !present("question") {
+            return Err("a background goes with a question".to_string());
+        }
         if present("report") {
             if present("question") || present("answer") || present("review") {
                 return Err("a report goes with a plain comment, not with a question, answer or review".to_string());
@@ -74,7 +87,11 @@ impl CommentRequest {
             (true, false) => {
                 let question: CommentQuestion = serde_json::from_value(body["question"].clone()).map_err(|err| format!("Invalid question: {err}"))?;
                 let prompt = text.ok_or("Missing text: the question itself")?;
-                Ok(Self::Question { prompt, question })
+                let background = match body.get("background").filter(|value| !value.is_null()) {
+                    Some(value) => Some(serde_json::from_value(value.clone()).map_err(|err| format!("Invalid background: {err}"))?),
+                    None => None,
+                };
+                Ok(Self::Question { prompt, question, background })
             }
             (false, true) => {
                 let mut answer: AnswerInput = serde_json::from_value(body["answer"].clone()).map_err(|err| format!("Invalid answer: {err}"))?;
@@ -94,7 +111,14 @@ impl CommentRequest {
     pub fn to_json(&self) -> serde_json::Value {
         match self {
             Self::Plain { text, report } => serde_json::json!({"text": text, "report": report}),
-            Self::Question { prompt, question } => serde_json::json!({"text": prompt, "question": question}),
+            Self::Question { prompt, question, background } => {
+                let mut body = serde_json::json!({"text": prompt, "question": question});
+                // Left out when there is none: an older instance refuses the field.
+                if let Some(background) = background {
+                    body["background"] = serde_json::json!(background);
+                }
+                body
+            }
             Self::Answer(answer) => serde_json::json!({"answer": answer}),
             Self::Review { summary, review } => serde_json::json!({"text": summary, "review": review}),
         }
@@ -123,21 +147,19 @@ impl TaskService {
             CommentRequest::Plain { text, report } => {
                 Self::add_comment_with_context(storage, id, &text, CommentContext { report, ..CommentContext::default() }).map(AddedComment::added)
             }
-            CommentRequest::Question { prompt, question } => Self::ask_question(storage, id, &prompt, question),
+            CommentRequest::Question { prompt, question, background } => {
+                Self::ask_with_background(storage, id, &prompt, question, background, CommentContext::default())
+            }
             CommentRequest::Answer(answer) => Self::answer_question(storage, id, &answer).map(AddedComment::added),
             CommentRequest::Review { summary, review } => Self::add_review(storage, id, summary.as_deref(), review).map(AddedComment::added),
         }
     }
 
-    /// Add a question comment: `prompt` is the question; the stored text
-    /// adds the options in prose. A question with the text and option keys
-    /// of one still open on the task writes nothing (DEV-949).
-    pub fn ask_question(storage: &mut Storage, id: &str, prompt: &str, question: CommentQuestion) -> LoTaRResult<AddedComment> {
-        Self::ask_question_with_context(storage, id, prompt, question, CommentContext::default())
-    }
-
-    /// `ask_question` with the author and `on.commented` dispatch of
-    /// `context`, as an automation rule asks (DEV-852).
+    /// Add a question comment with the author and `on.commented` dispatch of
+    /// `context`, as an automation rule asks (DEV-852): `prompt` is the
+    /// question; the stored text adds the options in prose. A question with
+    /// the text and option keys of one still open on the task writes nothing
+    /// (DEV-949).
     pub fn ask_question_with_context(
         storage: &mut Storage,
         id: &str,
@@ -145,40 +167,50 @@ impl TaskService {
         question: CommentQuestion,
         context: CommentContext,
     ) -> LoTaRResult<AddedComment> {
+        Self::ask_with_background(storage, id, prompt, question, None, context)
+    }
+
+    /// Ask a question, with `background` saved as its own comment before it:
+    /// one write, so both are saved or neither (DEV-2338).
+    fn ask_with_background(
+        storage: &mut Storage,
+        id: &str,
+        prompt: &str,
+        question: CommentQuestion,
+        background: Option<QuestionBackground>,
+        context: CommentContext,
+    ) -> LoTaRResult<AddedComment> {
         let fire_commented = context.fire_commented;
-        let prompt = prompt.trim();
-        if prompt.is_empty() {
-            return Err(LoTaRError::ValidationError("the question needs its text".to_string()));
-        }
-        let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
-        let config =
-            crate::config::resolution::config_for_project(&storage.root_path, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        let question = validate_question(question, &config)?;
+        let draft = QuestionDraft::new(storage, id, prompt, question, background)?;
         let mut identical_open = None;
-        let root = storage.root_path.clone();
         let pushed = Self::push_comment_unless(storage, id, context, |task, now, actor| {
-            for option in &question.options {
-                if let Some(mut set) = option.set.clone() {
-                    // `@me` is whoever answers: the answer checks it.
-                    for person in [&mut set.assignee, &mut set.reporter] {
-                        person.take_if(|name| crate::utils::member::is_builtin_directive(name));
-                    }
-                    check_option_people(&option.key, &set, &people_of(task, &config, &root, &project))?;
+            Ok(match draft.comments(task, now, actor)? {
+                DraftedQuestion::New(comments) => comments,
+                DraftedQuestion::AlreadyOpen(date) => {
+                    identical_open = Some(date);
+                    Vec::new()
                 }
-            }
-            let text = crate::services::task_service::strip_author_prefix(prompt, actor.as_deref())?;
-            if let Some(open) = identical_open_question(&task.comments, text, &question) {
-                identical_open = Some(open.date.clone());
-                return Ok(None);
-            }
-            let mut comment = TaskComment::new(now, actor, question_text(text, &question));
-            comment.question = Some(question);
-            Ok(Some(comment))
+            })
         })?;
         Ok(match pushed {
             Pushed::Added(pushed) => AddedComment::added(Self::finish_comment(storage, *pushed, fire_commented)),
             Pushed::Kept(dto) => AddedComment { dto: *dto, identical_open },
         })
+    }
+
+    /// The comments [`CommentRequest::Question`] would add to `task`, checked
+    /// as when asking; nothing is written.
+    pub fn preview_question(
+        storage: &Storage,
+        id: &str,
+        task: &crate::Task,
+        prompt: &str,
+        question: CommentQuestion,
+        background: Option<QuestionBackground>,
+    ) -> LoTaRResult<DraftedQuestion> {
+        let draft = QuestionDraft::new(storage, id, prompt, question, background)?;
+        let actor = crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&draft.project));
+        draft.comments(task, time::now_rfc3339(), actor)
     }
 
     /// Publish the answer and option fields together, then fire comment rules.
@@ -199,7 +231,84 @@ impl TaskService {
         if let Some(stored) = storage.get(&dto.id, &project) {
             dto.relationships = stored.relationships;
         }
-        Ok(Self::finish_comment(storage, super::task_service::PushedComment { dto, comment, config, project, stored: true }, true))
+        Ok(Self::finish_comment(storage, super::task_service::PushedComment { dto, comments: vec![comment], config, project, stored: true }, true))
+    }
+}
+
+/// What asking a question adds to a task.
+#[derive(Debug)]
+pub enum DraftedQuestion {
+    /// The background, when given, then the question.
+    New(Vec<TaskComment>),
+    /// Nothing: this question is open already, asked at this date (DEV-949).
+    AlreadyOpen(String),
+}
+
+/// The date of the background saved with the question of `question_date`:
+/// just before it, since a comment is edited, deleted and answered by its date.
+pub fn background_date(question_date: &str) -> Option<String> {
+    let at = time::parse_rfc3339(question_date).ok()?;
+    let before = at.checked_sub(jiff::SignedDuration::from_micros(1)).ok()?;
+    Some(time::Rfc3339::to_rfc3339(&before))
+}
+
+/// A question to ask, checked as far as possible without its task.
+struct QuestionDraft {
+    prompt: String,
+    question: CommentQuestion,
+    background: Option<QuestionBackground>,
+    config: ResolvedConfig,
+    project: String,
+    root: std::path::PathBuf,
+}
+
+impl QuestionDraft {
+    fn new(storage: &Storage, id: &str, prompt: &str, question: CommentQuestion, background: Option<QuestionBackground>) -> LoTaRResult<Self> {
+        let prompt = prompt.trim().to_string();
+        if prompt.is_empty() {
+            return Err(LoTaRError::ValidationError("the question needs its text".to_string()));
+        }
+        let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
+        let root = storage.root_path.clone();
+        let config = crate::config::resolution::config_for_project(&root, Some(&project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        let question = validate_question(question, &config)?;
+        let background = match background {
+            Some(given) if given.text.trim().is_empty() => {
+                return Err(LoTaRError::ValidationError("the question's background needs its text".to_string()));
+            }
+            Some(QuestionBackground { text, report }) => {
+                let report = report.map(crate::services::task_service::normalize_report).transpose()?.flatten();
+                Some(QuestionBackground { text, report })
+            }
+            None => None,
+        };
+        Ok(Self { prompt, question, background, config, project, root })
+    }
+
+    fn comments(self, task: &crate::Task, now: String, actor: Option<String>) -> LoTaRResult<DraftedQuestion> {
+        let Self { prompt, question, background, config, project, root } = self;
+        for option in &question.options {
+            if let Some(mut set) = option.set.clone() {
+                // `@me` is whoever answers: the answer checks it.
+                for person in [&mut set.assignee, &mut set.reporter] {
+                    person.take_if(|name| crate::utils::member::is_builtin_directive(name));
+                }
+                check_option_people(&option.key, &set, &people_of(task, &config, &root, &project))?;
+            }
+        }
+        let prompt = crate::services::task_service::strip_author_prefix(&prompt, actor.as_deref())?;
+        if let Some(open) = identical_open_question(&task.comments, prompt, &question) {
+            return Ok(DraftedQuestion::AlreadyOpen(open.date.clone()));
+        }
+        let mut comments = Vec::new();
+        if let Some(QuestionBackground { text, report }) = background {
+            let text = crate::services::task_service::strip_author_prefix(&text, actor.as_deref())?.to_string();
+            let date = background_date(&now).ok_or_else(|| LoTaRError::ValidationError(format!("invalid comment date '{now}'")))?;
+            comments.push(TaskComment { report, ..TaskComment::new(date, actor.clone(), text) });
+        }
+        let text = question_text(prompt, &question);
+        comments.push(TaskComment { question: Some(question), ..TaskComment::new(now, actor, text) });
+        Ok(DraftedQuestion::New(comments))
     }
 }
 
@@ -542,8 +651,13 @@ mod tests {
         let report = CommentReport { next: Some("merge".into()), ..Default::default() };
         let requests = [
             CommentRequest::Plain { text: "done".into(), report: None },
-            CommentRequest::Plain { text: "done".into(), report: Some(report) },
-            CommentRequest::Question { prompt: "Which one?".into(), question: spec },
+            CommentRequest::Plain { text: "done".into(), report: Some(report.clone()) },
+            CommentRequest::Question { prompt: "Which one?".into(), question: spec.clone(), background: None },
+            CommentRequest::Question {
+                prompt: "Which one?".into(),
+                question: spec,
+                background: Some(QuestionBackground { text: "Both work".into(), report: Some(report) }),
+            },
             CommentRequest::Answer(AnswerInput {
                 to: Some("2026-12-07T10:00:00Z".into()),
                 choice: vec!["a".into()],
