@@ -77,6 +77,7 @@ beforeEach(() => {
                 action: 'create',
                 file: 'src/lib.rs',
                 line: 12,
+                comment: 1,
                 title: 'Add feature',
                 annotation: 'TODO: Add feature',
                 code_reference: 'src/lib.rs#12',

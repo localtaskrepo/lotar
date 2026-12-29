@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T07:39:32.397017+00:00
+modified: 2026-12-29T09:19:56.684827+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -13,6 +13,7 @@ relationships:
   - DEV-2268
   - DEV-2266
   - DEV-2258
+  - DEV-2283
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -48,3 +49,8 @@ history:
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-29T09:19:56.684827+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2283"]}'

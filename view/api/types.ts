@@ -1939,6 +1939,8 @@ export interface AutomationSetResponse {
 export interface ScanTarget {
     file: string
     line: number
+    /** The entry's `comment`; without it, every comment on the line. */
+    comment?: number
 }
 
 export interface ScanRequest {
@@ -1966,6 +1968,8 @@ export interface ScanEntry {
     action: 'create' | 'refresh' | 'skip' | (string & {})
     file: string
     line: number
+    /** Which comment on the line this is, counting from 1. */
+    comment: number
     title: string
     annotation: string
     code_reference: string

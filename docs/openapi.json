@@ -10139,6 +10139,12 @@
           "line": {
             "type": "integer",
             "format": "int64"
+          },
+          "comment": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "minimum": 1,
+            "description": "The `comment` of the entry to apply. Without it, every comment on the line."
           }
         },
         "required": [
@@ -10235,6 +10241,12 @@
             "type": "integer",
             "format": "int64"
           },
+          "comment": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Which comment on the line this is, counting from 1."
+          },
           "title": {
             "type": "string"
           },
@@ -10265,6 +10277,7 @@
           "action",
           "file",
           "line",
+          "comment",
           "title",
           "annotation",
           "code_reference"

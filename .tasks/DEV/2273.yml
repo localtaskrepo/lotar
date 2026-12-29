@@ -1,15 +1,15 @@
 title: lotar git hooks install silently turns off the hooks of a global core.hooksPath, such as a secret scan, and reports success
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:49:08.597121+00:00
-modified: 2026-12-29T09:16:37.290541+00:00
+modified: 2026-12-29T09:21:02.345979+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2272
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:56:28.089873+00:00
   author: claude
@@ -86,11 +86,23 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52486011500, on `013b16e01c1e` before a clean rebase'
+- date: 2026-12-29T09:20:58.789916+00:00
+  author: automation
+  text: DEV-2273 is on main (`@localtaskrepo/lotar` at `d7f188b9c`, `step lotar` at `3179d52ca`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d7f188b9cff76776b0aa0ba4efe6afd0b910c9fa
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-lib/src/cli/handlers/git.rs
 - file: docs/help/git.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51e9800cf127205797be0556f1d197447ad46006feeb8bcfe7dce9d00dcc661a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ef87a089033ac82c97c24d2228bf7b5c4ba97fc41511944de108e39f08079cf
+releases:
+- 34
 description: |-
   `lotar git hooks install` reads only the repository's own `core.hooksPath`. When the user's global git config sets one (a common way to run a secret scan or company checks in every repository), the install replaces it for this repository and reports success. Those global hooks stop running there, and nothing says so. Found in the spare pass DEV-2272.
 
@@ -121,7 +133,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-29T07:49:20.763972+00:00
   actor: claude
@@ -243,4 +254,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-29T09:20:58.492501+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T09:20:59.049067+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T09:20:59.510381+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-29T09:21:00.412576+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T09:21:02.117012+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T09:21:02.345979+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

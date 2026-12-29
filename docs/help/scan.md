@@ -127,7 +127,7 @@ Scan reads UTF-8. It finds no TODO in a source file in another encoding (Latin-1
 | `skipped` | Nothing changed. The ticket's reference is up to date (`task_id` names the ticket, `message` is `Reference is up to date`), the key has no local ticket, or `scan.enable_mentions` is off |
 | `failed` | The comment could not be processed; `message` says why |
 
-With `--dry-run` each comment gets the status the real run would give it, and nothing is written. The REST scan uses the same statuses, also for plain mentions of a ticket key, which it lists as entries of their own.
+With `--dry-run` each comment gets the status the real run would give it, and nothing is written. The REST scan uses the same statuses, also for plain mentions of a ticket key, which it lists as entries of their own. Each entry has a `comment`, the number of its comment on the line, counting from 1. A request's `targets` pick findings by `file`, `line` and `comment`; without `comment`, a target covers every comment on its line.
 
 ## Inline metadata and anchor hygiene
 
@@ -193,7 +193,7 @@ Vue, Svelte and HTML files are read block by block:
 
 A block ends at its end tag, so one that scan can't read to its end (see below) doesn't hide the blocks after it. After markup it can't read, such as an apostrophe in text, scan goes on at the next `<script>` or `<style>` tag that starts a line.
 
-A comment is a finding when its text starts with a signal word, after a repeated comment token (`;;`, `%%`, `##`), doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `;; TODO: x`, `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
+A comment is a finding when its text starts with a signal word, after a repeated comment token (`;;`, `%%`, `##`), doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `;; TODO: x`, `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. A line may hold several comments (`f(a /* TODO: x */, b /* TODO: y */)`): each is a finding of its own, with its own ticket, key, attributes and [status](#finding-status). Inserting a key changes only that comment; every line keeps its own ending (`\r\n` or `\n`).
 
 Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, JS/TS regexes, and Rust raw strings are not scan comments. Metadata and existing ticket IDs come only from the established comment segment.
 

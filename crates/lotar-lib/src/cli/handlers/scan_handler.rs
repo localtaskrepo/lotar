@@ -43,7 +43,7 @@ impl FindingRun<'_> {
     fn apply(&self, writer: &mut AnchorWriter, entry: &scanner::Reference) -> Result<FindingOutcome, String> {
         let json = matches!(self.renderer.format, crate::output::OutputFormat::Json);
         let contents = std::fs::read_to_string(&entry.file_path).map_err(|err| err.to_string())?;
-        let (line, comment) = self.check.comment(&entry.file_path, &contents, entry.line_number)?;
+        let (line, comment) = self.check.comment(entry, &contents)?;
         if let Some(key) = self.check.line_scanner.extract_ticket_key_from_line(comment) {
             // A keyed finding gets no patch; --detailed still shows
             // its one header plus the matched comment (DEV-1279).
@@ -53,7 +53,7 @@ impl FindingRun<'_> {
             return self.refresh(writer, entry, &contents, key);
         }
 
-        let attrs = self.check.attributes(&entry.file_path, &contents, entry.line_number, comment)?;
+        let attrs = self.check.attributes(entry, &contents, comment)?;
         if self.args.dry_run {
             let (new_line, _) = self.keyed_source(entry, &contents, &self.preview_id)?;
             if !json {
@@ -103,11 +103,8 @@ impl FindingRun<'_> {
     /// The finding's line with `task_id` after the signal word, and the whole
     /// source with that line.
     fn keyed_source(&self, entry: &scanner::Reference, contents: &str, task_id: &str) -> Result<(String, String), String> {
-        let new_line = self
-            .check
-            .line_scanner
-            .suggest_source_insertion(&entry.file_path, contents, entry.line_number, task_id, self.check.strip_attributes)
-            .ok_or("Cannot safely insert task key")?;
+        let new_line =
+            self.check.line_scanner.suggest_source_insertion(entry, contents, task_id, self.check.strip_attributes).ok_or("Cannot safely insert task key")?;
         let updated = replace_line_contents(contents, entry.line_number, &new_line).ok_or("Source line disappeared")?;
         Ok((new_line, updated))
     }

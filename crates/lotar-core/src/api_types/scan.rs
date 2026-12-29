@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 pub struct ScanTarget {
     pub file: String,
     pub line: usize,
+    /// A [`ScanEntry::comment`]; without it, every comment on the line.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub comment: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -46,6 +49,8 @@ pub struct ScanEntry {
     pub action: String,
     pub file: String,
     pub line: usize,
+    /// Which comment on the line this is, counting from 1.
+    pub comment: usize,
     pub title: String,
     pub annotation: String,
     pub code_reference: String,

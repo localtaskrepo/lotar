@@ -514,7 +514,7 @@ function statusClass(status: string) {
 }
 
 function entryKey(entry: ScanEntry) {
-  return `${entry.file}::${entry.line}`
+  return `${entry.file}::${entry.line}::${entry.comment}`
 }
 
 function isSelectable(entry: ScanEntry) {
@@ -599,13 +599,14 @@ async function applyEntry(entry: ScanEntry) {
   error.value = null
   loading.value = true
   try {
-    const response = normalizeResponse(await api.scanRun(buildRequest(false, [{ file: entry.file, line: entry.line }])))
+    const target = { file: entry.file, line: entry.line, comment: entry.comment }
+    const response = normalizeResponse(await api.scanRun(buildRequest(false, [target])))
     if (scanResponse.value !== preview) return
     const key = entryKey(entry)
     const result =
       response.entries.find((candidate) => entryKey(candidate) === key) ??
       (response.entries.length === 1 ? response.entries[0] : undefined)
-    const merged = { ...entry, ...result, file: entry.file, line: entry.line }
+    const merged = { ...entry, ...result, ...target }
     scanResponse.value = {
       ...preview,
       entries: preview.entries.map((candidate) => (entryKey(candidate) === key ? merged : candidate)),

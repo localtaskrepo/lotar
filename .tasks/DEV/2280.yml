@@ -5,7 +5,7 @@ type: Chore
 reporter: codex
 assignee: '@review-light'
 created: 2026-12-29T08:38:09.486827+00:00
-modified: 2026-12-29T08:55:01.803161+00:00
+modified: 2026-12-29T09:23:43.363988+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -37,8 +37,34 @@ comments:
       reason: the merge runs the full suites
     next: Light review, then merge
   job: job-20261229T084013.889Z-27
+- date: 2026-12-29T09:23:43.363988+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Verified commit `680cac652` on `agent/DEV-2280` (only `docs/help/automation.md` changed, no runtime change, no overlap with `main`).
+    - Checked both failure modes and examples in `docs/help/automation.md:571-577` against `crates/lotar-agent/src/services/round_robin.rs`, `locked_file.rs`, `state_dir.rs`, and `crates/lotar-lib/tests/dev2249_round_robin_test.rs`:
+      - Invalid JSON or empty file: `locked_json_file` deserializes with `unwrap_or_default()` without warning, next pick overwrites the file (resetting all projects' turns) and subsequent processes continue (`alice`, then `bob`).
+      - Lock/read/write failure (2s lock timeout, permissions, directory in place): warns on stderr and uses process-local `FALLBACK`, so each separate process starts at `alice` and retries the file on each pick.
+      - State file location (`lotar` folder in user cache dir, or `LOTAR_AUTOMATION_STATE_DIR` directly) matches `state_dir::automation()`.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed), and `cargo nextest run` for `dev2249_round_robin_test` and help tests (25 passed).
+    - No findings; no follow-up tickets needed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2249_round_robin_test + help tests)
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent/DEV-2280
+  job: job-20261229T085502.716Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e9dfc70190e5bf54c8b0f98376b8a487a9d3b343d2c0e19847d003098b66c17
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aace76f4592c6f814604e00764508a2ed0c943291b8f5691156c9bfe67327aa0e
 description: |-
   `docs/help/automation.md:571` describes one failure mode for an unusable state file. In `crates/lotar-agent/src/services/locked_file.rs`, malformed JSON reads as an empty map. The next pick replaces the file, resetting saved turns for other projects too. The test `a_turn_that_cannot_be_read_or_written_still_gives_a_member` in `dev2249_round_robin_test.rs` explicitly expects the second CLI invocation to pick Bob after malformed JSON.
 
@@ -97,4 +123,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light'
+- at: 2026-12-29T09:22:01.696838+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aace76f4592c6f814604e00764508a2ed0c943291b8f5691156c9bfe67327aa0e
 fix_provider: claude

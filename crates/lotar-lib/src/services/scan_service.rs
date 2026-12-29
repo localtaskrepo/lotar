@@ -55,19 +55,19 @@ impl<'a> FindingCheck<'a> {
         Self { line_scanner, strip_attributes, tasks_root, project, config }
     }
 
-    /// The line and the comment on it that scan may read and edit.
-    pub(crate) fn comment<'c>(&self, path: &Path, contents: &'c str, line_number: usize) -> Result<(&'c str, &'c str), String> {
-        let line = contents.lines().nth(line_number - 1).ok_or("Source line disappeared")?;
-        let range = self.line_scanner.matched_source_comment_range(path, contents, line_number).ok_or("Cannot establish a safe scan comment boundary")?;
+    /// The finding's line and its comment there, which scan may read and edit.
+    pub(crate) fn comment<'c>(&self, finding: &scanner::Reference, contents: &'c str) -> Result<(&'c str, &'c str), String> {
+        let line = contents.lines().nth(finding.line_number - 1).ok_or("Source line disappeared")?;
+        let range = self.line_scanner.finding_range(finding, contents).ok_or("Cannot establish a safe scan comment boundary")?;
         Ok((line, &line[range]))
     }
 
     /// The comment's attributes, valid for the project and in stored form.
     /// Without a `type`, a signal word that names one of the project's issue
     /// types gives it (DEV-1948).
-    pub(crate) fn attributes(&self, path: &Path, contents: &str, line_number: usize, comment: &str) -> Result<InlineAttrs, String> {
+    pub(crate) fn attributes(&self, finding: &scanner::Reference, contents: &str, comment: &str) -> Result<InlineAttrs, String> {
         self.line_scanner
-            .suggest_source_insertion(path, contents, line_number, "SCAN-NEW", self.strip_attributes)
+            .suggest_source_insertion(finding, contents, "SCAN-NEW", self.strip_attributes)
             .ok_or("Cannot safely insert a task key into source")?;
         let config = self.config.as_ref().map_err(Clone::clone)?;
         let mut attrs = self.validated(parse_inline_attributes(comment), config).map_err(|err| err.to_string())?;
@@ -235,16 +235,12 @@ impl ScanService {
 
         for entry in all_results {
             let rel_path = repo_relative_display(&entry.file_path);
-            let key = target_key(&rel_path, entry.line_number);
-            if !target_keys.is_empty() && !target_keys.contains(&key) {
+            if !is_target(&target_keys, &rel_path, &entry) {
                 continue;
             }
 
             let read = std::fs::read_to_string(&entry.file_path).map_err(|err| err.to_string()).and_then(|source| {
-                check
-                    .comment(&entry.file_path, &source, entry.line_number)
-                    .map(|(line, comment)| (line.to_string(), comment.to_string()))
-                    .map(|(line, comment)| (source, line, comment))
+                check.comment(&entry, &source).map(|(line, comment)| (line.to_string(), comment.to_string())).map(|(line, comment)| (source, line, comment))
             });
             let (source, original_line, comment) = match read {
                 Ok(read) => read,
@@ -254,6 +250,7 @@ impl ScanService {
                         action: ACTION_SKIP.to_string(),
                         file: rel_path.clone(),
                         line: entry.line_number,
+                        comment: entry.comment,
                         title: entry.title.clone(),
                         annotation: entry.annotation.clone(),
                         code_reference: format!("{}#{}", rel_path, entry.line_number),
@@ -281,10 +278,10 @@ impl ScanService {
             let skip_reason = if external { EXTERNAL_KEY } else { "No changes" };
 
             let (status, action, task_id, updated_line, message) = match action {
-                ACTION_CREATE if dry_run => match check.attributes(&entry.file_path, &source, entry.line_number, &comment) {
+                ACTION_CREATE if dry_run => match check.attributes(&entry, &source, &comment) {
                     Ok(_) => {
                         let placeholder_id = format!("{}-NEW", project_name);
-                        let proposed = line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &placeholder_id, strip_attributes);
+                        let proposed = line_scanner.suggest_source_insertion(&entry, &source, &placeholder_id, strip_attributes);
                         (STATUS_CREATED, action, None, proposed, Some("Dry run: would create task".to_string()))
                     }
                     Err(reason) => (STATUS_FAILED, action, None, None, Some(reason)),
@@ -299,7 +296,7 @@ impl ScanService {
                         if contents != source {
                             return Err("Source changed while scanning".to_string());
                         }
-                        let attrs = check.attributes(&entry.file_path, &source, entry.line_number, &comment)?;
+                        let attrs = check.attributes(&entry, &source, &comment)?;
                         validate_source_write(&entry.file_path)?;
                         Ok(attrs)
                     })();
@@ -342,8 +339,7 @@ impl ScanService {
                                     return Err(message.unwrap_or_default());
                                 }
 
-                                let proposed =
-                                    line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &created_id, strip_attributes);
+                                let proposed = line_scanner.suggest_source_insertion(&entry, &source, &created_id, strip_attributes);
 
                                 let next_line = proposed.ok_or("Cannot safely insert task key")?;
                                 replace_line(&entry.file_path, &source, entry.line_number, &next_line, &mut source_writer)?;
@@ -381,6 +377,7 @@ impl ScanService {
                 action: action.to_string(),
                 file: rel_path.clone(),
                 line: entry.line_number,
+                comment: entry.comment,
                 title: entry.title.clone(),
                 annotation: entry.annotation.clone(),
                 code_reference: format!("{}#{}", rel_path, entry.line_number),
@@ -399,8 +396,7 @@ impl ScanService {
         // Runs after the entry loop so tasks created in this run are anchored too.
         for mention in all_mentions {
             let rel_path = repo_relative_display(&mention.file_path);
-            let key = target_key(&rel_path, mention.line_number);
-            if !target_keys.is_empty() && !target_keys.contains(&key) {
+            if !is_target(&target_keys, &rel_path, &mention) {
                 continue;
             }
             let task_id = mention.uuid.clone();
@@ -413,6 +409,7 @@ impl ScanService {
                 action: ACTION_REFRESH.to_string(),
                 file: rel_path.clone(),
                 line: mention.line_number,
+                comment: mention.comment,
                 title: mention.title.clone(),
                 annotation: mention.annotation.clone(),
                 code_reference: format!("{}#{}", rel_path, mention.line_number),
@@ -541,12 +538,17 @@ fn normalize_target_path(value: &str) -> String {
     value.trim().replace('\\', "/")
 }
 
-fn target_key(file: &str, line: usize) -> String {
-    format!("{}:{}", normalize_target_path(file), line)
+/// A requested file and line, and the comment on it (`None`: all of them).
+type TargetKey = (String, usize, Option<usize>);
+
+fn build_target_keys(targets: &[crate::api_types::ScanTarget]) -> HashSet<TargetKey> {
+    targets.iter().map(|target| (normalize_target_path(&target.file), target.line, target.comment)).collect()
 }
 
-fn build_target_keys(targets: &[crate::api_types::ScanTarget]) -> HashSet<String> {
-    targets.iter().map(|target| target_key(&target.file, target.line)).collect()
+/// Whether the request covers `found`; one without targets covers everything.
+fn is_target(targets: &HashSet<TargetKey>, file: &str, found: &scanner::Reference) -> bool {
+    let key = |comment| (normalize_target_path(file), found.line_number, comment);
+    targets.is_empty() || targets.contains(&key(None)) || targets.contains(&key(Some(found.comment)))
 }
 
 #[cfg(test)]

@@ -1,0 +1,82 @@
+title: 'Web sprint form: saving one change puts back the old goal, notes and capacity if someone changed them since the form opened'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T09:19:55.737464+00:00
+modified: 2026-12-29T09:20:34.848220+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2281
+  - DEV-2271
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
+description: |-
+  Saving the sprint form in the web UI sends name, goal, notes and both capacities every time, also the ones nobody changed. If an agent or another person changed one of them after the form opened, the save puts the old value back and says "Updated". Found in the spare pass DEV-2281 (2026-12-29).
+
+  ## Reproduce
+
+  Done through the REST call with the payload the form builds (read from the code), not in a browser:
+
+  1. Sprint 2 has the goal `old`. The form is opened.
+  2. `lotar sprint update 2 --goal "new goal" --notes "added by agent" --capacity-points 20`
+  3. The form renames the sprint and saves: `POST /api/sprints/update` with `{"sprint":2,"label":"Renamed","goal":"old","notes":"","capacity_points":null,"capacity_hours":null}`.
+  4. `.tasks/@sprints/2.yml` has the goal `old` again; notes and capacity are gone. The answer is `200`, without a warning.
+
+  ## Cause
+
+  - `updatePayload` in `view/composables/useSprintForm.ts` sends dates and `overdue_after` only when `edited(...)`, but `label`, `goal`, `notes`, `capacity_points` and `capacity_hours` always.
+  - The server keeps fields the request leaves out (checked with `{"sprint":2,"goal":"x"}`), so no REST change is needed.
+  - From the code: the form fills the name of a sprint without one with its display name (`Sprint 1`), so saving any other change also stores that as its name.
+  - The release form (`updatePayload` in `view/pages/ReleasesList.vue`) already sends only changed fields.
+
+  ## Done when
+
+  - [ ] The edit form sends a field only when the user changed it; name, goal, notes, points and hours each have a unit test.
+  - [ ] A field the user emptied is still sent and clears the stored value.
+  - [ ] A field changed both in the form and elsewhere: the form's value wins, as in the release form.
+  - [ ] Start, end and length stay one group, sent together when one of them was edited, as now.
+  - [ ] A sprint without a name stays without one when only another field was changed.
+  - [ ] Saving without any change sends no request and closes the form.
+  - [ ] A failed save keeps the form open with what was typed, as now.
+  - [ ] Creating a sprint sends the same as before.
+  - [ ] A test fails before the fix: the form is filled, only the name is changed, and the payload holds only `sprint` and `label`.
+tags:
+- web-ui
+- spare
+history:
+- at: 2026-12-29T09:19:58.036631+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T09:20:06.203952+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: web-ui
+- at: 2026-12-29T09:20:18.304834+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-29T09:20:18.549597+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T09:20:33.429275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T09:20:34.848220+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8

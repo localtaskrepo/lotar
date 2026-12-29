@@ -891,6 +891,9 @@ impl KeyMentions {
 pub struct Reference {
     pub file_path: PathBuf,
     pub line_number: usize,
+    /// Which comment on the line this is, counting from 1: a line may hold
+    /// several, and a key written into one keeps the number of the others.
+    pub comment: usize,
     pub title: String,
     pub uuid: String,
     pub annotation: String,
@@ -1298,8 +1301,8 @@ impl Scanner {
         if let Some(ext_str) = scan_language(file_path) {
             let mut lexer = SourceLexer::default();
             for (line_number, raw_line) in file_contents.lines().enumerate() {
-                for range in lexer.ranges(raw_line, &ext_str) {
-                    self.process_comment_line(file_path, &mut scan.references, &mut scan.mentions, line_number + 1, &raw_line[range]);
+                for (index, range) in lexer.ranges(raw_line, &ext_str).into_iter().enumerate() {
+                    self.process_comment(file_path, &mut scan, (line_number + 1, index + 1), &raw_line[range]);
                 }
             }
             scan.unread = lexer.into_unread();
@@ -1312,8 +1315,8 @@ impl Scanner {
     }
 
     /// Match a leading signal word in a comment's already-trimmed body.
-    /// Shared by discovery (`process_comment_line`) and editing
-    /// (`matched_source_comment_range`, `suggest_insertion_in_range`) so both
+    /// Shared by discovery (`process_comment`) and editing
+    /// (`finding_range`, `suggest_source_insertion`) so both
     /// always agree (DEV-261, DEV-1828).
     fn match_signal_in_body<'a>(&self, body: &'a str) -> Option<regex::Match<'a>> {
         let matched = self.signal_regex.find(body)?;
@@ -1373,18 +1376,21 @@ impl Scanner {
         after_sep.trim()
     }
 
-    fn process_comment_line(&self, file_path: &Path, references: &mut Vec<Reference>, mentions: &mut Vec<Reference>, line_number_1based: usize, line: &str) {
+    /// Add what the comment `text` holds to `scan`. `line_number` and
+    /// `comment` say where it stands, both counting from 1.
+    fn process_comment(&self, file_path: &Path, scan: &mut FileScan, (line_number, comment): (usize, usize), text: &str) {
         // Signal-word findings require a signal word. Comment lines without one can
         // still carry a bare ticket key: when mention tracking is enabled they are
         // reported separately so the scan consumer can anchor the existing task.
-        let body = comment_body(line);
+        let body = comment_body(text);
         let Some(matched) = self.match_signal_in_body(body) else {
             if self.track_mentions
                 && let Some(uuid) = self.extract_ticket_key_from_line(body)
             {
-                mentions.push(Reference {
+                scan.mentions.push(Reference {
                     file_path: file_path.to_path_buf(),
-                    line_number: line_number_1based,
+                    line_number,
+                    comment,
                     title: String::new(),
                     uuid,
                     annotation: body.to_string(),
@@ -1415,14 +1421,15 @@ impl Scanner {
 
         let reference = Reference {
             file_path: file_path.to_path_buf(),
-            line_number: line_number_1based,
+            line_number,
+            comment,
             title,
             uuid,
             annotation: trimmed.to_string(),
             code_block: String::new(),
             comment_block: String::new(),
         };
-        references.push(reference);
+        scan.references.push(reference);
     }
 
     fn block_tokens_for(ext: &str) -> (Option<&'static str>, Option<&'static str>) {
@@ -1438,26 +1445,31 @@ impl Scanner {
         }
     }
 
-    /// Locate the matched comment, excluding source before and after block comments.
+    /// The first comment with a signal word on a line read on its own,
+    /// excluding source before and after block comments.
     pub fn matched_comment_range(&self, line: &str) -> Option<std::ops::Range<usize>> {
-        self.matched_source_comment_range(&self.path, line, 1)
+        Self::comment_ranges(&self.path, line, 1).into_iter().find(|range| self.match_signal_in_body(comment_body(&line[range.clone()])).is_some())
     }
 
-    pub fn matched_source_comment_range(&self, path: &Path, contents: &str, line_number: usize) -> Option<std::ops::Range<usize>> {
+    /// Where `finding`'s comment stands on its line in `contents`. `None` when
+    /// that comment is gone or has no signal word (any more).
+    pub fn finding_range(&self, finding: &Reference, contents: &str) -> Option<std::ops::Range<usize>> {
+        let line = contents.lines().nth(finding.line_number.checked_sub(1)?)?;
+        let range = Self::comment_ranges(&finding.file_path, contents, finding.line_number).into_iter().nth(finding.comment.checked_sub(1)?)?;
+        self.match_signal_in_body(comment_body(&line[range.clone()])).is_some().then_some(range)
+    }
+
+    /// The comments on one line of a source, in order.
+    fn comment_ranges(path: &Path, contents: &str, line_number: usize) -> Vec<std::ops::Range<usize>> {
         let extension = scan_language(path).unwrap_or_default();
         let mut lexer = SourceLexer::default();
-        for (index, line) in contents.lines().enumerate() {
-            let ranges = lexer.ranges(line, &extension);
-            if index + 1 == line_number {
-                return ranges.into_iter().find(|range| self.match_signal_in_body(comment_body(&line[range.clone()])).is_some());
-            }
-        }
-        None
+        contents.lines().take(line_number).map(|line| lexer.ranges(line, &extension)).last().unwrap_or_default()
     }
 
-    pub fn suggest_source_insertion(&self, path: &Path, contents: &str, line_number: usize, key: &str, strip: bool) -> Option<String> {
-        let line = contents.lines().nth(line_number.checked_sub(1)?)?;
-        let range = self.matched_source_comment_range(path, contents, line_number)?;
+    /// `finding`'s line in `contents` with `key` in the finding's own comment.
+    pub fn suggest_source_insertion(&self, finding: &Reference, contents: &str, key: &str, strip: bool) -> Option<String> {
+        let line = contents.lines().nth(finding.line_number.checked_sub(1)?)?;
+        let range = self.finding_range(finding, contents)?;
         let signal_len = self.match_signal_in_body(comment_body(&line[range.clone()]))?.len();
         if strip {
             let stripped = crate::utils::scan::strip_comment_attributes(line, range.clone());
@@ -1669,10 +1681,11 @@ mod tests {
         assert_eq!(found, vec![(1, "doc todo".to_string()), (2, "inner doc".to_string()), (3, "bullet".to_string()),]);
 
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("lib.rs");
         let contents = "/// TODO: doc todo\n";
-        let scanner = Scanner::new(dir.path().to_path_buf());
-        assert_eq!(scanner.suggest_source_insertion(&file, contents, 1, "A-1", false).as_deref(), Some("/// TODO (A-1): doc todo"));
+        std::fs::write(dir.path().join("lib.rs"), contents).unwrap();
+        let mut scanner = Scanner::new(dir.path().to_path_buf());
+        let found = scanner.scan();
+        assert_eq!(scanner.suggest_source_insertion(&found[0], contents, "A-1", false).as_deref(), Some("/// TODO (A-1): doc todo"));
     }
 
     #[test]
@@ -1760,16 +1773,18 @@ mod tests {
         let signal_words: Vec<String> = ["TODO", "FIXME", "HACK", "BUG", "NOTE", "DEBT", "Feature", "Chore", "Epic"].into_iter().map(String::from).collect();
         let issue_types: Vec<String> = ["Feature", "Bug", "Chore", "Epic"].into_iter().map(String::from).collect();
         let mut scanner = Scanner::new(dir.path().to_path_buf()).with_signal_words(&signal_words).with_issue_type_words(&issue_types);
-        let found_lines: std::collections::HashSet<usize> = scanner.scan().into_iter().map(|r| r.line_number).collect();
+        let found = scanner.scan();
+        let found_lines: std::collections::HashSet<usize> = found.iter().map(|r| r.line_number).collect();
 
         for (index, (line, expected)) in cases.iter().enumerate() {
             let line_no = index + 1;
             assert_eq!(found_lines.contains(&line_no), *expected, "discovery mismatch for line {line_no}: {line}");
-            let edit_range = scanner.matched_source_comment_range(&file, &source, line_no);
+            let finding = Reference { line_number: line_no, ..found[0].clone() };
+            let edit_range = scanner.finding_range(&finding, &source);
             assert_eq!(edit_range.is_some(), *expected, "edit range mismatch for line {line_no}: {line}");
-            let insertion = scanner.suggest_source_insertion(&file, &source, line_no, "NEW-1", false);
+            let insertion = scanner.suggest_source_insertion(&finding, &source, "NEW-1", false);
             assert_eq!(insertion.is_some(), *expected, "insertion mismatch for line {line_no}: {line}");
-            let stripped_insertion = scanner.suggest_source_insertion(&file, &source, line_no, "NEW-1", true);
+            let stripped_insertion = scanner.suggest_source_insertion(&finding, &source, "NEW-1", true);
             assert_eq!(stripped_insertion.is_some(), *expected, "stripped insertion mismatch for line {line_no}: {line}");
         }
     }

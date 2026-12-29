@@ -9,8 +9,9 @@ fn scan(name: &str, line: &str) -> (Vec<String>, Option<String>) {
     let path = dir.path().join(name);
     std::fs::write(&path, format!("{line}\n")).unwrap();
     let mut scanner = Scanner::new(dir.path().to_path_buf());
-    let titles = scanner.scan().into_iter().map(|found| found.title).collect();
-    (titles, scanner.suggest_source_insertion(&path, line, 1, "ABC-1", false))
+    let found = scanner.scan();
+    let edited = found.first().and_then(|finding| scanner.suggest_source_insertion(finding, line, "ABC-1", false));
+    (found.into_iter().map(|finding| finding.title).collect(), edited)
 }
 
 #[test]

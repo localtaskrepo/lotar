@@ -163,6 +163,7 @@ describe('ScanView', () => {
                     action: 'create',
                     file: 'src/lib.rs',
                     line: 12,
+                    comment: 1,
                     title: 'Add feature',
                     annotation: 'TODO: Add feature',
                     code_reference: 'src/lib.rs#12',
@@ -625,6 +626,7 @@ describe('ScanView targeted apply (DEV-264)', () => {
             action: 'create',
             file: 'src/lib.rs',
             line,
+            comment: 1,
             title: `Finding ${line}`,
             annotation: `TODO: Finding ${line}`,
             code_reference: `src/lib.rs#${line}`,
@@ -792,7 +794,7 @@ describe('ScanView targeted apply (DEV-264)', () => {
 
         expect((api.scanRun as any).mock.calls[1][0]).toMatchObject({
             dry_run: false,
-            targets: [{ file: 'src/lib.rs', line: 1 }],
+            targets: [{ file: 'src/lib.rs', line: 1, comment: 1 }],
         })
         const entries = wrapper.findAll('.scan-entry')
         expect(entries).toHaveLength(2)
@@ -800,5 +802,37 @@ describe('ScanView targeted apply (DEV-264)', () => {
         expect(entries[0]!.text()).toContain('Created: TEST-9')
         expect(entries[0]!.findAll('button').some((btn) => btn.text() === 'Apply')).toBe(false)
         expect(entries[1]!.findAll('button').some((btn) => btn.text() === 'Apply')).toBe(true)
+    })
+
+    it('applies only the picked finding when a line holds two', async () => {
+        const preview = [entry(1, { title: 'alpha' }), entry(1, { comment: 2, title: 'beta' })]
+        const response = { status: 'ok', dry_run: true, summary: {}, warnings: [], info: [], entries: preview }
+        ;(api.scanRun as any).mockResolvedValueOnce(response).mockResolvedValueOnce({
+            ...response,
+            dry_run: false,
+            entries: [entry(1, { comment: 2, title: 'beta', task_id: 'TEST-9', message: null })],
+        })
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/scan', component: ScanView }],
+        })
+        await router.push('/scan')
+        await router.isReady()
+        const wrapper = mount(ScanView, { global: { plugins: [router], stubs } })
+        await flushPromises()
+        const button = (text: string) => wrapper.findAll('button').filter((node) => node.text() === text)
+        await button('Dry run')[0]!.trigger('click')
+        await flushPromises()
+        await button('Apply')[1]!.trigger('click')
+        await flushPromises()
+
+        expect((api.scanRun as any).mock.calls[1][0].targets).toEqual([{ file: 'src/lib.rs', line: 1, comment: 2 }])
+        const [alpha, beta] = wrapper.findAll('.scan-entry').map((node) => node.text())
+        expect(alpha).toContain('alpha')
+        expect(alpha).toContain('Apply')
+        expect(alpha).not.toContain('Applied')
+        expect(beta).toContain('beta')
+        expect(beta).toContain('Created: TEST-9')
+        expect(beta).toContain('Applied')
     })
 })
