@@ -1,18 +1,64 @@
 title: 'lotar comment --question refuses background text in the same call: save it as a comment before the question'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T18:47:26.021491+00:00
-modified: 2026-12-29T18:52:42.404027+00:00
+modified: 2026-12-29T21:24:55.046178+00:00
 effort: 3.77pt
 relationships:
+  blocks:
+  - DEV-2345
   related:
   - DEV-2331
   - DEV-2203
   - DEV-2223
   - DEV-948
+comments:
+- date: 2026-12-29T21:24:13.448664+00:00
+  author: claude
+  text: |-
+    `lotar comment <ID> --question` now takes a text in the same call and saves it as its own comment right before the question.
+
+    - **One write:** both comments are saved together or neither is, also through a running `lotar serve`. `POST /api/tasks/comment` has a new optional field for this, `background: { text, report? }`.
+    - **Report options:** `--commit`, `--dropped`, `--check` and `--next` go on the text comment. Without a text they are refused, and the message says a text is needed.
+    - **Empty text:** an empty text with `--question` is refused and nothing is saved.
+    - **Output:** the CLI says `Comment #1 and question #2 added to …`. In JSON, `added_comment` is still the question and `background_comment` is the text. `--dry-run` with a text shows both; for a question alone it stays refused.
+    - **My choice:** when the same question is already open, the text isn't saved either, so a retry leaves no duplicate. The command exits 0 and its text output says so.
+    - **Not included:** the MCP tool. Its clients still add the background as a comment first.
+    - **Where:** `crates/lotar-tasks/src/services/task_questions.rs`, `task_service.rs`, `crates/lotar-lib/src/cli/handlers/comment.rs`, `docs/help/comment.md`, `docs/openapi.json` and the skill `lotar-workflow`. New tests: `crates/lotar-lib/tests/dev2338_question_background_test.rs`.
+    - **Overlap:** none, main has no newer commits.
+
+    Predicts: agents stop getting `--question takes the question; leave out the comment text`.
+    Must not change: a question asked alone, its JSON, and asking the owner through a question comment.
+    Check on: 2027-01-19, in the follow-up ticket that depends on this one.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2338_question_background_test::/)'
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: zizmor can't write ~/.cache/uv in the sandbox; no workflow changed
+    - command: 'nextest: comment, question, help and openapi tests (292)'
+      result: failed
+      reason: 289 passed; 3 tests that start T3 or agent sessions need /tmp/harnessmux-* or ~/.local/state, which the sandbox refuses
+    - command: 'nextest: lotar-tasks, question, automation, mcp (787)'
+      result: failed
+      reason: 780 passed; 6 of the 7 failures are sandbox refusals (/tmp, ssh to dyson, signals)
+    - command: nextest a_permission_request_is_a_question_in_the_job_until_it_is_answered
+      result: failed
+      reason: times out waiting for the agent's question; probably the sandbox too, not confirmed
+    - command: npm run test:changed, UI unit part
+      result: passed
+    - command: npm run test:changed, smoke part (ui.question-comments, perf.budgets)
+      result: not_run
+      reason: the sandbox starts no browser
+    next: 'merge: its run outside the sandbox covers the smoke specs and the agent-session tests, look at a_permission_request_is_a_question_in_the_job_until_it_is_answered'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c36d8469a6e5d57bde331458c06e45571ffd1b4ea3e5d5a3e58d323a392bcf8
 description: |-
   Agents give `lotar comment` the background as text and the question with `--question` in one call. lotar refuses the whole comment: `--question takes the question; leave out the comment text`. The agent then has to send both again as two comments.
 
@@ -30,14 +76,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar comment <ID> --question "<q>" --option "<key>: <label>" -F -` saves two comments in this order: the text, then the question. Text given as an argument or with `-m` does the same.
-  - [ ] The question stays the ticket's last open question: `lotar comment <ID> --answer <key>` without `--to` answers it.
-  - [ ] `--commit`, `--dropped`, `--check` and `--next` with a text and `--question` go on the text comment. Without a text they are still refused, and the message says a text is needed.
-  - [ ] Both comments are saved or neither: an invalid option, `--set` or `--recommend`, or a failed write, saves nothing and exits 1.
-  - [ ] `--question` without a text works as before; an empty text (`-F -` with no input) is still refused and saves nothing.
-  - [ ] `--dry-run` shows both comments and saves neither. The text and JSON output name both saved comments; for a question alone the JSON keeps its shape.
-  - [ ] Automation rules on comments see each of the two comments once, in order.
-  - [ ] Tests cover the points above; `docs/help/comment.md` and `lotar comment --help` describe it.
+  - [x] `lotar comment <ID> --question "<q>" --option "<key>: <label>" -F -` saves two comments in this order: the text, then the question. Text given as an argument or with `-m` does the same.
+  - [x] The question stays the ticket's last open question: `lotar comment <ID> --answer <key>` without `--to` answers it.
+  - [x] `--commit`, `--dropped`, `--check` and `--next` with a text and `--question` go on the text comment. Without a text they are still refused, and the message says a text is needed.
+  - [x] Both comments are saved or neither: an invalid option, `--set` or `--recommend`, or a failed write, saves nothing and exits 1.
+  - [x] `--question` without a text works as before; an empty text (`-F -` with no input) is still refused and saves nothing.
+  - [x] `--dry-run` shows both comments and saves neither. The text and JSON output name both saved comments; for a question alone the JSON keeps its shape.
+  - [x] Automation rules on comments see each of the two comments once, in order.
+  - [x] Tests cover the points above; `docs/help/comment.md` and `lotar comment --help` describe it.
 tags:
 - spare
 history:
@@ -62,3 +108,69 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T21:11:46.316842+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T21:11:54.949133+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c36d8469a6e5d57bde331458c06e45571ffd1b4ea3e5d5a3e58d323a392bcf8
+- at: 2026-12-29T21:24:09.606876+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:10.092082+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:10.605791+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:11.089415+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:11.564383+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:12.023397+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:12.570396+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:13.072410+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T21:24:20.743057+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2345"]}'
+- at: 2026-12-29T21:24:55.046178+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

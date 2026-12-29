@@ -1,11 +1,11 @@
 title: Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T19:05:40.974865+00:00
-modified: 2026-12-29T20:19:35.710575+00:00
+modified: 2026-12-29T21:18:12.105517+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -44,7 +44,6 @@ tags:
 - health
 - ui
 - spare
-- waits
 custom_fields:
   finding: config-form:cannot-pin-scan-attachments
   provider: claudeAgent
@@ -103,4 +102,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-29T21:18:12.105517+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, ui, spare, waits
+    new: health, ui, spare
 fix_provider: claude

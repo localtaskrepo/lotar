@@ -1,0 +1,21 @@
+title: Check that agents no longer get refused for text with lotar comment --question
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-29T21:24:19.895338+00:00
+due_date: 2027-01-19
+relationships:
+  depends_on:
+  - DEV-2338
+description: |-
+  Since DEV-2338, `lotar comment <ID> -F - --question "<q>" --option ...` saves the text as its own comment before the question. Agents got it refused in 13 sessions from 2026-12-18 to 2026-12-29.
+
+  Check, once a release with DEV-2338 has been installed for two weeks: search the agent sessions (skill `session-search`) for `--question takes the question; leave out the comment text` and `need a text next to --question`.
+
+  ## Done when
+
+  - [ ] The first message no longer appears in sessions that ran the new version.
+  - [ ] Any sessions with the second message, or with a background saved twice, are listed here with what the agent tried.
+tags:
+- waits

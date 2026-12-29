@@ -167,7 +167,9 @@ pub(crate) fn ticket_work_landed(
             })
     };
     for rev in revs.iter().filter(|rev| !held_by_another(rev)) {
-        if !landed_without(&repo_root, tasks_dir, rev, &branch, &dropped_here).ok()? && superseded_removal(&repo_root, rev, ticket_id, &branch).is_none() {
+        if !landed_without(&repo_root, tasks_dir, rev, &branch, &dropped_here).ok()?
+            && superseded_removal(&repo_root, tasks_dir, rev, ticket_id, &branch).is_none()
+        {
             return Some(false);
         }
     }

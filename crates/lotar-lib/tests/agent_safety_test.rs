@@ -1185,6 +1185,79 @@ mod git_required {
         }
     }
 
+    /// DEV-2339 (foundera FND-523): the ticket's uploads, committed on main
+    /// under its ID, are no landing of its fix: the next job still starts
+    /// from the fix. Once main holds the fix reworked, the job after that
+    /// starts from main (DEV-1437).
+    #[test]
+    fn a_job_after_a_commit_of_ticket_uploads_starts_from_the_fix() {
+        common::require_git();
+        let (fixture, ticket) = setup("git rev-parse HEAD > \"$(git rev-parse --git-common-dir)/started\"", true);
+        let root = fixture.get_temp_path();
+        let rev = |name: &str| String::from_utf8(Command::new("git").args(["rev-parse", name]).current_dir(root).output().unwrap().stdout).unwrap();
+        let commit_later = |message: &str| git_with(root, &["commit", "-q", "-m", message], &[("GIT_COMMITTER_DATE", "2099-01-01T00:00:00Z")]);
+        let started_at = || {
+            let job = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+            wait_idle();
+            let job = AgentJobService::get_job(&job.id).unwrap();
+            assert_eq!(job.status, "completed", "{:?}", job.last_message);
+            fs::read_to_string(root.join(".git/started")).unwrap()
+        };
+        let branch = format!("agent/{ticket}");
+        git(root, &["checkout", "-q", "-b", &branch]);
+        fs::write(root.join("fix.txt"), "fix").unwrap();
+        git(root, &["add", "fix.txt"]);
+        git(root, &["commit", "-q", "-m", &format!("{ticket} Fix")]);
+        git(root, &["checkout", "-q", "main"]);
+        let fix = rev(&branch);
+        let uploads = fixture.tasks_root.join("@attachments");
+        fs::create_dir_all(&uploads).unwrap();
+        fs::write(uploads.join("board.png"), "board").unwrap();
+        git(root, &["add", "-f", uploads.to_str().unwrap()]);
+        commit_later(&format!("{ticket} Ticket uploads"));
+        assert_eq!(started_at(), fix, "the job starts from the unmerged fix");
+        assert_eq!(rev(&branch), fix, "the branch stays at the fix");
+
+        fs::write(root.join("fix.txt"), "fix, reworked").unwrap();
+        git(root, &["add", "fix.txt"]);
+        commit_later(&format!("{ticket} Fix"));
+        assert_eq!(started_at(), rev("main"), "the job starts from main, which holds the fix reworked");
+    }
+
+    /// DEV-2339: a later commit on main that holds only the ticket's uploads
+    /// doesn't supersede its fix: Done (and `lotar agent worktree cleanup`)
+    /// keeps the worktree, and a branch without one.
+    #[test]
+    fn done_keeps_a_fix_main_has_only_ticket_uploads_after() {
+        common::require_git();
+        for by_cli in [false, true] {
+            let (fixture, ticket) = setup("exit 0", true);
+            let root = fixture.get_temp_path();
+            let branch = format!("agent/{ticket}");
+            let fix = root.join("worktrees").join("fix");
+            git(root, &["worktree", "add", "-q", "-b", &branch, fix.to_str().unwrap()]);
+            fs::write(fix.join("fix.txt"), "fix").unwrap();
+            git(&fix, &["add", "fix.txt"]);
+            git(&fix, &["commit", "-q", "-m", &format!("{ticket} Fix")]);
+            git(root, &["branch", "t3/idle", &branch]);
+            let uploads = fixture.tasks_root.join("@attachments");
+            fs::create_dir_all(&uploads).unwrap();
+            fs::write(uploads.join("board.png"), "board").unwrap();
+            git(root, &["add", "-f", uploads.to_str().unwrap()]);
+            git_with(root, &["commit", "-q", "-m", &format!("{ticket} Ticket uploads")], &[("GIT_COMMITTER_DATE", "2099-01-01T00:00:00Z")]);
+
+            if by_cli {
+                set_status(&fixture, &ticket, "Done", TaskUpdateContext::automation_disabled());
+                let output = cleanup(&fixture);
+                assert!(!output.status.success(), "the kept worktree is reported");
+            } else {
+                set_status(&fixture, &ticket, "Done", TaskUpdateContext::default());
+            }
+            assert!(fix.join("fix.txt").exists() && branch_exists(root, &branch), "by_cli={by_cli}: the unmerged fix stays");
+            assert!(branch_exists(root, "t3/idle"), "by_cli={by_cli}: so does a branch without a worktree");
+        }
+    }
+
     /// DEV-574: a T3 Code thread's process still ran in the worktree when
     /// the ticket went Done, so it stayed with its build output. The next
     /// job end, for any ticket, removes it once the process is gone.

@@ -34,7 +34,8 @@ pub(super) fn unlanded_ticket_branch(tasks_dir: &std::path::Path, ticket_id: &st
         })
         .filter(|(_, branch)| !branch_landed(&repo_root, tasks_dir, branch).unwrap_or(true))
         .filter(|(_, branch)| {
-            rev_parse(&repo_root, &format!("refs/heads/{branch}")).is_some_and(|tip| superseded_removal(&repo_root, &tip, ticket_id, branch).is_none())
+            rev_parse(&repo_root, &format!("refs/heads/{branch}"))
+                .is_some_and(|tip| superseded_removal(&repo_root, tasks_dir, &tip, ticket_id, branch).is_none())
         })
         .max_by_key(|(date, branch)| (date.parse::<i64>().unwrap_or(0), *branch == ticket_branch))
         .map(|(_, branch)| branch.to_string())
@@ -84,7 +85,7 @@ pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, c
         return Ok(leave_superseded_tip(tasks_dir, &repo_root, ticket_id, &ticket_branch));
     };
     if holder == ticket_branch {
-        return Ok(superseded_under(&repo_root, ticket_id, &ticket_branch));
+        return Ok(superseded_under(tasks_dir, &repo_root, ticket_id, &ticket_branch));
     }
     if let Some(ticket_tip) = rev_parse(&repo_root, &format!("refs/heads/{ticket_branch}")) {
         let builds_on = git_command(&repo_root).args(["merge-base", "--is-ancestor", &ticket_tip, &format!("refs/heads/{holder}")]).status();
@@ -131,7 +132,7 @@ fn leave_superseded_tip(tasks_dir: &std::path::Path, repo_root: &std::path::Path
     if branch_landed(repo_root, tasks_dir, ticket_branch).unwrap_or(true) {
         return None;
     }
-    let removal = superseded_removal(repo_root, &tip, ticket_id, ticket_branch)?;
+    let removal = superseded_removal(repo_root, tasks_dir, &tip, ticket_id, ticket_branch)?;
     let Removal::Superseded { reference, .. } = &removal else {
         return None;
     };
@@ -178,10 +179,10 @@ fn leave_superseded_tip(tasks_dir: &std::path::Path, repo_root: &std::path::Path
 /// (`superseded_removal`), named for the job log so the agent rebases the
 /// work after them off: the branch itself stays, as it has commits made
 /// after the landing commit (DEV-1437). `None` when there are none.
-fn superseded_under(repo_root: &std::path::Path, ticket_id: &str, ticket_branch: &str) -> Option<String> {
+fn superseded_under(tasks_dir: &std::path::Path, repo_root: &std::path::Path, ticket_id: &str, ticket_branch: &str) -> Option<String> {
     let commits = git_stdout(repo_root, &["rev-list", &format!("HEAD..refs/heads/{ticket_branch}")]).ok()?;
     let superseded: Vec<&str> =
-        commits.lines().map(str::trim).filter(|commit| superseded_removal(repo_root, commit, ticket_id, ticket_branch).is_some()).collect();
+        commits.lines().map(str::trim).filter(|commit| superseded_removal(repo_root, tasks_dir, commit, ticket_id, ticket_branch).is_some()).collect();
     let newest = superseded.first()?;
     let main_branch = main_branch_name(repo_root);
     let names: Vec<&str> = superseded.iter().map(|commit| short_commit(commit)).collect();

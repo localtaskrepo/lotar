@@ -374,7 +374,7 @@ pub(super) fn done_worktree_removal(
     };
     let commit = rev_parse(&target, "HEAD").filter(|_| unchanged);
     let label = if worktree.detached { "detached" } else { worktree.branch.as_str() };
-    commit.and_then(|commit| superseded_removal(&root, &commit, ticket_id, label)).ok_or(unlanded)
+    commit.and_then(|commit| superseded_removal(&root, tasks_dir, &commit, ticket_id, label)).ok_or(unlanded)
 }
 
 /// How cleanup may delete `branch`, an agent branch no worktree has
@@ -384,21 +384,36 @@ pub fn branch_removal(repo_root: &std::path::Path, tasks_dir: &std::path::Path, 
     if branch_landed(repo_root, tasks_dir, branch).unwrap_or(false) {
         return Some(Removal::Landed);
     }
-    superseded_removal(repo_root, &rev_parse(repo_root, &format!("refs/heads/{branch}"))?, done_ticket?, branch)
+    superseded_removal(repo_root, tasks_dir, &rev_parse(repo_root, &format!("refs/heads/{branch}"))?, done_ticket?, branch)
 }
 
 /// Whether main supersedes `commit`, an earlier version of the Done
 /// ticket's work that never landed as it is (the merge agent rebased or
 /// reworked it): a commit of the checkout's current branch since they
 /// forked names the ticket first in its subject, as the merge agent's
-/// commits do, and was committed later. Work committed since stays. It is
-/// archived as `refs/archive/<ticket>/<label>/<commit>`.
-pub(super) fn superseded_removal(repo_root: &std::path::Path, commit: &str, ticket_id: &str, label: &str) -> Option<Removal> {
+/// commits do, was committed later, and changes something outside the tasks
+/// directory: one that holds only ticket files, such as the ticket's
+/// uploads, lands no work (DEV-2339). Work committed since stays, as does
+/// everything when git can't tell. It is archived as `refs/archive/<ticket>/<label>/<commit>`.
+pub(super) fn superseded_removal(repo_root: &std::path::Path, tasks_dir: &std::path::Path, commit: &str, ticket_id: &str, label: &str) -> Option<Removal> {
     let committed: u64 = git_stdout(repo_root, &["log", "-1", "--format=%ct", commit]).ok()?.trim().parse().ok()?;
     let base = git_stdout(repo_root, &["merge-base", "HEAD", commit]).ok()?;
-    let log = git_stdout(repo_root, &["log", "--format=%ct %s", &format!("{}..HEAD", base.trim())]).ok()?;
-    let landed = log.lines().filter_map(|line| line.split_once(' ')).any(|(time, subject)| {
-        time.parse::<u64>().is_ok_and(|time| time > committed) && subject.split_whitespace().next().is_some_and(|word| word.eq_ignore_ascii_case(ticket_id))
+    let log = git_stdout(repo_root, &["log", "--format=%H %ct %s", &format!("{}..HEAD", base.trim())]).ok()?;
+    let outside = landing::outside_tasks(tasks_dir);
+    let lands_work = |landing: &str| {
+        let parent = format!("{landing}^");
+        let mut args = vec!["diff", "--name-only", "--no-renames", parent.as_str(), landing, "--", ":(top)"];
+        args.extend(outside.as_deref());
+        git_stdout(repo_root, &args).is_ok_and(|changed| !changed.is_empty())
+    };
+    let landed = log.lines().any(|line| {
+        let mut parts = line.splitn(3, ' ');
+        let (Some(landing), Some(time), Some(subject)) = (parts.next(), parts.next(), parts.next()) else {
+            return false;
+        };
+        time.parse::<u64>().is_ok_and(|time| time > committed)
+            && subject.split_whitespace().next().is_some_and(|word| word.eq_ignore_ascii_case(ticket_id))
+            && lands_work(landing)
     });
     landed.then(|| Removal::Superseded { reference: format!("refs/archive/{ticket_id}/{label}/{commit}"), commit: commit.to_string() })
 }

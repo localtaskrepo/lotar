@@ -196,6 +196,30 @@ fn done_waits_for_the_agent_branch_and_a_rebased_merge_counts() {
     assert_eq!(status(dir, &id), "Done");
 }
 
+/// DEV-2339: a later commit on main named for the ticket lands its work
+/// reworked only when it changes something outside the tasks directory:
+/// one with the ticket's uploads doesn't.
+#[test]
+fn a_commit_of_ticket_uploads_does_not_land_the_work() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    commit_on(dir, &format!("agent/{id}"), "feature.txt");
+    let commit_later = |message: &str| {
+        let status = Command::new("git").args(["commit", "-qm", message]).env("GIT_COMMITTER_DATE", "2099-01-01T00:00:00Z").current_dir(dir).status().unwrap();
+        assert!(status.success());
+    };
+    git(dir, &["add", "-f", ".tasks"]);
+    commit_later(&format!("{id} Ticket uploads"));
+    refused(dir, &id, "isn't on main yet");
+
+    std::fs::write(dir.join("feature.txt"), "feature, reworked\n").unwrap();
+    git(dir, &["add", "feature.txt"]);
+    commit_later(&format!("{id} Feature"));
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
 #[test]
 fn done_waits_for_the_commits_of_the_newest_hand_off() {
     let tf = repo();
