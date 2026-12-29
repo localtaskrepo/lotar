@@ -453,7 +453,7 @@ pub fn change_comment(storage: &mut Storage, id: &str, index: usize, change: Com
         CommentChange::Restore => ("/api/tasks/comment/restore", serde_json::json!({"id": id, "index": index})),
     };
     forward_receipt(storage, id, None, note, path, &body, |storage| match change {
-        CommentChange::Edit(text) => TaskService::update_comment_with_receipt(storage, id, index, text),
+        CommentChange::Edit(text) => TaskService::update_comment_with_receipt(storage, id, index, text, None),
         CommentChange::Delete => TaskService::delete_comment_with_receipt(storage, id, index),
         CommentChange::Restore => TaskService::restore_comment_with_receipt(storage, id, index),
     })

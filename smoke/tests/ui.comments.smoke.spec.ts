@@ -126,4 +126,71 @@ describe.concurrent('UI comments', () => {
             await workspace.dispose();
         }
     });
+
+    it('DEV-2310: an edit made while the editor is open is not overwritten unasked', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const { id } = await workspace.addTask('Edited twice task');
+            await workspace.runLotar(['comment', id, 'old text']);
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/task/${id}`, async (page) => {
+                    await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                    const comment = page.locator('.task-panel__comments > .task-panel__comment');
+                    const editor = comment.locator('textarea');
+                    const save = comment.getByRole('button', { name: 'Save', exact: true });
+                    const conflict = page.getByTestId('comment-conflict');
+                    const updates: number[] = [];
+                    page.on('response', (response) => {
+                        if (new URL(response.url()).pathname === '/api/tasks/comment/update')
+                            updates.push(response.status());
+                    });
+                    const edit = () => comment.getByRole('button', { name: /^Edit comment 1\b/ }).click();
+                    const editElsewhere = (text: string) => workspace.runLotar(['comment', id, '--edit', '1', text]);
+                    const stored = async () =>
+                        JSON.parse((await workspace.runLotar(['--format', 'json', 'show', id])).stdout).comments[0]
+                            .text as string;
+
+                    // Nothing typed: Save closes the editor and shows the newer text.
+                    await edit();
+                    await editElsewhere('newer text');
+                    await save.click();
+                    await expect.poll(() => comment.textContent()).toContain('newer text');
+                    expect(updates).toEqual([]);
+
+                    // Typed: nothing is written until the user chooses.
+                    await edit();
+                    await editor.fill('mine');
+                    await editElsewhere('agent text');
+                    await save.click();
+                    await expect.poll(() => conflict.textContent()).toContain('agent text');
+                    expect(updates).toEqual([409]);
+                    expect(await editor.inputValue()).toBe('mine');
+                    expect(await stored()).toBe('agent text');
+
+                    // Changed once more before the choice: asked again.
+                    await editElsewhere('newest text');
+                    await page.getByTestId('comment-conflict-keep').click();
+                    await expect.poll(() => conflict.textContent()).toContain('newest text');
+                    expect(await stored()).toBe('newest text');
+                    await page.getByTestId('comment-conflict-keep').click();
+                    await expect.poll(() => editor.count()).toBe(0);
+                    expect(await stored()).toBe('mine');
+
+                    await edit();
+                    await editor.fill('dropped');
+                    await editElsewhere('theirs');
+                    await save.click();
+                    await page.getByTestId('comment-conflict-reload').click();
+                    await expect.poll(() => comment.textContent()).toContain('theirs');
+                    expect(await editor.count()).toBe(0);
+                    expect(await stored()).toBe('theirs');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

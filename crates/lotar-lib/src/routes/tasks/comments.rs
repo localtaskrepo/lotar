@@ -35,12 +35,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
         json_response(200, &response).unwrap_or_else(json_serialize_error)
     });
 
-    // POST /api/tasks/comment/update { id, index, text }
+    // POST /api/tasks/comment/update { id, index, text, expected_text? }
 
     api_server.register_handler("POST", "/api/tasks/comment/update", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        let body = try_response!(parse_object(req, &["id", "index", "text"]));
+        let body = try_response!(parse_object(req, &["id", "index", "text", "expected_text"]));
         let id = match body.get("id").and_then(|v| v.as_str()) {
             Some(s) if !s.is_empty() => s.to_string(),
             _ => return bad_request("Missing id".into()),
@@ -57,8 +57,15 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if trimmed.is_empty() {
             return bad_request("Missing text".into());
         }
+        // Optional precondition (DEV-2310): the comment's text as the caller
+        // loaded it. A comment edited since then answers 409, nothing written.
+        let expected_text = match body.get("expected_text") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(serde_json::Value::String(text)) => Some(text.as_str()),
+            Some(_) => return bad_request("expected_text must be the comment's text as a string".into()),
+        };
         let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
-        let receipt = match TaskService::update_comment_with_receipt(&mut storage, &id, index, trimmed) {
+        let receipt = match TaskService::update_comment_with_receipt(&mut storage, &id, index, trimmed, expected_text) {
             Ok(receipt) => receipt,
             // Typed classification (DEV-58): malformed IDs, bad indices,
             // and tombstone refusals stay 400s; storage faults are 500s.

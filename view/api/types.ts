@@ -1517,6 +1517,16 @@ export interface CommentAnswerInput {
     relayed_by?: string
 }
 
+/** `POST /api/tasks/comment/update`. */
+export interface TaskCommentUpdateRequest {
+    id: string
+    /** Starting at 0, counting deleted comments. */
+    index: number
+    text: string
+    /** DEV-2310: the comment's text as loaded: 409, with nothing written, when it has another one by then. */
+    expected_text?: string | null
+}
+
 /** A hand-off report: every part is optional. */
 export interface CommentReport {
     commits?: ReportCommit[]

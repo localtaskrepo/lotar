@@ -159,7 +159,7 @@ describe('comment editor while an edit is being saved', () => {
     })
 
     it('closes the editor once saved', async () => {
-        expect(api.updateComment).toHaveBeenCalledWith('A-1', 0, 'first, edited')
+        expect(api.updateComment).toHaveBeenCalledWith('A-1', 0, 'first, edited', 'first')
         slow.resolve(task(['first, edited', 'second']))
         await flushPromises()
         expect(wrapper.find(EDIT).exists()).toBe(false)

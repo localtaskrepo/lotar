@@ -87,7 +87,7 @@
                   variant="primary"
                   type="button"
                   class="task-panel__comment-action"
-                  :disabled="editingCommentSubmitting || !editingCommentText.trim()"
+                  :disabled="editingCommentSubmitting || hasConflict || !editingCommentText.trim()"
                   @click="$emit('saveEdit', commentIndex)"
                   >Save</UiButton
                 >
@@ -179,6 +179,22 @@
             :report="comment.report"
             :commit-url="branding.commitUrl"
           />
+          <ChangedElsewhere
+            v-if="editedIndex === commentIndex && hasConflict"
+            class="task-panel__comment-conflict"
+            test-id="comment-conflict"
+            :busy="editingCommentSubmitting"
+            :keep-disabled="!editingCommentText.trim()"
+            @reload="$emit('cancelEdit')"
+            @keep="$emit('keepEdit')"
+          >
+            This comment was changed outside this panel while you were editing.
+            <template #newer>
+              <div class="task-panel__comment-newer" role="group" aria-label="Newer text" tabindex="0">
+                <MarkdownContent :attachment-task-id="task.id" :source="editingCommentConflict || ''" />
+              </div>
+            </template>
+          </ChangedElsewhere>
           <textarea
             v-if="editedIndex === commentIndex"
             :ref="onEditingTextareaRef"
@@ -268,6 +284,7 @@ import QuestionPrompt from '../QuestionPrompt.vue'
 import ReloadButton from '../ReloadButton.vue'
 import ReviewBadge from '../ReviewBadge.vue'
 import UiButton from '../UiButton.vue'
+import ChangedElsewhere from './ChangedElsewhere.vue'
 import CommentReport from './CommentReport.vue'
 import TaskPanelActivityFilter, { type ActivityFilterGroup } from './TaskPanelActivityFilter.vue'
 
@@ -279,6 +296,8 @@ const props = defineProps<{
   editingCommentIndex: number | null
   editingCommentText: string
   editingCommentSubmitting: boolean
+  /** DEV-2310: the comment's newer text while the user chooses between it and the typed one. */
+  editingCommentConflict?: string | null
   formatDate: (input: string) => string
   setEditingTextarea: (el: HTMLTextAreaElement | null) => void
   /** DEV-488: the `date` of the question an answer is being sent for. */
@@ -292,6 +311,7 @@ const emit = defineEmits<{
   (e: 'startEdit', index: number): void
   (e: 'saveEdit', index: number): void
   (e: 'cancelEdit'): void
+  (e: 'keepEdit'): void
   (e: 'delete', index: number): void
   (e: 'restore', index: number): void
   (e: 'addComment'): void
@@ -305,11 +325,14 @@ const branding = useBranding()
 
 /** The comment open for editing; an unsaved edit waits while the task is read-only. */
 const editedIndex = computed(() => (props.readOnly ? null : props.editingCommentIndex))
+const hasConflict = computed(() => typeof props.editingCommentConflict === 'string')
 
 /** Each comment with its stored index; deleted ones (DEV-809) are listed apart. */
 const indexedComments = computed(() => (props.task.comments || []).map((comment, index) => ({ comment, index })))
-const comments = computed(() => indexedComments.value.filter(({ comment }) => !comment.deleted_at))
-const deletedComments = computed(() => indexedComments.value.filter(({ comment }) => comment.deleted_at))
+/** A comment deleted elsewhere while it is edited here stays in its place, with the typed text (DEV-2310). */
+const isLive = (comment: TaskComment, index: number) => !comment.deleted_at || index === editedIndex.value
+const comments = computed(() => indexedComments.value.filter(({ comment, index }) => isLive(comment, index)))
+const deletedComments = computed(() => indexedComments.value.filter(({ comment, index }) => !isLive(comment, index)))
 const showDeleted = ref(false)
 function commentType(comment: TaskComment): string {
   return comment.question
@@ -611,6 +634,17 @@ function onEditingTextareaRef(ref: Element | ComponentPublicInstance | null) {
   border: 1px solid var(--color-border, var(--border));
   font-family: inherit;
   background: var(--color-surface, var(--bg));
+}
+
+.task-panel__comment-conflict {
+  margin-block: var(--space-2, 0.5rem);
+}
+
+.task-panel__comment-newer {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 12rem;
+  overflow: auto;
 }
 
 .task-panel__comment-editor {

@@ -215,8 +215,8 @@ lotar comment AUTH-1 --deleted
 - Deleting a deleted comment, or restoring one that isn't deleted, changes nothing. A deleted comment can't be edited; restore it first. Comments of a task in the trash can't be changed.
 - `--edit` takes the new text as a new comment does (TEXT, `-m`, `-F`). Editing doesn't fire `on.commented` rules.
 - An edit changes the words, not the data stored with them: a question keeps its options, an answer its chosen options and source (the new text becomes its `note`), a review its verdict and findings, and the text still lists them. Give only the new words, or the whole text; what it repeats isn't listed twice. A question's stored options win over a changed list in the text; to change them, withdraw the question and ask again.
-- The web UI's Comments tab has Delete (Withdraw on an open question) on each comment and answer; "Show N deleted" lists the deleted ones with Restore.
-- REST: `POST /api/tasks/comment/update`, `/comment/delete` and `/comment/restore` take `{ id, index }` (plus `text` for update), `index` counted from 0 including deleted comments. MCP: `task_comment_update`, `task_comment_delete`, `task_comment_restore`.
+- The web UI's Comments tab has Delete (Withdraw on an open question) on each comment and answer; "Show N deleted" lists the deleted ones with Restore. When a comment changed elsewhere while you were editing it, Save writes nothing yet: the panel shows the newer text and asks whether to **Reload theirs** or **Keep mine**.
+- REST: `POST /api/tasks/comment/update`, `/comment/delete` and `/comment/restore` take `{ id, index }` (plus `text` for update), `index` counted from 0 including deleted comments. Update also takes `expected_text`, the text you loaded: when the comment has another one by then, the answer is 409 and nothing is written. MCP: `task_comment_update`, `task_comment_delete`, `task_comment_restore`.
 
 ## Hand-off reports
 

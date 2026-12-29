@@ -1242,7 +1242,7 @@ impl TaskService {
     /// the new text equals the old one. Comment edits deliberately do not
     /// fire `on.commented`; that trigger belongs to new comments only.
     pub fn update_comment(storage: &mut Storage, id: &str, index: usize, text: &str) -> LoTaRResult<TaskDTO> {
-        Self::update_comment_with_receipt(storage, id, index, text).map(|receipt| receipt.dto)
+        Self::update_comment_with_receipt(storage, id, index, text, None).map(|receipt| receipt.dto)
     }
 
     /// [`Self::update_comment`] with a change receipt (DEV-102): the locked
@@ -1250,7 +1250,13 @@ impl TaskService {
     /// genuine, so transport layers can gate SSE/automation on it without
     /// DTO or timestamp comparisons. The response body contract is
     /// unchanged.
-    pub fn update_comment_with_receipt(storage: &mut Storage, id: &str, index: usize, text: &str) -> LoTaRResult<TaskUpdateReceipt> {
+    pub fn update_comment_with_receipt(
+        storage: &mut Storage,
+        id: &str,
+        index: usize,
+        text: &str,
+        expected_text: Option<&str>,
+    ) -> LoTaRResult<TaskUpdateReceipt> {
         let (id, _) = Self::follow_moves(storage, id, None)?;
         let id = id.as_str();
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
@@ -1274,6 +1280,12 @@ impl TaskService {
             }
 
             let previous = task.comments[index].text.clone();
+            if expected_text.is_some_and(|expected| expected != previous) {
+                return Err(LoTaRError::Conflict(format!(
+                    "Comment #{} of '{canonical_guard}' changed since it was loaded; reload it and apply the edit again",
+                    index + 1
+                )));
+            }
             super::task_questions::apply_comment_edit(&mut task.comments, index, text)?;
             let stored = task.comments[index].text.clone();
             if previous == stored {

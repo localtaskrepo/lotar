@@ -28,6 +28,10 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
     const editingCommentIndex = ref<number | null>(null)
     const editingCommentText = ref('')
     const editingCommentSubmitting = ref(false)
+    /** DEV-2310: the comment's text when its editor opened; the server refuses the save when it has another one by then. */
+    let openedText = ''
+    /** The newer text a save was refused for, until the user chooses between it and the typed one. */
+    const editingCommentConflict = ref<string | null>(null)
     const editingCommentTextarea = ref<HTMLTextAreaElement | null>(null)
     /** DEV-2114: changes when an editor opens or closes, so a late save answer leaves a newer editor alone. */
     let editorSession = 0
@@ -50,6 +54,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         editorSession += 1
         editingCommentIndex.value = null
         editingCommentText.value = ''
+        editingCommentConflict.value = null
         editingCommentSubmitting.value = false
         editingCommentTextarea.value = null
     }
@@ -82,7 +87,9 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         if (!Array.isArray(list) || !list[index]) return
         editorSession += 1
         editingCommentIndex.value = index
-        editingCommentText.value = list[index].text || ''
+        openedText = list[index].text || ''
+        editingCommentText.value = openedText
+        editingCommentConflict.value = null
         editingCommentSubmitting.value = false
         void nextTick(() => {
             const el = editingCommentTextarea.value
@@ -127,25 +134,45 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         if (!id) return
         const targetIndex = typeof index === 'number' ? index : editingCommentIndex.value
         if (targetIndex === null) return
-        const list = options.task.comments
-        const original = Array.isArray(list) && list[targetIndex] ? list[targetIndex].text || '' : ''
+        // A refused save waits for the user's choice.
+        if (editingCommentConflict.value !== null) return
         const trimmed = editingCommentText.value.trim()
-        if (!trimmed) {
+        if (!trimmed || trimmed === openedText.trim()) {
             cancelEditComment()
             return
         }
-        if (trimmed === original) {
-            cancelEditComment()
-            return
-        }
+        await sendCommentEdit(id, targetIndex, trimmed, openedText)
+    }
+
+    /** Saves the typed text over the newer one shown; refused again when that one changed too. */
+    async function keepMyCommentEdit() {
+        const index = editingCommentIndex.value
+        const newer = editingCommentConflict.value
+        const id = options.task.id
+        const trimmed = editingCommentText.value.trim()
+        if (index === null || newer === null || !id || !trimmed || isDeletedTask(options.task)) return
+        await sendCommentEdit(id, index, trimmed, newer)
+    }
+
+    async function sendCommentEdit(id: string, index: number, text: string, expected: string) {
         const current = options.requestScope(id)
         const session = editorSession
         const sameEditor = () => session === editorSession
         editingCommentSubmitting.value = true
         try {
-            const updated = await api.updateComment(id, targetIndex, trimmed)
+            const updated = await api.updateComment(id, index, text, expected)
             if (applyResponse(current, updated) && sameEditor()) cancelEditComment()
         } catch (error: unknown) {
+            if ((error as { status?: number } | null)?.status === 409) {
+                const newest = await api.getTask(id, undefined, { includeDeleted: true }).catch(() => null)
+                const newer = newest?.comments?.[index]?.text
+                if (newest && newer !== undefined) {
+                    if (!applyResponse(current, newest) || !sameEditor()) return
+                    if (newer === text) cancelEditComment()
+                    else editingCommentConflict.value = newer
+                    return
+                }
+            }
             showToast(errorMessage(error) || 'Failed to update comment')
         } finally {
             if (current() && sameEditor()) editingCommentSubmitting.value = false
@@ -201,6 +228,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         editingCommentIndex,
         editingCommentText,
         editingCommentSubmitting,
+        editingCommentConflict,
         setEditingCommentTextarea,
         updateNewComment,
         updateEditingCommentText,
@@ -208,6 +236,7 @@ export function useTaskComments(options: UseTaskCommentsOptions) {
         startEditComment,
         cancelEditComment,
         saveCommentEdit,
+        keepMyCommentEdit,
         deleteComment,
         restoreComment,
         resetComments,

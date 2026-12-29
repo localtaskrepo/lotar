@@ -227,7 +227,7 @@ fn cli_edit_of_a_question_keeps_its_options() {
 }
 
 struct ServerFixture {
-    _temp: tempfile::TempDir,
+    temp: tempfile::TempDir,
     _env: Vec<EnvVarGuard>,
 }
 
@@ -249,7 +249,7 @@ impl ServerFixture {
             EnvVarGuard::clear("LOTAR_PROJECT"),
             EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER"),
         ];
-        Self { _temp: temp, _env: env }
+        Self { temp, _env: env }
     }
 }
 
@@ -368,4 +368,63 @@ fn rest_and_mcp_edits_of_a_question_keep_its_options() {
     }
     let edited = mcp_result(&tool_call(1, "task_comment_update", &json!({"id": id, "index": 0, "text": "Which one?"})));
     assert_eq!(edited["task"]["comments"][0]["text"], format!("Which one?{options}"), "{edited}");
+}
+
+/// DEV-2310: an edit that names the text it was based on is refused once the
+/// comment has another one; other changes to the ticket don't matter.
+#[test]
+fn rest_edit_of_a_comment_changed_since_is_a_conflict() {
+    let fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let (_, task) = post(&api, "/api/tasks/add", &json!({"project": "QA", "title": "Edit conflict"}));
+    let id = task["data"]["id"].as_str().unwrap().to_string();
+    let update = |body: Value| {
+        let mut request = json!({"id": id, "index": 0});
+        request.as_object_mut().unwrap().extend(body.as_object().unwrap().clone());
+        post(&api, "/api/tasks/comment/update", &request)
+    };
+    post(&api, "/api/tasks/comment", &json!({"id": id, "text": "old text"}));
+    assert_eq!(update(json!({"text": "newer text"})).0, 200, "no expected_text: as before");
+
+    let before = task_file(fixture.temp.path(), &id);
+    let (status, refused) = update(json!({"text": "old text plus mine", "expected_text": "old text"}));
+    assert_eq!(status, 409, "{refused}");
+    assert_eq!(refused["error"]["code"], "CONFLICT", "{refused}");
+    assert_eq!(task_file(fixture.temp.path(), &id), before, "file and history stay");
+    assert_eq!(update(json!({"text": "x", "expected_text": 5})).0, 400);
+
+    post(&api, "/api/tasks/comment", &json!({"id": id, "text": "another comment"}));
+    post(&api, "/api/tasks/status", &json!({"id": id, "status": "InProgress"}));
+    let (status, edited) = update(json!({"text": "mine", "expected_text": "newer text"}));
+    assert_eq!(status, 200, "{edited}");
+    assert_eq!(edited["data"]["comments"][0]["text"], "mine");
+    assert_eq!(update(json!({"text": "again", "expected_text": null})).0, 200);
+}
+
+/// DEV-2310: the text the API returns is the one it compares, also where it
+/// is built from a question's options, a choice or a review's findings.
+#[test]
+fn rest_edit_expects_the_text_as_returned() {
+    let _fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let (_, task) = post(&api, "/api/tasks/add", &json!({"project": "QA", "title": "Edit built texts"}));
+    let id = task["data"]["id"].as_str().unwrap().to_string();
+    let question = json!({"options": [{"key": "a", "label": "Red"}, {"key": "b", "label": "Blue"}], "recommended": "b"});
+    let (_, asked) = post(&api, "/api/tasks/comment", &json!({"id": id, "text": "Which color?", "question": question}));
+    let to = &asked["data"]["comments"][0]["date"];
+    post(&api, "/api/tasks/comment", &json!({"id": id, "answer": {"to": to, "choice": ["a"], "note": "Warmer."}}));
+    let review = json!({"verdict": "block", "findings": [{"summary": "Too bright", "blocking": true}]});
+    post(&api, "/api/tasks/comment", &json!({"id": id, "text": "Not yet.", "review": review}));
+
+    for index in 0..3 {
+        let (_, shown) = post(&api, "/api/tasks/comment/restore", &json!({"id": id, "index": index}));
+        let comment = &shown["data"]["comments"][index];
+        assert!(["question", "answer", "review"].iter().any(|kind| comment[kind].is_object()), "{comment}");
+        let text = comment["text"].as_str().unwrap();
+        let (status, edited) =
+            post(&api, "/api/tasks/comment/update", &json!({"id": id, "index": index, "text": format!("{text} More"), "expected_text": text}));
+        assert_eq!(status, 200, "{edited}");
+    }
 }

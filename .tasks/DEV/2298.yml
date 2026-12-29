@@ -5,12 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:30:38.525293+00:00
-modified: 2026-12-29T13:53:02.115562+00:00
+modified: 2026-12-29T14:12:27.424471+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-2278
   - DEV-2307
+  - DEV-2293
 comments:
 - date: 2026-12-29T11:23:42.643975+00:00
   author: claude
@@ -80,6 +81,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52529293597'
     next: The merge agent takes over in a new session
+- date: 2026-12-29T14:12:04.904952+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `b758b10cb` and pushed.
+
+    - **Conflict:** one spot in `task_service.rs` (creating a ticket). DEV-2293 no longer needs the project config there; this ticket passes on who makes the change. Both are kept.
+    - **Checks:** a new CI run on the rebased commit `eb0db0a40` passed on the first attempt. After it only ticket files were added to the commit.
+    - **Flaky test:** `a_check_that_fails_without_a_network_waits_for_it_and_goes_on` (`dev605_merge_without_agent_test`) ran out of its 30 s wait in the earlier CI run and passed when rerun. It now runs in the serial `wall-clock` group (`.config/nextest.toml`), in this commit.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Ticket files:** waiting changes to 13 tickets in the main checkout went into the same commit.
+  report:
+    commits:
+    - hash: b758b10cb
+      what: refusal rules check hand-started jobs and can test who makes the change
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52535289032'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52535289032'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52535289032'
+  job: job-20261229T131931.334Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ebf60e073ba6578566d244ba21d1db1cf7990367011321671f998131411c4a0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A844940d94bda6cd7904eb2ebc8c7022cdc56885e5e322b79e350e2964f787ecb
@@ -114,6 +140,7 @@ description: |-
 tags:
 - security
 - spare
+- live-pending
 history:
 - at: 2026-12-29T10:30:43.616282+00:00
   actor: claude
@@ -199,4 +226,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad59bea43e81e1d90121a895e1436b97413e4d5c559012ae93e327d61bb2431fa
+- at: 2026-12-29T14:12:10.585908+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2293"]}'
+- at: 2026-12-29T14:12:27.424471+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: security, spare
+    new: security, spare, live-pending
 fix_provider: claude

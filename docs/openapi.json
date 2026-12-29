@@ -5559,6 +5559,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -7622,7 +7625,11 @@
         "properties": {
           "id": { "type": "string" },
           "index": { "type": "integer", "minimum": 0, "description": "The comment's position, starting at 0 and counting deleted comments." },
-          "text": { "type": "string" }
+          "text": { "type": "string" },
+          "expected_text": {
+            "type": ["string", "null"],
+            "description": "The comment's text as the caller loaded it. 409 when the comment has another text by now; nothing is written. Other changes to the task don't matter. Without it the edit is saved regardless."
+          }
         },
         "required": ["id", "index", "text"]
       },

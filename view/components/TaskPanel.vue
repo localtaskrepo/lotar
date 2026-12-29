@@ -109,34 +109,16 @@
             </p>
           </section>
           <section class="task-panel__body" v-else-if="!loading">
-            <div
+            <ChangedElsewhere
               v-if="externalConflicts.length"
-              class="task-panel__conflict-banner"
-              role="alert"
-              data-testid="task-panel-conflict"
+              class="task-panel__conflict"
+              test-id="task-panel-conflict"
+              @reload="reloadConflicts"
+              @keep="() => void keepMineConflicts()"
             >
-              <div class="task-panel__conflict-text">
-                <strong>Changed elsewhere</strong>
-                <span class="muted">
-                  {{ externalConflicts.map((entry) => entry.label).join(', ') }}
-                  {{ externalConflicts.length === 1 ? 'was' : 'were' }} changed outside this panel while you were
-                  editing. Your text is not saved until you choose.
-                </span>
-              </div>
-              <div class="task-panel__conflict-actions">
-                <UiButton type="button" data-testid="task-panel-conflict-reload" @click="reloadConflicts">
-                  Reload theirs
-                </UiButton>
-                <UiButton
-                  variant="primary"
-                  type="button"
-                  data-testid="task-panel-conflict-keep"
-                  @click="() => void keepMineConflicts()"
-                >
-                  Keep mine
-                </UiButton>
-              </div>
-            </div>
+              {{ externalConflicts.map((entry) => entry.label).join(', ') }}
+              {{ externalConflicts.length === 1 ? 'was' : 'were' }} changed outside this panel while you were editing.
+            </ChangedElsewhere>
             <div v-if="isDeleted" class="task-panel__deleted-banner" role="alert" data-testid="task-deleted-banner">
               <div class="task-panel__deleted-banner-text">
                 <strong>Deleted{{ deletedAtLabel }}</strong>
@@ -332,6 +314,7 @@
                     :editing-comment-index="editingCommentIndex"
                     :editing-comment-text="editingCommentText"
                     :editing-comment-submitting="editingCommentSubmitting"
+                    :editing-comment-conflict="editingCommentConflict"
                     :format-date="formatDate"
                     :set-editing-textarea="setEditingCommentTextarea"
                     :answering-question="answeringQuestion"
@@ -340,6 +323,7 @@
                     @startEdit="startEditComment"
                     @saveEdit="saveCommentEdit"
                     @cancelEdit="cancelEditComment"
+                    @keepEdit="keepMyCommentEdit"
                     @delete="deleteComment"
                     @restore="restoreComment"
                     @addComment="addComment"
@@ -515,6 +499,7 @@ import TaskPanelDescription from './task-panel/TaskPanelDescription.vue'
 import TaskPanelHardDeleteDialog from './task-panel/TaskPanelHardDeleteDialog.vue'
 import TaskPanelSprintsSection from './task-panel/TaskPanelSprintsSection.vue'
 import TaskPanelSyncDialog from './task-panel/TaskPanelSyncDialog.vue'
+import ChangedElsewhere from './task-panel/ChangedElsewhere.vue'
 import TaskPanelCommentsTab from './task-panel/TaskPanelCommentsTab.vue'
 import TaskPanelCommitsTab from './task-panel/TaskPanelCommitsTab.vue'
 import TaskPanelCustomFieldsSection from './task-panel/TaskPanelCustomFieldsSection.vue'
@@ -640,6 +625,7 @@ const {
   editingCommentIndex,
   editingCommentText,
   editingCommentSubmitting,
+  editingCommentConflict,
   setEditingCommentTextarea,
   updateNewComment,
   updateEditingCommentText,
@@ -647,6 +633,7 @@ const {
   startEditComment,
   cancelEditComment,
   saveCommentEdit,
+  keepMyCommentEdit,
   deleteComment,
   restoreComment,
   answeringQuestion,
@@ -1126,30 +1113,8 @@ watch(
   flex-wrap: wrap;
 }
 
-.task-panel__conflict-banner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3, 0.75rem);
-  flex-wrap: wrap;
-  padding: var(--space-3, 0.75rem);
+.task-panel__conflict {
   margin-bottom: var(--space-3, 0.75rem);
-  border: 1px solid color-mix(in oklab, var(--color-warning) 45%, transparent);
-  border-left: 3px solid var(--color-warning);
-  border-radius: var(--radius-md, 0.375rem);
-  background: color-mix(in oklab, var(--color-warning) 10%, transparent);
-}
-
-.task-panel__conflict-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.task-panel__conflict-actions {
-  display: flex;
-  gap: var(--space-2, 0.5rem);
-  flex-wrap: wrap;
 }
 
 .task-panel--drag-active {

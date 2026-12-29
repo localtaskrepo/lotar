@@ -23,7 +23,7 @@ HTTP/1.1 404 Not Found
 | `400` | `INVALID_ARGUMENT` | Request validation failures: missing parameters, malformed JSON bodies, invalid filters, priority/type parsing errors, invalid task IDs, or git preconditions. |
 | `404` | `NOT_FOUND` | Task or sprint lookups that miss (e.g., comment edits, sprint lifecycle updates). |
 | `405` | `METHOD_NOT_ALLOWED` | The path exists but not for this method; the `Allow` header lists the methods. |
-| `409` | `CONFLICT` | The task changed since it was loaded (`expected_modified` on a task update), the config or the automation rules changed since they were loaded (`expected_version` on `/api/config/set` and `/api/automation/set`), or a hub serves two folders with the same prefix. |
+| `409` | `CONFLICT` | The task changed since it was loaded (`expected_modified` on a task update), a comment changed since (`expected_text` on `/api/tasks/comment/update`), the config or the automation rules changed since they were loaded (`expected_version` on `/api/config/set` and `/api/automation/set`), or a hub serves two folders with the same prefix. |
 | `413` | `FILE_TOO_LARGE` | The repository file viewer was asked for a file above its size limit. |
 | `500` | `INTERNAL` | Anything that bubbles up from storage/config IO, YAML parsing, or service errors. The message mirrors the underlying error for easier debugging. |
 | `500` | `SERIALIZE` | Only emitted when the server fails to encode the JSON payload. Indicates a bug; retrying usually succeeds once the underlying issue is fixed. |

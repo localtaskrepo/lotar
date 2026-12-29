@@ -128,6 +128,7 @@ import type {
     TaskUpdate,
     TaskValuesDTO,
     ServerCapabilities,
+    TaskCommentUpdateRequest,
 } from './types'
 import { showToast } from '../components/toast'
 import { features } from '../features/registry'
@@ -334,8 +335,10 @@ export const api = {
     answerQuestion(id: string, answer: CommentAnswerInput): Promise<TaskDTO> {
         return post('/api/tasks/comment', { id, answer })
     },
-    updateComment(id: string, index: number, text: string): Promise<TaskDTO> {
-        return post('/api/tasks/comment/update', { id, index, text })
+    /** DEV-2310: `expectedText` is the text the edit started from; 409, with nothing written, when the comment has another one. */
+    updateComment(id: string, index: number, text: string, expectedText: string): Promise<TaskDTO> {
+        const request: TaskCommentUpdateRequest = { id, index, text, expected_text: expectedText }
+        return post('/api/tasks/comment/update', request)
     },
     /** DEV-809: soft-delete the comment at `index` (0-based, counting deleted ones). */
     deleteComment(id: string, index: number): Promise<TaskDTO> {

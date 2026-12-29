@@ -469,7 +469,7 @@ fn comment_edit_receipt_reports_genuine_and_idempotent_changes() {
 
     // Same-text edit: idempotent no-op, receipt reports changed == false,
     // and nothing is written.
-    let receipt = TaskService::update_comment_with_receipt(&mut storage, "TEST-1", 0, "note").expect("edit");
+    let receipt = TaskService::update_comment_with_receipt(&mut storage, "TEST-1", 0, "note", None).expect("edit");
     assert!(!receipt.changed);
     assert_eq!(receipt.dto.comments[0].text, "note");
     assert_eq!(std::fs::read(&task_path).unwrap(), bytes_before);
@@ -477,7 +477,7 @@ fn comment_edit_receipt_reports_genuine_and_idempotent_changes() {
 
     // Genuine edit: changed == true, comment#1 history recorded, file
     // rewritten.
-    let receipt = TaskService::update_comment_with_receipt(&mut storage, "TEST-1", 0, "renamed").expect("edit");
+    let receipt = TaskService::update_comment_with_receipt(&mut storage, "TEST-1", 0, "renamed", None).expect("edit");
     assert!(receipt.changed);
     assert_eq!(receipt.dto.comments[0].text, "renamed");
     assert!(receipt.dto.history.iter().any(|entry| entry.changes.iter().any(|c| c.field == "comment#1")));
