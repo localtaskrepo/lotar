@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T07:25:38.940419+00:00
-modified: 2026-12-29T09:06:48.111236+00:00
+modified: 2026-12-29T09:07:17.363158+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -20,6 +20,7 @@ relationships:
   - DEV-2260
   - DEV-2264
   - DEV-2267
+  - DEV-2269
 comments:
 - date: 2026-12-29T07:46:06.512728+00:00
   author: claude
@@ -442,4 +443,9 @@ history:
   - field: tags
     old: automation, web-ui, spare, ui, live-pending, review-passed
     new: automation, web-ui, spare, ui, live-pending
+- at: 2026-12-29T09:07:17.363158+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2269"]}'
 fix_provider: claude

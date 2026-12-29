@@ -1,15 +1,16 @@
 title: lotar pull of the old project imports an issue again when its ticket was linked after moving to another project
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:38:00.481468+00:00
-modified: 2026-12-29T08:53:43.004181+00:00
+modified: 2026-12-29T09:11:28.943596+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2267
+  - DEV-2266
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:50:32.702152+00:00
   author: claude
@@ -59,9 +60,46 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261229T075047.225Z-60
+- date: 2026-12-29T09:07:17.084035+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2269` is in `main`.
+
+    - The lotar process that pushed `c59a6fcc3087` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - Waited 8 s after CI for the merge of DEV-2266 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `c59a6fcc3087`: https://github.com/localtaskrepo/lotar/actions/runs/52485133271
+    - Fast-forwarded `main` to `c59a6fcc3087`
+    - Amended the pending `.tasks` changes into the merged commit: `a6678aad6c54`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a6678aad6
+      what: DEV-2269 lotar pull of the old project imports an issue again when its ticket was linked after moving to another project
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52485133271'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52485133271'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52485133271'
+- date: 2026-12-29T09:11:14.567270+00:00
+  author: automation
+  text: DEV-2269 is on main (`@localtaskrepo/lotar` at `a6678aad6`, `step lotar` at `a6678aad6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a6678aad6c543654c1e81ac9b13578f930886d46
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f31d71de6917068c85071dc6b4c8c45ac8ec02372fe1a56a1956a7ceaaedccb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a9953acd81831221ca796db62eb35024e6c05bae66144207256a7acdccd18a3
+releases:
+- 34
 description: |-
   A pull of the old project imports an issue as a new ticket when the issue was linked after its ticket had moved. `docs/help/sync.md` promises: "A pull skips issues linked to a task that was ... moved to another project, so they are not imported again." Found while working on DEV-2267, which does not change this.
 
@@ -83,7 +121,6 @@ description: |-
 tags:
 - sync
 - spare
-- job-paused
 history:
 - at: 2026-12-29T07:38:04.253355+00:00
   actor: claude
@@ -161,4 +198,48 @@ history:
   - field: tags
     old: sync, spare
     new: sync, spare, job-paused
+- at: 2026-12-29T09:07:17.364255+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2266"]}'
+- at: 2026-12-29T09:07:18.380414+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare, job-paused
+    new: sync, spare, live-pending
+- at: 2026-12-29T09:11:14.068428+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T09:11:15.250361+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T09:11:16.521058+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-29T09:11:18.440253+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T09:11:28.642748+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T09:11:28.943596+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
 fix_provider: claude

@@ -19,7 +19,9 @@ describe.skipIf(!gitAvailable())('Git hooks smoke scenarios', () => {
             await workspace.initGit();
             await copyRepositoryHooks(path.join(workspace.root, '.githooks'));
 
-            const first = await workspace.runLotar(['git', 'hooks', 'install']);
+            // Not the developer's own git config: a global core.hooksPath stops the install.
+            const env = { HOME: workspace.root, XDG_CONFIG_HOME: workspace.root };
+            const first = await workspace.runLotar(['git', 'hooks', 'install'], { env });
             expect(first.exitCode).toBe(0);
             expect(first.stdout).toContain("Configured git core.hooksPath to '.githooks'");
 
@@ -27,7 +29,7 @@ describe.skipIf(!gitAvailable())('Git hooks smoke scenarios', () => {
             const hooksPath = config.stdout.trim();
             expect(hooksPath).toBe('.githooks');
 
-            const second = await workspace.runLotar(['git', 'hooks', 'install']);
+            const second = await workspace.runLotar(['git', 'hooks', 'install'], { env });
             expect(second.exitCode).toBe(0);
             expect(second.stdout).toContain('already configured');
 

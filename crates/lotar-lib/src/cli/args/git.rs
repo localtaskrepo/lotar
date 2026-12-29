@@ -20,7 +20,7 @@ pub enum GitHooksAction {
 /// Options for installing git hooks.
 #[derive(Debug, Clone, Args, Default)]
 pub struct GitHooksInstallArgs {
-    /// Overwrite an existing `core.hooksPath` value.
+    /// Install although another `core.hooksPath` is set or hooks in `.git/hooks` stop running.
     #[arg(long)]
     pub force: bool,
 

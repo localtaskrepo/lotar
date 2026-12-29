@@ -42,13 +42,7 @@ mod git_required {
         let status = Command::new("git").current_dir(temp.path()).args(["init", "."]).status().expect("failed to run git init");
         assert!(status.success(), "git init failed");
 
-        let mut cmd = crate::common::lotar_cmd().expect("binary not built");
-        cmd.current_dir(temp.path())
-            .env("LOTAR_TEST_SILENT", "1")
-            .args(["git", "hooks", "install"])
-            .assert()
-            .success()
-            .stdout(predicate::str::contains("core.hooksPath"));
+        lotar(temp.path()).args(["git", "hooks", "install"]).assert().success().stdout(predicate::str::contains("core.hooksPath"));
 
         let output =
             Command::new("git").current_dir(temp.path()).args(["config", "--local", "--get", "core.hooksPath"]).output().expect("failed to read git config");
@@ -57,14 +51,7 @@ mod git_required {
         assert_eq!(value, ".githooks");
 
         // Second run should be a no-op and still succeed.
-        let mut second = crate::common::lotar_cmd().expect("binary not built");
-        second
-            .current_dir(temp.path())
-            .env("LOTAR_TEST_SILENT", "1")
-            .args(["git", "hooks", "install"])
-            .assert()
-            .success()
-            .stdout(predicate::str::contains("already configured"));
+        lotar(temp.path()).args(["git", "hooks", "install"]).assert().success().stdout(predicate::str::contains("already configured"));
 
         #[cfg(unix)]
         {
@@ -74,6 +61,28 @@ mod git_required {
             let metadata = fs::metadata(&script_path).expect("missing pre-commit script");
             assert_ne!(metadata.permissions().mode() & 0o111, 0, "script should be executable");
         }
+    }
+
+    /// `lotar` in `root` with `home` in it as HOME: git reads its `.gitconfig`,
+    /// not the developer's. `GIT_CONFIG_GLOBAL` wouldn't reach the git that
+    /// lotar starts.
+    fn lotar(root: &Path) -> assert_cmd::Command {
+        let mut cmd = silent_in(root);
+        cmd.env("HOME", root.join("home")).env_remove("XDG_CONFIG_HOME");
+        cmd
+    }
+
+    /// Set `core.hooksPath` in the global config [`lotar`] sees.
+    fn set_global_hooks_path(root: &Path, value: &str) -> String {
+        let config = format!("[core]\n\thooksPath = {value}\n");
+        fs::create_dir_all(root.join("home")).expect("create home");
+        fs::write(root.join("home/.gitconfig"), &config).expect("write .gitconfig");
+        config
+    }
+
+    fn json_of(output: std::process::Output) -> serde_json::Value {
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice(&output.stdout).expect("JSON")
     }
 
     /// A repository with one `.githooks/pre-commit` that isn't executable.
@@ -105,7 +114,7 @@ mod git_required {
     /// Run `git hooks install --dry-run` with `extra` and check that it changed nothing.
     fn dry_run(root: &Path, extra: &[&str]) -> std::process::Output {
         let before = state(root);
-        let out = silent_in(root).output_of(&[&["git", "hooks", "install", "--dry-run"], extra].concat());
+        let out = lotar(root).output_of(&[&["git", "hooks", "install", "--dry-run"], extra].concat());
         assert_eq!(state(root), before, "a dry run changed the repository");
         out
     }
@@ -120,8 +129,8 @@ mod git_required {
     fn assert_dry_run_refuses_like_the_real_run(root: &Path, expected: &str) {
         for format in [&[][..], &["--format", "json"]] {
             let dry = dry_run(root, format);
-            let real = silent_in(root).output_of(&[&["git", "hooks", "install"], format].concat());
-            assert!(!real.status.success(), "{real:?}");
+            let real = lotar(root).output_of(&[&["git", "hooks", "install"], format].concat());
+            assert_eq!(real.status.code(), Some(1), "{real:?}");
             assert_eq!(dry, real);
             let text = format!("{}{}", String::from_utf8_lossy(&dry.stdout), String::from_utf8_lossy(&dry.stderr));
             assert!(text.contains(expected), "{text}");
@@ -182,5 +191,67 @@ mod git_required {
         }
         let json: serde_json::Value = serde_json::from_str(&dry_run_ok(root, &["--format", "json"])).expect("JSON");
         assert_eq!(json["state"], "unchanged");
+    }
+    #[test]
+    fn a_global_hooks_path_needs_force_and_stays_as_it_is() {
+        let temp = repo();
+        let root = temp.path();
+        let global = set_global_hooks_path(root, "/company/hooks");
+        assert_dry_run_refuses_like_the_real_run(root, "core.hooksPath is currently set to '/company/hooks' in the global git config (");
+        assert!(!state(root).0.contains("hooksPath"), "a refused install wrote the config");
+
+        let text = dry_run_ok(root, &["--force"]);
+        assert!(text.contains("replacing '/company/hooks'"), "{text}");
+
+        let json = json_of(lotar(root).output_of(&["git", "hooks", "install", "--force", "--format", "json"]));
+        assert_eq!(json["state"], "updated");
+        assert_eq!(json["previous"], "/company/hooks");
+        assert_eq!(git(root, &["config", "--local", "--get", "core.hooksPath"]).trim(), ".githooks");
+        assert_eq!(fs::read_to_string(root.join("home/.gitconfig")).expect("read .gitconfig"), global);
+
+        // The local value wins over the global one from now on.
+        let json = json_of(lotar(root).output_of(&["git", "hooks", "install", "--format", "json"]));
+        assert_eq!(json["state"], "unchanged");
+    }
+
+    #[test]
+    fn an_empty_hooks_path_needs_force() {
+        let temp = repo();
+        set_global_hooks_path(temp.path(), "");
+        assert_dry_run_refuses_like_the_real_run(temp.path(), "core.hooksPath is currently set to ''");
+    }
+
+    #[test]
+    fn a_worktree_hooks_path_is_refused_also_with_force() {
+        let temp = repo();
+        let root = temp.path();
+        git(root, &["config", "core.hooksPath", ".githooks"]);
+        git(root, &["config", "extensions.worktreeConfig", "true"]);
+        git(root, &["config", "--worktree", "core.hooksPath", "other"]);
+        assert_dry_run_refuses_like_the_real_run(root, "core.hooksPath is currently set to 'other' in the worktree git config (");
+
+        let dry = dry_run(root, &["--force"]);
+        let real = lotar(root).output_of(&["git", "hooks", "install", "--force"]);
+        assert_eq!(real.status.code(), Some(1), "{real:?}");
+        assert_eq!(dry, real);
+        let text = String::from_utf8_lossy(&real.stderr);
+        assert!(text.contains("git config --worktree --unset-all core.hooksPath"), "{text}");
+
+        // The command the error names clears the way.
+        git(root, &["config", "--worktree", "--unset-all", "core.hooksPath"]);
+        let json = json_of(lotar(root).output_of(&["git", "hooks", "install", "--format", "json"]));
+        assert_eq!(json["state"], "unchanged");
+    }
+
+    #[test]
+    fn a_value_from_an_included_file_that_still_wins_is_an_error() {
+        let temp = repo();
+        let root = temp.path();
+        fs::write(root.join(".git/shared"), "[core]\n\thooksPath = other\n").expect("write included config");
+        git(root, &["config", "include.path", "shared"]);
+        let out = lotar(root).output_of(&["git", "hooks", "install", "--force"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        let text = String::from_utf8_lossy(&out.stderr);
+        assert!(text.contains("git still uses another value") && text.contains("'other'"), "{text}");
     }
 }

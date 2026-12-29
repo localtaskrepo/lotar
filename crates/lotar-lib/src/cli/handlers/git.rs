@@ -52,12 +52,13 @@ impl GitHandler {
             return Err(format!("No hook scripts found inside '{}'. Add scripts before installing.", hooks_dir.display()).into());
         }
 
-        let current_path = Self::read_hooks_path(&repo_root)?;
+        let current = Self::read_hooks_path(&repo_root)?;
+        let current_path = current.as_ref().map(|current| current.path.as_str());
         let desired_path = ".githooks";
         let script_count = scripts.len();
 
-        if let Some(ref current) = current_path {
-            if current == desired_path {
+        if let Some(ref current) = current {
+            if current.path == desired_path {
                 // Ensure permissions for scripts even if already configured.
                 if !args.dry_run {
                     Self::ensure_executable(&scripts)?;
@@ -66,15 +67,24 @@ impl GitHandler {
                     renderer,
                     desired_path,
                     script_count,
-                    current_path.as_deref(),
+                    current_path,
                     &[],
                     if args.dry_run { InstallState::DryRunConfigured } else { InstallState::AlreadyConfigured },
                 );
                 return Ok(());
             }
 
+            // The worktree config wins over the local one this command writes,
+            // so --force can't help either.
+            if current.scope == "worktree" {
+                return Err(format!(
+                    "{current}. It overrides the repository's local config, also with --force. Remove it with `git config --worktree --unset-all core.hooksPath`, then re-run."
+                )
+                .into());
+            }
+
             if !args.force {
-                return Err(format!("core.hooksPath is currently set to '{}'. Re-run with --force to overwrite.", current).into());
+                return Err(format!("{current}. Its hooks would stop running in this repository. Re-run with --force to use '{desired_path}' here.").into());
             }
         }
 
@@ -97,9 +107,18 @@ impl GitHandler {
         } else {
             Self::ensure_executable(&scripts)?;
             Self::write_hooks_path(&repo_root, desired_path)?;
+            // A file the local config includes can still override the new value.
+            if let Some(current) = Self::read_hooks_path(&repo_root)?
+                && current.path != desired_path
+            {
+                return Err(format!(
+                    "Set core.hooksPath to '{desired_path}' in the local git config, but git still uses another value: {current}. Remove that value."
+                )
+                .into());
+            }
             InstallState::Updated
         };
-        Self::emit_summary(renderer, desired_path, script_count, current_path.as_deref(), &active, state);
+        Self::emit_summary(renderer, desired_path, script_count, current_path, &active, state);
         Ok(())
     }
 
@@ -144,16 +163,21 @@ impl GitHandler {
         Ok(scripts)
     }
 
-    fn read_hooks_path(repo_root: &Path) -> LoTaRResult<Option<String>> {
+    /// The `core.hooksPath` git uses in this repository, from any config. An
+    /// empty value counts: git then runs no hooks.
+    fn read_hooks_path(repo_root: &Path) -> LoTaRResult<Option<HooksPath>> {
         let output = crate::utils::git::git_command(repo_root)
-            .args(["config", "--local", "--get", "core.hooksPath"])
+            .args(["config", "--null", "--show-scope", "--show-origin", "--get", "core.hooksPath"])
             .output()
             .map_err(|err| format!("Failed to execute git: {err}"))?;
 
         if output.status.success() {
-            let value = String::from_utf8(output.stdout).map_err(|err| format!("Invalid UTF-8 from git config: {err}"))?;
-            let trimmed = value.trim();
-            if trimmed.is_empty() { Ok(None) } else { Ok(Some(trimmed.to_string())) }
+            let text = String::from_utf8(output.stdout).map_err(|err| format!("Invalid UTF-8 from git config: {err}"))?;
+            let mut fields = text.split('\0');
+            let (Some(scope), Some(origin), Some(path)) = (fields.next(), fields.next(), fields.next()) else {
+                return Err(format!("Unexpected output from git config: {text:?}").into());
+            };
+            Ok(Some(HooksPath { path: path.to_string(), scope: scope.to_string(), file: origin.strip_prefix("file:").unwrap_or(origin).to_string() }))
         } else if output.status.code() == Some(1) && output.stdout.is_empty() {
             // No value set.
             Ok(None)
@@ -264,6 +288,20 @@ impl GitHandler {
         }
 
         Ok(())
+    }
+}
+
+/// A `core.hooksPath` value and the git config that sets it.
+struct HooksPath {
+    path: String,
+    /// `system`, `global`, `local` or `worktree`.
+    scope: String,
+    file: String,
+}
+
+impl std::fmt::Display for HooksPath {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "core.hooksPath is currently set to '{}' in the {} git config ({})", self.path, self.scope, self.file)
     }
 }
 
