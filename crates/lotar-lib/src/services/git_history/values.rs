@@ -123,9 +123,8 @@ impl GitHistory {
             let value = if events.iter().any(|event| event.commit == commit) {
                 texts.get(commit.as_str()).and_then(|text| value_of(text))
             } else {
-                // A merge, or an edit on a branch that still had the file where
-                // it was before the archive or a move. Another ticket that had
-                // the same path was created at another time.
+                // A merge, or a commit of another ticket that had the same
+                // path, which was created at another time.
                 Self::path_at_commit(repo_root, &events, &commit, file_rel)?
                     .and_then(|path| Self::show_file_at(repo_root, &commit, &path).ok())
                     .filter(|text| created(text).is_some_and(|created| known.contains(&created)))

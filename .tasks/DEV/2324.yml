@@ -1,13 +1,18 @@
 title: 'macOS: agent sessions and lotar''s own processes start under one lock (harnessmux spawn::turn)'
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-29T14:16:54.529285+00:00
+modified: 2026-12-29T15:30:37.138386+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-359
   - DEV-2319
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e7b5f2addc8a0356aa61b93d6e406df5cad165e6f99c8e0ab19a1a8da5f6485
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75b78f63bbd31d765420628ddb778141c61c1085a819665fd1bf244f0b9b7b5d
 description: |-
   lotar starts its own processes one at a time on macOS (DEV-2319, `crates/lotar-core/src/utils/spawn.rs`), and harnessmux does the same for agent sessions from HARN-359 on. These are two separate locks, so an agent session can still inherit a pipe lotar is just making, and a long process lotar starts can inherit an agent's pipes. Whoever reads that pipe then waits until the wrong process ends.
 
@@ -23,4 +28,51 @@ description: |-
   - [ ] a start still goes ahead after 5 s when another one hangs
   - [ ] Linux and Windows start processes without a lock, as before
 tags:
-- waits
+- spare
+history:
+- at: 2026-12-29T15:14:36.486708+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-29T15:17:55.789158+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T15:17:56.548012+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T15:23:35.839643+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T15:23:44.256270+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e7b5f2addc8a0356aa61b93d6e406df5cad165e6f99c8e0ab19a1a8da5f6485
+- at: 2026-12-29T15:30:00.346720+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T15:30:37.138386+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75b78f63bbd31d765420628ddb778141c61c1085a819665fd1bf244f0b9b7b5d
+fix_provider: claude

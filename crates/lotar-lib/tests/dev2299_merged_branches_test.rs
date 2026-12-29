@@ -71,6 +71,16 @@ fn change(old: &str, new: &str, commit: &str) -> (Value, Value, String) {
     (json!(old), json!(new), commit.to_string())
 }
 
+/// The commits `task history` lists, newest first.
+fn commits(root: &Path, id: &str) -> Vec<String> {
+    let found = lotar(root, &["task", "history", id]);
+    found["items"].as_array().unwrap().iter().map(|item| item["commit"].as_str().unwrap().to_string()).collect()
+}
+
+fn field_diff(root: &Path, id: &str, commit: &str) -> Value {
+    lotar(root, &["task", "diff", id, "--fields", "--commit", commit])["diff"].clone()
+}
+
 /// Days per status from 1 to 28 December; both commands must agree.
 fn days_in_status(root: &Path) -> Value {
     let window = ["--since", "2025-12-01T00:00:00Z", "--until", "2025-12-28T00:00:00Z"];
@@ -305,5 +315,80 @@ mod git_required {
         assert_eq!(field_history(root, "status"), [change("Done", "Todo", &reopened), change("Todo", "Done", &done)]);
         assert_eq!(days_in_status(root), json!({"Todo": 12, "Done": 15}));
         assert!(moved_to(root, "Todo", 19, 21));
+    }
+
+    /// DEV-2308: archived on `main`, then edited on `br` where it wasn't.
+    #[test]
+    fn an_edit_on_a_branch_that_had_the_ticket_outside_the_archive_is_listed() {
+        let (temp, added) = workspace();
+        let root = temp.path();
+        lotar(root, &["task", "archive", "TEST-1"]);
+        let archive = commit(root, 7, "archive");
+        git(root, &["checkout", "-q", "br"]);
+        let high = edit(root, 10, &ticket("Todo", "High"));
+        git(root, &["checkout", "-q", "main"]);
+        let archived = root.join(".tasks/TEST/@archive/1.yml");
+        let text = std::fs::read_to_string(&archived).unwrap().replace("Low", "High");
+        let merged = merge(root, 12, "br", || std::fs::write(&archived, text).unwrap());
+
+        assert_eq!(commits(root, "TEST-1"), [high.clone(), archive, added]);
+        assert_eq!(field_diff(root, "TEST-1", "br"), json!({"priority": {"old": "Low", "new": "High"}}));
+        let patch = lotar(root, &["task", "diff", "TEST-1", "--commit", "br"])["patch"].to_string();
+        assert!(patch.contains("+priority: High"), "{patch}");
+        assert_eq!(field_history(root, "priority"), [change("Low", "High", &high)]);
+
+        let out = crate::common::lotar_cmd().unwrap().current_dir(root).args(["task", "diff", "TEST-1", "--fields", "--commit", &merged]).output().unwrap();
+        assert!(!out.status.success(), "merge commits stay out");
+    }
+
+    /// DEV-2308: the path outside the archive went to another ticket.
+    #[test]
+    fn another_ticket_at_the_path_before_the_archive_is_not_listed() {
+        let other = |priority: &str| ticket("Todo", priority).replace("created: 2025-12-01", "created: 2025-12-08");
+        let (temp, added) = workspace();
+        let root = temp.path();
+        lotar(root, &["task", "archive", "TEST-1"]);
+        let archive = commit(root, 7, "archive");
+        // `br` has only the other ticket, `both` has this one archived too.
+        git(root, &["branch", "both"]);
+        git(root, &["checkout", "-q", "br"]);
+        edit(root, 8, &other("Low"));
+        edit(root, 9, &other("High"));
+        git(root, &["checkout", "-q", "both"]);
+        edit(root, 10, &other("Low"));
+        edit(root, 11, &other("High"));
+        git(root, &["checkout", "-q", "main"]);
+        let archived = root.join(".tasks/TEST/@archive/1.yml");
+        let text = std::fs::read_to_string(&archived).unwrap();
+        merge(root, 12, "br", || std::fs::write(&archived, text.replace("Low", "High")).unwrap());
+        merge(root, 13, "both", || std::fs::write(&archived, text.replace("Low", "Medium")).unwrap());
+
+        assert_eq!(commits(root, "TEST-1"), [archive, added]);
+    }
+
+    /// DEV-2308: the same for a move to another project and a renamed project.
+    #[test]
+    fn an_edit_on_a_branch_that_had_the_ticket_in_its_earlier_project_is_listed() {
+        for renamed in [false, true] {
+            let (temp, added) = workspace();
+            let root = temp.path();
+            if renamed {
+                git(root, &["mv", ".tasks/TEST", ".tasks/WEB"]);
+                write(root, ".tasks/config.yml", "default_project: WEB\n");
+            } else {
+                write(root, ".tasks/WEB/config.yml", "project_name: WEB\n");
+                lotar(root, &["task", "move", "TEST-1", "--to", "WEB"]);
+            }
+            let moved = commit(root, 7, "move");
+            git(root, &["checkout", "-q", "br"]);
+            let high = edit(root, 10, &ticket("Todo", "High"));
+            git(root, &["checkout", "-q", "main"]);
+            let file = root.join(".tasks/WEB/1.yml");
+            let text = std::fs::read_to_string(&file).unwrap().replace("Low", "High");
+            merge(root, 12, "br", || std::fs::write(&file, text).unwrap());
+
+            assert_eq!(commits(root, "WEB-1"), [high.clone(), moved, added], "renamed: {renamed}");
+            assert_eq!(field_diff(root, "WEB-1", &high), json!({"priority": {"old": "Low", "new": "High"}}));
+        }
     }
 }
