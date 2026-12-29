@@ -39,6 +39,7 @@ pub mod provider_registry;
 #[cfg(feature = "machine")]
 pub mod provider_usage;
 pub mod queue_stall;
+mod round_robin;
 pub mod running_jobs;
 pub mod state_dir;
 #[cfg(feature = "machine")]

@@ -1,17 +1,18 @@
 title: 'Next prerelease: tagging fails with 403 when main changed a workflow file after the newest green commit'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T04:22:51.558568+00:00
-modified: 2026-12-29T06:53:39.731501+00:00
+modified: 2026-12-29T06:57:36.190249+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1763
   - DEV-2236
   - DEV-2246
+  - DEV-1523
+  - DEV-2244
 comments:
 - date: 2026-12-29T04:40:40.916032+00:00
   author: claude
@@ -96,9 +97,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465430934'
+- date: 2026-12-29T06:56:29.301664+00:00
+  author: automation
+  text: DEV-2247 is on main (`@localtaskrepo/lotar` at `26290a805`, `step lotar` at `a1555b827`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 26290a80523d3266969237870ff7757a6f41ce1c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada54e609a708b4b059b17b6b41c018dcdda5b80becb5dd6a325ab19c6a423416
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb9f8e4ff1ba40bfeacf217df4034778534be2ee9708d0bdaa9665a7d6bad07c
+releases:
+- 34
 description: |-
   `next.yml` fails with `gh: Resource not accessible by integration (HTTP 403)` when the newest green commit on main is older than a change to a workflow file. It tries the same commit again on each run, so no next build comes out and CI shows red on main until a commit with main's current workflow files is green.
 
@@ -125,7 +138,6 @@ description: |-
   - [x] `docs/release-guide.md` says when a green commit gets no next build for this reason.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-29T04:23:01.600871+00:00
   actor: claude
@@ -202,4 +214,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-29T06:56:28.459503+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T06:56:30.607664+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T06:56:32.729618+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T06:56:34.555289+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T06:56:39.261363+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T06:56:40.041936+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-29T06:57:36.190249+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2244"]}'
 fix_provider: claude

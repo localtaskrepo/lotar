@@ -1,15 +1,29 @@
 title: lotar release add, move and remove lose changes made at the same time, though each command reports success
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T06:50:16.635011+00:00
-modified: 2026-12-29T06:52:23.405040+00:00
+modified: 2026-12-29T06:58:37.150635+00:00
 effort: 2.29pt
 relationships:
+  depends_on:
+  - DEV-2255
   related:
   - DEV-2255
+  - DEV-2256
+comments:
+- date: 2026-12-29T06:57:00.595761+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2255 to land on `main`; no code changed yet.
+
+    - **Why:** the fix goes into `TaskEdit` (`crates/lotar-tasks/src/services/task_edit.rs`), which only exists in DEV-2255's commit `780840404`. That ticket passed its review and is `Merging` now.
+    - **Then:** rebase `agent/DEV-2257` onto `main`, add release add and remove to `TaskEdit`, and use them in `release_service.rs` and `apply_action_steps`, starting with the failing parallel test.
+  job: job-20261229T065224.777Z-20
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9648b53cf289538cbbfe44faebd8821849492d7d74295181f4f8c0321b20f44b
 description: |-
   Found while doing DEV-2255: releases have the same fault its tags and fields had.
 
@@ -25,6 +39,7 @@ description: |-
   - [ ] An automation rule that adds or removes a release keeps a release added meanwhile
 tags:
 - spare
+- waits
 history:
 - at: 2026-12-29T06:50:35.443677+00:00
   actor: claude
@@ -42,3 +57,37 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T06:56:35.794380+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T06:56:44.614131+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9648b53cf289538cbbfe44faebd8821849492d7d74295181f4f8c0321b20f44b
+- at: 2026-12-29T06:56:59.531375+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2255"]}'
+- at: 2026-12-29T06:57:00.313840+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-29T06:57:07.462238+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-29T06:58:37.150635+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2256"]}'
+fix_provider: claude

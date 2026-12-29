@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T02:04:07.073347+00:00
-modified: 2026-12-29T06:07:32.627542+00:00
+modified: 2026-12-29T06:57:40.993311+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1753
+  - DEV-2247
 comments:
 - date: 2026-12-29T02:32:54.198879+00:00
   author: claude
@@ -93,6 +94,37 @@ comments:
     - **An upgrade doesn't cure it on next.83:** at 05:53Z the old worker (pid 2947) handed over to a new one (pid 94664) that it started itself. That one had the ended session's SSH_AUTH_SOCK and failed the same way.
     - With Ravi's OK (2026-12-28 22:05 PST: "Restart it now (Recommended)") the chief of staff stopped pid 94664 while it ran nothing. The server started pid 7191 about 28 s later, with the current session's SSH_AUTH_SOCK.
     - **For the merge:** check that an upgrade of a cut-off worker also leaves the start to the server, not only a newer server.
+- date: 2026-12-29T06:57:34.092449+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2244` is in `main`.
+
+    - Rebased `agent/DEV-2244` onto `main` (`f885fea9a9a2`): `ad8ea973e9c7`
+    - Waited 2 min after CI for the merge of DEV-2247 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `ad8ea973e9c7`: https://github.com/localtaskrepo/lotar/actions/runs/52465334997
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2244` onto `main` (`26290a80523d`): `0af1f37f8cf0`
+    - The CI run passed on `ad8ea973e9c7`, and the rebase onto `main` was clean: `0af1f37f8cf0` landed without a new run
+    - Fast-forwarded `main` to `0af1f37f8cf0`
+    - Amended the pending `.tasks` changes into the merged commit: `a1555b827576`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[merge-check:worker-outlives-launchd-job]`
+  report:
+    commits:
+    - hash: a1555b827
+      what: DEV-2244 Merge checks with xcodebuild fail at once when the queue worker outlives a server restart
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465334997, on `ad8ea973e9c7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465334997, on `ad8ea973e9c7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52465334997, on `ad8ea973e9c7` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef37954a01df76fa139715b30826742323dce9020aa373a360e9a6d85fb54daa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfd0d102278adf8f74a6b6dd40a91e83cb764788798d223077b6b98f80005742
@@ -117,6 +149,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: merge-check:worker-outlives-launchd-job
 history:
@@ -195,4 +228,15 @@ history:
   - field: priority
     old: Medium
     new: High
+- at: 2026-12-29T06:57:36.173710+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2247"]}'
+- at: 2026-12-29T06:57:40.993311+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

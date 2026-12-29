@@ -1728,7 +1728,7 @@ impl PreviewContext {
 }
 
 /// Assignee tokens whose result is only decided when the rule runs.
-/// `@round_robin` advances a shared counter, so previewing it would change
+/// `@round_robin` advances a stored turn, so previewing it would change
 /// the next real assignment.
 fn is_runtime_assignee(value: &str) -> bool {
     matches!(value.trim().to_ascii_lowercase().as_str(), "@round_robin" | "@random")
@@ -4750,15 +4750,12 @@ fn resolve_assignee_value(value: &str, task: &TaskDTO, config: &ResolvedConfig, 
             }
             task.assignee.clone().or_else(|| task.reporter.clone())
         }
-        "@round_robin" => resolve_round_robin(config, storage),
+        "@round_robin" => resolve_round_robin(config, storage, task),
         "@random" => resolve_random(config),
         "@least_busy" => resolve_least_busy(config, storage, task),
         _ => resolve_me_alias(normalized, Some(storage.root_path.as_path())),
     }
 }
-
-/// Global round-robin counter for cycling through project members.
-static ROUND_ROBIN_COUNTER: std::sync::LazyLock<Mutex<usize>> = std::sync::LazyLock::new(|| Mutex::new(0));
 
 /// Filter project members to exclude @-prefixed special tokens, agent
 /// profiles and words for "no one".
@@ -4772,15 +4769,9 @@ fn real_members(config: &ResolvedConfig) -> Vec<String> {
         .collect()
 }
 
-fn resolve_round_robin(config: &ResolvedConfig, _storage: &Storage) -> Option<String> {
-    let members = real_members(config);
-    if members.is_empty() {
-        return None;
-    }
-    let mut counter = ROUND_ROBIN_COUNTER.lock().unwrap_or_else(|e| e.into_inner());
-    let idx = *counter % members.len();
-    *counter = counter.wrapping_add(1);
-    Some(members[idx].clone())
+fn resolve_round_robin(config: &ResolvedConfig, storage: &Storage, task: &TaskDTO) -> Option<String> {
+    let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
+    crate::services::round_robin::next(&storage.root_path, &project, &real_members(config))
 }
 
 fn resolve_random(config: &ResolvedConfig) -> Option<String> {

@@ -561,7 +561,14 @@ The web UI describes these rules ("tell the ticket's agent …"); its rule edito
 
 ### Assignee tokens for actions
 
-- `@assignee`, `@reporter`, `@assignee_or_reporter`, `@me`
+- `@assignee`, `@reporter`: the ticket's assignee or reporter.
+- `@assignee_or_reporter`: the ticket's assignee, or its reporter when it has no assignee or an agent profile is assigned.
+- `@me`: the person running LoTaR.
+- `@round_robin`: the project's `members` in turn, in the order of the list. Each project in a tasks folder has one turn, shared by all its rules and by the CLI, the web UI, REST and MCP, and it goes on after a server restart. When the list changes, the turn goes on after the last member picked, or with whoever took their place in the list.
+- `@random`: a random one of the project's `members`.
+- `@least_busy`: the one of the project's `members` with the fewest open tickets across all projects; with equal counts, the first in the list.
+
+`@round_robin`, `@random` and `@least_busy` never pick an agent profile, and leave the assignee as it is when the project has no `members`. The `@round_robin` turn is kept per machine in `automation-round-robin.json`, in your user cache directory or in `LOTAR_AUTOMATION_STATE_DIR`. When that file can't be used, the ticket still gets a member: LoTaR warns on stderr and counts the turns in memory, so each new process starts at the first member.
 
 ### Running commands
 

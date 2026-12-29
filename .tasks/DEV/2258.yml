@@ -1,0 +1,48 @@
+title: lotar config set loses changes made at the same time, also to a lotar add with a new assignee, though each command reports success
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T06:58:19.916433+00:00
+modified: 2026-12-29T06:58:29.216881+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2256
+  - DEV-2255
+  - DEV-2253
+description: |-
+  Config changes made at the same time overwrite each other. Every command prints `Successfully updated` and exits 0, so nobody notices. Creating a ticket can also undo a config change, because a new assignee is added to the project's `members`. Found in the spare pass DEV-2256.
+
+  ## Seen
+  Installed `0.18.0-next.83`, scratch workspaces:
+  - **`config set` beside `lotar add`:** `lotar config set default_reporter @amy --project=TEST` started together with one `lotar add y --project=TEST --assignee @m1`: the setting was gone in 6 of 6 tries. One after the other, both stay.
+  - **Project config:** 4 or 5 `lotar config set` for different fields started together: 1 or 2 of them stay.
+  - **Global config:** 4 `lotar config set --global` started together: 1 stays (3 tries).
+  - **With `lotar serve` running:** the same for 4 CLI commands and for 4 `POST /api/config/set` requests; all four answer `"updated":true`, 1 stays (3 tries each).
+  - Comments, references, relationships and `sprint add` made at the same time all stayed (6 at once, one try each).
+
+  ## Cause (read in the source at `a1555b827`)
+  - `apply_config_set` in `crates/lotar-core/src/config/candidate.rs` loads the config, builds and validates a complete candidate, then writes it with `save_global_config_with_port` or `save_project_config` (`config/operations.rs`). No lock covers the read and the write. The patched YAML also takes away keys that the candidate, read earlier, doesn't have.
+  - `lotar add` writes `members` inside a `MultiFileTransaction`, under the project's lock. `config set` doesn't take that lock. The header of `crates/lotar-core/src/storage/transaction.rs` names this as a known limit: "Project config writes by non-participating commands are not lock coordinated".
+
+  ## Do
+  - Hold a storage lock (`crates/lotar-core/src/storage/safety.rs`) from reading the config to writing it: for a project's config the same lock the ticket transactions take. Check that ticket creation also reads the config it extends under that lock (`plan_project_config` in `crates/lotar-tasks/src/services/task_service.rs`).
+  - Not tried, check: `config init`, `config normalize`, and the member writes in `crates/lotar-core/src/storage/operations.rs`. Fix those here only if they lose changes too.
+  - DEV-2253 removes unused functions from the same files: start from a `main` that has it.
+
+  ## Done when
+  - [ ] A test that failed before runs parallel `config set` of different fields, on a project and with `--global`, and finds every change saved
+  - [ ] The same holds through a running server (`POST /api/config/set`)
+  - [ ] A test runs `config set` beside `lotar add` with a new assignee, and finds both the setting and the new member
+  - [ ] When two commands set the same field, the last write wins
+  - [ ] When the lock stays busy, `config set` fails with the message ticket writes use and changes nothing
+  - [ ] `--dry-run` and a set that changes nothing still write no file
+  - [ ] The commands named under "Not tried" are checked, and the result is in a comment
+  - [ ] The header of `transaction.rs` describes the new state
+history:
+- at: 2026-12-29T06:58:29.216881+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

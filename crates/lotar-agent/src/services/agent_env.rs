@@ -22,7 +22,7 @@ pub const QUEUE_DISABLE_WORKER: &str = "LOTAR_AGENT_QUEUE_DISABLE_WORKER";
 pub const WORKER_VERBOSE: &str = "LOTAR_AGENT_WORKER_VERBOSE";
 /// A program every agent command runs under.
 pub const WRAPPER: &str = "LOTAR_AGENT_WRAPPER";
-/// The folder of automation cooldown state.
+/// The folder of automation state: cooldowns and `@round_robin` turns.
 pub const AUTOMATION_STATE_DIR: &str = "LOTAR_AUTOMATION_STATE_DIR";
 /// The ssh program for agent hosts.
 pub const SSH: &str = "LOTAR_SSH";

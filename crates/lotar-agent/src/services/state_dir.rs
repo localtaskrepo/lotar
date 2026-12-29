@@ -1,5 +1,5 @@
 //! Where lotar-agent keeps state of this machine, outside any repository:
-//! the agent queue, provider usage, automation cooldowns and the check
+//! the agent queue, provider usage, automation state and the check
 //! lock's line, and how it reads `~/` in a configured path.
 
 use crate::services::agent_env;
@@ -18,7 +18,7 @@ pub fn machine() -> PathBuf {
     dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("lotar")
 }
 
-/// The folder of automation cooldown state: `LOTAR_AUTOMATION_STATE_DIR`,
+/// The folder of automation state (cooldowns, `@round_robin` turns): `LOTAR_AUTOMATION_STATE_DIR`,
 /// else the user's cache folder's `lotar`; unit tests get none, so they never
 /// touch the user's cache folder.
 pub fn automation() -> Option<PathBuf> {

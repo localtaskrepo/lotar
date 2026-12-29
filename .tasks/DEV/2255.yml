@@ -1,18 +1,22 @@
 title: lotar edit --tag, --untag and --field lose changes made at the same time, though each command reports success
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T04:59:31.165396+00:00
-modified: 2026-12-29T06:51:38.124896+00:00
+modified: 2026-12-29T06:58:37.149709+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-2257
   related:
   - DEV-1553
   - DEV-2254
   - DEV-2257
   - DEV-2249
+  - DEV-2258
+  - DEV-2256
 comments:
 - date: 2026-12-29T06:50:43.551694+00:00
   author: claude
@@ -42,6 +46,26 @@ comments:
       reason: the merge runs the full suites
     next: review
   job: job-20261229T063753.865Z-40
+- date: 2026-12-29T06:54:19.304672+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `780840404` on `agent/DEV-2255` against `main` (`f885fea9a`), `DEV-2255`, related tickets (`DEV-1553`, `DEV-2254`, `DEV-2257`, `DEV-2249`), `TaskEdit` (`crates/lotar-tasks/src/services/task_edit.rs`), `task_service.rs`, `instance_writes.rs`, `edit.rs`, `mutation.rs`, `automation_service.rs`, `budget_planner.rs`, and `docs/help/task.md`.
+    - **Done when:** all five criteria hold. Parallel `--tag`, `--untag`, and `--field` edits compose under the transaction lock directly and retry on conflict through `lotar serve`; `--dry-run` preview, `Nothing changed in`, and tag validation keep their behavior; automation rules, `loop_guard_refusal`, and `budget_planner::start` use `TaskEdit` (while `set: tags` still replaces the list and `option_set_patch` runs under the lock); `docs/help/task.md` documents the behavior.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, 89 targeted `cargo nextest run` tests, `npm run lint`, and `npm run test:changed` all passed with a clean worktree.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: 'cargo nextest run (30 tests: dev2255, dev1030, task_edit, dev99, automation rule race, budget_planner)'
+      result: passed
+    - command: 'cargo nextest run (59 tests: dev1922_edit_preview, task_noop_update, dev1553)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261229T065117.164Z-53
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0256ebefc5bfde8ded5eb66669c0bb73d6d73862747e883f3410f90693f044a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A578911de180a047bdd1c9979b88487ac189a4fc65fa73faac28da2a13c8ff63e
@@ -133,4 +157,37 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A578911de180a047bdd1c9979b88487ac189a4fc65fa73faac28da2a13c8ff63e
+- at: 2026-12-29T06:54:36.145096+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-29T06:54:36.816465+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-29T06:56:59.530696+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2257"]}'
+- at: 2026-12-29T06:58:22.608483+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2258"]}'
+- at: 2026-12-29T06:58:37.149709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2256"]}'
 fix_provider: claude
