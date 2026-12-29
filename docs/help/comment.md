@@ -110,16 +110,17 @@ lotar comment AUTH-1 --question "Rework or close?" \
   --recommend fix
 
 # Give the background with the question: saved as a comment before it
-lotar comment AUTH-1 -m "The migration takes 5 minutes; logins fail while it runs." \
+lotar comment AUTH-2 -m "The migration takes 5 minutes; logins fail while it runs." \
   --question "Go?" --option "a: Yes" --option "b: No"
 
-# Answer the last open question by its key, with a note
+# Answer a question once, in one of these three ways.
+# The last open question by its key, with a note:
 lotar comment AUTH-1 --answer fix "Keep the old endpoint"
 
-# Answer in your own words instead of an option
+# Or in your own words instead of an option:
 lotar comment AUTH-1 --answer -- "Ask me again next week"
 
-# Relay an answer given elsewhere, e.g. by the agent that read it in an inbox ticket, as the answerer
+# Or relay an answer given elsewhere, e.g. by the agent that read it in an inbox ticket, as the answerer:
 LOTAR_DEFAULT_REPORTER=mallox lotar comment AUTH-1 --answer fix --via INBOX-12 --relayed-by staff
 
 # Tasks with an open question

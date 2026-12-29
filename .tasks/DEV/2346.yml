@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T21:58:22.879023+00:00
-modified: 2026-12-29T23:54:53.523085+00:00
+modified: 2026-12-30T00:16:01.491245+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -13,6 +13,9 @@ relationships:
   related:
   - DEV-2340
   - DEV-2342
+  - DEV-1471
+  - DEV-1523
+  - DEV-2344
 comments:
 - date: 2026-12-29T23:27:58.642694+00:00
   author: claude
@@ -178,6 +181,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52638409218'
     next: The merge agent takes over in a new session
+- date: 2026-12-30T00:15:39.318083+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed: long suggestions in list fields now wrap on phones.
+
+    - **Conflict:** DEV-2342 and this ticket each added a test at the same place in `smoke/tests/ui.config-coverage.smoke.spec.ts`. Both tests are kept unchanged.
+    - **Checks:** the full CI run passed on the rebased commit `55faa0399`; `main` had not moved since.
+    - **Commits:** `ac714f977` on `main` is `55faa0399` plus pending ticket files (DEV-1523, DEV-2342, DEV-2344, DEV-2346).
+    - **Trust:** not needed, no rules or config changed.
+    - **Finding check:** `repos.ts localtaskrepo/lotar` doesn't list this finding. It lists two unrelated ones: the merged worktree DEV-1471 can be removed, and `.tasks/DEV/automation.yml` is one commit behind the copy in standards.
+    - **Follow-ups:** none left by the fix or review.
+  report:
+    commits:
+    - hash: ac714f977
+      what: long suggestions, chosen values and errors stay inside the page on phones
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52641099910'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52641099910'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52641099910'
+  job: job-20261229T235351.710Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa386cd3756dc4442e63e51152ff72a6f54498b268a53ce4bce190f06170ff020
 - attachment: config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
@@ -247,8 +276,7 @@ tags:
 - ui
 - health
 - spare
-- review-returned
-- job-paused
+- live-pending
 custom_fields:
   finding: config-form:suggestion-overflow
   provider: claudeAgent
@@ -630,4 +658,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A645ed210d5ec40d3fdc810c38c3022f97e636228c30b1ef924f93197cecb6761
+- at: 2026-12-30T00:15:45.272737+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1471","DEV-1523","DEV-2344"]}'
+- at: 2026-12-30T00:16:01.491245+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, review-returned, job-paused
+    new: ui, health, spare, live-pending
 fix_provider: claude

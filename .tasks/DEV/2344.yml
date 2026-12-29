@@ -4,13 +4,14 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T21:03:49.945914+00:00
-modified: 2026-12-29T23:52:03.039029+00:00
+modified: 2026-12-30T00:15:45.272425+00:00
 effort: 1.68pt
 relationships:
   depends_on:
   - DEV-2341
   related:
   - DEV-2341
+  - DEV-2346
 comments:
 - date: 2026-12-29T23:21:18.895975+00:00
   author: claude
@@ -216,4 +217,9 @@ history:
   - field: tags
     old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
+- at: 2026-12-30T00:15:45.272425+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2346"]}'
 fix_provider: claude
