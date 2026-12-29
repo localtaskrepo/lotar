@@ -1,11 +1,11 @@
 title: lotar git hooks install silently turns off the hooks of a global core.hooksPath, such as a secret scan, and reports success
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-29T07:49:08.597121+00:00
-modified: 2026-12-29T07:56:44.209444+00:00
+modified: 2026-12-29T08:30:53.088179+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -41,10 +41,29 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261229T075037.000Z-58
+- date: 2026-12-29T08:30:36.524042+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d9376df46` on `agent/DEV-2273` (`crates/lotar-lib/src/cli/handlers/git.rs`, `crates/lotar-lib/src/cli/args/git.rs`, `crates/lotar-lib/tests/git_hooks_install_test.rs`, `docs/help/git.md`, `docs/developers/cli.md`, `smoke/tests/cli.git-hooks.smoke.spec.ts`), plus `crates/lotar-core/src/utils/git.rs`, `DEV-2273`, and `DEV-2272`. No overlapping changes on `main`.
+    - **Done when:** All 8 criteria hold. `read_hooks_path` reads git's effective `core.hooksPath` with `--null --show-scope --show-origin --get`, refuses non-`.githooks` values from global/system/local configs without `--force` (and matches `--dry-run`), refuses worktree values even with `--force` with the unset command, guards against post-write `include.path` overrides, preserves `.git/hooks` checks when unset, isolates `HOME`/`XDG_CONFIG_HOME` in Rust and smoke tests, and updates `docs/help/git.md` and `docs/developers/cli.md`.
+    - **Checks rerun:** `npm run lint` (passed), `cargo nextest run --cargo-profile dev -E 'test(/^git_hooks_install_test::/) | test(/help/) | test(/docs/)'` (60/60 passed, including all 9 `git_hooks_install_test` cases), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts` 4/4, `smoke/tests/cli.git-hooks.smoke.spec.ts` 1/1).
+    - **Findings / tickets filed:** None.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest (git_hooks, help, docs: 60 tests)'
+      result: passed
+    - command: npm run test:changed (docLinks + cli.git-hooks smoke)
+      result: passed
+  job: job-20261229T075646.520Z-4
 references:
 - file: crates/lotar-lib/src/cli/handlers/git.rs
 - file: docs/help/git.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51e9800cf127205797be0556f1d197447ad46006feeb8bcfe7dce9d00dcc661a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ef87a089033ac82c97c24d2228bf7b5c4ba97fc41511944de108e39f08079cf
 description: |-
   `lotar git hooks install` reads only the repository's own `core.hooksPath`. When the user's global git config sets one (a common way to run a secret scan or company checks in every repository), the install replaces it for this repository and reports success. Those global hooks stop running there, and nothing says so. Found in the spare pass DEV-2272.
 
@@ -167,4 +186,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T08:28:29.770074+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ef87a089033ac82c97c24d2228bf7b5c4ba97fc41511944de108e39f08079cf
+- at: 2026-12-29T08:30:52.572443+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-29T08:30:53.088179+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

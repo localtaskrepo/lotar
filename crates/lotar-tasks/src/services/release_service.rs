@@ -17,6 +17,7 @@ use std::path::Path;
 
 use crate::api_types::{ReleaseListItem, TaskDTO, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::{TaskService, TaskUpdateContext};
 use crate::storage::filter::{DeletionFilter, TaskFilter};
 use crate::storage::layout::ArchiveFilter;
@@ -359,8 +360,9 @@ impl ReleaseService {
         let task = TaskService::get_including_deleted(storage, task_id, None)?;
         let root = storage.root_path.clone();
         if !task.archived && task.deleted_at.is_none() {
-            let releases = Self::with_release(&root, &task.releases, id, false);
-            return TaskService::update_with_receipt(storage, task_id, releases_patch(releases), TaskUpdateContext::default()).map(|_| ());
+            let edit = TaskEdit { remove_releases: vec![id], ..TaskEdit::default() };
+            let context = TaskUpdateContext { edit: Some(edit), ..TaskUpdateContext::default() };
+            return TaskService::update_with_receipt(storage, task_id, TaskUpdate::default(), context).map(|_| ());
         }
         TaskService::ensure_instance_config(storage)?;
         let _writable = crate::storage::operations::allow_archived_writes(true);
@@ -431,18 +433,25 @@ impl ReleaseService {
         }
         let record = Self::resolve(&storage.root_path, reference).map_err(in_full)?;
         let from = from.map(|from| Self::resolve(&storage.root_path, from)).transpose().map_err(in_full)?;
+        // Made on the ticket as it is stored when it is written, so changes at
+        // the same time all stay; a move without `from` replaces its releases
+        // (DEV-2257).
+        let mut patch = TaskUpdate::default();
+        let mut edit = TaskEdit::default();
+        match (action, &from) {
+            (ReleaseAssignmentAction::Move, None) => patch.releases = Some(vec![record.id]),
+            (ReleaseAssignmentAction::Remove, _) => edit.remove_releases.push(record.id),
+            (ReleaseAssignmentAction::Add | ReleaseAssignmentAction::Move, from) => {
+                edit.remove_releases.extend(from.iter().map(|from| from.id));
+                edit.add_releases.push(record.id);
+            }
+        }
         // The ticket's releases after the action; `None` when it stays as it is.
         let wanted = |storage: &Storage, task_id: &str| -> LoTaRResult<Option<Vec<u32>>> {
             let task = TaskService::get_without_progress(storage, task_id, None)?;
-            let releases = match (action, &from) {
-                (ReleaseAssignmentAction::Move, None) => vec![record.id],
-                (ReleaseAssignmentAction::Move, Some(from)) => {
-                    let kept = Self::with_release(&storage.root_path, &task.releases, from.id, false);
-                    Self::with_release(&storage.root_path, &kept, record.id, true)
-                }
-                _ => Self::with_release(&storage.root_path, &task.releases, record.id, action == ReleaseAssignmentAction::Add),
-            };
-            Ok((releases != task.releases).then_some(releases))
+            let mut wanted = patch.clone();
+            edit.compose_releases(&storage.root_path, &task.releases, &mut wanted);
+            Ok(wanted.releases.filter(|releases| *releases != task.releases))
         };
 
         // Every ticket is checked before the first write, so that a refused
@@ -467,7 +476,10 @@ impl ReleaseService {
         for task_id in task_ids {
             // Read again: automation on an earlier ticket can change this one.
             let changed = wanted(storage, &task_id).and_then(|releases| match releases {
-                Some(releases) => TaskService::update_with_receipt(storage, &task_id, releases_patch(releases), TaskUpdateContext::default()).map(|_| true),
+                Some(_) => {
+                    let context = TaskUpdateContext { edit: Some(edit.clone()), ..TaskUpdateContext::default() };
+                    TaskService::update_with_receipt(storage, &task_id, patch.clone(), context).map(|receipt| receipt.changed)
+                }
                 None => Ok(false),
             });
             match changed {
@@ -591,10 +603,6 @@ pub fn resolve_in<'a>(records: &'a [ReleaseRecord], reference: &str) -> LoTaRRes
 /// A ticket's releases as its history shows them.
 pub(crate) fn history_value(ids: &[u32]) -> Option<String> {
     (!ids.is_empty()).then(|| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", "))
-}
-
-fn releases_patch(releases: Vec<u32>) -> TaskUpdate {
-    TaskUpdate { releases: Some(releases), ..TaskUpdate::default() }
 }
 
 fn sort_records(records: &mut [ReleaseRecord]) {

@@ -1,0 +1,41 @@
+title: A job held for open prerequisites starts before the ticket's due date once they are done
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T08:36:51.061981+00:00
+modified: 2026-12-29T08:39:59.793127+00:00
+effort: 2.29pt
+description: |-
+  Found on STD-1574 (standards), 2026-12-29.
+
+  - Filed Blocked with assignee `@fix`, due 2027-01-05, depends on STD-1554. The assignment queued a job, held for the open prerequisite ("The @fix job waits for its open prerequisites: STD-1554").
+  - STD-1554 closed on 2026-12-29 at 08:35 UTC. The held job started at 08:36, a week before the due date, and could only put the ticket back.
+  - Standards' rule "Prerequisites done: continue the waiting ticket" holds a future due date, but the held job in the queue doesn't pass through it. `docs/help/automation.md` (Agent job queueing) mentions no due date.
+
+  Check: a ticket in a blocked state with a future due date and an open prerequisite, assigned to an agent; close the prerequisite: a job starts at once.
+
+  Done when: the held job waits for the due date too (or the docs say it doesn't and how to file such a ticket), with a test.
+tags:
+- health
+- spare
+custom_fields:
+  finding: agent-queue:held-job-ignores-due-date
+history:
+- at: 2026-12-29T08:37:04.668700+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T08:39:59.072028+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T08:39:59.793127+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

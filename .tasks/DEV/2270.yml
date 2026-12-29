@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-29T07:39:19.938740+00:00
-modified: 2026-12-29T07:57:48.521642+00:00
+modified: 2026-12-29T08:32:28.296643+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -78,6 +78,10 @@ comments:
       reason: the merge runs them
     next: review and merge
   job: job-20261229T074506.793Z-51
+- date: 2026-12-29T08:32:16.933039+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261229T075749.464Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbacdeb10f7bbb1aa407dc3d924ee62a2cbdbb23f6803eead0c1002eb6baeda9
 - attachment: scan-after-dark-1440.d0e62e29a19e10ce0b3a86a1bc3bea0d.png
@@ -372,4 +376,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-29T08:32:28.296643+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

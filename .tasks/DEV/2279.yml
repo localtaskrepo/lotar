@@ -1,0 +1,41 @@
+title: Test @least_busy across projects with different completion rules and tied workloads
+status: Todo
+priority: Low
+type: Chore
+reporter: codex
+assignee: '@fix'
+created: 2026-12-29T08:37:50.044724+00:00
+modified: 2026-12-29T08:40:06.941951+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2277
+description: |-
+  `docs/help/automation.md` promises the fewest open tickets across all projects, with ties going to the first member. The two Rust tests in `agent_automation_integration_test.rs` and `dev292_performance_test.rs` use one project and active tickets. Neither catches applying the destination project’s done states to every project in `active_counts_by_assignee`.
+
+  ## Done when
+  - [ ] An isolated automation test gives the first member more open tickets in a second project only. The second member gets the new ticket.
+  - [ ] Give the second member enough completed tickets to reverse that choice if counted. Use a status completed only in the second project and verify it is excluded there but counted when open in the first.
+  - [ ] At equal open counts the first configured member wins, with names in reverse alphabetical order. Assert the saved assignee and run the focused nextest cases.
+tags:
+- health
+- spare
+custom_fields:
+  finding: tests:least-busy-project-policies
+history:
+- at: 2026-12-29T08:38:19.884296+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2026-12-29T08:40:05.969456+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T08:40:06.941951+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

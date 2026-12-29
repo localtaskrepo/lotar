@@ -1,13 +1,15 @@
 //! Changes to part of a stored task: text and checkboxes of its description,
-//! single tags and custom fields, and an owner while nobody has it. They are
-//! made on the task as it is stored when the update is written, so edits at
-//! the same time all stay (DEV-1553, DEV-2255, DEV-2260).
+//! single tags, custom fields and releases, and an owner while nobody has it.
+//! They are made on the task as it is stored when the update is written, so
+//! edits at the same time all stay (DEV-1553, DEV-2255, DEV-2257, DEV-2260).
 
 use super::description_edit::DescriptionEdit;
+use super::release_service::ReleaseService;
 use crate::api_types::{TaskDTO, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::storage::task::Task;
 use crate::types::{CustomFieldValue, CustomFields, TaskStatus};
+use std::path::Path;
 
 /// Changes to make on a task as it is stored when they are applied.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -22,6 +24,9 @@ pub struct TaskEdit {
     /// Custom fields to set, or with `None` to drop; each replaces the
     /// field's other spellings.
     pub fields: Vec<(String, Option<CustomFieldValue>)>,
+    /// Taken off before `add_releases` are added.
+    pub remove_releases: Vec<u32>,
+    pub add_releases: Vec<u32>,
     pub first_owner: Option<FirstOwner>,
 }
 
@@ -74,7 +79,13 @@ impl From<DescriptionEdit> for TaskEdit {
 
 impl TaskEdit {
     pub fn is_empty(&self) -> bool {
-        self.description.is_empty() && self.add_tags.is_empty() && self.remove_tags.is_empty() && self.fields.is_empty() && self.first_owner.is_none()
+        self.description.is_empty()
+            && self.add_tags.is_empty()
+            && self.remove_tags.is_empty()
+            && self.fields.is_empty()
+            && self.remove_releases.is_empty()
+            && self.add_releases.is_empty()
+            && self.first_owner.is_none()
     }
 
     /// Add the tag changes that turn `before` into `after`.
@@ -87,6 +98,27 @@ impl TaskEdit {
     pub fn change_fields(&mut self, before: &CustomFields, after: &CustomFields) {
         self.fields.extend(before.keys().filter(|name| !after.contains_key(*name)).map(|name| (name.clone(), None)));
         self.fields.extend(after.iter().filter(|(name, value)| before.get(*name) != Some(value)).map(|(name, value)| (name.clone(), Some(value.clone()))));
+    }
+
+    /// Add the release changes that turn `before` into `after`.
+    pub fn change_releases(&mut self, before: &[u32], after: &[u32]) {
+        self.remove_releases.extend(before.iter().filter(|id| !after.contains(id)));
+        self.add_releases.extend(after.iter().filter(|id| !before.contains(id)));
+    }
+
+    /// Put the edited releases of a task that holds `stored` into `patch`.
+    /// Releases the patch sets itself are edited instead of the task's.
+    pub fn compose_releases(&self, tasks_root: &Path, stored: &[u32], patch: &mut TaskUpdate) {
+        if self.remove_releases.is_empty() && self.add_releases.is_empty() {
+            return;
+        }
+        let mut edited = patch.releases.take().unwrap_or_else(|| stored.to_vec());
+        for (ids, add) in [(&self.remove_releases, false), (&self.add_releases, true)] {
+            for id in ids {
+                edited = ReleaseService::with_release(tasks_root, &edited, *id, add);
+            }
+        }
+        patch.releases = Some(edited);
     }
 
     /// Put the edited values of the `stored` task into `patch`. Tags and
@@ -218,5 +250,22 @@ mod tests {
         assert_eq!(assignee("Done", None, None), None);
         assert_eq!(assignee("Todo", None, Some("carol")).as_deref(), Some("carol"));
         assert_eq!(assignee("Todo", None, Some("")).as_deref(), Some(""), "cleared on purpose");
+    }
+
+    #[test]
+    fn a_move_changes_only_its_own_releases_and_drops_ones_that_are_gone() {
+        let root = tempfile::tempdir().unwrap();
+        for version in ["1.1.0", "1.2.0", "1.3.0"] {
+            ReleaseService::create(root.path(), crate::storage::release::Release { version: version.into(), ..Default::default() }).unwrap();
+        }
+        let moved = |from: u32, to: u32| {
+            let edit = TaskEdit { remove_releases: vec![from], add_releases: vec![to], ..TaskEdit::default() };
+            let mut patch = TaskUpdate::default();
+            edit.compose_releases(root.path(), &[1, 3, 9], &mut patch);
+            patch.releases
+        };
+        assert_eq!(moved(1, 2), Some(vec![2, 3]));
+        // From a release to itself: it stays.
+        assert_eq!(moved(1, 1), Some(vec![1, 3]));
     }
 }

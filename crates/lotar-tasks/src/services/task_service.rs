@@ -333,9 +333,9 @@ pub struct TaskUpdateContext {
     /// `modified`, as task responses show it, equals this (an optimistic
     /// precondition, DEV-301).
     pub expected_modified: Option<String>,
-    /// Change the description, tags and custom fields, and give the task its
-    /// first owner, as it is stored when the update is written (DEV-1553,
-    /// DEV-2255, DEV-2260).
+    /// Change the description, tags, custom fields and releases, and give the
+    /// task its first owner, as it is stored when the update is written
+    /// (DEV-1553, DEV-2255, DEV-2257, DEV-2260).
     pub edit: Option<super::task_edit::TaskEdit>,
     /// Run automation on the saved task.
     pub run_automation: bool,
@@ -1594,6 +1594,7 @@ impl TaskService {
 
         if let Some(edit) = &context.edit {
             edit.compose(&(&existing).into(), &mut patch)?;
+            edit.compose_releases(&storage.root_path, &existing.releases, &mut patch);
         }
 
         let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
@@ -1812,6 +1813,7 @@ impl TaskService {
         Self::ensure_not_deleted(&existing, &id)?;
         let config = Self::resolve_config_for_mutation(&storage.root_path, &project)?;
         edit.compose(&(&existing).into(), &mut patch)?;
+        edit.compose_releases(&storage.root_path, &existing.releases, &mut patch);
         let parsed = ParsedFields::parse(&patch, &config, &existing)?;
         Self::check_people_and_tags(&storage.root_path, &project, &config, &existing, &patch, &TaskUpdateContext::default())?;
         Self::enforce_review_owner_transition(storage, &project, &id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;

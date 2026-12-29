@@ -3466,13 +3466,11 @@ fn apply_action_steps(
             apply_release_change(&storage.root_path, &mut releases, reference, false);
         }
     }
-    if patch.releases.is_none() && releases != base.releases {
-        patch.releases = Some(releases);
-    }
-
     // Added and removed on the ticket as it is stored when the rule writes, so
-    // a change made meanwhile stays; `set: tags` replaces the list (DEV-2255).
+    // a change made meanwhile stays; `set: tags` replaces the list (DEV-2255,
+    // DEV-2257).
     let mut edit = TaskEdit::default();
+    edit.change_releases(&base.releases, &releases);
     if action.set.as_ref().is_some_and(|set| set.tags.is_some() || set.labels.is_some()) {
         patch.tags = (updated_tags != base.tags).then_some(updated_tags);
     } else {
@@ -5031,6 +5029,47 @@ mod dev21_cross_root_dependency_tests {
             assert_eq!(saved.tags, tags, "{rule}");
             assert_eq!(saved.custom_fields.get("theirs").and_then(|value| value.as_str()), late, "{rule}");
             assert_eq!(saved.custom_fields.get("ours").and_then(|value| value.as_str()), fields, "{rule}");
+        }
+    }
+
+    /// A release added between a rule's read and its write stays (DEV-2257).
+    #[test]
+    fn a_rule_keeps_a_release_added_while_it_runs() {
+        use crate::services::release_service::ReleaseService;
+        for (rule, releases) in [("add:\n  release: 1.2.0", vec![1, 2, 3]), ("remove:\n  release: 1.1.0", vec![3])] {
+            let temp = tempfile::tempdir().unwrap();
+            let workspace = temp.path().join("workspace");
+            write_config(&workspace, "Done");
+            write_task(&workspace, "PX", 1, "Todo");
+            let root = workspace.join(".tasks");
+            for version in ["1.1.0", "1.2.0", "1.3.0"] {
+                ReleaseService::create(&root, crate::storage::release::Release { version: version.into(), ..Default::default() }).unwrap();
+            }
+            let mut storage = Storage { root_path: root.clone() };
+            let add = |root: &Path, id: u32| {
+                let edit = TaskEdit { add_releases: vec![id], ..TaskEdit::default() };
+                let context = TaskUpdateContext { edit: Some(edit), ..TaskUpdateContext::automation_disabled() };
+                TaskService::update_with_context(&mut Storage { root_path: root.to_path_buf() }, "PX-1", TaskUpdate::default(), context).unwrap()
+            };
+            let current = add(&root, 1);
+            let config = TaskService::resolve_config_for_project(&root, "PX");
+            let action: AutomationAction = serde_yaml_ng::from_str(rule).unwrap();
+            let late_root = root.clone();
+            action_read_barrier::install(move || {
+                add(&late_root, 3);
+            });
+            let context = AutomationActionContext {
+                event: AutomationEvent::Updated,
+                job: None,
+                previous: None,
+                comment: None,
+                unblocked_by: Vec::new(),
+                rule: String::new(),
+                vars: Vec::new(),
+                keep_assignee: false,
+            };
+            apply_action(&mut storage, &current, &config, &action, &context).unwrap();
+            assert_eq!(TaskService::get(&storage, "PX-1", None).unwrap().releases, releases, "{rule}");
         }
     }
 

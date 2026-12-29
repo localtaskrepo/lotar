@@ -1,12 +1,55 @@
 title: 'Spare pass (2026-12-25T07, round 119): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T07:59:16.733384+00:00
-modified: 2026-12-29T07:59:22.041766+00:00
+modified: 2026-12-29T08:39:07.970005+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2279
+  - DEV-2280
+  - DEV-123
+  - DEV-1473
+  - DEV-1523
+comments:
+- date: 2026-12-29T08:38:36.848996+00:00
+  author: codex
+  text: |-
+    Two gaps filed. No code change or commit needed at `2fc604f25`.
+
+    - `scorecard.ts` counted 708 finished in seven days. Checked open tickets for duplicates.
+    - `repos.ts lotar` flagged merged DEV-1473 worktree, `.tasks/DEV/automation.yml` drift and overdue DEV-1523. Left cleanup and config to repo health.
+    - GitHub Dependabot, code scanning and `npm audit` each showed zero. Newer jsdom, vue-router, Mermaid and TypeScript stay with dependency passes and DEV-123.
+    - Compared `automation_service.rs` and `locked_file.rs` with tests and `docs/help/automation.md`. No separate cleanup needed.
+
+    Filed: DEV-2279, DEV-2280
+  report:
+    checks:
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: three maintenance findings
+    - command: npm audit --ignore-scripts
+      result: passed
+    - command: npm outdated --long
+      result: failed
+      reason: four newer versions
+    - command: git diff --check
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: ticket-only pass
+    - command: npm run test:changed
+      result: not_run
+      reason: no changed files
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Planner can pick up both follow-ups.
+  job: job-20261229T075922.940Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A947b17f7763f88ba16c4c2b9ff90f3dab1da4f60778dbbc710fcf18b1743c175
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +81,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T08:35:59.347804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T08:36:03.289993+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A947b17f7763f88ba16c4c2b9ff90f3dab1da4f60778dbbc710fcf18b1743c175
+- at: 2026-12-29T08:37:58.158188+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2279"]}'
+- at: 2026-12-29T08:38:18.579364+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2280"]}'
+- at: 2026-12-29T08:38:40.438101+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1473","DEV-1523"]}'
+- at: 2026-12-29T08:39:07.970005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: codex

@@ -1,0 +1,41 @@
+title: Explain when @round_robin resets saved turns and when it falls back to memory
+status: Todo
+priority: Low
+type: Chore
+reporter: codex
+assignee: '@fix'
+created: 2026-12-29T08:38:09.486827+00:00
+modified: 2026-12-29T08:40:13.012409+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2277
+description: |-
+  `docs/help/automation.md:571` describes one failure mode for an unusable state file. In `crates/lotar-agent/src/services/locked_file.rs`, malformed JSON reads as an empty map. The next pick replaces the file, resetting saved turns for other projects too. The test `a_turn_that_cannot_be_read_or_written_still_gives_a_member` in `dev2249_round_robin_test.rs` explicitly expects the second CLI invocation to pick Bob after malformed JSON.
+
+  ## Done when
+  - [ ] Help explains that malformed JSON resets the shared rotation state on the next successful write, then subsequent processes continue the new rotation.
+  - [ ] Distinguish lock or I/O failures that warn on stderr and use process-local turns. Keep the state location and override accurate.
+  - [ ] Check both examples against the existing test and implementation. No change to runtime behavior.
+tags:
+- health
+- spare
+custom_fields:
+  finding: docs:round-robin-invalid-state
+history:
+- at: 2026-12-29T08:38:32.211936+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2026-12-29T08:40:12.093018+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-29T08:40:13.012409+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

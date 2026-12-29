@@ -1,11 +1,11 @@
 title: MCP sprint tools answer a refused call with command-line flags (--allow-closed, --sprint) that they don't accept
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T07:58:07.831586+00:00
-modified: 2026-12-29T08:00:25.486322+00:00
+modified: 2026-12-29T08:40:14.145560+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
 references:
 - code: crates/lotar-tasks/src/services/sprint_assignment.rs#521-534
 - file: crates/lotar-lib/src/mcp/server/handlers/sprints.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fde404a9942d51658e7929abec5223cc983f5ce5adf81480f579b145a817875
 description: |-
   When an agent uses the MCP sprint tools and lotar refuses the call, the error tells it to pass a command-line flag. The tools have no such flag and refuse unknown parameters, so following the advice as written fails again. Found in the spare pass DEV-2274.
 
@@ -74,3 +75,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T08:40:10.139533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T08:40:14.145560+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fde404a9942d51658e7929abec5223cc983f5ce5adf81480f579b145a817875

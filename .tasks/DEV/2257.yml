@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T06:50:16.635011+00:00
-modified: 2026-12-29T07:46:09.310501+00:00
+modified: 2026-12-29T08:24:02.395738+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -78,9 +78,30 @@ comments:
       result: not_run
       reason: merge runs the full suites
   job: job-20261229T073530.544Z-43
+- date: 2026-12-29T08:23:57.716941+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2257` onto `main` conflicts in `crates/lotar-lib/src/services/instance_writes.rs`, `crates/lotar-tasks/src/services/task_edit.rs`, `crates/lotar-tasks/src/services/task_service.rs`; lotar aborted the rebase, `agent/DEV-2257` is unchanged.
+
+    - Rebased `agent/DEV-2257` onto `main` (`b9e183278a13`): `cb5d560c8b1c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 27 min on `cb5d560c8b1c`: https://github.com/localtaskrepo/lotar/actions/runs/52477152429
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477152429'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477152429'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477152429'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9648b53cf289538cbbfe44faebd8821849492d7d74295181f4f8c0321b20f44b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17dc9c3933e4d8eb42c5051c6098f582a2634bdffc5a1ddb2db87690ffd72dfc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e64c9501495912492f1b52949030a8d8f56f56459cebf14d1f8b153f5e5d64
 description: |-
   Found while doing DEV-2255: releases have the same fault its tags and fields had.
 
@@ -207,4 +228,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2266"]}'
+- at: 2026-12-29T08:24:02.395738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45e64c9501495912492f1b52949030a8d8f56f56459cebf14d1f8b153f5e5d64
 fix_provider: claude

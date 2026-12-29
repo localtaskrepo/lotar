@@ -1,11 +1,10 @@
 title: lotar status replaces an assignee set at the same moment with the current user, though both commands report success
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:03:59.087849+00:00
-modified: 2026-12-29T07:39:12.528652+00:00
+modified: 2026-12-29T08:26:28.120412+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2259
   - DEV-2255
   - DEV-2257
+  - DEV-1523
 comments:
 - date: 2026-12-29T07:07:54.032980+00:00
   author: claude
@@ -84,9 +84,45 @@ comments:
       result: not_run
       reason: full suites run in merge
   job: job-20261229T072954.452Z-38
+- date: 2026-12-29T08:23:52.354974+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2260` is in `main`.
+
+    - Rebased `agent/DEV-2260` onto `main` (`b9e183278a13`): `aa2bb336b63f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 24 min on `aa2bb336b63f`: https://github.com/localtaskrepo/lotar/actions/runs/52477066479
+    - Fast-forwarded `main` to `aa2bb336b63f`
+    - Amended the pending `.tasks` changes into the merged commit: `2fc604f25da1`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2fc604f25
+      what: DEV-2260 lotar status replaces an assignee set at the same moment with the current user, though both commands report success
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477066479'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477066479'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52477066479'
+- date: 2026-12-29T08:26:10.174747+00:00
+  author: automation
+  text: DEV-2260 is on main (`@localtaskrepo/lotar` at `2fc604f25`, `step lotar` at `2fc604f25`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2fc604f25da1d1d4825571b3eabdfba121483801
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf527455b2ab6ad082f8bf26d885b1984368005884cc20dbed87b8413d31ba78
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A586b6d12e2859c78df271e7b568c1145821f02baf8638b83d34e42bf0935188f
+releases:
+- 34
 description: |-
   When someone assigns an unassigned ticket while `lotar status` moves it out of its first status, the named person is replaced by the current user. Both commands print success and exit 0, so nobody notices. Found in the spare pass DEV-2259.
 
@@ -214,5 +250,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-29T08:23:56.482330+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-29T08:26:09.331115+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T08:26:11.242403+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T08:26:13.149660+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-29T08:26:15.298595+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T08:26:27.627599+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T08:26:28.120412+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

@@ -76,6 +76,8 @@ When several release files share a label, naming it is an error that lists them 
 
 `--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). A selection that finds no ticket, with none named, changes nothing and exits with code 1, and so does a query that excludes a [misspelled filter](./list.md#filters-in-the-query) such as `-asignee:bob`, also when tickets are named. Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation. Only a release delete's changes to archived and deleted tickets run no rule.
 
+`add` and `remove` change the ticket's releases as they are stored when the change is written, so changes at the same time all stay. A `move` replaces them, also one added just before.
+
 A ticket can still name a release that is gone, for example because its file was removed by hand. `add` and `remove` drop that ID when they change the ticket. Naming a release that doesn't exist is an error.
 
 All tickets are checked before the first change. When one is unknown, deleted or archived, `add`, `move` and `remove` report it and change no ticket, over REST and MCP too. `--force-archived` (REST `?force_archived=true`, MCP `force_archived: true`) lets archived tickets through. If saving a ticket fails after the checks, such as on a full disk or because an automation rule refuses it, the tickets changed before it stay changed and the error names them: `Stopped at APP-14 after changing APP-12: ...`.
