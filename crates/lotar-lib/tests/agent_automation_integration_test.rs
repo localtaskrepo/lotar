@@ -2057,6 +2057,94 @@ automation:
     assert_eq!(refreshed.assignee.as_deref(), Some("bob"), "should assign to least busy member (bob has 0 active tasks, alice has 3)");
 }
 
+/// A workspace for `@least_busy` across projects: `Shipped` is open in AAA and done in BBB. The members are in
+/// reverse alphabetical order, so a pick by name differs from a pick by list position.
+#[cfg(unix)]
+fn least_busy_two_project_fixtures() -> TestFixtures {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, "default:\n  members: [zoe, adam]\nissue:\n  states: [Todo, Shipped, Done]\n  done_states: [Done]\n");
+    for (project, done_states) in [("AAA", "[Done]"), ("BBB", "[Shipped, Done]")] {
+        let dir = fixtures.tasks_root.join(project);
+        fs::create_dir_all(&dir).expect("create project dir");
+        fixtures.create_config_in_dir(&dir, &format!("issue:\n  done_states: {done_states}\n"));
+    }
+    let automation_yaml = r#"
+automation:
+  rules:
+    - name: Least busy assign
+      when:
+        assignee: { exists: false }
+      on:
+        created:
+          set:
+            assignee: "@least_busy"
+"#;
+    AutomationService::set(&fixtures.tasks_root, None, automation_yaml).expect("set automation");
+    fixtures
+}
+
+/// Creates a ticket and returns its saved assignee. The reporter is named because a new ticket's reporter joins
+/// the members.
+#[cfg(unix)]
+fn create_and_read_assignee(storage: &mut lotar::storage::manager::Storage, project: &str, status: &str, assignee: Option<&str>) -> Option<String> {
+    let created = TaskService::create(
+        storage,
+        TaskCreate {
+            title: format!("{project} {status}"),
+            project: Some(project.to_string()),
+            status: Some(status.into()),
+            reporter: Some("zoe".to_string()),
+            assignee: assignee.map(str::to_string),
+            ..Default::default()
+        },
+    )
+    .expect("create task");
+    let saved = TaskService::get(storage, &created.id, None).expect("get task");
+    assert_eq!(saved.status.as_str(), status);
+    saved.assignee
+}
+
+/// DEV-2279: `@least_busy` counts open tickets of every project, each by its own project's `issue.done_states`.
+#[cfg(unix)]
+#[test]
+fn assignment_strategy_least_busy_uses_each_projects_done_states() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = least_busy_two_project_fixtures();
+    let mut storage = fixtures.create_storage();
+
+    for _ in 0..2 {
+        create_and_read_assignee(&mut storage, "BBB", "Todo", Some("zoe"));
+    }
+    for _ in 0..3 {
+        create_and_read_assignee(&mut storage, "BBB", "Shipped", Some("adam"));
+    }
+    let picked = create_and_read_assignee(&mut storage, "AAA", "Todo", None);
+    assert_eq!(picked.as_deref(), Some("adam"), "zoe has 2 open in BBB; adam's 3 Shipped there are done");
+
+    // The same status is open in AAA: adam now has 3 open tickets against zoe's 2.
+    for _ in 0..2 {
+        create_and_read_assignee(&mut storage, "AAA", "Shipped", Some("adam"));
+    }
+    let picked = create_and_read_assignee(&mut storage, "AAA", "Todo", None);
+    assert_eq!(picked.as_deref(), Some("zoe"), "adam's 2 Shipped in AAA are open, so adam has 3 open and zoe 2");
+}
+
+/// DEV-2279: with equal open counts `@least_busy` picks the first configured member, not the first name.
+#[cfg(unix)]
+#[test]
+fn assignment_strategy_least_busy_gives_ties_to_the_first_member() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = least_busy_two_project_fixtures();
+    let mut storage = fixtures.create_storage();
+
+    create_and_read_assignee(&mut storage, "AAA", "Todo", Some("adam"));
+    create_and_read_assignee(&mut storage, "BBB", "Todo", Some("zoe"));
+    let picked = create_and_read_assignee(&mut storage, "AAA", "Todo", None);
+    assert_eq!(picked.as_deref(), Some("zoe"), "one open ticket each: the first member in the list wins");
+}
+
 /// Sprint condition: `sprint: { exists: false }` matches tasks not in any sprint.
 /// Sprint action: `add: { sprint: "@active" }` adds the task to the active sprint.
 #[cfg(unix)]

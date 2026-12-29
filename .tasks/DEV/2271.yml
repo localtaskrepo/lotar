@@ -1,11 +1,11 @@
 title: Saving a list on the web Configuration page removes entries added since the page loaded, such as a new member, without a warning
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T10:02:10.585127+00:00
+modified: 2026-12-29T10:54:43.432951+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -17,6 +17,7 @@ relationships:
   - DEV-2283
   - DEV-2287
   - DEV-2284
+  - DEV-2305
 comments:
 - date: 2026-12-29T09:31:43.384050+00:00
   author: claude
@@ -29,8 +30,147 @@ comments:
 - date: 2026-12-29T09:56:15.643668+00:00
   author: claude
   text: DEV-2287 removes the unused `globalToggleSummary` from `view/composables/useConfigForm.ts`, four lines of `view/pages/ConfigView.vue` and the People, Scanning and Automation config sections. It changes nothing else in `ConfigView.vue` or `useConfigForm.ts`, so this ticket's save, load and conflict-notice edits should merge cleanly.
+- date: 2026-12-29T10:54:17.278381+00:00
+  author: claude
+  text: |-
+    A save on the Configuration, Scan or Sync page can no longer remove an entry someone else added since the page read the settings. The save is refused, the file stays as it is and your edits stay on screen.
+
+    - **What you see:** "The settings changed since this page loaded", with a "Reload settings" button. Reloading on the Configuration page asks first, because it discards your edits.
+    - **Settings and rules saved together:** when one is refused, the page says which part was saved.
+    - **How:** the page sends the version of the config file it loaded (`expected_version`) with `POST /api/config/set`. If the file was changed, created or deleted since, the answer is 409. The check and the write share one lock. Scripts that don't send a version work as before.
+    - **Sync page:** adding, editing or removing a remote also sends the version it has just read.
+    - **Also fixed:** after a save, the Configuration page loaded the automation rules twice, and the late answer could replace your next edit.
+
+    **Evidence**
+    - Before the fix, all 12 browser runs reported success and lost the other entry. The new notice appears in all 12 runs after it.
+    - 8 of the 9 new REST tests and 8 UI specs failed before the fix; all pass now.
+    - One of the new Scan smoke tests failed once at first: it clicked before the settings had loaded. I reproduced that with a slow project list and fixed the test. The three smoke specs then passed 5 times in a row.
+    - In a run of 1118 Rust tests, `dev2143_a_merge_the_check_lock_holds_claims_nothing` failed once and passed when rerun. This change doesn't touch it; it shares a lock file in `/tmp` with other sessions.
+
+    **Overlap:** none with main. It also merges cleanly with the branch of DEV-2287.
+
+    **Follow-up:** DEV-2305 (Low): edits made in the short time while settings still load or save are lost.
+
+
+    ### Configuration page, before
+
+    ![Configuration page before, light, 1920](attachment:config-settings-conflict-before-light-1920.5885ace977e1e3127f95f352eebf903a.png)
+    ![Configuration page before, light, 1440](attachment:config-settings-conflict-before-light-1440.9bbdb6f737cd63540d6fcbf0adc0051b.png)
+    ![Configuration page before, light, 390](attachment:config-settings-conflict-before-light-390.24f1ec6410230a467266433df4eb1a94.png)
+    ![Configuration page before, light, 390, one screen](attachment:viewport-config-settings-conflict-before-light-390.5aa4461e7ac0684024404bba4dad7f2c.png)
+    ![Configuration page before, dark, 1920](attachment:config-settings-conflict-before-dark-1920.76e709cf9fa1bc9a40eff452b4239a34.png)
+    ![Configuration page before, dark, 1440](attachment:config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png)
+    ![Configuration page before, dark, 390](attachment:config-settings-conflict-before-dark-390.f2acf3fa132598f271d379be6f5d6864.png)
+    ![Configuration page before, dark, 390, one screen](attachment:viewport-config-settings-conflict-before-dark-390.5564effa033ccdf34ed9d548b31ef773.png)
+
+    ### Configuration page, after
+
+    ![Configuration page after, light, 1920](attachment:config-settings-conflict-after-light-1920.accddc2778b17b09ee5ad11ba022801e.png)
+    ![Configuration page after, light, 1440](attachment:config-settings-conflict-after-light-1440.81095221ccb5b1d0bcee9ef0f8877550.png)
+    ![Configuration page after, light, 390](attachment:config-settings-conflict-after-light-390.b34446f229ccdc05f664bebd11d07923.png)
+    ![Configuration page after, light, 390, one screen](attachment:viewport-config-settings-conflict-after-light-390.f30e0e7f6ee54ce49fc54be90451a7bb.png)
+    ![Configuration page after, dark, 1920](attachment:config-settings-conflict-after-dark-1920.77cbc0ac19cd09fcf7bdbf38f2bb470d.png)
+    ![Configuration page after, dark, 1440](attachment:config-settings-conflict-after-dark-1440.1113e1bf51585ba50ef076e70863fe3c.png)
+    ![Configuration page after, dark, 390](attachment:config-settings-conflict-after-dark-390.be078f33f5c0e8ef0d7be246be55acf2.png)
+    ![Configuration page after, dark, 390, one screen](attachment:viewport-config-settings-conflict-after-dark-390.b48ffdac0cfcd2ef9b92298addd3176d.png)
+
+    ### Scan page, before
+
+    ![Scan page before, light, 1920](attachment:scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png)
+    ![Scan page before, light, 1440](attachment:scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png)
+    ![Scan page before, light, 390](attachment:scan-settings-conflict-before-light-390.4289dcb581e8ee057157a24149d910dc.png)
+    ![Scan page before, light, 390, one screen](attachment:viewport-scan-settings-conflict-before-light-390.840ca658fd87f7c2f993ff5366c83e15.png)
+    ![Scan page before, dark, 1920](attachment:scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png)
+    ![Scan page before, dark, 1440](attachment:scan-settings-conflict-before-dark-1440.7f30ff0298db5641977e79cbab4f3e82.png)
+    ![Scan page before, dark, 390](attachment:scan-settings-conflict-before-dark-390.f28d137ed4e5a4b8dd35a28ce3b713d0.png)
+    ![Scan page before, dark, 390, one screen](attachment:viewport-scan-settings-conflict-before-dark-390.257e0446d52276f0ccc84b5327d37d15.png)
+
+    ### Scan page, after
+
+    ![Scan page after, light, 1920](attachment:scan-settings-conflict-after-light-1920.a899384d774fcb29eb077f817c3ea72d.png)
+    ![Scan page after, light, 1440](attachment:scan-settings-conflict-after-light-1440.8eb4ab076477157936787d55c08a48d3.png)
+    ![Scan page after, light, 390](attachment:scan-settings-conflict-after-light-390.e96d4cd1fe72896a55f990738a308caa.png)
+    ![Scan page after, light, 390, one screen](attachment:viewport-scan-settings-conflict-after-light-390.f18f3afe0b3505af98973f6d7c78bedf.png)
+    ![Scan page after, dark, 1920](attachment:scan-settings-conflict-after-dark-1920.ca23de9fc90ddbf94c05ac03a1a1cfc6.png)
+    ![Scan page after, dark, 1440](attachment:scan-settings-conflict-after-dark-1440.46e69614a627188615286b3ce60a6fa1.png)
+    ![Scan page after, dark, 390](attachment:scan-settings-conflict-after-dark-390.0aa708253c106c1e13b43c74b95de268.png)
+    ![Scan page after, dark, 390, one screen](attachment:viewport-scan-settings-conflict-after-dark-390.03b292857d1696c2171ae9576778c74a.png)
+  report:
+    commits:
+    - hash: e8f7dcee9c8533e3f71096d9afd5e17153851c39
+      what: the whole change, one signed commit on agent/DEV-2271, not pushed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 2344 unit and 129 smoke tests; one smoke test's wait was changed afterwards and rerun
+    - command: cargo nextest, the 9 DEV-2271 REST tests
+      result: passed
+    - command: smoke specs for config, scan and automation, 5 repeats
+      result: passed
+    - command: npm run test:agent and the full smoke suite
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261229T095447.885Z-4
+- date: 2026-12-29T10:54:40.582314+00:00
+  author: automation
+  text: |-
+    Screenshot check: 16 missing, 4 views (STD-1041)
+
+    - `viewport-config-settings-conflict-before-light-1920`
+    - `viewport-config-settings-conflict-before-light-1440`
+    - `viewport-config-settings-conflict-before-dark-1920`
+    - `viewport-config-settings-conflict-before-dark-1440`
+    - `viewport-config-settings-conflict-after-light-1920`
+    - `viewport-config-settings-conflict-after-light-1440`
+    - `viewport-config-settings-conflict-after-dark-1920`
+    - `viewport-config-settings-conflict-after-dark-1440`
+    - `viewport-scan-settings-conflict-before-light-1920`
+    - `viewport-scan-settings-conflict-before-light-1440`
+    - `viewport-scan-settings-conflict-before-dark-1920`
+    - `viewport-scan-settings-conflict-before-dark-1440`
+    - `viewport-scan-settings-conflict-after-light-1920`
+    - `viewport-scan-settings-conflict-after-light-1440`
+    - `viewport-scan-settings-conflict-after-dark-1920`
+    - `viewport-scan-settings-conflict-after-dark-1440`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width
+  job: job-20261229T105435.761Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
+- attachment: config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png
+- attachment: config-settings-conflict-before-dark-1920.76e709cf9fa1bc9a40eff452b4239a34.png
+- attachment: config-settings-conflict-before-dark-390.f2acf3fa132598f271d379be6f5d6864.png
+- attachment: config-settings-conflict-before-light-1440.9bbdb6f737cd63540d6fcbf0adc0051b.png
+- attachment: config-settings-conflict-before-light-1920.5885ace977e1e3127f95f352eebf903a.png
+- attachment: config-settings-conflict-before-light-390.24f1ec6410230a467266433df4eb1a94.png
+- attachment: scan-settings-conflict-before-dark-1440.7f30ff0298db5641977e79cbab4f3e82.png
+- attachment: scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png
+- attachment: scan-settings-conflict-before-dark-390.f28d137ed4e5a4b8dd35a28ce3b713d0.png
+- attachment: scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png
+- attachment: scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png
+- attachment: scan-settings-conflict-before-light-390.4289dcb581e8ee057157a24149d910dc.png
+- attachment: viewport-config-settings-conflict-before-dark-390.5564effa033ccdf34ed9d548b31ef773.png
+- attachment: viewport-config-settings-conflict-before-light-390.5aa4461e7ac0684024404bba4dad7f2c.png
+- attachment: viewport-scan-settings-conflict-before-dark-390.257e0446d52276f0ccc84b5327d37d15.png
+- attachment: viewport-scan-settings-conflict-before-light-390.840ca658fd87f7c2f993ff5366c83e15.png
+- attachment: config-settings-conflict-after-dark-1440.1113e1bf51585ba50ef076e70863fe3c.png
+- attachment: config-settings-conflict-after-dark-1920.77cbc0ac19cd09fcf7bdbf38f2bb470d.png
+- attachment: config-settings-conflict-after-dark-390.be078f33f5c0e8ef0d7be246be55acf2.png
+- attachment: config-settings-conflict-after-light-1440.81095221ccb5b1d0bcee9ef0f8877550.png
+- attachment: config-settings-conflict-after-light-1920.accddc2778b17b09ee5ad11ba022801e.png
+- attachment: config-settings-conflict-after-light-390.b34446f229ccdc05f664bebd11d07923.png
+- attachment: scan-settings-conflict-after-dark-1440.46e69614a627188615286b3ce60a6fa1.png
+- attachment: scan-settings-conflict-after-dark-1920.ca23de9fc90ddbf94c05ac03a1a1cfc6.png
+- attachment: scan-settings-conflict-after-dark-390.0aa708253c106c1e13b43c74b95de268.png
+- attachment: scan-settings-conflict-after-light-1440.8eb4ab076477157936787d55c08a48d3.png
+- attachment: scan-settings-conflict-after-light-1920.a899384d774fcb29eb077f817c3ea72d.png
+- attachment: scan-settings-conflict-after-light-390.e96d4cd1fe72896a55f990738a308caa.png
+- attachment: viewport-config-settings-conflict-after-dark-390.b48ffdac0cfcd2ef9b92298addd3176d.png
+- attachment: viewport-config-settings-conflict-after-light-390.f30e0e7f6ee54ce49fc54be90451a7bb.png
+- attachment: viewport-scan-settings-conflict-after-dark-390.03b292857d1696c2171ae9576778c74a.png
+- attachment: viewport-scan-settings-conflict-after-light-390.f18f3afe0b3505af98973f6d7c78bedf.png
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -49,22 +189,23 @@ description: |-
   - DEV-2266 adds a version check for the automation rules (`POST /api/automation/set`), also on this page. Start after it has merged and reuse its approach and message.
 
   ## Done when
-  - [ ] The problem is reproduced in a browser before the fix, or a comment says why it can't happen there
-  - [ ] A caller can send the version of the config it read with `POST /api/config/set`. When that scope's file (global or project) has changed since, was created or was deleted, the answer is 409, says so, and the file stays as it is
-  - [ ] A save without that field works as today, so existing scripts keep working
-  - [ ] The comparison and the write happen under one lock
-  - [ ] The Configuration page sends the version it loaded. On a 409 it says that the settings changed since the page loaded, keeps the unsaved edits on screen and offers to reload
-  - [ ] When settings and automation rules are saved together and one is refused, the page says which part was saved
-  - [ ] A second save right after a successful one works without a manual reload
-  - [ ] Tests that failed before the fix cover the lost member over REST and the message on the page
-  - [ ] The Rust and TypeScript types, `docs/openapi.json` and `docs/help/api-quick-reference.md` describe it
+  - [x] The problem is reproduced in a browser before the fix, or a comment says why it can't happen there
+  - [x] A caller can send the version of the config it read with `POST /api/config/set`. When that scope's file (global or project) has changed since, was created or was deleted, the answer is 409, says so, and the file stays as it is
+  - [x] A save without that field works as today, so existing scripts keep working
+  - [x] The comparison and the write happen under one lock
+  - [x] The Configuration page sends the version it loaded. On a 409 it says that the settings changed since the page loaded, keeps the unsaved edits on screen and offers to reload
+  - [x] When settings and automation rules are saved together and one is refused, the page says which part was saved
+  - [x] A second save right after a successful one works without a manual reload
+  - [x] Tests that failed before the fix cover the lost member over REST and the message on the page
+  - [x] The Rust and TypeScript types, `docs/openapi.json` and `docs/help/api-quick-reference.md` describe it
 
-  - [ ] The Scan page sends the version it loaded with its scanner settings too, and shows the same message on a 409 (comment from DEV-2284)
-  - [ ] Adding, editing or removing a remote on the Sync page sends the version of the config it has just read, which closes the short gap between its read and its write
+  - [x] The Scan page sends the version it loaded with its scanner settings too, and shows the same message on a 409 (comment from DEV-2284)
+  - [x] Adding, editing or removing a remote on the Sync page sends the version of the config it has just read, which closes the short gap between its read and its write
 tags:
 - web-ui
 - spare
 - ui
+- shots-returned
 history:
 - at: 2026-12-29T07:39:32.397017+00:00
   actor: claude
@@ -128,3 +269,248 @@ history:
   - field: tags
     old: web-ui, spare
     new: web-ui, spare, ui
+- at: 2026-12-29T10:53:16.237453+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png
+- at: 2026-12-29T10:53:16.503880+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-before-dark-1920.76e709cf9fa1bc9a40eff452b4239a34.png
+- at: 2026-12-29T10:53:16.712404+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-before-dark-390.f2acf3fa132598f271d379be6f5d6864.png
+- at: 2026-12-29T10:53:16.914718+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-before-light-1440.9bbdb6f737cd63540d6fcbf0adc0051b.png
+- at: 2026-12-29T10:53:17.098822+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-before-light-1920.5885ace977e1e3127f95f352eebf903a.png
+- at: 2026-12-29T10:53:17.344053+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-before-light-390.24f1ec6410230a467266433df4eb1a94.png
+- at: 2026-12-29T10:53:17.575140+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-before-dark-1440.7f30ff0298db5641977e79cbab4f3e82.png
+- at: 2026-12-29T10:53:32.006049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-before-dark-1920.176fe1d660c4e2131568b3436a8abf53.png
+- at: 2026-12-29T10:53:32.181049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-before-dark-390.f28d137ed4e5a4b8dd35a28ce3b713d0.png
+- at: 2026-12-29T10:53:32.372871+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png
+- at: 2026-12-29T10:53:32.555959+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png
+- at: 2026-12-29T10:53:32.727518+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-before-light-390.4289dcb581e8ee057157a24149d910dc.png
+- at: 2026-12-29T10:53:32.906966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-before-dark-390.5564effa033ccdf34ed9d548b31ef773.png
+- at: 2026-12-29T10:53:33.080999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-before-light-390.5aa4461e7ac0684024404bba4dad7f2c.png
+- at: 2026-12-29T10:53:33.243159+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-before-dark-390.257e0446d52276f0ccc84b5327d37d15.png
+- at: 2026-12-29T10:53:33.415402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-before-light-390.840ca658fd87f7c2f993ff5366c83e15.png
+- at: 2026-12-29T10:53:33.584431+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-after-dark-1440.1113e1bf51585ba50ef076e70863fe3c.png
+- at: 2026-12-29T10:53:33.755895+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-after-dark-1920.77cbc0ac19cd09fcf7bdbf38f2bb470d.png
+- at: 2026-12-29T10:53:33.939001+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-after-dark-390.be078f33f5c0e8ef0d7be246be55acf2.png
+- at: 2026-12-29T10:53:34.116694+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-after-light-1440.81095221ccb5b1d0bcee9ef0f8877550.png
+- at: 2026-12-29T10:53:34.301545+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-after-light-1920.accddc2778b17b09ee5ad11ba022801e.png
+- at: 2026-12-29T10:53:34.476852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-settings-conflict-after-light-390.b34446f229ccdc05f664bebd11d07923.png
+- at: 2026-12-29T10:53:34.648887+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-after-dark-1440.46e69614a627188615286b3ce60a6fa1.png
+- at: 2026-12-29T10:53:34.818659+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-after-dark-1920.ca23de9fc90ddbf94c05ac03a1a1cfc6.png
+- at: 2026-12-29T10:53:34.999942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-after-dark-390.0aa708253c106c1e13b43c74b95de268.png
+- at: 2026-12-29T10:53:35.178433+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-after-light-1440.8eb4ab076477157936787d55c08a48d3.png
+- at: 2026-12-29T10:53:35.356359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-after-light-1920.a899384d774fcb29eb077f817c3ea72d.png
+- at: 2026-12-29T10:53:35.540884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-settings-conflict-after-light-390.e96d4cd1fe72896a55f990738a308caa.png
+- at: 2026-12-29T10:53:35.722657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-after-dark-390.b48ffdac0cfcd2ef9b92298addd3176d.png
+- at: 2026-12-29T10:53:35.891559+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-settings-conflict-after-light-390.f30e0e7f6ee54ce49fc54be90451a7bb.png
+- at: 2026-12-29T10:53:36.068863+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-after-dark-390.03b292857d1696c2171ae9576778c74a.png
+- at: 2026-12-29T10:53:36.237407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-scan-settings-conflict-after-light-390.f18f3afe0b3505af98973f6d7c78bedf.png
+- at: 2026-12-29T10:53:47.894548+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2305"]}'
+- at: 2026-12-29T10:53:57.404167+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:53:57.959326+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:53:58.351339+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:53:58.977318+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:53:59.748590+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:00.179563+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:00.722505+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:01.277012+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:01.761772+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:02.232835+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:02.769898+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T10:54:30.282759+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T10:54:41.844441+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui
+    new: web-ui, spare, ui, shots-missing
+- at: 2026-12-29T10:54:43.432951+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@fix'
+  - field: tags
+    old: web-ui, spare, ui, shots-missing
+    new: web-ui, spare, ui, shots-returned
+fix_provider: claude

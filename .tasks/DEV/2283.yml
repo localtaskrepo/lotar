@@ -1,17 +1,17 @@
 title: 'Web sprint form: saving one change puts back the old goal, notes and capacity if someone changed them since the form opened'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T09:19:55.737464+00:00
-modified: 2026-12-29T10:43:53.442463+00:00
+modified: 2026-12-29T10:47:56.580799+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2281
   - DEV-2271
   - DEV-2262
+  - DEV-1523
 comments:
 - date: 2026-12-29T09:26:35.717722+00:00
   author: claude
@@ -98,9 +98,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52495092571'
+- date: 2026-12-29T10:47:21.802044+00:00
+  author: automation
+  text: DEV-2283 is on main (`@localtaskrepo/lotar` at `3d8d41ecd`, `step lotar` at `3d8d41ecd`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3d8d41ecd01c42b9be7d6aba6724f78e7a7247d1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ac08b9b15f8758453eade4e4f7cb6aa79cd2d5115aa3971dd72551a7512f5c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93422d8120e6ac7acdda8936d09ccc5a07a1b771f9f1560a79a95b40b0462283
+releases:
+- 34
 description: |-
   Saving the sprint form in the web UI sends name, goal, notes and both capacities every time, also the ones nobody changed. If an agent or another person changed one of them after the form opened, the save puts the old value back and says "Updated". Found in the spare pass DEV-2281 (2026-12-29).
 
@@ -134,7 +146,6 @@ description: |-
 tags:
 - web-ui
 - spare
-- live-pending
 history:
 - at: 2026-12-29T09:19:58.036631+00:00
   actor: claude
@@ -218,4 +229,37 @@ history:
   - field: tags
     old: web-ui, spare, job-paused
     new: web-ui, spare, live-pending
+- at: 2026-12-29T10:47:19.133499+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T10:47:26.000465+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T10:47:30.593155+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2026-12-29T10:47:43.650365+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T10:47:54.055630+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T10:47:56.580799+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-closing
+    new: web-ui, spare
 fix_provider: claude

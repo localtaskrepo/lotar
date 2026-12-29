@@ -1,12 +1,14 @@
 title: Refusal rules don't see agent run or who makes the change, so an agent can start a job a rule forbids
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T10:30:38.525293+00:00
-modified: 2026-12-29T10:33:24.069721+00:00
+modified: 2026-12-29T10:49:28.356392+00:00
 effort: 3.77pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ebf60e073ba6578566d244ba21d1db1cf7990367011321671f998131411c4a0
 description: |-
   Found while working STD-1603 (standards): rules with `updating: {refuse}` keep an agent off a ticket from an outside GitHub issue until the owner says yes. Two gaps leave that a guard against mistakes, not a boundary.
 
@@ -39,3 +41,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T10:49:04.330346+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T10:49:28.356392+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ebf60e073ba6578566d244ba21d1db1cf7990367011321671f998131411c4a0

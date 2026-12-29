@@ -1,11 +1,11 @@
 title: An exit between a job end's ticket change and queueing the next agent leaves the ticket in review with no job
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-29T10:23:17.778151+00:00
-modified: 2026-12-29T10:40:27.681239+00:00
+modified: 2026-12-29T10:54:20.913103+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +14,41 @@ relationships:
   - DEV-2056
   - DEV-2292
   - DEV-2297
+comments:
+- date: 2026-12-29T10:54:09.139951+00:00
+  author: claude
+  text: |-
+    An exit between a job end's ticket change and the next agent's job no longer loses that job: the next lotar process queues it, once.
+
+    - **Cause confirmed:** the new test had no queued job before the fix.
+    - **Fix:** the job end saves the ticket as it was before the change. The next process compares it with the ticket's history and queues the missing job with the rule's `agent` settings. If the job was already queued or has run, it queues none.
+    - **Moved meanwhile:** a ticket someone reassigned or closed stays as it is and gets no job.
+    - **Check too, server exit:** a job started after `leave_jobs_for_exit` now goes to the agent queue (test in `agent_job_service/tests/jobs.rs`).
+    - **Check too, recorded outcome:** `apply_job_outcome` had the same gap; fixed and tested, and so was `tell_agent`.
+    - **Limit:** if the exit comes while the `updated`/`assigned` rules of a recorded outcome run, the rest of those rules is dropped, so none runs twice.
+    - **Job log:** says `The lotar process exited before it queued the @review job of …; lotar (pid N) queued the @review job.`
+    - **Test:** `an_agent_a_job_end_assigned_gets_its_job_from_the_next_process` in `agent_job_service/tests/output.rs`, 18 cases. Exits are simulated in the test; no real `lotar serve` was stopped.
+    - **Docs:** `docs/help/agent.md`, "Jobs whose process died".
+  report:
+    commits:
+    - hash: e2eda3893
+      what: next process queues the job an exit cut off
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run -p lotar-agent automation agent_job_service agent_active_jobs agent_queue
+      result: passed
+      reason: 607 of 608; the new test failed on a wrong test rule, fixed and passed alone after
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review commit e2eda3893
+  job: job-20261229T102356.767Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e2d5e91fef7c47b03190a5364dc7eeea49eef24aa5f4106391a67abc827972b
 description: |-
@@ -41,12 +76,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A test fails before the fix: the process exits after an end rule saved the new agent assignee and before that agent's job is queued; the next process queues the job, with the rule's `agent` settings (prompt, session).
-  - [ ] The job is queued exactly once, also when the exit comes just after it was queued, or when the replay is cut off too.
-  - [ ] A ticket someone reassigned or closed between the exit and the replay gets no job from the old rule.
-  - [ ] The two paths under "Check too" are covered by a test, or a comment says why they can't lose the job.
-  - [ ] The job's log says that the next process queued the agent.
-  - [ ] `docs/help/agent.md` ("Jobs whose process died") describes it.
+  - [x] A test fails before the fix: the process exits after an end rule saved the new agent assignee and before that agent's job is queued; the next process queues the job, with the rule's `agent` settings (prompt, session).
+  - [x] The job is queued exactly once, also when the exit comes just after it was queued, or when the replay is cut off too.
+  - [x] A ticket someone reassigned or closed between the exit and the replay gets no job from the old rule.
+  - [x] The two paths under "Check too" are covered by a test, or a comment says why they can't lose the job.
+  - [x] The job's log says that the next process queued the agent.
+  - [x] `docs/help/agent.md` ("Jobs whose process died") describes it.
 tags:
 - health
 - spare
@@ -83,3 +118,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2297"]}'
+- at: 2026-12-29T10:54:08.732248+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-29T10:54:20.913103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

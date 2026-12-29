@@ -1,0 +1,53 @@
+title: 'Scan and Configuration pages: edits made while settings still load or save are lost without a message'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-29T10:53:44.295630+00:00
+modified: 2026-12-29T10:53:56.972158+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2271
+references:
+- file: view/pages/ScanView.vue
+- file: view/pages/ConfigView.vue
+description: |-
+  Edits made on two settings pages at the wrong moment are lost without a message. The time window is short, so this is a nice-to-have. Found while fixing DEV-2271.
+
+  ## Seen
+  - Scan page: the scanner settings can be edited while the project list still loads, before the settings themselves are loaded. They show as empty and unchecked. When the settings arrive, they replace what was typed or clicked. Seen in a browser with `/api/projects/list` delayed by 1.5 s.
+  - Configuration page: the fields stay editable while a save shows "Saving…". The page then loads the settings again and replaces edits made in that time. Read in the code, not reproduced.
+
+  ## Cause
+  - `view/pages/ScanView.vue`: `onMounted` waits for `refreshProjects()` before `loadConfig()`, and `configLoading` starts as `false`, so the fields show in between.
+  - `view/pages/ConfigView.vue`: `save` calls `reload()`, and the watcher on the loaded config fills the form again.
+
+  ## Done when
+  - [ ] The Scan page shows its loader, not empty fields, until the settings are loaded, also when the project list is slow or fails
+  - [ ] An edit made while the Configuration page saves is kept, or can't be made
+  - [ ] Tests that failed before the fix cover both
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-12-29T10:53:47.895324+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2271"]}'
+- at: 2026-12-29T10:53:51.989590+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T10:53:56.837146+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/pages/ScanView.vue
+- at: 2026-12-29T10:53:56.972158+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/pages/ConfigView.vue

@@ -5,8 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T08:36:51.061981+00:00
-modified: 2026-12-29T09:53:22.089468+00:00
+modified: 2026-12-29T10:54:26.906902+00:00
 effort: 2.29pt
+relationships:
+  related:
+  - DEV-2280
 comments:
 - date: 2026-12-29T08:59:37.994200+00:00
   author: claude
@@ -148,4 +151,9 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, job-paused
+- at: 2026-12-29T10:54:26.906902+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2280"]}'
 fix_provider: claude
