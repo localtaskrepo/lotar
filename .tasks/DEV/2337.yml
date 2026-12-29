@@ -1,16 +1,17 @@
 title: Docs describe LOTAR_VERBOSE, which lotar no longer reads
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T18:31:48.907513+00:00
-modified: 2026-12-29T20:39:49.230491+00:00
+modified: 2026-12-29T21:49:20.606712+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2329
   - DEV-2253
+  - DEV-2339
+  - DEV-2338
 comments:
 - date: 2026-12-29T20:18:18.058362+00:00
   author: claude
@@ -54,6 +55,26 @@ comments:
     - Merges cleanly with `main`
     - Not rerun: `npm run lint` and the full suites; the merge runs them
   job: job-20261229T203524.726Z-48
+- date: 2026-12-29T21:33:33.140504+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2337` is in `main`.\n\n- Rebased `agent/DEV-2337` onto `main` (`34ba3300e7a2`): `3a6b023c12fd`\n- Waited 2 min after CI for the merge of DEV-2339 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `3a6b023c12fd`: https://github.com/localtaskrepo/lotar/actions/runs/52613960510\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52613960510 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9341338Z       \"/api/tasks/list?order=desc&project=LSUL&ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11\"\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9341662Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9341838Z   },\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9342012Z   {\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9342191Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9342580Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9342774Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9343068Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9343673Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9344182Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9344442Z   },\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9344682Z   {\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9344962Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9345311Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9345760Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9346044Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9346417Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9346707Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9346876Z   }\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9347052Z ]\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9347156Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9928031Z  ✓  wall-clock  tests/ui.live-update-requests.smoke.spec.ts (1 test) 8171ms\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9928843Z    ✓ live task updates on open pages (DEV-1365) (1)\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:05.9929459Z      ✓ costs each open page at most one small request per task update 8170ms\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5514533Z  ✓  wall-clock  tests/ui.waiting-for-you.smoke.spec.ts (2 tests) 1190ms\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5515248Z    ✓ UI waiting for you (DEV-1480) (2)\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5515919Z      ✓ counts my waiting tickets in every project, opens their board and follows changes 1048ms\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5516658Z      ✓ marks a status blocked only where its project waits in it 1188ms\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5587535Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5588929Z ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5589561Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5593613Z  FAIL   parallel  tests/harness.server.smoke.spec.ts > lotar serve readiness contract (real binary) > stops the servers of a run that is killed (DEV-471)\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5598264Z AssertionError: expected true to be false // Object.is equality\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5598714Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5598929Z - Expected\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5599343Z + Received\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5599511Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5599669Z - false\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5600008Z + true\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5600172Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5600624Z  ❯ tests/harness.server.smoke.spec.ts:436:91\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5663185Z     434|                 run.kill('SIGKILL');\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5663780Z     435|                 await expect.poll(() => exited(node), { timeout: HANG_…\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5664370Z     436|                 await expect.poll(() => existsSync(registry), { timeou…\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5665614Z        |                                                                                           ^\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5666246Z     437|             } finally {\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5666689Z     438|                 await server.stop();\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5666941Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5675090Z Caused by: Error: Matcher did not succeed in time.\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5675905Z  ❯ tests/harness.server.smoke.spec.ts:436:17\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5676262Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5679080Z ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5679260Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5682305Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5690817Z  Test Files  1 failed | 161 passed (162)\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5706683Z       Tests  1 failed | 532 passed (533)\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5707288Z    Start at  21:13:56\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5707749Z    Duration  311.42s (tests 88%, import 11%, setup 1%, transform 1%)\nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.5717634Z \nSmoke Tests\tRun smoke suite\t2026-12-29T21:19:07.6373187Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2337` onto `main` (`d134284c2e40`): `e9741d8e6cbe`\n- The CI run passed on `3a6b023c12fd`, and the rebase onto `main` was clean: `e9741d8e6cbe` landed without a new run\n- Fast-forwarded `main` to `e9741d8e6cbe`\n- Amended the pending `.tasks` changes into the merged commit: `ea6430573d3e`\n- Left pending `.tasks` changes in the working tree for the next commit:\n```\nMM .tasks/DEV/2339.yml\n```\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: ea6430573
+      what: DEV-2337 Docs describe LOTAR_VERBOSE, which lotar no longer reads
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52613960510, on `3a6b023c12fd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52613960510, on `3a6b023c12fd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52613960510, on `3a6b023c12fd` before a clean rebase'
+- date: 2026-12-29T21:38:17.324923+00:00
+  author: automation
+  text: DEV-2337 is on main (`@localtaskrepo/lotar` at `ea6430573`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5533daae0a9318be80991f84ee323987db1a560d6fb4e6d33c5fb7f7a07ede1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1964419e76738fe748e658c5d8592b94a1c14bf21f400f012c319963ef44651c
@@ -163,4 +184,43 @@ history:
   - field: tags
     old: docs, spare, small-diff, review-passed
     new: docs, spare, small-diff
+- at: 2026-12-29T21:33:35.652182+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2339"]}'
+- at: 2026-12-29T21:33:44.165585+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, live-pending
+- at: 2026-12-29T21:38:35.170941+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2026-12-29T21:38:58.639749+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T21:40:19.080286+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T21:40:23.372883+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
+    new: docs, spare, small-diff
+- at: 2026-12-29T21:49:20.606712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2338"]}'
 fix_provider: claude

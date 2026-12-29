@@ -2271,19 +2271,41 @@ pub(super) fn work_elsewhere(tasks_dir: &Path, ticket_id: &str, root: &Path, bra
 
 /// Whether a commit named after the ticket is on the main checkout's branch
 /// of `root` or of another repository the ticket names. A fix job that
-/// wrote nothing leaves none (lotar DEV-680). `true` when lotar can't tell.
+/// wrote nothing leaves none (lotar DEV-680). A commit that changes only
+/// attachments holds the ticket's uploads, not its work (DEV-2341); one of
+/// other files in the tasks directory, such as its config, counts. `true`
+/// when lotar can't tell.
 pub(super) fn built_anywhere(tasks_dir: &Path, ticket_id: &str, root: &Path) -> bool {
     let Some(others) = named_checkouts(tasks_dir, ticket_id, root) else {
         return true;
     };
+    let attachments = attachments_in_repo(tasks_dir, ticket_id, root);
+    let only_uploads = |dir: &Path, commit: &str| {
+        attachments.as_deref().is_some_and(|attachments| {
+            git(dir, &["show", "--format=", "--name-only", "--no-renames", "--diff-merges=first-parent", "-z", commit]).is_ok_and(|changed| {
+                let mut files = changed.split('\0').filter(|file| !file.is_empty()).peekable();
+                files.peek().is_some() && files.all(|file| Path::new(file).starts_with(attachments))
+            })
+        })
+    };
     let on_main = |dir: &Path, main: &str| {
-        git(dir, &["log", "--format=%s", "--regexp-ignore-case", "--fixed-strings", &format!("--grep={ticket_id}"), main])
-            .map(|subjects| subjects.lines().any(|subject| names_ticket(subject, ticket_id)))
+        git(dir, &["log", "--format=%H %s", "--regexp-ignore-case", "--fixed-strings", &format!("--grep={ticket_id}"), main]).map(|commits| {
+            commits.lines().filter_map(|line| line.split_once(' ')).any(|(commit, subject)| names_ticket(subject, ticket_id) && !only_uploads(dir, commit))
+        })
     };
     if on_main(root, "HEAD").unwrap_or(true) {
         return true;
     }
     others.iter().any(|(checkout, main)| on_main(checkout, main).unwrap_or(true))
+}
+
+/// The attachments folder's path in the repository at `root`; another
+/// repository's is taken to be at the same place. `None` when it is no
+/// folder in it.
+fn attachments_in_repo(tasks_dir: &Path, ticket_id: &str, root: &Path) -> Option<PathBuf> {
+    let config = super::worktree::ticket_config(tasks_dir, ticket_id)?;
+    let folder = crate::utils::paths::dir_setting_path(tasks_dir, "attachments_dir", &config.attachments_dir).ok()?;
+    crate::utils::git::repo_relative_path(root, &folder).filter(|path| !path.as_os_str().is_empty())
 }
 
 /// The main checkouts of the other repositories the ticket names, by a path

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-29T18:47:26.021491+00:00
-modified: 2026-12-29T21:24:55.046178+00:00
+modified: 2026-12-29T21:49:38.147911+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -15,6 +15,8 @@ relationships:
   - DEV-2203
   - DEV-2223
   - DEV-948
+  - DEV-2337
+  - DEV-2339
 comments:
 - date: 2026-12-29T21:24:13.448664+00:00
   author: claude
@@ -57,8 +59,43 @@ comments:
       result: not_run
       reason: the sandbox starts no browser
     next: 'merge: its run outside the sandbox covers the smoke specs and the agent-session tests, look at a_permission_request_is_a_question_in_the_job_until_it_is_answered'
+- date: 2026-12-29T21:49:18.359916+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The text and its question get the same date, so deleting or editing the question by that date silently changes the text comment instead.
+
+    **Blocking finding**
+    - **Where:** `crates/lotar-tasks/src/services/task_questions.rs`, `QuestionDraft::comments`: both comments are built with the same `now`. `resolve_comment_target` in `crates/lotar-lib/src/cli/handlers/comment.rs:503` takes the first comment with that exact date, which is the text.
+    - **Reproduced** with this branch's build in a scratch workspace:
+      - `lotar comment DEMO-1 -m "Background" --question "Go?" --option "a: Yes" --option "b: No"`, then the same call again with `--format json`, gives the question's date in `open_question`.
+      - `lotar comment DEMO-1 --delete <that date>` says `Comment #1 deleted`, exit 0. The background is gone and the question is still open.
+      - `--edit <that date> "New question text"` overwrites the background, also with exit 0.
+      - A shortened date is refused with "give the full date or the number", and the full date then hits the wrong comment.
+    - **Why it blocks:** `docs/help/comment.md` offers the date for `--edit`, `--delete` and `--restore`, and `--delete` as the way to withdraw a question. `Not posted: … open since <DATE>` hands out exactly this date. Before this change each comment was its own write with its own date.
+    - **Fix:** give the question a slightly later date than the text, still in one write. `render_question_with_background` (`comment.rs:346`) finds the pair by equal dates, so it needs another way. Add a test that deletes and edits the question by its date.
+
+    **The rest holds**
+    - I read the whole diff against "Done when", and found no other problem. The follow-up check DEV-2345 exists and depends on this ticket.
+    - The 10 tests that failed in the fix agent's sandbox pass here, including `a_permission_request_is_a_question_in_the_job_until_it_is_answered`.
+    - The smoke specs and `lint:workflows`, which could not run there, pass too.
+    - Main's newer commits (DEV-2337, DEV-2339) touch none of these files.
+  report:
+    checks:
+    - command: 'npx nextest: question, comment, openapi, help tests (310, with the 7 new ones)'
+      result: passed
+    - command: 'nextest: lotar-tasks, automation, mcp and a_permission_request_is_a_question_in_the_job_until_it_is_answered (719)'
+      result: passed
+    - command: npm run lint, all parts run one by one
+      result: passed
+    - command: npm run test:changed, with smoke
+      result: passed
+    next: 'fix: give the two comments different dates, with a test that deletes and edits the question by its date'
+  job: job-20261229T213338.046Z-91
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c36d8469a6e5d57bde331458c06e45571ffd1b4ea3e5d5a3e58d323a392bcf8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9a05a220418e9047c1b7856dec15bb76ef2495052bedcb81d94e2b49489438
 description: |-
   Agents give `lotar comment` the background as text and the question with `--question` in one call. lotar refuses the whole comment: `--question takes the question; leave out the comment text`. The agent then has to send both again as two comments.
 
@@ -86,6 +123,7 @@ description: |-
   - [x] Tests cover the points above; `docs/help/comment.md` and `lotar comment --help` describe it.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-29T18:47:48.324718+00:00
   actor: claude
@@ -173,4 +211,29 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T21:34:04.255246+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9a05a220418e9047c1b7856dec15bb76ef2495052bedcb81d94e2b49489438
+- at: 2026-12-29T21:49:20.607491+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2337","DEV-2339"]}'
+- at: 2026-12-29T21:49:23.613749+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-29T21:49:38.147911+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
 fix_provider: claude

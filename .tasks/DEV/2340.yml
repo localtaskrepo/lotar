@@ -1,17 +1,18 @@
 title: Configuration page cannot pin inherited signal words, ticket patterns or attachment settings in a project
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-29T19:05:40.974865+00:00
-modified: 2026-12-29T21:18:12.105517+00:00
+modified: 2026-12-29T21:49:43.182054+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2333
   related:
   - DEV-2333
+  - DEV-2342
 comments:
 - date: 2026-12-29T20:19:26.893741+00:00
   author: claude
@@ -30,20 +31,135 @@ comments:
   report:
     next: 'When DEV-2333 is merged: rebase onto main, then follow the plan above'
   job: job-20261229T190829.403Z-9
+- date: 2026-12-29T21:44:55.811010+00:00
+  author: claude
+  text: |-
+    **A project can now store the inherited signal words, ticket patterns, attachments folder and upload size in one save.**
+
+    - **Shown:** a field the project doesn't set is empty and names what it inherits, e.g. `Inherit global (TODO, FIXME)`. Before, it looked like the project's own value and retyping it kept Save disabled.
+    - **Signal words and patterns:** the add box offers the inherited entries to click. Entries added in a project now replace the inherited list instead of extending it; the hint says so.
+    - **Clearing** a field removes it from the project file and inherits again.
+    - **Code:** `view/utils/configSections.ts`, `view/pages/ConfigView.vue`, `view/components/ConfigScanningSection.vue`; help text in `docs/help/config.md`.
+    - **Tests:** the new form test failed before the fix. A smoke test stores all four, reads the project file, clears them and checks they inherit again.
+    - **Screenshots:** before and after, light and dark, at 1440 and 390 px. In the phone shots of the scanning section the floating Save bar covers part of it: that comes from the capture.
+    - **Not changed:** a stored empty list still can't go back to inheriting on this page: DEV-2342.
+  report:
+    commits:
+    - hash: 2dca0eb81
+      what: project form shows only its own scan lists and attachment settings, and can store the inherited ones
+    checks:
+    - command: npm run lint:frontend, oxlint, eslint, fmt:js:check, lint:gates:js
+      result: passed
+    - command: 148 unit specs picked by test:changed
+      result: passed
+    - command: 19 smoke specs picked by test:changed, incl. perf budgets
+      result: passed
+    - command: npm run test:changed as one command
+      result: not_run
+      reason: stopped by a signal (exit 145) without output; its picks ran in parts instead
+    - command: cargo clippy, cargo fmt
+      result: not_run
+      reason: no Rust file changed
+    next: Merge agent/DEV-2340
+  job: job-20261229T211903.763Z-30
+- date: 2026-12-29T21:46:46.925842+00:00
+  author: automation
+  text: |-
+    Screenshot check: 8 missing, 2 views (STD-1041)
+
+    - `config-attachments-before-light-1920`
+    - `config-attachments-before-dark-1920`
+    - `config-attachments-after-light-1920`
+    - `config-attachments-after-dark-1920`
+    - `config-scanning-before-light-1920`
+    - `config-scanning-before-dark-1920`
+    - `config-scanning-after-light-1920`
+    - `config-scanning-after-dark-1920`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width, a one-screen phone shot `viewport-<view>` at 390 only
+  job: job-20261229T214515.729Z-33
+- date: 2026-12-29T21:49:20.810976+00:00
+  author: claude
+  text: |-
+    The 8 missing 1920 px shots are on the ticket. No code changed; the branch is still at `2dca0eb81`.
+
+    - attachments, before, 1920: [light](attachment:config-attachments-before-light-1920.f92ed339ae58b2cf4a835fc0163b8daf.webp), [dark](attachment:config-attachments-before-dark-1920.7be517221d47bafc7fc5b67340376cf9.webp)
+    - attachments, after, 1920: [light](attachment:config-attachments-after-light-1920.2cab581b040f596c173805ee179840ad.webp), [dark](attachment:config-attachments-after-dark-1920.405482a8259116caefee523d352c1409.webp)
+    - scanning, before, 1920: [light](attachment:config-scanning-before-light-1920.3a019c3be3ecfcde28914d355fb94a7b.webp), [dark](attachment:config-scanning-before-dark-1920.0b60a0dc32bb0ddb7576728b22d59f68.webp)
+    - scanning, after, 1920: [light](attachment:config-scanning-after-light-1920.ecb6145c8c58b04423c3745a5d2f6edf.webp), [dark](attachment:config-scanning-after-dark-1920.7cebe138e4511d14fcecd53355b11755.webp)
+    - Also added, one phone screen each, because the Save bar is sticky:
+      - attachments, before, 390: [light](attachment:viewport-config-attachments-before-light-390.d9f5cce018c476bac1c7b75164a747c5.png), [dark](attachment:viewport-config-attachments-before-dark-390.f2c4285d525e72e4197d0b3e6bee6940.png)
+      - attachments, after, 390: [light](attachment:viewport-config-attachments-after-light-390.eaed14ab094d561a706a4902f42bd3dd.png), [dark](attachment:viewport-config-attachments-after-dark-390.a737457e419614d8146e1b66962e1396.png)
+      - scanning, before, 390: [light](attachment:viewport-config-scanning-before-light-390.433bf2c0d93081c4c599b30833883786.png), [dark](attachment:viewport-config-scanning-before-dark-390.b4a8c0f0ef7706ea27962c58116aefae.png)
+      - scanning, after, 390: [light](attachment:viewport-config-scanning-after-light-390.5a5b51c17d5e8f4d27693539eea2f436.png), [dark](attachment:viewport-config-scanning-after-dark-390.5953aa773f9a4234aa0e5c6e5057b261.png)
+    - **Identical pairs:** the page has a maximum width, so each 1920 shot is byte-identical to its 1440 shot:
+      - `config-attachments-before-light-1920` = `config-attachments-before-light-1440`
+      - `config-attachments-before-dark-1920` = `config-attachments-before-dark-1440`
+      - `config-attachments-after-light-1920` = `config-attachments-after-light-1440`
+      - `config-attachments-after-dark-1920` = `config-attachments-after-dark-1440`
+      - `config-scanning-before-light-1920` = `config-scanning-before-light-1440`
+      - `config-scanning-before-dark-1920` = `config-scanning-before-dark-1440`
+      - `config-scanning-after-light-1920` = `config-scanning-after-light-1440`
+      - `config-scanning-after-dark-1920` = `config-scanning-after-dark-1440`
+    - **What they show:** before, inherited values look like the project's own; after, they read `Inherit global (…)`. I saw no visual problem in light or dark.
+    - At 390 px neither view scrolls sideways (`scrollWidth` 390), before and after.
+  report:
+    checks:
+    - command: agent-browser snapshot -i
+      result: not_run
+      reason: this round only adds screenshots
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: this round only adds screenshots
+    next: Review the branch
+  job: job-20261229T214651.988Z-34
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad38e48438131e8ce50be9cfd74829ef3ad95550f7ce23ae8fe7a6452875aff87
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaacb6f6672ea2cdfa59b070ddda7b07d1731f1b54180d0c5df888e6bf4adbeb5
+- attachment: config-attachments-after-dark-1440.405482a8259116caefee523d352c1409.webp
+- attachment: config-attachments-after-dark-390.6b6acf73a684d4fc735a74a7552b54b3.webp
+- attachment: config-attachments-after-light-1440.2cab581b040f596c173805ee179840ad.webp
+- attachment: config-attachments-after-light-390.7ab51a5f2c56b320ca6ecf7ba7be6d40.webp
+- attachment: config-attachments-before-dark-1440.7be517221d47bafc7fc5b67340376cf9.webp
+- attachment: config-attachments-before-dark-390.c566390d010e63ce0fe02daf1a1c4a78.webp
+- attachment: config-attachments-before-light-1440.f92ed339ae58b2cf4a835fc0163b8daf.webp
+- attachment: config-attachments-before-light-390.34b05657a23f5ae51d98ba68ed6bddcf.webp
+- attachment: config-scanning-after-dark-1440.7cebe138e4511d14fcecd53355b11755.webp
+- attachment: config-scanning-after-dark-390.d5cd399658d245e74e0a3127ec6588d4.webp
+- attachment: config-scanning-after-light-1440.ecb6145c8c58b04423c3745a5d2f6edf.webp
+- attachment: config-scanning-after-light-390.48c498f2ef2d3ce092c1e539ad423d35.webp
+- attachment: config-scanning-before-dark-1440.0b60a0dc32bb0ddb7576728b22d59f68.webp
+- attachment: config-scanning-before-dark-390.cee99d9595e0ea01cc623402e0cc87d9.webp
+- attachment: config-scanning-before-light-1440.3a019c3be3ecfcde28914d355fb94a7b.webp
+- attachment: config-scanning-before-light-390.ed2d14da261b3c03658d76a51bbd8185.webp
+- attachment: config-attachments-after-dark-1920.405482a8259116caefee523d352c1409.webp
+- attachment: config-attachments-after-light-1920.2cab581b040f596c173805ee179840ad.webp
+- attachment: config-attachments-before-dark-1920.7be517221d47bafc7fc5b67340376cf9.webp
+- attachment: config-attachments-before-light-1920.f92ed339ae58b2cf4a835fc0163b8daf.webp
+- attachment: config-scanning-after-dark-1920.7cebe138e4511d14fcecd53355b11755.webp
+- attachment: config-scanning-after-light-1920.ecb6145c8c58b04423c3745a5d2f6edf.webp
+- attachment: config-scanning-before-dark-1920.0b60a0dc32bb0ddb7576728b22d59f68.webp
+- attachment: config-scanning-before-light-1920.3a019c3be3ecfcde28914d355fb94a7b.webp
+- attachment: viewport-config-attachments-after-dark-390.a737457e419614d8146e1b66962e1396.png
+- attachment: viewport-config-attachments-after-light-390.eaed14ab094d561a706a4902f42bd3dd.png
+- attachment: viewport-config-attachments-before-dark-390.f2c4285d525e72e4197d0b3e6bee6940.png
+- attachment: viewport-config-attachments-before-light-390.d9f5cce018c476bac1c7b75164a747c5.png
+- attachment: viewport-config-scanning-after-dark-390.5953aa773f9a4234aa0e5c6e5057b261.png
+- attachment: viewport-config-scanning-after-light-390.5a5b51c17d5e8f4d27693539eea2f436.png
+- attachment: viewport-config-scanning-before-dark-390.b4a8c0f0ef7706ea27962c58116aefae.png
+- attachment: viewport-config-scanning-before-light-390.433bf2c0d93081c4c599b30833883786.png
 description: |-
   Found in DEV-2333: in a project, `scanSignalWords`, `scanTicketPatterns`, `attachmentsDir` and `attachmentsMaxUploadMb` (`view/utils/configSections.ts`) still load the inherited value when the project stores none. Saving the same value is no change, so it can't be stored without first saving another value. DEV-2333 fixed this for reporter, assignee, default tags and branch aliases.
 
   Check: in a project without overrides, retype the inherited attachments folder; Save stays disabled.
 
   ## Done when
-  - [ ] These four fields show only the project's own value, name the inherited one, and can store it in one save.
-  - [ ] Clearing them restores inheritance; form and smoke tests cover it.
+  - [x] These four fields show only the project's own value, name the inherited one, and can store it in one save.
+  - [x] Clearing them restores inheritance; form and smoke tests cover it.
 tags:
 - health
 - ui
 - spare
+- shots-returned
 custom_fields:
   finding: config-form:cannot-pin-scan-attachments
   provider: claudeAgent
@@ -111,4 +227,218 @@ history:
   - field: tags
     old: health, ui, spare, waits
     new: health, ui, spare
+- at: 2026-12-29T21:35:46.965361+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaacb6f6672ea2cdfa59b070ddda7b07d1731f1b54180d0c5df888e6bf4adbeb5
+- at: 2026-12-29T21:44:52.288166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-after-dark-1440.405482a8259116caefee523d352c1409.webp
+- at: 2026-12-29T21:44:52.464349+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-after-dark-390.6b6acf73a684d4fc735a74a7552b54b3.webp
+- at: 2026-12-29T21:44:52.623583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-after-light-1440.2cab581b040f596c173805ee179840ad.webp
+- at: 2026-12-29T21:44:52.793040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-after-light-390.7ab51a5f2c56b320ca6ecf7ba7be6d40.webp
+- at: 2026-12-29T21:44:52.970079+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-before-dark-1440.7be517221d47bafc7fc5b67340376cf9.webp
+- at: 2026-12-29T21:44:53.144589+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-before-dark-390.c566390d010e63ce0fe02daf1a1c4a78.webp
+- at: 2026-12-29T21:44:53.352848+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-before-light-1440.f92ed339ae58b2cf4a835fc0163b8daf.webp
+- at: 2026-12-29T21:44:53.539853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-before-light-390.34b05657a23f5ae51d98ba68ed6bddcf.webp
+- at: 2026-12-29T21:44:53.699908+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-after-dark-1440.7cebe138e4511d14fcecd53355b11755.webp
+- at: 2026-12-29T21:44:53.869133+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-after-dark-390.d5cd399658d245e74e0a3127ec6588d4.webp
+- at: 2026-12-29T21:44:54.033835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-after-light-1440.ecb6145c8c58b04423c3745a5d2f6edf.webp
+- at: 2026-12-29T21:44:54.197530+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-after-light-390.48c498f2ef2d3ce092c1e539ad423d35.webp
+- at: 2026-12-29T21:44:54.365355+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-before-dark-1440.0b60a0dc32bb0ddb7576728b22d59f68.webp
+- at: 2026-12-29T21:44:54.544564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-before-dark-390.cee99d9595e0ea01cc623402e0cc87d9.webp
+- at: 2026-12-29T21:44:54.757425+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-before-light-1440.3a019c3be3ecfcde28914d355fb94a7b.webp
+- at: 2026-12-29T21:44:54.938776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-before-light-390.ed2d14da261b3c03658d76a51bbd8185.webp
+- at: 2026-12-29T21:44:55.394341+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-29T21:44:57.382102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2342"]}'
+- at: 2026-12-29T21:45:13.931663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T21:46:49.000752+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, shots-missing
+- at: 2026-12-29T21:46:50.887751+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@fix'
+  - field: tags
+    old: health, ui, spare, shots-missing
+    new: health, ui, spare, shots-returned
+- at: 2026-12-29T21:47:55.269526+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-29T21:48:31.272920+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-after-dark-1920.405482a8259116caefee523d352c1409.webp
+- at: 2026-12-29T21:48:31.452390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-after-light-1920.2cab581b040f596c173805ee179840ad.webp
+- at: 2026-12-29T21:48:31.644603+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-before-dark-1920.7be517221d47bafc7fc5b67340376cf9.webp
+- at: 2026-12-29T21:48:31.824172+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-attachments-before-light-1920.f92ed339ae58b2cf4a835fc0163b8daf.webp
+- at: 2026-12-29T21:48:31.994661+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-after-dark-1920.7cebe138e4511d14fcecd53355b11755.webp
+- at: 2026-12-29T21:48:32.157714+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-after-light-1920.ecb6145c8c58b04423c3745a5d2f6edf.webp
+- at: 2026-12-29T21:48:32.333190+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-before-dark-1920.0b60a0dc32bb0ddb7576728b22d59f68.webp
+- at: 2026-12-29T21:48:32.498794+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-scanning-before-light-1920.3a019c3be3ecfcde28914d355fb94a7b.webp
+- at: 2026-12-29T21:48:32.675470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-attachments-after-dark-390.a737457e419614d8146e1b66962e1396.png
+- at: 2026-12-29T21:48:32.864181+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-attachments-after-light-390.eaed14ab094d561a706a4902f42bd3dd.png
+- at: 2026-12-29T21:48:33.054712+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-attachments-before-dark-390.f2c4285d525e72e4197d0b3e6bee6940.png
+- at: 2026-12-29T21:48:33.234115+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-attachments-before-light-390.d9f5cce018c476bac1c7b75164a747c5.png
+- at: 2026-12-29T21:48:33.392803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-after-dark-390.5953aa773f9a4234aa0e5c6e5057b261.png
+- at: 2026-12-29T21:48:33.563785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-after-light-390.5a5b51c17d5e8f4d27693539eea2f436.png
+- at: 2026-12-29T21:48:33.743227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-before-dark-390.b4a8c0f0ef7706ea27962c58116aefae.png
+- at: 2026-12-29T21:48:33.913677+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-config-scanning-before-light-390.433bf2c0d93081c4c599b30833883786.png
+- at: 2026-12-29T21:49:43.182054+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
 fix_provider: claude

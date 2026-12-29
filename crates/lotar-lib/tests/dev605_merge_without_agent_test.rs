@@ -109,6 +109,16 @@ impl Repo {
         git(self.root(), &["commit", "-qm", &format!("other work on {file}")]);
     }
 
+    /// Commit and push `file` of the tasks folder on main, with `subject`.
+    fn commit_tasks_file(&self, file: &str, content: &str, subject: &str) {
+        let path = self.fixtures.tasks_root.join(file);
+        fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        fs::write(&path, content).expect("write tasks file");
+        git(self.root(), &["add", "-f", &path.to_string_lossy()]);
+        git(self.root(), &["commit", "-qm", subject]);
+        git(self.root(), &["push", "-q"]);
+    }
+
     /// Run the ticket's merge job to its end; its status and the merge
     /// agent's prompt, when the agent ran.
     fn merge(&self) -> (String, Option<String>) {
@@ -311,6 +321,37 @@ fn a_ticket_nothing_was_built_for_is_not_done() {
     assert_eq!(prompt, None, "no agent started");
     let summary = AgentJobService::list_jobs_in(&repo.fixtures.tasks_root).into_iter().find_map(|job| job.summary).unwrap_or_default();
     assert!(summary.contains("nothing was built"), "{summary}");
+}
+
+/// DEV-2341: a commit on main that holds only the ticket's uploads is named
+/// after the ticket, but nothing was built with it.
+#[test]
+fn a_ticket_with_only_its_uploads_on_main_is_not_done() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_tasks_file("@attachments/shot.png", "png\n", "MRG-1 Ticket uploads");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "failed");
+    assert_eq!(prompt, None, "no agent started");
+    let summary = AgentJobService::list_jobs_in(&repo.fixtures.tasks_root).into_iter().find_map(|job| job.summary).unwrap_or_default();
+    assert!(summary.contains("nothing was built"), "{summary}");
+}
+
+/// DEV-2341: some tickets land only a file in the tasks folder, such as its
+/// config. That is work, also with uploads committed after it.
+#[test]
+fn a_ticket_that_landed_only_a_tasks_folder_config_has_nothing_to_merge() {
+    let repo = Repo::new(CHECKS);
+    let config = fs::read_to_string(repo.fixtures.tasks_root.join("config.yml")).expect("read config");
+    repo.commit_tasks_file("config.yml", &config, "MRG-1 Merge me");
+    repo.commit_tasks_file("@attachments/shot.png", "png\n", "MRG-1 Ticket uploads");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert!(repo.comments().iter().any(|comment| comment.text.starts_with("Nothing to merge")));
 }
 
 /// DEV-886: the merge failed so, and its `job_failed` retry assigned `@fix`
