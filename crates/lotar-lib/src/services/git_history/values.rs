@@ -106,7 +106,9 @@ impl GitHistory {
         let text_of = |event: &FileCommitEvent| Self::show_file_at(repo_root, &event.commit, &event.path).ok();
         // The redirect a move leaves has none of the ticket's values.
         let value_of = |text: &str| crate::storage::moves::stub_target_in(text).is_none().then(|| read(text)).flatten();
-        if !merged {
+        // Without commits, `merged` comes from another ticket's merge, and
+        // `commit_graph` without paths would list the whole repository.
+        if !merged || events.is_empty() {
             let commits = events.iter().rev().enumerate().map(|(index, event)| {
                 let parents = index.checked_sub(1).into_iter().collect();
                 (parents, event.commit.clone(), event.date, text_of(event).as_deref().and_then(value_of))

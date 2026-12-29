@@ -246,6 +246,53 @@ mod git_required {
         assert_eq!(one["items"][0]["items"][0], json!({"status": "Done", "seconds": 23 * 86_400, "hours": 552.0, "percent": 23.0 / 27.0}));
     }
 
+    /// DEV-2309: git's log for `1.yml` also finds the merge of `11.yml`. A
+    /// ticket without commits must not read the whole repository's for it.
+    #[test]
+    fn a_ticket_without_commits_has_no_history_after_a_merge_of_another() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(root);
+        write(root, ".tasks/config.yml", "default_project: TEST\n");
+        write(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        commit(root, 1, "start");
+        git(root, &["branch", "-M", "main"]);
+        git(root, &["checkout", "-q", "-b", "br"]);
+        write(root, ".tasks/TEST/11.yml", &ticket("Todo", "Low"));
+        commit(root, 5, "add 11");
+        git(root, &["checkout", "-q", "main"]);
+        merge(root, 12, "br", || write(root, ".tasks/TEST/11.yml", &ticket("Todo", "High")));
+        write(root, TICKET, &ticket("Done", "Low"));
+
+        let trace = temp.path().join("git-trace.json");
+        let window = ["--since", "2025-12-01T00:00:00Z", "--until", "2025-12-28T00:00:00Z"];
+        let items = |args: &[&str]| {
+            let _ = std::fs::remove_file(&trace);
+            let out =
+                crate::common::lotar_cmd().unwrap().current_dir(root).env("GIT_TRACE2_EVENT", &trace).args(["--format", "json"]).args(args).output().unwrap();
+            assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            let calls: Vec<Vec<String>> = std::fs::read_to_string(&trace)
+                .unwrap()
+                .lines()
+                .map(|line| serde_json::from_str::<Value>(line).unwrap())
+                .filter(|event| event["event"] == "start")
+                .map(|event| serde_json::from_value(event["argv"].clone()).unwrap())
+                .collect();
+            assert!(calls.iter().any(|argv| argv.iter().any(|arg| arg == "log")), "{args:?}: {calls:?}");
+            // `--` without a path after it: git lists every commit.
+            let whole: Vec<_> = calls.iter().filter(|argv| argv.last().is_some_and(|arg| arg == "--")).collect();
+            assert!(whole.is_empty(), "{args:?} reads every commit: {whole:?}");
+            serde_json::from_slice::<Value>(&out.stdout).unwrap()["items"].as_array().unwrap().clone()
+        };
+
+        assert_eq!(items(&["task", "history-by-field", "status", "TEST-1"]), [] as [Value; 0]);
+        assert_eq!(items(&[&["stats", "status", "TEST-1", "--time-in-status"], &window[..]].concat()), [] as [Value; 0]);
+        let all = items(&[&["stats", "time-in-status"], &window[..]].concat());
+        assert!(!all.iter().any(|item| item["id"] == "TEST-1"), "{all:?}");
+        assert_eq!(items(&[&["stats", "effort", "--transitions", "Done"], &window[..]].concat()), [] as [Value; 0]);
+    }
+
     #[test]
     fn an_archived_ticket_keeps_its_changes() {
         let (temp, _) = workspace();
