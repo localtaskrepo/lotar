@@ -4,7 +4,9 @@
 //! macOS can't make a pipe that is close-on-exec from the start: std makes
 //! the pipe, then marks it. A process another thread starts in between
 //! inherits the pipe, and whoever reads it waits until that process ends too,
-//! an hour for an agent job. So on macOS one child starts at a time.
+//! an hour for an agent job. So on macOS one child starts at a time, under the
+//! lock harnessmux starts the agents with (DEV-2324): a start that hangs holds
+//! the others up for 5 seconds at most, then they go on without the lock.
 //! Linux and Windows have no such gap and start without a lock.
 
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
@@ -12,7 +14,7 @@ use std::process::{Child, Command, ExitStatus, Output, Stdio};
 /// [`Command::spawn`], safe beside starts on other threads.
 pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
     #[cfg(target_vendor = "apple")]
-    let _turn = turn::take(&turn::STARTING, turn::LIMIT);
+    let _turn = harnessmux::spawn::turn();
     #[expect(clippy::disallowed_methods, reason = "the one place that starts processes")]
     command.spawn()
 }
@@ -26,52 +28,6 @@ pub fn output(command: &mut Command) -> std::io::Result<Output> {
 /// [`Command::status`] through [`spawn`].
 pub fn status(command: &mut Command) -> std::io::Result<ExitStatus> {
     spawn(command)?.wait()
-}
-
-#[cfg(target_vendor = "apple")]
-mod turn {
-    use std::sync::{Condvar, Mutex, PoisonError};
-    use std::time::Duration;
-
-    /// How long a start waits for another one. A start takes milliseconds,
-    /// but can hang in a folder macOS holds behind a permission prompt; the
-    /// others then go on without a turn instead of hanging too.
-    pub(super) const LIMIT: Duration = Duration::from_secs(5);
-
-    /// Whether a child is being started, and the wake-up for when it has.
-    pub(super) struct Starting {
-        busy: Mutex<bool>,
-        done: Condvar,
-    }
-
-    pub(super) static STARTING: Starting = Starting::new();
-
-    impl Starting {
-        pub(super) const fn new() -> Self {
-            Self { busy: Mutex::new(false), done: Condvar::new() }
-        }
-    }
-
-    /// The right to start a child, given up when dropped.
-    pub(super) struct Turn<'a>(&'a Starting);
-
-    /// Waits for a turn; `None` when none came within `limit`.
-    pub(super) fn take(starting: &Starting, limit: Duration) -> Option<Turn<'_>> {
-        let busy = starting.busy.lock().unwrap_or_else(PoisonError::into_inner);
-        let (mut busy, waited) = starting.done.wait_timeout_while(busy, limit, |busy| *busy).unwrap_or_else(PoisonError::into_inner);
-        if waited.timed_out() {
-            return None;
-        }
-        *busy = true;
-        Some(Turn(starting))
-    }
-
-    impl Drop for Turn<'_> {
-        fn drop(&mut self) {
-            *self.0.busy.lock().unwrap_or_else(PoisonError::into_inner) = false;
-            self.0.done.notify_one();
-        }
-    }
 }
 
 #[cfg(all(test, unix))]
@@ -125,15 +81,33 @@ mod tests {
         assert_eq!(finished, SHORT_THREADS * SHORT_CHILDREN, "a short child's output stayed open after it ended");
     }
 
+    /// Starts `true` on another thread; the channel tells when it has started.
+    #[cfg(target_vendor = "apple")]
+    fn start_on_another_thread() -> std::sync::mpsc::Receiver<()> {
+        let (sender, started) = channel();
+        std::thread::spawn(move || {
+            let mut child = spawn(&mut Command::new("true")).expect("true");
+            let _ = sender.send(());
+            let _ = child.wait();
+        });
+        started
+    }
+
+    #[cfg(target_vendor = "apple")]
+    #[test]
+    fn a_start_waits_for_harnessmuxs_turn() {
+        let turn = harnessmux::spawn::turn();
+        let started = start_on_another_thread();
+        assert!(started.recv_timeout(Duration::from_millis(500)).is_err(), "the child started during harnessmux's turn");
+        drop(turn);
+        started.recv_timeout(Duration::from_secs(4)).expect("the child starts once the turn is free");
+    }
+
     #[cfg(target_vendor = "apple")]
     #[test]
     fn a_start_that_hangs_does_not_block_the_others() {
-        use super::turn::{Starting, take};
-        let starting = Starting::new();
-        let hanging = take(&starting, Duration::ZERO).expect("a free turn");
-        assert!(take(&starting, Duration::from_millis(10)).is_none(), "the wait ends without a turn");
-        drop(hanging);
-        assert!(take(&starting, Duration::ZERO).is_some(), "the turn is free again");
+        let _hanging = harnessmux::spawn::turn();
+        start_on_another_thread().recv_timeout(Duration::from_secs(30)).expect("the child starts without the turn");
     }
 
     #[test]

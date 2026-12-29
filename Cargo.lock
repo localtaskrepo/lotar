@@ -868,7 +868,7 @@ dependencies = [
 [[package]]
 name = "harnessmux"
 version = "0.6.3"
-source = "git+https://github.com/localtaskrepo/harnessmux?rev=37e63011cfa92c82ad82044d51e96cea149a4da6#37e63011cfa92c82ad82044d51e96cea149a4da6"
+source = "git+https://github.com/localtaskrepo/harnessmux?rev=0f13384ee00e90a5f1d2e124d99a19b73ca9b9ff#0f13384ee00e90a5f1d2e124d99a19b73ca9b9ff"
 dependencies = [
  "agent-client-protocol",
  "clap",
@@ -1449,6 +1449,7 @@ dependencies = [
  "dirs",
  "dtor",
  "fs2",
+ "harnessmux",
  "ignore",
  "indexmap 2.15.0",
  "jiff 1.1.1",

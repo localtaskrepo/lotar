@@ -35,6 +35,10 @@ serde.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
 
+# Its lock for process starts (src/utils/spawn.rs); other systems need none.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+harnessmux.workspace = true
+
 [dev-dependencies]
 ctor.workspace = true
 dtor.workspace = true
