@@ -70,86 +70,35 @@ pub fn handle_history_by_field(
     let context = resolve_task_file(id, project, resolver)?;
     let id = &context.id;
 
-    let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
+    let name = match field {
+        HistoryField::Status => "status",
+        HistoryField::Priority => "priority",
+        HistoryField::Assignee => "assignee",
+        HistoryField::Tags => "tags",
+    };
+    let read = |text: &str| {
+        let task: Task = serde_yaml_ng::from_str(text).ok()?;
+        Some(match field {
+            HistoryField::Status => serde_json::json!(task.status.to_string()),
+            HistoryField::Priority => serde_json::json!(task.priority.to_string()),
+            HistoryField::Assignee => serde_json::json!(task.assignee),
+            HistoryField::Tags => serde_json::json!(task.tags),
+        })
+    };
+    let history = GitHistory::value_history(&context.repo_root, &resolver.path, &context.file_repo_path, read)?;
+    // The commit that added the ticket has no old value and is left out.
+    let changes = history.changes().filter_map(|change| {
+        let old = change.old.first()?;
+        Some(serde_json::json!({"field": name, "new": change.new, "old": old, "commit": change.commit}))
+    });
 
-    #[derive(Clone)]
-    struct TaskSnapshot {
-        status: Option<crate::types::TaskStatus>,
-        priority: Option<crate::types::Priority>,
-        assignee: Option<String>,
-        tags: Vec<String>,
-    }
-
-    let mut snapshots: Vec<(String, TaskSnapshot)> = Vec::with_capacity(commits.len());
-    for c in &commits {
-        if let Ok(content) = GitHistory::show_file_at(&context.repo_root, &c.commit, &c.path)
-            && let Ok(task) = serde_yaml_ng::from_str::<crate::storage::task::Task>(&content)
-        {
-            snapshots
-                .push((c.commit.clone(), TaskSnapshot { status: Some(task.status), priority: Some(task.priority), assignee: task.assignee, tags: task.tags }));
-        }
-    }
-
-    let mut changes: Vec<serde_json::Value> = Vec::new();
-    for w in snapshots.windows(2) {
-        let (commit_new, snap_new) = &w[0];
-        let (_commit_old, snap_old) = &w[1];
-        match field {
-            HistoryField::Status => {
-                if snap_new.status != snap_old.status {
-                    changes.push(serde_json::json!({
-                        "field": "status",
-                        "new": snap_new.status.as_ref().map(|s| s.to_string()),
-                        "old": snap_old.status.as_ref().map(|s| s.to_string()),
-                        "commit": commit_new,
-                    }));
-                }
-            }
-            HistoryField::Priority => {
-                if snap_new.priority != snap_old.priority {
-                    changes.push(serde_json::json!({
-                        "field": "priority",
-                        "new": snap_new.priority.as_ref().map(|s| s.to_string()),
-                        "old": snap_old.priority.as_ref().map(|s| s.to_string()),
-                        "commit": commit_new,
-                    }));
-                }
-            }
-            HistoryField::Assignee => {
-                if snap_new.assignee != snap_old.assignee {
-                    changes.push(serde_json::json!({
-                        "field": "assignee",
-                        "new": snap_new.assignee,
-                        "old": snap_old.assignee,
-                        "commit": commit_new,
-                    }));
-                }
-            }
-            HistoryField::Tags => {
-                if snap_new.tags != snap_old.tags {
-                    changes.push(serde_json::json!({
-                        "field": "tags",
-                        "new": snap_new.tags,
-                        "old": snap_old.tags,
-                        "commit": commit_new,
-                    }));
-                }
-            }
-        }
-    }
-
-    let limited: Vec<_> = changes.into_iter().take(limit).collect();
+    let limited: Vec<_> = changes.take(limit).collect();
     match renderer.format {
         crate::output::OutputFormat::Json => {
             let obj = serde_json::json!({
                 "status": "ok",
                 "action": "task.history_field",
-                "field": match field {
-                    HistoryField::Status => "status",
-                    HistoryField::Priority => "priority",
-                    HistoryField::Assignee => "assignee",
-                    HistoryField::Tags => "tags",
-                },
+                "field": name,
                 "id": id,
                 "project": context.project_prefix,
                 "count": limited.len(),

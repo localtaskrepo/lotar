@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T09:40:31.343572+00:00
-modified: 2026-12-29T12:14:19.624391+00:00
+modified: 2026-12-29T12:36:10.987040+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -76,6 +76,33 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2291` onto `main` conflicts in `crates/lotar-core/src/utils/text_search.rs`; lotar aborted the rebase, `agent/DEV-2291` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-29T12:35:33.679175+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `e2dbfa0f9`.
+
+    - **Conflict:** DEV-2290 landed first and changed typo matching in `text_search.rs`. Resolved the way its agent had worked out and tested (DEV-2290, comment 2).
+    - **Now:** typos are decided with the comments included, then each ticket is checked without its comments (`count_only_in_comments`, replacing `matches_only_in_comments`). A similar word in a title no longer hides that a ticket matched only in a comment.
+    - **Test:** one test ticket is now titled `Rebate`, close to the searched `rebase`, to cover that.
+    - **Checks:** the CI run passed on `6e6a6e75f`, the rebased commit. `e2dbfa0f9` adds only the pending `.tasks` files to it. The tests for DEV-2290 and DEV-2291 also passed on this Mac.
+    - **Trust:** not needed, no automation rules or config changed.
+    - **Left over:** nothing; no new ticket.
+  report:
+    commits:
+    - hash: e2dbfa0f9
+      what: the hint in lotar list and MCP task_list, rebased onto DEV-2290, plus pending ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518474135'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518474135'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518474135'
+    next: none
+  job: job-20261229T121358.510Z-30
 references:
 - file: crates/lotar-lib/src/cli/handlers/task/search.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff288c7131e2a429ecb0d19c4f7bdff84bfa7c8337168ea0598333f811a5f0af
@@ -122,6 +149,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-29T09:40:41.018832+00:00
   actor: claude
@@ -247,4 +275,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7719999dafb8c7ce1acc45d18ba3c03cf75548d9a56dab0f09401fc3f971202e
+- at: 2026-12-29T12:36:10.987040+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

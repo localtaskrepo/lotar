@@ -223,17 +223,13 @@ fn status_durations(
     use crate::services::git_history::GitHistory;
 
     // A moved task's history includes its time under earlier IDs (DEV-183).
-    let commits = GitHistory::list_commits_for_task(repo_root, tasks_root, file_rel)?;
-    // Unparseable snapshots are kept as `None` so they still advance time.
-    let mut snaps: Vec<StatusSnapshot> = commits
-        .iter()
-        .filter(|c| c.date <= until_dt)
-        .filter_map(|c| GitHistory::show_file_at(repo_root, &c.commit, &c.path).ok().map(|content| (c.date, parse_status_from_yaml(&content))))
-        .collect();
+    let history = GitHistory::value_history(repo_root, tasks_root, file_rel, parse_status_from_yaml)?;
+    // Versions that don't change the status are kept as `None`: the first one starts the clock.
+    let snaps: Vec<StatusSnapshot> =
+        history.timeline().into_iter().filter(|(date, _)| *date <= until_dt).map(|(date, status)| (date, status.cloned())).collect();
     if snaps.is_empty() {
         return Ok(None);
     }
-    snaps.sort_by_key(|snap| snap.0);
 
     // Status at `since`: the latest known one before it, else the first known.
     let mut current_status =

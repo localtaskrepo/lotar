@@ -50,7 +50,8 @@ pub fn stub_target(file: &Path) -> Option<String> {
     stub_target_in(&std::fs::read_to_string(file).ok()?)
 }
 
-fn stub_target_in(content: &str) -> Option<String> {
+/// [`stub_target`] for the text of a task file.
+pub fn stub_target_in(content: &str) -> Option<String> {
     if !content.contains("moved_to") {
         return None;
     }

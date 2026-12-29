@@ -48,7 +48,7 @@ Flags:
 - Raw patch mode prints the git diff exactly, and nothing for a commit that didn't touch the task file; JSON output always wraps the payload with `{status, action, id, project, commit, patch}`.
 
 ### history-by-field
-Trace changes to a single field by comparing YAML snapshots across commit history.
+Trace changes to a single field: each entry is a commit that changed it, compared with the version before that commit.
 
 ```bash
 lotar task history-by-field status 12 -L 20
@@ -57,7 +57,9 @@ lotar task history-field tags 12
 
 Details:
 - `history-by-field` also responds to the alias `history-field`.
-- `-L/--limit` (default `20`) caps the number of detected changes after diffing adjacent snapshots. It takes 1 or more; `0` is an error.
+- `-L/--limit` (default `20`) caps the number of changes listed, newest first. It takes 1 or more; `0` is an error.
+- A ticket changed on two branches that were merged: each commit is compared with the version on its own branch, so a change on the other branch is never listed as a change back. Changes made on both branches are all listed. A merge commit is listed only when it changed the value itself: to one that neither branch had, such as one chosen while resolving a conflict (`old` is then the value of the branch merged into), or back from the change of the only branch that had touched the ticket.
+- A version that can't be read, such as one committed with conflict markers, is passed over.
 - Supported fields: `status`, `priority`, `assignee`, `tags` (matches the `HistoryField` enum in the CLI).
 - Text output prints each change as JSON on its own line; JSON mode returns `{status, action:"task.history_field", field, count, items[]}`.
 

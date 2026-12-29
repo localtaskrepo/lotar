@@ -2,7 +2,6 @@ use crate::cli::args::stats::StatsEffortUnit;
 use crate::errors::LoTaRResult;
 use crate::types::{TaskStatus, enum_token_eq};
 use crate::utils::effort::EffortKind;
-use crate::utils::time::Rfc3339;
 use std::collections::BTreeMap;
 
 /// The totals of one group: time and points apart, to support every unit.
@@ -106,38 +105,18 @@ pub(crate) fn run(
                 return false;
             };
             let file_rel = tasks_rel.join(file_abs.strip_prefix(&resolver.path).unwrap_or(&file_abs));
-            let mut commits = match crate::services::git_history::GitHistory::list_commits_for_task(&repo_root, &resolver.path, &file_rel) {
-                Ok(c) => c,
-                Err(_) => return false,
-            };
-            renderer.log_debug(format_args!("[FILE] id={}, rel={}, commits={}", id, file_rel.to_string_lossy(), commits.len()));
-            if commits.is_empty() {
+            let Ok(history) = crate::services::git_history::GitHistory::value_history(&repo_root, &resolver.path, &file_rel, parse_status_from_yaml) else {
                 return false;
+            };
+            let reached = |status: &TaskStatus| enum_token_eq(status.as_str(), trans_status.as_str());
+            let transition = history
+                .changes()
+                .find(|change| (since_dt..=until_dt).contains(&change.date) && reached(change.new) && !change.old.iter().any(|status| reached(status)));
+            renderer.log_debug(format_args!("[FILE] id={}, rel={}", id, file_rel.to_string_lossy()));
+            if let Some(change) = &transition {
+                renderer.log_debug(format_args!("  -> MATCH: id={} transitioned into {} in {}", id, change.new, change.commit));
             }
-            // Process in chronological order and seed baseline from before window
-            commits.sort_by_key(|a| a.date);
-            let mut prev_status: Option<String> = None;
-            for c in commits {
-                if c.date > until_dt {
-                    break;
-                }
-                if let Ok(content) = crate::services::git_history::GitHistory::show_file_at(&repo_root, &c.commit, &c.path)
-                    && let Some(ts) = parse_status_from_yaml(&content)
-                {
-                    let curr_status = ts.to_string();
-                    renderer.log_debug(format_args!("  - commit @{} status={} (prev={:?})", c.date.to_rfc3339(), curr_status, prev_status));
-                    if c.date >= since_dt && c.date <= until_dt {
-                        // Detect transition into target within the window
-                        let reached = |status: &str| enum_token_eq(status, trans_status.as_str());
-                        if reached(&curr_status) && !prev_status.as_deref().is_some_and(reached) {
-                            renderer.log_debug(format_args!("  -> MATCH: id={} transitioned into {}", id, curr_status));
-                            return true;
-                        }
-                    }
-                    prev_status = Some(curr_status);
-                }
-            }
-            false
+            transition.is_some()
         });
         renderer.log_debug(format_args!("[END] tasks_post={}", tasks.len()));
     }

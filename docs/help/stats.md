@@ -206,6 +206,7 @@ Defaults: `--limit 20`.
 Notes:
 - The window defaults to the last 30 days; with `--until` alone, to the 30 days up to it.
 - Uses commit timestamps and YAML snapshots at each commit to infer status durations. Time still to come is not counted, so `--until today` counts up to now.
+- A ticket changed on two branches that were merged: a status counts from the commit that set it, on either branch, and a commit that changed something else doesn't bring back its branch's old status. From the merge on, the merged version's status counts. `lotar stats status` counts the same way.
 - Tolerates individual snapshot parse failures; durations are accumulated only when status is known.
 - Results are sorted by total seconds descending and limited by `--limit`.
 
@@ -272,6 +273,7 @@ Options:
 - `--since <date>` / `--until <date>` the window of `--transitions` (RFC3339 or relative like `14d`, `yesterday`, weekday names; default: the last 30 days, or with `--until` alone the 30 days up to it). Without `--transitions` they are an error: effort is a snapshot without a date of its own.
 - `--transitions <STATUS>` include only tasks that transitioned into STATUS within the window (requires git).
   - Spelling: upper and lower case, spaces, `-` and `_` don't matter, as in `lotar list`: `done` and `DONE` find `Done`. A commit that changes only the spelling of the status is no transition.
+  - After a merge of branches: a commit is a transition only when it changed the status its own branch had. The merge commit is one only when it changed the status itself, such as to one chosen while resolving a conflict.
   - A status that no covered project configures is an error (exit code 1) that lists the valid statuses, so a typo is not taken for an empty result. With `--global`, or without a chosen project, a status of any covered project is accepted. A status removed from the configuration is refused too, even if the git history has it.
   - A valid status that no task reached in the window gives the empty result with exit code 0.
   - Window semantics: a task is included if a commit inside [since, until] shows its status changed into STATUS. Commits outside the window are ignored for this filter.

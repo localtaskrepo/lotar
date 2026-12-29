@@ -19,10 +19,12 @@ use crate::types::{TaskChange, TaskChangeLogEntry};
 mod activity;
 mod blob_batch;
 mod commits;
+mod values;
 
 pub use activity::{ActivityCommit, ActivityFeedChange, ActivityFeedHistoryEntry, ActivityFeedItem, ActivityItem, AuthorActivity, ChangedTaskSummary, GroupBy};
 pub use blob_batch::BlobBatch;
 pub use commits::FileCommitEvent;
+pub use values::{ValueChange, ValueHistory};
 
 #[derive(Debug, Serialize, Clone)]
 pub struct PropertyChange<T> {
