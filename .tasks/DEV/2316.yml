@@ -1,0 +1,77 @@
+title: lotar task edit --due "" is refused, and the error does not name lotar due-date <ID> --clear
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T12:54:41.502075+00:00
+modified: 2026-12-29T13:00:07.852587+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2313
+  - DEV-1471
+  - DEV-2000
+description: |-
+  `lotar task edit` can set a due date but not remove one. The empty value that clears the assignee is refused for the due date, and the error only lists date formats, so an agent has to look for the command that does it.
+
+  ## Reproduced
+
+  Build `0.18.0-next.87`, scratch workspace, a ticket with a due date, an effort and an assignee:
+
+  - `lotar task edit TST-1 --assignee ""`: clears it (documented in `docs/help/task.md`)
+  - `lotar task edit TST-1 --due ""`: `Due date validation failed: Invalid date format: ''. Try one of: YYYY-MM-DD, …`
+  - `lotar task edit TST-1 --effort ""`: `Effort validation failed: empty effort`
+  - `lotar due-date TST-1 ""`: the same date error, although this command has `--clear`
+  - `lotar due-date TST-1 --clear` and `lotar effort TST-1 --clear`: work
+
+  ## How often
+
+  Claude sessions of the last 14 days: five working sessions ran `task edit <ID> --due ""` on a real ticket and got this error: DEV-2000 on 2026-12-27, and DEV-1471, G-501, G-502 and LOCA-1662 on 2026-12-28. DEV-2000 is Done and still shows its due date. How often `--effort ""` was tried was not searched; it is here because it is the same gap.
+
+  ## Proposal (an agent's, not decided)
+
+  - `lotar task edit --due ""` and `--effort ""` clear the field, as `--assignee ""` does, also in `--dry-run`, which shows the new value as `(empty)`.
+  - `lotar due-date <ID> ""` and `lotar effort <ID> ""` stay refused, and the error names `--clear`.
+  - `lotar add --due ""` stays refused: a new ticket has nothing to clear.
+
+  Where: the date error is in `crates/lotar-tasks/src/services/task_validation.rs`. Not checked: what MCP `task_update` and REST do with an empty due date or effort.
+
+  ## Done when
+
+  - [ ] `lotar task edit <ID> --due ""` and `--effort ""` clear the field, and `--dry-run` shows the change without writing it
+  - [ ] `lotar due-date <ID> ""` and `lotar effort <ID> ""` fail with an error that names `--clear`
+  - [ ] An invalid value such as `--due garbage` is still refused with the list of formats
+  - [ ] Tests cover each case; the test for `--due ""` failed before the fix
+  - [ ] `lotar task edit --help` and `docs/help/task.md` say that an empty value clears the due date and the effort
+  - [ ] MCP and REST are checked: either they can clear both fields, or a ticket says what is missing
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-29T12:54:58.614128+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1471","DEV-2000"]}'
+- at: 2026-12-29T12:55:08.656313+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T12:55:16.222565+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-29T13:00:06.962362+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-29T13:00:07.852587+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: antigravity
+assignee: '@fix'
 created: 2026-12-29T11:39:02.633822+00:00
-modified: 2026-12-29T11:39:32.820163+00:00
+modified: 2026-12-29T12:46:01.548432+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -22,6 +23,8 @@ description: |-
 
   - [ ] `GitHistory::value_history` returns an empty `ValueHistory` when `events.is_empty()` (e.g. `if !merged || events.is_empty()`), without invoking `commit_graph`.
   - [ ] A test covers an uncommitted ticket (e.g. `TEST-1`) in a repository where a same-suffix ticket (`TEST-11`) was merged, verifying `history-by-field`, `time-in-status`, and `effort --transitions` return empty results without scanning unrelated commits.
+tags:
+- spare
 history:
 - at: 2026-12-29T11:39:29.918083+00:00
   actor: claude
@@ -33,3 +36,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2299"]}'
+- at: 2026-12-29T12:46:00.928631+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-29T12:46:01.548432+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

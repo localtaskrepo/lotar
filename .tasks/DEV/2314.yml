@@ -1,0 +1,85 @@
+title: On a hub, Validate workspace and the dependency graph without a project cover only the server folder and still report complete
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-29T12:44:58.743811+00:00
+modified: 2026-12-29T13:11:44.059513+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2311
+  - DEV-1011
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb66e1ffe55880c72252548c07a1068382d8df6855fcc19bc27f7439541a8f7
+description: |-
+  On a [hub](docs/help/serve.md#hub) without a project picked, the relationship check and graph read only the server folder. **Validate workspace** on the Dependencies page can therefore say "No relationship problems found in the workspace" while a served repository has broken links, and the graph leaves out the other repositories' tickets. The answer says `complete: true`, so nothing hints at the gap. The ticket list, project list and activity feed cover every served folder.
+
+  ## Found (DEV-2311, 2026-12-29, lotar 0.18.0-next.87)
+
+  Scratch hub `HUB` with `server.serve: all`, serving `WEB` and `API`; `WEB-3` depends on the missing `WEB-99`:
+
+  | Request | Answer |
+  | --- | --- |
+  | `GET /api/relationships/check?project=WEB` | 2 issues, `complete: false` |
+  | `GET /api/relationships/check` | 0 issues, `complete: true` |
+  | `GET /api/relationships/graph` | only `HUB-1` |
+  | `GET /api/relationships/graph?filters={"project":"WEB"}` | no nodes, `complete: true` |
+  | `POST /api/relationships/repair` `{"apply":false}` | 0 issues; with `"project":"WEB"` 2 issues |
+
+  - Cause: `storage()` in `crates/lotar-lib/src/routes/relationships.rs` takes the request's folder, which is the server folder when the request names no project or ticket. Other routes use `hub::unscoped()` to cover every folder.
+  - Web texts: `checkIssues` and `previewRepair` in `view/pages/Dependencies.vue`. Read in the code, not tried in a browser.
+  - `docs/help/serve.md` documents that an unscoped repair works on one folder (`?folder=`). It says nothing about check and graph.
+
+  ## Proposal (not an owner decision)
+
+  Check and graph without a project cover every served folder. Repair keeps its documented one-folder rule; the web page then has to name the folder or project it repairs.
+
+  ## Done when
+
+  - [ ] A failing test first: a hub with a broken link in a served folder, checked without a project.
+  - [ ] `GET /api/relationships/check` without `project` on a hub returns the issues of every served folder. `complete` is true only when every folder's check is complete. `revision` changes when any folder's does.
+  - [ ] `GET /api/relationships/graph` without `project` and `task_id` returns nodes, edges and issues of every served folder. `max_nodes` limits the whole answer, and `truncated` says when it did.
+  - [ ] A `project` in the graph's `filters` finds a served folder's tickets. `project` or `task_id` as a parameter still reads only the folder that holds it; when both a parameter and a filter name a project, both apply, as today.
+  - [ ] If one folder can't be read, the request fails with an error naming that folder, not a partial answer marked complete.
+  - [ ] These reads still create no files or locks in served folders (DEV-1011; `hub_reads_create_no_files_in_an_external_folder` passes).
+  - [ ] Dependencies page on a hub without a project: Validate workspace shows the served folders' problems. Fixing one listed problem sends that ticket's project. Fix relationships without a project never reports "nothing to fix" for folders it didn't look at: it covers them or asks for a project.
+  - [ ] A server without a hub, and `lotar task relationships check`, answer as before.
+  - [ ] `docs/help/serve.md`, `docs/help/api-quick-reference.md` and `docs/openapi.json` say which folders check, graph and repair cover on a hub.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-29T12:45:05.768971+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1011"]}'
+- at: 2026-12-29T12:45:16.686003+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-29T12:45:42.276040+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-29T12:45:44.188666+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-29T13:11:41.381696+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T13:11:44.059513+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb66e1ffe55880c72252548c07a1068382d8df6855fcc19bc27f7439541a8f7

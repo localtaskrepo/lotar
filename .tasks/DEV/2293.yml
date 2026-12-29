@@ -1,11 +1,11 @@
 title: The first new assignee copies the shared or personal members list into the project's config, so later changes to the shared list no longer apply
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T09:50:34.342322+00:00
-modified: 2026-12-29T12:33:59.822022+00:00
+modified: 2026-12-29T12:55:48.982928+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -248,6 +248,68 @@ comments:
       reason: merge only
     next: Add byte-preservation regressions for both layouts, fix patching and review again
   job: job-20261229T122046.680Z-32
+- date: 2026-12-29T12:47:32.410909+00:00
+  author: claude
+  text: |-
+    Both blocking findings are fixed: adding a name now changes only the list, in both layouts from the review. The new tests compare the exact file for all seven ways to set an assignee, and failed before the fix.
+
+    - Dotted key beside a `default:` section: `yaml_patch.rs` now looks for the full key everywhere it can be written before it falls back to the section. `default.members: [ann, zoe] # team` becomes `[ann, bob, zoe] # team`; `# shared` and `states: [Todo, Done] # keep` stay.
+    - Lists in brackets over several lines: the list now ends at its closing bracket, wherever that stands. The new name gets its own line and every comment stays.
+    - Similar layouts, fixed and tested too: a list starting on the line below its key, quoted keys and items, a trailing comma, and a list inside `default: { ... }`.
+    - Limit: removing or reordering names in a bracketed list over several lines, such as with `lotar config set`, still writes it on one line without its inner comments. Adding an assignee never does that.
+    - Correction to my previous comment: the test for moving a ticket after a crash first failed because its command lacked `--to`, so I never saw it fail from the bug itself. The tests for the crash retry and the comments did.
+
+    A trial merge with main has no conflicts.
+  report:
+    commits:
+    - hash: dc7844623
+      what: DEV-2293, amended with the fixes for both review findings
+    dropped:
+    - hash: e76ea77c8
+      what: replaced by the amended commit
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (lotar-core; config, member, yaml, automation, scan, move, create and transaction tests; 1631)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 24 cli, mcp and api smoke files naming members or config
+      result: failed
+      reason: all 115 tests passed, but the run then reported a temp folder left by mcp.agent-tools; that file passed alone
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: review dc7844623, then merge
+  job: job-20261229T123345.771Z-41
+- date: 2026-12-29T12:55:06.012388+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `dc7844623` on `agent/DEV-2293` against `main` (`b80474597`, merge-base `ccdeefd8e`); `git merge-tree --write-tree main HEAD` has no conflicts.
+    - Verified both prior review findings are fixed in `crates/lotar-core/src/config/yaml_patch.rs`: `locate` prefers the full dotted key before descending into a section, and `find_entry`/`edit_flow_entry`/`add_flow_items` track multiline flow lists (including trailing commas, quoted keys/items, and flow mappings) and insert new names without dropping comments. Exact-file regressions in `crates/lotar-lib/tests/dev2293_shared_members_list_test.rs` cover all seven assignment paths.
+    - Checked `members_source` precedence against `resolution.rs`, transaction lock ordering (`.sprints.lock` -> project `.task.lock` -> `.config.lock`), pending-journal refusal for global config writes, post-recovery config reloads in create/update/move, docs (`docs/help/config.md`, `docs/help/precedence.md`, `docs/developers/*.md`), and `smoke/tests/ui.members.smoke.spec.ts`.
+    - No blocking or minor findings; no new tickets filed; worktree left clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'package(lotar-core) | test(/dev2293|dev407|dev2046|member|transaction|config|scan|yaml|move|create|automation/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks (4) and ui.members (2)
+    - command: npm run test:smoke:quick:agent -- smoke/tests/cli.members.smoke.spec.ts smoke/tests/mcp.members.smoke.spec.ts
+      result: passed
+      reason: 2 files, 2 tests
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: merge runs the full suites
+    next: Merge agent/DEV-2293 into main
+  job: job-20261229T124837.261Z-49
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5958332611e537cd254f91c61f212fbd591f5a43c53fb4c7027b5c655af0bd87
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130895598a6e5b83bb35591967ae3e133a5a1ba9c00b002299224a3d22f44b7c
@@ -255,6 +317,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28005ec7552950919fca7aa0b6ee38ef5b891a6be95ef4e7a8c156573ba312ab
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcbf1857fd7d0ee13bffa7bda0b56f40765acaadb749c05f39cf5a72a8b28759
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad726de80f9612c917447feee35a61ea7ce0f6863d798942d3f676f332717e896
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1910b5bda7c6246d7c27f7e18386240a69892401d250d5c967df9821334d5e2b
 description: |-
   When a project has no `members` of its own and uses an inherited list, the first ticket with a new assignee or reporter writes the whole inherited list plus the new name into `.tasks/<PROJECT>/config.yml`. From then on the project has its own list, which hides the shared one.
 
@@ -473,4 +536,36 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-29T12:47:57.371375+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T12:48:56.819059+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1910b5bda7c6246d7c27f7e18386240a69892401d250d5c967df9821334d5e2b
+- at: 2026-12-29T12:55:09.293060+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, live-pending, review-returned, review-returned-twice
+    new: spare, live-pending, review-returned, review-returned-twice, review-passed
+- at: 2026-12-29T12:55:48.982928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, live-pending, review-returned, review-returned-twice, review-passed
+    new: spare, live-pending, review-returned, review-returned-twice
 fix_provider: claude

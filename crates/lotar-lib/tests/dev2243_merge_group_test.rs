@@ -14,9 +14,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Notes each run with the files it saw; fails where a file is named `bad`.
-const CHECK: &str =
-    r#"ls *.txt | tr "\n" " " >> "$(git rev-parse --git-common-dir)/runs"; echo >> "$(git rev-parse --git-common-dir)/runs"; test ! -f bad.txt"#;
+/// Notes each run with the files it saw; fails where a file is named `bad`
+/// or `*.bad.txt`, and prints the latter.
+const CHECK: &str = r#"ls *.txt | tr "\n" " " >> "$(git rev-parse --git-common-dir)/runs"; echo >> "$(git rev-parse --git-common-dir)/runs"; ! ls | grep "[.]bad[.]txt" && test ! -f bad.txt"#;
 
 /// A repository with a ticket per file, each with its commit on its own
 /// branch and worktree, and a merge agent that only notes that it ran.
@@ -174,6 +174,70 @@ fn a_failed_group_is_halved_and_only_the_failing_ticket_goes_back() {
     assert_eq!(repo.runs(), [all, all, half, "a.txt b.txt c.txt", all, all], "GRB-3 doesn't run with GRB-4 again: one of them fails");
 }
 
+/// DEV-2302: the output names the files of two of the four tickets.
+#[test]
+fn tickets_a_failed_group_names_leave_it_after_one_run() {
+    let repo = Repo::new("GRN", "", &[("a.txt", "a\n"), ("b.bad.txt", "b\n"), ("c.txt", "c\n"), ("d.bad.txt", "d\n")]);
+    repo.queue(&["GRN-2", "GRN-3", "GRN-4"]);
+
+    assert_eq!(repo.merge("GRN-1"), "completed");
+    assert_eq!(repo.runs(), ["a.txt b.bad.txt c.txt d.bad.txt", "a.txt c.txt"], "no rerun, and one run for the rest");
+    assert_eq!((repo.checked("GRN-2"), repo.checked("GRN-3"), repo.checked("GRN-4")), (false, true, false));
+    let text = repo.comment("GRN-1").text;
+    assert!(text.contains("GRN-2 (`b.bad.txt`), GRN-4 (`d.bad.txt`); the rest is checked next"), "{text}");
+    assert_eq!(repo.merge("GRN-3"), "completed");
+    assert!(!repo.agent_ran(), "a named ticket stays queued until its own checks fail");
+
+    repo.merge("GRN-2");
+    assert!(repo.agent_ran());
+    assert_eq!(repo.runs()[2..], ["a.txt b.bad.txt c.txt", "a.txt b.bad.txt c.txt"], "GRN-2 checks alone, with its rerun");
+    assert_eq!(repo.landed(), ["GRN-1 Add a.txt", "GRN-3 Add c.txt"]);
+}
+
+#[test]
+fn a_named_ticket_joins_a_group_again_once_its_branch_changed() {
+    let repo = Repo::new("GRO", "", &[("a.txt", "a\n"), ("b.bad.txt", "b\n"), ("c.txt", "c\n"), ("d.txt", "d\n")]);
+    repo.queue(&["GRO-2"]);
+    assert_eq!(repo.merge("GRO-1"), "completed");
+    repo.queue(&["GRO-4"]);
+    assert_eq!(repo.merge("GRO-3"), "completed");
+    assert_eq!(repo.runs(), ["a.txt b.bad.txt", "a.txt", "a.txt c.txt d.txt"], "GRO-2 stays out");
+
+    git(repo.worktree("GRO-2"), &["mv", "b.bad.txt", "b.txt"]);
+    git(repo.worktree("GRO-2"), &["commit", "-qm", "GRO-2 Fix"]);
+    commit(repo.root(), "main.txt", "main\n", "other work");
+    assert_eq!(repo.merge("GRO-4"), "completed");
+    assert!(repo.checked("GRO-2"), "{:?}", repo.runs());
+    assert_eq!(repo.runs()[3..], ["a.txt b.txt c.txt d.txt main.txt"]);
+}
+
+#[test]
+fn a_merge_its_own_group_names_goes_on_alone() {
+    let repo = Repo::new("GRL", "", &[("a.bad.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n")]);
+    repo.queue(&["GRL-2", "GRL-3"]);
+
+    repo.merge("GRL-1");
+    assert!(repo.agent_ran());
+    assert_eq!(repo.runs(), ["a.bad.txt b.txt c.txt", "a.bad.txt", "a.bad.txt"]);
+    let comments = TaskService::get(&repo.fixtures.create_storage(), "GRL-1", None).expect("ticket").comments;
+    assert!(comments.iter().any(|comment| comment.text.contains("GRL-1 (`a.bad.txt`); this merge goes on alone")), "{comments:?}");
+    let queued: Vec<String> = AgentQueueService::list_pending(&repo.fixtures.tasks_root).expect("queue").into_iter().map(|entry| entry.ticket_id).collect();
+    assert_eq!(queued, ["GRL-2", "GRL-3"]);
+    assert_eq!(repo.merge("GRL-2"), "completed");
+    assert_eq!(repo.runs()[3..], ["b.txt c.txt"]);
+}
+
+/// Files of all tickets say nothing: the check reruns, then the group halves.
+#[test]
+fn a_group_whose_tickets_are_all_named_is_halved() {
+    let repo = Repo::new("GRM", "", &[("a.bad.txt", "a\n"), ("b.bad.txt", "b\n")]);
+    repo.queue(&["GRM-2"]);
+
+    repo.merge("GRM-1");
+    let (all, alone) = ("a.bad.txt b.bad.txt", "a.bad.txt");
+    assert_eq!(repo.runs(), [all, all, alone, alone]);
+}
+
 #[test]
 fn a_ticket_that_conflicts_stays_out_of_the_group() {
     let repo = Repo::new("GRC", "", &[("a.txt", "a\n"), ("a.txt", "other\n"), ("c.txt", "c\n")]);
@@ -287,11 +351,12 @@ fn the_record_goes_with_the_merge() {
 }
 
 /// The checks need a network until the file `up` exists, and it is down.
+/// Their output names a ticket's file, which doesn't count then (DEV-2302).
 fn cut_network(repo: &Repo) -> PathBuf {
     let up = repo.outside.path().join("up");
     let config = repo.fixtures.tasks_root.join("config.yml");
     let text = fs::read_to_string(&config).expect("config");
-    let needs = format!("test -e {} || {{ echo \"Could not resolve host: files.example\"; exit 1; }}", up.display());
+    let needs = format!("test -e {} || {{ echo \"b.txt: Could not resolve host: files.example\"; exit 1; }}", up.display());
     assert!(text.contains("test ! -f bad.txt"));
     fs::write(&config, text.replace("test ! -f bad.txt", &needs)).expect("write config");
     git(repo.root(), &["remote", "add", "origin", "git://127.0.0.1:1/gone"]);

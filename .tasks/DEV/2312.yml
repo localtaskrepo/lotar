@@ -1,11 +1,11 @@
 title: A merge check that fails twice because the machine is overloaded starts a merge agent, which only reruns it
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T11:57:27.830527+00:00
-modified: 2026-12-29T12:03:12.307599+00:00
+modified: 2026-12-29T13:05:44.679224+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -15,6 +15,9 @@ relationships:
   - DEV-2286
   - DEV-2302
   - DEV-2303
+  - DEV-2313
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af46e5a32f18437de56013b1833eb9eb83f26b112399492596df81e29478a1b5f
 description: |-
   On a busy Mac, a merge check can time out, and lotar reruns it at once under the same load. When that fails too, lotar starts a merge agent, though the work is fine: the agent runs the same check again, it passes, and the branch merges unchanged. That costs an agent run each time. Found in DEV-2303 (2026-12-29).
 
@@ -53,16 +56,24 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: a check fails twice under a simulated high load and passes once the load has fallen; the merge completes without a merge agent.
-  - [ ] A check that fails again after the wait hands off as today. So does one that failed twice while the machine was not overloaded, without any wait.
-  - [ ] The wait has a limit, written in the docs. When the load doesn't fall in time, lotar hands off, and the comment says how long it waited.
-  - [ ] The comment and job log name the load during each failed run, also on a hand-off, so the merge agent sees it.
-  - [ ] While it waits, the merge holds neither the check lock nor the merge slot. Cancelling the job ends the wait.
-  - [ ] Main or the branch moving during the wait is handled as in DEV-2286.
-  - [ ] A shared check run (DEV-2243) that fails this way doesn't count as a failed group, and this fits with DEV-2302.
-  - [ ] Where the load can't be read, merges behave as today.
-  - [ ] The threshold and why it was chosen are in the ticket; no repo, test runner or tool name is hard-coded.
-  - [ ] `docs/help/agent.md` ("lotar's own merge", step 2) describes it.
+  - [x] A failing test first: a check fails twice under a simulated high load and passes once the load has fallen; the merge completes without a merge agent.
+  - [x] A check that fails again after the wait hands off as today. So does one that failed twice while the machine was not overloaded, without any wait.
+  - [x] The wait has a limit, written in the docs. When the load doesn't fall in time, lotar hands off, and the comment says how long it waited.
+  - [x] The comment and job log name the load during each failed run, also on a hand-off, so the merge agent sees it.
+  - [x] While it waits, the merge holds neither the check lock nor the merge slot. Cancelling the job ends the wait.
+  - [x] Main or the branch moving during the wait is handled as in DEV-2286.
+  - [x] A shared check run (DEV-2243) that fails this way doesn't count as a failed group, and this fits with DEV-2302.
+  - [x] Where the load can't be read, merges behave as today.
+  - [x] The threshold and why it was chosen are in the ticket; no repo, test runner or tool name is hard-coded.
+  - [x] `docs/help/agent.md` ("lotar's own merge", step 2) describes it.
+
+  ## Threshold and limit (chosen by the agent, 2026-12-29)
+
+  - **Overloaded**: the highest 1-minute load during a run is over 2 per CPU core (28 on 14 cores), in both failed runs. A failure in one calmer run is taken as a failure of the work.
+  - **Why 2 per core**: the merges in the table failed at loads of about 25 to 140, nearly all at 30 or more. The start gate's 4 per core (56) misses at least five of them.
+  - **The wait ends** at the same level. A short sample of this Mac on 2026-12-29 (about 3 minutes, busy with agents) lay between 24 and 34, so 1 per core would rarely be reached.
+  - **Limit**: 1 hour, then lotar hands off. `LOTAR_MERGE_LOAD_WAIT` changes it, `0` turns the wait off. The hour is a judgment, not measured.
+  - **Not used**: which test failed, how long a run took and the CPU use. The first two depend on the test runner or on past runs.
 tags:
 - agent
 - spare
@@ -99,3 +110,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T12:48:56.185277+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T12:48:59.988464+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af46e5a32f18437de56013b1833eb9eb83f26b112399492596df81e29478a1b5f
+- at: 2026-12-29T12:55:20.246305+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2313"]}'
+- at: 2026-12-29T13:05:44.679224+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +18 -10 lines

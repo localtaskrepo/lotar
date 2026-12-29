@@ -1,11 +1,11 @@
 title: task history leaves out an edit made on a branch that still had the ticket outside the archive
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-29T11:13:51.780808+00:00
-modified: 2026-12-29T12:23:34.379469+00:00
+modified: 2026-12-29T12:41:47.571701+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -76,7 +76,6 @@ description: |-
   - [x] Merge commits stay out of both, and another ticket that had the same path is still not taken for this one.
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-29T11:13:53.745477+00:00
   actor: claude
@@ -124,4 +123,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-29T12:41:47.571701+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
 fix_provider: claude

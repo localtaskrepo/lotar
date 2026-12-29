@@ -2,11 +2,13 @@
 //! that runs its checks on this machine stacks the merges waiting behind it
 //! on its own commit and checks the last one. Each ticket still lands in its
 //! own merge job, with its own commit and comment; that job skips the checks
-//! while its files are the ones that run checked. A group that fails is
-//! halved until the merge that runs the checks is alone, and the failed
+//! while its files are the ones that run checked. A group that fails loses
+//! the tickets its output names (DEV-2302, [`super::named`]), or is
+//! halved, until the merge that runs the checks is alone, and the failed
 //! groups are remembered, so the next merges go on halving. As with Mergify's
 //! and bors' batches, the commits between are not checked by themselves.
 
+use super::named::{NamedTickets, describe};
 use super::*;
 use crate::services::agent_active_jobs::{FailedMergeGroup, MergeGroupCheck};
 use crate::services::agent_job_service::{build_worktree_branch, git_stdout, merge_settings, review_blocks_merge, sanitize_worktree_token};
@@ -65,10 +67,16 @@ fn branch_of(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
 /// Whether two commits hold the same files outside the tasks directory: a
 /// merge amends ticket changes into the commit it lands.
 fn same_files(root: &Path, tasks_dir: &Path, one: &str, other: &str) -> bool {
-    let mut args = vec!["diff", "--name-only", "--no-renames", one, other, "--", ":(top)"];
+    changed_files(root, tasks_dir, one, other).is_some_and(|files| files.is_empty())
+}
+
+/// The files that differ between two commits, outside the tasks directory.
+fn changed_files(root: &Path, tasks_dir: &Path, one: &str, other: &str) -> Option<Vec<String>> {
+    let mut args = vec!["diff", "--name-only", "--no-renames", "-z", one, other, "--", ":(top)"];
     let outside = landing::outside_tasks(tasks_dir);
     args.extend(outside.as_deref());
-    git_stdout(root, &args).is_ok_and(|files| files.trim().is_empty())
+    let files = git_stdout(root, &args).ok()?;
+    Some(files.split('\0').filter(|file| !file.is_empty()).map(str::to_string).collect())
 }
 
 /// Which tickets leave `group`, whose first one runs the checks, because a
@@ -137,7 +145,8 @@ impl Merge<'_> {
             let left_out = if conflicts.is_empty() { String::new() } else { format!("; {} would conflict and merges by itself", conflicts.join(", ")) };
             self.progress(&format!("Checking {} waiting merges at once: {reason}{left_out}", tickets.len()));
             let steps = self.done.len();
-            let ran = self.run_on_group(worktree, (head, &checked), checks);
+            let mut output = NamedTickets::new(worktree, self.changes(target, &group));
+            let ran = self.run_on_group(worktree, (head, &checked), checks, &mut output);
             // Also after a cancel: the worktree goes back to its branch.
             let back = self.end_group(worktree);
             match (ran, back) {
@@ -146,10 +155,29 @@ impl Merge<'_> {
                     self.done.truncate(steps);
                     self.checks.clear();
                     let why = why.lines().next().unwrap_or_default().trim_end_matches(':');
-                    let note = format!("The checks failed in {reason}, so a smaller group is next: {why}");
+                    let named = output.named;
+                    let is_named = |ticket: &str| named.iter().any(|(named, _)| named == ticket);
+                    let next = if named.is_empty() {
+                        "so a smaller group is next".to_string()
+                    } else {
+                        let rest = if is_named(self.ticket_id) { "this merge goes on alone and the others stay queued" } else { "the rest is checked next" };
+                        format!(
+                            "and the output names files that only these tickets of the group change, so each is checked by itself: {}; {rest}",
+                            describe(&named)
+                        )
+                    };
+                    let note = format!("The checks failed in {reason}, {next}: {why}");
                     self.progress(&note);
                     self.done.push(note);
-                    failed.push(group.iter().map(|member| (member.ticket.clone(), member.tip.clone())).collect());
+                    let tips = group.iter().map(|member| (member.ticket.clone(), member.tip.clone()));
+                    if named.is_empty() {
+                        failed.push(tips.collect());
+                    } else {
+                        // Each named ticket is a failed group of its own; it
+                        // also explains the larger ones it was in.
+                        failed.retain(|group| !group.iter().any(|(ticket, _)| is_named(ticket)));
+                        failed.extend(tips.filter(|(ticket, _)| is_named(ticket)).map(|named| vec![named]));
+                    }
                     agent_active_jobs::note_failed_merge_groups(self.tasks_dir, &failed);
                     waiting.retain(|merge| tickets.contains(&merge.ticket));
                     self.start_watch();
@@ -178,6 +206,17 @@ impl Merge<'_> {
         }
         self.install_for(worktree, head)?;
         Ok(false)
+    }
+
+    /// The files each ticket of the group changes, stacked on `target`.
+    fn changes(&self, target: &str, group: &[Member]) -> Vec<(String, Vec<String>)> {
+        let mut onto = target;
+        let mut changes = Vec::new();
+        for Member { ticket, commit, .. } in group {
+            changes.push((ticket.clone(), changed_files(&self.repo_root, self.tasks_dir, onto, commit).unwrap_or_default()));
+            onto = commit;
+        }
+        changes
     }
 
     /// The merges queued in this tasks folder, in queue order, that could
@@ -298,14 +337,17 @@ impl Merge<'_> {
     }
 
     /// Check the group's last commit out in the worktree, in place of the
-    /// branch at `head`, and run the checks on it.
-    fn run_on_group(&mut self, worktree: &Path, (head, checked): (&str, &str), checks: &[&str]) -> Result<(), Stop> {
+    /// branch at `head`, and run the checks on it. `output` gets what a failed
+    /// check printed. One that names tickets isn't rerun: they are checked by
+    /// themselves anyway. One that names none is, as a flaky failure would
+    /// split the group for nothing (DEV-2302).
+    fn run_on_group(&mut self, worktree: &Path, (head, checked): (&str, &str), checks: &[&str], output: &mut NamedTickets) -> Result<(), Stop> {
         let marker = group_marker(worktree)?;
         std::fs::write(&marker, &self.branch).map_err(|err| hand_off(format!("`{}` can't be written: {err}", marker.display())))?;
         switch(worktree, &["--detach", checked])?;
         self.install_for(worktree, checked)?;
         for check in checks {
-            self.check(check, worktree)?;
+            self.check(check, worktree, &mut |tail, file| output.look(tail, file))?;
         }
         let changes = git(worktree, &["status", "--porcelain"]).map_err(hand_off)?;
         if !changes.is_empty() {

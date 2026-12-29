@@ -1,0 +1,35 @@
+title: 'macOS: a command can hang because a process started at the same time inherits its output pipe'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-29T13:16:02.915432+00:00
+modified: 2026-12-29T13:16:06.434896+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-2307
+description: |-
+  On macOS a process can inherit the output pipe of another one that lotar starts at the same moment from a second thread. Whoever reads that pipe then waits until the wrong process ends, which for an agent job can be an hour. Found on DEV-2307 (2026-12-29).
+
+  ## Evidence
+  - A new test started `lotar agent run --wait` in one thread and called `lotar agent list-running` in another. It hung once in 300 runs. `lsof` showed `agent run` holding both ends of the pipe that the test read; `list-running` had already exited.
+  - Cause: macOS has no `pipe2`, so Rust's std creates a pipe and marks it close-on-exec in a second step. A process started in between inherits it.
+
+  ## Where it can hit lotar (from reading the code, not reproduced)
+  - `output_within` in `crates/lotar-core/src/utils/git.rs` waits for the end of the output. When the server or the queue worker starts a job in that gap, a git command that finished would be reported as "did not finish within ...s".
+  - Plain `Command::output()` calls have no timeout and would wait for the whole job.
+  - Tests that start processes from several threads.
+
+  ## Fix idea
+  Start child processes through one place that holds a process-wide lock while the pipes are made and the child starts, or that closes inherited descriptors in the child.
+
+  ## Done when
+  - [ ] a test that starts long and short children from two threads fails before the fix and passes after it
+  - [ ] the server's and the worker's process starts use the fix
+history:
+- at: 2026-12-29T13:16:06.434896+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

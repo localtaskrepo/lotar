@@ -64,7 +64,7 @@ pub(super) struct FailedRun {
 impl FailedRun {
     /// The first line that shows the network failing. `None` as well when a
     /// line shows a full disk or signing failing: waiting mends neither.
-    fn offline_line(&self) -> Option<String> {
+    pub(super) fn offline_line(&self) -> Option<String> {
         match self.file.as_ref().and_then(|file| std::fs::File::open(file).ok()) {
             Some(file) => {
                 let lines = std::io::BufReader::new(file).split(b'\n').map_while(Result::ok);
@@ -102,8 +102,16 @@ impl Merge<'_> {
     /// output shows a network error, run it again: at once while the remote
     /// answers, else after a wait for it. A run that fails while the network
     /// works decides; the merge then hands off, as it does for any other
-    /// failure. `first_file` has the first run's output.
-    pub(super) fn check_without_network(&mut self, command: &str, dir: &Path, mut failed: FailedRun, first_file: &Option<PathBuf>) -> Result<(), Stop> {
+    /// failure. `first_file` has the first run's output; `explained` sees the
+    /// deciding run's.
+    pub(super) fn check_without_network(
+        &mut self,
+        command: &str,
+        dir: &Path,
+        mut failed: FailedRun,
+        first_file: &Option<PathBuf>,
+        explained: &mut dyn FnMut(&str, Option<&Path>) -> bool,
+    ) -> Result<(), Stop> {
         let limit = wait_limit();
         // When this check first found the network down.
         let mut since: Option<Instant> = None;
@@ -160,6 +168,7 @@ impl Merge<'_> {
                 }
             }
         }
+        explained(&failed.output, failed.file.as_deref());
         Err(hand_off(format!(
             "the check `{command}` failed, and again when rerun on its own{note}{}:\n```\n{}\n```",
             output_note(&[("full output", &failed.file), ("first run", first_file)]),

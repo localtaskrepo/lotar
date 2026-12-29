@@ -1,19 +1,132 @@
 title: 'Web ticket panel: saving a comment edit overwrites a newer version of the comment without a warning, even when you typed nothing'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-29T11:52:01.919201+00:00
-modified: 2026-12-29T12:28:01.582908+00:00
+modified: 2026-12-29T13:05:02.126183+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2300
   - DEV-2283
   - DEV-2266
+  - DEV-2271
+comments:
+- date: 2026-12-29T12:49:35.250166+00:00
+  author: claude
+  text: |-
+    Saving a comment edit in the web panel no longer overwrites a newer version unasked.
+
+    - Nothing typed: Save sends no request, closes the editor and shows the newer text.
+    - Text changed and the comment changed too: nothing is written. The panel shows the newer text above your typed one, with **Reload theirs** / **Keep mine**. If it changes again before "Keep mine", it asks again.
+    - Comment deleted meanwhile: your text stays and the server's message shows.
+    - REST: `POST /api/tasks/comment/update` takes an optional `expected_text`; 409 and nothing written when the comment has another text. CLI and MCP edits work as before.
+    - The panel's existing "Changed elsewhere" banner for fields is now the shared component `ChangedElsewhere.vue`; it should look the same as before.
+
+    Limits
+    - Only the unit tests were seen failing before the fix (11 of 11). The Rust and smoke tests were written with or after it.
+    - The banner opens inside the comment and doesn't scroll itself into view, so near the bottom of the panel its buttons can start below the fold.
+
+    Overlap: rebased onto main at `b80474597` (DEV-2271); three lines about the 409 (`docs/help/errors.md`, `docs/developers/errors.md`, a doc comment in `errors.rs`) conflicted and now name both cases. The checks below ran after the rebase.
+
+    Screenshots (scratch project; "before" is the installed `0.18.0-next.87`, "after" was taken just before the rebase; no sideways scroll at 390 px)
+    - ![comment-conflict-after-dark-1440](attachment:comment-conflict-after-dark-1440.bb1156a13cb95ebdd661fea7bcb440d0.png)
+    - ![comment-conflict-after-dark-1920](attachment:comment-conflict-after-dark-1920.e88c0ef8d0987d3434af6ede234578cf.png)
+    - ![comment-conflict-after-dark-390](attachment:comment-conflict-after-dark-390.b21a85f316f2fdb176d79879f4c609ce.png)
+    - ![comment-conflict-after-light-1440](attachment:comment-conflict-after-light-1440.168f74f4faa9215d7aa71059dfef8bed.png)
+    - ![comment-conflict-after-light-1920](attachment:comment-conflict-after-light-1920.10e7b1a74da4437581e98920b1fdf9b7.png)
+    - ![comment-conflict-after-light-390](attachment:comment-conflict-after-light-390.a9f092a02d4489a473069160ff8561f3.png)
+    - ![comment-conflict-before-dark-1440](attachment:comment-conflict-before-dark-1440.5f72e597b824715f7a51373e26a429d7.png)
+    - ![comment-conflict-before-dark-1920](attachment:comment-conflict-before-dark-1920.8acc3146849598fff95e82396bac31ac.png)
+    - ![comment-conflict-before-dark-390](attachment:comment-conflict-before-dark-390.78e0727723f0ac160319eac1f33ba82a.png)
+    - ![comment-conflict-before-light-1440](attachment:comment-conflict-before-light-1440.447ff8af09dc94fb7229baa64931d7de.png)
+    - ![comment-conflict-before-light-1920](attachment:comment-conflict-before-light-1920.09d4e5ceeaac926246cd679e305fa2fc.png)
+    - ![comment-conflict-before-light-390](attachment:comment-conflict-before-light-390.b4719bcab3db4d5e3fb1f98428f30a00.png)
+    - ![field-conflict-after-dark-1440](attachment:field-conflict-after-dark-1440.7ebd3bdb14c1cd0f9ed157dad54bef0a.png)
+    - ![field-conflict-after-dark-1920](attachment:field-conflict-after-dark-1920.940ae69dff7f7a19d9ec19dee726c5d7.png)
+    - ![field-conflict-after-dark-390](attachment:field-conflict-after-dark-390.9349c2b4d251bff5937fd4655f267814.png)
+    - ![field-conflict-after-light-1440](attachment:field-conflict-after-light-1440.622b8eec44975910e33bf1fd1b021540.png)
+    - ![field-conflict-after-light-1920](attachment:field-conflict-after-light-1920.528088b6893529c5ad8f6d30dbb6527d.png)
+    - ![field-conflict-after-light-390](attachment:field-conflict-after-light-390.9083c057c26eed57e1cc5876bb0b8cac.png)
+    - ![field-conflict-before-dark-1440](attachment:field-conflict-before-dark-1440.a4d086be86446750340d466bc7ab46c7.png)
+    - ![field-conflict-before-dark-1920](attachment:field-conflict-before-dark-1920.9871dadc4fa61c556cb09d5cf1d5a236.png)
+    - ![field-conflict-before-dark-390](attachment:field-conflict-before-dark-390.5756ee14d65e8a5c2dfb489a8500fc63.png)
+    - ![field-conflict-before-light-1440](attachment:field-conflict-before-light-1440.87c48fab72d781405afc6830a2a9b78e.png)
+    - ![field-conflict-before-light-1920](attachment:field-conflict-before-light-1920.3589bf701fc20fad1615a8d66bd2a1d1.png)
+    - ![field-conflict-before-light-390](attachment:field-conflict-before-light-390.2eb49f2fb8c332d41919317baed9bc7b.png)
+  report:
+    commits:
+    - hash: bb4ada078
+      what: comment edits carry the text they started from; a newer one is never overwritten unasked
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run (comment, no-op, conflict, own-change and openapi tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: Review and merge agent/DEV-2310
+  job: job-20261229T115314.954Z-27
+- date: 2026-12-29T12:59:40.048271+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261229T125928.498Z-4
+- date: 2026-12-29T13:04:42.680427+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `bb4ada078` on `agent/DEV-2310` (rebased on `main` at `b80474597`), ticket `DEV-2310`, related tickets, and touched Rust/UI/OpenAPI/help files; every "Done when" item is satisfied and nothing outside scope was added.
+    - Verified contract alignment across `crates/lotar-lib/src/routes/tasks/comments.rs`, `crates/lotar-tasks/src/services/task_service.rs`, `view/api/types.ts`, `view/api/client.ts`, `docs/openapi.json`, and `docs/help/{api-quick-reference,comment,errors}.md` + `docs/developers/errors.md`.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint:agent`, targeted `cargo nextest run` (46/46 passed), and `npm run test:changed` (all unit specs and 9 smoke files / 30 tests passed, including `smoke/tests/ui.comments.smoke.spec.ts`).
+    - UI review: inspected the 24 attached before/after screenshots (`comment-conflict` and `field-conflict`, light & dark at 1920, 1440, 390 px), started the built app in a scratch workspace, captured and read fresh after screenshots (dark & light at 1920, 1440, 390 px), and confirmed `scrollWidth` is 390 px at 390 px width and the conflict banner exposes `role="alert"`, `role="group"` (`aria-label="Newer text"`), and both action buttons.
+    - No blocking or minor findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run (dev809_comment_delete_test, task_noop_update_test, openapi)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261229T125947.798Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad75892a203d2d71931e4bda4f55391426e021d3f28d643453b9c3a46cb8238de
+- attachment: comment-conflict-after-dark-1440.bb1156a13cb95ebdd661fea7bcb440d0.png
+- attachment: comment-conflict-after-dark-1920.e88c0ef8d0987d3434af6ede234578cf.png
+- attachment: comment-conflict-after-dark-390.b21a85f316f2fdb176d79879f4c609ce.png
+- attachment: comment-conflict-after-light-1440.168f74f4faa9215d7aa71059dfef8bed.png
+- attachment: comment-conflict-after-light-1920.10e7b1a74da4437581e98920b1fdf9b7.png
+- attachment: comment-conflict-after-light-390.a9f092a02d4489a473069160ff8561f3.png
+- attachment: comment-conflict-before-dark-1440.5f72e597b824715f7a51373e26a429d7.png
+- attachment: comment-conflict-before-dark-1920.8acc3146849598fff95e82396bac31ac.png
+- attachment: comment-conflict-before-dark-390.78e0727723f0ac160319eac1f33ba82a.png
+- attachment: comment-conflict-before-light-1440.447ff8af09dc94fb7229baa64931d7de.png
+- attachment: comment-conflict-before-light-1920.09d4e5ceeaac926246cd679e305fa2fc.png
+- attachment: comment-conflict-before-light-390.b4719bcab3db4d5e3fb1f98428f30a00.png
+- attachment: field-conflict-after-dark-1440.7ebd3bdb14c1cd0f9ed157dad54bef0a.png
+- attachment: field-conflict-after-dark-1920.940ae69dff7f7a19d9ec19dee726c5d7.png
+- attachment: field-conflict-after-dark-390.9349c2b4d251bff5937fd4655f267814.png
+- attachment: field-conflict-after-light-1440.622b8eec44975910e33bf1fd1b021540.png
+- attachment: field-conflict-after-light-1920.528088b6893529c5ad8f6d30dbb6527d.png
+- attachment: field-conflict-after-light-390.9083c057c26eed57e1cc5876bb0b8cac.png
+- attachment: field-conflict-before-dark-1440.a4d086be86446750340d466bc7ab46c7.png
+- attachment: field-conflict-before-dark-1920.9871dadc4fa61c556cb09d5cf1d5a236.png
+- attachment: field-conflict-before-dark-390.5756ee14d65e8a5c2dfb489a8500fc63.png
+- attachment: field-conflict-before-light-1440.87c48fab72d781405afc6830a2a9b78e.png
+- attachment: field-conflict-before-light-1920.3589bf701fc20fad1615a8d66bd2a1d1.png
+- attachment: field-conflict-before-light-390.2eb49f2fb8c332d41919317baed9bc7b.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade475de2a03c8b2f7cf1b9090d0409d897dbc51274997cbbe0db031254642ede
 description: |-
   Editing a comment in the web ticket panel overwrites a newer version of that comment without a warning. If someone (an agent, the CLI, another tab) edits the comment while your editor is open, Save writes your text over theirs and reports success. Their text remains only in the ticket's history.
 
@@ -36,15 +149,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first, for each of the two cases below.
-  - [ ] Web panel: opening the editor and saving without typing sends no request and closes the editor, also when the comment changed meanwhile; the newer text shows.
-  - [ ] Web panel: saving a changed text over a comment edited meanwhile writes nothing at first, keeps the typed text and offers both choices. "Keep mine" saves the typed text; taking the newer one drops it.
-  - [ ] If the comment changes again before "Keep mine" is sent, the choice shows again with the newest text. If it was deleted meanwhile, the typed text stays and the server's message shows.
-  - [ ] A change to another part of the ticket (new comment, status) while the editor is open doesn't block the save.
-  - [ ] REST: `expected_text` that differs answers 409 and leaves file and history unchanged; without the field the endpoint works as today, so CLI and MCP edits don't change.
-  - [ ] Question, answer and review comments compare the text as the API returns it, so an unchanged one never gives a false 409.
-  - [ ] The Rust request handling, TypeScript types, `docs/openapi.json` and the help pages that describe the endpoint agree.
-  - [ ] A smoke test edits a comment through the CLI while the editor is open and checks that the newer text isn't lost.
+  - [x] A failing test first, for each of the two cases below.
+  - [x] Web panel: opening the editor and saving without typing sends no request and closes the editor, also when the comment changed meanwhile; the newer text shows.
+  - [x] Web panel: saving a changed text over a comment edited meanwhile writes nothing at first, keeps the typed text and offers both choices. "Keep mine" saves the typed text; taking the newer one drops it.
+  - [x] If the comment changes again before "Keep mine" is sent, the choice shows again with the newest text. If it was deleted meanwhile, the typed text stays and the server's message shows.
+  - [x] A change to another part of the ticket (new comment, status) while the editor is open doesn't block the save.
+  - [x] REST: `expected_text` that differs answers 409 and leaves file and history unchanged; without the field the endpoint works as today, so CLI and MCP edits don't change.
+  - [x] Question, answer and review comments compare the text as the API returns it, so an unchanged one never gives a false 409.
+  - [x] The Rust request handling, TypeScript types, `docs/openapi.json` and the help pages that describe the endpoint agree.
+  - [x] A smoke test edits a comment through the CLI while the editor is open and checks that the newer text isn't lost.
 tags:
 - ui
 - spare
@@ -81,3 +194,172 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad75892a203d2d71931e4bda4f55391426e021d3f28d643453b9c3a46cb8238de
+- at: 2026-12-29T12:49:18.999857+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-dark-1440.bb1156a13cb95ebdd661fea7bcb440d0.png
+- at: 2026-12-29T12:49:19.266407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-dark-1920.e88c0ef8d0987d3434af6ede234578cf.png
+- at: 2026-12-29T12:49:19.521103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-dark-390.b21a85f316f2fdb176d79879f4c609ce.png
+- at: 2026-12-29T12:49:19.753371+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-light-1440.168f74f4faa9215d7aa71059dfef8bed.png
+- at: 2026-12-29T12:49:20.020570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-light-1920.10e7b1a74da4437581e98920b1fdf9b7.png
+- at: 2026-12-29T12:49:20.283435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-light-390.a9f092a02d4489a473069160ff8561f3.png
+- at: 2026-12-29T12:49:20.553479+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-before-dark-1440.5f72e597b824715f7a51373e26a429d7.png
+- at: 2026-12-29T12:49:20.821435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-before-dark-1920.8acc3146849598fff95e82396bac31ac.png
+- at: 2026-12-29T12:49:21.082039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-before-dark-390.78e0727723f0ac160319eac1f33ba82a.png
+- at: 2026-12-29T12:49:21.355477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-before-light-1440.447ff8af09dc94fb7229baa64931d7de.png
+- at: 2026-12-29T12:49:21.640884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-before-light-1920.09d4e5ceeaac926246cd679e305fa2fc.png
+- at: 2026-12-29T12:49:21.937186+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-before-light-390.b4719bcab3db4d5e3fb1f98428f30a00.png
+- at: 2026-12-29T12:49:22.213701+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-after-dark-1440.7ebd3bdb14c1cd0f9ed157dad54bef0a.png
+- at: 2026-12-29T12:49:22.459456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-after-dark-1920.940ae69dff7f7a19d9ec19dee726c5d7.png
+- at: 2026-12-29T12:49:22.735215+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-after-dark-390.9349c2b4d251bff5937fd4655f267814.png
+- at: 2026-12-29T12:49:23.024333+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-after-light-1440.622b8eec44975910e33bf1fd1b021540.png
+- at: 2026-12-29T12:49:23.319769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-after-light-1920.528088b6893529c5ad8f6d30dbb6527d.png
+- at: 2026-12-29T12:49:23.566267+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-after-light-390.9083c057c26eed57e1cc5876bb0b8cac.png
+- at: 2026-12-29T12:49:23.825048+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-before-dark-1440.a4d086be86446750340d466bc7ab46c7.png
+- at: 2026-12-29T12:49:24.102637+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-before-dark-1920.9871dadc4fa61c556cb09d5cf1d5a236.png
+- at: 2026-12-29T12:49:24.366148+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-before-dark-390.5756ee14d65e8a5c2dfb489a8500fc63.png
+- at: 2026-12-29T12:49:24.686153+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-before-light-1440.87c48fab72d781405afc6830a2a9b78e.png
+- at: 2026-12-29T12:49:24.924826+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-before-light-1920.3589bf701fc20fad1615a8d66bd2a1d1.png
+- at: 2026-12-29T12:49:25.163229+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:field-conflict-before-light-390.2eb49f2fb8c332d41919317baed9bc7b.png
+- at: 2026-12-29T12:49:25.614086+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-29T12:49:37.491651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2271"]}'
+- at: 2026-12-29T12:49:54.160335+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-29T12:59:42.824539+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-29T12:59:56.474043+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade475de2a03c8b2f7cf1b9090d0409d897dbc51274997cbbe0db031254642ede
+- at: 2026-12-29T13:04:44.035595+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-29T13:05:02.126183+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

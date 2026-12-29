@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:39:58.559992+00:00
-modified: 2026-12-29T12:23:21.130236+00:00
+modified: 2026-12-29T13:05:45.092046+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -63,9 +63,24 @@ comments:
     - **Checks rerun:** `npm run lint` (passed), `cargo nextest run --cargo-profile dev -E 'test(/^dev2243_merge_group_test::/) | test(/services::agent_job_service::merge::/)'` (48 passed), `cargo nextest run --cargo-profile dev -E 'test(/merge::named::/) | test(/merge::group::/)'` (9 passed), `cargo nextest run --cargo-profile dev -E 'test(/docs|help/)'` (51 passed).
     - **Findings:** none. All "Done when" criteria are met, path matching and boundary checks handle whole/relative/suffix paths cleanly without assuming any test runner or repo, rerun skipping applies only when a proper subset of the group is named, and docs match the implementation.
   job: job-20261229T122158.309Z-34
+- date: 2026-12-29T12:56:05.018711+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2302` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service/merge.rs`, `crates/lotar-agent/src/services/agent_job_service/merge/group.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2302` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-29T13:05:45.092046+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2312, which waits for the load to fall when a check fails on an overloaded machine.
+
+    - Its commit is built on this branch's `68859cc31` and already resolves the conflicts in `merge.rs`, `merge/network.rs`, `docs/help/agent.md` and `dev2243_merge_group_test.rs`.
+    - One change to this ticket's behaviour: a first run on an overloaded machine reruns even when its output names tickets, as one with a network error does.
+    - Nothing to do here.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc2ba63181449d0936c50edc20e34d708028e831163d7a5fbd8a90782b742175
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b4ae4d99b78ae40b09df95830fcfb8cdc0ce69f3e12dab81607894b3c879a8d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86fbd026d6427147bab52febd87aec8232d98a0378b8580fd188076c317f5638
 description: |-
   When merges share one check run (DEV-2243) and it fails, lotar halves the group blindly and runs each size twice. On 2026-12-29 the first log already named the files at fault each time in gairola, and four merges still spent 96 minutes on 20 check runs under the machine's check lock. Found in DEV-2297.
 
@@ -208,4 +223,9 @@ history:
   - field: tags
     old: agent-jobs, spare, job-paused, review-passed
     new: agent-jobs, spare, job-paused
+- at: 2026-12-29T12:56:08.765691+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86fbd026d6427147bab52febd87aec8232d98a0378b8580fd188076c317f5638
 fix_provider: claude

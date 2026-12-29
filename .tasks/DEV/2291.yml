@@ -1,11 +1,10 @@
 title: 'lotar list: say when most results match only in a comment, and how to narrow the search'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T09:40:31.343572+00:00
-modified: 2026-12-29T12:36:59.509738+00:00
+modified: 2026-12-29T12:38:15.029201+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-2290
   - DEV-2297
   - DEV-2299
+  - DEV-1523
+  - DEV-2271
 comments:
 - date: 2026-12-29T10:12:34.902917+00:00
   author: claude
@@ -104,11 +105,23 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518474135'
     next: none
   job: job-20261229T121358.510Z-30
+- date: 2026-12-29T12:37:37.979860+00:00
+  author: automation
+  text: DEV-2291 is on main (`@localtaskrepo/lotar` at `e2dbfa0f9`, `step lotar` at `b80474597`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e2dbfa0f985755dd3ffb854a445bdd843a0e33f2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-lib/src/cli/handlers/task/search.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff288c7131e2a429ecb0d19c4f7bdff84bfa7c8337168ea0598333f811a5f0af
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bcb19354f4db3e15e98a619cbfb8516289dae0286893cecec6e26733334f63d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7719999dafb8c7ce1acc45d18ba3c03cf75548d9a56dab0f09401fc3f971202e
+releases:
+- 34
 description: |-
   Text search also reads comments, and merge and review comments repeat the same words on most tickets. A search for such a word returns hundreds of tickets, newest change first, and nothing says that almost all of them matched only in a comment. Found in the spare pass DEV-2288 (2026-12-29).
 
@@ -150,7 +163,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-29T09:40:41.018832+00:00
   actor: claude
@@ -287,4 +299,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2299"]}'
+- at: 2026-12-29T12:37:37.365073+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T12:37:38.618664+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T12:37:39.911386+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-29T12:37:41.925497+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T12:37:44.610206+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T12:37:45.012676+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
+- at: 2026-12-29T12:38:15.029201+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2271"]}'
 fix_provider: claude

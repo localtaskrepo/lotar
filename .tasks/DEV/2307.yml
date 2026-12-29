@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-29T11:06:20.667681+00:00
-modified: 2026-12-29T12:34:19.132613+00:00
+modified: 2026-12-29T13:16:45.886236+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-2293
   - DEV-2287
+  - DEV-2319
 comments:
 - date: 2026-12-29T12:13:58.095552+00:00
   author: claude
@@ -51,8 +52,66 @@ comments:
       reason: not on standards main yet
     next: Review and merge
   job: job-20261229T112033.505Z-12
+- date: 2026-12-29T13:10:59.266510+00:00
+  author: antigravity
+  text: |-
+    Review: blocking
+
+    The implementation in `crates/lotar-agent/src/services/automation_service.rs` and docs in `docs/help/automation.md` meet every "Done when" item and related-ticket check (`STD-1609` exists and waits on `DEV-2307` and `STD-1587`), but one new test timed out for 6 minutes on rerun and has a multi-threaded `set_var` safety bug.
+
+    - **Blocking — `crates/lotar-lib/tests/dev2307_agent_settings_after_rules_test.rs:109-130` (`a_follow_up_to_a_running_job_takes_the_fields_too`) & `.config/nextest.toml`:**
+      - Timed out at 360.029s (killed by nextest `slow-timeout`, exit 100) during `cargo nextest run --cargo-profile dev -E 'test(/^dev2307_/)' --status-level pass`, then passed in ~1.5s on rerun and 10/10 stress iterations.
+      - Line 117 (`while [ ! -e "{}" ]; do sleep 0.1; done`) has no iteration cap and no drop guard writing `go`, so any panic inside `std::thread::scope` before line 127 deadlocks the scope join for the full 6-minute timeout.
+      - Line 126 calls `settings(&root)` → `queued(&root)` → `unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", ...) }` while the scoped `job` thread is still running in the same process, violating the `// SAFETY` comment on line 48.
+      - **Fix:** cap the `sh` wait loop (as `dev605`/`dev797` do) and write `go` in a drop guard; move `settings(&root)` after `std::thread::scope` ends (with `LOTAR_AGENT_QUEUE_DISABLE_WORKER=1` the queued follow-up stays pending); and add `test(=dev2307_agent_settings_after_rules_test::a_follow_up_to_a_running_job_takes_the_fields_too)` to `wall-clock` in `.config/nextest.toml` per `AGENTS.md`.
+    - **Read & checked:** commit `0c7ee7901` (`automation_service.rs`, `dev2307_agent_settings_after_rules_test.rs`, `docs/help/automation.md`), `DEV-2307`, `DEV-2293`, `DEV-2287`, `STD-1587`, `STD-1609`, `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and the targeted nextest runs above.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2307_|automation_service|agent_automation/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2307_/)' --status-level pass
+      result: failed
+      reason: a_follow_up_to_a_running_job_takes_the_fields_too timed out at 360s on first run (passed on retry and 10x stress)
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4/4 in view/__tests__/docLinks.spec.ts
+  job: job-20261229T125609.482Z-3
+- date: 2026-12-29T13:16:05.644163+00:00
+  author: claude
+  text: |-
+    **The hanging test is fixed. The code and docs the review accepted are unchanged.**
+
+    - Cause: I reproduced the hang (1 in 300 runs). It was not a panic: the failed run printed none. The test started two `lotar` processes from two threads at once. On macOS the waiting job can then inherit the other one's output pipe, and the test read that pipe forever.
+    - Second thread: gone. The test starts the job itself, so there is no scope to block and `set_var` runs with only one thread. That covers the drop guard and moving `settings` too.
+    - Wait loop: it now ends by itself after 3 minutes. If the job does not start within 60 s, the test fails with a message.
+    - `wall-clock` group: not added, on purpose. The hang was not caused by load or a short time limit, and the 60 s wait only catches a hang. `.config/nextest.toml` and the testing-strategy skill keep such tests out of the group.
+    - After the fix: 600 of 600 runs passed, 7 at a time.
+    - lotar itself starts processes from several threads, so it may have the same problem. I filed DEV-2319 for that; it is not reproduced there yet.
+    - Overlap: no newer commit on main touches these files, and the merge is clean.
+  report:
+    commits:
+    - hash: 0198aedc7
+      what: the fix, its tests and the docs (replaces 0c7ee7901)
+    checks:
+    - command: cargo nextest run -E 'test(/^dev2307_/) + test(/a_resumed_job_end_starts/)' (10 tests)
+      result: passed
+    - command: the follow-up test 600 times
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: standards scripts/outside-issues.test.ts
+      result: not_run
+      reason: STD-1609 runs it
+    next: Review again
+  job: job-20261229T131144.257Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac50b69bd03ee6028fa392c7482c891ff238fe93dc9c4c1d9aa03b496670a999f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A093beac26e89cb1f005c5d01036fe129899a4ea29d055e721854f0e4701e387a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A075a9eaee2f28fa42eb049acc3e2fd9f9ddf690f88ca80ac55e0c65ad53cd30a
 description: |-
   Found (STD-1587, 2026-12-29, 0.18.0-next.87): a `created` or `updated` rule sets `custom_fields.provider: claudeAgent`; a later rule in the same event starts @fix with `agent: { provider: "${{ticket.field:provider}}" }`. The ticket gets the field, the queued job gets no provider and runs on the profile's. `AgentRunSettings::from_action` expands provider and model from the ticket as the event fired; `prompt` keeps `${{ticket.*}}` for the job's start (DEV-843). The same for `lotar add --assignee @fix`, whose settings are filled in before the created rules run.
 
@@ -66,6 +125,7 @@ description: |-
   - [x] docs/help/automation.md says when each agent setting is filled in
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-29T11:07:21.065630+00:00
   actor: claude
@@ -128,4 +188,49 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-29T12:56:22.114624+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A093beac26e89cb1f005c5d01036fe129899a4ea29d055e721854f0e4701e387a
+- at: 2026-12-29T13:10:59.442325+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-29T13:11:16.689108+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-29T13:11:54.959554+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-29T13:16:04.102418+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2319"]}'
+- at: 2026-12-29T13:16:20.594799+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-29T13:16:45.886236+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A075a9eaee2f28fa42eb049acc3e2fd9f9ddf690f88ca80ac55e0c65ad53cd30a
 fix_provider: claude

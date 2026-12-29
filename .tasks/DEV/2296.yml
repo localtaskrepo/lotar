@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-29T10:23:17.778151+00:00
-modified: 2026-12-29T11:01:58.553698+00:00
+modified: 2026-12-29T13:11:32.197281+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2056
   - DEV-2292
   - DEV-2297
+  - DEV-2317
 comments:
 - date: 2026-12-29T10:54:09.139951+00:00
   author: claude
@@ -105,6 +106,7 @@ description: |-
 tags:
 - health
 - spare
+- job-paused
 history:
 - at: 2026-12-29T10:23:20.316014+00:00
   actor: claude
@@ -175,4 +177,15 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-29T12:53:37.257184+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, job-paused
+- at: 2026-12-29T13:11:32.197281+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2317"]}'
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T20:21:58.039798+00:00
-modified: 2026-12-28T18:37:11.880286+00:00
+modified: 2026-12-29T12:54:58.613296+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1410
   - DEV-1860
   - DEV-1523
+  - DEV-2316
 comments:
 - date: 2026-12-28T18:36:46.986164+00:00
   author: claude
@@ -107,4 +108,9 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-29T12:54:58.613296+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2316"]}'
 fix_provider: claude

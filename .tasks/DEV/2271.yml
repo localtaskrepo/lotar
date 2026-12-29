@@ -1,11 +1,10 @@
 title: Saving a list on the web Configuration page removes entries added since the page loaded, such as a new member, without a warning
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T07:39:24.857666+00:00
-modified: 2026-12-29T12:10:49.879626+00:00
+modified: 2026-12-29T12:49:37.488712+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -18,6 +17,10 @@ relationships:
   - DEV-2287
   - DEV-2284
   - DEV-2305
+  - DEV-2291
+  - DEV-2299
+  - DEV-1523
+  - DEV-2310
 comments:
 - date: 2026-12-29T09:31:43.384050+00:00
   author: claude
@@ -218,6 +221,44 @@ comments:
     DEV-2305 (`b14cf7711`) changes `ConfigView.vue` and `ScanView.vue` too: fields are locked while settings save or load.
 
     - It merges with this branch without a conflict, so nothing to do here.
+- date: 2026-12-29T12:38:14.739070+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2271` is in `main`.
+
+    - Rebased `agent/DEV-2271` onto `main` (`2fd3b0de3df9`): `2d284b968344`
+    - Waited 5 min after CI for the merge of DEV-2291, then DEV-2299 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `2d284b968344`: https://github.com/localtaskrepo/lotar/actions/runs/52518194664
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2271` onto `main` (`9646d6072b18`): `6c9518d6c9b5`
+    - The CI run passed on `2d284b968344`, and the rebase onto `main` was clean: `6c9518d6c9b5` landed without a new run
+    - Fast-forwarded `main` to `6c9518d6c9b5`
+    - Amended the pending `.tasks` changes into the merged commit: `b804745976f6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b80474597
+      what: DEV-2271 Saving a list on the web Configuration page removes entries added since the page loaded, such as a new member, without a warning
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518194664, on `2d284b968344` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518194664, on `2d284b968344` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52518194664, on `2d284b968344` before a clean rebase'
+- date: 2026-12-29T12:41:28.099940+00:00
+  author: automation
+  text: DEV-2271 is on main (`@localtaskrepo/lotar` at `b80474597`, `step lotar` at `b80474597`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b804745976f6fad742dc7381a4f87083a7e87880
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86d3a6067bf67f2efd2fb1a67f6a44d381d545a6513bfed379c4b7498ae09c78
 - attachment: config-settings-conflict-before-dark-1440.0dd08a0d8f401e0b1575abb44357aa5a.png
@@ -269,6 +310,8 @@ references:
 - attachment: viewport-scan-settings-conflict-before-light-1440.4786f43d45aee16974cc20050ca7d1c2.png
 - attachment: viewport-scan-settings-conflict-before-light-1920.e8229d0f97b4d102a8d960a5ae56f04b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af194c6fc1e15b5e37bc33d83cf4d6d35ab7397d35ab3afac6439067acf68e6fc
+releases:
+- 34
 description: |-
   The Configuration page saves a changed list (members, tags, statuses and so on) as the whole list it loaded plus the edit. An entry that was added in between is removed, and the save reports success. This happens in normal use, because `lotar add --assignee <new name>` adds that person to `members`. Found in the spare pass DEV-2268.
 
@@ -737,4 +780,53 @@ history:
   - field: tags
     old: web-ui, spare, ui, review-passed
     new: web-ui, spare, ui
+- at: 2026-12-29T12:38:15.027102+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2291","DEV-2299"]}'
+- at: 2026-12-29T12:38:16.562954+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare, ui
+    new: web-ui, spare, ui, live-pending
+- at: 2026-12-29T12:41:27.443236+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-29T12:41:28.686418+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-29T12:41:29.831101+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-pending
+    new: web-ui, spare, ui, live-closing
+- at: 2026-12-29T12:41:31.539986+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-29T12:41:40.946820+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-29T12:41:41.272482+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, live-closing
+    new: web-ui, spare, ui
+- at: 2026-12-29T12:49:37.488712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2310"]}'
 fix_provider: claude

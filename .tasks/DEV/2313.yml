@@ -1,12 +1,54 @@
 title: 'Spare pass (2026-12-25T07, round 20): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-29T11:58:25.830074+00:00
-modified: 2026-12-29T11:58:28.971296+00:00
+modified: 2026-12-29T12:55:39.493378+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2316
+  - DEV-2234
+  - DEV-2312
+comments:
+- date: 2026-12-29T12:55:17.170001+00:00
+  author: claude
+  text: |-
+    One small ticket filed; the rest of the friction I found is covered, rare or already falling. No code changed, nothing to commit.
+
+    - DEV-2316 (Bug, Low): `lotar task edit <ID> --due ""` is refused, and the error doesn't name the command that clears the date, `lotar due-date <ID> --clear`. Five working sessions ran into it on 2026-12-27 and 12-28. Reproduced in a scratch workspace.
+
+    Looked at, not filed:
+
+    - **Merges handed to an agent** fall: 156 on 2026-12-23, about 30 on 12-29 (that day not over). The two files behind most repeated conflicts, harnessmux's `CHANGELOG.md` and lotar's `tests/integration.rs`, haven't come up since 12-26.
+    - **Checks that fail because of the branch itself**: the merge agent only finds the cause, then sends the ticket back to fix. Roughly 1 in 7 failed-check handoffs this week, by a text search that includes a few false matches. Too thin now; worth another look once DEV-2312 is done, as it removes failures caused by load.
+    - **`origin/main` ahead of the local main**: stopped three pushes on 2026-12-26 (STD-1458, STD-1357, STD-1470), each time by a commit of the communication review (STD-17). None found since.
+    - **Planner timeouts**: `lotar list --all-repos` timed out in the night to 12-29 while the machine was overloaded. Load is the likely cause, not proven; DEV-2234 covers it.
+
+    Read: both evidence files, the scorecard, Claude sessions of 36 hours (14 days for the due date), Codex sessions of 4 days, and merge handoffs since 2026-12-22. Not read: Antigravity sessions and outside sources.
+
+    Filed: DEV-2316
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2316 waits as Todo
+  job: job-20261229T115829.747Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A845b463716b72e41fd1ccf41b10f7ca0365e63ffc8ef24d4ce5736b0e5119585
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +79,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-29T12:47:28.491410+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-29T12:47:34.908067+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A845b463716b72e41fd1ccf41b10f7ca0365e63ffc8ef24d4ce5736b0e5119585
+- at: 2026-12-29T12:54:52.651666+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2316"]}'
+- at: 2026-12-29T12:55:20.246472+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2234","DEV-2312"]}'
+- at: 2026-12-29T12:55:39.493378+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

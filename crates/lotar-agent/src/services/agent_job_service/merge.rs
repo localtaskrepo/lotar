@@ -19,6 +19,7 @@
 //! waits for it and runs again (DEV-2286, [`network`]).
 
 mod group;
+mod named;
 mod network;
 
 pub(super) use group::checked_in_group;
@@ -747,7 +748,7 @@ impl Merge<'_> {
                         continue;
                     }
                     if local.contains(&check) {
-                        self.check(check, &worktree)?;
+                        self.check(check, &worktree, &mut |_, _| false)?;
                     }
                 }
                 Ok(())
@@ -949,7 +950,11 @@ impl Merge<'_> {
     /// The comment quotes a failed run's last lines and names the file with
     /// all of its output: the failure can come first (DEV-1872). A failure
     /// for want of a network goes to [`Self::check_without_network`].
-    fn check(&mut self, command: &str, dir: &Path) -> Result<(), Stop> {
+    /// `explained` sees a failed run's last output and that file; when the
+    /// first run's is enough for it, the check doesn't run again (DEV-2302).
+    /// A first run with a network error always does, as its failure may say
+    /// nothing about the work.
+    fn check(&mut self, command: &str, dir: &Path, explained: &mut dyn FnMut(&str, Option<&Path>) -> bool) -> Result<(), Stop> {
         self.progress(&format!("Running the check `{command}` in {}", dir.display()));
         let (ran, first_file) = run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut())?;
         let output = match ran {
@@ -964,7 +969,11 @@ impl Merge<'_> {
                 return Err(hand_off(format!("the check `{command}` could not run or finish: {err}{}", output_note(&[("its output", &first_file)]))));
             }
         };
-        let first = last_lines(&output, OUTPUT_TAIL_LINES);
+        let first_run = network::FailedRun { output, file: first_file.clone() };
+        if first_run.offline_line().is_none() && explained(&first_run.output, first_file.as_deref()) {
+            return Err(hand_off(format!("the check `{command}` failed{}", output_note(&[("full output", &first_file)]))));
+        }
+        let first = last_lines(&first_run.output, OUTPUT_TAIL_LINES);
         self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed"));
         let (rerun, rerun_file) = run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut())?;
         let passed = matches!(rerun, Ok((true, _)));
@@ -988,7 +997,7 @@ impl Merge<'_> {
                 ));
                 Ok(())
             }
-            Ok((false, output)) => self.check_without_network(command, dir, network::FailedRun { output, file: rerun_file }, &first_file),
+            Ok((false, output)) => self.check_without_network(command, dir, network::FailedRun { output, file: rerun_file }, &first_file, explained),
             Err(err) => Err(hand_off(format!(
                 "the check `{command}` failed, and its rerun could not run or finish: {err}{}",
                 output_note(&[("its output", &rerun_file), ("first run", &first_file)])
