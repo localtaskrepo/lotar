@@ -54,7 +54,7 @@ const percent = computed(() =>
 const rows = computed<BreakdownRow[] | null>(() => {
   const { progress } = props
   if (!progress || props.plain || progress.children.length !== progress.total) return null
-  const parts = statusCounts(progress.children.map((child) => ({ status: statusOf(child), done: child.done })))
+  const parts = statusCounts(progress.children)
   return [
     ...parts.map(({ key, label: status, count }) => ({ key, label: status, value: count, part: 'status' })),
     totalRow(progress.total),

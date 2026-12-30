@@ -410,6 +410,7 @@ fn query_predicates_evaluate_injected_clock_not_snapshots() {
             done_states: Vec::new(),
             due_bucket: Some(TaskDueBucketDTO::Later),
             calendar_day: "2000-01-01".to_string(),
+            configured_status: None,
             is_waiting: false,
             is_bug: false,
             is_on_hold: false,

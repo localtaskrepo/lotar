@@ -5,25 +5,158 @@ type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-30T08:05:21.268396+00:00
-modified: 2026-12-30T08:06:16.737446+00:00
+modified: 2026-12-30T08:20:10.544874+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2377
+  - DEV-2376
+comments:
+- date: 2026-12-30T08:16:43.646151+00:00
+  author: claude
+  text: |-
+    A release whose tickets fail to load now says so and offers **Retry**, instead of showing "0 open · 0 done"
+
+    - **Failed release:** its card names the release and the error, reads `Count unknown` with a project picked, and shows no progress bar or breakdown. Retry reloads only that release.
+    - **Failed refresh:** tickets loaded earlier stay listed, marked "may be out of date", and are not counted.
+    - **All projects:** the counts stay, because they come from the release list, which did load.
+    - **Search:** a release that failed to load stays in the results, since its tickets can't be searched. The error also shows on a collapsed release.
+    - **Also fixed, same cause:** when only the backlog failed, the releases that had loaded were thrown away and showed 0 tickets, and the backlog said "Every open ticket is in a release". Now the releases show, and the backlog reads `Count unknown`.
+    - **Tests:** the new unit and smoke tests failed before the fix. The smoke test covers 503, 429 and no connection, each with a retry and a project selected.
+    - **Changed:** `view/pages/ReleasesList.vue`, its unit spec, `ui.releases.smoke.spec.ts`, `docs/help/releases.md`
+    - **Overlap:** none. Main moved by DEV-2376, which touches other files; the merge test is clean.
+    - **Not covered:** switching project while the backlog fails keeps the earlier backlog listed under the "Refresh failed" banner, as before.
+
+    **Screenshots** (scratch data; phone viewport shots are scrolled to the failing card)
+    - releases-backlog-failed, after: [dark 1440](attachment:releases-backlog-failed-after-dark-1440.5f6f31208824ece34bd99551050deb65.png), [dark 1920](attachment:releases-backlog-failed-after-dark-1920.c5e030f869f025a85e581bc6ce7108bb.png), [dark 390](attachment:releases-backlog-failed-after-dark-390.2eb23e47b0fae20c0402a7b80e6ad101.png), [light 1440](attachment:releases-backlog-failed-after-light-1440.9cc812c58cafc1f192e88fe91ed288cf.png), [light 1920](attachment:releases-backlog-failed-after-light-1920.5950667903ced8e39c84f48b1bb705f3.png), [light 390](attachment:releases-backlog-failed-after-light-390.651efe6a01152e8138015adce1742d5d.png)
+    - releases-backlog-failed, before: [dark 1440](attachment:releases-backlog-failed-before-dark-1440.5b3048fd7e29586edc073cefb68aff46.png), [dark 1920](attachment:releases-backlog-failed-before-dark-1920.181445f29b3b99046507f1b2a50409c5.png), [dark 390](attachment:releases-backlog-failed-before-dark-390.342fd5f1fe62bffc45e662fbff51ecd2.png), [light 1440](attachment:releases-backlog-failed-before-light-1440.e9fa7bb0249df76d0e154c68f9027bd6.png), [light 1920](attachment:releases-backlog-failed-before-light-1920.10e85eaa6135e866b1adbedcf32ac545.png), [light 390](attachment:releases-backlog-failed-before-light-390.0254be76041c27373a9a68e2862b3325.png)
+    - releases-failed, after: [dark 1440](attachment:releases-failed-after-dark-1440.e91641c7273d0c123c98364de6b83ce7.png), [dark 1920](attachment:releases-failed-after-dark-1920.95bb266851ed2874cb0c2ed775165bba.png), [dark 390](attachment:releases-failed-after-dark-390.2bd4701cd6efa65bece36dffa12687f2.png), [light 1440](attachment:releases-failed-after-light-1440.c1f2df751d99debf16c6e8a25982263a.png), [light 1920](attachment:releases-failed-after-light-1920.c8567b80ea4ffb3f45ab46e5654d1d7c.png), [light 390](attachment:releases-failed-after-light-390.21cbeb08d806ba8196e521fc1a10639d.png)
+    - releases-failed, before: [dark 1440](attachment:releases-failed-before-dark-1440.a23e9c32a3763ae9c95e266eaee9dbb8.png), [dark 1920](attachment:releases-failed-before-dark-1920.b92c8b793bd8a144231e510398ecb658.png), [dark 390](attachment:releases-failed-before-dark-390.c5aa9f6fe82530719f61d838c40177e6.png), [light 1440](attachment:releases-failed-before-light-1440.ae01c99e2d4b573315bc1aff249162cf.png), [light 1920](attachment:releases-failed-before-light-1920.4e6ae7c35dc160ace59d2b1fa1d8707f.png), [light 390](attachment:releases-failed-before-light-390.8c963b638df6c8c25e761ed68791a1ae.png)
+    - releases-refresh-failed, after: [dark 1440](attachment:releases-refresh-failed-after-dark-1440.e4b5ce0d63f86325faf3918fc3d7a35d.png), [dark 1920](attachment:releases-refresh-failed-after-dark-1920.1552a8212da73e08b675d1420ffa1c16.png), [dark 390](attachment:releases-refresh-failed-after-dark-390.a9558a61003b8419d74bc2af3c4aaabb.png), [light 1440](attachment:releases-refresh-failed-after-light-1440.ca17f5dca1495d18d3460447508f5915.png), [light 1920](attachment:releases-refresh-failed-after-light-1920.144764f668ca597315297ed9d6dd83c9.png), [light 390](attachment:releases-refresh-failed-after-light-390.d4dea257a9228cc4955c28636cebbfb6.png)
+    - releases-refresh-failed, before: [dark 1440](attachment:releases-refresh-failed-before-dark-1440.59981eb6422d80620e9124b8fee899c0.png), [dark 1920](attachment:releases-refresh-failed-before-dark-1920.8cf0652490b8826b40a34c4c57f08ce0.png), [dark 390](attachment:releases-refresh-failed-before-dark-390.96afce8c913e4827fc768d3a22813ea3.png), [light 1440](attachment:releases-refresh-failed-before-light-1440.23c7d10188dc20a2521a3d5ee268bdb7.png), [light 1920](attachment:releases-refresh-failed-before-light-1920.c829b0548493c7c34322d6fb0322458e.png), [light 390](attachment:releases-refresh-failed-before-light-390.30e915fe0087775d3a1603fda11b5254.png)
+    - viewport-releases-backlog-failed, after: [dark 390](attachment:viewport-releases-backlog-failed-after-dark-390.36221367a96c45564dc0d64a11b63720.png), [light 390](attachment:viewport-releases-backlog-failed-after-light-390.e3b099f304a9da3adcd9740a95245024.png)
+    - viewport-releases-backlog-failed, before: [dark 390](attachment:viewport-releases-backlog-failed-before-dark-390.7eb8a2d9d92e782fe2501ae7feb049af.png), [light 390](attachment:viewport-releases-backlog-failed-before-light-390.d241813f6c1d4d94e4728e7553f36961.png)
+    - viewport-releases-failed, after: [dark 390](attachment:viewport-releases-failed-after-dark-390.2b1ffe99121e8a2253aea191ef6a2bca.png), [light 390](attachment:viewport-releases-failed-after-light-390.b1093871fb180b8c96dcb9de8fe5b1db.png)
+    - viewport-releases-failed, before: [dark 390](attachment:viewport-releases-failed-before-dark-390.5f9f18e2cc28d29d0e2eb23bcd2ec3d8.png), [light 390](attachment:viewport-releases-failed-before-light-390.ac52413cc7176a3a3c083be3b33be68d.png)
+    - viewport-releases-refresh-failed, after: [dark 390](attachment:viewport-releases-refresh-failed-after-dark-390.1925bdc063045e1c874d514d9d3ce939.png), [light 390](attachment:viewport-releases-refresh-failed-after-light-390.3c86ed683c5658cb2e4c78c33eb490d2.png)
+    - viewport-releases-refresh-failed, before: [dark 390](attachment:viewport-releases-refresh-failed-before-dark-390.fd39d5d9062a4fd81c6210317362f259.png), [light 390](attachment:viewport-releases-refresh-failed-before-light-390.ec0b2ac1d4c347f396d74935b91a12b1.png)
+  report:
+    commits:
+    - hash: 08e087a54
+      what: failed release loads show an error with Retry, not zero tickets
+    checks:
+    - command: lint (all npm run lint parts, run in parallel)
+      result: passed
+    - command: ReleasesList and docLinks unit specs
+      result: passed
+      reason: 34 tests
+    - command: npm run test:changed
+      result: passed
+      reason: before the last small edit; the same specs ran again after it, 34 unit and 23 smoke tests
+    - command: Lighthouse agentic-browsing
+      result: not_run
+      reason: checked the accessibility tree instead, every control has its own name
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261230T080600.137Z-7
+- date: 2026-12-30T08:17:26.255926+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261230T081723.269Z-11
+- date: 2026-12-30T08:19:51.844611+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `view/pages/ReleasesList.vue:751-760,913` applies new release rows, then a rejected backlog skips `pruneSelection()`. Bulk Add can change a ticket no longer on screen.
+    - Chromium on `08e087a54`: selected `SPL-2` in 1.0.0, simulated it leaving on refresh with only `/api/releases/backlog` returning 503. Zero rows for that ID, zero checked boxes, still “1 selected”. Intercepted Add to 3.0.0 sent `{"release":3,"tasks":["SPL-2"]}`.
+    - Prune after applying the current generation’s results even on backlog failure. Test that a departed ticket drops out while valid selections stay.
+    - Read the diff, recent main history, related tickets, help and pre-fix failures. Reviewed all 48 attachments and fresh light/dark shots at 390, 1440 and 1920. At 390 the card’s Retry was directly accessible, no sideways overflow. Retry restored 3 open and 1 done.
+    - Setup, lint and changed tests passed. No other findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 34 unit, 23 smoke
+    - command: Chromium partial refresh selection
+      result: failed
+      reason: hidden ticket sent by bulk Add
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: Lighthouse
+      result: not_run
+      reason: inspected accessibility tree
+    next: Prune selections after partial refresh and add a regression test.
+  job: job-20261230T081728.156Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738
+- attachment: releases-backlog-failed-after-dark-1440.5f6f31208824ece34bd99551050deb65.png
+- attachment: releases-backlog-failed-after-dark-1920.c5e030f869f025a85e581bc6ce7108bb.png
+- attachment: releases-backlog-failed-after-dark-390.2eb23e47b0fae20c0402a7b80e6ad101.png
+- attachment: releases-backlog-failed-after-light-1440.9cc812c58cafc1f192e88fe91ed288cf.png
+- attachment: releases-backlog-failed-after-light-1920.5950667903ced8e39c84f48b1bb705f3.png
+- attachment: releases-backlog-failed-after-light-390.651efe6a01152e8138015adce1742d5d.png
+- attachment: releases-backlog-failed-before-dark-1440.5b3048fd7e29586edc073cefb68aff46.png
+- attachment: releases-backlog-failed-before-dark-1920.181445f29b3b99046507f1b2a50409c5.png
+- attachment: releases-backlog-failed-before-dark-390.342fd5f1fe62bffc45e662fbff51ecd2.png
+- attachment: releases-backlog-failed-before-light-1440.e9fa7bb0249df76d0e154c68f9027bd6.png
+- attachment: releases-backlog-failed-before-light-1920.10e85eaa6135e866b1adbedcf32ac545.png
+- attachment: releases-backlog-failed-before-light-390.0254be76041c27373a9a68e2862b3325.png
+- attachment: releases-failed-after-dark-1440.e91641c7273d0c123c98364de6b83ce7.png
+- attachment: releases-failed-after-dark-1920.95bb266851ed2874cb0c2ed775165bba.png
+- attachment: releases-failed-after-dark-390.2bd4701cd6efa65bece36dffa12687f2.png
+- attachment: releases-failed-after-light-1440.c1f2df751d99debf16c6e8a25982263a.png
+- attachment: releases-failed-after-light-1920.c8567b80ea4ffb3f45ab46e5654d1d7c.png
+- attachment: releases-failed-after-light-390.21cbeb08d806ba8196e521fc1a10639d.png
+- attachment: releases-failed-before-dark-1440.a23e9c32a3763ae9c95e266eaee9dbb8.png
+- attachment: releases-failed-before-dark-1920.b92c8b793bd8a144231e510398ecb658.png
+- attachment: releases-failed-before-dark-390.c5aa9f6fe82530719f61d838c40177e6.png
+- attachment: releases-failed-before-light-1440.ae01c99e2d4b573315bc1aff249162cf.png
+- attachment: releases-failed-before-light-1920.4e6ae7c35dc160ace59d2b1fa1d8707f.png
+- attachment: releases-failed-before-light-390.8c963b638df6c8c25e761ed68791a1ae.png
+- attachment: releases-refresh-failed-after-dark-1440.e4b5ce0d63f86325faf3918fc3d7a35d.png
+- attachment: releases-refresh-failed-after-dark-1920.1552a8212da73e08b675d1420ffa1c16.png
+- attachment: releases-refresh-failed-after-dark-390.a9558a61003b8419d74bc2af3c4aaabb.png
+- attachment: releases-refresh-failed-after-light-1440.ca17f5dca1495d18d3460447508f5915.png
+- attachment: releases-refresh-failed-after-light-1920.144764f668ca597315297ed9d6dd83c9.png
+- attachment: releases-refresh-failed-after-light-390.d4dea257a9228cc4955c28636cebbfb6.png
+- attachment: releases-refresh-failed-before-dark-1440.59981eb6422d80620e9124b8fee899c0.png
+- attachment: releases-refresh-failed-before-dark-1920.8cf0652490b8826b40a34c4c57f08ce0.png
+- attachment: releases-refresh-failed-before-dark-390.96afce8c913e4827fc768d3a22813ea3.png
+- attachment: releases-refresh-failed-before-light-1440.23c7d10188dc20a2521a3d5ee268bdb7.png
+- attachment: releases-refresh-failed-before-light-1920.c829b0548493c7c34322d6fb0322458e.png
+- attachment: releases-refresh-failed-before-light-390.30e915fe0087775d3a1603fda11b5254.png
+- attachment: viewport-releases-backlog-failed-after-dark-390.36221367a96c45564dc0d64a11b63720.png
+- attachment: viewport-releases-backlog-failed-after-light-390.e3b099f304a9da3adcd9740a95245024.png
+- attachment: viewport-releases-backlog-failed-before-dark-390.7eb8a2d9d92e782fe2501ae7feb049af.png
+- attachment: viewport-releases-backlog-failed-before-light-390.d241813f6c1d4d94e4728e7553f36961.png
+- attachment: viewport-releases-failed-after-dark-390.2b1ffe99121e8a2253aea191ef6a2bca.png
+- attachment: viewport-releases-failed-after-light-390.b1093871fb180b8c96dcb9de8fe5b1db.png
+- attachment: viewport-releases-failed-before-dark-390.5f9f18e2cc28d29d0e2eb23bcd2ec3d8.png
+- attachment: viewport-releases-failed-before-light-390.ac52413cc7176a3a3c083be3b33be68d.png
+- attachment: viewport-releases-refresh-failed-after-dark-390.1925bdc063045e1c874d514d9d3ce939.png
+- attachment: viewport-releases-refresh-failed-after-light-390.3c86ed683c5658cb2e4c78c33eb490d2.png
+- attachment: viewport-releases-refresh-failed-before-dark-390.fd39d5d9062a4fd81c6210317362f259.png
+- attachment: viewport-releases-refresh-failed-before-light-390.ec0b2ac1d4c347f396d74935b91a12b1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89c3d686bf6df276da88ce969f4f6d71663b8ddf6e043acf6c6f1bdc83eaf0b8
 description: |-
   On a cold /releases?project=SPL in Chromium, a release with four open tickets showed “0 open · 0 done” and “No Spelling tickets in this release” when only /api/releases/get returned 503, 429 or disconnected. The release list and backlog loaded normally.
 
   Already on main at 1d2cd48bb. In view/pages/ReleasesList.vue:645-657 loadReleaseTasks catches each error and substitutes cached tickets or an empty array. countsOf at line 628 counts that array for the selected project. refreshAll clears the error.
 
   ## Done when
-  - [ ] A failed detail load shows which release could not load and offers retry. Never describe unknown tickets as empty or stale counts as current.
-  - [ ] Other releases and the backlog remain usable. A successful retry restores the correct counts and breakdown. A genuinely empty release keeps its empty view.
-  - [ ] A regression test fails first and covers a cold failure and retry with a project selected.
+  - [x] A failed detail load shows which release could not load and offers retry. Never describe unknown tickets as empty or stale counts as current.
+  - [x] Other releases and the backlog remain usable. A successful retry restores the correct counts and breakdown. A genuinely empty release keeps its empty view.
+  - [x] A regression test fails first and covers a cold failure and retry with a project selected.
 tags:
 - ui
 - spare
+- review-returned
 custom_fields:
   provider: claudeAgent
 history:
@@ -59,3 +192,60 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738
+- at: 2026-12-30T08:16:32.207069+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-backlog-failed-after-dark-1440.5f6f31208824ece34bd99551050deb65.png, attachment:releases-backlog-failed-after-dark-1920.c5e030f869f025a85e581bc6ce7108bb.png, attachment:releases-backlog-failed-after-dark-390.2eb23e47b0fae20c0402a7b80e6ad101.png, attachment:releases-backlog-failed-after-light-1440.9cc812c58cafc1f192e88fe91ed288cf.png, attachment:releases-backlog-failed-after-light-1920.5950667903ced8e39c84f48b1bb705f3.png, attachment:releases-backlog-failed-after-light-390.651efe6a01152e8138015adce1742d5d.png, attachment:releases-backlog-failed-before-dark-1440.5b3048fd7e29586edc073cefb68aff46.png, attachment:releases-backlog-failed-before-dark-1920.181445f29b3b99046507f1b2a50409c5.png, attachment:releases-backlog-failed-before-dark-390.342fd5f1fe62bffc45e662fbff51ecd2.png, attachment:releases-backlog-failed-before-light-1440.e9fa7bb0249df76d0e154c68f9027bd6.png, attachment:releases-backlog-failed-before-light-1920.10e85eaa6135e866b1adbedcf32ac545.png, attachment:releases-backlog-failed-before-light-390.0254be76041c27373a9a68e2862b3325.png, attachment:releases-failed-after-dark-1440.e91641c7273d0c123c98364de6b83ce7.png, attachment:releases-failed-after-dark-1920.95bb266851ed2874cb0c2ed775165bba.png, attachment:releases-failed-after-dark-390.2bd4701cd6efa65bece36dffa12687f2.png, attachment:releases-failed-after-light-1440.c1f2df751d99debf16c6e8a25982263a.png, attachment:releases-failed-after-light-1920.c8567b80ea4ffb3f45ab46e5654d1d7c.png, attachment:releases-failed-after-light-390.21cbeb08d806ba8196e521fc1a10639d.png, attachment:releases-failed-before-dark-1440.a23e9c32a3763ae9c95e266eaee9dbb8.png, attachment:releases-failed-before-dark-1920.b92c8b793bd8a144231e510398ecb658.png, attachment:releases-failed-before-dark-390.c5aa9f6fe82530719f61d838c40177e6.png, attachment:releases-failed-before-light-1440.ae01c99e2d4b573315bc1aff249162cf.png, attachment:releases-failed-before-light-1920.4e6ae7c35dc160ace59d2b1fa1d8707f.png, attachment:releases-failed-before-light-390.8c963b638df6c8c25e761ed68791a1ae.png, attachment:releases-refresh-failed-after-dark-1440.e4b5ce0d63f86325faf3918fc3d7a35d.png, attachment:releases-refresh-failed-after-dark-1920.1552a8212da73e08b675d1420ffa1c16.png, attachment:releases-refresh-failed-after-dark-390.a9558a61003b8419d74bc2af3c4aaabb.png, attachment:releases-refresh-failed-after-light-1440.ca17f5dca1495d18d3460447508f5915.png, attachment:releases-refresh-failed-after-light-1920.144764f668ca597315297ed9d6dd83c9.png, attachment:releases-refresh-failed-after-light-390.d4dea257a9228cc4955c28636cebbfb6.png, attachment:releases-refresh-failed-before-dark-1440.59981eb6422d80620e9124b8fee899c0.png, attachment:releases-refresh-failed-before-dark-1920.8cf0652490b8826b40a34c4c57f08ce0.png, attachment:releases-refresh-failed-before-dark-390.96afce8c913e4827fc768d3a22813ea3.png, attachment:releases-refresh-failed-before-light-1440.23c7d10188dc20a2521a3d5ee268bdb7.png, attachment:releases-refresh-failed-before-light-1920.c829b0548493c7c34322d6fb0322458e.png, attachment:releases-refresh-failed-before-light-390.30e915fe0087775d3a1603fda11b5254.png, attachment:viewport-releases-backlog-failed-after-dark-390.36221367a96c45564dc0d64a11b63720.png, attachment:viewport-releases-backlog-failed-after-light-390.e3b099f304a9da3adcd9740a95245024.png, attachment:viewport-releases-backlog-failed-before-dark-390.7eb8a2d9d92e782fe2501ae7feb049af.png, attachment:viewport-releases-backlog-failed-before-light-390.d241813f6c1d4d94e4728e7553f36961.png, attachment:viewport-releases-failed-after-dark-390.2b1ffe99121e8a2253aea191ef6a2bca.png, attachment:viewport-releases-failed-after-light-390.b1093871fb180b8c96dcb9de8fe5b1db.png, attachment:viewport-releases-failed-before-dark-390.5f9f18e2cc28d29d0e2eb23bcd2ec3d8.png, attachment:viewport-releases-failed-before-light-390.ac52413cc7176a3a3c083be3b33be68d.png, attachment:viewport-releases-refresh-failed-after-dark-390.1925bdc063045e1c874d514d9d3ce939.png, attachment:viewport-releases-refresh-failed-after-light-390.3c86ed683c5658cb2e4c78c33eb490d2.png, attachment:viewport-releases-refresh-failed-before-dark-390.fd39d5d9062a4fd81c6210317362f259.png, attachment:viewport-releases-refresh-failed-before-light-390.ec0b2ac1d4c347f396d74935b91a12b1.png
+- at: 2026-12-30T08:16:43.483817+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-30T08:16:44.152343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2376"]}'
+- at: 2026-12-30T08:17:22.823731+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T08:17:27.662593+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T08:17:32.328335+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89c3d686bf6df276da88ce969f4f6d71663b8ddf6e043acf6c6f1bdc83eaf0b8
+- at: 2026-12-30T08:19:52.113777+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-blocked
+- at: 2026-12-30T08:20:02.755493+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, spare, review-blocked
+    new: ui, spare, review-returned
+- at: 2026-12-30T08:20:10.544874+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+fix_provider: claude

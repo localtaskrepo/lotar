@@ -105,6 +105,9 @@ pub struct ChildStatusDTO {
     pub id: String,
     pub title: String,
     pub status: crate::types::TaskStatus,
+    /// `status` as its project configures it, when only the letter case differs (DEV-2377).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configured_status: Option<String>,
     /// Whether it counts as finished: a done state or one of `issue.wont_do_states`.
     pub done: bool,
     /// A child in another repo (`repo:ID`, DEV-1063): its web link from
@@ -167,6 +170,10 @@ pub struct TaskStateDTO {
     /// Server-local calendar day (`YYYY-MM-DD`) when this snapshot was
     /// computed, so clients can detect day rollover.
     pub calendar_day: String,
+    /// The task's status as its project configures it, when only the letter
+    /// case differs (DEV-2377); clients name counts per status by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configured_status: Option<String>,
     /// Whether the status is one its project's `issue.waiting_states` lists,
     /// for the `has:waiting` filter (DEV-1573). Not part of the answer.
     #[serde(skip)]

@@ -107,6 +107,8 @@ pub struct ExternalTask {
     pub reference: String,
     pub title: String,
     pub status: String,
+    /// `status` as the other project configures it, when only the letter case differs (DEV-2377).
+    pub configured_status: Option<String>,
     /// Done by the other repo's done-state policy for its project.
     pub done: bool,
     /// In one of the other project's `issue.wont_do_states` (DEV-1856).
@@ -151,6 +153,7 @@ pub fn resolve_with(raw: &str, tasks_dir: impl FnOnce(&str) -> Result<PathBuf, S
             reference: format!("{repo}:{canonical}"),
             title: task.title,
             wont_do: config.is_wont_do_state(status.as_str()),
+            configured_status: crate::services::completion::configured_status(&config, &status),
             status: status.to_string(),
             done,
         });

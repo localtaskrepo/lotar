@@ -5665,6 +5665,7 @@
           "id": { "type": "string", "description": "The child's current ID, after moves." },
           "title": { "type": "string" },
           "status": { "type": "string" },
+          "configured_status": { "type": "string", "description": "`status` as the child's project configures it; only present when the letter case differs." },
           "done": { "type": "boolean", "description": "Finished: a done state of its project, or one of its `issue.wont_do_states`." },
           "url": { "type": "string", "description": "A child in another repo (repo:ID, DEV-1063): its web link from that repo's server.public_url." },
           "unresolved": { "type": "string", "description": "A child in another repo that cannot be read now, and why; it counts as not finished." }
@@ -5693,6 +5694,10 @@
             "type": "string",
             "format": "date",
             "description": "Server-local calendar day on which this snapshot was evaluated."
+          },
+          "configured_status": {
+            "type": "string",
+            "description": "The task's status as its project configures it; only present when the letter case differs."
           }
         },
         "required": ["done_states", "is_done", "due_bucket", "calendar_day"]

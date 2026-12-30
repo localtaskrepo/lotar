@@ -66,9 +66,18 @@ fn an_epic_counts_a_child_in_another_repo_and_closes_when_it_is_done() {
     assert_eq!(external["title"], "Release v1.0.0");
     assert_eq!(external["status"], "Todo");
     assert_eq!(external["done"], false);
+    assert!(external.get("configured_status").is_none(), "{external}");
     assert_eq!(external["url"], "https://lotar.example/task/DEV-1");
     let text = ok(cli(&standards).output_of(&["show", "STD-1"]));
     assert!(text.contains("lotar:DEV-1  Todo") && text.contains("Release v1.0.0 https://lotar.example/task/DEV-1"), "{text}");
+
+    // DEV-2377: named as the other repo configures it when the file differs in letter case.
+    let path = lotar.join("DEV/1.yml");
+    let yaml = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, yaml.replace("status: Todo", "status: todo")).unwrap();
+    let children = show(&standards, "STD-1")["child_progress"]["children"].clone();
+    let external = children.as_array().unwrap().iter().find(|child| child["id"] == "lotar:DEV-1").unwrap();
+    assert_eq!((&external["status"], &external["configured_status"]), (&"todo".into(), &"Todo".into()), "{external}");
 
     // The local child finishing leaves the epic open: DEV-1 is not done.
     ok(cli(&standards).output_of(&["status", "STD-2", "Done"]));

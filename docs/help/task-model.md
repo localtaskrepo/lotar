@@ -48,7 +48,7 @@ Field | Type | Notes
 `custom_fields` | `CustomFields` | Map of configured custom-field keys → YAML/JSON values. Always present, `{}` when empty.
 `acceptance_criteria` | `string[]?` | Acceptance criteria; omitted when empty.
 `child_progress` | `ChildProgressDTO?` | The children's status and how many are finished; computed on read, never stored; omitted for a task without children.
-`task_state` | `TaskStateDTO?` | Computed completion and due-bucket snapshot from the task's actual storage root, project configuration, and server-local calendar day. Never persisted in task YAML.
+`task_state` | `TaskStateDTO?` | Computed completion and due-bucket snapshot from the task's actual storage root, project configuration, and server-local calendar day. `configured_status` is the status as the project configures it, given only when the stored one differs in letter case; a child in `child_progress` has it too. Never persisted in task YAML.
 
 ### Relationships & related structs
 

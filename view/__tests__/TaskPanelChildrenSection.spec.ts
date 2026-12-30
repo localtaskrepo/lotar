@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
 import ChildProgressCount from '../components/ChildProgressCount.vue'
 import TaskPanelChildrenSection from '../components/task-panel/TaskPanelChildrenSection.vue'
 
@@ -106,6 +107,29 @@ describe('ChildProgressCount (DEV-1061)', () => {
         const items = [...card.querySelectorAll('li')].map((item) => item.textContent)
         expect(items).toEqual([`${openChild.id}${openChild.title}${openChild.status}`])
         wrapper.unmount()
+    })
+
+    it("names a status as the child's own project does, without a request (DEV-2377)", async () => {
+        const showConfig = vi.spyOn(api, 'showConfig')
+        const children = ['inprogress', 'inprogress', 'Todo'].map((status, index) => ({
+            id: `API-${index + 1}`,
+            title: `Child ${index + 1}`,
+            status,
+            ...(status === 'inprogress' ? { configured_status: 'InProgress' } : {}),
+            done: false,
+        }))
+        const wrapper = mount(ChildProgressCount, {
+            props: { progress: { done: 0, total: 3, children }, taskId: 'SHOP-1' },
+            attachTo: document.body,
+        })
+        await flushPromises()
+        await wrapper.trigger('mouseenter')
+        await flushPromises()
+        const rows = [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
+        expect(rows).toEqual(['InProgress2', 'Todo1', 'Total3'])
+        expect(showConfig).not.toHaveBeenCalled()
+        wrapper.unmount()
+        showConfig.mockRestore()
     })
 
     it('keeps the browser hover text inside a link or when the children are not all known (DEV-1609)', () => {

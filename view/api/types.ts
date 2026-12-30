@@ -160,6 +160,8 @@ export interface TaskRuntimeState {
     due_bucket: TaskDueBucket | null
     /** Server-local calendar day (YYYY-MM-DD) this state was computed for. */
     calendar_day: string
+    /** The task's status as its project configures it, when only the letter case differs (DEV-2377). */
+    configured_status?: string
 }
 
 /**
@@ -259,6 +261,8 @@ export interface ChildStatus {
     id: string
     title: string
     status: string
+    /** `status` as its project configures it, when only the letter case differs (DEV-2377). */
+    configured_status?: string
     /** Finished: a done state of its project, or one of its `issue.wont_do_states`. */
     done: boolean
     /** A child in another repo (`repo:ID`, DEV-1063): its web link there. */

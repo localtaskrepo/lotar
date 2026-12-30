@@ -101,6 +101,28 @@ fn parent_filter_lists_children_and_excludes_them() {
     assert!(listed(dir, "parent:EP-99").is_empty());
 }
 
+/// DEV-2377: a status stored in other letter case comes with the configured
+/// spelling, on the child and on the task itself, so a client needs no config.
+#[test]
+fn a_status_in_other_letter_case_carries_the_configured_spelling() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let path = dir.join(".tasks/EP/3.yml");
+    let yaml = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, yaml.replace("status: Todo", "status: inprogress")).unwrap();
+
+    let json: Value = serde_json::from_str(ok(dir, &["--format", "json", "list"]).trim()).unwrap();
+    let row = |id: &str| json["tasks"].as_array().unwrap().iter().find(|task| task["id"] == id).unwrap().clone();
+    for epic in [show(dir, "EP-1"), row("EP-1")] {
+        let children = &epic["child_progress"]["children"];
+        assert_eq!((&children[0]["status"], &children[0]["configured_status"]), (&"inprogress".into(), &"InProgress".into()), "{children}");
+        assert!(children[1].get("configured_status").is_none(), "{children}");
+    }
+    let stored = show(dir, "EP-3");
+    assert_eq!((&stored["status"], &stored["task_state"]["configured_status"]), (&"inprogress".into(), &"InProgress".into()), "{stored}");
+    assert!(show(dir, "EP-4")["task_state"].get("configured_status").is_none());
+}
+
 #[test]
 fn an_epic_closes_when_its_last_child_finishes_and_a_feature_does_not() {
     let tmp = workspace();

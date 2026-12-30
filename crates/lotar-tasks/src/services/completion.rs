@@ -123,6 +123,13 @@ pub fn local_calendar_day(now: Timestamp) -> String {
     crate::services::task_query::today_local(now).strftime("%Y-%m-%d").to_string()
 }
 
+/// `status` as `issue.states` spells it, when the two differ only in letter
+/// case; `None` when they are the same or the project doesn't list it.
+pub fn configured_status(config: &ResolvedConfig, status: &TaskStatus) -> Option<String> {
+    let listed = config.issue_states.values.iter().find(|listed| listed.eq_ignore_case(status.as_str()))?;
+    (listed != status).then(|| listed.to_string())
+}
+
 /// Compute the runtime task-state projection: `is_done` from the task's own
 /// project policy, the due bucket from the shared due parser and injected
 /// clock, and the server-local calendar day at build time. Terminal past-due
@@ -149,6 +156,7 @@ pub fn compute_task_state(status: &TaskStatus, task_type: &TaskType, due_raw: Op
         done_states: effective_done_status_values(config),
         due_bucket,
         calendar_day: today.strftime("%Y-%m-%d").to_string(),
+        configured_status: configured_status(config, status),
         is_waiting: config.waiting_states().iter().any(|state| state.eq_ignore_case(status.as_str())),
         is_bug: config.bug_types().iter().any(|bug| bug.eq_ignore_case(task_type.as_str())),
         is_on_hold: config.waiting_states().iter().chain(config.blocked_states()).any(|state| state.eq_ignore_case(status.as_str())),
@@ -355,6 +363,22 @@ mod tests {
         // case-insensitively and never appends the conventional fallback
         // when an inferred match already exists.
         assert_eq!(effective_done_status_values(&config), vec!["Done".to_string()]);
+    }
+
+    #[test]
+    fn configured_status_is_given_when_only_letter_case_differs() {
+        let mut config = ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
+        config.issue_states.values = ["Todo", "Örtlich", "InProgress", "INPROGRESS"].map(TaskStatus::from).to_vec();
+        for (stored, expected) in [
+            ("inprogress", Some("InProgress")),
+            ("INPROGRESS", Some("InProgress")),
+            ("örtlich", Some("Örtlich")),
+            ("Todo", None),
+            ("In Progress", None),
+            ("Later", None),
+        ] {
+            assert_eq!(configured_status(&config, &TaskStatus::from(stored)).as_deref(), expected, "{stored}");
+        }
     }
 
     #[test]

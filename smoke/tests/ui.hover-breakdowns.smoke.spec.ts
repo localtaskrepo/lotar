@@ -127,4 +127,67 @@ describe.concurrent('UI hover cards for totals (DEV-1609)', () => {
             await workspace.dispose();
         }
     });
+
+    it('counts spellings of a status that differ in letter case as one (DEV-2377)', async () => {
+        const times = { created: '2026-10-01T00:00:00Z', modified: '2026-10-01T00:00:00Z' };
+        const statuses = ['Todo', 'inprogress', 'inprogress', 'InProgress', 'Todo', 'inprogress', 'Todo'];
+        const seedFiles: Record<string, string> = {
+            '.tasks/config.yml': 'default.project: SPL\ndefault.reporter: Fixture\nauto.set_reporter: false\n',
+            '.tasks/SPL/config.yml': stringify({
+                project: { name: 'Spelling' },
+                issue: { states: ['Todo', 'InProgress', 'Done'], done_states: ['Done'] },
+            }),
+            '.tasks/@sprints/1.yml': stringify({
+                created: times.created,
+                plan: { label: 'Sprint One' },
+                tasks: ['SPL-2', 'SPL-3', 'SPL-4', 'SPL-5'],
+            }),
+            '.tasks/@releases/1.yml': 'version: 1.0.0\n',
+        };
+        // SPL-1 is the parent of 2 to 5, which the sprint and the release hold; the others are the backlog.
+        statuses.forEach((status, index) => {
+            const child = index > 0 && index < 5 ? { relationships: { parent: 'SPL-1' }, releases: [1] } : {};
+            seedFiles[`.tasks/SPL/${index + 1}.yml`] = stringify({
+                title: `Card ${index + 1}`,
+                status,
+                priority: 'Medium',
+                type: 'Feature',
+                ...child,
+                ...times,
+            });
+        });
+        const workspace = await SmokeWorkspace.create({ name: 'ui-hover-spelling-', seedFiles });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                const releaseCount = /4 open · 0 done, count per status$/;
+                // Opened first, the releases page has no project's config yet and asks for none to name the rows.
+                await withPage('about:blank', async (page) => {
+                    const requests: string[] = [];
+                    page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+                    await page.goto(`${server.url}/releases?project=SPL`);
+                    const count = page.getByRole('button', { name: releaseCount });
+                    await expectParts(page, count, [/^InProgress\s*3$/, /^Todo\s*1$/, /^Total\s*4$/]);
+                    expect(requests).toContain('/api/releases/get');
+                    expect(requests).not.toContain('/api/config/show');
+                });
+                await withPage(`${server.url}/?project=SPL`, async (page) => {
+                    const merged = [/^InProgress\s*3$/, /^Todo\s*1$/, /^Total\s*4$/];
+                    const button = (name: string | RegExp) => page.getByRole('button', { name });
+                    await expect(button('SPL-1: 0 of 4 children done')).toHaveText('0/4');
+                    await expectParts(page, button('SPL-1: 0 of 4 children done'), merged);
+                    await page.goto(`${server.url}/boards?project=SPL`);
+                    await expectParts(page, button('SPL-1: 0 of 4 children done'), merged);
+                    await page.goto(`${server.url}/sprints?project=SPL`);
+                    await expectParts(page, button('4 tasks in Sprint One, count per status'), merged);
+                    const backlog = [/^Todo\s*2$/, /^InProgress\s*1$/, /^Total\s*3$/];
+                    await expectParts(page, button(/^Backlog: .*count per status$/), backlog);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

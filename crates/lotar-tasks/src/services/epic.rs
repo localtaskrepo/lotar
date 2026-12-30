@@ -76,7 +76,8 @@ fn child_status(storage: &Storage, raw: &str, listed: &Listing, configs: &mut Co
     }
     let config = configs.get(root, &parsed.project);
     let done = finishes(config, summary.status.as_str());
-    Some(ChildStatusDTO { id: parsed.canonical(), title: summary.title, status: summary.status, done, url: None, unresolved: None })
+    let configured_status = crate::services::completion::configured_status(config, &summary.status);
+    Some(ChildStatusDTO { id: parsed.canonical(), title: summary.title, status: summary.status, configured_status, done, url: None, unresolved: None })
 }
 
 /// A child in another repo, as that repo has it now: finished in a done
@@ -89,12 +90,19 @@ fn external_child(local_root: &std::path::Path, reference: &str) -> ChildStatusD
             id: task.reference,
             title: task.title,
             status: task.status.into(),
+            configured_status: task.configured_status,
             url: task.url,
             unresolved: None,
         },
-        Err(reason) => {
-            ChildStatusDTO { id: reference.to_string(), title: String::new(), status: String::new().into(), done: false, url: None, unresolved: Some(reason) }
-        }
+        Err(reason) => ChildStatusDTO {
+            id: reference.to_string(),
+            title: String::new(),
+            status: String::new().into(),
+            configured_status: None,
+            done: false,
+            url: None,
+            unresolved: Some(reason),
+        },
     }
 }
 

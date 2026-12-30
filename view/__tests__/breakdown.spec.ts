@@ -5,7 +5,10 @@ import UiHoverList from '../components/UiHoverList.vue'
 import { countRows, statusCounts, taskStatusRows } from '../utils/breakdown'
 
 const part = (key: string, count: number) => ({ key, label: key, count })
-const task = (status: string, done = false) => ({ status, done }) as unknown as TaskDTO
+const task = (status: string, configured?: string) =>
+    ({ id: 'SHOP-1', status, task_state: { configured_status: configured } }) as unknown as TaskDTO
+const lines = (rows: ReadonlyArray<{ label: string; value?: string | number; count?: number }> | null) =>
+    rows?.map((row) => `${row.label} ${row.value ?? row.count}`)
 
 describe('hover card breakdowns (DEV-1609)', () => {
     it('lists the filled parts and their total', () => {
@@ -49,13 +52,45 @@ describe('hover card breakdowns (DEV-1609)', () => {
         ])
     })
 
+    it('counts spellings that differ only in letter case as one status, as configured (DEV-2377)', () => {
+        const stored = task('inprogress', 'InProgress')
+        const tasks = [stored, stored, task('INPROGRESS', 'InProgress'), task('Todo'), task('In Progress')]
+        expect(lines(taskStatusRows(tasks))).toEqual(['InProgress 3', 'In Progress 1', 'Todo 1', 'Total 5'])
+        expect(taskStatusRows([task('todo', 'Todo'), task('Todo')])).toBeNull()
+    })
+
+    it('takes the spelling most tickets have when their projects differ (DEV-2377)', () => {
+        const mixed = [task('DOING'), task('doing', 'Doing'), task('doing', 'Doing'), task('örs', 'Örs')]
+        for (const tasks of [mixed, [...mixed].reverse()])
+            expect(lines(taskStatusRows(tasks))).toEqual(['Doing 3', 'Örs 1', 'Total 4'])
+    })
+
+    it('keeps the most used stored spelling of a status no project lists (DEV-2377)', () => {
+        const tasks = [task('LATER'), task('Later'), task('Later'), task('Todo')]
+        for (const list of [tasks, [...tasks].reverse()])
+            expect(lines(taskStatusRows(list))).toEqual(['Later 3', 'Todo 1', 'Total 4'])
+    })
+
+    it('ignores the configured spelling of a status the page changed since (DEV-2377)', () => {
+        const rows = taskStatusRows([task('Done', 'InProgress'), task('Todo')])
+        expect(lines(rows)).toEqual(['Done 1', 'Todo 1', 'Total 2'])
+    })
+
+    it('keeps an unresolved child apart from a status of that name (DEV-2377)', () => {
+        const counts = statusCounts([
+            { status: 'unresolved', done: false, unresolved: 'no such repo' },
+            { status: 'Unresolved', done: true },
+        ])
+        expect(lines(counts)).toEqual(['unresolved 1', 'Unresolved 1'])
+    })
+
     it('says how many list entries it leaves out', () => {
         const items = Array.from({ length: 5 }, (_, index) => ({ key: `${index}`, text: `file ${index}` }))
-        const lines = (limit?: number) =>
+        const shown = (limit?: number) =>
             mount(UiHoverList, { props: { items, ...(limit ? { limit } : {}) } })
                 .findAll('li')
                 .map((line) => line.text())
-        expect(lines()).toHaveLength(5)
-        expect(lines(3)).toEqual(['file 0', 'file 1', 'file 2', '+2 more'])
+        expect(shown()).toHaveLength(5)
+        expect(shown(3)).toEqual(['file 0', 'file 1', 'file 2', '+2 more'])
     })
 })
