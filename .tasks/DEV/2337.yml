@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T18:31:48.907513+00:00
-modified: 2026-12-29T21:49:20.606712+00:00
+modified: 2026-12-30T09:14:34.843297+00:00
 effort: 1.68pt
 relationships:
   related:
@@ -78,6 +78,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5533daae0a9318be80991f84ee323987db1a560d6fb4e6d33c5fb7f7a07ede1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1964419e76738fe748e658c5d8592b94a1c14bf21f400f012c319963ef44651c
+releases:
+- 34
 description: |-
   Three docs pages describe the environment variable `LOTAR_VERBOSE`, but lotar no longer reads it: setting it does nothing. The last code that used it was removed as dead code in `dfd76abaf` (DEV-2253). Found in the spare pass DEV-2329 on 2026-12-29.
 
@@ -223,4 +225,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2338"]}'
+- at: 2026-12-30T09:14:34.843297+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

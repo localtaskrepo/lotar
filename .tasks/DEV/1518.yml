@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-21T02:37:46.723+00:00
-modified: 2026-12-21T03:02:12.159743+00:00
+modified: 2026-12-30T09:14:06.275103+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -116,6 +116,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d5c48c0cfa6ff484b007af5c0e09472602eb8b09b1901c24b08ac0641e10c75
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3515b6997bf881c2ad1ec62c837884247ce197e47fe774b8529a9b199b164c7c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab483d5e27888ef3e307f78d91acde90a835a3734cf851d31a27c5f418c18549a
+releases:
+- 34
 description: 'Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/50712283919 (merge/DEV-1480) failed smoke with one unhandled rejection, route.fulfill: Route is already handled!, at smoke/tests/ui.agent-jobs.smoke.spec.ts:745, last test ''shows the prompt and settings a finished job ran with behind its Instructions button''; all 448 tests passed. The same spec passed in the runs before and after it. Check: rerun the smoke suite on CI; no unhandled rejection from that route handler. Done: the handler can''t fulfill a route twice (unroute or guard before the Refresh click).'
 tags:
 - health
@@ -228,4 +230,9 @@ history:
   - field: tags
     old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
+- at: 2026-12-30T09:14:06.275103+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

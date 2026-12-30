@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-19T20:05:52.758479+00:00
-modified: 2026-12-26T18:44:12.531910+00:00
+modified: 2026-12-30T09:14:03.641211+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -75,6 +75,8 @@ references:
 - attachment: tasks-before-light-1440.00748fb6e2ac7cbe2ff0171a305ea5c1.png
 - attachment: tasks-before-light-1920.f56afd667ba5a067eddd79d9caf91906.png
 - attachment: tasks-before-light-390.815ea4e3641e6e1505cd9f8e322a895a.png
+releases:
+- 34
 description: |-
   Owner 2026-12-19: the lotar-next version shows the next release; it should say it's not a release binary. Web UI reads Cargo.toml (vite VITE_CARGO_VERSION) so it shows v0.17.0; --version shows 0.17.0-next.3 without a label. Owner chose: CLI 'lotar 0.17.0-next.3 (prerelease from main, not a release)', UI 'LoTaR v0.17.0-next.3 · prerelease'.
 
@@ -225,4 +227,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1370"]}'
+- at: 2026-12-30T09:14:03.641211+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

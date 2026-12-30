@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T19:49:50.802189+00:00
-modified: 2026-12-25T03:06:14.709508+00:00
+modified: 2026-12-30T09:14:02.835618+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -28,6 +28,8 @@ comments:
   text: 'Done 2026-12-19. Also fixed: Calendar and Sprints reloaded on any query change, so a key the panel adds (also links inside the panel, before this change) closed it on those pages; they now ignore the overlay keys. Checks: view unit suite (1868), vue-tsc, eslint/oxlint/prettier, smoke ui.panel-back (390x844) plus all 47 smoke files touching the panel, calendar or sprints; a one-off browser pass opened a task from the palette on all 12 pages and Back closed it on each. Not run: full npm test (Rust) and full smoke.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A530b115c95bb7f122734f6304c91e5867813e7aa2193f92f838ecc40105a99a4
+releases:
+- 34
 description: |-
   Owner report 2026-12-19 (mobile): opening a ticket's details pane adds no browser history entry, so Back navigates the page underneath instead of closing the ticket.
 
@@ -150,3 +152,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1787"]}'
+- at: 2026-12-30T09:14:02.835618+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'

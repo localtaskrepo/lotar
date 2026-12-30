@@ -30,6 +30,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { headlessLaunchOptions } from './headless-browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Snippets above this size are probably too big a crop; they still attach.
@@ -196,7 +197,7 @@ export async function elementClip(page, selector, pad) {
 
 async function capture(opts) {
     const { chromium } = await import('@playwright/test');
-    const browser = await chromium.launch();
+    const browser = await chromium.launch(headlessLaunchOptions());
     try {
         const context = await browser.newContext({
             viewport: { width: opts.width, height: opts.height },

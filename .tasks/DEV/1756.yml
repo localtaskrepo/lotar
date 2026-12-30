@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-24T17:57:41.469563+00:00
-modified: 2026-12-25T06:42:59.403729+00:00
+modified: 2026-12-30T09:14:13.997600+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -172,6 +172,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b6a1ae1738ba1660b3a0ff48269bc5a6834193e206e9e6dc166f752a24af4fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28dbafc741b31de264ac61b2fadbae795fb90e625021c4661a2c877871155150
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace0afd4e6338b8fdeaf6d56c0bfb1bf7bdb4a755cf38f0140d5681831bab9667
+releases:
+- 34
 description: 'Found: reviewing DEV-1744. Its phone CSS in view/features/agents/AgentQueueState.vue (narrower gap, label min-width 1em) fits seven reasons at 390 px; the fix comment says eight or more can still cut off the last count, against the line''s rule that counts never shorten. Eight is reachable: each distinct waits_for text is its own reason next to the memory, disk, load, provider, pause, load-paused and check-lock holds. Check: smoke/tests/ui.agent-jobs.smoke.spec.ts ''shows why work waits'' with eight reasons at 390 px, queueLineFit counts true. Done when: every count shows at 390 px whatever the number of reasons (for example by folding the rest into a +N count), with a smoke assertion.'
 tags:
 - ui
@@ -440,4 +442,9 @@ history:
   - field: tags
     old: ui, health, spare, live-closing
     new: ui, health, spare
+- at: 2026-12-30T09:14:13.997600+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

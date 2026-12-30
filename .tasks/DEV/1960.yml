@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-27T03:00:58.254361+00:00
-modified: 2026-12-27T07:10:56.433022+00:00
+modified: 2026-12-30T09:14:16.336369+00:00
 effort: 1.70pt
 relationships:
   depends_on:
@@ -95,6 +95,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac34b79b5974b782338369a3e5c6976d29b6e95562d489fa1d251dbe17e8e3bd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d0e15e3695b2caff4e5f91e55010e04d46e1328be4334383846a1613f682b80
+releases:
+- 34
 description: |-
   The images in `docs/assets/screenshots/` are from 2026-10-27 (`7a3537104`). `sprints-light.webp` still has the navigation along the top (now a sidebar) and a burndown whose Remaining line runs flat to the planned end (fixed in DEV-1956). Only `sprints-light.webp` was looked at.
 
@@ -220,4 +222,9 @@ history:
   - field: tags
     old: spare, small-diff, live-closing
     new: spare, small-diff
+- at: 2026-12-30T09:14:16.336369+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

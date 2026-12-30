@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-24T15:01:34.187517+00:00
-modified: 2026-12-24T16:32:59.156712+00:00
+modified: 2026-12-30T09:14:11.713322+00:00
 effort: 1.71pt
 relationships:
   related:
@@ -79,6 +79,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10973dbf755f1022f25340eca441e5926c41f3cc8f17a40f9638e6f961fd47b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b90982c3d924d29ddcf4e20d268c05cfc423ddb0ba116e363b08337d82ac76f
+releases:
+- 34
 description: |-
   Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51606818365 (DEV-1712 merge) failed once in `smoke/tests/ui.agent-jobs.smoke.spec.ts` > 'starts a job from the Run agent dialog and shows the ticket it ran on': `expected '✓ DoneUIAG-1@mocknow' to contain 'Dialog started job'`; the rerun passed. The test polls the row for '✓ Done' (line 1155), then reads the title once (line 1156), before the title has loaded.
 
@@ -191,4 +193,9 @@ history:
   - field: tags
     old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
+- at: 2026-12-30T09:14:11.713322+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

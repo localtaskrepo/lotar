@@ -1,11 +1,11 @@
 title: 'Browser tests: start Playwright''s headless shell without access to WindowServer on a Mac'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T02:28:32.623993+00:00
-modified: 2026-12-30T08:51:39.249018+00:00
+modified: 2026-12-30T08:57:19.541718+00:00
 effort: 3.77pt
 comments:
 - date: 2026-12-30T02:31:26.266853+00:00
@@ -106,6 +106,40 @@ comments:
       reason: the full smoke suite and docLinks cover every spec it lists
     next: Review, then merge
   job: job-20261230T083820.210Z-35
+- date: 2026-12-30T08:56:57.106934+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    I read `ea76db4fe`, the ticket and its comments. No blocking findings, no tickets filed.
+
+    - **Block works:** started through `scripts/no-windowserver.sh`, a program sees display `0`; without it, `2`. So the new test does tell the two apart.
+    - **All launches covered:** the four in the ticket are the only ones in the repo, also on main.
+    - **Missing headless shell:** the launch stops with Playwright's "Executable doesn't exist" error; no fallback.
+    - **Linux:** with the platform faked as Linux, the launch options are only the browser flags, as before. `headless: false` also starts as before. No real Linux run here.
+    - **Port count, not confirmed by me:** other headless browsers were running, and the count moved by up to about 475 while my script was idle. Three rounds of 40 blocked starts gave +2, +72 and -457; an earlier round gave +70. That neither shows nor rules out a small loss. The evidence for "doesn't grow" is the fix run (15,020 to 15,021), gairola's measurement and the display check.
+    - **Extra fix in `scripts/screenshots.mjs`:** needed. Main's version times out on the board page; this one renders it in light and dark. I ran only the board.
+    - **Merge:** no conflicts with main at `02c0a1d23`.
+  report:
+    checks:
+    - command: node --test scripts/tests/ticket-screenshot.test.mjs
+      result: passed
+    - command: smoke specs harness.browser, ui.dialogs, ui.theming, ui.many-tabs, ui.attachment-previews
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: view/__tests__/docLinks.spec.ts
+      result: passed
+    - command: scripts/screenshots.mjs --only board
+      result: passed
+    - command: full smoke suite
+      result: not_run
+      reason: the merge runs it
+    - command: Rust and workflow lint
+      result: not_run
+      reason: no such files changed
+    next: Merge
+  job: job-20261230T085042.199Z-65
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a42d892e15c1b6152c63481fe70f395b1de837fd05b7dc92c3666d3ed8c425
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dc91f696ac0a00f4611156e06febffb5c1bd11048c371f7c99bb1c3996485d5
@@ -262,4 +296,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a1f11958a0ce292b74c8a9940b1c4b7dd7fa6308dc38930e2d32ab2c4745269
+- at: 2026-12-30T08:57:13.852190+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T08:57:19.541718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

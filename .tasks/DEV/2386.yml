@@ -1,17 +1,150 @@
 title: 'Task panel: the Status field is blank when the saved status differs from the configured one in letter case'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T08:44:44.710778+00:00
-modified: 2026-12-30T08:50:59.632054+00:00
+modified: 2026-12-30T09:11:22.525192+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2381
+  - DEV-2384
+comments:
+- date: 2026-12-30T08:59:16.616273+00:00
+  author: claude
+  text: |-
+    **The panel's Status, Type and Priority fields now show the configured value when the saved one differs only in letter case.**
+
+    - **Cause:** the select had no option equal to the stored spelling (`inprogress` against `InProgress`). Type and Priority had the same problem.
+    - **Fix:** `view/components/task-panel/TaskPanelSummarySection.vue` shows the matching option. The form keeps the stored spelling, so opening the panel is no edit and writes nothing; picking a value saves as before.
+    - **Not `configured_status`:** the server sends that only for the status. Matching against the panel's own option lists covers all three fields.
+    - **Unchanged:** the badge still shows the stored text. A value the project doesn't list at all still leaves its field blank.
+    - **Tests:** new `view/__tests__/TaskPanelSummarySection.spec.ts` (its letter-case test failed before the fix), and a browser test in `smoke/tests/ui.task-panel-values.smoke.spec.ts` that checks the ticket file is untouched on opening and written on a pick.
+    - **Overlap:** none. `main` gained `02c0a1d23` (DEV-2384) meanwhile: other files, merges cleanly. DEV-2381 is not on `main` yet; this doesn't need it.
+    - **Guidance:** no durable finding.
+
+    **Screenshots:** side panel (`panel`) and large view (`panel-large`). At 390 px the large view falls back to the side panel, so per phase and theme its images and the `viewport-` ones are identical to `panel-…-390`. No sideways scrolling at 390.
+
+    - [panel-after-dark-1440](attachment:panel-after-dark-1440.2fe13d55267e67cd107c39907c77578a.png)
+    - [panel-after-dark-1920](attachment:panel-after-dark-1920.27a6e8a92025f66ed623fa3f942028d4.png)
+    - [panel-after-dark-390](attachment:panel-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png)
+    - [panel-after-light-1440](attachment:panel-after-light-1440.27d5062e5486c0b481cfde9b85fd69ad.png)
+    - [panel-after-light-1920](attachment:panel-after-light-1920.cdef83eaca6c2365e6932da9a4464bed.png)
+    - [panel-after-light-390](attachment:panel-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png)
+    - [panel-before-dark-1440](attachment:panel-before-dark-1440.1824d744474e3fb3afb155231132bb84.png)
+    - [panel-before-dark-1920](attachment:panel-before-dark-1920.9963ae99ae50ae1288fe5a34fff9fcf0.png)
+    - [panel-before-dark-390](attachment:panel-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png)
+    - [panel-before-light-1440](attachment:panel-before-light-1440.b0c141e723c5296a6b9c9e70da3bdd8a.png)
+    - [panel-before-light-1920](attachment:panel-before-light-1920.bcd7a690ca49cc8bb89422eadbb70209.png)
+    - [panel-before-light-390](attachment:panel-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png)
+    - [panel-large-after-dark-1440](attachment:panel-large-after-dark-1440.ac67ced669c4d042b65f5e22a8d0e349.png)
+    - [panel-large-after-dark-1920](attachment:panel-large-after-dark-1920.b65572abdc0e50ecfc90f7573e143212.png)
+    - [panel-large-after-dark-390](attachment:panel-large-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png)
+    - [panel-large-after-light-1440](attachment:panel-large-after-light-1440.a59f9237d26f4ad4983cdf15ff4d7a2c.png)
+    - [panel-large-after-light-1920](attachment:panel-large-after-light-1920.e0cadcaaaef6a2f2f89e2ef66d609525.png)
+    - [panel-large-after-light-390](attachment:panel-large-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png)
+    - [panel-large-before-dark-1440](attachment:panel-large-before-dark-1440.f435d918e01cd6139bd01d645563e5ab.png)
+    - [panel-large-before-dark-1920](attachment:panel-large-before-dark-1920.2f30760355755cf3571402d3bde1729c.png)
+    - [panel-large-before-dark-390](attachment:panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png)
+    - [panel-large-before-light-1440](attachment:panel-large-before-light-1440.ef2d8e689b5a6bb91a0b40b956c325f0.png)
+    - [panel-large-before-light-1920](attachment:panel-large-before-light-1920.ed07edaae1405a9d9a2ba4d40f9f09b8.png)
+    - [panel-large-before-light-390](attachment:panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png)
+    - [viewport-panel-after-dark-390](attachment:viewport-panel-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png)
+    - [viewport-panel-after-light-390](attachment:viewport-panel-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png)
+    - [viewport-panel-before-dark-390](attachment:viewport-panel-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png)
+    - [viewport-panel-before-light-390](attachment:viewport-panel-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png)
+    - [viewport-panel-large-after-dark-390](attachment:viewport-panel-large-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png)
+    - [viewport-panel-large-after-light-390](attachment:viewport-panel-large-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png)
+    - [viewport-panel-large-before-dark-390](attachment:viewport-panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png)
+    - [viewport-panel-large-before-light-390](attachment:viewport-panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png)
+  report:
+    commits:
+    - hash: 57277df55
+      what: show the configured option for a value stored in other letter case
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 31 UI unit files (301 tests), 2 smoke files (6 tests, perf budgets included)
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: review
+  job: job-20261230T084509.779Z-57
+- date: 2026-12-30T09:05:31.832047+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261230T085945.827Z-2
+- date: 2026-12-30T09:11:00.301445+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The panel's Status, Type and Priority fields show the configured value when the saved one differs only in letter case. No findings, no tickets filed.
+
+    - **Read:** the diff of `57277df55`, `UiSelect.vue`, the panel's save code, DEV-2381 and DEV-2384. All four "Done when" points hold. DEV-2381's branch touches other files.
+    - **Failing test first:** with `main`'s `TaskPanelSummarySection.vue` put in temporarily, the letter-case test fails (`expected '' to be 'InProgress'`); with the fix it passes. File restored.
+    - **Own browser run:** a ticket saved as `inprogress` / `bug` / `HIGH` shows `InProgress` / `Bug` / `High` in the side panel at 1920, 1440 and 390 px and the large view at 1920 and 1440, light and dark. No sideways scrolling.
+    - **Writes:** opening the panel left the ticket file unchanged. Picking a type, a priority and a status each saved that field and kept the stored spelling of the fields not yet picked.
+    - **Screenshots:** the fix agent's before and after shots and my own show no visual problem.
+    - **Unchanged from before:** a status the project doesn't list at all still leaves the field blank; the ticket didn't ask for that.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui -- TaskPanelSummarySection
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: merge
+  job: job-20261230T090542.623Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab43921100c7989749d4396961de6721578529ac67b8dc57e30d195a7ea88dc6a
+- attachment: panel-after-dark-1440.2fe13d55267e67cd107c39907c77578a.png
+- attachment: panel-after-dark-1920.27a6e8a92025f66ed623fa3f942028d4.png
+- attachment: panel-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- attachment: panel-after-light-1440.27d5062e5486c0b481cfde9b85fd69ad.png
+- attachment: panel-after-light-1920.cdef83eaca6c2365e6932da9a4464bed.png
+- attachment: panel-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- attachment: panel-before-dark-1440.1824d744474e3fb3afb155231132bb84.png
+- attachment: panel-before-dark-1920.9963ae99ae50ae1288fe5a34fff9fcf0.png
+- attachment: panel-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- attachment: panel-before-light-1440.b0c141e723c5296a6b9c9e70da3bdd8a.png
+- attachment: panel-before-light-1920.bcd7a690ca49cc8bb89422eadbb70209.png
+- attachment: panel-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- attachment: panel-large-after-dark-1440.ac67ced669c4d042b65f5e22a8d0e349.png
+- attachment: panel-large-after-dark-1920.b65572abdc0e50ecfc90f7573e143212.png
+- attachment: panel-large-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- attachment: panel-large-after-light-1440.a59f9237d26f4ad4983cdf15ff4d7a2c.png
+- attachment: panel-large-after-light-1920.e0cadcaaaef6a2f2f89e2ef66d609525.png
+- attachment: panel-large-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- attachment: panel-large-before-dark-1440.f435d918e01cd6139bd01d645563e5ab.png
+- attachment: panel-large-before-dark-1920.2f30760355755cf3571402d3bde1729c.png
+- attachment: panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- attachment: panel-large-before-light-1440.ef2d8e689b5a6bb91a0b40b956c325f0.png
+- attachment: panel-large-before-light-1920.ed07edaae1405a9d9a2ba4d40f9f09b8.png
+- attachment: panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- attachment: viewport-panel-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- attachment: viewport-panel-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- attachment: viewport-panel-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- attachment: viewport-panel-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- attachment: viewport-panel-large-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- attachment: viewport-panel-large-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- attachment: viewport-panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- attachment: viewport-panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02850402849eb1c45be346cdd668f1929307062b74f110d7a0e7060077d6086e
 description: |-
   Seen in the `panel-*` screenshots of DEV-2381, before and after its fix: a ticket stored as `inprogress` in a project that configures `InProgress` shows its badge, but the panel's Status field is empty.
 
@@ -19,10 +152,10 @@ description: |-
 
   ## Done when
 
-  - [ ] The Status field shows the configured status when the stored one differs only in letter case.
-  - [ ] Opening the panel doesn't write the ticket file; picking a status does, as today.
-  - [ ] Type and Priority are checked for the same problem, and fixed if they have it.
-  - [ ] A test that fails first covers it.
+  - [x] The Status field shows the configured status when the stored one differs only in letter case.
+  - [x] Opening the panel doesn't write the ticket file; picking a status does, as today.
+  - [x] Type and Priority are checked for the same problem, and fixed if they have it.
+  - [x] A test that fails first covers it.
 tags:
 - health
 - ui
@@ -63,3 +196,212 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab43921100c7989749d4396961de6721578529ac67b8dc57e30d195a7ea88dc6a
+- at: 2026-12-30T08:58:57.143228+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.2fe13d55267e67cd107c39907c77578a.png
+- at: 2026-12-30T08:58:57.355785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1920.27a6e8a92025f66ed623fa3f942028d4.png
+- at: 2026-12-30T08:58:57.640726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- at: 2026-12-30T08:58:57.955305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1440.27d5062e5486c0b481cfde9b85fd69ad.png
+- at: 2026-12-30T08:58:58.298847+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1920.cdef83eaca6c2365e6932da9a4464bed.png
+- at: 2026-12-30T08:58:58.495373+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- at: 2026-12-30T08:58:58.814522+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1440.1824d744474e3fb3afb155231132bb84.png
+- at: 2026-12-30T08:58:59.021559+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1920.9963ae99ae50ae1288fe5a34fff9fcf0.png
+- at: 2026-12-30T08:58:59.244295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- at: 2026-12-30T08:58:59.450586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1440.b0c141e723c5296a6b9c9e70da3bdd8a.png
+- at: 2026-12-30T08:58:59.745583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1920.bcd7a690ca49cc8bb89422eadbb70209.png
+- at: 2026-12-30T08:58:59.971357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- at: 2026-12-30T08:59:00.205944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-1440.ac67ced669c4d042b65f5e22a8d0e349.png
+- at: 2026-12-30T08:59:00.429749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-1920.b65572abdc0e50ecfc90f7573e143212.png
+- at: 2026-12-30T08:59:00.646219+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- at: 2026-12-30T08:59:00.988323+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-1440.a59f9237d26f4ad4983cdf15ff4d7a2c.png
+- at: 2026-12-30T08:59:01.245521+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-1920.e0cadcaaaef6a2f2f89e2ef66d609525.png
+- at: 2026-12-30T08:59:01.442309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- at: 2026-12-30T08:59:01.664958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-1440.f435d918e01cd6139bd01d645563e5ab.png
+- at: 2026-12-30T08:59:01.899504+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-1920.2f30760355755cf3571402d3bde1729c.png
+- at: 2026-12-30T08:59:02.129443+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- at: 2026-12-30T08:59:03.419852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-1440.ef2d8e689b5a6bb91a0b40b956c325f0.png
+- at: 2026-12-30T08:59:03.634775+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-1920.ed07edaae1405a9d9a2ba4d40f9f09b8.png
+- at: 2026-12-30T08:59:03.845514+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- at: 2026-12-30T08:59:04.045160+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- at: 2026-12-30T08:59:04.237592+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- at: 2026-12-30T08:59:04.437516+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- at: 2026-12-30T08:59:04.642960+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- at: 2026-12-30T08:59:04.821752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-large-after-dark-390.13dd9663cc8067d7e63c1b2a063fc0ef.png
+- at: 2026-12-30T08:59:05.032741+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-large-after-light-390.1c9ff1bf71ed837113cce7c5e7ea8468.png
+- at: 2026-12-30T08:59:05.232790+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
+- at: 2026-12-30T08:59:05.444953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
+- at: 2026-12-30T08:59:15.743594+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-30T08:59:22.417195+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2384"]}'
+- at: 2026-12-30T08:59:41.461003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T09:05:40.071877+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T09:07:53.007620+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02850402849eb1c45be346cdd668f1929307062b74f110d7a0e7060077d6086e
+- at: 2026-12-30T09:11:17.796210+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-passed
+- at: 2026-12-30T09:11:22.525192+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-passed
+    new: health, ui, spare
+fix_provider: claude

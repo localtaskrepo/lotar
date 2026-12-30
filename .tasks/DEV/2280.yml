@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: codex
 created: 2026-12-29T08:38:09.486827+00:00
-modified: 2026-12-29T10:57:00.729463+00:00
+modified: 2026-12-30T09:14:28.304636+00:00
 effort: 1.67pt
 relationships:
   related:
@@ -99,6 +99,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e9dfc70190e5bf54c8b0f98376b8a487a9d3b343d2c0e19847d003098b66c17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aace76f4592c6f814604e00764508a2ed0c943291b8f5691156c9bfe67327aa0e
+releases:
+- 34
 description: |-
   `docs/help/automation.md:571` describes one failure mode for an unusable state file. In `crates/lotar-agent/src/services/locked_file.rs`, malformed JSON reads as an empty map. The next pick replaces the file, resetting saved turns for other projects too. The test `a_turn_that_cannot_be_read_or_written_still_gives_a_member` in `dev2249_round_robin_test.rs` explicitly expects the second CLI invocation to pick Bob after malformed JSON.
 
@@ -220,4 +222,9 @@ history:
   - field: tags
     old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
+- at: 2026-12-30T09:14:28.304636+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

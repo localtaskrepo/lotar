@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-17T18:13:58.404857+00:00
-modified: 2026-12-19T20:51:41.573671+00:00
+modified: 2026-12-30T09:13:58.065166+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -97,6 +97,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0196fc66ac3d218f4a51e1ec71060756543109f4bc545f535b877473da227a3
+releases:
+- 34
 description: |-
   ## Found
 
@@ -239,4 +241,9 @@ history:
   - field: tags
     old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
+- at: 2026-12-30T09:13:58.065166+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

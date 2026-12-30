@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-23T22:57:43.942071+00:00
-modified: 2026-12-25T03:06:06.560190+00:00
+modified: 2026-12-30T09:14:09.828303+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -124,6 +124,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d7ca917e20f43040388317f46be5afb1bcc96b80ba0fbc1f47e02da429aca80
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca0086b9d81c38a50b7f016cee8bc9a7bb2b258531aeb236feb5eaa64bd626c5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4e209114e1c4fa716810c5204baafc56804fab945d22873652cdc523385cae
+releases:
+- 34
 description: |-
   Found: during the DEV-1658 merge, the local `npm run -s test:agent` failed twice in `services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll` (`agent_queue_service.rs`): `20 polls of an unchanged full queue look at it once`, left 2, right 1, after 78 s. The branch does not touch that code; CI passed it on runs 51427718304 and 51453816332.
 
@@ -254,4 +256,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1792"]}'
+- at: 2026-12-30T09:14:09.828303+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

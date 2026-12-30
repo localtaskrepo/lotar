@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-21T22:20:48.962388+00:00
-modified: 2026-12-22T00:20:10.834072+00:00
+modified: 2026-12-30T09:14:07.099479+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -107,6 +107,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1010709c637a563df2c6c5c4a83adef438f19077b7656a1458c139346bde386f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa40e992f342f498ad664a037481d6df32582a8fca0e4ea64e53bb47da16eb431
+releases:
+- 34
 description: |-
   Found 2026-12-21 22:15Z by the stall alarm (staff STAF-134): DEV-1214's merge checks held 10 of 14 cores of the check lock from 21:26Z; the test cli_serve_features_test::serve_streams_the_count_of_tickets_waiting_for_you (crates/lotar-lib/tests/cli_serve_features_test.rs:1665) hung 47 min and again on its retry. Its lotar serve child used 2.5% CPU, so the lock's stall check (<1% of a core for 10 min) never fired; every other merge (DEV-1532, DEV-1533, GLIT-236, GLIT-239, STD-1238) waited. The chief of staff ended both hung runs by hand.
 
@@ -217,4 +219,9 @@ history:
   - field: tags
     old: health, small-diff, live-closing
     new: health, small-diff
+- at: 2026-12-30T09:14:07.099479+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

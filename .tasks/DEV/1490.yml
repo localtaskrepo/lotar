@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-20T02:14:53.080619+00:00
-modified: 2026-12-20T10:11:50.528776+00:00
+modified: 2026-12-30T09:14:04.360046+00:00
 effort: 1.28pt
 relationships:
   related:
@@ -72,6 +72,8 @@ comments:
   text: DEV-1490 is on main (`@localtaskrepo/lotar` at `98601dbf1`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2693d072b988a0bf83471a55c0be17cfb6ffad3f0862352ce53c44d2f695c8c2
+releases:
+- 34
 description: |-
   `docs/research/architecture-review.md` still says the refactor steps wait for the owner's go-ahead (tag `proposal`). The owner approved all of them on 2026-12-08/09 ("later: start after the earlier steps"), and on 2026-12-19 the series was set up as epic DEV-1489 with depends-on links.
 
@@ -187,4 +189,9 @@ history:
   - field: tags
     old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
+- at: 2026-12-30T09:14:04.360046+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

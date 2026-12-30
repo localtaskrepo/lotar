@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T21:03:49.945914+00:00
-modified: 2026-12-30T00:15:45.272425+00:00
+modified: 2026-12-30T09:14:40.102379+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -100,6 +100,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1a8160d02ae32230b7a21f445eee08d38e1762daac04bcb0e0134ff16f42b6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2d96f6a83112e8210998bf93fbbd5bb711efcb5ba797b5616c5d18973544a39
+releases:
+- 34
 description: |-
   `docs/help/agent.md` links "attachments folder" to `config.md`, which never says what that folder is or how to set it. Found in the review of DEV-2341, which added the sentence.
 
@@ -222,4 +224,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2346"]}'
+- at: 2026-12-30T09:14:40.102379+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

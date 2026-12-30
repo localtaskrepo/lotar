@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-29T23:14:14.819591+00:00
-modified: 2026-12-30T00:21:48.622891+00:00
+modified: 2026-12-30T09:14:42.378011+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -98,6 +98,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae63f27ddbebb602f7c393972b1a10b7e8ac8dfef8d39c43866b6e371884b8717
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cf3e23c01b348376b524ec8b5d1ac06c12dbdc9f841cc880a4e60e1dbe54e81
+releases:
+- 34
 description: |-
   In `docs/help/comment.md:112-117` at `d9d226887`, follow the Questions and answers block in order on AUTH-1. After Rework or close? the new example asks Go? with keys a and b. The next command answers the newest question with fix, which fails because that key belongs to the earlier question (`crates/lotar-tasks/src/services/task_questions.rs:435,465`).
 
@@ -215,4 +217,9 @@ history:
   - field: tags
     old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
+- at: 2026-12-30T09:14:42.378011+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

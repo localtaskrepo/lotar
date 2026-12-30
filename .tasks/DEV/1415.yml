@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-16T00:51:14.047275+00:00
-modified: 2026-12-19T20:46:46.017133+00:00
+modified: 2026-12-30T09:13:56.880359+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -97,6 +97,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d1fb945e3616ca2b1d244b6117a4004bb94b71aeae53ea5767a29769562d5b
+releases:
+- 34
 description: |-
   ## Why
   Owner 2026-12-15 ("Rule + harnessmux ticket"; standards docs/decisions/2026-12-15-release-channels.md): harnessmux is released when a lotar stable release needs it, not per change. harnessmux AGENTS.md says so since HARN-98 (commit 13907ef on agent/HARN-98).
@@ -222,4 +224,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-30T09:13:56.880359+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Tasks list and task panel: a status saved as inprogress gets the open mark, InProgress the in-progress one'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T07:48:53.476377+00:00
-modified: 2026-12-30T08:55:16.802400+00:00
+modified: 2026-12-30T08:59:03.287819+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -144,6 +144,36 @@ comments:
   author: automation
   text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
   job: job-20261230T084459.675Z-56
+- date: 2026-12-30T08:58:00.314507+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `349a90377` does what "Done when" asks, and nothing beyond it. No findings, no new tickets.
+
+    - **List and panel:** in my own run of the app, `inprogress` and `INPROGRESS` get the in-progress mark, like `InProgress`. The panel badge has the matching colour.
+    - **DEV-1118 holds:** `inactive` keeps the open mark. `onhold` (a configured waiting status) and `done` also get the right marks.
+    - **What it relies on:** the server does send `task_state.configured_status` when only letter case differs (seen in `/api/tasks/list`). A status picked in the panel wins over the loaded one.
+    - **Tests:** both new tests fail with `main`'s code and pass here; 347 related UI tests pass.
+    - **Screenshots:** read the attached before and after sets, and took my own of both views at 1920, 1440 and 390 px, light and dark. No visible problem from this change, no sideways page scrolling.
+    - **Blank Status field in the panel:** also there before the fix, already filed as [DEV-2386](https://lotar.pyxzl.net/task/DEV-2386). That ticket is in progress and uses the helper this branch exports, so it may need a rebase after this merge.
+    - **Merge:** no conflict with `main`, which is two commits ahead (`02c0a1d23`).
+  report:
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts TaskTable TaskPanel breakdown statusKind useTaskPanelState
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: smoke perf.budgets
+      result: passed
+    - command: clippy, cargo fmt, zizmor, machete, vulture
+      result: not_run
+      reason: no Rust, workflow or Python change
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: merge
+  job: job-20261230T085440.962Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6ebfbc955e61177e313b0449532165b6203234630419d6d093c5368776d4c85
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A396c915b68a60003e581ea689216964668aafef080e4c09883c321d36879b9eb
@@ -507,4 +537,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0a44ddf267dfc04f7cefe806e549b25dd5688b52f4b76a3647c734b2ed57f90
+- at: 2026-12-30T08:58:55.535441+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, review-passed
+- at: 2026-12-30T08:59:03.287819+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, ui, review-passed
+    new: health, spare, ui
 fix_provider: claude

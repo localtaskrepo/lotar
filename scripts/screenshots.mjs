@@ -39,6 +39,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { demoEnvironment, removeDemoWorkspace, seedDemoWorkspace } from './demo/workspace.mjs';
+import { headlessLaunchOptions } from './headless-browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN_NAME = process.platform === 'win32' ? 'lotar.exe' : 'lotar';
@@ -202,7 +203,10 @@ async function newCapturePage(context) {
     const requests = new Set();
     pendingRequests.set(page, requests);
     page.on('request', (request) => {
-        if (request.resourceType() !== 'eventsource') requests.add(request);
+        // Playwright never reports the live events' shared worker script (view/workers) as finished.
+        if (request.resourceType() !== 'eventsource' && !request.url().includes('/assets/eventStreams-')) {
+            requests.add(request);
+        }
     });
     page.on('requestfinished', (request) => requests.delete(request));
     page.on('requestfailed', (request) => requests.delete(request));
@@ -690,9 +694,9 @@ async function main() {
     // The terminal recording mutates tasks; run it on its own copy of the workspace.
     const server = await startServer(bin, dir);
     console.log(`Serving ${server.base}`);
-    const browser = await chromium.launch({
-        args: (process.env.LOTAR_SCREENSHOT_CHROMIUM_ARGS || '').split(',').filter(Boolean),
-    });
+    const browser = await chromium.launch(
+        headlessLaunchOptions((process.env.LOTAR_SCREENSHOT_CHROMIUM_ARGS || '').split(',').filter(Boolean)),
+    );
     try {
         console.log('Screenshots');
         const page = await captureShots(browser, server, demo, opts);

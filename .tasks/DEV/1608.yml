@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-23T01:02:20.461821+00:00
-modified: 2026-12-30T07:52:39.679555+00:00
+modified: 2026-12-30T09:14:08.425443+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -102,6 +102,8 @@ references:
 - file: .github/instructions/frontend.instructions.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31ae52de70e96aabf2f9b6cd65a815c1bc7d0cb92df2a7f989263f25c4e9301a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c62f76d2f5196936f8de7f2ea2bdeaa8f67908aea6c768e737183841b1ae1d5
+releases:
+- 34
 description: |-
   Add a rule to the UI instructions: when the UI shows a total, a short label or another combined value, and the details are already loaded in the browser, give it a hover card that shows those details.
 
@@ -274,4 +276,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2377"]}'
+- at: 2026-12-30T09:14:08.425443+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

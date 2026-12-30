@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-27T14:06:38.146681+00:00
-modified: 2026-12-27T14:51:27.260023+00:00
+modified: 2026-12-30T09:14:20.844410+00:00
 effort: 1.65pt
 relationships:
   related:
@@ -90,6 +90,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1caf8df779bb63db93d8ff31bf6be398b277660ac9d39c0c50ef341d6134eb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53e54daa2a54c6f0682229d894c3201256d7e9753b2ff68aecfb6fbf5711a6a5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe412c74c2e33855564e1bf5e40947d1664594819ba17479b86874ab724ddeb
+releases:
+- 34
 description: |-
   Two places in `docs/help/mcp-tools.md` tell agents something the MCP tools don't do. Compared with the answers of `0.18.0-next.61` and the code (DEV-2081).
 
@@ -223,4 +225,9 @@ history:
   - field: tags
     old: spare, small-diff, live-closing
     new: spare, small-diff
+- at: 2026-12-30T09:14:20.844410+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

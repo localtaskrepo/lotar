@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T09:50:37.600423+00:00
-modified: 2026-12-29T13:23:52.776095+00:00
+modified: 2026-12-30T09:14:31.518359+00:00
 effort: 1.68pt
 relationships:
   related:
@@ -104,6 +104,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa42b4e0988da00581d26aa2ce225e13efad546c70edf6c6871a46497845e851
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A81d74ec885621668b098894fb17e2b70b36f386276c150b8132ce90b37f001c7
+releases:
+- 34
 description: |-
   Three help pages contradict what lotar does. Checked with `0.18.0-next.85` in scratch projects.
 
@@ -232,4 +234,9 @@ history:
   - field: tags
     old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
+- at: 2026-12-30T09:14:31.518359+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

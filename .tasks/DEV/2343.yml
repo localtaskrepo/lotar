@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T20:42:05.210607+00:00
-modified: 2026-12-29T23:44:26.582283+00:00
+modified: 2026-12-30T09:14:37.527036+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -104,6 +104,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A357aad6502cb5d60d68397f32e21b157f92b6e056d8716c39a797e74bc9e3e24
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A638f298d25b60f61b038570d562217c922e5bb5d7a31f16d247918d07c6e4715
+releases:
+- 34
 description: |-
   Two tests added in DEV-2336 hold the project's task lock during a fixed 700 ms sleep, while another thread waits for that lock:
 
@@ -229,4 +231,9 @@ history:
   - field: tags
     old: tests, spare, small-diff, live-closing
     new: tests, spare, small-diff
+- at: 2026-12-30T09:14:37.527036+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-24T11:59:03.542381+00:00
-modified: 2026-12-24T13:46:06.673416+00:00
+modified: 2026-12-30T09:14:10.854966+00:00
 effort: 2.36pt
 relationships:
   depends_on:
@@ -91,6 +91,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8a96b8243cd9f9d455e04ec6c0f42c59e64c527831a2255fd065a98b9e2745
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac640ad121c9cf8be10e40ec24efb7cf44804a063858df9d2a680733b104edcd5
+releases:
+- 34
 description: |-
   Found reviewing DEV-1707.
 
@@ -231,4 +233,9 @@ history:
   - field: tags
     old: docs, cli, spare, small-diff, live-closing
     new: docs, cli, spare, small-diff
+- at: 2026-12-30T09:14:10.854966+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

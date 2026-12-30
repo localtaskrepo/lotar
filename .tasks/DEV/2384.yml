@@ -1,11 +1,10 @@
 title: Releases page shows zero tickets when loading a release fails
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-30T08:05:21.268396+00:00
-modified: 2026-12-30T08:53:22.899094+00:00
+modified: 2026-12-30T09:02:00.627587+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -18,6 +17,8 @@ relationships:
   - DEV-2372
   - DEV-2379
   - DEV-2385
+  - DEV-2386
+  - DEV-1523
 comments:
 - date: 2026-12-30T08:16:43.646151+00:00
   author: claude
@@ -254,6 +255,43 @@ comments:
       reason: used Chromium role locators
     next: Merge 3d84b5aea. DEV-2385 follows separately.
   job: job-20261230T083119.042Z-25
+- date: 2026-12-30T09:00:28.902869+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2384` is in `main`.
+
+    - The lotar process that pushed `a5d94df70cb7` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `a5d94df70cb7`: https://github.com/localtaskrepo/lotar/actions/runs/52712997325
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2384` onto `main` (`bd4e7fc30559`): `099f3a3466ce`
+    - The CI run passed on `a5d94df70cb7`, and the rebase onto `main` was clean: `099f3a3466ce` landed without a new run
+    - Fast-forwarded `main` to `099f3a3466ce`
+    - Amended the pending `.tasks` changes into the merged commit: `02c0a1d23955`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 02c0a1d23
+      what: DEV-2384 Releases page shows zero tickets when loading a release fails
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52712997325, on `a5d94df70cb7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52712997325, on `a5d94df70cb7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52712997325, on `a5d94df70cb7` before a clean rebase'
+- date: 2026-12-30T09:01:40.877512+00:00
+  author: automation
+  text: DEV-2384 is on main (`@localtaskrepo/lotar` at `02c0a1d23`, `step lotar` at `02c0a1d23`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 02c0a1d23955edfabb7065b704a230eee2b00386
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738
 - attachment: releases-backlog-failed-after-dark-1440.5f6f31208824ece34bd99551050deb65.png
@@ -308,6 +346,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accd7765b661609a86dee293b7e509c94f490009b5516ab8c972431993c769df6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35bd086a1c26a6f0f6fe9b2bd352a627b621278e3678e3f80ce436440430c7d2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4f8c4b39a01adf5a12014556093325e43a16923ecffac22baf5dd3ebfcc83aa
+releases:
+- 34
 description: |-
   On a cold /releases?project=SPL in Chromium, a release with four open tickets showed “0 open · 0 done” and “No Spelling tickets in this release” when only /api/releases/get returned 503, 429 or disconnected. The release list and backlog loaded normally.
 
@@ -320,8 +360,6 @@ description: |-
 tags:
 - ui
 - spare
-- review-returned
-- job-paused
 custom_fields:
   provider: claudeAgent
 history:
@@ -557,4 +595,48 @@ history:
   - field: tags
     old: ui, spare, review-returned
     new: ui, spare, review-returned, job-paused
+- at: 2026-12-30T08:59:22.415861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2386"]}'
+- at: 2026-12-30T09:00:32.527837+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned, job-paused
+    new: ui, spare, live-pending
+- at: 2026-12-30T09:01:40.226135+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T09:01:41.683211+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T09:01:43.562267+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-30T09:01:45.514182+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T09:01:59.781668+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T09:02:00.627587+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

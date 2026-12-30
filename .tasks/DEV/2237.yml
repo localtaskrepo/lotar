@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-28T18:22:04.761608+00:00
-modified: 2026-12-28T21:45:31.566600+00:00
+modified: 2026-12-30T09:14:24.613702+00:00
 effort: 1.68pt
 relationships:
   related:
@@ -95,6 +95,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa343e0a96929f4a9e70f20ec0f26b5a29beb3f4461d4eb7f7e9c64bae1831981
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdf7e025a1f68331a7931dcf367d5a7e86cbdf99b4258c7284c31ece39f9fa7e
+releases:
+- 34
 description: |-
   One finding of one check, open as health signals at the weekly repo-health review 2026-W53 (`node ~/Development/standards/scripts/signals.ts list --kind health --open`, STD-987): one cause, one ticket. Fix the cause the sections share, then each the way its section says; the ticket is done when no check command below lists its finding any more.
 
@@ -211,4 +213,9 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-30T09:14:24.613702+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

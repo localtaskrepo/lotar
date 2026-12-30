@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-23T02:13:58.612122+00:00
-modified: 2026-12-23T10:34:35.296685+00:00
+modified: 2026-12-30T09:14:09.220899+00:00
 effort: 1.30pt
 relationships:
   blocks:
@@ -99,6 +99,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d35c2464c0946ea8fe94ea5ce1f450e2e80d8cc76861c36a276faa61124a962
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae91c602b1f0615089b127705ae4fc43677cd779ad74c26c865c4edd0fcee075e
+releases:
+- 34
 description: |-
   Most integration tests are modules of one binary per crate (`crates/lotar-lib/tests/integration.rs`, `crates/lotar-agent/tests/integration.rs`), so `--test <file>` and `-E 'binary(<file>)'` match nothing. Agents try them anyway, because the files look like separate test targets, and the command stops before any test runs.
 
@@ -271,4 +273,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1631"]}'
+- at: 2026-12-30T09:14:09.220899+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

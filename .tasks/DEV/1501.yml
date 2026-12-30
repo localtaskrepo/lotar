@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: codex
 created: 2026-12-20T07:20:59.331125+00:00
-modified: 2026-12-20T08:01:43.535021+00:00
+modified: 2026-12-30T09:14:05.619156+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -77,6 +77,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae326980b13ca6b052938e48c3dc1efff397cd865b42e9c7a9d62c55103096a0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A521412655ee36717b30ec7624f3e0c1e8bdac2a02433a4fdd49985ee4d820747
+releases:
+- 34
 description: |-
   docs/help/sync.md:106 says pulled tasks have no public tag until added locally. With tags mapped to labels, mapping.rs:34-45,84-85 imports a public label into tags and push.rs:6-9 accepts it.
 
@@ -193,4 +195,9 @@ history:
   - field: tags
     old: spare, small-diff, live-closing
     new: spare, small-diff
+- at: 2026-12-30T09:14:05.619156+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

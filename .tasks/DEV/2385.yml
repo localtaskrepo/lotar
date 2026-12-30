@@ -1,26 +1,159 @@
 title: Releases shows the previous project's backlog when switching projects during a backlog outage
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-30T08:34:24.896451+00:00
-modified: 2026-12-30T08:34:31.277526+00:00
+modified: 2026-12-30T09:16:51.245095+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2384
   related:
   - DEV-2384
+comments:
+- date: 2026-12-30T09:12:23.749979+00:00
+  author: claude
+  text: |-
+    After a project switch with the backlog down, Releases no longer shows the other project's tickets.
+
+    - **Fix** (`view/pages/ReleasesList.vue`): switching project clears the backlog rows, count and page at once. While loading it says `Loading…`; after a failure `Count unknown` and "Tickets not loaded." **Retry** loads the picked project.
+    - **Visible in every switch**: the old rows used to stay until the new ones arrived; now the backlog shows "Loading tickets…" for that moment.
+    - **Same project**: a failed refresh keeps its rows, count and selection, as before.
+    - **Also**: a ticket change arriving while the backlog isn't loaded now reloads the whole page, not just that row.
+    - **Tests**: 3 unit tests and 1 Chromium smoke test cover both cases. The two switch unit tests and the smoke test failed before the fix.
+    - **Docs**: `docs/help/releases.md`, one sentence.
+    - **Overlap** with `main` or running threads: none.
+
+    Screenshots (`outage` = backlog fails with 503, `switching` = backlog still loading; `viewport` = one 390 px screen):
+    - [releases-outage-after-dark-1440](attachment:releases-outage-after-dark-1440.b12960d7653c0cbb1cc9413390f18f1e.png)
+    - [releases-outage-after-dark-1920](attachment:releases-outage-after-dark-1920.48203895d547b9a95a20af45e878daec.png)
+    - [releases-outage-after-dark-390](attachment:releases-outage-after-dark-390.1c89140a06d0ce7c92c12001996ca441.png)
+    - [releases-outage-after-light-1440](attachment:releases-outage-after-light-1440.d477da2392925f4cdf49dace81cefbd3.png)
+    - [releases-outage-after-light-1920](attachment:releases-outage-after-light-1920.1f61b0f2ee5c16f7acc50150577eb35d.png)
+    - [releases-outage-after-light-390](attachment:releases-outage-after-light-390.66e1c0455929594d369101c009a5e2ff.png)
+    - [releases-outage-before-dark-1440](attachment:releases-outage-before-dark-1440.b269e334b317b30e5ac436339f4b080a.png)
+    - [releases-outage-before-dark-1920](attachment:releases-outage-before-dark-1920.15c485ca0f88017850b5e49e33acb6c0.png)
+    - [releases-outage-before-dark-390](attachment:releases-outage-before-dark-390.1d3b057955f6a0549bc09d61742f1b2a.png)
+    - [releases-outage-before-light-1440](attachment:releases-outage-before-light-1440.b6f97f13dedfe421fac169977c387938.png)
+    - [releases-outage-before-light-1920](attachment:releases-outage-before-light-1920.7568395e2cc86dec1c39da7d05b6c7e0.png)
+    - [releases-outage-before-light-390](attachment:releases-outage-before-light-390.fb16b7a22f71d48abb5ce663c41d7a33.png)
+    - [releases-switching-after-dark-1440](attachment:releases-switching-after-dark-1440.1c37415ce0ee23f08712db613890db83.png)
+    - [releases-switching-after-dark-1920](attachment:releases-switching-after-dark-1920.827c0618ff3b0b3c36b8a46703b0d8f7.png)
+    - [releases-switching-after-dark-390](attachment:releases-switching-after-dark-390.a199c11fb655d69cba5430431c2b68dd.png)
+    - [releases-switching-after-light-1440](attachment:releases-switching-after-light-1440.64d43684677af61cf80d3082840330a2.png)
+    - [releases-switching-after-light-1920](attachment:releases-switching-after-light-1920.69dd5bc3e45c324bc6b9c212d1f539e4.png)
+    - [releases-switching-after-light-390](attachment:releases-switching-after-light-390.3c8fc97c499958b835814bcfd0eb0618.png)
+    - [releases-switching-before-dark-1440](attachment:releases-switching-before-dark-1440.f51447b9624271e4ad86d338a14095d7.png)
+    - [releases-switching-before-dark-1920](attachment:releases-switching-before-dark-1920.8110bb638a9eb8efbe6e6fb1aa5553ff.png)
+    - [releases-switching-before-dark-390](attachment:releases-switching-before-dark-390.e48795baae06142b7b1cf665c2439aa4.png)
+    - [releases-switching-before-light-1440](attachment:releases-switching-before-light-1440.010a8d4ad0264faa30be7387f0f665d9.png)
+    - [releases-switching-before-light-1920](attachment:releases-switching-before-light-1920.cfc50775f5f07fb7d7bfe98a03cae1ae.png)
+    - [releases-switching-before-light-390](attachment:releases-switching-before-light-390.7b055ef3beccf92a629b7fe0c9269b01.png)
+    - [viewport-releases-outage-after-dark-390](attachment:viewport-releases-outage-after-dark-390.3651709d23c77e44670a0a91d62175e4.png)
+    - [viewport-releases-outage-after-light-390](attachment:viewport-releases-outage-after-light-390.19c054490db66ab53de9ff08071d09bb.png)
+    - [viewport-releases-outage-before-dark-390](attachment:viewport-releases-outage-before-dark-390.802c5885e03f0db8e3ad5bd89a21631e.png)
+    - [viewport-releases-outage-before-light-390](attachment:viewport-releases-outage-before-light-390.ee766a502b677cf16580b1146a7bd0b5.png)
+    - [viewport-releases-switching-after-dark-390](attachment:viewport-releases-switching-after-dark-390.447f41176efab29f563c7b86c351d8b3.png)
+    - [viewport-releases-switching-after-light-390](attachment:viewport-releases-switching-after-light-390.a58e51486d086dedb6de0a33051376dc.png)
+    - [viewport-releases-switching-before-dark-390](attachment:viewport-releases-switching-before-dark-390.f6b9ef8fc618dd9e9e3a01a6cdc6f8d3.png)
+    - [viewport-releases-switching-before-light-390](attachment:viewport-releases-switching-before-light-390.0abd9bb4da2dc45d0add817ebfcf048a.png)
+  report:
+    commits:
+    - hash: b90edd550
+      what: clear the backlog on a project switch, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui -- view/__tests__/ReleasesList.spec.ts
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261230T090424.206Z-3
+- date: 2026-12-30T09:12:53.164201+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261230T091245.621Z-7
+- date: 2026-12-30T09:16:38.240606+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    After a project switch with the backlog down, Releases shows nothing of the previous project. No findings, no tickets filed.
+
+    - **Reviewed**: `b90edd550` (4 files), the load, retry, selection and live-update code around it in `view/pages/ReleasesList.vue`, and DEV-2384. `main` has nothing newer.
+    - **Project switch**: I failed only the backlog with 503 and switched SPL to ABC in Chromium. The count went from `3 tickets` to `Count unknown`, with 0 rows. **Retry** loaded ABC's one ticket and cleared the error.
+    - **Same project**: a failed refresh keeps rows, count and selection; the unit and smoke tests cover it.
+    - **Tests fail without the fix**: with `main`'s `ReleasesList.vue`, the two switch unit tests fail and the same-project one passes, as claimed. I didn't rerun the smoke test on the old code.
+    - **Live updates**: reloading the whole page while the backlog isn't loaded is right; there are no rows to patch.
+    - **Screenshots**: I read all 32 of the fix agent's, and took my own in light and dark at 1920, 1440 and 390 px. No visible problems, no sideways scrolling.
+    - **Not run**: Lighthouse and `agent-browser snapshot`; the change adds no controls.
+  report:
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/ReleasesList.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.releases.smoke.spec.ts
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261230T091259.371Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50f038e58e8e27bc9d4b1fd7af4af724eb2ff3d457c5154d0e4d071fc743c71d
+- attachment: releases-outage-after-dark-1440.b12960d7653c0cbb1cc9413390f18f1e.png
+- attachment: releases-outage-after-dark-1920.48203895d547b9a95a20af45e878daec.png
+- attachment: releases-outage-after-dark-390.1c89140a06d0ce7c92c12001996ca441.png
+- attachment: releases-outage-after-light-1440.d477da2392925f4cdf49dace81cefbd3.png
+- attachment: releases-outage-after-light-1920.1f61b0f2ee5c16f7acc50150577eb35d.png
+- attachment: releases-outage-after-light-390.66e1c0455929594d369101c009a5e2ff.png
+- attachment: releases-outage-before-dark-1440.b269e334b317b30e5ac436339f4b080a.png
+- attachment: releases-outage-before-dark-1920.15c485ca0f88017850b5e49e33acb6c0.png
+- attachment: releases-outage-before-dark-390.1d3b057955f6a0549bc09d61742f1b2a.png
+- attachment: releases-outage-before-light-1440.b6f97f13dedfe421fac169977c387938.png
+- attachment: releases-outage-before-light-1920.7568395e2cc86dec1c39da7d05b6c7e0.png
+- attachment: releases-outage-before-light-390.fb16b7a22f71d48abb5ce663c41d7a33.png
+- attachment: releases-switching-after-dark-1440.1c37415ce0ee23f08712db613890db83.png
+- attachment: releases-switching-after-dark-1920.827c0618ff3b0b3c36b8a46703b0d8f7.png
+- attachment: releases-switching-after-dark-390.a199c11fb655d69cba5430431c2b68dd.png
+- attachment: releases-switching-after-light-1440.64d43684677af61cf80d3082840330a2.png
+- attachment: releases-switching-after-light-1920.69dd5bc3e45c324bc6b9c212d1f539e4.png
+- attachment: releases-switching-after-light-390.3c8fc97c499958b835814bcfd0eb0618.png
+- attachment: releases-switching-before-dark-1440.f51447b9624271e4ad86d338a14095d7.png
+- attachment: releases-switching-before-dark-1920.8110bb638a9eb8efbe6e6fb1aa5553ff.png
+- attachment: releases-switching-before-dark-390.e48795baae06142b7b1cf665c2439aa4.png
+- attachment: releases-switching-before-light-1440.010a8d4ad0264faa30be7387f0f665d9.png
+- attachment: releases-switching-before-light-1920.cfc50775f5f07fb7d7bfe98a03cae1ae.png
+- attachment: releases-switching-before-light-390.7b055ef3beccf92a629b7fe0c9269b01.png
+- attachment: viewport-releases-outage-after-dark-390.3651709d23c77e44670a0a91d62175e4.png
+- attachment: viewport-releases-outage-after-light-390.19c054490db66ab53de9ff08071d09bb.png
+- attachment: viewport-releases-outage-before-dark-390.802c5885e03f0db8e3ad5bd89a21631e.png
+- attachment: viewport-releases-outage-before-light-390.ee766a502b677cf16580b1146a7bd0b5.png
+- attachment: viewport-releases-switching-after-dark-390.447f41176efab29f563c7b86c351d8b3.png
+- attachment: viewport-releases-switching-after-light-390.a58e51486d086dedb6de0a33051376dc.png
+- attachment: viewport-releases-switching-before-dark-390.f6b9ef8fc618dd9e9e3a01a6cdc6f8d3.png
+- attachment: viewport-releases-switching-before-light-390.0abd9bb4da2dc45d0add817ebfcf048a.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8c60e47f53f5fbf51ff86e3acf4f7f26e236107f8d7af31fdc0dd1ed65deddf
 description: |-
   In Chromium on 3d84b5aea, load /releases?project=SPL with SPL-5 in the backlog. Fail only /api/releases/backlog with 503 and navigate in the same page to ?project=ABC. The heading and release rows switch to ABC. Despite the refresh warning the backlog still says "1 ticket" and offers SPL-5 for selection.
 
   This predates DEV-2384. In view/pages/ReleasesList.vue:551-559 the project watcher resets the offset and selection but keeps the old rows. At 752-761 a failure keeps the previous total and loaded flag. Invalidate backlog data belonging to another project.
 
   ## Done when
-  - [ ] After a failed project switch, no previous-project backlog rows, count or actions are shown. Retry loads the selected project's backlog.
-  - [ ] Same-project failed refresh still preserves valid selections. A regression test covers both cases.
+  - [x] After a failed project switch, no previous-project backlog rows, count or actions are shown. Retry loads the selected project's backlog.
+  - [x] Same-project failed refresh still preserves valid selections. A regression test covers both cases.
 tags:
 - ui
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -39,3 +172,229 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2384"]}'
+- at: 2026-12-30T09:04:21.608298+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T09:04:22.120054+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T09:06:42.143608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T09:06:47.652985+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50f038e58e8e27bc9d4b1fd7af4af724eb2ff3d457c5154d0e4d071fc743c71d
+- at: 2026-12-30T09:12:05.532475+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-after-dark-1440.b12960d7653c0cbb1cc9413390f18f1e.png
+- at: 2026-12-30T09:12:05.731856+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-after-dark-1920.48203895d547b9a95a20af45e878daec.png
+- at: 2026-12-30T09:12:05.910643+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-after-dark-390.1c89140a06d0ce7c92c12001996ca441.png
+- at: 2026-12-30T09:12:06.093496+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-after-light-1440.d477da2392925f4cdf49dace81cefbd3.png
+- at: 2026-12-30T09:12:06.271441+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-after-light-1920.1f61b0f2ee5c16f7acc50150577eb35d.png
+- at: 2026-12-30T09:12:06.453597+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-after-light-390.66e1c0455929594d369101c009a5e2ff.png
+- at: 2026-12-30T09:12:06.631600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-before-dark-1440.b269e334b317b30e5ac436339f4b080a.png
+- at: 2026-12-30T09:12:06.815468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-before-dark-1920.15c485ca0f88017850b5e49e33acb6c0.png
+- at: 2026-12-30T09:12:06.998901+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-before-dark-390.1d3b057955f6a0549bc09d61742f1b2a.png
+- at: 2026-12-30T09:12:07.185619+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-before-light-1440.b6f97f13dedfe421fac169977c387938.png
+- at: 2026-12-30T09:12:07.362914+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-before-light-1920.7568395e2cc86dec1c39da7d05b6c7e0.png
+- at: 2026-12-30T09:12:07.541949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-outage-before-light-390.fb16b7a22f71d48abb5ce663c41d7a33.png
+- at: 2026-12-30T09:12:07.738408+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-after-dark-1440.1c37415ce0ee23f08712db613890db83.png
+- at: 2026-12-30T09:12:07.921299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-after-dark-1920.827c0618ff3b0b3c36b8a46703b0d8f7.png
+- at: 2026-12-30T09:12:08.118392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-after-dark-390.a199c11fb655d69cba5430431c2b68dd.png
+- at: 2026-12-30T09:12:08.306665+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-after-light-1440.64d43684677af61cf80d3082840330a2.png
+- at: 2026-12-30T09:12:08.506071+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-after-light-1920.69dd5bc3e45c324bc6b9c212d1f539e4.png
+- at: 2026-12-30T09:12:08.690539+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-after-light-390.3c8fc97c499958b835814bcfd0eb0618.png
+- at: 2026-12-30T09:12:08.867648+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-before-dark-1440.f51447b9624271e4ad86d338a14095d7.png
+- at: 2026-12-30T09:12:09.051820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-before-dark-1920.8110bb638a9eb8efbe6e6fb1aa5553ff.png
+- at: 2026-12-30T09:12:09.252094+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-before-dark-390.e48795baae06142b7b1cf665c2439aa4.png
+- at: 2026-12-30T09:12:09.433324+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-before-light-1440.010a8d4ad0264faa30be7387f0f665d9.png
+- at: 2026-12-30T09:12:09.630777+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-before-light-1920.cfc50775f5f07fb7d7bfe98a03cae1ae.png
+- at: 2026-12-30T09:12:09.810721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-switching-before-light-390.7b055ef3beccf92a629b7fe0c9269b01.png
+- at: 2026-12-30T09:12:09.997617+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-outage-after-dark-390.3651709d23c77e44670a0a91d62175e4.png
+- at: 2026-12-30T09:12:10.200205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-outage-after-light-390.19c054490db66ab53de9ff08071d09bb.png
+- at: 2026-12-30T09:12:10.394080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-outage-before-dark-390.802c5885e03f0db8e3ad5bd89a21631e.png
+- at: 2026-12-30T09:12:10.574306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-outage-before-light-390.ee766a502b677cf16580b1146a7bd0b5.png
+- at: 2026-12-30T09:12:10.771451+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-switching-after-dark-390.447f41176efab29f563c7b86c351d8b3.png
+- at: 2026-12-30T09:12:10.971327+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-switching-after-light-390.a58e51486d086dedb6de0a33051376dc.png
+- at: 2026-12-30T09:12:11.153689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-switching-before-dark-390.f6b9ef8fc618dd9e9e3a01a6cdc6f8d3.png
+- at: 2026-12-30T09:12:11.363348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-releases-switching-before-light-390.0abd9bb4da2dc45d0add817ebfcf048a.png
+- at: 2026-12-30T09:12:23.223034+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-30T09:12:43.136822+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T09:12:57.294140+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T09:13:49.655656+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8c60e47f53f5fbf51ff86e3acf4f7f26e236107f8d7af31fdc0dd1ed65deddf
+- at: 2026-12-30T09:16:48.893480+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-30T09:16:51.245095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

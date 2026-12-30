@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from '@playwright/test';
+import { headlessLaunchOptions } from '../headless-browser.mjs';
 import { elementClip, fileName, paddedClip, parseArgs } from '../ticket-screenshot.mjs';
 
 const base = ['--url', 'http://localhost:8080/boards', '--selector', '.app-page-header'];
@@ -63,7 +64,7 @@ test('padding grows the crop but stays inside the page', () => {
 });
 
 test('an element taller than the viewport is captured without the sticky bar over its top', async () => {
-    const browser = await chromium.launch();
+    const browser = await chromium.launch(headlessLaunchOptions());
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 600 } });
         await page.setContent(`

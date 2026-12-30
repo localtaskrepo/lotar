@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-24T15:11:36.167595+00:00
-modified: 2026-12-24T16:26:27.992595+00:00
+modified: 2026-12-30T09:14:12.912771+00:00
 effort: 3.81pt
 relationships:
   related:
@@ -83,6 +83,8 @@ comments:
   text: DEV-1741 is on main (`@localtaskrepo/lotar` at `3ee434475`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f97fcf1eb0c6f568c95c486db541b61efd63d57f3a20cc010f2d8d39b9ccc9b
+releases:
+- 34
 description: |-
   Doc drift check 2026-12-24 (STD-669), origin/main b0b99f1a3.
 
@@ -193,4 +195,9 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-30T09:14:12.912771+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

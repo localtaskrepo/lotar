@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-26T18:49:03.702510+00:00
-modified: 2026-12-26T20:21:51.294397+00:00
+modified: 2026-12-30T09:14:14.927435+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -80,6 +80,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046c121225340f0867ca12d1d5eec337e27dd349131307e45fe142afa4fecc16
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94e7f6e7b4663f1b5df6e85afa78d0674903007d60fadcc72d301100533ef0b0
+releases:
+- 34
 description: |-
   `docs/help/stats.md`, "Time windows (`--since`, `--until`, `--threshold`, etc.)", says `--threshold` accepts RFC3339 timestamps, ISO dates and names such as `yesterday`. `stats stale` and `stats due` take only whole days or weeks (`7d`, `2w`, or `0`).
 
@@ -194,4 +196,9 @@ history:
   - field: tags
     old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
+- at: 2026-12-30T09:14:14.927435+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

@@ -1,4 +1,5 @@
 import { Browser, BrowserContext, BrowserContextOptions, chromium, Locator, Page } from '@playwright/test';
+import { headlessLaunchOptions } from '../../scripts/headless-browser.mjs';
 import { oweCleanup } from './owed-cleanup.js';
 
 export interface BrowserSessionOptions {
@@ -78,10 +79,11 @@ export async function withBrowser<T>(
     options: BrowserSessionOptions,
     callback: (context: BrowserContext, browser: Browser) => Promise<T>,
 ): Promise<T> {
-    const launching = chromium.launch({
-        headless: options.headless ?? true,
-        args: extraLaunchArgs(),
-    });
+    const args = extraLaunchArgs();
+    // A browser with windows (`headless: false`) needs WindowServer; the headless one is kept away from it.
+    const launching = chromium.launch(
+        (options.headless ?? true) ? headlessLaunchOptions(args) : { headless: false, args },
+    );
     // Owed from the launch on: a test that times out while Chromium starts (DEV-788) still closes it.
     const release = oweCleanup(() => launching.then((browser) => browser.close()));
     let browser: Browser;
