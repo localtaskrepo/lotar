@@ -76,10 +76,9 @@ pub struct ScanRoots {
     /// Where references are looked up; the first that has the file counts.
     roots: Vec<PathBuf>,
     /// Names files outside `roots`. A reference may name a file there, but a
-    /// scan only leaves such a reference alone.
+    /// scan only leaves such a reference alone. Only a repository that the
+    /// tasks' references may count from belongs here (DEV-2400).
     naming_only: Option<PathBuf>,
-    /// `naming_only` holds the tasks, so other scans count references from it.
-    naming_only_has_tasks: bool,
     /// The folder that holds the tasks when they are in no repository
     /// (DEV-2399). Without `roots`, files in the repositories below it count
     /// from it; with them, a scan only leaves such a reference alone.
@@ -101,15 +100,16 @@ impl ScanRoots {
             (Some(working), tasks) => (vec![working], tasks),
             (None, tasks) => (tasks.into_iter().collect(), None),
         };
-        Self { roots, naming_only, naming_only_has_tasks: true, tasks_folder, working_folder }
+        Self { roots, naming_only, tasks_folder, working_folder }
     }
 
     /// For a server: the repository of the project's tasks. The folder the
-    /// server runs in may belong to another project.
+    /// server runs in may belong to another project, so its repository never
+    /// counts (DEV-2400).
     pub fn for_project(tasks_dir: &Path) -> Self {
         let roots: Vec<PathBuf> = crate::workspace::code_repo_root(tasks_dir).into_iter().collect();
         let tasks_folder = if roots.is_empty() { folder_of_tasks(tasks_dir) } else { None };
-        Self { working_folder: roots.is_empty(), roots, naming_only: working_repo(), naming_only_has_tasks: false, tasks_folder }
+        Self { working_folder: roots.is_empty(), roots, naming_only: None, tasks_folder }
     }
 
     /// The path of a scanned file in code references, findings and titles. A
@@ -174,8 +174,7 @@ impl ScanRoots {
     /// Every place the path of a reference may count from, whether or not a
     /// file is there: a narrow scan that misses one can't tell it is dead.
     pub fn places(&self, reference: &str) -> Vec<PathBuf> {
-        let elsewhere = self.named_elsewhere(reference).filter(|_| self.naming_only_has_tasks);
-        self.candidates(reference).into_iter().chain(elsewhere).collect()
+        self.candidates(reference).into_iter().chain(self.named_elsewhere(reference)).collect()
     }
 }
 

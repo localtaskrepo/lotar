@@ -1,0 +1,201 @@
+title: 'lotar task archive --select ''status:todo -tag:'' archives every Todo ticket: an excluded filter without a value leaves nothing out, without a message'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T14:02:27.663046+00:00
+modified: 2026-12-30T14:22:16.307098+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2403
+  - DEV-2063
+  - DEV-2068
+  - DEV-2406
+comments:
+- date: 2026-12-30T14:12:05.703722+00:00
+  author: claude
+  text: |-
+    A filter that lost its value, such as `-tag:`, is now refused before any ticket changes.
+
+    - `lotar task archive --select 'status:todo -tag:'` ends with exit code 1: `"tag:" has no value, so it can't filter. Write the value right after the colon. No ticket was changed. …`
+    - Same for every command with `--select`, the MCP tools (`-32602`) and the REST routes (400) that refuse a misspelled filter.
+    - `lotar list`, both backlogs and their MCP tools show it as a hint: for `-tag:` always, for `status:` or `status: todo` when nothing is found. Results and JSON output stay as they were.
+    - As with misspelled filters, a selection that finds no ticket gets the hint, not the refusal.
+    - **Beyond the ticket:** `-tag:,` and `-tag:" "` are caught too. They left nothing out either, as with `-tag:$A,$B` when both are unset.
+    - **Wording differs from the proposal:** "searched as text" is not true for `-tag:,` or beside `q=`, so the message says "can't filter".
+    - The parser's results, the shared cases and the web search box are unchanged. Code: `empty_filters` in `crates/lotar-core/src/utils/search_syntax.rs`, used by `crates/lotar-lib/src/services/filter_hints.rs`.
+    - Docs: `docs/help/list.md`, `docs/help/mcp-tools.md`, `docs/openapi.json`.
+    - No overlap with `main`. No commit hash: signing is refused in this sandbox, so LoTaR commits when the job ends.
+  report:
+    checks:
+    - command: new tests on the old code
+      result: failed
+      reason: 12 failed, as intended
+    - command: 'cargo nextest run (175 tests: search syntax, hints, --select, backlogs, openapi, help)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo clippy, lint:fmt, lint:frontend, lint:js, fmt:js:check, lint:gates, actionlint
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+- date: 2026-12-30T14:21:04.299398+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - At `797fc9265`, `target/debug/lotar --format json task edit DEV-2404 --tag review-example --dry-run --select 'tag:absent-dev2404-review -tag:'` previewed the tag change and returned `ok`, exit 0. With `tag:spare -tag:` it returned the expected error, exit 1. No edit was applied.
+    - `crates/lotar-lib/src/cli/handlers/selection.rs:27` checks only query hits. With none it skips refusal, and JSON hides the hint. `task/edit.rs:56` retains the named ID and proceeds. This violates the named-ticket and dry-run criteria.
+    - Check excluded empty filters before processing named IDs even when the query finds nothing. Cover that combination across callers, including JSON and unchanged files. Keep the existing no-match behavior for non-excluded filters.
+    - Read the diff, main history, help and OpenAPI, DEV-2403, DEV-2063 and DEV-2068. Confirmed 12 pre-fix failures in the fix log. No separate findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (targeted)
+      result: passed
+      reason: 175 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests
+    - command: named ID plus zero query matches, JSON dry run
+      result: failed
+      reason: preview and exit 0
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Guard named tickets when the query returns no IDs and add a regression test.
+  job: job-20261230T141221.079Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1585b09f85caf71aca37d0964e901869ae63f236496941397ee23cbe16095258
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec24cc7904655b08992e4951f5f246a70851020e19642cf951dbec9e74d126b
+description: |-
+  An excluded filter that lost its value, such as `-tag:`, leaves nothing out, and the commands with `--select` then change every ticket without a message. This happens easily in a script: `--select "status:todo -tag:$KEEP"` with `KEEP` unset. The same mistake with a misspelled filter (`-asignee:bob`) is refused since DEV-2063 and DEV-2068, and `-tag=` is refused as `Add a value for "tag"`. Only the colon form slips through. Found in the spare pass DEV-2403.
+
+  ## Reproduction
+
+  `0.18.0-next.104`, scratch project with `APP-1` (tag `keep`) and `APP-2` (no tag), both Todo:
+
+  | Command | Result |
+  | --- | --- |
+  | `lotar task archive --select 'status:todo -tag:'` | archives both, exit code 0, no hint |
+  | the same with `-tag:""`, `-assignee:`, `-release:` or only `-status:` (with `--dry-run`) | would archive every selected ticket, no hint |
+  | `lotar task edit`, `sprint add`, `release add` with that `--select` | change every selected ticket, no hint |
+  | `lotar task archive --select 'status:todo -tag='` | `Add a value for "tag"`, exit code 1 |
+  | `lotar list 'status:'`, `lotar list 'status: todo'`, `lotar list 'tag:keep status:'` | "No tasks found", exit code 0, no word about the missing value |
+  | `lotar list 'status:todo -tag:'` | lists every Todo ticket, no hint |
+
+  MCP and REST were not run. They use the same parser and the same check, so they should do the same.
+
+  ## Cause
+
+  - `Parser::colon` in `crates/lotar-core/src/utils/search_syntax.rs` turns a known key with an empty value into search text. `-tag:` then excludes the text `tag:`, which hardly any ticket has.
+  - `unknown_keys` in the same file skips empty values and known keys, so `crates/lotar-lib/src/services/filter_hints.rs` has nothing to hint at or refuse.
+
+  The parser's behaviour is on purpose: `status:` stays text in `crates/lotar-core/tests/fixtures/search_syntax_cases.json`, which the web search box shares, and there a filter is empty while someone is still typing it.
+
+  ## Proposal (mine, not the owner's)
+
+  Leave the parser, the shared cases and the web search box as they are. Report a known filter without a value next to the misspelled ones in `filter_hints.rs`, for example: `"tag:" has no value, so it was searched as text. Write the value right after the colon, or quote it to search for the text.`
+
+  ## Done when
+
+  - [x] Tests that fail before the fix come first.
+  - [x] A selection with an excluded known filter without a value (`-tag:`, `-tag:""`, an alias such as `-owner:`) is refused before the first change, with exit code 1 and the reason as the error. This holds for every command with `--select`, with `--dry-run`, with tickets named beside it, and as a JSON error with `--format json`.
+  - [x] The MCP tools and REST routes that refuse a misspelled excluded filter (DEV-2068) refuse this one too: `-32602` and 400, no ticket changed.
+  - [x] `lotar list`, `lotar sprint backlog`, `lotar release backlog` and the matching MCP tools give the hint for an excluded empty filter also when tickets are found, and for one that is not excluded (`status:`, `status: todo`) when nothing is found. Which tickets match, exit codes and JSON output of `lotar list` don't change.
+  - [x] A `--select` with an empty filter that is not excluded and finds nothing keeps its message and exit code and adds the hint.
+  - [x] No hint or refusal for quoted text (`-"tag:"`), for text prefixes such as `title:`, or for a word whose key is no filter (`note:`).
+  - [x] A query with both an empty and a misspelled filter names both.
+  - [x] If working out the other hints fails, an excluded empty filter is still refused: finding it needs only the query text.
+  - [x] `docs/help/list.md`, `docs/help/mcp-tools.md` and `docs/openapi.json` say it where they describe the misspelled filter.
+tags:
+- cli
+- spare
+- review-returned
+history:
+- at: 2026-12-30T14:02:28.382512+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2063","DEV-2068"]}'
+- at: 2026-12-30T14:02:29.189802+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:02:55.037203+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T14:02:55.224947+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:03:11.269464+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:03:12.725252+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1585b09f85caf71aca37d0964e901869ae63f236496941397ee23cbe16095258
+- at: 2026-12-30T14:12:05.443299+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-30T14:12:19.991164+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T14:17:11.342934+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec24cc7904655b08992e4951f5f246a70851020e19642cf951dbec9e74d126b
+- at: 2026-12-30T14:19:58.419330+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2406"]}'
+- at: 2026-12-30T14:21:24.683934+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-blocked
+- at: 2026-12-30T14:21:38.136326+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: cli, spare, review-blocked
+    new: cli, spare, review-returned
+- at: 2026-12-30T14:22:16.307098+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+fix_provider: claude

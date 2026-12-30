@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-30T13:10:29.225131+00:00
-modified: 2026-12-30T13:53:16.453251+00:00
+modified: 2026-12-30T14:09:15.169305+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -16,6 +16,7 @@ relationships:
   - DEV-2396
   - DEV-2399
   - DEV-2401
+  - DEV-2402
 comments:
 - date: 2026-12-30T13:39:13.482125+00:00
   author: claude
@@ -76,9 +77,30 @@ comments:
       reason: merge only
     next: Merge with DEV-2399 overlap in mind and rerun both regression files after resolution
   job: job-20261230T134214.268Z-48
+- date: 2026-12-30T14:05:10.634321+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2400` onto `main` conflicts in `crates/lotar-core/src/utils/paths.rs`; lotar aborted the rebase, `agent/DEV-2400` is unchanged.
+
+    - The lotar process that pushed `63053ed87a19` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `63053ed87a19`: https://github.com/localtaskrepo/lotar/actions/runs/52762643524
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52762643524'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52762643524'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52762643524'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b68efcb47e08cb438f2611d81dfa0b6b702c2081362f82562866c56ec53941
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07c588449bc7d7cd78d856c45df50c4577ec3901e356ae2216341adc73f04df0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d00442969e7dae8de28e271f7bc9fabcf5e6dc82f21204aac84b914df4a6c01
 description: |-
   Found by code review of DEV-2396 at `febd71bf5`. This affects cleanup of old anchors when the server runs in a different repository from the served project. The nested file gets the correct path.
 
@@ -196,4 +218,14 @@ history:
   - field: tags
     old: scan, backend, spare
     new: scan, backend, spare, job-paused
+- at: 2026-12-30T14:05:18.011583+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d00442969e7dae8de28e271f7bc9fabcf5e6dc82f21204aac84b914df4a6c01
+- at: 2026-12-30T14:09:15.169305+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2402"]}'
 fix_provider: claude

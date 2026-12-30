@@ -1,0 +1,134 @@
+title: 'REST: /api/relationships/graph ignores parameters it doesn''t know: ?porject=XYZ or ?status=Done returns every project''s tickets'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T14:08:02.032835+00:00
+modified: 2026-12-30T14:21:31.306866+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2405
+  - DEV-2058
+  - DEV-2404
+comments:
+- date: 2026-12-30T14:19:57.699217+00:00
+  author: claude
+  text: |-
+    `/api/relationships/graph` now answers an unknown parameter with a 400 that names it and lists the seven it takes.
+
+    - **Fix:** registered with `register_read` in `crates/lotar-lib/src/routes/relationships.rs`. `?porject=XYZ` and `?status=Done` get the 400, on a server for one folder and on a hub. The handler itself is unchanged, so the seven parameters and `filters` are read as before.
+    - **Callers:** the web UI, the smoke specs and the other Rust tests send only the seven. The hub doesn't read `folder` for this endpoint and the UI doesn't send it, so `folder` gets the 400 too.
+    - **Found on the way:** `dev2202_parent_across_repos_test` sent the graph `?query=parent:...`, which was ignored, so its check always passed. It now sends the term inside `filters` and checks that only `APP-2` matches.
+    - **Tests:** three in `dev2058_unknown_query_params_test` failed before the fix and pass now. The endpoint left `TASK_FILTER_READS`.
+    - **Docs:** `docs/help/api-quick-reference.md` and `docs/openapi.json` (the 400 and the intro).
+    - **Not run to a pass here:** `hub_counts_the_tickets_waiting_for_you_in_every_served_folder`, `hub_serves_external_jobs_queues_and_live_changes`, `serve_streams_the_count_of_tickets_waiting_for_you`. The merge's suite must cover them.
+    - **Overlap:** no conflict with `main`. DEV-2404, in work, also edits `docs/openapi.json`; I couldn't message its thread from the sandbox.
+    - **Commit:** none from me, the sandbox refuses signing. The work is staged and lotar commits it when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run (dev2058, dev2202, dev2314, dev15, dev82, dev2166, openapi)
+      result: passed
+    - command: cargo nextest run (cli_serve_features_test)
+      result: failed
+      reason: 3 live-event tests, which fail the same way in this sandbox with the old route code
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: view/__tests__/docLinks.spec.ts
+      result: passed
+    - command: smoke/tests/perf.budgets.smoke.spec.ts
+      result: not_run
+      reason: no browser in the sandbox
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc71c71310124cd666fc8be79f6c3e0eeb5cbcb43573585b8a2c15d24f65681
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f072fded66645705c235b7941874b08af97370cbc262ce9f08203628072e023
+description: |-
+  `GET /api/relationships/graph` drops every query parameter it doesn't know and answers 200 with the whole graph. The docs say it reads such a name as a custom field filter. A script with a misspelled `project`, or with a filter written as for `/api/tasks/list`, gets every project's tickets and no hint. Found in spare pass DEV-2405 with `0.18.0-next.104`.
+
+  **Reproduced** in a scratch workspace with projects ABC, NOPE and XYZ, all tickets Todo:
+
+  | Request | Answer |
+  | --- | --- |
+  | `/api/relationships/graph?porject=XYZ` | 200 with the tickets of all three projects |
+  | `/api/relationships/graph?status=Done` | 200 with all tickets, each `matches_filter: true` |
+  | `/api/relationships/graph?id=ABC-99` (the name is `task_id`) | 200 with all tickets |
+  | `/api/tasks/list?zzbogus=1` | 200, empty: read as a custom field, as documented |
+  | `/api/relationships/check?porject=XYZ` | 400 `Unknown parameter` |
+
+  ## Cause
+
+  - The handler in `crates/lotar-lib/src/routes/relationships.rs` reads `project`, `task_id`, `depth`, `max_nodes`, `kinds`, `include_isolated` and `filters`, and never looks at the other names. Task filters only work inside the JSON of `filters`.
+  - DEV-2058 made the other reads refuse unknown names. It left this one out as an endpoint "with task filters", which is true of `filters` only. `docs/help/api-quick-reference.md` (line 142) and `TASK_FILTER_READS` in `crates/lotar-lib/tests/dev2058_unknown_query_params_test.rs` repeat that.
+
+  ## Plan
+
+  Register the endpoint with `register_read` and its seven names, as `/api/relationships/check` does. Refusing fits better than reading the names as filters: `filters` is the documented way, and `docs/openapi.json` lists only these seven.
+
+  ## Done when
+
+  - [x] `/api/relationships/graph` answers a name outside those seven with 400 `Unknown parameter '<name>': use <names>`, also for task filter names such as `status`, on a server for one folder and on a hub.
+  - [x] Every parameter the web UI (`relationshipGraph` in `view/api/client.ts`) and the hub (such as `folder`) send stays accepted. Search `view/`, `crates/` and `smoke/` for callers first.
+  - [x] The seven parameters and custom fields inside `filters` answer as before.
+  - [x] The other endpoints in `TASK_FILTER_READS` still read an unknown name as a custom field.
+  - [x] A test that fails before the fix covers `porject=XYZ` and `status=Done`; the endpoint leaves `TASK_FILTER_READS`.
+  - [x] `docs/help/api-quick-reference.md` no longer lists it among the endpoints that read other names as custom fields, and `docs/openapi.json` has the 400.
+tags:
+- spare
+history:
+- at: 2026-12-30T14:08:15.949992+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:08:55.285298+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T14:08:55.705334+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:09:16.230180+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:09:17.607894+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc71c71310124cd666fc8be79f6c3e0eeb5cbcb43573585b8a2c15d24f65681
+- at: 2026-12-30T14:19:57.382961+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T14:19:58.420035+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2404"]}'
+- at: 2026-12-30T14:20:20.667303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T14:21:31.306866+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f072fded66645705c235b7941874b08af97370cbc262ce9f08203628072e023
+fix_provider: claude

@@ -1,0 +1,84 @@
+title: lotar push drops numbers and true/false values from a custom list field, and the next pull deletes them from the ticket
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T14:18:03.037406+00:00
+modified: 2026-12-30T14:19:23.572609+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2407
+references:
+- file: crates/lotar-lib/src/services/sync_service/fields.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabc32c8c92b808c27174970a0444d9f9969ec18690331ef62d4663dabd444adc
+description: |-
+  `lotar push` leaves out every number and every true/false value in a custom field that holds a list, without a warning. The issue loses those labels, and the next `lotar pull` then deletes the values from the ticket too. Found in the spare pass DEV-2407 (2026-12-30) with lotar `0.18.0-next.104`, in a scratch project against a local mock of the GitHub API.
+
+  ## How to see it
+
+  A remote maps a custom field to labels: `teams: {field: labels}`.
+
+  1. Store a list with numbers, for example with MCP `task_create` and `"custom_fields": {"teams": [7, 12, "core"]}`. The ticket file then holds the numbers 7 and 12.
+  2. `lotar push <remote>` sends `{"labels": ["core"]}`. An issue that had the labels `7`, `12` and `core` loses two of them. The report says `Updated: 1` and prints no warning.
+  3. `lotar pull <remote>` rewrites the ticket to `teams: [core]`. History: old `[7,12,"core"]`, new `["core"]`.
+
+  Other cases seen:
+
+  - `[true, x]` sends only `x`, and the next pull stores `[x]`.
+  - `[7, 12]`, only numbers: the push skips the issue without a warning, so its labels are never set from the ticket.
+  - A pull from an issue whose labels already match (`7`, `12`, `core`) still counts as an update: it rewrites the numbers as text (`'7'`, `'12'`).
+
+  A single number (`teams: 7`) is converted to text in the code; only lists are affected.
+
+  ## Cause
+
+  `custom_field_value_to_field_value` in `crates/lotar-lib/src/services/sync_service/fields.rs` keeps only list items that are text (`item.as_str()`), and drops the rest. Single numbers and true/false values are converted a few lines above. Jira list fields (labels, multi-select, components) use the same function, so they should lose values the same way; that was read in the code, not run.
+
+  For the rewrite on pull, look at `same_custom_items` in the same file.
+
+  ## Done when
+
+  - [ ] A failing test comes first, in `provider_tests.rs` or `crates/lotar-lib/tests/common/sync_*.rs`.
+  - [ ] A push to GitHub sends `7`, `12` and `core` for `[7, 12, core]`, sends both for `[7, 12]`, and sends `true` and `x` for `[true, x]`.
+  - [ ] A push to a Jira labels field and a Jira multi-select field sends the same full lists.
+  - [ ] A pull right after such a push leaves the ticket unchanged and counts it as skipped, on GitHub and Jira.
+  - [ ] A pull that adds or removes a label still updates the ticket.
+  - [ ] A list item that can't be sent as text (a nested list or map) gives a warning instead of disappearing (proposal of the agent that filed this, not an owner decision).
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-30T14:18:07.102797+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/services/sync_service/fields.rs
+- at: 2026-12-30T14:18:08.104301+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:18:27.914777+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T14:18:28.405695+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:19:15.930758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:19:23.572609+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabc32c8c92b808c27174970a0444d9f9969ec18690331ef62d4663dabd444adc
