@@ -316,7 +316,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 ### `agent_cancel`
 - **Params:** `id` (job ID, required).
 - **Behavior:** Cancels a job of this process, removes a queued one from the queue, or asks the process that runs it (the queue worker) to stop it; through a running instance when one serves the folder.
-- **Response:** Whether the job was cancelled, plus job details.
+- **Response:** Whether the job was cancelled, plus job details. An unknown id (`Job not found`) and a job that already ended (`Job '<id>' already ended: completed`; it stays as it is) are tool-execution `isError` results.
 
 ### `agent_send_message`
 - **Params:** `id` (running job ID, required), `message` (required).

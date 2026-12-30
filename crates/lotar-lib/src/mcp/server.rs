@@ -155,6 +155,7 @@ fn domain_service_error(id: Option<Value>, envelope: &str, error: &crate::errors
         | LoTaRError::SprintNotFound(_)
         | LoTaRError::ReleaseNotFound(_)
         | LoTaRError::JobNotFound(_)
+        | LoTaRError::JobEnded { .. }
         | LoTaRError::InvalidTaskId(_)
         | LoTaRError::ProjectNotFound(_)
         | LoTaRError::IndexError(_)

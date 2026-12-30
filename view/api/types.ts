@@ -1586,6 +1586,8 @@ export interface TaskChangeResponse extends ApiEnvelope<TaskDTO> {
 export type ApiErrorDetails =
     | { reason: 'validation' | 'conflict' | 'serialization' | 'index' | 'config' | 'message'; message: string }
     | { reason: 'invalid_task_id' | 'task_not_found' | 'job_not_found'; id: string }
+    /** `status`: how the job ended. */
+    | { reason: 'job_ended'; id: string; status: string }
     | { reason: 'sprint_not_found'; sprint: number }
     | { reason: 'release_not_found'; release: number }
     | { reason: 'project_not_found'; project: string }

@@ -992,6 +992,7 @@
     "/api/jobs/cancel": {
       "post": {
         "summary": "Cancel agent job",
+        "description": "Cancel a running or queued job, whichever lotar process runs it. 404 when no job has the id (`details.reason` `job_not_found`) or when the job already ended (`job_ended`, with its `status`); an ended job stays as it is.",
         "requestBody": {
           "required": true,
           "content": {
@@ -14071,6 +14072,7 @@
               "sprint_not_found",
               "release_not_found",
               "job_not_found",
+              "job_ended",
               "project_not_found",
               "conflict",
               "serialization",
@@ -14088,7 +14090,11 @@
           },
           "id": {
             "type": "string",
-            "description": "The task id, on `invalid_task_id` and `task_not_found`; the job id, on `job_not_found`; the ticket that failed, on `partly_changed`."
+            "description": "The task id, on `invalid_task_id` and `task_not_found`; the job id, on `job_not_found` and `job_ended`; the ticket that failed, on `partly_changed`."
+          },
+          "status": {
+            "type": "string",
+            "description": "How the job ended, on `job_ended`: `completed`, `failed`, `cancelled` or `paused`."
           },
           "changed": {
             "type": "array",

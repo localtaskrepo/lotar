@@ -3,8 +3,7 @@
 use super::*;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::ReadTarget;
-use crate::config::AgentConfigExt;
-use crate::errors::LoTaRResult;
+use crate::errors::{LoTaRError, LoTaRResult};
 
 impl AgentHandler {
     pub(super) fn run(args: AgentRunArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
@@ -208,14 +207,21 @@ impl AgentHandler {
             return Ok(());
         }
 
-        // Fall back to persisted log file (if logging is enabled)
-        let (workspace_root, logs_dir) = get_logs_config(resolver);
-        let Some(logs_dir) = logs_dir else {
-            renderer.emit_notice("No job events recorded (agent logging is off).");
-            return Ok(());
-        };
-
-        let log_events = AgentLogService::load_events(&workspace_root, &logs_dir, id)?;
+        // Fall back to the persisted log, in any project's log folder
+        let workspace_root = agent_job_service::workspace_root_of(&resolver.path);
+        let dirs = agent_job_service::job_log_dirs(&resolver.path);
+        let mut log_events = Vec::new();
+        for dir in &dirs {
+            log_events = AgentLogService::load_events(&workspace_root, dir, id)?;
+            if !log_events.is_empty() {
+                break;
+            }
+        }
+        if log_events.is_empty() && !AgentJobService::knows_job_in(&resolver.path, id) {
+            // Without logs, lotar can't tell a job that ended from one that never was.
+            let off = if dirs.is_empty() { " (agent logging is off)" } else { "" };
+            return Err(format!("Job '{id}' not found{off}").into());
+        }
 
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "events": log_events }));
@@ -223,7 +229,7 @@ impl AgentHandler {
         }
 
         if log_events.is_empty() {
-            renderer.emit_notice("No job events recorded.");
+            renderer.emit_notice(if dirs.is_empty() { "No job events recorded (agent logging is off)." } else { "No job events recorded." });
             return Ok(());
         }
 
@@ -278,38 +284,38 @@ impl AgentHandler {
     }
 
     pub(super) fn cancel(id: &str, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-        let mut job = match cancel_through_instance(&resolver.path, id, &|note| renderer.log_info(note)) {
-            Some(cancelled) => cancelled?,
-            None => AgentJobService::cancel_job(id)?,
+        let cancelled = match cancel_through_instance(&resolver.path, id, &|note| renderer.log_info(note)) {
+            // The instance may not know a job another process runs (DEV-279).
+            None | Some(Ok(None)) => AgentJobService::cancel_job_in(&resolver.path, id),
+            Some(answer) => answer,
         };
-        // Jobs run by another process (server, queue worker, MCP session):
-        // ask that process to cancel and wait for it to finish (DEV-279).
-        if job.is_none() && crate::services::agent_active_jobs::request_cancel(&resolver.path, id) {
-            let deadline = Instant::now() + Duration::from_secs(15);
-            while crate::services::agent_active_jobs::find(&resolver.path, id).is_some() && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(200));
+        let json = matches!(renderer.format, OutputFormat::Json);
+        let mut job = match cancelled {
+            Ok(Some(job)) => job,
+            Ok(None) => return Err(LoTaRError::JobNotFound(id.to_string())),
+            Err(LoTaRError::JobEnded { id, status }) => {
+                if json {
+                    // Only the process that ran it knows more of a job without a log.
+                    let job = AgentJobService::job_with_events_in(&resolver.path, &id)
+                        .map_or_else(|| serde_json::json!({ "id": id, "status": status }), |(job, _)| serde_json::json!(job));
+                    renderer.emit_json(&serde_json::json!({ "job": job }));
+                } else {
+                    renderer.emit_notice(LoTaRError::JobEnded { id, status });
+                }
+                return Ok(());
             }
-            let still_running = crate::services::agent_active_jobs::find(&resolver.path, id).is_some();
-            if matches!(renderer.format, OutputFormat::Json) {
-                renderer.emit_json(&serde_json::json!({
-                    "job": { "id": id, "status": if still_running { "cancelling" } else { "cancelled" } }
-                }));
-            } else if still_running {
-                renderer.emit_warning(format!("Asked the process running job {id} to cancel it; it has not stopped yet"));
-            } else {
-                renderer.emit_success(format!("Job {id}: cancelled"));
-            }
-            return Ok(());
+            Err(error) => return Err(error),
+        };
+        let still_running = job.status == "running";
+        if still_running {
+            job.status = "cancelling".to_string();
         }
-        let _ = &mut job;
-        if matches!(renderer.format, OutputFormat::Json) {
+        if json {
             renderer.emit_json(&serde_json::json!({ "job": job }));
-            return Ok(());
-        }
-        if let Some(job) = job {
-            renderer.emit_success(format!("Job {}: {}", job.id, job.status));
+        } else if still_running {
+            renderer.emit_warning(format!("Asked the process running job {id} to cancel it; it has not stopped yet"));
         } else {
-            renderer.emit_warning("Job not found");
+            renderer.emit_success(format!("Job {}: {}", job.id, job.status));
         }
         Ok(())
     }
@@ -483,18 +489,6 @@ pub(super) fn resolve_number(ticket: String, project: Option<&str>, resolver: &T
 fn resolve_ticket(raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
     let full_id = TaskCommandContext::new_read_only(resolver, project, Some(raw))?.resolve_full_task_id(raw, project)?;
     crate::storage::TaskId::parse(&full_id).map(|id| id.canonical()).map_err(|e| format!("Invalid ticket ID '{raw}': {e}").into())
-}
-
-/// Get the logs directory and workspace root from config.
-/// Returns (workspace_root, logs_dir) where logs_dir is None when logging is off.
-fn get_logs_config(resolver: &TasksDirectoryResolver) -> (std::path::PathBuf, Option<String>) {
-    let workspace_root = resolver.path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| resolver.path.clone());
-
-    let configured =
-        ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).ok().and_then(|cfg| cfg.get_resolved_config().agent().agent_logs_dir.clone());
-    let logs_dir = crate::services::agent_log_service::effective_logs_dir(&resolver.path, configured.as_deref());
-
-    (workspace_root, logs_dir)
 }
 
 /// `running`, or `starting 2m 05s` while its agent's session has not started (DEV-1046).

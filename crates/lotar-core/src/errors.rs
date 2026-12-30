@@ -29,6 +29,11 @@ pub enum LoTaRError {
     ReleaseNotFound(u32),
     /// No agent job has this id.
     JobNotFound(String),
+    /// The agent job ended before, with this status: nothing was changed.
+    JobEnded {
+        id: String,
+        status: String,
+    },
     InvalidTaskId(String),
     ProjectNotFound(String),
     ValidationError(String),
@@ -70,6 +75,7 @@ impl fmt::Display for LoTaRError {
             LoTaRError::SprintNotFound(id) => write!(f, "Sprint not found: {}", id),
             LoTaRError::ReleaseNotFound(id) => write!(f, "Release not found: #{}", id),
             LoTaRError::JobNotFound(id) => write!(f, "Job '{}' not found", id),
+            LoTaRError::JobEnded { id, status } => write!(f, "Job '{id}' already ended: {status}"),
             LoTaRError::InvalidTaskId(id) => write!(f, "Invalid task ID: {}", id),
             LoTaRError::ProjectNotFound(name) => write!(f, "Project not found: {}", name),
             LoTaRError::ValidationError(msg) => write!(f, "Validation error: {}", msg),

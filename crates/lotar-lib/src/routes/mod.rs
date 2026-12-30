@@ -246,6 +246,7 @@ fn error_class(err: &LoTaRError) -> (u16, &'static str) {
         | LoTaRError::SprintNotFound(_)
         | LoTaRError::ReleaseNotFound(_)
         | LoTaRError::JobNotFound(_)
+        | LoTaRError::JobEnded { .. }
         | LoTaRError::ProjectNotFound(_) => (404, "NOT_FOUND"),
         LoTaRError::SerializationError(_) | LoTaRError::IndexError(_) | LoTaRError::Config(_) => (500, "INTERNAL"),
         LoTaRError::Conflict(_) => (409, "CONFLICT"),

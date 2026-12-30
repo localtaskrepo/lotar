@@ -741,28 +741,48 @@ impl AgentJobService {
         merged_thread(saved_job(tasks_dir, id).as_ref(), Self::events_for(id))
     }
 
+    /// Cancel a job wherever it runs or waits. `Ok(None)`: no such job; an
+    /// ended one is refused with [`LoTaRError::JobEnded`] (DEV-2415).
     pub fn cancel_job_in(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<Option<AgentJob>> {
-        if let Some(job) = Self::cancel_job(id)? {
+        if let Some((job, true)) = Self::cancel_held_job(id)? {
             return Ok(Some(job));
         }
         if let Some(job) = Self::cancel_queued_job(tasks_dir, id)? {
             return Ok(Some(job));
         }
-        let Some(saved) = saved_job(tasks_dir, id) else {
-            return Ok(None);
+        let Some((mut job, _)) = Self::job_with_events_in(tasks_dir, id) else {
+            return match agent_active_jobs::queued_elsewhere(tasks_dir).into_iter().find(|job| job.job_id == id) {
+                Some(queued) => Err(LoTaRError::Message(format!("Job '{id}' waits in the queue of process {}, which has to cancel it", queued.owner_pid))),
+                None => Ok(None),
+            };
         };
         // The queue worker owns jobs it dispatches. Ask it to stop the
         // runner and record the job's final status.
-        if !agent_active_jobs::request_cancel(tasks_dir, id) {
+        if job.status == AgentJobStatus::Running.as_str() && agent_active_jobs::request_cancel(tasks_dir, id) {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while agent_active_jobs::find(tasks_dir, id).is_some() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(200));
+            }
+            let running = agent_active_jobs::find(tasks_dir, id).is_some();
+            if let Some(saved) = saved_job(tasks_dir, id) {
+                return Ok(Some(saved_job_dto(&saved, running)));
+            }
+            // Without a log, only its record told of it.
+            if !running {
+                job.status = AgentJobStatus::Cancelled.as_str().to_string();
+            }
+            return Ok(Some(job));
+        }
+        // It may have ended since the first look.
+        let Some((job, _)) = Self::job_with_events_in(tasks_dir, id) else {
             return Ok(None);
+        };
+        if job.orphaned_since.is_some() {
+            return Err(LoTaRError::Message(format!(
+                "Job '{id}' can't be cancelled: the lotar process that ran it exited, and no other has taken it over yet"
+            )));
         }
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while agent_active_jobs::find(tasks_dir, id).is_some() && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(200));
-        }
-        let running = agent_active_jobs::find(tasks_dir, id).is_some();
-        let saved = saved_job(tasks_dir, id).unwrap_or(saved);
-        Ok(Some(saved_job_dto(&saved, running)))
+        Err(LoTaRError::JobEnded { id: job.id, status: job.status })
     }
 
     pub(super) fn cancel_queued_job(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<Option<AgentJob>> {
@@ -1027,6 +1047,12 @@ impl AgentJobService {
     }
 
     pub fn cancel_job(id: &str) -> LoTaRResult<Option<AgentJob>> {
+        Ok(Self::cancel_held_job(id)?.map(|(job, _)| job))
+    }
+
+    /// Cancel a job this process holds: the job, and whether this cancelled
+    /// it. An ended job stays as it is.
+    fn cancel_held_job(id: &str) -> LoTaRResult<Option<(AgentJob, bool)>> {
         let mut registry = JOB_REGISTRY.lock().map_err(|_| LoTaRError::ValidationError("Job registry unavailable".to_string()))?;
         let (job, cancelled, was_pending, process) = {
             let was_pending = registry.pending_queue.iter().any(|p| p.job_id == id);
@@ -1034,7 +1060,7 @@ impl AgentJobService {
                 return Ok(None);
             };
             if !matches!(state.record.status, AgentJobStatus::Queued | AgentJobStatus::Running) {
-                return Ok(Some(state.record.to_dto()));
+                return Ok(Some((state.record.to_dto(), false)));
             }
             // A session's turn is cancelled by its job's thread, which watches the status.
             let process = match state.runtime.as_ref() {
@@ -1087,7 +1113,7 @@ impl AgentJobService {
             finalize_cancelled_job(id);
             process_pending_queue();
         }
-        Ok(Some(job))
+        Ok(Some((job, cancelled)))
     }
 
     pub fn cancel_all_jobs() -> LoTaRResult<Vec<AgentJob>> {
@@ -1327,14 +1353,18 @@ impl AgentJobService {
         Self::known_job(tasks_dir, id)
     }
 
+    /// Whether this process, a job log, the queue or another process knows the job.
+    pub fn knows_job_in(tasks_dir: &std::path::Path, id: &str) -> bool {
+        Self::job_with_events_in(tasks_dir, id).is_some() || agent_active_jobs::queued_elsewhere(tasks_dir).iter().any(|job| job.job_id == id)
+    }
+
     fn known_job(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<AgentJob> {
         Self::job_with_events_in(tasks_dir, id).map(|(job, _)| job).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))
     }
 
     /// An error for a job this process doesn't hold and no process runs, but the folder knows: it ended or is queued.
     fn refuse_ended_or_queued(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<()> {
-        let known = || Self::known_job(tasks_dir, id).is_ok() || agent_active_jobs::queued_elsewhere(tasks_dir).iter().any(|job| job.job_id == id);
-        if get_job_dto(id).is_none() && known() {
+        if get_job_dto(id).is_none() && Self::knows_job_in(tasks_dir, id) {
             return Err(LoTaRError::ValidationError("Job is not running".to_string()));
         }
         Ok(())

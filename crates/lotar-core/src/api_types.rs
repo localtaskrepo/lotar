@@ -65,6 +65,10 @@ pub enum ApiErrorDetails {
     JobNotFound {
         id: String,
     },
+    JobEnded {
+        id: String,
+        status: String,
+    },
     ProjectNotFound {
         project: String,
     },
@@ -112,6 +116,7 @@ impl From<&LoTaRError> for ApiErrorDetails {
             LoTaRError::SprintNotFound(sprint) => Self::SprintNotFound { sprint: *sprint },
             LoTaRError::ReleaseNotFound(release) => Self::ReleaseNotFound { release: *release },
             LoTaRError::JobNotFound(id) => Self::JobNotFound { id: id.clone() },
+            LoTaRError::JobEnded { id, status } => Self::JobEnded { id: id.clone(), status: status.clone() },
             LoTaRError::ProjectNotFound(project) => Self::ProjectNotFound { project: project.clone() },
             LoTaRError::Conflict(message) => Self::Conflict { message: message.clone() },
             LoTaRError::SerializationError(message) => Self::Serialization { message: message.clone() },
@@ -137,6 +142,7 @@ impl From<ApiErrorDetails> for LoTaRError {
             ApiErrorDetails::SprintNotFound { sprint } => Self::SprintNotFound(sprint),
             ApiErrorDetails::ReleaseNotFound { release } => Self::ReleaseNotFound(release),
             ApiErrorDetails::JobNotFound { id } => Self::JobNotFound(id),
+            ApiErrorDetails::JobEnded { id, status } => Self::JobEnded { id, status },
             ApiErrorDetails::ProjectNotFound { project } => Self::ProjectNotFound(project),
             ApiErrorDetails::Conflict { message } => Self::Conflict(message),
             ApiErrorDetails::Serialization { message } => Self::SerializationError(message),
@@ -183,6 +189,7 @@ mod tests {
             LoTaRError::SprintNotFound(4),
             LoTaRError::ReleaseNotFound(5),
             LoTaRError::JobNotFound("job-9".into()),
+            LoTaRError::JobEnded { id: "job-9".into(), status: "completed".into() },
             LoTaRError::ProjectNotFound("NOPE".into()),
             LoTaRError::Conflict("changed".into()),
             LoTaRError::SerializationError("bad yaml".into()),

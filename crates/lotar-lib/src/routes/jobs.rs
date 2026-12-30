@@ -200,6 +200,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         match cancelled {
             Ok(Some(job)) => data_json(200, &crate::api_types::AgentJobCancelResponse { cancelled: true, job: Some(job) }),
             Ok(None) => job_not_found(&payload.id),
+            Err(err @ LoTaRError::JobEnded { .. }) => map_lotar_error(err),
             Err(err) => bad_request(err.to_string()),
         }
     });

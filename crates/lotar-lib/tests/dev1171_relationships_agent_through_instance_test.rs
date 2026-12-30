@@ -15,13 +15,13 @@ use std::time::Duration;
 const NOTE: &str = "Writing through the running instance at";
 const NO_INSTANCE: &str = "No instance serves this folder; writing the task files directly";
 
-struct Workspace {
-    fixtures: TestFixtures,
-    root: PathBuf,
+pub(super) struct Workspace {
+    pub(super) fixtures: TestFixtures,
+    pub(super) root: PathBuf,
 }
 
 /// Two tickets, TEST-1 and TEST-2.
-fn workspace() -> Workspace {
+pub(super) fn workspace() -> Workspace {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\n").unwrap();
@@ -31,7 +31,7 @@ fn workspace() -> Workspace {
     ws
 }
 
-fn lotar(ws: &Workspace) -> Command {
+pub(super) fn lotar(ws: &Workspace) -> Command {
     let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
     cmd.env_remove("LOTAR_TASKS_DIR")
         .env_remove("LOTAR_WORKSPACE_ROOT")
@@ -42,7 +42,7 @@ fn lotar(ws: &Workspace) -> Command {
 }
 
 /// A running `lotar serve`, stopped on drop.
-struct Server {
+pub(super) struct Server {
     child: Child,
 }
 
@@ -53,7 +53,7 @@ impl Drop for Server {
     }
 }
 
-fn serve(ws: &Workspace) -> Server {
+pub(super) fn serve(ws: &Workspace) -> Server {
     // Another identity than the CLI's, so the kept author is the sender's.
     let mut child =
         lotar(ws).env("LOTAR_DEFAULT_REPORTER", "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
@@ -122,8 +122,7 @@ fn a_cli_agent_cancel_goes_through_the_running_instance() {
     let _server = serve(&ws);
     let out = lotar(&ws).args(["--verbose", "agent", "cancel", "no-such-job"]).output().unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-    assert!(out.status.success(), "{stderr}");
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
     assert!(stderr.contains(NOTE), "{stderr}");
-    assert!(format!("{stdout}{stderr}").contains("Job not found"), "{stdout}{stderr}");
+    assert!(stderr.contains("Job 'no-such-job' not found"), "{stderr}");
 }
