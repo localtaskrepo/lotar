@@ -315,7 +315,8 @@ fn a_name_without_plain_letters_keeps_its_extension() {
 }
 
 /// DEV-2419: a file stored as `png.<hash>` by an older version still opens
-/// and can be removed; uploaded again, it is served as the image it is.
+/// and can be removed; uploaded again, it shares that file (DEV-2426) and is
+/// served as the image it is.
 #[test]
 fn a_file_stored_without_its_extension_still_works() {
     let fx = workspace();
@@ -332,7 +333,7 @@ fn a_file_stored_without_its_extension_still_works() {
 
     let again = upload(&api, &id, "画面.png", &bytes)["stored_path"].as_str().unwrap().to_string();
     assert_eq!(again, format!("file.{hash}.png"));
-    assert!(fx.tasks_dir.join("@attachments").join(&old).is_file(), "nothing is renamed");
+    assert_eq!(stored_files(&fx), [old.as_str()], "nothing is renamed or stored twice");
     for resp in [get("/api/attachments/get", &[("path", &again)]), get(&format!("/api/attachments/h/{hash}/file.png"), &[("w", "300")])] {
         assert_eq!((resp.status, &resp.body), (200, &bytes));
         assert_eq!(header(&resp, "content-type"), Some("image/png"));
@@ -342,5 +343,105 @@ fn a_file_stored_without_its_extension_still_works() {
         let resp = api.handle_request(&request("POST", "/api/tasks/attachments/remove", &[], json!({"id": id, "stored_path": name})));
         assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
         assert_eq!(json_of(&resp)["data"]["deleted"], json!(deleted), "{name}");
+        assert_eq!(stored_files(&fx).is_empty(), deleted, "{name}");
     }
+}
+
+/// The attachments on disk, sorted, without the store's lock file.
+fn stored_files(fx: &Fixture) -> Vec<String> {
+    let entries = std::fs::read_dir(fx.tasks_dir.join("@attachments")).unwrap();
+    let mut names: Vec<String> = entries.map(|entry| entry.unwrap().file_name().into_string().unwrap()).filter(|name| !name.ends_with(".lock")).collect();
+    names.sort();
+    names
+}
+
+/// Remove an attachment; returns `deleted` and `still_referenced`.
+fn remove(api: &ApiServer, id: &str, stored: &str) -> (bool, bool) {
+    let resp = api.handle_request(&request("POST", "/api/tasks/attachments/remove", &[], json!({"id": id, "stored_path": stored})));
+    assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+    let data = json_of(&resp)["data"].clone();
+    (data["deleted"].as_bool().unwrap(), data["still_referenced"].as_bool().unwrap())
+}
+
+/// DEV-2426: a file stored as `name.<hash>` is shared by later uploads of the
+/// same content, and goes with the last name that refers to it.
+#[test]
+fn a_file_without_an_extension_is_shared_and_removed_with_its_last_name() {
+    let fx = workspace();
+    let api = server();
+    let id = create(&api, "Readme");
+    let other = create(&api, "Other");
+    let stored = |id: &str, filename: &str| upload(&api, id, filename, b"read me")["stored_path"].as_str().unwrap().to_string();
+
+    let readme = stored(&id, "README");
+    let hash = hash_of(&readme);
+    assert_eq!(readme, format!("README.{hash}"));
+    assert_eq!(stored_files(&fx), [readme.as_str()]);
+    assert_eq!(remove(&api, &id, &readme), (true, false));
+    assert!(stored_files(&fx).is_empty());
+
+    assert_eq!(stored(&id, "README"), readme);
+    let notes = stored(&other, "notes.txt");
+    assert_eq!(notes, format!("notes.{hash}.txt"));
+    assert_eq!(stored_files(&fx), [readme.as_str()], "one copy per content");
+
+    // Every name opens the shared file, by name and by hash.
+    for (path, query) in [
+        ("/api/attachments/get".to_string(), vec![("path", readme.as_str())]),
+        ("/api/attachments/get".to_string(), vec![("path", notes.as_str())]),
+        (format!("/api/attachments/h/{hash}/README"), vec![]),
+        (format!("/api/attachments/h/{hash}/notes.txt"), vec![]),
+    ] {
+        let resp = api.handle_request(&request("GET", &path, &query, json!({})));
+        assert_eq!((resp.status, resp.body.as_slice()), (200, b"read me".as_slice()), "{path} {query:?}");
+    }
+
+    assert_eq!(remove(&api, &id, &readme), (false, true));
+    assert_eq!(stored_files(&fx), [readme.as_str()], "notes.txt still refers to it");
+    assert_eq!(remove(&api, &other, &notes), (true, false));
+    assert!(stored_files(&fx).is_empty());
+}
+
+/// DEV-2426: a store where an older version kept a second copy next to
+/// `name.<hash>`, and one with the older `name-<hash>.ext` form.
+#[test]
+fn stores_of_older_versions_are_reused_and_cleaned_up() {
+    let fx = workspace();
+    let api = server();
+    let id = create(&api, "Old store");
+    let readme = upload(&api, &id, "README", b"old")["stored_path"].as_str().unwrap().to_string();
+    let hash = hash_of(&readme);
+    let store = fx.tasks_dir.join("@attachments");
+
+    let copy = format!("file.{hash}.txt");
+    std::fs::write(store.join(&copy), b"old").unwrap();
+    assert_eq!(upload(&api, &id, "file.txt", b"old")["stored_path"], json!(copy));
+    assert_eq!(remove(&api, &id, &copy), (false, true));
+    assert_eq!(remove(&api, &id, &readme), (true, false));
+    assert!(stored_files(&fx).is_empty(), "both copies go");
+
+    let dash = format!("notes-{hash}.txt");
+    std::fs::write(store.join(&dash), b"old").unwrap();
+    assert_eq!(upload(&api, &id, "notes.txt", b"old")["stored_path"], json!(dash));
+    assert_eq!(stored_files(&fx), [dash.as_str()]);
+    assert_eq!(remove(&api, &id, &dash), (true, false));
+    assert!(stored_files(&fx).is_empty());
+}
+
+/// DEV-2426: an image that shares a file stored without an extension still
+/// gets a downscaled preview.
+#[test]
+fn an_image_stored_without_its_extension_has_a_preview() {
+    let fx = workspace();
+    let api = server();
+    let id = create(&api, "Preview");
+    let bytes = png(1200, 600);
+    let old = upload(&api, &id, ".png", &bytes)["stored_path"].as_str().unwrap().to_string();
+    upload(&api, &id, "画面.png", &bytes);
+    assert_eq!(stored_files(&fx), [old.as_str()]);
+
+    let resp = api.handle_request(&request("GET", &format!("/api/attachments/h/{}/file.png", hash_of(&old)), &[("w", "300")], json!({})));
+    assert_eq!((resp.status, header(&resp, "content-type")), (200, Some("image/jpeg")));
+    let preview = image::load_from_memory(&resp.body).unwrap();
+    assert_eq!((preview.width(), preview.height()), (480, 240));
 }

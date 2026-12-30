@@ -92,37 +92,24 @@ impl AttachmentService {
         let hash = blake3::hash(bytes);
         let hash_hex = hash.to_hex().to_string();
         let hash_tag = &hash_hex[..32];
-        let dedupe_suffix_dot = format!(".{hash_tag}");
-        let dedupe_suffix_dash = format!("-{hash_tag}");
-
-        let mut existing_dot: Option<(PathBuf, String)> = None;
-        let mut existing_dash: Option<(PathBuf, String)> = None;
 
         // Prefer dedupe: if a file with this hash already exists, reuse it.
-        if let Ok(entries) = fs::read_dir(root) {
-            for entry in entries.flatten() {
+        let existing = fs::read_dir(root)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| {
                 let path = entry.path();
-                if !path.is_file() {
-                    continue;
-                }
-                let file_stem = path.file_stem().and_then(OsStr::to_str).unwrap_or("");
-                let name = match path.file_name().and_then(OsStr::to_str) {
-                    Some(n) => n.to_string(),
-                    None => continue,
-                };
-
-                if file_stem.ends_with(&dedupe_suffix_dot) {
-                    existing_dot = Some((path, name));
-                } else if file_stem.ends_with(&dedupe_suffix_dash) {
-                    existing_dash = Some((path, name));
-                }
-            }
-        }
+                let name = path.file_name().and_then(OsStr::to_str)?.to_string();
+                let (tag, form) = stored_hash(&name)?;
+                (tag == hash_tag && path.is_file()).then_some((form, path, name))
+            })
+            .max_by_key(|(form, ..)| *form);
 
         // A blob with this hash is reused. One cut short by an earlier
         // failed write is put right first: its name says what it must hold
         // (DEV-271).
-        if let Some((path, name)) = existing_dot.or(existing_dash) {
+        if let Some((_, path, name)) = existing {
             let intact = fs::metadata(&path).is_ok_and(|meta| meta.len() == bytes.len() as u64);
             if !intact {
                 crate::storage::safety::atomic_write_bytes(&path, bytes)?;
@@ -226,37 +213,9 @@ impl AttachmentService {
         Ok(trimmed)
     }
 
+    /// The content hash in a stored name, lowercase; see [`stored_hash`].
     pub fn extract_hash_tag(file_rel: &str) -> Option<String> {
-        let leaf = Path::new(file_rel).file_name().and_then(OsStr::to_str).unwrap_or("").trim();
-        if leaf.is_empty() {
-            return None;
-        }
-
-        // Handle `name.<hash>` (no extension): last segment is the hash.
-        if let Some((_left, right)) = leaf.rsplit_once('.')
-            && right.len() == 32
-            && right.bytes().all(|b: u8| b.is_ascii_hexdigit())
-        {
-            return Some(right.to_ascii_lowercase());
-        }
-
-        // Handle `name.<hash>.ext` and `name-<hash>.ext`.
-        let (stem, _ext) = match leaf.rsplit_once('.') {
-            Some((left, right)) if !left.is_empty() && !right.is_empty() => (left, Some(right)),
-            _ => (leaf, None),
-        };
-        if stem.len() < 33 {
-            return None;
-        }
-        let delim = stem.as_bytes()[stem.len() - 33];
-        if delim != b'.' && delim != b'-' {
-            return None;
-        }
-        let hash = &stem[stem.len() - 32..];
-        if !hash.bytes().all(|b: u8| b.is_ascii_hexdigit()) {
-            return None;
-        }
-        Some(hash.to_ascii_lowercase())
+        stored_hash(file_rel).map(|(hash, _)| hash)
     }
 
     /// Whether a task still uses the stored file `stored_name` of the store
@@ -316,8 +275,7 @@ impl AttachmentService {
         if hash_tag.len() != 32 || !hash_tag.bytes().all(|b: u8| b.is_ascii_hexdigit()) {
             return 0;
         }
-        let dot_suffix = format!(".{hash_tag}");
-        let dash_suffix = format!("-{hash_tag}");
+        let hash_tag = hash_tag.to_ascii_lowercase();
         let mut deleted = 0;
         if let Ok(entries) = fs::read_dir(root) {
             for entry in entries.flatten() {
@@ -325,8 +283,8 @@ impl AttachmentService {
                 if !path.is_file() {
                     continue;
                 }
-                let file_stem = path.file_stem().and_then(OsStr::to_str).unwrap_or("");
-                if (file_stem.ends_with(&dot_suffix) || file_stem.ends_with(&dash_suffix)) && std::fs::remove_file(&path).is_ok() {
+                let tag = path.file_name().and_then(OsStr::to_str).and_then(Self::extract_hash_tag);
+                if tag.as_ref() == Some(&hash_tag) && fs::remove_file(&path).is_ok() {
                     deleted += 1;
                 }
             }
@@ -738,6 +696,39 @@ fn stored_name(stem: &str, ext: Option<&str>, hash_tag: &str) -> String {
         filename.push_str(&truncate_component(ext, 10));
     }
     filename
+}
+
+/// How a stored name carries its content hash. When several files hold the same
+/// content, the greatest form is the one to use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum StoredForm {
+    /// `name.<hash>`: the uploaded name had no extension.
+    NoExtension,
+    /// `name-<hash>.ext`, from older versions.
+    Dash,
+    /// `name.<hash>.ext`
+    Dot,
+}
+
+/// The content hash in a stored name, lowercase, and the form it is in.
+pub(crate) fn stored_hash(file_rel: &str) -> Option<(String, StoredForm)> {
+    let leaf = Path::new(file_rel).file_name().and_then(OsStr::to_str).unwrap_or("").trim();
+    let is_hash = |tag: &str| tag.len() == 32 && tag.bytes().all(|b| b.is_ascii_hexdigit());
+
+    if let Some((_, tag)) = leaf.rsplit_once('.')
+        && is_hash(tag)
+    {
+        return Some((tag.to_ascii_lowercase(), StoredForm::NoExtension));
+    }
+
+    let stem = match leaf.rsplit_once('.') {
+        Some((left, right)) if !left.is_empty() && !right.is_empty() => left,
+        _ => leaf,
+    };
+    [('.', StoredForm::Dot), ('-', StoredForm::Dash)].into_iter().find_map(|(separator, form)| {
+        let (_, tag) = stem.rsplit_once(separator)?;
+        is_hash(tag).then(|| (tag.to_ascii_lowercase(), form))
+    })
 }
 
 fn sanitize_original_filename(input: &str) -> String {

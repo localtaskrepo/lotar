@@ -3,6 +3,7 @@
 //! only in memory (see [`crate::services::memory_cache`]); nothing is written
 //! next to the attachments.
 
+use crate::services::attachment_service::{StoredForm, stored_hash};
 use crate::services::memory_cache::{MemoryCache, Sweep, register_for_sweeping};
 use image::{DynamicImage, ImageDecoder, ImageReader};
 use std::collections::HashMap;
@@ -52,40 +53,26 @@ fn index_cache() -> &'static MemoryCache<PathBuf, HashIndex> {
     cache(&SLOT, INDEX_BUDGET)
 }
 
-/// The 32-hex hash tag of a stored attachment name (`name.<hash>.ext`, or the
-/// older `name-<hash>.ext`), and whether it used the preferred dot form.
-fn hash_tag_of(path: &Path) -> Option<(String, bool)> {
-    let stem = path.file_stem().and_then(OsStr::to_str)?;
-    for (separator, dot) in [('.', true), ('-', false)] {
-        if let Some((_, tag)) = stem.rsplit_once(separator)
-            && is_hash(tag)
-        {
-            return Some((tag.to_ascii_lowercase(), dot));
-        }
-    }
-    None
-}
-
 fn is_hash(tag: &str) -> bool {
     tag.len() == 32 && tag.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn build_index(root: &Path) -> HashIndex {
-    let mut files: HashMap<String, (PathBuf, bool)> = HashMap::new();
+    let mut files: HashMap<String, (PathBuf, StoredForm)> = HashMap::new();
     if let Ok(entries) = std::fs::read_dir(root) {
         for entry in entries.flatten() {
             let path = entry.path();
             if !path.is_file() {
                 continue;
             }
-            let Some((tag, dot)) = hash_tag_of(&path) else {
+            let Some((tag, form)) = path.file_name().and_then(OsStr::to_str).and_then(stored_hash) else {
                 continue;
             };
-            // Prefer the current `name.<hash>.ext` form over the legacy dash form.
+            // The same file `store_bytes` reuses.
             match files.get(&tag) {
-                Some((_, true)) if !dot => {}
+                Some((_, known)) if *known > form => {}
                 _ => {
-                    files.insert(tag, (path, dot));
+                    files.insert(tag, (path, form));
                 }
             }
         }
@@ -169,7 +156,12 @@ pub fn thumbnail(path: &Path, hash: &str, requested_width: u32) -> Option<Arc<Th
 }
 
 fn make_thumbnail(path: &Path, width: u32) -> Option<Thumbnail> {
-    let ext = extension(path);
+    let mut ext = extension(path);
+    // Stored as `name.<hash>`: the content says what it is (DEV-2426).
+    if is_hash(&ext) {
+        let format = ImageReader::open(path).ok()?.with_guessed_format().ok()?.format()?;
+        ext = (*format.extensions_str().first()?).to_string();
+    }
     let always = matches!(ext.as_str(), "tif" | "tiff");
     let size = std::fs::metadata(path).ok()?.len();
     match ext.as_str() {
