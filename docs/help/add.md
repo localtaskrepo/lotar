@@ -234,6 +234,7 @@ Branch inference reads the current checkout's `HEAD`, including linked worktrees
 When you don't pass any `--tag` and your config has no `default.tags`, LoTaR will try to derive a single tag from common monorepo structures:
 
 - Recognized folders: `packages/<name>`, `apps/<name>`, `libs/<name>`, `services/<name>`, `examples/<name>`
+- Only folders inside the repository count, not the ones it lies in: a repository in `apps/myrepo` doesn't get the tag `myrepo`. Without a git repository, the folder that holds `.tasks` is the top. Outside it, no tag is derived.
 - Hidden names are ignored (e.g. `.hidden`)
 - The derived tag is validated against your configured `tags` list; if invalid, it's skipped
 

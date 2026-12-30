@@ -112,3 +112,59 @@ fn a_typed_or_default_tag_that_is_not_allowed_is_an_error() {
         assert!(text.contains("web") && text.contains("not allowed"), "{extra:?} {args:?}: {text}");
     }
 }
+
+/// The `tags` of a ticket added in `cwd`, with any tag allowed.
+fn tags_added_in(cwd: &std::path::Path, tasks_dir: &std::path::Path) -> serde_json::Value {
+    common::write_minimal_config(tasks_dir, "TEST", "");
+    std::fs::create_dir_all(cwd).unwrap();
+    let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    let assert = common::lotar_cmd().unwrap().current_dir(cwd).args(["--format=json", "add", "from a folder", "--dry-run"]).assert().success();
+    let output: serde_json::Value = serde_json::from_slice(&assert.get_output().stdout).unwrap();
+    assert_eq!(output["project"], "TEST", "{output}");
+    output["tags"].clone()
+}
+
+/// DEV-2423: the folders above the repository say nothing about the ticket.
+#[test]
+fn folders_above_the_repository_give_no_tag() {
+    for git in [true, false] {
+        let temp = TempDir::new().unwrap();
+        let repo = temp.path().join("apps/myrepo");
+        std::fs::create_dir_all(if git { repo.join(".git") } else { repo.clone() }).unwrap();
+        for cwd in [repo.clone(), repo.join("src")] {
+            assert_eq!(tags_added_in(&cwd, &repo.join(".tasks")), serde_json::Value::Null, "git: {git}, in {}", cwd.display());
+        }
+    }
+}
+
+#[test]
+fn a_folder_in_the_repository_wins_over_those_above_it() {
+    for git in [true, false] {
+        let temp = TempDir::new().unwrap();
+        let repo = temp.path().join("packages/mono");
+        std::fs::create_dir_all(if git { repo.join(".git") } else { repo.clone() }).unwrap();
+        for (folder, tag) in [("services/billing", "billing"), ("packages/api/src", "api")] {
+            assert_eq!(tags_added_in(&repo.join(folder), &repo.join(".tasks")), serde_json::json!([tag]), "git: {git}, in {folder}");
+        }
+    }
+}
+
+#[test]
+fn a_tasks_folder_outside_the_current_folders_parents_gives_no_tag() {
+    let temp = TempDir::new().unwrap();
+    assert_eq!(tags_added_in(&temp.path().join("code/packages/api"), &temp.path().join("tickets/.tasks")), serde_json::Value::Null);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_path_to_the_repository_gives_the_same_tag() {
+    let temp = TempDir::new().unwrap();
+    let repo = temp.path().join("apps/myrepo");
+    let link = temp.path().join("link");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::os::unix::fs::symlink(&repo, &link).unwrap();
+    for (cwd_root, tasks_root) in [(&link, &repo), (&repo, &link), (&link, &link)] {
+        assert_eq!(tags_added_in(&cwd_root.join("packages/api"), &tasks_root.join(".tasks")), serde_json::json!(["api"]));
+        assert_eq!(tags_added_in(cwd_root, &tasks_root.join(".tasks")), serde_json::Value::Null);
+    }
+}

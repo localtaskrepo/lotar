@@ -176,14 +176,19 @@ pub fn auto_tag_from_path(config: &ResolvedConfig) -> Option<String> {
     if !config.auto_tags_from_path || inference_paused() {
         return None;
     }
-    // The folder only means something when it is inside the workspace's
-    // repository.
-    if let Some(tasks_dir) = WORKSPACE_ROOT.get()
-        && let Some(repo_root) = crate::workspace::code_repo_root(tasks_dir)
-        && let Ok(cwd) = std::env::current_dir()
-        && !cwd.canonicalize().unwrap_or(cwd).starts_with(repo_root.canonicalize().unwrap_or(repo_root))
-    {
-        return None;
-    }
-    crate::utils::workspace_labels::derive_label_from_cwd().filter(|label| config.tags.has_wildcard() || config.tags.values.contains(label))
+    let label = crate::utils::workspace_labels::derive_path_label_from(&cwd_below_code_root()?)?;
+    (config.tags.has_wildcard() || config.tags.values.contains(&label)).then_some(label)
+}
+
+/// The current folder's path below the workspace's repository, or without one
+/// below the folder that holds the tasks. `None` when it lies elsewhere. The
+/// folders above say nothing about the ticket (DEV-2423).
+fn cwd_below_code_root() -> Option<std::path::PathBuf> {
+    let cwd = std::env::current_dir().ok()?;
+    let root = match WORKSPACE_ROOT.get() {
+        Some(tasks_dir) => crate::workspace::code_repo_root(tasks_dir).or_else(|| crate::workspace::code_dir(tasks_dir))?,
+        None => crate::utils::git::find_repo_root(&cwd)?,
+    };
+    let root = root.canonicalize().unwrap_or(root);
+    cwd.canonicalize().unwrap_or(cwd).strip_prefix(root).ok().map(std::path::Path::to_path_buf)
 }
