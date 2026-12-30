@@ -1,0 +1,141 @@
+//! DEV-2396: a scan names a file in a nested repository from the root of the
+//! repository the scan runs in, and looks the reference up from there too.
+
+use crate::common::cli::{Run, silent_in};
+use crate::common::git::{git, init_repo};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const NESTED: &str = "vendor/sub/a.ts#1";
+
+/// `r/` with `a.ts`, and the repository `r/vendor/sub/` with a comment in its
+/// own `a.ts`. The folder around `r/` is in no repository.
+struct Nested {
+    parent: tempfile::TempDir,
+    root: PathBuf,
+    sub: PathBuf,
+}
+
+impl Nested {
+    fn new() -> Self {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("r");
+        let sub = root.join("vendor/sub");
+        fs::create_dir_all(&sub).unwrap();
+        fs::create_dir(root.join(".tasks")).unwrap();
+        init_repo(&root);
+        init_repo(&sub);
+        fs::write(root.join("a.ts"), "let outer = 1;\n").unwrap();
+        fs::write(sub.join("a.ts"), "// TODO: nested\n").unwrap();
+        Self { parent, root, sub }
+    }
+
+    fn scan_in(&self, dir: &Path, args: &[&str]) -> serde_json::Value {
+        scan(dir, &self.root.join(".tasks"), args)
+    }
+
+    fn references(&self) -> Vec<String> {
+        references(&self.root.join(".tasks"))
+    }
+}
+
+fn scan(dir: &Path, tasks: &Path, args: &[&str]) -> serde_json::Value {
+    silent_in(dir).json_ok(&[&["--format", "json", "scan", "--tasks-dir", tasks.to_str().unwrap()], args].concat())
+}
+
+/// The code references of every ticket, sorted.
+fn references(tasks: &Path) -> Vec<String> {
+    let found = lotar::storage::manager::Storage::new(tasks).search(&Default::default());
+    let mut codes: Vec<String> = found.into_iter().flat_map(|(_, task)| task.references).filter_map(|entry| entry.code).collect();
+    codes.sort();
+    codes
+}
+
+#[test]
+fn a_scan_from_the_outer_root_names_the_nested_file() {
+    let absolute = |repo: &Nested| repo.sub.display().to_string();
+    let paths: [fn(&Nested) -> Vec<String>; 3] = [|_| vec![], |_| vec!["vendor/sub".into()], |repo| vec![repo.sub.display().to_string()]];
+    for paths in paths {
+        let repo = Nested::new();
+        let paths = paths(&repo);
+        let args: Vec<&str> = paths.iter().map(String::as_str).collect();
+        assert_eq!(repo.scan_in(&repo.root, &args)["findings"][0]["file"], "vendor/sub/a.ts", "{args:?}");
+        assert_eq!(repo.references(), [NESTED], "{args:?}");
+        repo.scan_in(&repo.root, &args);
+        assert_eq!(repo.references(), [NESTED], "second scan {args:?}");
+        repo.scan_in(&repo.root, &[&args[..], &["--reanchor"]].concat());
+        assert_eq!(repo.references(), [NESTED], "--reanchor {args:?}");
+
+        // The comment moves: its one reference follows.
+        fs::write(repo.sub.join("a.ts"), format!("let b = 1;\n{}", fs::read_to_string(repo.sub.join("a.ts")).unwrap())).unwrap();
+        repo.scan_in(&repo.root, &[&absolute(&repo)]);
+        assert_eq!(repo.references(), ["vendor/sub/a.ts#2"], "moved {args:?}");
+    }
+}
+
+#[test]
+fn the_rest_scan_names_the_nested_file_the_same_way() {
+    let repo = Nested::new();
+    let resolver = lotar::workspace::TasksDirectoryResolver::resolve(repo.root.join(".tasks").to_str(), None).unwrap();
+    for paths in [vec![], vec![repo.sub.clone()]] {
+        let request = serde_json::from_value(serde_json::json!({ "paths": paths, "reanchor": true })).unwrap();
+        let response = lotar::services::scan_service::ScanService::run(&resolver, request).unwrap();
+        assert_eq!(response.entries[0].code_reference, NESTED);
+        assert_eq!(repo.references(), [NESTED]);
+    }
+}
+
+#[test]
+fn a_scan_inside_the_nested_repository_counts_from_its_root() {
+    for reanchor in [&[][..], &["--reanchor"]] {
+        let repo = Nested::new();
+        repo.scan_in(&repo.sub, reanchor);
+        assert_eq!(repo.references(), ["a.ts#1"]);
+        repo.scan_in(&repo.sub, &[&[repo.sub.to_str().unwrap()], reanchor].concat());
+        assert_eq!(repo.references(), ["a.ts#1"]);
+    }
+}
+
+#[test]
+fn a_scan_in_a_worktree_nested_in_the_main_checkout_counts_from_the_worktree() {
+    let repo = Nested::new();
+    git(&repo.root, &["add", "a.ts"]);
+    git(&repo.root, &["commit", "-qm", "one"]);
+    git(&repo.root, &["worktree", "add", "-q", "trees/one"]);
+    let worktree = repo.root.join("trees/one");
+    fs::write(worktree.join("a.ts"), "// TODO: in the worktree\n").unwrap();
+    for args in [&[][..], &["."], &[worktree.to_str().unwrap()], &["--reanchor"]] {
+        repo.scan_in(&worktree, args);
+        assert_eq!(repo.references(), ["a.ts#1"], "{args:?}");
+    }
+}
+
+/// The tasks' repository counts when the scan runs in one around it.
+#[test]
+fn a_scan_for_the_tasks_of_the_nested_repository_counts_from_its_root() {
+    let repo = Nested::new();
+    let tasks = repo.sub.join(".tasks");
+    fs::create_dir(&tasks).unwrap();
+    fs::write(repo.root.join("b.ts"), "// TODO: outer\n").unwrap();
+    for args in [&[][..], &["vendor/sub"], &["--reanchor"]] {
+        scan(&repo.root, &tasks, args);
+        assert_eq!(references(&tasks), ["a.ts#1", "b.ts#1"], "{args:?}");
+    }
+}
+
+#[test]
+fn reanchor_from_the_folder_around_the_repository_keeps_live_references() {
+    let repo = Nested::new();
+    fs::create_dir(repo.root.join("src")).unwrap();
+    fs::write(repo.root.join("src/g.ts"), "// TODO: live\n").unwrap();
+    // In no repository: its reference counts from the working folder.
+    fs::create_dir(repo.parent.path().join("plain")).unwrap();
+    fs::write(repo.parent.path().join("plain/p.ts"), "// TODO: plain\n").unwrap();
+    for _ in 0..2 {
+        repo.scan_in(repo.parent.path(), &["--reanchor"]);
+        assert_eq!(repo.references(), ["plain/p.ts#1", "src/g.ts#1", NESTED]);
+    }
+    fs::write(repo.root.join("src/g.ts"), "let gone = 1;\n").unwrap();
+    repo.scan_in(repo.parent.path(), &["--reanchor"]);
+    assert_eq!(repo.references(), ["plain/p.ts#1", NESTED]);
+}

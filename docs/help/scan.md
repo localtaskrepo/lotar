@@ -136,7 +136,7 @@ With `--dry-run` each comment gets the status the real run would give it, and no
 - The ticket's title is the comment's text after the signal word and its separator (`:`, `,`, `-`), without its `[key=value]` blocks, whether or not `scan.strip_attributes` keeps them in the source. Other brackets (`[not metadata]`, `arr[0]`) stay. The separator may also follow the blocks: `TODO [tag=ui]: fix y` gets the title `fix y`. A comment with no other text gets the title `TODO in <file>:<line>`. The findings a scan lists (JSON output, REST, Scan page) show the comment's text as written, and titles of existing tickets don't change.
 - Mixed time/point effort values are rejected. Supported units include minutes/hours/days/weeks (`1h 30m`, `90m`) or points (`3pt`).
 - `--strip-attributes <true|false>` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved. A removed block takes the spaces next to it along: one space stays before following text or a closing `*/` or `-->`, none at the line's end or before a `:` or `,` right behind the block (`TODO [tag=ui]: x` becomes `TODO (ABC-1): x`).
-- Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`, with the path relative to the repository root, whatever folder scan runs in. With `--tasks-dir` from outside any repository, that is the root of the repository the tasks belong to. A file outside that repository, given by a relative path, keeps the path as given. Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.
+- Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`, with the path relative to the repository root, whatever folder scan runs in ([which repository counts](#which-repository-counts)). Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.
 - With `scan.enable_mentions` on (the default), bare known-ID mentions in comments — lines carrying an existing ticket key without any signal word — are tracked through the same anchor refresh. Mentions never create tasks: unknown or external ticket keys are skipped, mention tracking never rewrites source text, and keys inside quoted strings or executable code do not count because discovery shares the same quote-aware comment recognizer.
 - Anchor refresh replaces stale locations only within the intended file, retaining repeated live hits, other-file references, links, and metadata on mixed reference entries. Every CLI scan repairs drifted anchors (moved lines, simple git renames), and `--dry-run` lists them without writing; when scan paths are given, only anchors under those paths are touched.
 - `--reanchor` additionally removes dead anchors: the anchored file no longer exists (and was not renamed) or no longer mentions the task ID in any comment. Anchors at live mentions in any file are kept, and links, repository files, attachments and Jira/GitHub references are never removed; on a mixed reference entry only the `code` value is cleared. With `--dry-run`, scan also lists what it would remove. The REST scan (`POST /api/scan/run`) applies the same pass only when `reanchor: true`.
@@ -145,6 +145,19 @@ With `--dry-run` each comment gets the status the real run would give it, and no
 - Source edits are validated before creating a task and written by atomic replacement, preserving file permissions. Read-only files and symlinks are rejected. If a source write or reverse-reference update fails, scan reports that line as failed and attempts to remove the newly created task; rollback failures are included in the error. Completed earlier entries are not rolled back, and task-creation side effects such as configuration or automation are not transactional.
 - Replacements are fully prepared before a final source-content check and rename. Cooperating scans serialize that check and rename: Unix uses source/replacement inode locks and reopens stale inodes after a concurrent rename; other platforms use persistent per-path locks in the user cache. Source locks are separate from task-storage locks, and scan removes only its own staging file. A non-locking editor can still write in the small interval between the final comparison and rename; this is not an atomic compare-and-swap against arbitrary editors.
 - Bare relative file paths such as `lotar scan main.rs` work like `lotar scan ./main.rs`.
+
+### Which repository counts
+
+A code reference counts from the root of one repository, also for files in a repository inside it (a submodule or a nested clone). `--reanchor` looks references up from the same root.
+
+| Scan | Paths count from |
+| --- | --- |
+| Run inside a repository | The root of that repository: from the outer root, `vendor/sub/a.ts`; run inside `vendor/sub`, `a.ts`. A git worktree is a repository of its own here, also one inside the main checkout |
+| `--tasks-dir` names tasks in a repository inside the current one | The root of the tasks' repository; its other files count from the current repository |
+| `--tasks-dir` from outside any repository | The root of the tasks' repository |
+| REST scan and Scan page | The root of the repository of the project's tasks, whatever folder the server runs in |
+
+A file outside these repositories counts from the root of its own repository when given by an absolute path; given by a relative path, it keeps the path as given.
 
 ## Signal words & supported files
 

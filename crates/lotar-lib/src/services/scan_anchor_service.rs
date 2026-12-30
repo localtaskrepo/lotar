@@ -28,7 +28,7 @@ use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::storage::{TaskFilter, TaskId, moves};
 use crate::types::ReferenceEntry;
-use crate::utils::paths::{repo_relative_display, scanned_file_display};
+use crate::utils::paths::ScanRoots;
 use crate::utils::scan::{CodeReferenceRefresh, dedupe_code_references, is_user_attached, refresh_code_reference};
 use crate::utils::time;
 use std::collections::HashMap;
@@ -48,15 +48,16 @@ pub struct AnchorPassOptions<'a> {
 /// Changes the anchors of tasks. A dry run keeps the changed tasks here
 /// instead of writing them, so each later step of the run judges what a real
 /// run would find (DEV-2010).
-pub struct AnchorWriter {
+pub struct AnchorWriter<'a> {
     storage: Storage,
+    roots: &'a ScanRoots,
     /// The tasks a dry run would have changed; `None` writes for real.
     planned: Option<HashMap<String, Task>>,
 }
 
-impl AnchorWriter {
-    pub fn new(tasks_root: &Path, dry_run: bool) -> Self {
-        Self { storage: Storage::open_read_only(tasks_root), planned: dry_run.then(HashMap::new) }
+impl<'a> AnchorWriter<'a> {
+    pub fn new(tasks_root: &Path, roots: &'a ScanRoots, dry_run: bool) -> Self {
+        Self { storage: Storage::open_read_only(tasks_root), roots, planned: dry_run.then(HashMap::new) }
     }
 
     pub fn dry_run(&self) -> bool {
@@ -75,7 +76,7 @@ impl AnchorWriter {
         for other in std::iter::once(&task_id).chain(&task.moved_from).filter(|other| *other != key) {
             mentions.merge(line_scanner.key_mentions(path, contents, other));
         }
-        let code_ref = format!("{}#{line}", scanned_file_display(path, &self.storage.root_path));
+        let code_ref = format!("{}#{line}", self.roots.display(path));
         let mut refresh = CodeReferenceRefresh::default();
         self.mutate(&task_id, |fresh| {
             refresh = refresh_code_reference(&mut fresh.references, &code_ref, &mentions, &fresh.history);
@@ -158,9 +159,8 @@ enum AnchorChange {
 /// Run the anchor pass over every task. `before_apply` fires after planning
 /// and right before each task write (a test seam for concurrent editors).
 pub fn run_anchor_pass(
-    writer: &mut AnchorWriter,
+    writer: &mut AnchorWriter<'_>,
     line_scanner: &Scanner,
-    repo_root: Option<&Path>,
     options: &AnchorPassOptions<'_>,
     mut before_apply: impl FnMut(&str) -> LoTaRResult<()>,
 ) -> LoTaRResult<AnchorPassReport> {
@@ -169,7 +169,8 @@ pub fn run_anchor_pass(
     if tasks.is_empty() {
         return Ok(report);
     }
-    let rename_map = repo_root.map(git_rename_map).unwrap_or_default();
+    let roots = writer.roots;
+    let renames: Vec<(&PathBuf, HashMap<String, String>)> = roots.roots().iter().map(|root| (root, git_rename_map(root))).collect();
     let scope: Vec<PathBuf> = options.scope.iter().map(|root| std::fs::canonicalize(root).unwrap_or_else(|_| root.clone())).collect();
 
     for (task_id, task) in tasks {
@@ -194,21 +195,17 @@ pub fn run_anchor_pass(
             if path_str.is_empty() {
                 continue;
             }
-            let original = match repo_root {
-                Some(root) => root.join(&path_str),
-                None => PathBuf::from(&path_str),
-            };
+            let candidates = roots.candidates(&path_str);
             // A file in a folder without access may still be there.
-            let present = original.try_exists().unwrap_or_else(|err| err.kind() == std::io::ErrorKind::PermissionDenied);
-            let resolved = if present {
-                Some(original.clone())
-            } else {
-                rename_map.get(&path_str).and_then(|new_rel| repo_root.map(|root| root.join(new_rel))).filter(|candidate| candidate.exists())
-            };
+            let present = |file: &&PathBuf| file.try_exists().unwrap_or_else(|err| err.kind() == std::io::ErrorKind::PermissionDenied);
+            let resolved = candidates.iter().find(present).cloned().or_else(|| {
+                let renamed = renames.iter().filter_map(|(root, renamed)| Some(root.join(renamed.get(&path_str)?)));
+                renamed.into_iter().find(|candidate| candidate.exists())
+            });
             let in_scope = |path: &Path| scope.is_empty() || is_under_any(path, &scope);
 
             let Some(file) = resolved else {
-                if options.prune_dead && in_scope(&original) {
+                if options.prune_dead && candidates.iter().any(|candidate| in_scope(candidate)) {
                     plan.push((code_ref, AnchorChange::Remove));
                 }
                 continue;
@@ -236,7 +233,7 @@ pub fn run_anchor_pass(
                 }
                 continue;
             }
-            let rel = repo_relative_display(&file);
+            let rel = roots.display(&file);
             if let Some(line) = orig_line
                 && candidates.contains(&line)
             {

@@ -11,7 +11,7 @@ use crate::services::scan_anchor_service::{AnchorPassOptions, AnchorWriter, DEFA
 use crate::services::scan_service::{
     EXTERNAL_KEY, FindingCheck, STATUS_CREATED, STATUS_FAILED, STATUS_SKIPPED, local_task_exists, refresh_status, update_summary,
 };
-use crate::utils::paths::scanned_file_display;
+use crate::utils::paths::ScanRoots;
 use crate::utils::scan::{
     ScanConfigSnapshot, configured_line_scanner, merge_signal_words, replace_line_contents, scan_config_from_manager, validate_source_write, write_source,
 };
@@ -28,6 +28,7 @@ struct FindingOutcome {
 /// What every finding of one run shares.
 struct FindingRun<'a> {
     resolver: &'a TasksDirectoryResolver,
+    repositories: &'a ScanRoots,
     renderer: &'a OutputRenderer,
     args: &'a ScanArgs,
     check: FindingCheck<'a>,
@@ -41,7 +42,7 @@ struct FindingRun<'a> {
 impl FindingRun<'_> {
     /// Create or refresh the task of one finding. An error concerns this
     /// line only and leaves neither a task nor a changed source.
-    fn apply(&self, writer: &mut AnchorWriter, entry: &scanner::Reference) -> Result<FindingOutcome, String> {
+    fn apply(&self, writer: &mut AnchorWriter<'_>, entry: &scanner::Reference) -> Result<FindingOutcome, String> {
         let json = matches!(self.renderer.format, crate::output::OutputFormat::Json);
         let contents = std::fs::read_to_string(&entry.file_path).map_err(|err| err.to_string())?;
         let (line, comment) = self.check.comment(entry, &contents)?;
@@ -64,7 +65,7 @@ impl FindingRun<'_> {
         }
 
         validate_source_write(&entry.file_path)?;
-        let rel = scanned_file_display(&entry.file_path, &self.resolver.path);
+        let rel = self.repositories.display(&entry.file_path);
         let add_args = crate::cli::AddArgs {
             // Same title as the REST scan, never an empty one (DEV-285).
             title: crate::services::scan_service::coerce_entry_title(&entry.title, &rel, entry.line_number),
@@ -94,7 +95,7 @@ impl FindingRun<'_> {
 
     /// Reference the source line from the new task, then write the task's
     /// key into it. Returns the new line.
-    fn link_source(&self, writer: &mut AnchorWriter, entry: &scanner::Reference, contents: &str, task_id: &str) -> Result<String, String> {
+    fn link_source(&self, writer: &mut AnchorWriter<'_>, entry: &scanner::Reference, contents: &str, task_id: &str) -> Result<String, String> {
         writer.refresh(self.check.line_scanner, &entry.file_path, contents, task_id, entry.line_number).map_err(|err| err.to_string())?;
         let (new_line, updated) = self.keyed_source(entry, contents, task_id)?;
         write_source(&entry.file_path, contents, &updated).map_err(|err| format!("Failed to write {}: {err}", entry.file_path.display()))?;
@@ -112,7 +113,7 @@ impl FindingRun<'_> {
 
     /// Movement/relocation resilience: the task of an existing key keeps a
     /// code reference for this file and line.
-    fn refresh(&self, writer: &mut AnchorWriter, entry: &scanner::Reference, contents: &str, key: String) -> Result<FindingOutcome, String> {
+    fn refresh(&self, writer: &mut AnchorWriter<'_>, entry: &scanner::Reference, contents: &str, key: String) -> Result<FindingOutcome, String> {
         let skipped = |reason: &str| Ok(FindingOutcome { status: STATUS_SKIPPED, task_id: None, message: Some(reason.to_string()) });
         if !local_task_exists(&self.resolver.path, &key) {
             return skipped(EXTERNAL_KEY);
@@ -224,7 +225,8 @@ impl CommandHandler for ScanHandler {
         let json = matches!(renderer.format, crate::output::OutputFormat::Json);
         let mut findings: Vec<serde_json::Value> = Vec::new();
         let mut summary = ScanSummary::default();
-        let mut writer = AnchorWriter::new(&_resolver.path, args.dry_run);
+        let repositories = ScanRoots::for_command(&_resolver.path);
+        let mut writer = AnchorWriter::new(&_resolver.path, &repositories, args.dry_run);
         if all_results.is_empty() {
             if !json {
                 renderer.emit_success("No TODO comments found.");
@@ -242,6 +244,7 @@ impl CommandHandler for ScanHandler {
             let project = effective_project.clone().unwrap_or_else(|| crate::project::get_effective_project_name(_resolver));
             let run = FindingRun {
                 resolver: _resolver,
+                repositories: &repositories,
                 renderer,
                 args: &args,
                 check: FindingCheck::new(&line_scanner, &_resolver.path, &project, args.strip_attributes.unwrap_or(cfg_strip)),
@@ -261,7 +264,7 @@ impl CommandHandler for ScanHandler {
                 });
                 update_summary(&mut summary, outcome.status);
                 findings.push(serde_json::json!({
-                    "file": scanned_file_display(&entry.file_path, &_resolver.path),
+                    "file": repositories.display(&entry.file_path),
                     "line": entry.line_number,
                     "title": entry.title,
                     "key": (!entry.uuid.is_empty()).then_some(&entry.uuid),
@@ -300,8 +303,8 @@ impl CommandHandler for ScanHandler {
                 "summary": summary,
                 "findings": findings,
                 "warnings": warnings,
-                "partial_files": partial_files.iter().map(|partial| serde_json::json!({ "file": scanned_file_display(&partial.file_path, &_resolver.path), "lines": partial.lines })).collect::<Vec<_>>(),
-                "unread_files": unread_files.iter().map(|unread| serde_json::json!({ "file": scanned_file_display(&unread.file_path, &_resolver.path), "reason": unread.reason })).collect::<Vec<_>>(),
+                "partial_files": partial_files.iter().map(|partial| serde_json::json!({ "file": repositories.display(&partial.file_path), "lines": partial.lines })).collect::<Vec<_>>(),
+                "unread_files": unread_files.iter().map(|unread| serde_json::json!({ "file": repositories.display(&unread.file_path), "reason": unread.reason })).collect::<Vec<_>>(),
             }));
         } else {
             for warning in &warnings {
@@ -376,7 +379,7 @@ impl ScanHandler {
     fn refresh_bare_mentions(
         resolver: &TasksDirectoryResolver,
         renderer: &OutputRenderer,
-        writer: &mut AnchorWriter,
+        writer: &mut AnchorWriter<'_>,
         line_scanner: &scanner::Scanner,
         mentions: &[scanner::Reference],
     ) -> Vec<String> {
@@ -419,7 +422,7 @@ impl ScanHandler {
     fn reanchor_with_before_apply(
         resolver: &crate::workspace::TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
-        writer: &mut AnchorWriter,
+        writer: &mut AnchorWriter<'_>,
         scope: &[PathBuf],
         prune_dead: bool,
         before_apply: impl FnMut(&str) -> LoTaRResult<()>,
@@ -431,21 +434,7 @@ impl ScanHandler {
         // Listed again: the scan may have started a project.
         let projects = crate::utils::project::workspace_prefixes(&resolver.path);
         let line_scanner = configured_line_scanner(&projects, ctx.config.scan_ticket_patterns.as_deref(), ctx.config.scan_enable_ticket_words, &[], &[]);
-        // From outside any repository, the references of the paths given in the
-        // tasks' repository count from its root (DEV-2392).
-        let tasks_repo = || {
-            let root = std::fs::canonicalize(crate::workspace::code_repo_root(&resolver.path)?).ok()?;
-            let holds = |path: &PathBuf| std::fs::canonicalize(path).is_ok_and(|path| path.starts_with(&root));
-            (!scope.is_empty() && scope.iter().all(holds)).then_some(root)
-        };
-        let repo_root = std::env::current_dir().ok().and_then(|cwd| crate::utils::git::find_repo_root(&cwd)).or_else(tasks_repo);
-        let report = run_anchor_pass(
-            writer,
-            &line_scanner,
-            repo_root.as_deref(),
-            &AnchorPassOptions { scope, prune_dead, window: DEFAULT_RELOCATION_WINDOW },
-            before_apply,
-        )?;
+        let report = run_anchor_pass(writer, &line_scanner, &AnchorPassOptions { scope, prune_dead, window: DEFAULT_RELOCATION_WINDOW }, before_apply)?;
         for message in report.messages(writer.dry_run()) {
             renderer.emit_info(format_args!("{}", message));
         }
@@ -455,7 +444,7 @@ impl ScanHandler {
 
 #[cfg(test)]
 mod reanchor_tests {
-    use super::{AnchorWriter, ScanHandler};
+    use super::{AnchorWriter, ScanHandler, ScanRoots};
     use crate::errors::LoTaRResult;
     use crate::output::{LogLevel, OutputFormat, OutputRenderer};
     use crate::types::ReferenceEntry;
@@ -497,7 +486,8 @@ mod reanchor_tests {
             let original_cwd = std::env::current_dir().unwrap();
             std::env::set_current_dir(self.temp.path()).unwrap();
             let renderer = OutputRenderer::new(OutputFormat::Text, LogLevel::Error);
-            let mut writer = AnchorWriter::new(&self.tasks_dir(), false);
+            let repositories = ScanRoots::for_command(&self.tasks_dir());
+            let mut writer = AnchorWriter::new(&self.tasks_dir(), &repositories, false);
             let result = ScanHandler::reanchor_with_before_apply(&self.resolver, &renderer, &mut writer, &[], false, before_apply);
             std::env::set_current_dir(&original_cwd).unwrap();
             result

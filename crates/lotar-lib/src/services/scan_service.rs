@@ -8,7 +8,7 @@ use crate::services::scan_anchor_service::{AnchorPassOptions, AnchorWriter, DEFA
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::types::{CustomFields, custom_value_string};
-use crate::utils::paths::scanned_file_display;
+use crate::utils::paths::ScanRoots;
 use crate::utils::scan::{
     InlineAttrs, ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, replace_line_contents, scan_config_from_manager,
     strip_bracket_attributes, validate_source_write, write_source,
@@ -169,6 +169,7 @@ impl ScanService {
 
         let projects = crate::utils::project::workspace_prefixes(&resolver.path);
 
+        let repositories = ScanRoots::for_project(&resolver.path);
         let mut all_results = Vec::new();
         let mut all_mentions = Vec::new();
         let mut partial_files = Vec::new();
@@ -192,14 +193,10 @@ impl ScanService {
             all_results.extend(results);
             all_mentions.extend(mentions);
             partial_files.extend(
-                scan.partial_files()
-                    .iter()
-                    .map(|partial| ScanPartialFile { file: scanned_file_display(&partial.file_path, &resolver.path), lines: partial.lines.clone() }),
+                scan.partial_files().iter().map(|partial| ScanPartialFile { file: repositories.display(&partial.file_path), lines: partial.lines.clone() }),
             );
             unread_files.extend(
-                scan.unread_files()
-                    .iter()
-                    .map(|unread| ScanUnreadFile { file: scanned_file_display(&unread.file_path, &resolver.path), reason: unread.reason.clone() }),
+                scan.unread_files().iter().map(|unread| ScanUnreadFile { file: repositories.display(&unread.file_path), reason: unread.reason.clone() }),
             );
         }
         partial_files.sort_by(|a, b| a.file.cmp(&b.file));
@@ -227,7 +224,7 @@ impl ScanService {
 
         let mut entries = Vec::new();
         let mut storage = if dry_run { None } else { Some(Storage::new(&resolver.path.clone())) };
-        let mut writer = AnchorWriter::new(&resolver.path, dry_run);
+        let mut writer = AnchorWriter::new(&resolver.path, &repositories, dry_run);
         // An entry's status, action and message after refreshing the ticket `key` names.
         let mut refresh = |path: &Path, source: &str, key: &str, line: usize| match writer.refresh(&line_scanner, path, source, key, line) {
             Ok((_, refresh)) => {
@@ -238,7 +235,7 @@ impl ScanService {
         };
 
         for entry in all_results {
-            let rel_path = scanned_file_display(&entry.file_path, &resolver.path);
+            let rel_path = repositories.display(&entry.file_path);
             if !is_target(&target_keys, &rel_path, &entry) {
                 continue;
             }
@@ -399,7 +396,7 @@ impl ScanService {
         // create tasks and never edit source; they only anchor existing tasks.
         // Runs after the entry loop so tasks created in this run are anchored too.
         for mention in all_mentions {
-            let rel_path = scanned_file_display(&mention.file_path, &resolver.path);
+            let rel_path = repositories.display(&mention.file_path);
             if !is_target(&target_keys, &rel_path, &mention) {
                 continue;
             }
@@ -458,14 +455,12 @@ impl ScanService {
         // remove dead ones within the requested paths. Without it the REST
         // scan only refreshes anchors at the findings it processed.
         if reanchor {
-            let repo_root = crate::workspace::code_repo_root(&resolver.path);
             // Listed again: the scan may have started a project.
             let line_scanner = line_scanner_for(&crate::utils::project::workspace_prefixes(&resolver.path));
             // Tasks may exist by now: the response still lists them.
             match run_anchor_pass(
                 &mut writer,
                 &line_scanner,
-                repo_root.as_deref(),
                 &AnchorPassOptions { scope: &anchor_scope, prune_dead: true, window: DEFAULT_RELOCATION_WINDOW },
                 |_| Ok(()),
             ) {

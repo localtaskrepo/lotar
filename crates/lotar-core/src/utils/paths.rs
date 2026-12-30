@@ -70,27 +70,73 @@ pub fn repo_relative_display(path: &Path) -> String {
     path.display().to_string()
 }
 
-/// The path of a scanned file in code references, findings and titles
-/// (DEV-2392). A relative `path` counts from the working folder and is written
-/// relative to the repository that folder is in, else to the one the code of
-/// `tasks_dir` is in. In neither, it stays as given.
-pub fn scanned_file_display(path: &Path, tasks_dir: &Path) -> String {
-    from_working_repo(path, tasks_dir).map_or_else(|| repo_relative_display(path), |relative| relative.display().to_string())
+/// The repositories whose roots the code references of a scan count from
+/// (DEV-2392, DEV-2396). Naming a file and finding it again use the same ones,
+/// so a scan never loses the reference it just saved.
+pub struct ScanRoots {
+    /// Where references are looked up; the first that has the file counts.
+    roots: Vec<PathBuf>,
+    /// Names files outside `roots`, but no reference is looked up there.
+    naming_only: Option<PathBuf>,
+    /// References may also count from the working folder.
+    working_folder: bool,
 }
 
-fn from_working_repo(path: &Path, tasks_dir: &Path) -> Option<PathBuf> {
-    if path.is_absolute() {
-        return None;
+impl ScanRoots {
+    /// For a command: the repository it runs in, unless the tasks belong to
+    /// one inside that; outside any repository, the one of the tasks.
+    pub fn for_command(tasks_dir: &Path) -> Self {
+        let working = working_repo();
+        let tasks = crate::workspace::code_repo_root(tasks_dir);
+        let working_folder = working.is_none();
+        let (roots, naming_only) = match (working, tasks) {
+            (Some(working), Some(tasks)) if is_inside(&tasks, &working) => (vec![tasks, working], None),
+            (Some(working), tasks) => (vec![working], tasks),
+            (None, tasks) => (tasks.into_iter().collect(), None),
+        };
+        Self { roots, naming_only, working_folder }
     }
-    let cwd = std::env::current_dir().ok()?;
-    let given = cwd.join(path);
-    let real = std::fs::canonicalize(&given).ok()?;
-    // Behind a symlink, `..` is the parent of the folder the link names.
-    let file = Some(without_dots(&given)).filter(|file| std::fs::canonicalize(file).is_ok_and(|same| same == real)).unwrap_or(real);
-    [crate::utils::git::find_repo_root(&cwd), crate::workspace::code_repo_root(tasks_dir)]
-        .into_iter()
-        .flatten()
-        .find_map(|root| crate::utils::git::repo_relative_path(&root, &file))
+
+    /// For a server: the repository of the project's tasks. The folder the
+    /// server runs in may belong to another project.
+    pub fn for_project(tasks_dir: &Path) -> Self {
+        let roots: Vec<PathBuf> = crate::workspace::code_repo_root(tasks_dir).into_iter().collect();
+        Self { working_folder: roots.is_empty(), roots, naming_only: working_repo() }
+    }
+
+    /// The path of a scanned file in code references, findings and titles. A
+    /// file in none of the repositories keeps a relative path as given.
+    pub fn display(&self, path: &Path) -> String {
+        self.relative(path).map_or_else(|| repo_relative_display(path), |relative| relative.display().to_string())
+    }
+
+    fn relative(&self, path: &Path) -> Option<PathBuf> {
+        let given = std::env::current_dir().ok()?.join(path);
+        let real = std::fs::canonicalize(&given).ok()?;
+        // Behind a symlink, `..` is the parent of the folder the link names.
+        let file = Some(without_dots(&given)).filter(|file| std::fs::canonicalize(file).is_ok_and(|same| same == real)).unwrap_or(real);
+        self.roots.iter().chain(&self.naming_only).find_map(|root| crate::utils::git::repo_relative_path(root, &file))
+    }
+
+    /// The repositories references are looked up in.
+    pub fn roots(&self) -> &[PathBuf] {
+        &self.roots
+    }
+
+    /// The files the path of a reference may name, the likeliest first.
+    pub fn candidates(&self, reference: &str) -> Vec<PathBuf> {
+        let working = self.working_folder.then(|| PathBuf::from(reference));
+        self.roots.iter().map(|root| root.join(reference)).chain(working).collect()
+    }
+}
+
+fn working_repo() -> Option<PathBuf> {
+    crate::utils::git::find_repo_root(&std::env::current_dir().ok()?)
+}
+
+/// Whether the folder `inner` is below `outer`, not the same one.
+fn is_inside(inner: &Path, outer: &Path) -> bool {
+    crate::utils::git::repo_relative_path(outer, inner).is_some_and(|relative| !relative.as_os_str().is_empty())
 }
 
 /// `path` with its `.` and `..` parts resolved by name, not on disk.
