@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T14:24:13.616313+00:00
-modified: 2026-12-30T14:37:43.985523+00:00
+modified: 2026-12-30T14:45:44.065309+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -58,6 +58,7 @@ comments:
     - **Passed before and after, as guards:** `another_moment_is_a_change` and `other_dates_and_texts_are_compared_as_text`
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
 description: |-
   A mapped Jira date-and-time field is compared as text. When the ticket writes a moment with another UTC offset than Jira returns, every `lotar push` sends the field again and counts the ticket as updated, although nothing changed. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API; not tried on a real Jira site.
 
@@ -138,4 +139,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-30T14:45:44.065309+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar push drops numbers and true/false values from a custom list field, and the next pull deletes them from the ticket
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T14:18:03.037406+00:00
-modified: 2026-12-30T14:29:48.505048+00:00
+modified: 2026-12-30T14:45:11.543795+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -41,6 +41,32 @@ comments:
     - command: npm run test:changed
       result: passed
     next: Review; lotar commits the worktree when this job ends
+- date: 2026-12-30T14:45:02.783164+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `80da60b7e` against the ticket, related work and recent main history. No findings or follow-ups. Clean worktree.
+    - Confirmed all four new `provider_tests.rs` tests failed before the fix. GitHub and Jira mocks cover complete lists, skipped pulls, real label changes and nested-item warnings.
+    - Checked `fields.rs`, `payloads.rs`, `pull.rs` and `docs/help/sync.md`. Keeping unsent nested items prevents the next pull deleting them. With only nested items, `when_empty: clear` still clears remote labels and now warns.
+    - Worktree setup succeeded. All 276 targeted Rust tests, four link tests and lint including `zizmor` passed.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests
+    - command: cargo nextest run --cargo-profile dev (sync, docs, help)
+      result: passed
+      reason: 190 + 86 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Merge via automation
+  job: job-20261230T142704.502Z-20
 references:
 - file: crates/lotar-lib/src/services/sync_service/fields.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabc32c8c92b808c27174970a0444d9f9969ec18690331ef62d4663dabd444adc
@@ -148,4 +174,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A768089bba1093fcff4d02fc28b4c82f33cfff29de706166817ab567e5bac389a
+- at: 2026-12-30T14:45:11.135630+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-30T14:45:11.543795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
 fix_provider: claude

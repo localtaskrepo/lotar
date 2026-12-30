@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T13:39:14.369632+00:00
-modified: 2026-12-30T14:28:04.544921+00:00
+modified: 2026-12-30T14:44:32.267595+00:00
 relationships:
   depends_on:
   - DEV-2399
@@ -31,6 +31,7 @@ comments:
     - **Next:** when both are done, rebase onto `main` and start with the failing test.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accccd908e4beff8a70d75282c18e3232a163cdfb5dc533fe864b64f2e412d349
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b1ae359e3990c8c4b1b7c43001b39e75bb56441bf7521d929428896aae38294
 description: |-
   Found while testing DEV-2399, which left it as it was: it covers scans outside a repository, of the repositories below the tasks folder.
 
@@ -110,4 +111,9 @@ history:
   - field: tags
     old: scan, spare, waits
     new: scan, spare
+- at: 2026-12-30T14:44:32.267595+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b1ae359e3990c8c4b1b7c43001b39e75bb56441bf7521d929428896aae38294
 fix_provider: claude

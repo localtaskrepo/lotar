@@ -1,0 +1,65 @@
+title: lotar git hooks install refuses ./.githooks or the absolute path of the same folder and says its hooks would stop running
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T14:44:55.887322+00:00
+modified: 2026-12-30T14:45:56.185167+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2412
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c6d5a1d8891cf09b3fd3c3c885da2238cf8a0f2f38313b7b03f8518c10b9caa
+description: |-
+  `lotar git hooks install` compares `core.hooksPath` with the text `.githooks`. When git already uses that same folder under another spelling, the command fails and says the hooks "would stop running", which is false. Found in the spare pass DEV-2412.
+
+  ## Seen
+  `lotar` 0.18.0-next.104, scratch repository with an executable `.githooks/pre-commit` that prints `REPO HOOK RAN`:
+
+  1. Set the local `core.hooksPath` to `./.githooks`, `.githooks/` or the absolute path of the repository's `.githooks`. `git commit` prints `REPO HOOK RAN` each time.
+  2. `lotar git hooks install` exits 1 each time: "core.hooksPath is currently set to './.githooks' in the local git config (.git/config). Its hooks would stop running in this repository. Re-run with --force to use '.githooks' here."
+  3. With the absolute path in the worktree config (`git config --worktree`), it fails also with `--force` and tells you to remove the value, although the right hooks run.
+
+  ## Cause
+  `handle_hooks_install` in `crates/lotar-lib/src/cli/handlers/git.rs` tests `current.path == desired_path`, a text comparison. The check after writing (`current.path != desired_path`) does the same.
+
+  ## Done when
+  - [ ] A `core.hooksPath` that leads to the `.githooks` folder of the checkout the command runs in counts as configured, from any config scope: `./.githooks`, `.githooks/`, the absolute path, and a path through a symlink. A relative path is read from the checkout's root, as git does
+  - [ ] The answer is then the same as for `.githooks`: exit 0, `state` `unchanged` (`dry_run` with `--dry-run`), scripts made executable except with `--dry-run`, and the git config stays as it is; `previous` gives the value as written
+  - [ ] A path to another folder is refused as today, also the `.githooks` of another checkout: in a linked worktree, the main checkout's absolute path. So are an empty value and a folder that doesn't exist
+  - [ ] The check after writing uses the same comparison
+  - [ ] Tests in `crates/lotar-lib/tests/git_hooks_install_test.rs` that failed before the fix cover the spellings, the worktree config and the linked worktree
+  - [ ] `docs/help/git.md` ("If it already equals `.githooks`") says that other spellings of the same folder count
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T14:44:57.427560+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:45:15.812115+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T14:45:16.333069+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:45:51.781919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:45:56.185167+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c6d5a1d8891cf09b3fd3c3c885da2238cf8a0f2f38313b7b03f8518c10b9caa

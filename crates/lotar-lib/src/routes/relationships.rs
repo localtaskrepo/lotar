@@ -31,8 +31,11 @@ fn query_number(req: &HttpRequest, key: &str) -> Result<Option<usize>, HttpRespo
     query_text(req, key)?.map(|value| value.parse::<usize>().map_err(|_| bad_request(format!("{key} must be a non-negative integer")))).transpose()
 }
 
+/// Task filters go inside `filters`, so their names are unknown here (DEV-2406).
+const GRAPH_PARAMS: &[&str] = &["project", "task_id", "depth", "max_nodes", "kinds", "include_isolated", "filters"];
+
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/relationships/graph", |req| {
+    api_server.register_read("/api/relationships/graph", GRAPH_PARAMS, |req| {
         let request = (|| {
             Ok::<_, HttpResponse>(RelationshipGraphRequest {
                 project: query_text(req, "project")?,

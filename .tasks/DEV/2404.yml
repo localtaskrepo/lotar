@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T14:02:27.663046+00:00
-modified: 2026-12-30T14:28:16.848271+00:00
+modified: 2026-12-30T14:45:07.102805+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -113,6 +113,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1585b09f85caf71aca37d0964e901869ae63f236496941397ee23cbe16095258
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec24cc7904655b08992e4951f5f246a70851020e19642cf951dbec9e74d126b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01770b50b1d27a36faf1c6ac2e2d58fc5e3711cad8d1be8764d757338e6b9000
 description: |-
   An excluded filter that lost its value, such as `-tag:`, leaves nothing out, and the commands with `--select` then change every ticket without a message. This happens easily in a script: `--select "status:todo -tag:$KEEP"` with `KEEP` unset. The same mistake with a misspelled filter (`-asignee:bob`) is refused since DEV-2063 and DEV-2068, and `-tag=` is refused as `Add a value for "tag"`. Only the colon form slips through. Found in the spare pass DEV-2403.
 
@@ -244,4 +245,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-30T14:45:07.102805+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01770b50b1d27a36faf1c6ac2e2d58fc5e3711cad8d1be8764d757338e6b9000
 fix_provider: claude

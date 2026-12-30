@@ -236,8 +236,10 @@ fn every_interface_gives_the_same_children() {
             1,
             "--filter {term}"
         );
-        let graph = rest("/api/relationships/graph", "query", &term);
-        assert!(graph.to_string().contains("APP-2"), "graph {term}: {graph}");
+        let graph = rest("/api/relationships/graph", "filters", &json!({"query": term}).to_string());
+        let matching: Vec<&str> =
+            graph["data"]["nodes"].as_array().unwrap().iter().filter(|node| node["matches_filter"] == true).map(|node| node["id"].as_str().unwrap()).collect();
+        assert_eq!(matching, ["APP-2"], "graph {term}: {graph}");
         let selected = lotar_at(&a).text_ok(&["edit", "--select", &term, "--priority", "High", "--dry-run"]);
         assert!(selected.contains("APP-2") && !selected.contains("APP-3"), "--select {term}: {selected}");
     }

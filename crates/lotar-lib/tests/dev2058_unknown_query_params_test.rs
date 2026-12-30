@@ -10,8 +10,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 
 /// Reads that take task filters: any other name is a custom field there.
-const TASK_FILTER_READS: &[&str] =
-    &["/api/tasks/list", "/api/tasks/export", "/api/insights", "/api/relationships/graph", "/api/sprints/backlog", "/api/releases/backlog"];
+const TASK_FILTER_READS: &[&str] = &["/api/tasks/list", "/api/tasks/export", "/api/insights", "/api/sprints/backlog", "/api/releases/backlog"];
 
 /// Read by the connection loop, not by `ApiServer`.
 const SERVED_OUTSIDE_API_SERVER: &[&str] = &["/api/events", "/api/openapi.json"];
@@ -87,6 +86,17 @@ fn a_misspelled_parameter_is_named_with_the_ones_the_read_takes() {
         ("/api/agent-usage", vec![("zeta", "1"), ("projct", "CD")], "Unknown parameter 'projct': use group, split, project, ticket, since, until"),
         ("/api/jobs/transcript", vec![("session", "s")], "Unknown parameter 'session': use id, after, limit"),
         ("/api/usage", vec![("provider", "claude")], "Unknown parameter 'provider': this endpoint takes none"),
+        // Its task filters go inside `filters` (DEV-2406).
+        (
+            "/api/relationships/graph",
+            vec![("porject", "XYZ")],
+            "Unknown parameter 'porject': use project, task_id, depth, max_nodes, kinds, include_isolated, filters",
+        ),
+        (
+            "/api/relationships/graph",
+            vec![("project", "DEMO"), ("status", "Done")],
+            "Unknown parameter 'status': use project, task_id, depth, max_nodes, kinds, include_isolated, filters",
+        ),
     ] {
         assert_eq!(api.get(path, &query), (400, message.to_string()), "{path}");
     }
@@ -155,6 +165,7 @@ fn a_hub_names_the_parameter_before_it_picks_a_folder() {
     for (path, message) in [
         ("/api/tasks/get?task_id=1", "Unknown parameter 'task_id': use id, project, include_deleted"),
         ("/api/tasks/history?id=1&porject=SECOND", "Unknown parameter 'porject': use id, limit, project"),
+        ("/api/relationships/graph?status=Done", "Unknown parameter 'status': use project, task_id, depth, max_nodes, kinds, include_isolated, filters"),
         // Known names, or a read with task filters: the routing error stays.
         ("/api/tasks/get?id=1", "A hub request needs a fully qualified task ID or project prefix"),
         ("/api/tasks/list?task_id=1", "A hub request needs a fully qualified task ID or project prefix"),

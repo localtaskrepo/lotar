@@ -1,12 +1,56 @@
 title: 'Spare pass (2026-12-29, round 21): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-30T14:26:27.909211+00:00
-modified: 2026-12-30T14:29:12.975147+00:00
+modified: 2026-12-30T14:45:17.197886+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-2413
+  - DEV-123
+comments:
+- date: 2026-12-30T14:45:06.287152+00:00
+  author: claude
+  text: |-
+    One small bug found and filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2413** (Low): `lotar git hooks install` fails when git already uses the repository's `.githooks` under another spelling, such as `./.githooks` or the absolute path. It says the hooks would stop running, though they run. Reproduced with real commits.
+    - **Test coverage, read for the first time in these rounds** (CI run of 2026-12-30 09:35 UTC): 88 % of the web UI's lines run in unit tests. Lowest among the files with the most untested lines: `ConfigTagColorsField.vue` (42 %), `api/client.ts` (43 %) and `ConfigAppearanceSection.vue` (49 %). Browser smoke tests aren't counted there, and they do cover the tag colours, so I filed no test ticket.
+    - **Tried in scratch projects, no other bug found:** `verify` (also `--staged`), due dates, effort, history and diff, and wrong input to the MCP sprint tools.
+    - **Too small for a ticket:** `mcp/server/handlers/sprints.rs` reads the sprint argument in two near-identical functions. The input check in front of them keeps the difference harmless.
+    - **Known housekeeping, left alone:** worktree `DEV-1471` and branch `agent/DEV-2234` are merged and can go; `.tasks/DEV/automation.yml` is 6 commits behind the standard copy.
+    - **Dependencies for the monthly pass:** `jsdom`, `vue-router`, `vue-tsc`, `minimatch`, and `mermaid` 13 (major). TypeScript 7 waits in DEV-123.
+    - **Not covered:** the web UI in a browser, sync, agent jobs.
+
+    Filed: DEV-2413
+  report:
+    checks:
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known housekeeping findings; one ticket lookup (DEV-2194) timed out after 300 s
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: 0 open
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 1 known moderate alert (minimatch, dev only), for the monthly dependency pass
+    - command: npm run lint:gates:js (knip, jscpd)
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: the checks were run directly
+    next: None here; DEV-2413 waits for the planner
+  job: job-20261230T142633.803Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06dd8633e4877bf5fe576d0938f35725d1d62715f82d78fb9975983610e2652a
 description: |-
@@ -57,3 +101,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06dd8633e4877bf5fe576d0938f35725d1d62715f82d78fb9975983610e2652a
+- at: 2026-12-30T14:44:56.382317+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2413"]}'
+- at: 2026-12-30T14:45:06.644699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-30T14:45:17.197886+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
