@@ -1,17 +1,76 @@
 title: 'Rule dialog: saving a rule with nested or mixed any/all conditions drops some or turns and into or'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T06:32:36.040506+00:00
-modified: 2026-12-30T06:40:25.634159+00:00
+modified: 2026-12-30T06:53:58.329475+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2368
+  - DEV-2373
+comments:
+- date: 2026-12-30T06:46:23.936722+00:00
+  author: claude
+  text: |-
+    The rule dialog no longer changes what nested or mixed all/any conditions mean: it keeps them, or shows the rule as YAML-only.
+
+    - **YAML-only, with a reason:** an `any` entry with several conditions (also two fields in one `changes`), and an `any` beside an `all` or other fields.
+    - **Still editable, now saved in full:** `type: Bug` beside `all: [{status: Done}]` is saved as an `all` with both. An `any` with a single entry is treated as "and".
+    - **No longer editable:** only rules the dialog would have saved wrongly.
+    - **Summary:** a version condition reads "release has a version in >=0.15". It also lost the and/or difference; now "(status is Done and type is Bug) or priority is High".
+    - **Files:** `view/utils/automationRules.ts`, `view/utils/automationText.ts`, tests in `automationRules.roundtrip.spec.ts`, one line in `docs/help/automation.md`. LoTaR commits them when this job ends.
+    - **Overlap:** DEV-2368 (`4ebc75a73`, merging) changes the same files. It merges without conflict. None with main.
+    - **Found on the way:** a condition with an empty value (`reporter: ''`) is dropped on save, filed as [DEV-2373](https://lotar.pyxzl.net/task/DEV-2373).
+  report:
+    checks:
+    - command: 'vitest: failing first, then test:changed UI unit specs (147 files, 2173 tests)'
+      result: passed
+    - command: vitest automation specs + vue-tsc on this work merged with agent/DEV-2368
+      result: passed
+    - command: npm run lint, all steps except zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox blocks uv's cache; no workflow file changed
+    - command: test:changed smoke specs
+      result: not_run
+      reason: no browser starts in the sandbox (all 66 failures are browserType.launch)
+    next: Review, then merge; run the smoke specs outside the sandbox
+- date: 2026-12-30T06:53:48.048781+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Commit `2c277bd18` does what "Done when" asks. Nothing blocking, no new tickets.
+
+    - **The four rules:** three are now YAML-only with a reason, and Edit is off for them. `type: Bug` beside `all: [{status: Done}]` stays editable and is saved with both conditions.
+    - **Same meaning in the engine:** `automation_matching.rs` joins fields, `all` and `any` with "and", so the saved form and the new summary text match how rules fire.
+    - **Still editable:** only an `any` with several entries, where the dialog would have saved a different meaning, became YAML-only.
+    - **Tests fail without the fix:** with the two source files from `main`, 10 of the 28 tests in the spec fail; with the fix all pass.
+    - **Browser tests, which the fix agent couldn't run:** `test:changed` passes here, 2177 unit and 68 smoke tests.
+    - **Screenshots:** none asked for. The change is in rule logic and summary text, no page, component or style changed.
+    - **Merge:** no text conflict with `main` or with DEV-2368 (`5d2a14b97`), which edits the same files. I didn't run the tests on the two combined.
+    - **Split:** DEV-2373 (conditions with an empty value) has its own "Done when" and is outside what this ticket asked.
+  report:
+    checks:
+    - command: vitest automationRules.roundtrip.spec.ts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: ran lint:frontend, lint:js, fmt:js:check, lint:gates:js and lint:workflows (with zizmor), all passed; no Rust file changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261230T064735.476Z-139
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affbc2008cc98e15246e8d18a02e046cebbe1b99f2f564a5019b1e7f040fdfa61
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53965aa54fad3f106266a94fe3480427f23899152cbb36d2702a04940e564620
 description: |-
   Saving a rule in the web rule editor can change what its conditions mean, without a warning. Found while doing DEV-2368; checked with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`), which reported no unsupported reason for any of these:
 
@@ -23,10 +82,10 @@ description: |-
   Small one in the same place: a `version` condition is described as "(condition)" in the summary (`describeCondition`, `view/utils/automationText.ts`; seen in the code, not tried).
 
   ## Done when
-  - [ ] Each of the four rules above keeps its meaning when it is opened, updated and saved, or is shown as YAML-only with a reason
-  - [ ] Rules the editor can show today stay editable
-  - [ ] The summary puts a `version` condition in words
-  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
+  - [x] Each of the four rules above keeps its meaning when it is opened, updated and saved, or is shown as YAML-only with a reason
+  - [x] Rules the editor can show today stay editable
+  - [x] The summary puts a `version` condition in words
+  - [x] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
 tags:
 - health
 - spare
@@ -60,3 +119,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affbc2008cc98e15246e8d18a02e046cebbe1b99f2f564a5019b1e7f040fdfa61
+- at: 2026-12-30T06:46:10.058138+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2373"]}'
+- at: 2026-12-30T06:46:23.645484+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-30T06:47:26.774427+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T06:50:23.533355+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53965aa54fad3f106266a94fe3480427f23899152cbb36d2702a04940e564620
+- at: 2026-12-30T06:53:57.253606+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-30T06:53:58.329475+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

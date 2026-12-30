@@ -1,15 +1,16 @@
 title: 'File viewer: Shift-click inside a selected line range doesn''t shorten it'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T05:18:20.496282+00:00
-modified: 2026-12-30T06:25:56.129134+00:00
+modified: 2026-12-30T06:47:56.996510+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2353
+  - DEV-2365
+  - DEV-1523
 comments:
 - date: 2026-12-30T05:36:36.985183+00:00
   author: claude
@@ -130,6 +131,44 @@ comments:
       reason: no control or markup changed
     next: Merge
   job: job-20261230T062142.745Z-8
+- date: 2026-12-30T06:45:38.205563+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2357` is in `main`.
+
+    - Rebased `agent/DEV-2357` onto `main` (`976aa14a1a87`): `311e2e4abd7b`
+    - Waited 45 s after CI for the merge of DEV-2365 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `311e2e4abd7b`: https://github.com/localtaskrepo/lotar/actions/runs/52694691509
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2357` onto `main` (`09fd5cc7f303`): `52d476853b25`
+    - The CI run passed on `311e2e4abd7b`, and the rebase onto `main` was clean: `52d476853b25` landed without a new run
+    - Fast-forwarded `main` to `52d476853b25`
+    - Amended the pending `.tasks` changes into the merged commit: `49eb553d11c3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 49eb553d1
+      what: 'DEV-2357 File viewer: Shift-click inside a selected line range doesn''t shorten it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52694691509, on `311e2e4abd7b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52694691509, on `311e2e4abd7b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52694691509, on `311e2e4abd7b` before a clean rebase'
+- date: 2026-12-30T06:47:15.162976+00:00
+  author: automation
+  text: DEV-2357 is on main (`@localtaskrepo/lotar` at `49eb553d1`, `step lotar` at `49eb553d1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 49eb553d11c355dd86a0959c9ed90e9362563bfc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A963279f6f3dcaf2228b8e629b58d27f7107d663b773142cc479d8ef0aa888880
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c1af50e137d11d7d2a451ce95dd47961d94e6fdfa1454371a34d4917a173bdd
@@ -159,6 +198,8 @@ references:
 - attachment: file-viewer-shorten-before-light-1920.9e84ff14638fca313b7427d8b3fe0d1a.png
 - attachment: file-viewer-shorten-before-light-390.91ba40941b31bae4be86856703707cce.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac28558d32324da58e315a6e3d2654135e36c04a0882b145f8aa9339a6a63c851
+releases:
+- 34
 description: |-
   In the web file viewer, Shift-click on a line number selects a range (`docs/help/serve.md`, File references). Once a range exists it can only grow: a Shift-click inside it changes nothing.
 
@@ -355,5 +396,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, ui, review-passed
+    new: spare, ui
+- at: 2026-12-30T06:45:39.458661+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2365"]}'
+- at: 2026-12-30T06:45:41.921752+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
+- at: 2026-12-30T06:47:12.437546+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T06:47:21.691340+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T06:47:28.017166+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-30T06:47:32.890608+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T06:47:55.385452+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T06:47:56.996510+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
     new: spare, ui
 fix_provider: claude

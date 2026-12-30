@@ -1,18 +1,69 @@
 title: 'Config page: searching settings for ''tag colours'' finds nothing, though the setting is there'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-30T06:15:06.348451+00:00
-modified: 2026-12-30T06:42:34.848393+00:00
+modified: 2026-12-30T06:48:47.252923+00:00
 effort: 2.21pt
 relationships:
+  blocks:
+  - DEV-2372
   related:
   - DEV-2366
   - DEV-2372
+comments:
+- date: 2026-12-30T06:48:30.467741+00:00
+  author: claude
+  text: |-
+    Searching the Config page for `tag colours` or `colour` now finds the setting, in global and project scope.
+
+    - **Fix:** `view/components/ConfigSearch.vue` also reads a setting's label when it sits in a header row, but never one that belongs to a setting nested inside. Picking the result opens "Tags & fields" and scrolls to it; the "Project"/"Global" badge stays out of the name.
+    - **Test:** `view/__tests__/ConfigView.sections.spec.ts` goes through every section in both scopes and names any setting the search misses. Before the fix it named exactly one: tag colours. The file now uses the real rules editor instead of a stub, so its settings are covered too.
+    - **Other results unchanged:** old and new build compared in Chromium with every word on the page (633 searches global, 463 project). Only "Tag colours" was added.
+    - **Also fixed:** on phones the results list ran off the right edge and cut the section name. Below 480 px wide it now opens to the left (checked at 320 to 430 px).
+    - **Found, not fixed here:** `type aliases` finds nothing either, for another reason: DEV-2372.
+    - No overlap with main. No guidance correction needed.
+
+    Screenshots (project scope; the 390 px ones are one screen high):
+    - config-search, before: [light 1920](attachment:config-search-before-light-1920.8d8e386bcd255e1e8b3609e11553185c.png), [light 1440](attachment:config-search-before-light-1440.1d2098d2f85ba684c5692d8c2fb43937.png), [light 390](attachment:config-search-before-light-390.0d9bcba13fdfdaa3645ba4749e86411a.png), [dark 1920](attachment:config-search-before-dark-1920.1486d29fdd8a9813fc1199fbb657f448.png), [dark 1440](attachment:config-search-before-dark-1440.1a00a53678974c9ae89716191d096fe2.png), [dark 390](attachment:config-search-before-dark-390.b3734a5c4da7f7941ab60f444c9dfa98.png)
+    - config-search, after: [light 1920](attachment:config-search-after-light-1920.fabd1d42bd209c259a604bd5ca4d6f38.png), [light 1440](attachment:config-search-after-light-1440.b2487cbff8ba2d0df36ce339b122a3a3.png), [light 390](attachment:config-search-after-light-390.285be4b9a976cd335ddbeb06dc6c25fc.png), [dark 1920](attachment:config-search-after-dark-1920.a27a6807f0d2b880825ad37b1df8a8d9.png), [dark 1440](attachment:config-search-after-dark-1440.1d50fa7e47365e43ae0d23c92d7fbf2b.png), [dark 390](attachment:config-search-after-dark-390.edf183e0be2688a39e73b8d8435aa6dd.png)
+    - config-search-picked, new: [light 1920](attachment:config-search-picked-new-light-1920.857a95113f1eae29c08cd06e20ca8e62.png), [light 1440](attachment:config-search-picked-new-light-1440.daea45c202b43345f31d6f8e87ff1e86.png), [light 390](attachment:config-search-picked-new-light-390.78eabca9968dd7294816d44e1f22af54.png), [dark 1920](attachment:config-search-picked-new-dark-1920.66a364b136a8b73848aeb3f9319c3ff6.png), [dark 1440](attachment:config-search-picked-new-dark-1440.0129d1578afb0de2185378bd55f7a206.png), [dark 390](attachment:config-search-picked-new-dark-390.8072e98da735fd168f0c2b6360a3368b.png)
+  report:
+    commits:
+    - hash: 34341690d
+      what: search finds settings whose label is in a header row; results list fits on phones
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261230T061739.007Z-119
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
+- attachment: config-search-after-dark-1440.1d50fa7e47365e43ae0d23c92d7fbf2b.png
+- attachment: config-search-after-dark-1920.a27a6807f0d2b880825ad37b1df8a8d9.png
+- attachment: config-search-after-dark-390.edf183e0be2688a39e73b8d8435aa6dd.png
+- attachment: config-search-after-light-1440.b2487cbff8ba2d0df36ce339b122a3a3.png
+- attachment: config-search-after-light-1920.fabd1d42bd209c259a604bd5ca4d6f38.png
+- attachment: config-search-after-light-390.285be4b9a976cd335ddbeb06dc6c25fc.png
+- attachment: config-search-before-dark-1440.1a00a53678974c9ae89716191d096fe2.png
+- attachment: config-search-before-dark-1920.1486d29fdd8a9813fc1199fbb657f448.png
+- attachment: config-search-before-dark-390.b3734a5c4da7f7941ab60f444c9dfa98.png
+- attachment: config-search-before-light-1440.1d2098d2f85ba684c5692d8c2fb43937.png
+- attachment: config-search-before-light-1920.8d8e386bcd255e1e8b3609e11553185c.png
+- attachment: config-search-before-light-390.0d9bcba13fdfdaa3645ba4749e86411a.png
+- attachment: config-search-picked-new-dark-1440.0129d1578afb0de2185378bd55f7a206.png
+- attachment: config-search-picked-new-dark-1920.66a364b136a8b73848aeb3f9319c3ff6.png
+- attachment: config-search-picked-new-dark-390.8072e98da735fd168f0c2b6360a3368b.png
+- attachment: config-search-picked-new-light-1440.daea45c202b43345f31d6f8e87ff1e86.png
+- attachment: config-search-picked-new-light-1920.857a95113f1eae29c08cd06e20ca8e62.png
+- attachment: config-search-picked-new-light-390.78eabca9968dd7294816d44e1f22af54.png
 description: |-
   The search box on the Config page doesn't find the tag colour setting: `tag colours` and `colour` both answer "No settings match.", though the setting is on the page under **Tags & fields**.
 
@@ -26,10 +77,10 @@ description: |-
 
   ## Done when
 
-  - [ ] Searching `tag colours` or `colour` on the Config page lists "Tag colours" under "Tags & fields", in global and project scope; picking it opens the section and scrolls to the setting.
-  - [ ] The badge that says where a value comes from stays out of the result's name.
-  - [ ] A test checks every section in both scopes: each setting on the page is either found by its own label or contains settings that are. It fails before the fix, so the next setting with a nested label is caught.
-  - [ ] Other search results stay as they are.
+  - [x] Searching `tag colours` or `colour` on the Config page lists "Tag colours" under "Tags & fields", in global and project scope; picking it opens the section and scrolls to the setting.
+  - [x] The badge that says where a value comes from stays out of the result's name.
+  - [x] A test checks every section in both scopes: each setting on the page is either found by its own label or contains settings that are. It fails before the fix, so the next setting with a nested label is caught.
+  - [x] Other search results stay as they are.
 tags:
 - ui
 - spare
@@ -73,3 +124,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2372"]}'
+- at: 2026-12-30T06:46:30.742112+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2372"]}'
+- at: 2026-12-30T06:48:10.731298+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-search-after-dark-1440.1d50fa7e47365e43ae0d23c92d7fbf2b.png, attachment:config-search-after-dark-1920.a27a6807f0d2b880825ad37b1df8a8d9.png, attachment:config-search-after-dark-390.edf183e0be2688a39e73b8d8435aa6dd.png, attachment:config-search-after-light-1440.b2487cbff8ba2d0df36ce339b122a3a3.png, attachment:config-search-after-light-1920.fabd1d42bd209c259a604bd5ca4d6f38.png, attachment:config-search-after-light-390.285be4b9a976cd335ddbeb06dc6c25fc.png, attachment:config-search-before-dark-1440.1a00a53678974c9ae89716191d096fe2.png, attachment:config-search-before-dark-1920.1486d29fdd8a9813fc1199fbb657f448.png, attachment:config-search-before-dark-390.b3734a5c4da7f7941ab60f444c9dfa98.png, attachment:config-search-before-light-1440.1d2098d2f85ba684c5692d8c2fb43937.png, attachment:config-search-before-light-1920.8d8e386bcd255e1e8b3609e11553185c.png, attachment:config-search-before-light-390.0d9bcba13fdfdaa3645ba4749e86411a.png, attachment:config-search-picked-new-dark-1440.0129d1578afb0de2185378bd55f7a206.png, attachment:config-search-picked-new-dark-1920.66a364b136a8b73848aeb3f9319c3ff6.png, attachment:config-search-picked-new-dark-390.8072e98da735fd168f0c2b6360a3368b.png, attachment:config-search-picked-new-light-1440.daea45c202b43345f31d6f8e87ff1e86.png, attachment:config-search-picked-new-light-1920.857a95113f1eae29c08cd06e20ca8e62.png, attachment:config-search-picked-new-light-390.78eabca9968dd7294816d44e1f22af54.png
+- at: 2026-12-30T06:48:11.212599+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T06:48:12.023579+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T06:48:13.071672+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T06:48:13.878007+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T06:48:47.252923+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

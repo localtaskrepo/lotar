@@ -1,17 +1,36 @@
 title: 'Config page: searching settings for ''type aliases'' finds nothing, though the three alias lists are there'
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T06:42:22.767166+00:00
-modified: 2026-12-30T06:43:57.520159+00:00
+modified: 2026-12-30T06:48:14.939778+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-2370
   related:
   - DEV-2370
+comments:
+- date: 2026-12-30T06:46:36.724550+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2370 to merge; nothing changed yet.
+
+    - The test this ticket must extend, "leaves no setting out of the search", exists only in DEV-2370's commit `df5bdce93` on `agent/DEV-2370`, not on `main`.
+    - Both fixes change the same lines: `collect()` in `view/components/ConfigSearch.vue`. DEV-2370 moves the selector into a `SETTINGS` constant, which this fix extends.
+
+    Plan once DEV-2370 is on `main` (rebase first):
+    - Add `.alias-section` to `SETTINGS`; read its name from `.alias-title h4`, which leaves out the source badge beside it.
+    - Add `.alias-section` to the settings that test checks, requiring each list to be found itself, and see it fail before the fix.
+    - Test the three searches in global and project scope: name, section, picking opens and scrolls to the list, badge not in the name.
+    - Take before and after screenshots of the search results: light and dark, 1920, 1440 and 390 px.
+  job: job-20261230T064403.374Z-138
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab728339be9d022c42d03208b903dab67bc4200627a8a5cb554d5203439d32be2
 description: |-
-  Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `df5bdce93` (DEV-2370), and the same before it.
+  Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `34341690d` (DEV-2370), and the same before it.
 
   ## Cause
 
@@ -26,6 +45,7 @@ description: |-
 tags:
 - ui
 - spare
+- waits
 custom_fields:
   provider: claudeAgent
 history:
@@ -50,3 +70,37 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T06:45:45.838099+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:46:10.114889+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab728339be9d022c42d03208b903dab67bc4200627a8a5cb554d5203439d32be2
+- at: 2026-12-30T06:46:30.742278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2370"]}'
+- at: 2026-12-30T06:46:35.386275+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, waits
+- at: 2026-12-30T06:47:02.791455+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-30T06:48:14.939778+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+fix_provider: claude

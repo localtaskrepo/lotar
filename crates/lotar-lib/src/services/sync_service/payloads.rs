@@ -247,7 +247,7 @@ pub(super) fn apply_jira_field(
             }
         }
         "description" => {
-            let text = value.to_string_value().unwrap_or_default();
+            let text = value.to_multiline_value().unwrap_or_default();
             fields.insert(field.to_string(), jira_text_to_adf(&text));
         }
         "issuetype" => {
@@ -324,7 +324,7 @@ pub(super) fn apply_github_field(payload: &mut GithubIssuePayload, field: &str, 
     match field_lower.as_str() {
         "title" => payload.title = value.to_string_value(),
         // An empty body clears the issue's text; `None` leaves it.
-        "body" | "description" => payload.body = Some(value.to_string_value().unwrap_or_default()),
+        "body" | "description" => payload.body = Some(value.to_multiline_value().unwrap_or_default()),
         "state" | "status" => payload.state = value.to_string_value().map(github_state),
         "state_reason" => payload.state_reason = value.to_string_value(),
         "labels" => {
@@ -388,7 +388,7 @@ pub(super) fn filter_jira_payload_against_issue(issue: &JsonValue, payload: &mut
         } else if field.eq_ignore_ascii_case("description") || is_jira_document(value) {
             // Through ADF and back, as the pulled text goes in a push, so
             // spacing that ADF doesn't keep is no difference.
-            read_jira_field(issue, field).map(|text| FieldValue::String(jira_adf_to_text(&jira_text_to_adf(&text.to_string_value().unwrap_or_default()))))
+            read_jira_field(issue, field).map(|text| FieldValue::String(jira_adf_to_text(&jira_text_to_adf(&text.to_multiline_value().unwrap_or_default()))))
         } else {
             read_jira_field(issue, field)
         };

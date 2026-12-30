@@ -1383,6 +1383,49 @@ mod empty_fields {
         }
     }
 
+    /// DEV-2364: the first line's indent is part of a code block.
+    #[test]
+    fn a_code_block_at_the_start_of_a_description_survives_a_push_and_a_pull() {
+        let text = "    code first\n    second\n\npara";
+        let document = json!({"type": "doc", "version": 1, "content": [
+            {"type": "codeBlock", "content": [{"type": "text", "text": "code first\nsecond"}]},
+            {"type": "paragraph", "content": [{"type": "text", "text": "para"}]},
+        ]});
+        for (provider, sent, pulled) in [(SyncProvider::Github, json!(text), text), (SyncProvider::Jira, document, "```\ncode first\nsecond\n```\n\npara")] {
+            let field = description_field(provider);
+            for (before, after) in [("", ""), (" \n\r\n", "  \n\n")] {
+                let (_temp, resolver, remote) = mapped(provider, vec![("description", detail(field, None, &[]))]);
+                let create = TaskCreate { description: Some(format!("{before}{text}{after}")), ..Default::default() };
+                let id = task(&resolver, provider, true, create);
+                let api = issue_api(provider, "old", &[]);
+                let writes = vec![json!({field: sent})];
+                assert_eq!(push(&resolver, &remote, &api, &id), writes, "{provider:?}");
+                assert_eq!(pulled_description(&resolver, &remote, &api, &id).as_deref(), Some(pulled), "{provider:?}");
+                assert_eq!(push(&resolver, &remote, &api, &id), writes, "{provider:?}: nothing to send after the pull");
+            }
+        }
+    }
+
+    #[test]
+    fn a_push_sends_an_edit_of_only_the_first_lines_indent() {
+        let (plain, code) = ("code first\n\npara", "    code first\n\npara");
+        for provider in PROVIDERS {
+            for (old, new) in [(plain, code), (code, plain)] {
+                let field = description_field(provider);
+                let (_temp, resolver, remote) = mapped(provider, vec![("description", detail(field, None, &[]))]);
+                let id = task(&resolver, provider, true, TaskCreate::default());
+                let api = issue_api(provider, old, &[]);
+                pull(&resolver, &remote, &api, &id);
+                assert_eq!(push(&resolver, &remote, &api, &id), Vec::<JsonValue>::new(), "{provider:?} {old:?}: right after the pull");
+
+                let update = TaskUpdate { description: Some(new.into()), ..Default::default() };
+                TaskService::update(&mut Storage::new(&resolver.path), &id, update).unwrap();
+                let sent = if provider == SyncProvider::Jira { jira_text_to_adf(new) } else { json!(new) };
+                assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({field: sent})], "{provider:?} {new:?}");
+            }
+        }
+    }
+
     #[test]
     fn skip_leaves_the_remote_description() {
         for provider in PROVIDERS {
@@ -2495,6 +2538,17 @@ mod jira_field_kinds {
 
         let api = site(both(&jira_text_to_adf(&text.to_uppercase())), ok(field_list()));
         assert_eq!(setup.push(&api).0, both(&document), "a change of case counts, as in a description");
+    }
+
+    #[test]
+    fn paragraph_text_that_starts_with_a_code_block_stays_one() {
+        let setup = paragraphs(None, Some("    code first\n    second"));
+        let api = site(both(&jira_text_to_adf("code first\n    second")), ok(field_list()));
+        let code = json!({"type": "codeBlock", "content": [{"type": "text", "text": "code first\nsecond"}]});
+        assert_eq!(setup.push(&api), (both(&json!({"type": "doc", "version": 1, "content": [code]})), Vec::new()));
+        let fenced = "```\ncode first\nsecond\n```";
+        assert_eq!(setup.pull(&api), (json!({"notes": fenced, "owner": fenced}), Vec::new()));
+        setup.assert_push_has_nothing_to_send(&api);
     }
 
     #[test]

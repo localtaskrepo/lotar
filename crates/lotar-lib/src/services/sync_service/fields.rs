@@ -27,6 +27,18 @@ impl FieldValue {
         }
     }
 
+    /// Text of several lines, without the blank lines and spaces around it. The
+    /// first line keeps its indent, which can make it a code block (DEV-2364).
+    pub(super) fn to_multiline_value(&self) -> Option<String> {
+        let FieldValue::String(value) = self else {
+            return self.to_string_value();
+        };
+        let text = value.trim_end();
+        let blank = &text[..text.len() - text.trim_start().len()];
+        let first_line = blank.rfind('\n').map_or(0, |end| end + 1);
+        (!text.is_empty()).then(|| text[first_line..].to_string())
+    }
+
     pub(super) fn to_list_value(&self) -> Vec<String> {
         match self {
             FieldValue::String(value) => {
@@ -51,11 +63,14 @@ pub(super) fn field_values_match(a: &FieldValue, b: &FieldValue) -> bool {
 
 /// Free text keeps its case. Line endings and blank space around the text
 /// don't count, nor do line breaks in a title, which a pull puts on one line.
+/// The indent of a description's first line does.
 pub(super) fn text_values_match(field: &str, a: &FieldValue, b: &FieldValue) -> bool {
-    let is_title = matches!(field.to_ascii_lowercase().as_str(), "title" | "summary");
+    let field = field.to_ascii_lowercase();
     let normalize = |value: &FieldValue| {
-        let text = value.to_string_value().unwrap_or_default().replace("\r\n", "\n");
-        if is_title { crate::storage::task::single_line_title(text) } else { text }
+        let is_description = matches!(field.as_str(), "body" | "description");
+        let text = if is_description { value.to_multiline_value() } else { value.to_string_value() };
+        let text = text.unwrap_or_default().replace("\r\n", "\n");
+        if matches!(field.as_str(), "title" | "summary") { crate::storage::task::single_line_title(text) } else { text }
     };
     normalize(a) == normalize(b)
 }

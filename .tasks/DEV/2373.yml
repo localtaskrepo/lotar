@@ -1,0 +1,53 @@
+title: 'Rule dialog: saving a rule drops a condition with an empty value, such as reporter: '''''
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:46:09.309756+00:00
+modified: 2026-12-30T06:54:56.264986+00:00
+relationships:
+  related:
+  - DEV-2371
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d89390c0fe9f028319951a66212e3f58249c1418041fc07e2472f40da54a807
+description: |-
+  Found while doing DEV-2371, with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`); neither rule gave an unsupported reason:
+
+  - `all: [{reporter: ''}, {status: Done}]` is saved as `status: Done`: the `reporter` condition is gone, so the rule fires more often.
+  - `changes: {assignee: {from: '', to: '@bot'}}` is saved without its `from`.
+
+  The rows are dropped because an empty value also means "not filled in yet" (`buildFieldConditionFromDraft`, `buildWhenEntries`).
+
+  ## Done when
+  - [ ] Both rules keep their meaning when opened and saved, or show as YAML-only with a reason
+  - [ ] A row the user left empty is still not saved
+  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
+tags:
+- health
+- spare
+custom_fields:
+  finding: ui:automation-empty-condition
+history:
+- at: 2026-12-30T06:48:33.154796+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T06:48:34.251269+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T06:54:52.410787+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:54:56.264986+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d89390c0fe9f028319951a66212e3f58249c1418041fc07e2472f40da54a807
