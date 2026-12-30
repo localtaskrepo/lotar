@@ -235,3 +235,44 @@ fn a_reference_to_an_outer_file_follows_its_rename() {
     scan(&repo.root, &tasks, &["c.ts", "--reanchor"]);
     assert_eq!(references(&tasks), ["c.ts#1"]);
 }
+
+/// The path may belong to the file outside the scan, so only a scan of both
+/// places can tell that it is dead.
+#[test]
+fn a_narrow_scan_keeps_the_reference_of_an_outer_file_that_moved() {
+    for inner in [None, Some(PLAIN)] {
+        let (repo, tasks) = same_names(PLAIN, PLAIN);
+        fs::write(repo.root.join("b.ts"), LIVE).unwrap();
+        scan(&repo.root, &tasks, &[]);
+        assert_eq!(references(&tasks), ["b.ts#1"]);
+        fs::rename(repo.root.join("b.ts"), repo.root.join("c.ts")).unwrap();
+        if let Some(inner) = inner {
+            fs::write(repo.sub.join("b.ts"), inner).unwrap();
+        }
+        scan(&repo.root, &tasks, &["vendor/sub", "--reanchor"]);
+        assert_eq!(references(&tasks), ["b.ts#1"], "narrow scan, inner file {inner:?}");
+        scan(&repo.root, &tasks, &["--reanchor"]);
+        assert_eq!(references(&tasks), ["c.ts#1"], "full scan, inner file {inner:?}");
+    }
+}
+
+#[test]
+fn a_narrow_scan_in_the_nested_repository_keeps_the_reference_of_an_outer_file_that_moved() {
+    let (repo, _) = same_names(LIVE, PLAIN);
+    repo.scan_in(&repo.root, &[]);
+    fs::rename(repo.root.join("a.ts"), repo.root.join("c.ts")).unwrap();
+    repo.scan_in(&repo.sub, &[".", "--reanchor"]);
+    assert_eq!(repo.references(), ["a.ts#1"]);
+    repo.scan_in(&repo.root, &["--reanchor"]);
+    assert_eq!(repo.references(), ["c.ts#1"]);
+}
+
+/// A path that fits one place only is still removed by a narrow scan.
+#[test]
+fn a_narrow_scan_removes_a_dead_reference_under_its_path() {
+    let repo = Nested::new();
+    repo.scan_in(&repo.root, &[]);
+    fs::remove_file(repo.sub.join("a.ts")).unwrap();
+    repo.scan_in(&repo.root, &["vendor/sub", "--reanchor"]);
+    assert!(repo.references().is_empty());
+}

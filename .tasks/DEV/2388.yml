@@ -1,11 +1,10 @@
 title: lotar status assigns you instead of the CODEOWNERS owner when the file says todo for Todo, and lotar status and priority report a change they don't save
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T11:58:45.022874+00:00
-modified: 2026-12-30T12:52:24.595024+00:00
+modified: 2026-12-30T13:15:46.716610+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -19,6 +18,7 @@ relationships:
   - DEV-2394
   - DEV-2390
   - DEV-2392
+  - DEV-1523
 comments:
 - date: 2026-12-30T12:15:10.819184+00:00
   author: claude
@@ -177,12 +177,48 @@ comments:
       reason: merge CI
     next: Rerun merge CI including Windows Binary Sanity and Portable Smoke
   job: job-20261230T125046.270Z-32
+- date: 2026-12-30T13:13:24.084733+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2388` is in `main`.
+
+    - Rebased `agent/DEV-2388` onto `main` (`5850c22c860f`): `5fd6cb040fce`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `5fd6cb040fce`: https://github.com/localtaskrepo/lotar/actions/runs/52753927378
+    - Fast-forwarded `main` to `5fd6cb040fce`
+    - Amended the pending `.tasks` changes into the merged commit: `9e6de75607b7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9e6de7560
+      what: DEV-2388 lotar status assigns you instead of the CODEOWNERS owner when the file says todo for Todo, and lotar status and priority report a change they don't save
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52753927378'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52753927378'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52753927378'
+- date: 2026-12-30T13:15:42.168079+00:00
+  author: automation
+  text: DEV-2388 is on main (`@localtaskrepo/lotar` at `9e6de7560`, `step lotar` at `9e6de7560`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9e6de75607b7daaccbacd92436c66c8f14dcbf1f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a280b767e013569a71f559c8179cc9cdef3b39d003c38cf57bef0192311074e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d407f3fe002b6b37872b002f350acb9dc0e780a32241b18c46aa5d5a7c4709
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21e7547aaa6d078191f091c76c6889ee3e463b71702a4f44b9c4bea1ef683eb2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23a2387fe702b9be187f208c8e29c03ab4b3571964d8036a56b955c31a0d9ef2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1d14e76e8bbe34d535e62d07eae3b7e97ad0cf72316d376d0abd300828ac7f3
+releases:
+- 34
 description: |-
   `lotar status` and `lotar priority` compare the stored value with the configured one letter for letter. A ticket file that says `status: todo` where the project configures `Todo` (saved by an old version, or edited by hand) then gets the wrong owner, and a command that changes nothing reports a change. Found in the spare pass DEV-2387.
 
@@ -215,7 +251,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -370,4 +405,37 @@ history:
   - field: tags
     old: cli, spare, live-pending, review-passed
     new: cli, spare, live-pending
+- at: 2026-12-30T13:15:41.842923+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T13:15:42.407283+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T13:15:42.881317+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-30T13:15:44.030368+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T13:15:46.428839+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T13:15:46.716610+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

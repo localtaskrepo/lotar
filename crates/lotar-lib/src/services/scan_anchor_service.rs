@@ -12,7 +12,8 @@
 //! - A file scan can't read (no permission, not UTF-8): its anchors stay
 //!   (DEV-2041).
 //! - A path that names a file in more than one repository: the first file that
-//!   mentions the ID counts (DEV-2396).
+//!   mentions the ID counts, and only a scan of all these places removes the
+//!   anchor (DEV-2396).
 //! - Pruning (opt-in `reanchor`): an anchor whose file is gone, or whose file
 //!   no longer mentions the ID anywhere, is removed. Anchors at live mentions,
 //!   in any file, are kept, and links, repository files, attachments and
@@ -211,7 +212,7 @@ pub fn run_anchor_pass(
                 None => {
                     let elsewhere = || roots.named_elsewhere(&path_str).filter(|file| may_exist(file));
                     if options.prune_dead
-                        && files.first().is_none_or(|file| in_scope(file))
+                        && roots.places(&path_str).iter().chain(files.first()).all(|file| in_scope(file))
                         && elsewhere().is_none_or(|file| matches!(holds(&file), Held::Nothing))
                     {
                         plan.push((code_ref, AnchorChange::Remove));

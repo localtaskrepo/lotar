@@ -159,7 +159,7 @@ A code reference counts from the root of one repository, also for files in a rep
 
 A file outside these repositories counts from the root of its own repository when given by an absolute path; given by a relative path, it keeps the path as given.
 
-When a file outside the tasks' repository would get the same path as another file, it counts from the root of the tasks' repository, for example `../../a.ts`. For an older reference that fits several files, `--reanchor` looks in each of them and removes it only when none has the ID.
+When a file outside the tasks' repository would get the same path as another file, it counts from the root of the tasks' repository, for example `../../a.ts`. When a reference fits a place in more than one of these repositories (or the current folder), `--reanchor` looks in each and removes it only when none has the ID. A scan of given paths keeps it unless the paths cover all these places, as the comment may have moved outside them; `--reanchor` without paths removes it.
 
 ## Signal words & supported files
 
