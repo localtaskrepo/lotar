@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T12:10:06.714241+00:00
-modified: 2026-12-30T12:25:26.316489+00:00
+modified: 2026-12-30T12:42:48.844220+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -71,6 +71,33 @@ comments:
       reason: no Vue or workflow file changed
     next: Merge
   job: job-20261230T122017.034Z-21
+- date: 2026-12-30T12:42:47.881281+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2392` is in `main`.
+
+    - Rebase onto `main` changed nothing (`8326d4a4e0bc`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `8326d4a4e0bc`: https://github.com/localtaskrepo/lotar/actions/runs/52749567520
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2392` onto `main` (`d47481f819c9`): `d2d89481bf8d`
+    - The CI run passed on `8326d4a4e0bc`, and the rebase onto `main` was clean: `d2d89481bf8d` landed without a new run
+    - Fast-forwarded `main` to `d2d89481bf8d`
+    - Amended the pending `.tasks` changes into the merged commit: `4f6a0fb0509a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4f6a0fb05
+      what: 'DEV-2392 lotar scan from a subfolder saves code references relative to that folder: they name a missing or a wrong file, and tickets get duplicates'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52749567520, on `8326d4a4e0bc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52749567520, on `8326d4a4e0bc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52749567520, on `8326d4a4e0bc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64db84614fce32c570a019a3397a9d1c20fd8a7e26e48521e9c7e4c72d506cd4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57279dff7eaa1cd2d95bfd08d4e7eed23db1b6c37557ddf3716b6f1e0ba7c1d
@@ -109,6 +136,7 @@ description: |-
   - [x] `docs/help/scan.md` and the `[PATHS]` line of `lotar scan -h` say what a scan without paths covers: the current folder. The scope itself doesn't change.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-30T12:10:08.725436+00:00
   actor: claude
@@ -189,4 +217,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-30T12:42:48.844220+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

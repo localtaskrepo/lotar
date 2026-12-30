@@ -185,7 +185,7 @@ lotar task due-date <TASK_ID> [NEW_DATE]
 lotar task relationships <TASK_ID> [--kind <KIND> ...]
 ```
 
-- `--kind` accepts any combination of `depends-on`, `blocks`, `related`, `parent`, `children`, `fixes`, `duplicate-of` (case-insensitive) and filters the output accordingly.
+- `--kind` accepts any combination of `depends-on`, `blocks`, `related`, `parent`, `children`, `fixes`, `duplicate-of` and filters the output accordingly. Any letter case works, and so do `depends_on` and `duplicate_of`, the spelling of ticket files and JSON; the same holds for `--kind` of `add` and `remove` and `--from`/`--to` of `move`.
 - Loads relationships from storage and renders them in text or JSON form.
 
 #### Check and repair

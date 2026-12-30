@@ -342,3 +342,63 @@ fn nested_relationship_parser_enforces_safe_command_shapes() {
     }
     assert!(snapshot(workspace.path()).is_empty());
 }
+
+fn relationships(root: &Path, args: &[&str]) -> String {
+    let output = lotar(root).output_of(&[&["task", "relationships"][..], args].concat());
+    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// DEV-2394: every option that takes a kind accepts any letter case and the
+/// spelling of ticket files and JSON.
+#[test]
+fn dev2394_kinds_accept_any_letter_case_and_the_stored_spelling() {
+    let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let root = sandbox.path();
+    let (a, b) = (create(root, "First"), create(root, "Second"));
+    let stored = |kind: &str| {
+        let output = lotar(root).output_of(&["--format", "json", "task", "relationships", &a, "--kind", kind]);
+        assert!(output.status.success(), "{kind}: {}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8_lossy(&output.stdout).contains(&b)
+    };
+
+    for (add, list, remove) in [
+        ("BLOCKS", "Blocks", "bLOCKS"),
+        ("RELATED", "Related", "RELATED"),
+        ("depends_on", "DEPENDS_ON", "Depends-On"),
+        ("duplicate_of", "DUPLICATE_OF", "Duplicate-Of"),
+    ] {
+        relationships(root, &["add", &a, &b, "--kind", add]);
+        assert!(stored(list), "add --kind {add}, list --kind {list}");
+        relationships(root, &["remove", &a, &b, "--kind", remove]);
+        assert!(!stored(list), "remove --kind {remove}");
+    }
+
+    relationships(root, &["add", &a, &b, "--kind", "blocks"]);
+    for (from, to) in [("BLOCKS", "Depends-On"), ("depends_on", "duplicate_of"), ("DUPLICATE_OF", "Depends_On")] {
+        relationships(root, &["move", &a, &b, "--from", from, "--to", to]);
+        assert!(stored(to) && !stored(from), "move --from {from} --to {to}");
+    }
+}
+
+#[test]
+fn dev2394_an_unknown_kind_is_refused_and_the_listed_values_stay() {
+    const VALUES: &str = "[possible values: depends-on, blocks, related, parent, children, fixes, duplicate-of]";
+    let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let root = sandbox.path();
+    for args in [
+        &["CLI-1", "--kind", "nope"][..],
+        &["add", "CLI-1", "CLI-2", "--kind", "nope"],
+        &["remove", "CLI-1", "CLI-2", "--kind", "nope"],
+        &["move", "CLI-1", "CLI-2", "--from", "nope", "--to", "blocks"],
+        &["move", "CLI-1", "CLI-2", "--from", "blocks", "--to", "nope"],
+    ] {
+        let output = lotar(root).output_of(&[&["task", "relationships"][..], args].concat());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success() && stderr.contains("invalid value 'nope'") && stderr.contains(VALUES), "{args:?}: {stderr}");
+    }
+    for (args, options) in [(&["-h"][..], 1), (&["add", "-h"], 1), (&["remove", "-h"], 1), (&["move", "-h"], 2)] {
+        let help = relationships(root, args);
+        assert_eq!(help.matches(VALUES).count(), options, "{args:?}: {help}");
+    }
+}

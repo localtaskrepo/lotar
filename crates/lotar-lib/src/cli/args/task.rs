@@ -27,12 +27,14 @@ pub enum SortField {
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum, Deserialize)]
 pub enum RelationshipKind {
+    #[value(alias = "depends_on")]
     DependsOn,
     Blocks,
     Related,
     Parent,
     Children,
     Fixes,
+    #[value(alias = "duplicate_of")]
     DuplicateOf,
 }
 
@@ -664,7 +666,7 @@ pub struct TaskRelationshipsArgs {
     pub id: Option<String>,
 
     /// Filter by relationship kind (repeat to include multiple)
-    #[arg(long = "kind", value_enum, requires = "id")]
+    #[arg(long = "kind", value_enum, ignore_case = true, requires = "id")]
     #[serde(default)]
     pub kinds: Vec<RelationshipKind>,
 
@@ -726,7 +728,7 @@ pub enum TaskRelationshipsAction {
         #[serde(default)]
         targets: Vec<String>,
         /// Kind of the links to every TARGET
-        #[arg(long, value_enum, required_unless_present = "AddRelationshipArgs")]
+        #[arg(long, value_enum, ignore_case = true, required_unless_present = "AddRelationshipArgs")]
         kind: Option<RelationshipKind>,
         /// The parent or duplicate a single link replaces
         #[arg(long)]
@@ -742,7 +744,7 @@ pub enum TaskRelationshipsAction {
         /// The task at the other end
         target: String,
         /// Kind of the relationship to remove
-        #[arg(long, value_enum)]
+        #[arg(long, value_enum, ignore_case = true)]
         kind: RelationshipKind,
     },
     /// Change a relationship field relative to the same source and target tasks
@@ -752,10 +754,10 @@ pub enum TaskRelationshipsAction {
         /// The task at the other end
         target: String,
         /// Current kind of the relationship
-        #[arg(long, value_enum)]
+        #[arg(long, value_enum, ignore_case = true)]
         from: RelationshipKind,
         /// New kind of the relationship
-        #[arg(long, value_enum)]
+        #[arg(long, value_enum, ignore_case = true)]
         to: RelationshipKind,
         /// The parent or duplicate the change replaces
         #[arg(long)]
