@@ -1,15 +1,15 @@
 title: 'Web filter bar: a second exclusion of the same field (-status:done, then -status:todo) replaces the first'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T16:14:09.990620+00:00
-modified: 2026-12-30T17:02:58.908677+00:00
+modified: 2026-12-30T17:35:51.305427+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2433
+  - DEV-1523
 comments:
 - date: 2026-12-30T16:54:52.486717+00:00
   author: claude
@@ -92,6 +92,40 @@ comments:
       reason: the merge runs them
     next: merge
   job: job-20261230T165729.046Z-3
+- date: 2026-12-30T17:32:25.899644+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2435` is in `main`.
+
+    - Rebased `agent/DEV-2435` onto `main` (`af1f248d688a`): `241dd006de62`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `241dd006de62`: https://github.com/localtaskrepo/lotar/actions/runs/52800092084
+    - Fast-forwarded `main` to `241dd006de62`
+    - Amended the pending `.tasks` changes into the merged commit: `fb4fa2562190`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: fb4fa2562
+      what: 'DEV-2435 Web filter bar: a second exclusion of the same field (-status:done, then -status:todo) replaces the first'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52800092084'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52800092084'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52800092084'
+- date: 2026-12-30T17:35:46.746567+00:00
+  author: automation
+  text: DEV-2435 is on main (`@localtaskrepo/lotar` at `fb4fa2562`, `step lotar` at `fb4fa2562`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: fb4fa2562190efa81bac752f366a96d149d38749
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: view/composables/filter-bar/useFilterFields.ts#73-139
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A653bb98c9a49c9136ba3f07f9db39bbe9045594c7037d8a37a99ac37ed6e21f2
@@ -128,6 +162,8 @@ references:
 - attachment: viewport-tasks-before-dark-390.2746e304359d2b2620d6b9ce31f5a31a.png
 - attachment: viewport-tasks-before-light-390.96cf89fa4a4ff49e9afbacd84c790528.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A253e0a0f6a527f423c08d7c162d45771bbffdd5f842eff8ef865b7782a7e1812
+releases:
+- 34
 description: |-
   In the web filter bar, a second exclusion of the same field replaces the first one. Someone who leaves out `done` tickets and then also leaves out `todo` tickets gets the `done` tickets back, without a message. Found by the spare pass DEV-2433 on 2026-12-30.
 
@@ -412,5 +448,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, web-ui, spare, review-passed
+    new: ui, web-ui, spare
+- at: 2026-12-30T17:32:27.047264+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, web-ui, spare
+    new: ui, web-ui, spare, live-pending
+- at: 2026-12-30T17:35:46.452219+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T17:35:47.033251+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T17:35:47.577002+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, spare, live-pending
+    new: ui, web-ui, spare, live-closing
+- at: 2026-12-30T17:35:48.890757+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T17:35:50.972953+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T17:35:51.305427+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, spare, live-closing
     new: ui, web-ui, spare
 fix_provider: claude

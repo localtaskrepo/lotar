@@ -171,14 +171,16 @@ fn rest_refuses_an_ended_job_the_server_still_holds() {
         let req = AgentJobCreateRequest { ticket_id: ticket.into(), prompt: "go".into(), agent: Some(agent.into()), ..Default::default() };
         AgentJobService::start_job_with_tasks_dir(req, &ws.fixtures.tasks_root).unwrap().id
     };
+    // `job_settled` alone is also true before the job's worker starts.
+    let ended = |id: &str| AgentJobService::job_settled(id) && AgentJobService::get_job(id).is_some_and(|job| job.finished_at.is_some());
     let quick = start("TEST-1", "quick");
-    wait_until("the job's end", || AgentJobService::job_settled(&quick));
+    wait_until("the job's end", || ended(&quick));
     assert_rest_refuses(&quick, "completed");
 
     let slow = start("TEST-2", "slow");
     let (code, answer) = rest_cancel(&slow);
     assert_eq!((code, &answer["data"]["cancelled"], &answer["data"]["job"]["status"]), (200, &json!(true), &json!("cancelled")), "{answer}");
-    wait_until("the cancelled job's end", || AgentJobService::job_settled(&slow));
+    wait_until("the cancelled job's end", || ended(&slow));
     assert_rest_refuses(&slow, "cancelled");
 }
 
