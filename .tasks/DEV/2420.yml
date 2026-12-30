@@ -1,12 +1,53 @@
 title: 'Spare pass (2026-12-29, round 24): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-30T15:15:48.028602+00:00
-modified: 2026-12-30T15:24:51.195737+00:00
+modified: 2026-12-30T15:31:09.885698+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-2423
+comments:
+- date: 2026-12-30T15:30:50.253255+00:00
+  author: claude
+  text: |-
+    Health pass finished: one new bug filed, no code changed, nothing to commit or merge.
+
+    - **New: DEV-2423** (Low). `lotar add` guesses a tag from folders like `apps/<name>`, but also looks at folders above the repository. A repo stored in `apps/myrepo` gets the tag `myrepo` on every ticket.
+    - **Security**: no open GitHub alerts. `npm audit` shows one moderate alert (`minimatch`), already known and left for the monthly dependency pass.
+    - **Housekeeping**: `repos.ts` lists 4 items, which I left alone: one commit on main not pushed yet, the merged worktree `DEV-1471`, the merged branch `agent/DEV-2234`, and `.tasks/DEV/automation.yml` 6 commits behind the standards copy.
+    - **Also tried in scratch projects, no clear bug**: due dates, search, sprints, releases, comments, archive, statistics, config editing and the REST API.
+    - **Not covered**: the web UI in a browser, and which npm or cargo packages are outdated.
+
+    Filed: DEV-2423
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 4 housekeeping findings, listed above
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 1 known moderate alert (minimatch)
+    - command: npm run lint:gates:js
+      result: not_run
+      reason: it ran, but its exit code was not recorded; 8 unused exported types and 3.26 % duplicated lines, as in earlier rounds
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2423 waits as Todo for a fix agent
+  job: job-20261230T151552.647Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af241cd5176c5974f6eb3b583e9a89dd151df76ad2dbca1be306de6052743100d
 description: |-
@@ -57,3 +98,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af241cd5176c5974f6eb3b583e9a89dd151df76ad2dbca1be306de6052743100d
+- at: 2026-12-30T15:30:25.382206+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2423"]}'
+- at: 2026-12-30T15:31:09.885698+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

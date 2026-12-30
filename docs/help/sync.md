@@ -227,7 +227,7 @@ A pulled status, priority or type must exist in the project. If it does not, tha
 
 A push sends the numbers and true/false values of a custom field, also those in a list, as text: `[7, true, core]` becomes the labels `7`, `true` and `core`. A pull keeps them as the task writes them while the issue has them. A nested list or map in a list can't be sent: the push leaves it out with a warning and sends the other items, and a pull keeps it in the task.
 
-A push compares each mapped field with the issue and sends only what differs. In titles, descriptions and custom text fields, a change from lower to upper case counts. Labels, statuses, people and other names, and values translated through `values`, compare without case. Line endings and blank lines at the start or end of a text don't count.
+A push compares each mapped field with the issue and sends only what differs. In titles, descriptions and custom text fields, a change from lower to upper case counts. Labels, statuses, people and other names, and values translated through `values`, compare without case. A pull follows the same rule: a name that differs only in case stays as the task spells it. Line endings and blank lines at the start or end of a text don't count.
 
 ### Kinds of Jira field
 

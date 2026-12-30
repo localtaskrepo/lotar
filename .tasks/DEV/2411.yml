@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T14:24:22.847714+00:00
-modified: 2026-12-30T15:18:05.298010+00:00
+modified: 2026-12-30T15:27:54.009908+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -131,10 +131,17 @@ comments:
       reason: merge only
     next: Merge; keep both sides in docs/help/sync.md
   job: job-20261230T150004.723Z-5
+- date: 2026-12-30T15:27:52.300028+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2411` onto `main` conflicts in `docs/help/sync.md`; lotar aborted the rebase, `agent/DEV-2411` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cfd7fcfc627e3e6d14575f1029f7f407390051c390807d201625036a9d5470e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a164deb962a78057523e4a5d9c4153f1bad54d42bbbd3b0a91c78d98d4fd7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85eb59bd28ec2432999d4b82a211f0214ebed71908f05570542308a95e9d8086
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65092630893a7d5b35406d8859527520126827fed5b5042c7e9e2eea9e59ad4f
 description: |-
   Sync ignores upper and lower case only for the letters A to Z. A Jira status or person that differs from the mapping or ticket in the case of a letter such as `Ü` or `Å` isn't recognized. `docs/help/sync.md` says statuses, people, labels and other names compare without case. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API.
 
@@ -280,4 +287,9 @@ history:
   - field: tags
     old: sync, spare, review-returned, review-passed
     new: sync, spare, review-returned
+- at: 2026-12-30T15:27:54.009908+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65092630893a7d5b35406d8859527520126827fed5b5042c7e9e2eea9e59ad4f
 fix_provider: claude

@@ -67,10 +67,37 @@ pub(super) fn map_issue_to_local_fields(
             if raw.is_some_and(JsonValue::is_number) && existing_value.as_ref().is_some_and(|existing| same_number(existing, &value)) {
                 continue;
             }
+            let is_text = match provider {
+                SyncProvider::Jira => is_jira_text_field(local_key, &remote_field, raw.unwrap_or(&JsonValue::Null), &detail),
+                SyncProvider::Github => matches!(remote_field.to_ascii_lowercase().as_str(), "title" | "body" | "description"),
+            };
+            let value = match &existing_value {
+                Some(existing) if !is_text => with_local_spelling(value, existing),
+                _ => value,
+            };
             apply_local_value(&mut out, local_key, value);
         }
     }
     out
+}
+
+/// Pulled names as the task spells them: another letter case is no change, as
+/// on a push. The task keeps all its items that are the same name.
+fn with_local_spelling(value: FieldValue, existing: &FieldValue) -> FieldValue {
+    let existing = existing.to_list_value();
+    let held = |name: &str| existing.iter().filter(|item| eq_letters(item, name.trim())).cloned().collect::<Vec<_>>();
+    match value {
+        FieldValue::String(name) => FieldValue::String(held(&name).into_iter().next().unwrap_or(name)),
+        FieldValue::List(names) => FieldValue::List(
+            names
+                .into_iter()
+                .flat_map(|name| {
+                    let held = held(&name);
+                    if held.is_empty() { vec![name] } else { held }
+                })
+                .collect(),
+        ),
+    }
 }
 
 fn is_person_field(local_key: &str) -> bool {

@@ -1,0 +1,44 @@
+title: Removing an attachment without a file extension (README) leaves its file in the store, and the same content is stored twice
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T15:35:30.912357+00:00
+modified: 2026-12-30T15:35:44.986907+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2419
+  related:
+  - DEV-2419
+description: |-
+  Removing an attachment whose name has no extension takes it off the ticket but leaves the file in the store. Found reviewing DEV-2419; the cause is older than that branch.
+
+  Reproduced with a build of `agent/DEV-2419` in a scratch folder:
+
+  - `lotar task reference add upload TST-1 ./README` stores `README.<hash>`. `POST /api/tasks/attachments/remove` for it answers `"deleted":false,"still_referenced":false`, and the file stays in `.tasks/@attachments`.
+  - `.png` (stored `png.<hash>`) and then `画面.png` with the same content store two files, `png.<hash>` and `file.<hash>.png`, instead of sharing one. Removing both names deletes only `file.<hash>.png`.
+
+  Cause: in `crates/lotar-tasks/src/services/attachment_service.rs`, `store_bytes` and `delete_all_by_hash` look for the hash at the end of `file_stem()`. For `README.<hash>` the hash is the extension, so the stem is `README` and never matches. `extract_hash_tag` in the same file handles both forms.
+
+  `a_file_stored_without_its_extension_still_works` in `dev216_attachments_test.rs` misses this: `deleted` is true there because the second copy was deleted.
+
+  ## Done when
+
+  - [ ] A failing test comes first, and checks the files on disk
+  - [ ] Removing the last reference to `name.<hash>` deletes the file and answers `"deleted":true`; while any name still refers to the content, it stays
+  - [ ] The same content uploaded under another name reuses a stored `name.<hash>` instead of storing a second copy
+  - [ ] Names with an extension, and the older `name-<hash>.ext` form, behave as today
+tags:
+- attachments
+history:
+- at: 2026-12-30T15:35:39.690683+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:35:44.986907+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2419"]}'

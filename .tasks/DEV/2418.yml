@@ -1,18 +1,85 @@
 title: Sorting by effort crashes lotar list and stops lotar serve when more than about 20 tickets mix hours and points
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T15:14:21.573999+00:00
-modified: 2026-12-30T15:18:48.760709+00:00
+modified: 2026-12-30T15:37:50.714269+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2417
   - DEV-1814
+  - DEV-2415
+  - DEV-2416
+comments:
+- date: 2026-12-30T15:27:34.489455+00:00
+  author: claude
+  text: |-
+    Sorting by effort no longer crashes, and hours and points no longer mix in the list.
+
+    - **Order:** descending lists hours first, then points; ascending is the reverse. Each group sorts by value. This is the order the ticket proposed; you haven't decided it yourself. To change it, swap the two group numbers in `compare_effort` and the matching line in `view/utils/taskSort.ts`.
+    - **Unchanged:** tickets without a readable effort stay last, and equal efforts sort by ID.
+    - **Tests first:** 64 tickets read in 32 different orders, 60 tickets through the command line, REST and MCP, and a shared list that the web UI sort also runs. All failed before the fix, the two long lists with the reported panic.
+    - **Tried for real:** on a scratch folder of 60 mixed tickets, the installed `lotar list` still stops with exit 134. The new build lists them, and `lotar serve` answered both directions over REST and kept running.
+    - **Other comparisons in `task_query.rs`, checked by reading, no circle found:** priority, status, due date, created and modified, assignee, reporter, title, tags, sprints, releases, type, project, ID, custom fields, version fields, relevance and the exact-ID-first step.
+    - **Not tried:** a hub over several repos. It sorts with the same code.
+    - **Screenshots:** none. No page, component or style changed; only the row order of lists that mix hours and points.
+    - **Overlap:** none with `main` or with the other running tickets (DEV-2415, DEV-2416).
+  report:
+    commits:
+    - hash: 824aa41c9
+      what: sort points and hours in one group each, with tests and help text
+    checks:
+    - command: npm run lint (all parts, run side by side)
+      result: passed
+    - command: cargo nextest (lotar-tasks, task query, effort, sort, help and docs tests)
+      result: passed
+      reason: 367 tests
+    - command: npm run test:ui:agent
+      result: passed
+      reason: 2756 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 153 unit spec files, 1 smoke spec
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261230T151534.746Z-8
+- date: 2026-12-30T15:37:43.328648+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Mixed hours and points sort without a crash, in the order the ticket proposed. No findings, no tickets filed.
+
+    - **Read:** the diff of `824aa41c9`, the ticket and its related tickets, and the recent commits on `main` to the changed files. It merges with `main` without conflicts.
+    - **Tests fail without the fix:** in a scratch copy with the old comparison, the 64-ticket test stops with the reported panic, and the shared sort cases fail in Rust and in the web UI test. I did not rerun the CLI/REST/MCP test on the old code.
+    - **Tried for real:** 60 mixed tickets in a scratch folder. The installed `lotar list --sort-by effort` stops with exit 134. The new build lists all 60 in the right order both ways, and `lotar serve` answers both directions and keeps running.
+    - **Other comparisons in `task_query.rs`:** I read them too, including the ranking, version and ID helpers they call, and found no circle.
+    - **Order:** hours first when descending is still the ticket's proposal, not your decision. It is easy to swap later, so it doesn't block.
+    - **Screenshots:** not needed. No page, component or style changed.
+    - **Not tried:** a hub over several repos. By reading, it sorts with the same code.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (task_query, effort, sort, help, docs; 186 tests)
+      result: passed
+    - command: vitest taskSort.spec.ts (42 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261230T152750.780Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad171c93d646007d1cb25580e02a0413d20f73557bb7f1dc2cf7879a3865ecffc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afffd93320e53e80a13e6da2f4d5e22ff03e48e6bb425266d684d387cea780611
 description: |-
   Sorting by effort crashes lotar when a list holds both hours (`5h`) and points (`3pt`) and has more than about 20 tickets. `lotar list` aborts, and `lotar serve` stops completely: every open web page loses its server until it is restarted.
 
@@ -31,13 +98,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first: a list of 60 or more tickets with mixed hours and points, in several fixed orders, sorts without a panic in both directions
-  - [ ] `lotar list --sort-by effort`, REST `sort_by=effort` and MCP `task_list` give the same order: hours and points each in one group, by value within the group; descending puts hours first, ascending points first
-  - [ ] Tickets without a readable effort stay last in both directions, and equal efforts still break by ID ascending (DEV-1814)
-  - [ ] Lists with only hours or only points keep today's order
-  - [ ] `view/utils/taskSort.ts` gives the same order as the server, with a unit test on the same cases
-  - [ ] The other comparisons in `task_query.rs` are checked for the same kind of circle; the hand-off comment says which were checked
-  - [ ] `docs/help/list.md` says how hours and points sort together
+  - [x] A failing test comes first: a list of 60 or more tickets with mixed hours and points, in several fixed orders, sorts without a panic in both directions
+  - [x] `lotar list --sort-by effort`, REST `sort_by=effort` and MCP `task_list` give the same order: hours and points each in one group, by value within the group; descending puts hours first, ascending points first
+  - [x] Tickets without a readable effort stay last in both directions, and equal efforts still break by ID ascending (DEV-1814)
+  - [x] Lists with only hours or only points keep today's order
+  - [x] `view/utils/taskSort.ts` gives the same order as the server, with a unit test on the same cases
+  - [x] The other comparisons in `task_query.rs` are checked for the same kind of circle; the hand-off comment says which were checked
+  - [x] `docs/help/list.md` says how hours and points sort together
 tags:
 - spare
 custom_fields:
@@ -81,3 +148,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad171c93d646007d1cb25580e02a0413d20f73557bb7f1dc2cf7879a3865ecffc
+- at: 2026-12-30T15:27:26.917289+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:27.968186+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:28.733959+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:30.155716+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:31.503913+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:32.318152+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:33.447970+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:27:35.875809+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2415","DEV-2416"]}'
+- at: 2026-12-30T15:27:49.153456+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T15:33:41.474084+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afffd93320e53e80a13e6da2f4d5e22ff03e48e6bb425266d684d387cea780611
+- at: 2026-12-30T15:37:50.308743+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T15:37:50.714269+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

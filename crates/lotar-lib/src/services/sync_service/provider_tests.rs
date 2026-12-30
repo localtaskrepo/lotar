@@ -3203,6 +3203,78 @@ mod names_with_other_letters {
         assert_eq!(warnings, Vec::<String>::new());
     }
 
+    /// A pull that finds only another letter case skips the task and leaves its file as it was.
+    #[track_caller]
+    fn assert_pull_changes_nothing(setup: &Setup, api: &MockApi) {
+        let file = || fs::read_to_string(setup.resolver.path.join("TEST/1.yml")).unwrap();
+        let before = file();
+        let (report, warnings) = setup.run(api, SyncDirection::Pull);
+        assert_eq!((report.summary.skipped, warnings), (1, Vec::new()), "{:?}", report.entries);
+        assert_eq!(file(), before);
+    }
+
+    #[test]
+    fn a_pull_of_only_another_letter_case_changes_nothing() {
+        let plain = |fields: &[(&'static str, &str)]| fields.iter().map(|(local, field)| (*local, mapped(field, &[]))).collect::<Vec<_>>();
+        let create = || TaskCreate { tags: vec!["über".into()], assignee: Some("ånder".into()), reporter: Some("ann".into()), ..Default::default() };
+
+        let github = Setup::new(SyncProvider::Github, plain(&[("tags", "labels"), ("assignee", "assignees")]), create());
+        assert_pull_changes_nothing(
+            &github,
+            &MockApi::start(|_| ok(json!({"number": 7, "title": "T", "labels": [{"name": "Über"}], "assignees": [{"login": "Ånder"}]}))),
+        );
+
+        let fields =
+            [("tags", "labels"), ("assignee", "assignee"), ("reporter", "reporter"), ("status", "status"), ("priority", "priority"), ("type", "issuetype")];
+        let jira = Setup::new(SyncProvider::Jira, plain(&fields), create());
+        let api = MockApi::start(|_| {
+            ok(json!({"key": "ENG-7", "fields": {
+                "labels": ["Über"], "assignee": {"displayName": "Ånder"}, "reporter": {"displayName": "ANN"},
+                "status": {"name": "TODO"}, "priority": {"name": "MEDIUM"}, "issuetype": {"name": "FEATURE"},
+            }}))
+        });
+        assert_pull_changes_nothing(&jira, &api);
+    }
+
+    #[test]
+    fn a_pull_keeps_the_spelling_of_a_tag_when_another_one_is_new() {
+        let create = TaskCreate { tags: vec!["über".into(), "alt".into()], ..Default::default() };
+        let setup = Setup::new(SyncProvider::Github, vec![("tags", mapped("labels", &[]))], create);
+        assert_eq!(setup.pulled(&github_labels(&["Über", "Neu"])).tags, ["über", "Neu"]);
+    }
+
+    #[test]
+    fn a_pull_compares_custom_names_without_case_and_custom_text_with_it() {
+        let setup = |provider, field: &str, values: &[(&str, &str)], held: CustomFieldValue| {
+            let (temp, resolver, mut remote) = workspace(provider);
+            let path = crate::utils::paths::global_config_path(temp.path());
+            let config = fs::read_to_string(&path).unwrap();
+            fs::write(path, format!("{config}custom:\n  fields: [team]\n")).unwrap();
+            remote.mapping.insert("team".into(), mapped(field, values));
+            let mut storage = Storage::new(&resolver.path);
+            let custom_fields = Some(CustomFields::from_iter([("team".to_string(), held)]));
+            let create = TaskCreate { title: "T".into(), project: Some("TEST".into()), custom_fields, ..Default::default() };
+            let id = TaskService::create(&mut storage, create).unwrap().id;
+            let reference = if provider == SyncProvider::Jira { "ENG-7" } else { "org/repo#7" };
+            attach_sync_reference(&mut storage, &id, provider_label(&provider), reference).unwrap();
+            Setup { _temp: temp, resolver, remote, id }
+        };
+        let text = |value: &str| crate::types::custom_value_string(value);
+        let jira = |value: JsonValue| MockApi::start(move |_| ok(json!({"key": "ENG-7", "fields": {"customfield_1": value}})));
+
+        let list = custom_value_list(vec!["über".into()]);
+        assert_pull_changes_nothing(&setup(SyncProvider::Github, "labels", &[], list), &github_labels(&["Über"]));
+        let milestone = MockApi::start(|_| ok(json!({"number": 7, "title": "T", "milestone": {"number": 3, "title": "Frühling"}})));
+        assert_pull_changes_nothing(&setup(SyncProvider::Github, "milestone", &[], text("FRÜHLING")), &milestone);
+        assert_pull_changes_nothing(&setup(SyncProvider::Jira, "customfield_1", &[], text("süd")), &jira(json!({"value": "SÜD"})));
+        assert_pull_changes_nothing(&setup(SyncProvider::Jira, "customfield_1", &[("Süd", "South")], text("süd")), &jira(json!("south")));
+
+        let notes = setup(SyncProvider::Jira, "customfield_1", &[], text("süd"));
+        assert_eq!(notes.pulled(&jira(json!("SÜD"))).custom_fields["team"], text("SÜD"));
+        let title = setup(SyncProvider::Github, "title", &[], text("süd"));
+        assert_eq!(title.pulled(&MockApi::start(|_| ok(json!({"number": 7, "title": "SÜD"})))).custom_fields["team"], text("SÜD"));
+    }
+
     #[test]
     fn a_title_still_counts_a_change_of_case() {
         let setup = Setup::new(SyncProvider::Github, vec![("title", mapped("title", &[]))], TaskCreate::default());

@@ -1,0 +1,78 @@
+title: 'Functions only tests call: 4 in the web UI and 6 in Rust look like app code, and lint doesn''t report them'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T15:41:23.797417+00:00
+modified: 2026-12-30T15:43:35.348995+00:00
+effort: 1.69pt
+relationships:
+  related:
+  - DEV-2424
+  - DEV-2419
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34be6c5c1f3328d47fe51a85af3a0dd90411fe61d7974d8fbb15b9a4ec9338f5
+description: |-
+  Some functions are kept alive only by their own tests: the app never calls them. Their tests pass without checking anything a user can reach, and readers take the functions for the real path. For example, DEV-2419 names `isImageAttachment` as what decides whether the web UI shows a picture, but no page or component calls it.
+
+  `npm run lint` doesn't report the web ones, because `knip.json` lists the test files as entry points. knip's own production mode does: with a config whose only entry is `view/main.ts!`, `knip --production --include exports` lists them in under a second.
+
+  **Web UI, no caller outside `view/__tests__`:**
+
+  - `findLastStatusChangeAt` in `view/utils/taskHistory.ts`
+  - `isImageAttachment` in `view/utils/taskAttachments.ts`
+  - `visibleLogEntries` in `view/features/agents/agentJobs.ts`
+  - `canonicalCustomFilterKey` in `view/composables/useFilterGrammar.ts`
+
+  **Rust, no caller outside tests (found by a name search over all `.rs` files):**
+
+  - `Scanner::strip_scan_attributes` and `Scanner::suggest_insertion_for_line` in `crates/lotar-core/src/scanner.rs`; `lotar scan` uses `suggest_source_insertion`
+  - `check_prefix_conflicts` and `validate_prefix_format` in `crates/lotar-core/src/config/validation/validator.rs`; the app uses `check_prefix_conflicts_for_existing` and the private `validate_prefix`
+  - `TaskService::update_comment` in `crates/lotar-tasks/src/services/task_service.rs`; the app uses `update_comment_with_receipt`
+  - `TaskHistory` in `crates/lotar-lib/src/services/git_history/mod.rs`: used by nothing, tests included
+
+  Leave the deliberate test helpers: `_resetActivityStore`, `_resetTaskStore`, `_createTestTaskStore`, `resetFeatures`, `invalidateCompletionPolicies` (tests use it to reset the cache) and `__test_only_*`.
+
+  ## Done when
+
+  - [ ] Each function above is removed, or the ticket says why it stays
+  - [ ] Tests that cover behavior users can reach (comment edits, prefix conflicts, scan insertions, filter keys) are moved to the function the app calls, not deleted; tests of removed behavior go with it
+  - [ ] Doc comments that point to a removed function are corrected
+  - [ ] A knip production check for exports runs in `npm run lint` with the deliberate test helpers allowed, or the ticket says why it isn't worth it
+  - [ ] `npm run lint` and the tests for the changed files pass
+tags:
+- spare
+history:
+- at: 2026-12-30T15:41:24.680866+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2419"]}'
+- at: 2026-12-30T15:41:25.967855+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-30T15:42:05.694934+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T15:42:05.978632+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:43:33.646577+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:43:35.348995+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34be6c5c1f3328d47fe51a85af3a0dd90411fe61d7974d8fbb15b9a4ec9338f5

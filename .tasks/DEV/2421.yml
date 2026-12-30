@@ -1,11 +1,66 @@
 title: No test that a continued T3 job on another provider starts a new thread
-status: Todo
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T15:17:29.495473+00:00
-modified: 2026-12-30T15:18:26.741597+00:00
+modified: 2026-12-30T15:40:33.757011+00:00
+relationships:
+  related:
+  - DEV-2425
+comments:
+- date: 2026-12-30T15:34:18.647300+00:00
+  author: claude
+  text: |-
+    Two tests now pin what a continued T3 job does when it names another provider, and the help says it.
+
+    - **With `usage_fallback`:** `claude_sandbox`, then `session: continue` on `claudeAgent`, launches a second thread on `claudeAgent` with the handoff.
+    - **Without it:** the job stays in the `claude_sandbox` thread, whatever provider it names. For the sandbox trial: a profile without `usage_fallback` does not leave the sandbox thread, except for a review or while a usage hold is open. `--session fresh` moves it.
+    - **Changed:** `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`, `docs/help/agent.md`. No behaviour change.
+    - **Do the tests catch it:** I broke the rule in `run.rs` both ways (never switch, always switch); each time the matching test failed. `run.rs` is restored.
+    - **How they ran:** the sandbox refuses the socket folder harnessmux makes in `/tmp`, so I ran them with its home in `$TMPDIR`, an edit I took out again. The committed version has not run here.
+    - **Found on the way:** [DEV-2425](https://lotar.pyxzl.net/task/DEV-2425): a job that stays in a Codex thread but names Claude records `fix_provider: claude`.
+    - **Overlap with main:** none. The work is uncommitted; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: clippy, lint:fmt, lint:js, lint:frontend, fmt:js:check, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox refuses uv's cache in ~/.cache/uv; no workflow file changed
+    - command: docLinks.spec.ts (the only pick of test:changed)
+      result: passed
+    - command: cargo nextest -E 'test(dev2421)' as written
+      result: not_run
+      reason: sandbox refuses /tmp/harnessmux-*; both passed with harnessmux's home temporarily in TMPDIR
+    next: Review; run test(dev2421) outside the sandbox
+- date: 2026-12-30T15:40:27.015468+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Tests:** both new tests pass exactly as committed (`386aa9e23`), which the fix agent's sandbox had stopped. They cover both "Done when" points: with `usage_fallback` a second thread starts on `claudeAgent` with the handoff; without it the job stays in the `claude_sandbox` thread.
+    - **Help:** the new paragraph in `docs/help/agent.md` agrees with the rule in `run.rs`: the three cases, the retry after a usage limit, and `claude_sandbox` counting as another provider than `claudeAgent`.
+    - **Scope:** only the test file and the help page changed; no behaviour change, no stray files. `main` has no newer commit to either file's rule.
+    - **Not repeated:** the fix agent's trial of breaking `run.rs` to see the tests fail; I read the assertions instead.
+    - **Findings:** none, no new tickets. DEV-2425 (wrong `fix_provider`) is a separate bug with its own "Done when".
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev2421)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (all seven parts, run separately)
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge
+  job: job-20261230T153452.217Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A778e2f7335f4cff62fd028ae476f7036f8e2abf465fdbdbb2157f59854e96485
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4cfe9248f2088aab7d306a02a363eae6751343537ba1fa7642c6e57099b48f27
 description: |-
   **Found** (split from STD-1670, 2026-12-30): `crates/lotar-agent/src/services/agent_job_service/run.rs` (about line 228) drops the session of a `session: continue` job when the job names another provider, and starts a new thread with a handoff. A search of the crates' tests for that log line ("this job starts a new thread on") found none. The sandbox trial relies on it: a ticket with `provider: claudeAgent` must leave its `claude_sandbox` thread.
 
@@ -14,8 +69,8 @@ description: |-
   **Check:** `rg -n "starts a new thread on" crates -g '*.rs'`
 
   **Done when**
-  - [ ] A test runs a t3 job on instance `claude_sandbox`, then a `session: continue` job with provider `claudeAgent` within `continue_within_minutes`: it launches a second thread on `claudeAgent`, with the handoff.
-  - [ ] The same with a profile without `usage_fallback`: a test pins what happens, and docs/help/agent.md says it.
+  - [x] A test runs a t3 job on instance `claude_sandbox`, then a `session: continue` job with provider `claudeAgent` within `continue_within_minutes`: it launches a second thread on `claudeAgent`, with the handoff.
+  - [x] The same with a profile without `usage_fallback`: a test pins what happens, and docs/help/agent.md says it.
 tags:
 - health
 - spare
@@ -33,3 +88,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T15:28:19.397001+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:28:20.867008+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A778e2f7335f4cff62fd028ae476f7036f8e2abf465fdbdbb2157f59854e96485
+- at: 2026-12-30T15:34:05.392603+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2425"]}'
+- at: 2026-12-30T15:34:18.371120+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-30T15:34:49.949340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T15:38:16.836671+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4cfe9248f2088aab7d306a02a363eae6751343537ba1fa7642c6e57099b48f27
+- at: 2026-12-30T15:40:33.233243+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-30T15:40:33.757011+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

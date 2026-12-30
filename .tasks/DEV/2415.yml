@@ -1,15 +1,46 @@
 title: lotar agent cancel says 'Job not found' for an ended job, and cancel and logs exit 0 for a job that doesn't exist
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T14:55:12.940081+00:00
-modified: 2026-12-30T14:58:57.731405+00:00
+modified: 2026-12-30T15:29:59.157989+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2414
+  - DEV-2418
+comments:
+- date: 2026-12-30T15:29:43.582424+00:00
+  author: claude
+  text: |-
+    `agent cancel` and `agent logs` now fail for an unknown job, and cancelling an ended job says how it ended.
+
+    - **Unknown ID:** `Job '<ID>' not found`, exit 1, in text and JSON, with or without a running server.
+    - **Ended job:** `Job '<ID>' already ended: completed`, exit 0, nothing changes. JSON prints the job with its status.
+    - **REST and MCP** still refuse an ended job, now with that message. REST keeps 404 `NOT_FOUND` and adds the reason `job_ended`. A server that still held the ended job used to answer 200 "cancelled"; now it refuses too.
+    - **Also new:** the CLI can cancel a queued job without a running server.
+
+    Two cases to know:
+    - With agent logging off, lotar can't tell an ended job from an unknown one once its process is gone. The error from `agent logs` then adds "(agent logging is off)".
+    - If the process that ran a job died and no other took it over yet, cancel now says so. REST answers 400 there, before 404.
+
+    The new tests fail on the old code, except the one that guards cancelling a running job, which worked before. No conflict with main. Help pages, OpenAPI and TypeScript types are updated.
+  report:
+    checks:
+    - command: 'cargo nextest: new dev2415 tests, dev1171, dev1184, dev279, CLI agent, MCP, OpenAPI and docs tests'
+      result: passed
+    - command: 'cargo nextest: dev503, dev584, dev626, hosted jobs, orphan processes, hub job test'
+      result: not_run
+      reason: the sandbox blocks agent starts, ps, /tmp and the network; 192 of these plus the hub test fail the same way without this change, 4 agent_safety tests fail on ps and were not compared
+    - command: npm run lint
+      result: passed
+      reason: except zizmor, whose cache the sandbox blocks (no workflow changed)
+    - command: npm run test:changed
+      result: not_run
+      reason: 51 tests passed, 26 failed because the sandbox stops the browser from starting or refuses /tmp
+    next: Merge; its suite runs the agent and browser tests this sandbox can't
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa840a3c949c72a2453146121d112393d693587b97830a16e91f2d51042e959b3
 description: |-
@@ -28,13 +59,13 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar agent cancel <unknown ID>` fails with `Job '<ID>' not found` and exit 1, in text and JSON, with and without a running instance
-  - [ ] `lotar agent cancel <ended job>` changes nothing, says the job already ended and how (completed, failed, cancelled), exit 0; JSON gives the job with its status instead of `null`
-  - [ ] `lotar agent logs <unknown ID>` fails like `agent logs --inputs`: `Job '<ID>' not found`, exit 1, in text and JSON. A known job without events, or with agent logging off, keeps its notice (JSON: `{"events":[]}`) and exit 0
-  - [ ] MCP `agent_cancel` and REST `POST /api/jobs/cancel` still refuse an ended job (REST keeps 404 and its error code), but the message says it already ended; an unknown ID keeps today's answer
-  - [ ] Cancelling a running or queued job works as before on all three surfaces
-  - [ ] A test that fails before the fix covers each case. `a_cli_agent_cancel_goes_through_the_running_instance` in `crates/lotar-lib/tests/dev1171_relationships_agent_through_instance_test.rs` expects exit 0 for an unknown job today: change it
-  - [ ] `docs/help/agent.md` and `docs/help/mcp-tools.md` say so
+  - [x] `lotar agent cancel <unknown ID>` fails with `Job '<ID>' not found` and exit 1, in text and JSON, with and without a running instance
+  - [x] `lotar agent cancel <ended job>` changes nothing, says the job already ended and how (completed, failed, cancelled), exit 0; JSON gives the job with its status instead of `null`
+  - [x] `lotar agent logs <unknown ID>` fails like `agent logs --inputs`: `Job '<ID>' not found`, exit 1, in text and JSON. A known job without events, or with agent logging off, keeps its notice (JSON: `{"events":[]}`) and exit 0
+  - [x] MCP `agent_cancel` and REST `POST /api/jobs/cancel` still refuse an ended job (REST keeps 404 and its error code), but the message says it already ended; an unknown ID keeps today's answer
+  - [x] Cancelling a running or queued job works as before on all three surfaces
+  - [x] A test that fails before the fix covers each case. `a_cli_agent_cancel_goes_through_the_running_instance` in `crates/lotar-lib/tests/dev1171_relationships_agent_through_instance_test.rs` expects exit 0 for an unknown job today: change it
+  - [x] `docs/help/agent.md` and `docs/help/mcp-tools.md` say so
 tags:
 - agent
 - spare
@@ -66,3 +97,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa840a3c949c72a2453146121d112393d693587b97830a16e91f2d51042e959b3
+- at: 2026-12-30T15:27:35.874353+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2418"]}'
+- at: 2026-12-30T15:29:40.898385+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:41.355715+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:41.788197+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:42.151509+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:42.544072+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:42.910146+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:43.297821+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:29:59.157989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

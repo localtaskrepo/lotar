@@ -1,0 +1,72 @@
+title: Avatar badges show a broken character for member names with an emoji (🦊 Fox)
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T15:41:21.326891+00:00
+modified: 2026-12-30T15:42:22.687587+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2424
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ccc7678456afee0fa3ec8e33885d7808efbe407a98a77656ff012af436f7057
+description: |-
+  The board's avatar badges show a member's initials. For a name with an emoji or another character outside the basic Unicode range (above U+FFFF), the badge gets half a character, which browsers draw as a replacement box (`�`). Agent and bot members are the likely ones to have such names.
+
+  Found by running a copy of the function in node, not seen in a browser:
+
+  - `🦊 Fox` → `\ud83eF`
+  - `Fox 🦊` → `F\ud83e`
+  - `a🦊` → `A\ud83e`
+  - `𝒜da Lee` → `\ud835L`
+  - `ß x` → `SSX`: three letters in a badge made for two, because upper-casing `ß` gives `SS`
+
+  Cause: `memberInitials` in `view/utils/member.ts` takes `parts[0]?.[0]` and `local.slice(0, 2)`. Both count UTF-16 units, not characters. The badges are in `view/components/BoardCardMeta.vue` and `view/components/board/BoardSwimlaneHeader.vue`.
+
+  ## Done when
+
+  - [ ] A failing test in `view/__tests__/member.spec.ts` comes first and covers the five names above, plus an emoji made of several code points (such as `👩‍💻 Dev`)
+  - [ ] Initials take whole visible characters, for one-word names, names of several words, `@` names and e-mail addresses
+  - [ ] A badge never shows more than two characters, also for `ß`
+  - [ ] Results for plain names (`alice` → `AL`, `john.doe` → `JD`) stay as they are
+  - [ ] The card badge and the swimlane header badge are checked in a browser with an emoji name
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T15:41:23.255529+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T15:41:24.333583+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:42:00.558728+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T15:42:00.823369+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:42:21.306551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:42:22.687587+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ccc7678456afee0fa3ec8e33885d7808efbe407a98a77656ff012af436f7057

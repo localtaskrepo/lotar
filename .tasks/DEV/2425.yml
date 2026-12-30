@@ -1,0 +1,51 @@
+title: A continued T3 job that stays in another provider's thread records the provider it named as fix_provider
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T15:34:04.562086+00:00
+modified: 2026-12-30T15:41:06.971871+00:00
+relationships:
+  related:
+  - DEV-2421
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
+description: |-
+  **Found** (DEV-2421, 2026-12-30, run against the fake T3 Code server of `dev503_harness_jobs_test.rs`): a `t3` job on `codex`, then a `session: continue` job of the same profile (no `usage_fallback`) with `--provider claudeAgent`. The second job sends its turn to the Codex thread (1 launch on `codex`, 1 send), but the ticket gets `fix_provider: claude`. So `avoid_author` can give the review to Codex, which wrote the fix.
+
+  Cause, from the code: `run_job` in `crates/lotar-agent/src/services/agent_job_service/run.rs` takes the continued session's model and effort, not its provider, and `finalize.rs` writes `fix_provider` from the job's `scope.provider`. Usage holds and the provider gate read the same scope, so they may count the wrong provider too (not checked).
+
+  **Check:** add a test beside `dev2421_a_continued_job_without_a_usage_fallback_stays_on_the_threads_provider` with a `codex` profile and a second job on `claudeAgent`; read `fix_provider` in the ticket.
+
+  **Done when**
+  - [ ] A job that continues a thread records the provider that thread runs on as `fix_provider`, with a test.
+  - [ ] Checked whether its usage limits and provider slot count for that provider too, and fixed if not.
+tags:
+- health
+- spare
+custom_fields:
+  finding: agent:continue-fix-provider
+history:
+- at: 2026-12-30T15:35:37.923004+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T15:35:40.732236+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:41:05.377940+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:41:06.971871+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9

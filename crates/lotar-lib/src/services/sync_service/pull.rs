@@ -454,7 +454,7 @@ pub(super) fn build_task_update_from_issue(
             update.reporter = None;
         }
         if let Some(tags) = update.tags.as_ref()
-            && same_items(tags, &existing.tags)
+            && field_values_match(&FieldValue::List(tags.clone()), &FieldValue::List(existing.tags.clone()))
         {
             update.tags = None;
         }

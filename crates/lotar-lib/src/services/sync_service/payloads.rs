@@ -182,15 +182,16 @@ pub(super) fn build_jira_payload(
     payload
 }
 
-/// Whether a push writes free text to this field. A status, person or tag, or
-/// a value translated through `values`, is a name wherever it is stored.
-fn is_jira_text_field(local_key: &str, remote_field: &str, sent: &JsonValue, detail: &SyncFieldMappingDetail) -> bool {
+/// Whether this field holds free text, by the `value` Jira is sent or returns.
+/// A status, person or tag, or a value translated through `values`, is a name
+/// wherever it is stored.
+pub(super) fn is_jira_text_field(local_key: &str, remote_field: &str, value: &JsonValue, detail: &SyncFieldMappingDetail) -> bool {
     match remote_field.to_ascii_lowercase().as_str() {
         "summary" | "description" => true,
         "issuetype" | "priority" | "assignee" | "reporter" | "labels" | "fixversions" | "versions" | "components" => false,
         _ => {
             let is_name = local_key == "tags" || (is_scalar_local_field(local_key) && !matches!(local_key, "title" | "description"));
-            !is_name && detail.values.is_empty() && (sent.is_string() || is_jira_document(sent))
+            !is_name && detail.values.is_empty() && (value.is_string() || is_jira_document(value))
         }
     }
 }

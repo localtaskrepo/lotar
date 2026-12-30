@@ -1,15 +1,16 @@
 title: lotar git hooks install refuses ./.githooks or the absolute path of the same folder and says its hooks would stop running
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T14:44:55.887322+00:00
-modified: 2026-12-30T15:06:15.081745+00:00
+modified: 2026-12-30T15:32:50.322255+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2412
+  - DEV-2419
+  - DEV-1523
 comments:
 - date: 2026-12-30T14:52:38.723849+00:00
   author: claude
@@ -59,9 +60,48 @@ comments:
       reason: the merge runs the full suites
     next: Merge
   job: job-20261230T150011.346Z-5
+- date: 2026-12-30T15:26:53.835855+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2413` is in `main`.
+
+    - Rebased `agent/DEV-2413` onto `main` (`1e9c676b1a34`): `eab901c4e7a9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `eab901c4e7a9`: https://github.com/localtaskrepo/lotar/actions/runs/52776893864
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2413` onto `main` (`729fea0e5c72`): `396c315116de`
+    - The CI run passed on `eab901c4e7a9`, and the rebase onto `main` was clean: `396c315116de` landed without a new run
+    - Fast-forwarded `main` to `396c315116de`
+    - Amended the pending `.tasks` changes into the merged commit: `9ec95e4772f3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9ec95e477
+      what: DEV-2413 lotar git hooks install refuses ./.githooks or the absolute path of the same folder and says its hooks would stop running
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52776893864, on `eab901c4e7a9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52776893864, on `eab901c4e7a9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52776893864, on `eab901c4e7a9` before a clean rebase'
+- date: 2026-12-30T15:32:28.519352+00:00
+  author: automation
+  text: DEV-2413 is on main (`@localtaskrepo/lotar` at `9ec95e477`, `step lotar` at `9ec95e477`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9ec95e4772f3ed6a0344a8bd6f6b68830dacacbe
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c6d5a1d8891cf09b3fd3c3c885da2238cf8a0f2f38313b7b03f8518c10b9caa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fdf58bad6124e1a9267702d265b36738bb2fb488bd73fe7f311f10452930c4f
+releases:
+- 34
 description: |-
   `lotar git hooks install` compares `core.hooksPath` with the text `.githooks`. When git already uses that same folder under another spelling, the command fails and says the hooks "would stop running", which is false. Found in the spare pass DEV-2412.
 
@@ -85,6 +125,8 @@ description: |-
 tags:
 - cli
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T14:44:57.427560+00:00
   actor: claude
@@ -174,5 +216,54 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-30T15:26:35.392935+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2419"]}'
+- at: 2026-12-30T15:26:59.675060+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-30T15:32:21.891183+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T15:32:25.547640+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T15:32:33.164326+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T15:32:37.235960+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-30T15:32:42.507174+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T15:32:49.052699+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T15:32:50.322255+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

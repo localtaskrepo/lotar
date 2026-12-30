@@ -1,0 +1,165 @@
+title: lotar add tags every ticket with the repository's own name when the repo lies in a folder named apps, packages, services, libs or examples
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T15:30:14.444720+00:00
+modified: 2026-12-30T15:43:08.234414+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2420
+comments:
+- date: 2026-12-30T15:40:27.758087+00:00
+  author: claude
+  text: |-
+    `lotar add` now guesses a tag only from folders inside the repository
+
+    - A repository in `apps/myrepo` gets no guessed tag, at its root or in `src`. In `packages/mono`, the folder `services/billing` gives `billing`.
+    - `packages/<name>` inside a repository still gives `<name>`, also when the repository or its `.tasks` is reached through a symlink.
+    - Without a git repository, the folder that holds `.tasks` is the top.
+    - **Changed behaviour:** without git, a command run outside the folder that holds `.tasks` (for example with `LOTAR_TASKS_DIR` set to another place) no longer gets a guessed tag. With git it was already so.
+    - The same code serves the CLI, the task service and tickets sent to a running server, so all three change.
+    - Four new tests in `auto_tags_from_path_toggle_test.rs` failed before the fix and pass now.
+    - Changed: `task_intel.rs`, `workspace_labels.rs` (comment corrected, unused `derive_label_from_cwd` removed), `docs/help/add.md`.
+    - No overlap with main. The commit follows when the job ends (the sandbox can't sign), so there is no hash here.
+  report:
+    checks:
+    - command: 'cargo nextest run --cargo-profile dev (133 tests: path tags, add defaults, branch inference, monorepo detection)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'lint: frontend, oxlint, ESLint, Prettier, Clippy, Rust format, gates'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox blocks uv's folders; no workflow file changed
+    next: Review
+- date: 2026-12-30T15:43:01.946669+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: the diff of `8b3aacfec`, the ticket, DEV-2420, the three places that call `auto_tag_from_path`, and the workspace root code it relies on. All four "Done when" points hold.
+    - **Bug seen, then gone:** I ran the ticket's two examples with both builds. The installed `0.18.0-next.105` saves `myrepo` and `mono`; the branch build saves no tag and `billing`.
+    - **Also tried:** a linked git worktree in `packages/wt` that uses the main checkout's tickets. The old build guesses `wt`; the branch gives `core` in `libs/core` and no tag at the top.
+    - **Changed behaviour is as the ticket proposed:** without git, the folder that holds `.tasks` is the top, and outside it no tag is guessed. `docs/help/add.md` says so.
+    - **Checks rerun:** all of `npm run lint`, including `lint:workflows`, which the fix agent's sandbox blocked; 36 targeted Rust tests; `npm run test:changed`. All pass. I didn't run the new tests against the old code; the old build's output above shows the bug they cover.
+    - Merges with `main` without conflicts. No findings, no tickets filed.
+  report:
+    checks:
+    - command: npm run lint (all parts)
+      result: passed
+    - command: cargo nextest run (36 targeted tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261230T154046.233Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8e85912ea22413ac2f4db910bf6a91577cabf0b423ec35dba288fda3058ef42
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1a6c5ed51348a26755f4d260158cfc5e59d980ba7fab56ef122a2910402083
+description: |-
+  `lotar add` guesses a tag from folders such as `packages/<name>` or `apps/<name>`. It looks at the whole path from the disk's root, not only at the part inside the repository. A repository that itself lies in a folder named `apps`, `packages`, `services`, `libs` or `examples` therefore gets its own name as a tag on every ticket, and in a monorepo that name can replace the right one. `lotar add` doesn't print the tag, so it is easy to miss. Found in DEV-2420 with `0.18.0-next.105`; the code on main is the same.
+
+  ## How to see it
+
+  In a scratch folder, with `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset:
+
+  ```bash
+  mkdir -p apps/myrepo && cd apps/myrepo && git init -q . && lotar init --project ABC
+  lotar add "at the root"      # saved with tags: [myrepo], expected no tag
+
+  mkdir -p packages/mono/services/billing && cd packages/mono && git init -q . && lotar init --project MON
+  cd services/billing && lotar add "in billing"   # saved with tags: [mono], expected [billing]
+  ```
+
+  Run the two parts from separate scratch folders. The tag shows in `.tasks/<project>/1.yml`. It only happens when the project allows the tag (the default `tags` allow any).
+
+  ## Cause
+
+  `auto_tag_from_path` in `crates/lotar-core/src/utils/task_intel.rs` checks that the current folder is inside the repository, but then calls `derive_label_from_cwd` (`crates/lotar-core/src/utils/workspace_labels.rs`), which searches the absolute path and takes the first match.
+
+  ## Fix (the agent's proposal)
+
+  Give `derive_path_label_from` only the path below the repository's root (both canonicalized, as the check already does). Without a repository, use the path below the folder that holds `.tasks`. The comment on `derive_path_label_from` also says it falls back to the folder's own name, which it doesn't: correct it.
+
+  ## Done when
+
+  - [x] A test that fails first: a repository in `apps/myrepo` gets no guessed tag at its root or in `src`
+  - [x] A test that fails first: `services/billing` in a repository in `packages/mono` gets `billing`
+  - [x] `packages/<name>` inside a repository still gives `<name>`, also through a symlinked path
+  - [x] `docs/help/add.md`, "Auto Tags from Monorepo Paths", says that only folders inside the repository count
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T15:30:48.692222+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:32:49.955852+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T15:32:51.467626+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:36:18.813525+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:36:21.182638+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8e85912ea22413ac2f4db910bf6a91577cabf0b423ec35dba288fda3058ef42
+- at: 2026-12-30T15:40:27.515600+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-30T15:40:44.704818+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T15:40:58.348974+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1a6c5ed51348a26755f4d260158cfc5e59d980ba7fab56ef122a2910402083
+- at: 2026-12-30T15:43:07.955365+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-30T15:43:08.234414+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude
