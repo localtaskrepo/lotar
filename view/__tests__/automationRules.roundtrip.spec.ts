@@ -3,6 +3,8 @@ import {
     type AutomationRecord,
     buildAutomationRuleFromDraft,
     buildAutomationYamlDocument,
+    createChangeDraft,
+    createConditionDraft,
     createSetFieldDraft,
     getEditableRuleState,
     parseAutomationYamlDocument,
@@ -358,6 +360,43 @@ describe('change conditions (DEV-2368)', () => {
         draft.changeConditions[0]!.to = 'urgent, late'
         expect(buildAutomationRuleFromDraft(draft).when).toEqual({
             changes: { tags: { from: ['old'], to: ['urgent', 'late'] } },
+        })
+    })
+})
+
+describe('conditions with an empty value (DEV-2373)', () => {
+    const withWhen = (when: AutomationRecord): AutomationRecord => ({ when, on: { updated: { comment: 'Hit' } } })
+    const empty = (label: string) => `${label} has an empty value, which is currently YAML-only.`
+
+    it.each<[AutomationRecord, string]>([
+        [{ all: [{ reporter: '' }, { status: 'Done' }] }, empty('Condition for reporter')],
+        [{ reporter: ' ' }, empty('Condition for reporter')],
+        [{ title: { contains: '' } }, empty('Condition for title')],
+        [{ tags: [] }, empty('Condition for tags')],
+        [{ tags: { any: [] } }, empty('Condition for tags')],
+        [{ assignee: { in: ['', '@bot'] } }, empty('Condition for assignee')],
+        [{ custom_fields: { team: '' } }, empty('Custom field condition for team')],
+        [{ changes: { assignee: { from: '', to: '@bot' } } }, empty('Change condition for assignee.from')],
+        [{ changes: { assignee: { from: '@bot', to: [] } } }, empty('Change condition for assignee.to')],
+        [{ changes: { status: {} } }, 'Change condition for status without from and to is currently YAML-only.'],
+        [{ any: [] }, 'An empty ANY group is currently YAML-only.'],
+        [
+            { changes: { assignee: { from: { exists: false }, to: '@bot' } } },
+            'Operators in the change condition for assignee.from are currently YAML-only.',
+        ],
+    ])('shows %j as yaml-only and keeps it when another rule is saved', (when, reason) => {
+        const rule = withWhen(when)
+        expect(getEditableRuleState(rule).unsupportedReasons).toEqual([reason])
+        expect(parseAutomationYamlDocument(buildAutomationYamlDocument([rule])).rules).toEqual([rule])
+    })
+
+    it('saves no condition for a row left without a value', () => {
+        const { draft } = getEditableRuleState(withWhen({ status: 'Done' }))
+        draft.conditions.push({ ...createConditionDraft(), field: 'reporter' })
+        draft.changeConditions.push({ ...createChangeDraft(), field: 'assignee' })
+        draft.changeConditions.push({ ...createChangeDraft(), field: 'priority', to: 'High' })
+        expect(buildAutomationRuleFromDraft(draft).when).toEqual({
+            all: [{ status: 'Done' }, { changes: { priority: { to: 'High' } } }],
         })
     })
 })

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T06:42:22.767166+00:00
-modified: 2026-12-30T06:48:14.939778+00:00
+modified: 2026-12-30T07:12:00.622899+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -30,7 +30,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab728339be9d022c42d03208b903dab67bc4200627a8a5cb554d5203439d32be2
 description: |-
-  Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `34341690d` (DEV-2370), and the same before it.
+  Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `6ebe3c53e` (DEV-2370), and the same before it.
 
   ## Cause
 
@@ -99,6 +99,11 @@ history:
     old: InProgress
     new: Blocked
 - at: 2026-12-30T06:48:14.939778+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T07:12:00.622899+00:00
   actor: claude
   changes:
   - field: description

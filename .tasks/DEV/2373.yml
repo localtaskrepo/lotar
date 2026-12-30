@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T06:46:09.309756+00:00
-modified: 2026-12-30T07:09:14.936359+00:00
+modified: 2026-12-30T07:12:43.197073+00:00
 relationships:
   related:
   - DEV-2371
@@ -68,9 +68,16 @@ comments:
       reason: no Rust or workflow changed
     next: Merge
   job: job-20261230T070017.762Z-150
+- date: 2026-12-30T07:12:41.922219+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2373` onto `main` conflicts in `view/__tests__/automationRules.roundtrip.spec.ts`, `view/utils/automationRules.ts`; lotar aborted the rebase, `agent/DEV-2373` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d89390c0fe9f028319951a66212e3f58249c1418041fc07e2472f40da54a807
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cd072939537f1fdd7a9f104b4c80fa12df5c4b49448e083da11d714ef5dab69
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A271d9b59ef35908bb0e2b77a98c3208af756372c31c498502ab26c2426f7f9ca
 description: |-
   Found while doing DEV-2371, with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`); neither rule gave an unsupported reason:
 
@@ -153,4 +160,9 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-30T07:12:43.197073+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A271d9b59ef35908bb0e2b77a98c3208af756372c31c498502ab26c2426f7f9ca
 fix_provider: claude

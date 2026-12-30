@@ -499,22 +499,14 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
 
     for (const key of Object.keys(record)) {
         if (SUPPORTED_WHEN_KEYS.has(key)) continue
-        if (
-            key !== 'not' &&
-            key !== 'current' &&
-            key !== 'comment' &&
-            key !== 'job' &&
-            !isSupportedFieldCondition(record[key])
-        ) {
-            reasons.push(`Condition for ${key} uses an unsupported shape.`)
+        if (key !== 'not' && key !== 'current' && key !== 'comment' && key !== 'job') {
+            reasons.push(...collectUnsupportedFieldConditionReasons(record[key], `Condition for ${key}`))
         }
     }
 
     if (record.custom_fields && typeof record.custom_fields === 'object') {
         for (const [key, value] of Object.entries(record.custom_fields)) {
-            if (!isSupportedFieldCondition(value)) {
-                reasons.push(`Custom field condition for ${key} uses an unsupported shape.`)
-            }
+            reasons.push(...collectUnsupportedFieldConditionReasons(value, `Custom field condition for ${key}`))
         }
     }
 
@@ -525,14 +517,19 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
                 continue
             }
             const changeRecord = value as AutomationRecord
+            if (changeRecord.from == null && changeRecord.to == null) {
+                reasons.push(`Change condition for ${key} without from and to is currently YAML-only.`)
+            }
             for (const side of ['from', 'to'] as const) {
                 const condition = changeRecord[side]
-                if (condition == null || isScalarOrListValue(condition)) continue
-                reasons.push(
-                    isRecord(condition)
-                        ? `Operators in the change condition for ${key}.${side} are currently YAML-only.`
-                        : `Change condition for ${key}.${side} uses an unsupported shape.`,
-                )
+                if (condition == null) continue
+                if (isRecord(condition)) {
+                    reasons.push(`Operators in the change condition for ${key}.${side} are currently YAML-only.`)
+                } else {
+                    reasons.push(
+                        ...collectUnsupportedFieldConditionReasons(condition, `Change condition for ${key}.${side}`),
+                    )
+                }
             }
         }
     }
@@ -547,6 +544,9 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
         if (depth > 0) {
             reasons.push(`Nested ${combinator.toUpperCase()} groups are currently YAML-only.`)
             continue
+        }
+        if (combinator === 'any' && !entries.length) {
+            reasons.push('An empty ANY group is currently YAML-only.')
         }
         entries.forEach((entry) => {
             reasons.push(...collectUnsupportedWhenReasons(entry, depth + 1))
@@ -651,6 +651,18 @@ function collectUnsupportedActionReasons(action: unknown, event: AutomationEvent
     }
 
     return reasons
+}
+
+function collectUnsupportedFieldConditionReasons(value: unknown, label: string): string[] {
+    if (!isSupportedFieldCondition(value)) return [`${label} uses an unsupported shape.`]
+    // An editor row without a value is one not filled in yet, which a save leaves out.
+    const values = isRecord(value) ? Object.values(value) : [value]
+    return values.some(hasEmptyConditionValue) ? [`${label} has an empty value, which is currently YAML-only.`] : []
+}
+
+function hasEmptyConditionValue(value: unknown): boolean {
+    if (Array.isArray(value)) return !value.length || value.some(hasEmptyConditionValue)
+    return typeof value === 'string' && !value.trim()
 }
 
 function isSupportedFieldCondition(value: unknown): boolean {
@@ -1248,6 +1260,21 @@ function compactSet(set: AutomationRecord): AutomationRecord | undefined {
     return Object.keys(record).length ? record : undefined
 }
 
+/** A `when` keeps its empty values: they are conditions, and without them the rule fires more often (DEV-2373). */
+function compactWhen(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(compactWhen)
+    if (!isRecord(value)) return value
+    const record: AutomationRecord = {}
+    for (const [key, entry] of Object.entries(value)) {
+        if (entry == null) continue
+        const kept = compactWhen(entry)
+        const emptyMap = isRecord(kept) && Object.keys(kept).length === 0
+        if (emptyMap && (key === 'custom_fields' || key === 'changes')) continue
+        record[key] = kept
+    }
+    return record
+}
+
 function compactAutomationValue(value: unknown): unknown {
     if (value == null) {
         return undefined
@@ -1264,19 +1291,19 @@ function compactAutomationValue(value: unknown): unknown {
 
     const record: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-        const compacted = key === 'set' && isRecord(entry) ? compactSet(entry) : compactAutomationValue(entry)
-        if (compacted === undefined) {
+        const compacted =
+            key === 'when'
+                ? compactWhen(entry)
+                : key === 'set' && isRecord(entry)
+                  ? compactSet(entry)
+                  : compactAutomationValue(entry)
+        if (compacted == null) {
             continue
         }
         if (Array.isArray(compacted) && compacted.length === 0) {
             continue
         }
-        if (
-            compacted &&
-            typeof compacted === 'object' &&
-            !Array.isArray(compacted) &&
-            Object.keys(compacted).length === 0
-        ) {
+        if (typeof compacted === 'object' && !Array.isArray(compacted) && Object.keys(compacted).length === 0) {
             continue
         }
         record[key] = compacted

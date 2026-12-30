@@ -1,11 +1,11 @@
 title: 'Config page: searching settings for ''tag colours'' finds nothing, though the setting is there'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T06:15:06.348451+00:00
-modified: 2026-12-30T07:08:49.708807+00:00
+modified: 2026-12-30T07:18:00.304167+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -86,14 +86,77 @@ comments:
       reason: the merge runs them
     next: fix the results list between 452 and 479 px, then review again
   job: job-20261230T065554.800Z-144
+- date: 2026-12-30T07:12:00.794886+00:00
+  author: claude
+  text: |-
+    The results list now stays inside the window at every width; the finding was right.
+
+    - **Fix:** below 720 px the list in `view/components/ConfigSearch.vue` is exactly as wide as the search box (`width: 100%`) and no longer moves to the left, so it doesn't matter where the box sits. 720 px, because the overflow went further than phones: with a long project name in the picker, `main` cut the list up to 590 px.
+    - **Measured in Chromium:** 320 to 990 px in steps of 10, then to 1920 in steps of 40, for global, "Shop (SHOP)" and a project with a 63-character name. The list never leaves the window, no text is cut at its edges, and the page doesn't scroll sideways.
+    - The search fix and its tests are unchanged.
+    - No overlap with main.
+    - Replaced screenshots: [light 390](attachment:config-search-after-light-390.70ef22d517ab464a5516ca087e395ff3.png), [dark 390](attachment:config-search-after-dark-390.5a14da9fffa7154ac4033dcc71349919.png). The other 16 still apply: above 720 px and after picking a result nothing changed.
+  report:
+    commits:
+    - hash: 6ebe3c53e
+      what: search finds settings whose label is in a header row; results list no wider than the box below 720 px
+    dropped:
+    - hash: 34341690d
+      what: amended into 6ebe3c53e
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261230T070348.474Z-154
+- date: 2026-12-30T07:13:04.810632+00:00
+  author: automation
+  text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261230T071301.239Z-159
+- date: 2026-12-30T07:17:53.733690+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The results list no longer leaves the window at any width I measured, and the search finds "Tag colours" in both scopes.
+
+    - **Last finding fixed:** at 460 px with only "Shop (SHOP)", the box still moves to the left edge, but the list now runs from 17 to 297 px, exactly as wide as the box (it was -53 to 297).
+    - **Measured in Chromium** on a build of `6ebe3c53e`: 320 to 990 px in steps of 10, more widths between 452 and 479 and around 720, then 1200, 1440 and 1920. Global and project scope, with and without a 62-character project name in the picker. No list outside the window, no cut names, no sideways scrolling.
+    - **Search:** `colour` and `tag colours` list "Tag colours" under "Tags & fields" first. Picking it opens the section and scrolls there. The new tests cover the badge staying out of the name.
+    - **Since the last review** only this CSS rule changed, so I didn't repeat its comparison of every search word with `main`.
+    - **Screenshots:** my own at 390, 460, 1440 and 1920 px, light and dark, show no problem. Of the 18 attached I read 9, including both replaced ones; the last review read the others, except the two replaced since.
+    - The branch merges with `main` without conflicts.
+
+    No new findings, no tickets filed. `type aliases` is already DEV-2372, which waits for this one.
+  report:
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/ConfigView
+      result: passed
+      reason: 37 tests
+    - command: ConfigView.sections.spec.ts with main's ConfigSearch.vue
+      result: failed
+      reason: as it should, exactly the 4 new tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: merge
+  job: job-20261230T071306.863Z-160
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
 - attachment: config-search-after-dark-1440.1d50fa7e47365e43ae0d23c92d7fbf2b.png
 - attachment: config-search-after-dark-1920.a27a6807f0d2b880825ad37b1df8a8d9.png
-- attachment: config-search-after-dark-390.edf183e0be2688a39e73b8d8435aa6dd.png
+- attachment: config-search-after-dark-390.5a14da9fffa7154ac4033dcc71349919.png
 - attachment: config-search-after-light-1440.b2487cbff8ba2d0df36ce339b122a3a3.png
 - attachment: config-search-after-light-1920.fabd1d42bd209c259a604bd5ca4d6f38.png
-- attachment: config-search-after-light-390.285be4b9a976cd335ddbeb06dc6c25fc.png
+- attachment: config-search-after-light-390.70ef22d517ab464a5516ca087e395ff3.png
 - attachment: config-search-before-dark-1440.1a00a53678974c9ae89716191d096fe2.png
 - attachment: config-search-before-dark-1920.1486d29fdd8a9813fc1199fbb657f448.png
 - attachment: config-search-before-dark-390.b3734a5c4da7f7941ab60f444c9dfa98.png
@@ -107,6 +170,7 @@ references:
 - attachment: config-search-picked-new-light-1920.857a95113f1eae29c08cd06e20ca8e62.png
 - attachment: config-search-picked-new-light-390.78eabca9968dd7294816d44e1f22af54.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4266136fd10291d3423fdba3253c987632595376eec0192766983b72a9347303
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A679f6d64732ac9feddb30c35f7647282e221eee70bd72722813d462be38921a7
 description: |-
   The search box on the Config page doesn't find the tag colour setting: `tag colours` and `colour` both answer "No settings match.", though the setting is on the page under **Tags & fields**.
 
@@ -239,4 +303,62 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-30T07:11:59.905395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-search-after-dark-390.5a14da9fffa7154ac4033dcc71349919.png
+- at: 2026-12-30T07:11:59.998897+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:config-search-after-dark-390.edf183e0be2688a39e73b8d8435aa6dd.png
+- at: 2026-12-30T07:12:00.152450+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-search-after-light-390.70ef22d517ab464a5516ca087e395ff3.png
+- at: 2026-12-30T07:12:00.242798+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:config-search-after-light-390.285be4b9a976cd335ddbeb06dc6c25fc.png
+- at: 2026-12-30T07:13:00.798132+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T07:13:06.233342+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T07:13:12.363512+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A679f6d64732ac9feddb30c35f7647282e221eee70bd72722813d462be38921a7
+- at: 2026-12-30T07:18:00.013902+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, review-passed
+- at: 2026-12-30T07:18:00.304167+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-returned, review-passed
+    new: ui, spare, review-returned
 fix_provider: claude

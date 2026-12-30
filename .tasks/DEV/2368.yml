@@ -1,11 +1,10 @@
 title: 'Rule dialog: saving a rule with changes: from: { exists: false } turns the condition into text, so the rule never fires again'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T06:14:55.213766+00:00
-modified: 2026-12-30T07:11:24.115407+00:00
+modified: 2026-12-30T07:12:14.426196+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-1895
   - DEV-2371
   - DEV-2374
+  - DEV-1523
+  - DEV-2367
 comments:
 - date: 2026-12-30T06:33:14.341517+00:00
   author: claude
@@ -120,6 +121,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697627240, on `5d2a14b97e4d` before a clean rebase'
+- date: 2026-12-30T07:11:50.766427+00:00
+  author: automation
+  text: DEV-2368 is on main (`@localtaskrepo/lotar` at `02de4a6f8`, `step lotar` at `a26518dce`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 02de4a6f8cab7ceb21f2e6e0fce5cc80b4749f80
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143
 - attachment: automations-after-dark-1440.690376d08962c95737b44a3ea5d6f20c.png
@@ -171,6 +182,8 @@ references:
 - attachment: viewport-rule-dialog-before-dark-390.5e5328fd3b718e2436d212cdbef592e8.png
 - attachment: viewport-rule-dialog-before-light-390.254db9eb5a0aa3c1205f0bc2e3c6d9d8.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6deb98266290e7b103a1dc12b5ec8f087691216b43173c40d475c3c7ecf8767c
+releases:
+- 34
 description: |-
   Opening an automation rule in the web rule dialog and pressing **Update rule**, then **Save rules**, can break the rule without a warning, even when nothing was edited.
 
@@ -206,7 +219,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -306,4 +318,42 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, live-pending
+- at: 2026-12-30T07:11:50.130271+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T07:11:51.230734+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T07:11:52.434726+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-30T07:11:54.614161+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T07:11:57.199957+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T07:11:57.662465+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-30T07:12:14.426196+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2367"]}'
 fix_provider: claude

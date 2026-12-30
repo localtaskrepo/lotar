@@ -1,15 +1,16 @@
 title: 'Sprints page on phones: the ''Automatic sorting is on'' tooltip runs off the right edge'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T06:11:44.479901+00:00
-modified: 2026-12-30T06:39:32.705998+00:00
+modified: 2026-12-30T07:15:52.395581+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2360
+  - DEV-2368
+  - DEV-1523
 comments:
 - date: 2026-12-30T06:19:46.598289+00:00
   author: claude
@@ -81,6 +82,44 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261230T062043.504Z-122
+- date: 2026-12-30T07:12:14.200241+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2367` is in `main`.
+
+    - Rebased `agent/DEV-2367` onto `main` (`49eb553d11c3`): `f77b4af3fb5d`
+    - Waited 54 s after CI for the merge of DEV-2368 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `f77b4af3fb5d`: https://github.com/localtaskrepo/lotar/actions/runs/52697364772
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2367` onto `main` (`02de4a6f8cab`): `8fe817a8723a`
+    - The CI run passed on `f77b4af3fb5d`, and the rebase onto `main` was clean: `8fe817a8723a` landed without a new run
+    - Fast-forwarded `main` to `8fe817a8723a`
+    - Amended the pending `.tasks` changes into the merged commit: `a26518dced25`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a26518dce
+      what: 'DEV-2367 Sprints page on phones: the ''Automatic sorting is on'' tooltip runs off the right edge'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697364772, on `f77b4af3fb5d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697364772, on `f77b4af3fb5d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697364772, on `f77b4af3fb5d` before a clean rebase'
+- date: 2026-12-30T07:15:48.635300+00:00
+  author: automation
+  text: DEV-2367 is on main (`@localtaskrepo/lotar` at `a26518dce`, `step lotar` at `a26518dce`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a26518dced257b87e7d50b066c238d04634971da
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9bb41ef221067f03b18abd3f76ca0ca85aa8a6ee043a2429a7c074eb58cecde
 - attachment: sprints-after-dark-1440.cb5d03f5602fc855fe80c9869d1e1a1e.png
@@ -96,6 +135,8 @@ references:
 - attachment: sprints-before-light-1920.f029d69edd18b2ddaa6847ffda677836.png
 - attachment: sprints-before-light-390.a6f7b261dbc764312d84a107554eace3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bd1974fcd98fbf889ff7b5a5468c6337b2e3ba62b813601f2e790b56f5036ea
+releases:
+- 34
 description: |-
   On a 390 px wide window, the tooltip shown while dragging a row of an automatically sorted sprint or backlog is cut off at the right edge. Main has this too; found in the DEV-2360 review.
 
@@ -250,5 +291,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-30T07:12:14.425681+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2368"]}'
+- at: 2026-12-30T07:12:16.051+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-30T07:15:48.344835+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T07:15:48.884375+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T07:15:49.458750+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-30T07:15:50.405598+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T07:15:52.045741+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T07:15:52.395581+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Rule dialog: saving a rule splits a condition value that contains a comma'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T06:59:52.283926+00:00
-modified: 2026-12-30T07:11:22.429953+00:00
+modified: 2026-12-30T07:14:43.926413+00:00
 relationships:
   related:
   - DEV-2373
@@ -71,9 +71,68 @@ comments:
       reason: only prettier on the 3 files, passed
     next: Rebase on main, drop the changes check, rerun the automation specs
   job: job-20261230T070831.013Z-156
+- date: 2026-12-30T07:12:57.009705+00:00
+  author: claude
+  text: |-
+    Review finding fixed: `changes` values with a comma stay editable in the dialog and are saved unchanged. The branch still needs its rebase on `main`.
+
+    - **Code:** the `changes` check is gone from `collectCommaConditionReasons` (`view/utils/automationRules.ts`). DEV-2368 (`02de4a6f8`) on `main` keeps these values.
+    - **Tests:** `to: 'a, b'` and `from: ['a, b', 'c']` are now expected to be kept, not YAML-only.
+    - **Help:** the `from`/`to` part is removed from the sentence in `docs/help/automation.md`.
+    - **Not rebased or amended:** signing is refused in this sandbox. The fix is staged on top of `4a9e5639c`, and lotar commits it when this job ends, so there is no hash yet. The branch may then have two commits to squash into one.
+    - **Tested on `main`:** I merged the work with `main` in a scratch copy: no conflict, and all UI unit specs pass, the DEV-2368 test included.
+    - **On the branch alone 2 tests fail**, exactly the two cases above: its base is older than DEV-2368.
+  report:
+    checks:
+    - command: all UI unit specs (208 files), branch merged with main
+      result: passed
+    - command: npm run lint:frontend, branch merged with main
+      result: passed
+    - command: automationRules.roundtrip.spec.ts on the branch alone
+      result: failed
+      reason: 2 of 30, they need DEV-2368 from main
+    - command: npm run lint
+      result: passed
+      reason: its parts, except zizmor
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: test:changed, perf.budgets smoke
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: Review the branch merged with main, not alone; the merge rebases it
+- date: 2026-12-30T07:14:37.193666+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Rules with a comma inside a list entry now show as YAML-only with a reason, and `changes` values with a comma stay editable and are saved unchanged. I read `ecf93e9e7`, merged with `main` at `a26518dce` in a scratch copy.
+
+    - **Earlier finding fixed:** the `changes` check is gone from `collectCommaConditionReasons` (`view/utils/automationRules.ts`), and the tests and `docs/help/automation.md` agree. The DEV-2368 test "keeps a text with a comma" passes.
+    - **Done when:** both rules from the ticket are covered. The `title` list is YAML-only; the `changes` value survives a roundtrip.
+    - **Tests fail without the fix:** with `main`'s `automationRules.ts`, 7 of the new cases fail, all of them the YAML-only ones.
+    - **Also covered, same cause:** `run.args` and tags in `set`, `add` and `remove`. I compared this with the save code: those are the action fields it splits at commas, and `sprint` and `release` are rightly left out.
+    - **Merge:** both commits apply to `main` without a conflict. DEV-2371 and DEV-2373 also merge with this branch without a conflict; I did not run their tests combined.
+    - **For the merge:** the branch has two commits with the same title, to squash into one.
+    - No component or style changed, so no screenshots. No new tickets.
+  report:
+    checks:
+    - command: automation UI specs, branch merged with main (92 tests)
+      result: passed
+    - command: lint:frontend, oxlint, knip, jscpd, prettier on the 3 files, merged with main
+      result: passed
+    - command: npm run lint, Rust and workflow parts
+      result: not_run
+      reason: no Rust or workflow file changed
+    - command: test:changed smoke
+      result: not_run
+      reason: left to the merge
+    next: Merge
+  job: job-20261230T071311.463Z-161
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a3f57b5dcb560961939e839b2e987e583b842b761a180e6657b4ce844af8e0c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade4bdde05b2c9495e030ca28ef87c811618fc0e0438112411136fb76434afd91
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc72b9994675315661be0a83e843dd9e266d0759b11c5fda6ac11301f4e9bd3
 description: |-
   Found while doing DEV-2373, with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`); neither rule gave an unsupported reason:
 
@@ -88,7 +147,7 @@ description: |-
 tags:
 - health
 - spare
-- review-blocked
+- review-returned
 custom_fields:
   finding: ui:automation-condition-comma
 history:
@@ -149,4 +208,51 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, review-blocked
+- at: 2026-12-30T07:11:34.071015+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2026-12-30T07:11:54.784551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T07:13:10.944114+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T07:13:17.751179+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc72b9994675315661be0a83e843dd9e266d0759b11c5fda6ac11301f4e9bd3
+- at: 2026-12-30T07:14:43.642847+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-passed
+- at: 2026-12-30T07:14:43.926413+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-passed
+    new: health, spare, review-returned
 fix_provider: claude

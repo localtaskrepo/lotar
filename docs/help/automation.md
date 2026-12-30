@@ -115,7 +115,7 @@ when:
     - status: InProgress
 ```
 
-A rule whose only condition is under `current` fires on every update of a matching task. `changes` inside `current` never matches (nothing changes in the task as it is now), and saving such a rule through LoTaR warns about it. The web UI's rule editor shows rules with `current` but edits them only in YAML, as with `not`.
+A rule whose only condition is under `current` fires on every update of a matching task. `changes` inside `current` never matches (nothing changes in the task as it is now), and saving such a rule through LoTaR warns about it. The web UI's rule editor shows rules with `current` but edits them only in YAML, as with `not`. A condition with an empty value (`reporter: ""`, `tags: []`) is YAML-only there too.
 
 Supported combinators:
 
