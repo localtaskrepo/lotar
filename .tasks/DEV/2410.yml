@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T14:24:13.616313+00:00
-modified: 2026-12-30T16:02:18.451494+00:00
+modified: 2026-12-30T16:11:43.716215+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -159,6 +159,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780764501'
     next: The merge agent takes over in a new session
+- date: 2026-12-30T16:11:35.326312+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed.
+
+    - **Conflict:** DEV-2411 and this ticket each added a step at the same place in `mapping.rs`. Both stay: a date and time that is the same moment is skipped first, then DEV-2411's letter-case rule applies.
+    - **Checks:** a new CI run on the resolved commit `f7f5286c0` passed. `82d9cb9a0` is that commit plus ticket files only.
+    - **Ticket files:** the open changes under `.tasks` in the main checkout, also of other tickets, went into the last commit.
+    - **Trust:** still trusted; no rules or agent profiles changed.
+    - **Follow-ups:** none left by the fix or review.
+  report:
+    commits:
+    - hash: '121316930'
+      what: the same moment counts as equal on push and pull
+    - hash: 82d9cb9a0
+      what: rate limit and lower-case t fixes, plus the ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52785189810'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52785189810'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52785189810'
+    - command: sync_service tests after the conflict
+      result: passed
+      reason: 197 tests, on this Mac
+    - command: real Jira site
+      result: not_run
+      reason: mock server only
+    next: None; the completion rule runs delivery
+  job: job-20261230T151649.711Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
@@ -197,7 +231,7 @@ description: |-
 tags:
 - sync
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-30T14:24:25.236490+00:00
   actor: claude
@@ -313,4 +347,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2422"]}'
+- at: 2026-12-30T16:11:43.716215+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare, review-returned
+    new: sync, spare, live-pending
 fix_provider: claude

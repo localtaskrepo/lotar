@@ -1,11 +1,11 @@
 title: 'lotar scan --reanchor removes the reference of a live TODO when the path contains # (C#/Program.cs), and reference add code and the preview fail there'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T15:55:47.162358+00:00
-modified: 2026-12-30T16:04:39.493196+00:00
+modified: 2026-12-30T16:11:37.719393+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -38,6 +38,36 @@ comments:
     - command: npm run test:changed
       result: passed
     next: Review the uncommitted change in worktree DEV-2430; lotar commits it when this job ends
+- date: 2026-12-30T16:11:30.960803+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `312f601e7` does what "Done when" asks, and nothing it didn't ask. No findings, no tickets filed.
+
+    - **Before and after:** I ran the ticket's steps with the installed `0.18.0-next.106` and with this branch's build. The old one removes `C#/Program.cs#3` and refuses `reference add code`. The new one keeps the reference after the line moved, and removes it once the TODO is gone.
+    - **Add and remove:** `C#/Program.cs`, `#2` and `#L2-L3` are added; `remove code` with `#L2-L3` finds the saved `#2-3`. `f.txt#abc`, `#0` and `#9` give the same messages as the old build.
+    - **References you attached** (`notes#1`, `C#/Program.cs#2`) stay through `--reanchor`.
+    - **Preview:** checked by the new REST test, not in a browser; no UI file changed.
+    - **Other `split_once('#')`:** the two left read GitHub references (`repo#12`), as the fix comment says.
+    - **Tests:** 322 related Rust tests pass, the 6 new ones included. I didn't run the new tests on the old code; the old build's output above shows the reanchor and add failures.
+    - **Merging:** no conflicts with `main` or `agent/DEV-2401`.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev2430, reference, scan, anchor)
+      result: passed
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: rustfmt, prettier (changed files)
+      result: passed
+    - command: knip, jscpd, cargo machete
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: lint:frontend, lint:js, lint:workflows, vulture
+      result: not_run
+      reason: no view, script or workflow file changed
+  job: job-20261230T160355.585Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A851de9138c10b766ac82b0a6f5222c0b7096082b0dba800825ecc9f1339e0d99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d353f84f7dc11227dce2fbfe9f0aae22c3c834120680498e3d9f169934d289d
@@ -119,4 +149,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d353f84f7dc11227dce2fbfe9f0aae22c3c834120680498e3d9f169934d289d
+- at: 2026-12-30T16:11:37.109780+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T16:11:37.719393+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

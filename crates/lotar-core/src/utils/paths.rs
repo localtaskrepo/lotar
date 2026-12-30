@@ -122,17 +122,19 @@ impl ScanRoots {
     }
 
     /// The path of a file in a repository that is none of these (DEV-2401). It
-    /// counts from the place of the tasks, where every scan of them looks; from
-    /// the first root when that path would name another file, else absolute.
+    /// counts from the place of the tasks, where every scan of them looks, or
+    /// from the first root when that path would name another file. A path that
+    /// doesn't lead to the file from both is no use: then it is absolute.
     fn in_other_repository(&self, path: &Path) -> Option<PathBuf> {
         let file = std::fs::canonicalize(path).ok()?;
         crate::utils::git::find_repo_root(&file)?;
+        let bases = || self.naming_only.iter().chain(&self.tasks_folder).chain(self.roots.first());
+        let is_file = |place: PathBuf| std::fs::canonicalize(place).is_ok_and(|found| found == file);
         let names_file = |name: &PathBuf| {
             let found = self.places(&name.to_string_lossy()).into_iter().find(|place| place.exists());
-            found.and_then(|found| std::fs::canonicalize(found).ok()).as_ref() == Some(&file)
+            found.is_some_and(is_file) && bases().next().is_some_and(|tasks| is_file(tasks.join(name)))
         };
-        let bases = self.naming_only.iter().chain(&self.tasks_folder).chain(self.roots.first());
-        let mut names = bases.filter_map(|base| path_from(&std::fs::canonicalize(base).ok()?, &file));
+        let mut names = bases().filter_map(|base| path_from(&std::fs::canonicalize(base).ok()?, &file));
         Some(names.find(names_file).unwrap_or_else(|| file.clone()))
     }
 

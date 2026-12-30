@@ -96,16 +96,46 @@ fn a_repository_beside_the_current_one_counts_from_the_folder_of_the_tasks() {
     assert!(references(&tasks).is_empty());
 }
 
+fn absolute_reference(repo: &Path) -> String {
+    format!("{}#1", fs::canonicalize(repo.join("a.ts")).unwrap().display())
+}
+
 /// The current repository has a file at the path that counts from the tasks.
+/// The path from the current repository leads there from the tasks too.
 #[test]
 fn a_path_that_names_a_file_of_the_current_repository_counts_from_there() {
     let folder = Folder::new();
     let tasks = folder.tasks("w");
     let api = folder.repository("w/api", LIVE);
-    let web = folder.repository("w/web", PLAIN);
+    let web = folder.repository("web", PLAIN);
     fs::create_dir(web.join("api")).unwrap();
     fs::write(web.join("api/a.ts"), PLAIN).unwrap();
-    assert_named(&web, &tasks, &api, "../api", "../api/a.ts#1");
+    assert_named(&web, &tasks, &api, "../w/api", "../w/api/a.ts#1");
+    scan(&folder.path("w"), &tasks, &["--reanchor"]);
+    assert_eq!(references(&tasks), ["api/a.ts#1"]);
+}
+
+/// No relative path leads to the file from both places: a later scan from the
+/// folder of the tasks must not take the reference for a dead one.
+#[test]
+fn a_path_that_works_from_the_current_repository_only_is_absolute() {
+    for (api, relative, from_tasks) in [("api", "../../api", "../api/a.ts#1"), ("w/api", "../api", "api/a.ts#1")] {
+        let folder = Folder::new();
+        let tasks = folder.tasks("w");
+        let web = folder.repository("w/web", PLAIN);
+        let api = folder.repository(api, LIVE);
+        // What the path from the tasks names when read from `w/web`.
+        let taken = web.join(from_tasks.trim_end_matches("#1"));
+        if !taken.exists() {
+            fs::create_dir_all(taken.parent().unwrap()).unwrap();
+            fs::write(&taken, PLAIN).unwrap();
+        }
+        assert_named(&web, &tasks, &api, relative, &absolute_reference(&api));
+        scan(&folder.path("w"), &tasks, &["--reanchor"]);
+        assert_eq!(references(&tasks), [from_tasks]);
+        scan(&web, &tasks, &["--reanchor"]);
+        assert_eq!(references(&tasks), [from_tasks]);
+    }
 }
 
 /// Neither the current repository nor the one of the tasks, at other depths.
@@ -143,8 +173,7 @@ fn a_path_that_names_another_file_from_the_working_folder_is_absolute() {
     folder.repository("plain/api", PLAIN);
     let deep = folder.path("plain/deep");
     fs::create_dir(&deep).unwrap();
-    let expected = format!("{}#1", fs::canonicalize(api.join("a.ts")).unwrap().display());
-    assert_named(&deep, &tasks, &api, "../../api", &expected);
+    assert_named(&deep, &tasks, &api, "../../api", &absolute_reference(&api));
 }
 
 #[test]
