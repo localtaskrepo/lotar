@@ -139,3 +139,99 @@ fn reanchor_from_the_folder_around_the_repository_keeps_live_references() {
     repo.scan_in(repo.parent.path(), &["--reanchor"]);
     assert_eq!(repo.references(), ["plain/p.ts#1", NESTED]);
 }
+
+const LIVE: &str = "// TODO: here\n";
+const PLAIN: &str = "let plain = 1;\n";
+
+/// `r/` with the tasks in `r/vendor/sub/`; both repositories have an `a.ts`.
+fn same_names(outer: &str, inner: &str) -> (Nested, PathBuf) {
+    let repo = Nested::new();
+    let tasks = repo.sub.join(".tasks");
+    fs::create_dir(&tasks).unwrap();
+    fs::write(repo.root.join("a.ts"), outer).unwrap();
+    fs::write(repo.sub.join("a.ts"), inner).unwrap();
+    (repo, tasks)
+}
+
+/// The references as an earlier release saved them.
+fn rename_reference(tasks: &Path, from: &str, to: &str) {
+    let found = lotar::storage::manager::Storage::new(tasks).search(&Default::default());
+    let (id, _) = found.into_iter().find(|(_, task)| task.references.iter().any(|entry| entry.code.as_deref() == Some(from))).unwrap();
+    let change = |task: &mut lotar::storage::task::Task| {
+        for entry in task.references.iter_mut().filter(|entry| entry.code.as_deref() == Some(from)) {
+            entry.code = Some(to.into());
+        }
+        Ok(true)
+    };
+    lotar::storage::manager::Storage::new(tasks).mutate_task(&id, change).unwrap();
+}
+
+#[test]
+fn an_outer_file_named_like_an_inner_one_gets_a_path_of_its_own() {
+    let (repo, tasks) = same_names(LIVE, PLAIN);
+    for args in [&[][..], &["vendor/sub", "--reanchor"], &["--reanchor"], &["a.ts", "--reanchor"], &[]] {
+        scan(&repo.root, &tasks, args);
+        assert_eq!(references(&tasks), ["../../a.ts#1"], "{args:?}");
+    }
+    let (repo, tasks) = same_names(LIVE, LIVE);
+    for args in [&["--reanchor"][..], &["vendor/sub", "--reanchor"], &["--reanchor"]] {
+        scan(&repo.root, &tasks, args);
+        assert_eq!(references(&tasks), ["../../a.ts#1", "a.ts#1"], "{args:?}");
+    }
+    // Only the outer comment goes: only its reference does.
+    fs::write(repo.root.join("a.ts"), PLAIN).unwrap();
+    scan(&repo.root, &tasks, &["vendor/sub", "--reanchor"]);
+    assert_eq!(references(&tasks), ["../../a.ts#1", "a.ts#1"]);
+    scan(&repo.root, &tasks, &["--reanchor"]);
+    assert_eq!(references(&tasks), ["a.ts#1"]);
+}
+
+#[test]
+fn a_file_beside_the_tasks_repository_gets_a_path_of_its_own() {
+    let repo = Nested::new();
+    let parent = repo.parent.path();
+    fs::write(parent.join("a.ts"), LIVE).unwrap();
+    for args in [&[][..], &["r", "--reanchor"], &["--reanchor"]] {
+        repo.scan_in(parent, args);
+        let expected: &[&str] = &["../a.ts#1", NESTED];
+        assert_eq!(repo.references(), expected, "{args:?}");
+    }
+}
+
+#[test]
+fn an_ambiguous_reference_stays_while_one_of_its_files_has_the_comment() {
+    for (args, expected) in [(&["vendor/sub", "--reanchor"][..], "a.ts#1"), (&["--reanchor"], "../../a.ts#1"), (&["a.ts"], "../../a.ts#1")] {
+        let (repo, tasks) = same_names(LIVE, PLAIN);
+        scan(&repo.root, &tasks, &[]);
+        rename_reference(&tasks, "../../a.ts#1", "a.ts#1");
+        scan(&repo.root, &tasks, args);
+        assert_eq!(references(&tasks), [expected], "{args:?}");
+
+        fs::write(repo.root.join("a.ts"), PLAIN).unwrap();
+        scan(&repo.root, &tasks, &["--reanchor"]);
+        assert!(references(&tasks).is_empty(), "no file has the comment: {args:?}");
+    }
+}
+
+/// Run inside the nested repository, the tasks' repository only names files.
+#[test]
+fn reanchor_in_the_nested_repository_keeps_live_references_of_the_outer_one() {
+    let (repo, _) = same_names(LIVE, PLAIN);
+    repo.scan_in(&repo.root, &[]);
+    assert_eq!(repo.references(), ["a.ts#1"]);
+    for args in [&["--reanchor"][..], &[".", "--reanchor"]] {
+        repo.scan_in(&repo.sub, args);
+        assert_eq!(repo.references(), ["a.ts#1"], "{args:?}");
+    }
+}
+
+#[test]
+fn a_reference_to_an_outer_file_follows_its_rename() {
+    let (repo, tasks) = same_names(LIVE, PLAIN);
+    git(&repo.root, &["add", "a.ts"]);
+    git(&repo.root, &["commit", "-qm", "one"]);
+    scan(&repo.root, &tasks, &[]);
+    git(&repo.root, &["mv", "a.ts", "c.ts"]);
+    scan(&repo.root, &tasks, &["c.ts", "--reanchor"]);
+    assert_eq!(references(&tasks), ["c.ts#1"]);
+}

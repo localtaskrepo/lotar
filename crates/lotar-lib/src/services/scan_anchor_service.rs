@@ -11,6 +11,8 @@
 //!   the unread rest is neither moved nor removed (DEV-1898).
 //! - A file scan can't read (no permission, not UTF-8): its anchors stay
 //!   (DEV-2041).
+//! - A path that names a file in more than one repository: the first file that
+//!   mentions the ID counts (DEV-2396).
 //! - Pruning (opt-in `reanchor`): an anchor whose file is gone, or whose file
 //!   no longer mentions the ID anywhere, is removed. Anchors at live mentions,
 //!   in any file, are kept, and links, repository files, attachments and
@@ -23,12 +25,12 @@
 //! considered, so a narrow scan never edits tasks anchored elsewhere.
 
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::scanner::{Scanner, read_source};
+use crate::scanner::{KeyMentions, Scanner, read_source};
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::storage::{TaskFilter, TaskId, moves};
 use crate::types::ReferenceEntry;
-use crate::utils::paths::ScanRoots;
+use crate::utils::paths::{ScanRoots, without_dots};
 use crate::utils::scan::{CodeReferenceRefresh, dedupe_code_references, is_user_attached, refresh_code_reference};
 use crate::utils::time;
 use std::collections::HashMap;
@@ -170,7 +172,7 @@ pub fn run_anchor_pass(
         return Ok(report);
     }
     let roots = writer.roots;
-    let renames: Vec<(&PathBuf, HashMap<String, String>)> = roots.roots().iter().map(|root| (root, git_rename_map(root))).collect();
+    let renames = Renames::read(roots.roots());
     let scope: Vec<PathBuf> = options.scope.iter().map(|root| std::fs::canonicalize(root).unwrap_or_else(|_| root.clone())).collect();
 
     for (task_id, task) in tasks {
@@ -195,45 +197,30 @@ pub fn run_anchor_pass(
             if path_str.is_empty() {
                 continue;
             }
-            let candidates = roots.candidates(&path_str);
-            // A file in a folder without access may still be there.
-            let present = |file: &&PathBuf| file.try_exists().unwrap_or_else(|err| err.kind() == std::io::ErrorKind::PermissionDenied);
-            let resolved = candidates.iter().find(present).cloned().or_else(|| {
-                let renamed = renames.iter().filter_map(|(root, renamed)| Some(root.join(renamed.get(&path_str)?)));
-                renamed.into_iter().find(|candidate| candidate.exists())
-            });
             let in_scope = |path: &Path| scope.is_empty() || is_under_any(path, &scope);
-
-            let Some(file) = resolved else {
-                if options.prune_dead && candidates.iter().any(|candidate| in_scope(candidate)) {
-                    plan.push((code_ref, AnchorChange::Remove));
-                }
-                continue;
-            };
-            if !in_scope(&file) {
+            let candidates = roots.candidates(&path_str);
+            let mut files: Vec<PathBuf> = candidates.iter().filter(|file| may_exist(file)).cloned().collect();
+            files.extend(renames.targets(&path_str));
+            if !files.iter().chain(candidates.iter().filter(|_| files.is_empty())).any(|file| in_scope(file)) {
                 continue;
             }
-            // Unreadable files are left alone rather than treated as dead.
-            let Ok(content) = read_source(&file) else {
-                continue;
-            };
-            // Comments written before the task moved project still name an
-            // old ID (DEV-183); they anchor the task as well.
-            let mut mentions = line_scanner.key_mentions(&file, &content, &task_id);
-            for old in &task.moved_from {
-                mentions.merge(line_scanner.key_mentions(&file, &content, old));
-            }
-            let candidates = &mentions.read;
-            if candidates.is_empty() {
-                if !mentions.unread.is_empty() {
+            let holds = |file: &Path| anchor_file(line_scanner, file, &task_id, &task.moved_from);
+            let (file, mentions) = match files.iter().map(|file| (file, holds(file))).find(|(_, held)| !matches!(held, Held::Nothing)) {
+                Some((file, Held::Comments(mentions))) if in_scope(file) => (file, mentions),
+                Some(_) => continue,
+                None => {
+                    let elsewhere = || roots.named_elsewhere(&path_str).filter(|file| may_exist(file));
+                    if options.prune_dead
+                        && files.first().is_none_or(|file| in_scope(file))
+                        && elsewhere().is_none_or(|file| matches!(holds(&file), Held::Nothing))
+                    {
+                        plan.push((code_ref, AnchorChange::Remove));
+                    }
                     continue;
                 }
-                if options.prune_dead {
-                    plan.push((code_ref, AnchorChange::Remove));
-                }
-                continue;
-            }
-            let rel = roots.display(&file);
+            };
+            let candidates = &mentions.read;
+            let rel = roots.display(file);
             if let Some(line) = orig_line
                 && candidates.contains(&line)
             {
@@ -339,14 +326,60 @@ pub(crate) fn parse_code_ref(code: &str) -> (String, Option<usize>) {
     (path.to_string(), digits.parse::<usize>().ok())
 }
 
+/// A file in a folder without access may still be there.
+fn may_exist(file: &Path) -> bool {
+    file.try_exists().unwrap_or_else(|err| err.kind() == std::io::ErrorKind::PermissionDenied)
+}
+
+/// What a file holds of a task that an anchor may belong to.
+enum Held {
+    Nothing,
+    /// The scanner can't tell: the file or the part with the ID is unread.
+    Unknown,
+    Comments(KeyMentions),
+}
+
+fn anchor_file(line_scanner: &Scanner, file: &Path, task_id: &str, moved_from: &[String]) -> Held {
+    // Unreadable files are left alone rather than treated as dead.
+    let Ok(content) = read_source(file) else {
+        return Held::Unknown;
+    };
+    // Comments written before the task moved project still name an old ID
+    // (DEV-183); they anchor the task as well.
+    let mut mentions = line_scanner.key_mentions(file, &content, task_id);
+    for old in moved_from {
+        mentions.merge(line_scanner.key_mentions(file, &content, old));
+    }
+    match (mentions.read.is_empty(), mentions.unread.is_empty()) {
+        (true, true) => Held::Nothing,
+        (true, false) => Held::Unknown,
+        (false, _) => Held::Comments(mentions),
+    }
+}
+
+/// The renames git reports in each repository, by its real path.
+struct Renames(Vec<(PathBuf, HashMap<PathBuf, PathBuf>)>);
+
+impl Renames {
+    fn read(roots: &[PathBuf]) -> Self {
+        Self(roots.iter().map(|root| (std::fs::canonicalize(root).unwrap_or_else(|_| root.clone()), git_rename_map(root))).collect())
+    }
+
+    /// The existing files that the path of a reference was renamed to.
+    fn targets(&self, reference: &str) -> Vec<PathBuf> {
+        let named = self.0.iter().map(|(root, _)| without_dots(&root.join(reference)));
+        let renamed = |old: PathBuf| self.0.iter().filter_map(move |(root, renamed)| Some(root.join(renamed.get(old.strip_prefix(root).ok()?)?)));
+        named.flat_map(renamed).filter(|file| file.exists()).collect()
+    }
+}
+
 /// Best-effort map of renamed paths from `git status`.
-fn git_rename_map(repo_root: &Path) -> HashMap<String, String> {
+fn git_rename_map(repo_root: &Path) -> HashMap<PathBuf, PathBuf> {
     let Ok(output) = crate::utils::git::git_command(repo_root).args(["status", "--porcelain", "-z"]).output() else {
         return HashMap::new();
     };
     if !output.status.success() {
         return HashMap::new();
     }
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    crate::utils::git::parse_status(&output.stdout).into_iter().filter_map(|entry| Some((text(&entry.renamed_from?), text(&entry.path)))).collect()
+    crate::utils::git::parse_status(&output.stdout).into_iter().filter_map(|entry| Some((entry.renamed_from?, entry.path))).collect()
 }

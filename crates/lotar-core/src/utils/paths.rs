@@ -71,12 +71,12 @@ pub fn repo_relative_display(path: &Path) -> String {
 }
 
 /// The repositories whose roots the code references of a scan count from
-/// (DEV-2392, DEV-2396). Naming a file and finding it again use the same ones,
-/// so a scan never loses the reference it just saved.
+/// (DEV-2392, DEV-2396). Naming a file and finding it again use the same ones.
 pub struct ScanRoots {
     /// Where references are looked up; the first that has the file counts.
     roots: Vec<PathBuf>,
-    /// Names files outside `roots`, but no reference is looked up there.
+    /// Names files outside `roots`. A reference may name a file there, but a
+    /// scan only leaves such a reference alone.
     naming_only: Option<PathBuf>,
     /// References may also count from the working folder.
     working_folder: bool,
@@ -105,9 +105,29 @@ impl ScanRoots {
     }
 
     /// The path of a scanned file in code references, findings and titles. A
-    /// file in none of the repositories keeps a relative path as given.
+    /// file in none of the repositories keeps a relative path as given. A file
+    /// whose path would name another one counts from the first root, with `..`.
     pub fn display(&self, path: &Path) -> String {
-        self.relative(path).map_or_else(|| repo_relative_display(path), |relative| relative.display().to_string())
+        let name = self.relative(path).map_or_else(|| repo_relative_display(path), |relative| relative.display().to_string());
+        self.distinct(path, &name).unwrap_or(name)
+    }
+
+    /// The path from the first root to a file outside it that references are
+    /// looked up for, when they would not find it as `name`.
+    fn distinct(&self, path: &Path, name: &str) -> Option<String> {
+        let (first, later) = self.roots.split_first()?;
+        let file = std::fs::canonicalize(path).ok()?;
+        let looked_up = self.working_folder || later.iter().any(|root| crate::utils::git::repo_relative_path(root, &file).is_some());
+        if !looked_up || crate::utils::git::repo_relative_path(first, &file).is_some() {
+            return None;
+        }
+        let found = self.candidates(name).into_iter().find(|candidate| candidate.exists());
+        if found.and_then(|found| std::fs::canonicalize(found).ok()).as_ref() == Some(&file) {
+            return None;
+        }
+        // Another Windows drive has no relative path.
+        let relative = path_from(&std::fs::canonicalize(first).ok()?, &file).unwrap_or(file);
+        Some(relative.display().to_string())
     }
 
     fn relative(&self, path: &Path) -> Option<PathBuf> {
@@ -128,6 +148,12 @@ impl ScanRoots {
         let working = self.working_folder.then(|| PathBuf::from(reference));
         self.roots.iter().map(|root| root.join(reference)).chain(working).collect()
     }
+
+    /// The file the path of a reference names in the repository that only
+    /// names files.
+    pub fn named_elsewhere(&self, reference: &str) -> Option<PathBuf> {
+        self.naming_only.as_ref().map(|root| root.join(reference))
+    }
 }
 
 fn working_repo() -> Option<PathBuf> {
@@ -137,6 +163,14 @@ fn working_repo() -> Option<PathBuf> {
 /// Whether the folder `inner` is below `outer`, not the same one.
 fn is_inside(inner: &Path, outer: &Path) -> bool {
     crate::utils::git::repo_relative_path(outer, inner).is_some_and(|relative| !relative.as_os_str().is_empty())
+}
+
+/// The relative path that leads from the folder `base` to `file`, both
+/// absolute. `None` when they share no root.
+fn path_from(base: &Path, file: &Path) -> Option<PathBuf> {
+    let shared = base.ancestors().find(|folder| file.starts_with(folder))?;
+    let up = base.strip_prefix(shared).ok()?.components().map(|_| Component::ParentDir);
+    Some(up.chain(file.strip_prefix(shared).ok()?.components()).collect())
 }
 
 /// `path` with its `.` and `..` parts resolved by name, not on disk.
