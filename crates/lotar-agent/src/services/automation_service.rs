@@ -1936,12 +1936,12 @@ fn simulate_action(
         }
     }
 
+    apply_tag_actions(action, &mut simulated.tags);
     let moves = crate::storage::moves::MoveResolver::new(storage.root_path.as_path());
     for (tag_action, add) in [(action.add.as_ref(), true), (action.remove.as_ref(), false)] {
         let Some(tag_action) = tag_action else {
             continue;
         };
-        apply_tag_action(tag_action, add, &mut simulated.tags);
         apply_relationship_action(Some(&|raw| moves.current(raw)), tag_action, add, &mut simulated.relationships);
         if tag_action.sprint.is_some() {
             preview.warn("Sprint membership changes are listed in actions but not reflected in task_after".to_string());
@@ -3805,9 +3805,9 @@ fn apply_action_steps(
         rejected = apply_set_action(set, current, config, storage, &mut patch, &mut updated_tags, &mut custom_fields, |value| tmpl.expand(value))?;
     }
 
+    apply_tag_actions(action, &mut updated_tags);
     let mut releases = base.releases.clone();
     if let Some(add) = action.add.as_ref() {
-        apply_tag_action(add, true, &mut updated_tags);
         if let Some(sprint_ref) = add.sprint.as_ref() {
             apply_sprint_action(storage, &current.id, sprint_ref, true)?;
         }
@@ -3816,7 +3816,6 @@ fn apply_action_steps(
         }
     }
     if let Some(remove) = action.remove.as_ref() {
-        apply_tag_action(remove, false, &mut updated_tags);
         if let Some(sprint_ref) = remove.sprint.as_ref() {
             apply_sprint_action(storage, &current.id, sprint_ref, false)?;
         }
@@ -4354,34 +4353,22 @@ pub(crate) fn option_set_patch(storage: &Storage, current: &TaskDTO, config: &Re
     Ok(patch)
 }
 
-fn apply_tag_action(action: &AutomationTagAction, add: bool, tags: &mut Vec<String>) {
-    let mut merged = normalize_tags(tags.clone());
-    let values = action
-        .tags
-        .as_ref()
-        .map(StringOrVec::as_vec)
-        .into_iter()
-        .flatten()
-        .chain(action.labels.as_ref().map(StringOrVec::as_vec).into_iter().flatten())
-        .collect::<Vec<_>>();
-    if values.is_empty() {
+/// Add and remove the action's tags, whatever their case. An added tag stays
+/// when only another spelling of it is removed (DEV-2352).
+fn apply_tag_actions(action: &AutomationAction, tags: &mut Vec<String>) {
+    let values = |action: Option<&AutomationTagAction>| normalize_tags(action.map(tag_action_values).unwrap_or_default());
+    let (added, removed) = (values(action.add.as_deref()), values(action.remove.as_deref()));
+    if added.is_empty() && removed.is_empty() {
         return;
     }
-    let mut set: HashSet<String> = merged.iter().map(|v| v.to_ascii_lowercase()).collect();
-    if add {
-        for value in values {
-            if value.trim().is_empty() {
-                continue;
-            }
-            let key = value.to_ascii_lowercase();
-            if !set.contains(&key) {
-                set.insert(key.clone());
-                merged.push(value);
-            }
+    let holds = |tags: &[String], tag: &str| tags.iter().any(|held| held.eq_ignore_ascii_case(tag));
+    let stays = |tag: &String| !holds(&removed, tag) || (added.contains(tag) && !removed.contains(tag));
+    let mut merged = normalize_tags(std::mem::take(tags));
+    merged.retain(stays);
+    for tag in &added {
+        if stays(tag) && !holds(&merged, tag) {
+            merged.push(tag.clone());
         }
-    } else {
-        let remove: HashSet<String> = values.iter().map(|v| v.to_ascii_lowercase()).collect();
-        merged.retain(|value| !remove.contains(&value.to_ascii_lowercase()));
     }
     *tags = merged;
 }

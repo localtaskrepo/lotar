@@ -86,6 +86,33 @@ fn later_removals_keep_earlier_additions() {
     assert_eq!(after.tags, vec!["keep".to_string(), "fresh".to_string()], "{:?}", after.tags);
 }
 
+/// DEV-2352: a rule that adds one spelling of a tag and removes another
+/// changes its letter case; the same spelling in both removes the tag.
+#[test]
+fn adding_one_spelling_and_removing_another_keeps_the_added_one() {
+    for (add, stored, expected) in [
+        ("Bug", &["bug", "keep"][..], &["keep", "Bug"][..]),
+        ("Bug", &["Bug", "bug", "keep"], &["Bug", "keep"]),
+        ("Bug", &["keep"], &["keep", "Bug"]),
+        ("bug", &["bug", "Bug", "keep"], &["keep"]),
+    ] {
+        let (_tmp, tasks_dir) = workspace();
+        let mut storage = Storage::new(&tasks_dir);
+        let task = create_task(&mut storage, "Letter case", stored);
+        set_automation(
+            &tasks_dir,
+            &format!(
+                "    - name: letter-case\n      when: {{status: InProgress}}\n      on: {{updated: {{add: {{tags: [{add}]}}, remove: {{tags: [bug]}}}}}}\n    - name: preview\n      on: {{commented: {{add: {{tags: [{add}]}}, remove: {{tags: [bug]}}}}}}\n"
+            ),
+        );
+
+        let simulated = AutomationService::simulate(&tasks_dir, &task.id, AutomationEvent::Commented).expect("simulate");
+        assert_eq!(simulated.task_after.expect("task after").tags, expected, "simulated: add {add} to {stored:?}");
+        start_in_progress(&mut storage, &task.id);
+        assert_eq!(get_task(&storage, &task.id).tags, expected, "applied: add {add} to {stored:?}");
+    }
+}
+
 #[test]
 fn custom_fields_merge_across_rules_with_last_write_per_key() {
     let (_tmp, tasks_dir) = workspace();

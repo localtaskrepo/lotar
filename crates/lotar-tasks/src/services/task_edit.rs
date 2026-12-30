@@ -17,7 +17,8 @@ pub struct TaskEdit {
     pub description: DescriptionEdit,
     /// Added unless the task holds them.
     pub add_tags: Vec<String>,
-    /// Removed after the tags are added, whatever their case. A comma list
+    /// Removed after the tags are added, whatever their case; an added tag
+    /// goes only when its own spelling is named (DEV-2352). A comma list
     /// removes the tag saved as typed, `a,b`, else each of its parts
     /// (DEV-1790).
     pub remove_tags: Vec<String>,
@@ -88,10 +89,13 @@ impl TaskEdit {
             && self.first_owner.is_none()
     }
 
-    /// Add the tag changes that turn `before` into `after`.
+    /// Add the tag changes that turn `before` into `after`. A tag that stays
+    /// while another spelling of it goes counts as added, which keeps it.
     pub fn change_tags(&mut self, before: &[String], after: &[String]) {
-        self.add_tags.extend(after.iter().filter(|tag| !before.contains(tag)).cloned());
-        self.remove_tags.extend(before.iter().filter(|tag| !after.contains(tag)).cloned());
+        let gone: Vec<&String> = before.iter().filter(|tag| !after.contains(tag)).collect();
+        let respelled = |tag: &str| gone.iter().any(|gone| gone.trim().eq_ignore_ascii_case(tag.trim()));
+        self.add_tags.extend(after.iter().filter(|tag| !before.contains(tag) || respelled(tag)).cloned());
+        self.remove_tags.extend(gone.into_iter().cloned());
     }
 
     /// Add the custom field changes that turn `before` into `after`.
@@ -171,7 +175,10 @@ impl TaskEdit {
                 gone.extend(crate::utils::tags::split_tag_list(whole));
             }
         }
-        tags.retain(|tag| !gone.iter().any(|gone| gone.eq_ignore_ascii_case(tag.trim())));
+        tags.retain(|tag| {
+            let added = self.add_tags.contains(tag) && !gone.contains(&tag.trim());
+            added || !gone.iter().any(|gone| gone.eq_ignore_ascii_case(tag.trim()))
+        });
     }
 }
 
@@ -209,6 +216,26 @@ mod tests {
         let edit = TaskEdit { remove_tags: strings(&["A,b"]), ..TaskEdit::default() };
         assert_eq!(composed(&edit, &["a", "B", "c"], &[]).tags, Some(strings(&["c"])));
         assert_eq!(composed(&edit, &["a", "a,b"], &[]).tags, Some(strings(&["a"])));
+    }
+
+    #[test]
+    fn an_added_tag_stays_when_another_spelling_of_it_is_removed() {
+        let edited = |add: &[&str], remove: &[&str], stored: &[&str]| {
+            let edit = TaskEdit { add_tags: strings(add), remove_tags: strings(remove), ..TaskEdit::default() };
+            composed(&edit, stored, &[]).tags.unwrap()
+        };
+        assert_eq!(edited(&["Bug"], &["bug"], &["bug", "keep"]), ["keep", "Bug"]);
+        assert_eq!(edited(&["Bug"], &["bug"], &["Bug", "bug", "BUG"]), ["Bug"]);
+        assert_eq!(edited(&["bug"], &["bug"], &["bug", "Bug", "keep"]), ["keep"]);
+        assert_eq!(edited(&["Bug"], &["bug", "Bug"], &["bug"]), strings(&[]));
+        assert_eq!(edited(&["UI", "api"], &["ui,api"], &["ui"]), ["UI"]);
+    }
+
+    #[test]
+    fn a_difference_that_drops_one_spelling_keeps_the_other() {
+        let mut edit = TaskEdit::default();
+        edit.change_tags(&strings(&["bug", "Bug"]), &strings(&["Bug"]));
+        assert_eq!(composed(&edit, &["bug", "Bug", "late"], &[]).tags, Some(strings(&["Bug", "late"])));
     }
 
     #[test]
