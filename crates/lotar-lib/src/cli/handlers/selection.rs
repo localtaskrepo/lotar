@@ -12,7 +12,7 @@ use jiff::Timestamp;
 
 /// The tickets the `--select` query `text` picks, added to the flags in
 /// `input`. Refuses a query that leaves nothing out because of a misspelled
-/// filter, and hints at one that finds nothing.
+/// filter or one without a value, and hints at one that finds nothing.
 pub(crate) fn select_ids(
     mut input: TaskQueryInput,
     text: &str,
@@ -37,7 +37,7 @@ pub(crate) fn refuse_misspelled(text: &str, query: &TaskQuery, resolver: &TasksD
     Ok(filter_hints::refuse_misspelled(text, query, resolver, |err| log_failure(renderer, err))?)
 }
 
-/// Print the hints about misspelled filters in `text`, as `lotar list` does.
+/// Print the hints about the filters in `text`, as `lotar list` does.
 /// None in JSON.
 pub(crate) fn emit_hints(text: &str, nothing_found: bool, query: &TaskQuery, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) {
     if matches!(renderer.format, OutputFormat::Json) {

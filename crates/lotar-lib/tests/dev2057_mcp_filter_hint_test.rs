@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 const TEXT: &str = r#""asignee:" is no filter, so it was searched as text. Did you mean "assignee:"?"#;
 const FIELD: &str = r#"No ticket here has a field "asignee". Did you mean "assignee:"?"#;
+const EMPTY_HINT: &str = r#""tag:" has no value, so it can't filter. Write the value right after the colon."#;
 const BACKLOGS: [&str; 2] = ["sprint_backlog", "release_backlog"];
 
 /// `CP` declares `iteration`, `OP` declares `wave`; `area` is on a listed
@@ -47,6 +48,8 @@ fn an_empty_list_names_the_misspelled_filter() {
         ("floor=x", r#"No ticket here has a field "floor". See the filters: lotar help list"#),
         // Only a ticket of another project has it.
         ("area=billing project:OP", r#"No ticket here has a field "area". See the filters: lotar help list"#),
+        ("tag:", EMPTY_HINT),
+        ("status: todo", r#""status:" has no value, so it can't filter. Write the value right after the colon."#),
         ("asignee:bob asignee=bob", &format!("{TEXT} {FIELD}")),
     ] {
         let found = list("task_list", query);
@@ -61,7 +64,7 @@ fn an_empty_list_names_the_misspelled_filter() {
 #[test]
 fn an_excluded_misspelled_filter_is_named_also_when_tickets_are_listed() {
     let _ws = workspace();
-    for (query, hint) in [("-asignee:bob", TEXT), ("-asignee=bob", FIELD)] {
+    for (query, hint) in [("-asignee:bob", TEXT), ("-asignee=bob", FIELD), ("-tag:", EMPTY_HINT)] {
         let found = list("task_list", query);
         assert_eq!((&found["total"], &found["message"]), (&json!(3), &json!(format!("Showing all 3 matching task(s). {hint}"))), "{query}");
         for tool in BACKLOGS {
@@ -86,6 +89,7 @@ fn a_right_query_has_no_hint() {
         ("zone=other", "No tasks match the filters."),
         ("room=other", "No tasks match the filters."),
         // Not close to a filter.
+        ("-\"tag:\"", "Showing all 3 matching task(s)."),
         ("-error:42", "Showing all 3 matching task(s)."),
         ("", "Showing all 3 matching task(s)."),
     ] {

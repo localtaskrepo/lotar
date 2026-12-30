@@ -8003,7 +8003,7 @@
           },
           "query": {
             "type": "string",
-            "description": "Also act on the tasks this search selects, in the web search-box syntax (e.g. `status:todo tag:ui`), run as the shared task query. `tasks` may then be empty. A query that excludes a misspelled filter, such as `-asignee:bob`, is refused with 400 and the hint, and no ticket is changed; quote it to leave out tickets with that text: `-\"asignee:bob\"`."
+            "description": "Also act on the tasks this search selects, in the web search-box syntax (e.g. `status:todo tag:ui`), run as the shared task query. `tasks` may then be empty. A query that excludes a misspelled filter, such as `-asignee:bob`, or a filter without a value, such as `-tag:`, is refused with 400 and the hint, and no ticket is changed; quote it to leave out tickets with that text: `-\"asignee:bob\"`."
           }
         }
       },
@@ -8384,7 +8384,7 @@
           },
           "query": {
             "type": "string",
-            "description": "Also act on the tasks this search selects, in the web search syntax. A query that excludes a misspelled filter, such as `-asignee:bob`, is refused with 400 and the hint, and no ticket is changed; quote it to leave out tickets with that text: `-\"asignee:bob\"`."
+            "description": "Also act on the tasks this search selects, in the web search syntax. A query that excludes a misspelled filter, such as `-asignee:bob`, or a filter without a value, such as `-tag:`, is refused with 400 and the hint, and no ticket is changed; quote it to leave out tickets with that text: `-\"asignee:bob\"`."
           }
         },
         "required": [
@@ -11192,7 +11192,7 @@
         "additionalProperties": false,
         "properties": {
           "rules": { "type": "array", "items": { "type": "string" }, "description": "Rule names; empty runs every rule with a manual action" },
-          "query": { "type": "string", "description": "Only tasks matching this query (task list search syntax). A query that excludes a misspelled filter, such as `-asignee:bob`, is refused with 400 and the hint, with dry_run too, and no ticket is changed; quote it to leave out tickets with that text: `-\"asignee:bob\"`." },
+          "query": { "type": "string", "description": "Only tasks matching this query (task list search syntax). A query that excludes a misspelled filter, such as `-asignee:bob`, or a filter without a value, such as `-tag:`, is refused with 400 and the hint, with dry_run too, and no ticket is changed; quote it to leave out tickets with that text: `-\"asignee:bob\"`." },
           "dry_run": { "type": "boolean" }
         }
       },

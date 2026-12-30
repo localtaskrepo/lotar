@@ -1,6 +1,7 @@
 //! DEV-2063: a `--select` that excludes a misspelled filter leaves nothing
 //! out, so commands that change tickets refuse it; one that finds nothing
-//! names the misspelled filter, as `lotar list` does.
+//! names the misspelled filter, as `lotar list` does. DEV-2404: the same for
+//! a filter without a value.
 
 use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
@@ -14,6 +15,7 @@ use tempfile::TempDir;
 
 const HINT: &str = r#""asignee:" is no filter, so it was searched as text. Did you mean "assignee:"?"#;
 const FIELD_HINT: &str = r#"No ticket here has a field "asignee". Did you mean "assignee:"?"#;
+const EMPTY_HINT: &str = r#""tag:" has no value, so it can't filter. Write the value right after the colon."#;
 const REFUSED: &str = r#"No ticket was changed. To leave out tickets with that text, quote it after the minus: -"key:value"."#;
 
 fn lotar(tmp: &TempDir) -> assert_cmd::Command {
@@ -94,7 +96,15 @@ fn a_misspelled_excluded_filter_is_refused_before_the_first_change() {
     let tmp = workspace();
     let before = files(&tmp);
     for command in COMMANDS {
-        for (query, hint) in [("-asignee:bob", HINT), ("-asignee=bob", FIELD_HINT)] {
+        for (query, hint) in [
+            ("-asignee:bob", HINT.to_string()),
+            ("-asignee=bob", FIELD_HINT.to_string()),
+            ("-tag:", EMPTY_HINT.to_string()),
+            ("-tag:\"\"", EMPTY_HINT.to_string()),
+            ("-tag:,", EMPTY_HINT.to_string()),
+            ("-owner:", EMPTY_HINT.replace("tag", "owner")),
+            ("-tag: -asignee:bob", format!("{HINT} {EMPTY_HINT}")),
+        ] {
             let args = [*command, &[query]].concat();
             let out = lotar(&tmp).output_of(&args);
             let stderr = String::from_utf8_lossy(&out.stderr);
@@ -110,12 +120,15 @@ fn a_misspelled_excluded_filter_is_refused_before_the_first_change() {
 fn the_refusal_is_a_json_error_with_format_json() {
     let tmp = workspace();
     for command in [&["task", "edit", "--tag", "zz"][..], &["sprint", "add", "1"], &["release", "add", "1.0.0"], &["automation", "run", "Mark"]] {
-        let args = [&["--format", "json"], command, &["--select", "-asignee:bob"]].concat();
-        let out = lotar(&tmp).output_of(&args);
-        assert_eq!(out.status.code(), Some(1), "{args:?}");
-        let printed = if out.stdout.is_empty() { &out.stderr } else { &out.stdout };
-        let error: serde_json::Value = serde_json::from_slice(printed).unwrap_or_else(|err| panic!("{args:?}: {err}: {}", String::from_utf8_lossy(printed)));
-        assert!(error.to_string().contains("Did you mean"), "{args:?}: {error}");
+        for (query, reason) in [("-asignee:bob", "Did you mean"), ("-tag:", "has no value")] {
+            let args = [&["--format", "json"], command, &["--select", query]].concat();
+            let out = lotar(&tmp).output_of(&args);
+            assert_eq!(out.status.code(), Some(1), "{args:?}");
+            let printed = if out.stdout.is_empty() { &out.stderr } else { &out.stdout };
+            let error: serde_json::Value =
+                serde_json::from_slice(printed).unwrap_or_else(|err| panic!("{args:?}: {err}: {}", String::from_utf8_lossy(printed)));
+            assert!(error.to_string().contains(reason), "{args:?}: {error}");
+        }
     }
 }
 
@@ -123,11 +136,11 @@ fn the_refusal_is_a_json_error_with_format_json() {
 fn correct_exclusions_and_known_fields_are_accepted() {
     let tmp = workspace();
     // Text on purpose, a filter, a field GA-1 has, a declared one, and one close to nothing.
-    for query in ["-\"asignee:bob\"", "-assignee:bob", "-sttus=y", "-prioriti=high", "-zone=x"] {
+    for query in ["-\"asignee:bob\"", "-assignee:bob", "-sttus=y", "-prioriti=high", "-zone=x", "-\"tag:\"", "-title:", "-note:"] {
         for command in COMMANDS.iter().filter(|command| command.contains(&"--dry-run")) {
             let args = [*command, &[query]].concat();
             let text = lotar(&tmp).text_ok(&args);
-            assert!(text.contains("GA-2") && !text.contains("Did you mean"), "{args:?}: {text}");
+            assert!(text.contains("GA-2") && !text.contains("Did you mean") && !text.contains("has no value"), "{args:?}: {text}");
         }
     }
     let text = lotar(&tmp).text_ok(&["task", "edit", "--tag", "zz", "--select", "-assignee:bob"]);
@@ -153,6 +166,8 @@ fn a_selection_that_finds_nothing_keeps_its_message_and_adds_the_hint() {
             ("asignee=bob", Some(FIELD_HINT)),
             // Nothing found, so nothing is changed: a hint, no refusal.
             ("tag:none -asignee:bob", Some(HINT)),
+            ("tag:", Some(EMPTY_HINT)),
+            ("tag:none -tag:", Some(EMPTY_HINT)),
             ("assignee:nobody", None),
         ] {
             let args = [command, &["--select", query]].concat();
@@ -164,7 +179,7 @@ fn a_selection_that_finds_nothing_keeps_its_message_and_adds_the_hint() {
                 None => assert!(!text.contains("Did you mean"), "{args:?}: {text}"),
             }
             let json = lotar(&tmp).text(&[&["--format", "json"], &args[..]].concat()).1;
-            assert!(!json.contains("Did you mean"), "{args:?}: {json}");
+            assert!(!json.contains("Did you mean") && !json.contains("has no value"), "{args:?}: {json}");
         }
     }
     // The tickets named beside it are still changed.
@@ -194,16 +209,19 @@ fn the_backlogs_print_the_hint_and_still_list() {
             ("-asignee:bob", Some(HINT), true),
             ("-asignee=bob", Some(FIELD_HINT), true),
             ("asignee:bob", Some(HINT), false),
+            ("-tag:", Some(EMPTY_HINT), true),
+            ("tag:", Some(EMPTY_HINT), false),
+            ("-\"tag:\"", None, true),
             ("-\"asignee:bob\"", None, true),
             ("-sttus=y", None, true),
         ] {
             let args = [command, "backlog", "--", query];
             let text = lotar(&tmp).text_ok(&args);
             assert_eq!(text.contains("GA-2"), listed, "{args:?}: {text}");
-            assert_eq!(text.matches("Did you mean").count(), usize::from(hint.is_some()), "{args:?}: {text}");
+            assert_eq!(text.matches("Did you mean").count() + text.matches("has no value").count(), usize::from(hint.is_some()), "{args:?}: {text}");
             assert!(hint.is_none_or(|hint| text.contains(hint)), "{args:?}: {text}");
             let json = lotar(&tmp).text_ok(&["--format", "json", command, "backlog", "--", query]);
-            assert!(!json.contains("Did you mean"), "{args:?}: {json}");
+            assert!(!json.contains("Did you mean") && !json.contains("has no value"), "{args:?}: {json}");
         }
     }
 }

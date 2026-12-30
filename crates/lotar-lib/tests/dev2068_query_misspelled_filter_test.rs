@@ -1,6 +1,7 @@
 //! DEV-2068: over MCP and REST too, a `query` that excludes a misspelled
 //! filter leaves nothing out, so the calls that change tickets refuse it, as
-//! the CLI does with `--select` (DEV-2063).
+//! the CLI does with `--select` (DEV-2063). DEV-2404: the same for a filter
+//! without a value.
 
 use crate::common::env_mutex::EnvVarGuard;
 use crate::common::mcp::tool_call;
@@ -11,6 +12,7 @@ use std::path::Path;
 
 const HINT: &str = r#""asignee:" is no filter, so it was searched as text. Did you mean "assignee:"?"#;
 const FIELD_HINT: &str = r#"No ticket here has a field "asignee". Did you mean "assignee:"?"#;
+const EMPTY_HINT: &str = r#""tag:" has no value, so it can't filter. Write the value right after the colon."#;
 const REFUSED: &str = r#"No ticket was changed. To leave out tickets with that text, quote it after the minus: -"key:value"."#;
 
 /// MCP tools and REST paths that take a `query`, with the rest of their arguments.
@@ -120,7 +122,7 @@ impl Workspace {
 fn assert_refused(name: &str, arguments: &Value) {
     let ws = Workspace::new();
     let before = ws.files();
-    for (query, hint) in [("-asignee:bob", HINT), ("-asignee=bob", FIELD_HINT)] {
+    for (query, hint) in [("-asignee:bob", HINT), ("-asignee=bob", FIELD_HINT), ("-tag:", EMPTY_HINT), ("status:Todo -tag:\"\"", EMPTY_HINT)] {
         let message = ws.call(name, arguments, query).expect_err(name);
         assert!(message.contains(&format!("{hint} {REFUSED}")), "{name} {arguments} {query}: {message}");
         assert!(ws.files() == before, "{name} {arguments} {query} changed a file");
@@ -158,7 +160,7 @@ fn rest_automation_run_refuses_a_misspelled_excluded_filter() {
 #[test]
 fn correct_exclusions_and_known_fields_are_accepted() {
     // Text on purpose, a filter, a field GA-1 has, a declared one, and one close to nothing.
-    for query in ["-\"asignee:bob\"", "-assignee:carol", "-sttus=y", "-prioriti=high", "-zone=x"] {
+    for query in ["-\"asignee:bob\"", "-assignee:carol", "-sttus=y", "-prioriti=high", "-zone=x", "-\"tag:\"", "-title:", "-note:"] {
         for (name, arguments) in calls() {
             let answer = Workspace::new().call(name, &arguments, query);
             assert!(answer.as_ref().is_ok_and(|text| text.contains("GA-1")), "{name} {arguments} {query}: {answer:?}");
@@ -192,6 +194,9 @@ fn the_call_runs_when_the_hint_cannot_be_worked_out() {
         let misspelled = answer("project:GA -asignee=bob");
         assert_eq!(misspelled, answer("project:GA -assignee:carol"), "{name} {arguments}");
         accepted += usize::from(misspelled.is_ok());
+        // Finding a filter without a value needs only the query (DEV-2404).
+        let refused = answer("project:GA -asignee=bob -tag:").expect_err(name);
+        assert!(refused.contains(&format!("{EMPTY_HINT} {REFUSED}")), "{name} {arguments}: {refused}");
     }
     assert!(accepted > 0);
 }

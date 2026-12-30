@@ -64,6 +64,33 @@ fn an_excluded_misspelled_filter_is_named_also_when_tickets_are_found() {
     assert!(hints.is_empty(), "{text}");
 }
 
+/// DEV-2404: a filter without a value is search text too.
+#[test]
+fn a_filter_without_a_value_is_named() {
+    let ws = workspace();
+    let hint = |key: &str| format!("\"{key}:\" has no value, so it can't filter. Write the value right after the colon.");
+    for (args, found, keys) in [
+        (&["status:"][..], false, &["status"][..]),
+        (&["status:", "todo"], false, &["status"]),
+        (&["assignee:bob", "Prio:", "tag:"], false, &["Prio", "tag"]),
+        (&["status:", "--all-repos"], false, &["status"]),
+        (&["--", "status:todo -tag:"], true, &["tag"]),
+        (&["--", "-tag: -tag:\"\" -me:"], true, &["tag", "me"]),
+        (&["--", "-\"tag:\""], true, &[]),
+        (&["--", "-title:"], true, &[]),
+        (&["\"status:\""], false, &[]),
+        (&["title:"], false, &[]),
+        (&["note:"], false, &[]),
+    ] {
+        let (text, _) = list(&ws, args);
+        assert_eq!(text.contains("CP-1"), found, "{args:?}: {text}");
+        assert_eq!(text.matches("has no value").count(), keys.len(), "{args:?}: {text}");
+        assert!(keys.iter().all(|key| text.contains(&hint(key))), "{args:?}: {text}");
+    }
+    let json = silent_in(ws.path()).text_ok(&["--format", "json", "list", "--", "-tag:"]);
+    assert!(!json.contains("has no value"), "{json}");
+}
+
 #[test]
 fn this_hint_replaces_the_one_for_several_words() {
     let ws = workspace();

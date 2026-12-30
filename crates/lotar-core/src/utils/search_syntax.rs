@@ -307,6 +307,9 @@ struct Parser {
     assigned: BTreeMap<String, bool>,
     /// Keys whose value so far comes from comparisons, which add up.
     compared: std::collections::BTreeSet<String>,
+    /// Known filters without a value, each with its index in `words` when it
+    /// became search text.
+    empty: Vec<(EmptyFilter, Option<usize>)>,
 }
 
 impl Parser {
@@ -432,6 +435,11 @@ impl Parser {
             return;
         }
         let value = if value_seg.quoted { value_seg.value } else { value_seg.value.trim().to_string() };
+        // Only commas or spaces are no value either: `-tag:$A,$B` with both unset.
+        if value.chars().all(|ch| ch == ',' || ch.is_whitespace()) {
+            let filter = EmptyFilter { key: key_seg.value.trim().to_string(), excluded: false };
+            self.empty.push((filter, value.is_empty().then_some(self.words.len())));
+        }
         if value.is_empty() {
             self.words.push(raw.to_string());
             return;
@@ -453,6 +461,9 @@ impl Parser {
     fn negation(&mut self, raw: &str) -> bool {
         let mut inner = Parser::default();
         inner.token(&raw[1..]);
+        // Such a word is no single filter, so `token` adds it next.
+        let next = self.words.len();
+        self.empty.extend(inner.empty.drain(..).map(|(filter, word)| (EmptyFilter { excluded: true, ..filter }, word.map(|_| next))));
         if !inner.parsed.errors.is_empty() {
             self.parsed.errors.append(&mut inner.parsed.errors);
             return true;
@@ -528,6 +539,10 @@ impl Parser {
 
 /// Parse a search-box query.
 pub fn parse(input: &str) -> ParsedSearch {
+    run_parser(input).parsed
+}
+
+fn run_parser(input: &str) -> Parser {
     let mut parser = Parser::default();
     for raw in split_top_level(input, char::is_whitespace).into_iter().filter(|t| !t.is_empty()) {
         for token in split_comma_expressions(&raw) {
@@ -535,7 +550,7 @@ pub fn parse(input: &str) -> ParsedSearch {
         }
     }
     parser.parsed.text = parser.words.join(" ");
-    parser.parsed
+    parser
 }
 
 /// The query that finds tasks with any of `input`'s words, where `input`
@@ -618,6 +633,39 @@ pub fn unknown_keys(input: &str, custom_fields: &[&str]) -> Vec<UnknownKey> {
         }
         if !found.iter().any(|known| known.excluded == excluded && known.key.eq_ignore_ascii_case(key)) {
             found.push(UnknownKey { key: key.to_string(), excluded, closest: closest_filter(key, excluded, custom_fields) });
+        }
+    }
+    found
+}
+
+/// A known filter written without a value, such as `tag:` or `-tag:""`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EmptyFilter {
+    /// The key as written, without the colon.
+    pub key: String,
+    /// Written with a leading minus.
+    pub excluded: bool,
+}
+
+/// The known filters in `input` without a value, each once (DEV-2404). Most
+/// become search text, so an excluded one leaves nothing out. Phrases and
+/// regular expressions are left out.
+pub fn empty_filters(input: &str) -> Vec<EmptyFilter> {
+    const MARK: &str = "\u{e000}";
+    let parser = run_parser(input);
+    // `q=` replaces the words, and the filter with them.
+    let replaced = parser.parsed.filters.contains_key("q");
+    // Whether the word is a part of a `/regex with spaces/`, not a word of its own.
+    let in_pattern = |index: usize| {
+        let mut words = parser.words.clone();
+        words[index] = MARK.to_string();
+        !SearchQuery::parse(&words.join(" ")).unscoped_words().any(|word| word == MARK)
+    };
+    let mut found: Vec<EmptyFilter> = Vec::new();
+    for (filter, word) in &parser.empty {
+        let is_filter = replaced || !word.is_some_and(in_pattern);
+        if is_filter && !found.iter().any(|known| known.excluded == filter.excluded && known.key.eq_ignore_ascii_case(&filter.key)) {
+            found.push(filter.clone());
         }
     }
     found
@@ -742,6 +790,31 @@ mod tests {
         assert_eq!(unknown_keys("-asignee:bob -asignee:eve", &[]), [excluded("asignee", Some("assignee:"))]);
         // `-archived=` is an error, so it is not proposed.
         assert_eq!(unknown_keys("-archived:all", &[]), [excluded("archived", None)]);
+    }
+
+    #[test]
+    fn empty_filters_are_known_keys_without_a_value() {
+        let filter = |key: &str, excluded: bool| EmptyFilter { key: key.to_string(), excluded };
+        for (input, expected) in [
+            ("status:", vec![filter("status", false)]),
+            ("status: todo", vec![filter("status", false)]),
+            ("status:todo -Tag: -tag:\"\" -tag:''", vec![filter("Tag", true)]),
+            ("tag: -tag: -owner: -me:", vec![filter("tag", false), filter("tag", true), filter("owner", true), filter("me", true)]),
+            ("-tag:\"\"", vec![filter("tag", true)]),
+            ("tag:''", vec![filter("tag", false)]),
+            ("-\"tag\":", vec![filter("tag", true)]),
+            ("/hub -tag: zebra/ -tag:", vec![filter("tag", true)]),
+            ("-tag:, -release:\" \"", vec![filter("tag", true), filter("release", true)]),
+            ("status:,tag:ui", vec![filter("status", false)]),
+            ("q=hub -tag:", vec![filter("tag", true)]),
+        ] {
+            assert_eq!(empty_filters(input), expected, "{input}");
+        }
+        for input in
+            ["", "tag:ui -tag:a,", "-\"tag:\"", "'tag:'", "title: -title: note: -note:", "/hub -tag: zebra/", "title:/hub tag: zebra/", "-tag:/x/", "-tag="]
+        {
+            assert_eq!(empty_filters(input), [], "{input}");
+        }
     }
 
     #[test]
