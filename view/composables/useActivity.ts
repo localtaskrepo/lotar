@@ -262,7 +262,7 @@ export function useActivity() {
     }
 }
 
-/** For tests: reset the singleton local log and all keyed feed entries. */
+/** @internal For tests: reset the singleton local log and all keyed feed entries. */
 export function _resetActivityStore(): void {
     state = null
     feedEntries.clear()

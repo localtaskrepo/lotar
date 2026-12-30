@@ -15,37 +15,22 @@ impl PrefixConflictDetector {
         Ok(Self { existing_prefixes })
     }
 
-    pub fn check_conflicts(&self, new_prefix: &str) -> ValidationResult {
-        self.check_conflicts_excluding(new_prefix, None)
-    }
-
-    /// Like [`check_conflicts`] but ignores an existing prefix when building the
-    /// conflict set. Used when validating an already-persisted project where the
-    /// prefix is expected to match its own directory.
-    pub fn check_conflicts_excluding(&self, new_prefix: &str, self_prefix: Option<&str>) -> ValidationResult {
+    /// Warnings for the existing project `prefix` against the other projects'
+    /// prefixes; its own folder is no conflict.
+    pub fn check_conflicts(&self, prefix: &str) -> ValidationResult {
         let mut result = ValidationResult::new();
-        let new_prefix_upper = new_prefix.to_uppercase();
-        let self_upper = self_prefix.map(|s| s.to_uppercase());
-
-        // Exact match check
-        if self.existing_prefixes.contains(&new_prefix_upper) && self_upper.as_deref() != Some(new_prefix_upper.as_str()) {
-            result.add_error(
-                ValidationError::error(Some("default_project".to_string()), format!("Project prefix '{}' already exists", new_prefix))
-                    .with_fix("Choose a different prefix or use --force to override".to_string()),
-            );
-            return result;
-        }
+        let prefix_upper = prefix.to_uppercase();
 
         // Substring conflict check
         for existing in &self.existing_prefixes {
-            if self_upper.as_deref() == Some(existing.as_str()) {
+            if *existing == prefix_upper {
                 continue;
             }
-            if existing.contains(&new_prefix_upper) || new_prefix_upper.contains(existing) {
+            if existing.contains(&prefix_upper) || prefix_upper.contains(existing) {
                 result.add_error(
                     ValidationError::warning(
                         Some("default_project".to_string()),
-                        format!("Project prefix '{}' conflicts with existing prefix '{}'", new_prefix, existing),
+                        format!("Project prefix '{}' conflicts with existing prefix '{}'", prefix, existing),
                     )
                     .with_fix("Consider using a more distinct prefix to avoid confusion".to_string()),
                 );
@@ -54,14 +39,14 @@ impl PrefixConflictDetector {
 
         // Similar prefix warning (edit distance)
         for existing in &self.existing_prefixes {
-            if self_upper.as_deref() == Some(existing.as_str()) {
+            if *existing == prefix_upper {
                 continue;
             }
-            if self.are_similar(&new_prefix_upper, existing) {
+            if self.are_similar(&prefix_upper, existing) {
                 result.add_error(
                     ValidationError::warning(
                         Some("default_project".to_string()),
-                        format!("Project prefix '{}' is very similar to existing prefix '{}'", new_prefix, existing),
+                        format!("Project prefix '{}' is very similar to existing prefix '{}'", prefix, existing),
                     )
                     .with_fix("Consider using a more distinct prefix".to_string()),
                 );

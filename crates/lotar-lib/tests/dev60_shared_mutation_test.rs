@@ -358,7 +358,7 @@ fn update_comment_keeps_silent_on_commented_and_noops_byte_equal() {
     TaskService::add_comment(&mut storage, &task.id, "first").expect("add");
 
     // Editing the comment must NOT fire on.commented again.
-    TaskService::update_comment(&mut storage, &task.id, 0, "edited").expect("edit");
+    TaskService::update_comment_with_receipt(&mut storage, &task.id, 0, "edited", None).expect("edit");
     let stored = read_task(&fx.tasks_dir, &task.id);
     assert_eq!(tag_count(&stored, "seen"), 1, "{:?}", stored.tags);
     let edited: Vec<_> = history_entries(&stored, "comment#1");
@@ -368,7 +368,7 @@ fn update_comment_keeps_silent_on_commented_and_noops_byte_equal() {
 
     // Re-saving the identical text is a byte-equal no-op.
     let before = std::fs::read(task_file(&fx.tasks_dir, &task.id)).unwrap();
-    TaskService::update_comment(&mut storage, &task.id, 0, "edited").expect("noop edit");
+    TaskService::update_comment_with_receipt(&mut storage, &task.id, 0, "edited", None).expect("noop edit");
     let after = std::fs::read(task_file(&fx.tasks_dir, &task.id)).unwrap();
     assert_eq!(before, after, "no-op comment edit must not rewrite the file");
     let stored = read_task(&fx.tasks_dir, &task.id);

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
     attachmentDisplayName,
     attachmentHoverTitle,
+    attachmentKind,
     attachmentUrl,
     extractDroppedUrls,
     extractUrlsFromText,
-    isImageAttachment,
     linkDisplayName,
     linkHref,
     normalizeUrlCandidate,
@@ -38,8 +38,8 @@ describe('task attachment helpers (DEV-116)', () => {
     })
 
     it('detects images by display name and formats link labels', () => {
-        expect(isImageAttachment(`shot-${HASH}.PNG`)).toBe(true)
-        expect(isImageAttachment('doc.pdf')).toBe(false)
+        expect(attachmentKind(`shot-${HASH}.PNG`)).toBe('image')
+        expect(attachmentKind('doc.pdf')).toBe('pdf')
         expect(linkDisplayName('https://example.com/a?b=1#c')).toBe('example.com/a?b=1#c')
         expect(linkDisplayName('not a url')).toBe('not a url')
     })

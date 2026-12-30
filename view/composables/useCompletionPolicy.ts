@@ -311,7 +311,7 @@ function cachedPrefixes(): string[] {
     return Array.from(new Set([...policyRecords.keys(), ...emptyAt.keys()]))
 }
 
-/** Drop cached policies (all, or one prefix) so the next ensure refetches. */
+/** @internal For tests: drop cached policies (all, or one prefix) so the next ensure refetches. */
 export function invalidateCompletionPolicies(prefix?: string): void {
     if (prefix === undefined) {
         policyRecords.clear()

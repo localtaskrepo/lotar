@@ -1445,12 +1445,6 @@ impl Scanner {
         }
     }
 
-    /// The first comment with a signal word on a line read on its own,
-    /// excluding source before and after block comments.
-    pub fn matched_comment_range(&self, line: &str) -> Option<std::ops::Range<usize>> {
-        Self::comment_ranges(&self.path, line, 1).into_iter().find(|range| self.match_signal_in_body(comment_body(&line[range.clone()])).is_some())
-    }
-
     /// Where `finding`'s comment stands on its line in `contents`. `None` when
     /// that comment is gone or has no signal word (any more).
     pub fn finding_range(&self, finding: &Reference, contents: &str) -> Option<std::ops::Range<usize>> {
@@ -1479,22 +1473,6 @@ impl Scanner {
         } else {
             Self::insert_key_after_signal(line, key, range, signal_len)
         }
-    }
-
-    pub fn strip_scan_attributes(&self, line: &str) -> String {
-        let Some(range) = self.matched_comment_range(line) else {
-            return line.to_string();
-        };
-        format!("{}{}{}", &line[..range.start], crate::utils::scan::strip_comment_attributes(line, range.clone()), &line[range.end..])
-    }
-
-    /// Suggest an idempotent insertion of ` (KEY)` right after the first signal word on the line.
-    /// Returns Some(edited_line) when an insertion is proposed, or None if not applicable
-    /// (no signal word found or the key already exists on the line).
-    pub fn suggest_insertion_for_line(&self, line: &str, key: &str) -> Option<String> {
-        let range = self.matched_comment_range(line)?;
-        let signal_len = self.match_signal_in_body(comment_body(&line[range.clone()]))?.len();
-        Self::insert_key_after_signal(line, key, range, signal_len)
     }
 
     fn insert_key_after_signal(line: &str, key: &str, range: std::ops::Range<usize>, signal_len: usize) -> Option<String> {
@@ -1731,12 +1709,9 @@ mod tests {
     }
 
     #[test]
-    fn insertion_skips_example_comments_not_starting_with_signal() {
-        let s = Scanner::new(PathBuf::from("."));
+    fn example_comments_not_starting_with_signal_are_no_findings() {
         let line = "signal_words: Vec<String>,                     // lowercase tokens like todo, fixme";
-        let edited = s.suggest_insertion_for_line(line, "DEMO-1");
-        // Should not insert into 'like todo' example
-        assert!(edited.is_none());
+        assert_eq!(scan_titles("lib.rs", line), vec![]);
     }
 
     #[test]

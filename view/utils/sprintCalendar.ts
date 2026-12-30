@@ -133,8 +133,10 @@ export function buildSprintSchedule(
     return schedule
 }
 
+/** @internal For tests. */
 export function __test_only_normalizeSprintWindow(sprint: SprintListItem): SprintWindow | null {
     return normalizeSprintWindow(sprint)
 }
 
+/** @internal For tests. */
 export const __test_only_parsePlanLengthDays = parsePlanLengthDays

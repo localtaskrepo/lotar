@@ -423,7 +423,7 @@ fn comment_append_is_genuine_and_same_text_comment_edit_is_a_noop() {
 
     // Editing a comment to its existing text writes nothing.
     let (task_before, task_mtime) = (std::fs::read(&task_path).unwrap(), mtime(&task_path));
-    let dto = TaskService::update_comment(&mut storage, "TEST-1", 0, "note").expect("edit");
+    let dto = TaskService::update_comment_with_receipt(&mut storage, "TEST-1", 0, "note", None).expect("edit").dto;
     assert_eq!(std::fs::read(&task_path).unwrap(), task_before);
     assert_eq!(mtime(&task_path), task_mtime);
     assert_eq!(dto.comments[0].text, "note");

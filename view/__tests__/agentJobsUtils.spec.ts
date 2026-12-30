@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-    describeLogEntry,
-    describeUsage,
-    formatDuration,
-    jobDuration,
-    runSettings,
-    visibleLogEntries,
-} from '../features/agents/agentJobs'
+import { describeLogEntry, describeUsage, formatDuration, jobDuration, runSettings } from '../features/agents/agentJobs'
 import type { AgentJob, AgentJobLogEntry, AgentJobTool } from '../api/agentTypes'
 
 const entry = (kind: string, message: string | null = null) => ({ kind, sequence: 1, at: '', message })
@@ -77,32 +70,6 @@ describe('agent job helpers', () => {
             folded: true,
         })
         expect(describeLogEntry(entry('agent_job_progress', 'Failed: toolu_0111'))).toMatchObject({ label: 'Tool' })
-    })
-
-    it('leaves out a tool call start once its end is in the log', () => {
-        const start = {
-            kind: 'agent_job_tool',
-            sequence: 1,
-            at: '',
-            message: null,
-            tool: { id: 'a', title: 'T', status: 'running' as const },
-        }
-        const end = { ...start, sequence: 3, tool: { ...start.tool, status: 'completed' as const } }
-        const other = { ...start, sequence: 2, tool: { ...start.tool, id: 'b' } }
-        expect(visibleLogEntries([start, other, end]).map((e) => e.sequence)).toEqual([2, 3])
-    })
-
-    it("shows only a running tool call's newest entry, which names Claude's command", () => {
-        const start = {
-            kind: 'agent_job_tool',
-            sequence: 1,
-            at: '',
-            message: null,
-            tool: { id: 'a', title: 'Terminal', kind: 'execute', status: 'running' as const },
-        }
-        const named = { ...start, sequence: 2, tool: { ...start.tool, title: 'cargo test', input: 'cargo test' } }
-        expect(visibleLogEntries([start, named])).toEqual([named])
-        expect(describeLogEntry(named)).toMatchObject({ label: 'Run', text: 'cargo test · running' })
     })
 
     it('shows a plan as its task list', () => {

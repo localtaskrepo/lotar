@@ -78,18 +78,6 @@ export function attachmentHoverTitle(relPath: string, attachmentsDir: string | n
     return `.tasks/${dir}/${leaf}`
 }
 
-export function isImageAttachment(relPath: string): boolean {
-    const name = attachmentDisplayName(relPath).toLowerCase()
-    return (
-        name.endsWith('.png') ||
-        name.endsWith('.jpg') ||
-        name.endsWith('.jpeg') ||
-        name.endsWith('.gif') ||
-        name.endsWith('.webp') ||
-        name.endsWith('.svg')
-    )
-}
-
 /**
  * The address to open for a stored link, or undefined when its scheme runs
  * script or opens embedded content: ticket files can hold any text. Like the

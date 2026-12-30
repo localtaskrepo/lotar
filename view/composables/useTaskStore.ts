@@ -1539,7 +1539,7 @@ export function useTaskStore(): TaskStoreState {
     return _instance
 }
 
-/** For tests: reset the singleton so each test gets a clean store. */
+/** @internal For tests: reset the singleton so each test gets a clean store. */
 export function _resetTaskStore() {
     if (_instance) {
         _instance.disconnectSse()
@@ -1547,7 +1547,7 @@ export function _resetTaskStore() {
     _instance = null
 }
 
-/** For tests: create an isolated store with a custom client. */
+/** @internal For tests: create an isolated store with a custom client. */
 export function _createTestTaskStore(client: ApiClient): TaskStoreState {
     return createTaskStore(client)
 }

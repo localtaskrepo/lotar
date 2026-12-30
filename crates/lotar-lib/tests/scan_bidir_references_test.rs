@@ -246,13 +246,17 @@ fn failed_atomic_source_write_compensates_created_task() {
 
 #[test]
 fn metadata_stripping_is_confined_to_comment_segment() {
-    let scanner = lotar::scanner::Scanner::new(std::path::PathBuf::from("."));
+    let dir = tempfile::tempdir().unwrap();
     for (input, expected) in [
-        ("const [value = 1] = xs; // TODO: fix [priority=high] [not metadata =]", "const [value = 1] = xs; // TODO: fix [not metadata =]"),
-        ("/* TODO: fix [tag=scan] */ const [value = 1] = xs;", "/* TODO: fix */ const [value = 1] = xs;"),
-        ("// TODO: fix [broken=[value=1]] [tag=scan]", "// TODO: fix [broken=[value=1]]"),
+        ("const [value = 1] = xs; // TODO: fix [priority=high] [not metadata =]", "const [value = 1] = xs; // TODO (A-1): fix [not metadata =]"),
+        ("/* TODO: fix [tag=scan] */ const [value = 1] = xs;", "/* TODO (A-1): fix */ const [value = 1] = xs;"),
+        ("// TODO: fix [broken=[value=1]] [tag=scan]", "// TODO (A-1): fix [broken=[value=1]]"),
     ] {
-        assert_eq!(scanner.strip_scan_attributes(input), expected);
+        fs::write(dir.path().join("main.js"), input).unwrap();
+        let mut scanner = lotar::scanner::Scanner::new(dir.path().to_path_buf());
+        let found = scanner.scan();
+        assert_eq!(found.len(), 1, "{input}");
+        assert_eq!(scanner.suggest_source_insertion(&found[0], input, "A-1", true).as_deref(), Some(expected));
     }
 }
 

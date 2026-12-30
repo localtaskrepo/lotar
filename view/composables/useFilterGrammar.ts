@@ -595,27 +595,6 @@ export function parseFilterQuery(input: string): ParsedFilterQuery {
     return result
 }
 
-/**
- * Canonical form of a custom-filter key as stored in filter values:
- * `field:NAME` canonicalizes reserved names onto builtin keys and lowercases
- * custom names; bare keys are only lowercased (no alias mapping).
- */
-export function canonicalCustomFilterKey(raw: string): string {
-    const trimmed = raw.trim()
-    if (!trimmed) return ''
-    if (isFieldKey(trimmed)) {
-        const nameSeg = unquoteSegment(trimmed.slice(trimmed.indexOf(':') + 1).trim())
-        if (!nameSeg.ok) return ''
-        const name = nameSeg.quoted ? nameSeg.value : nameSeg.value.trim()
-        if (!name) return ''
-        const builtin = nameSeg.quoted ? undefined : RESERVED_FIELD_ALIASES[normalizeReservedKey(name)]
-        return builtin || `field:${name.toLowerCase()}`
-    }
-    const seg = unquoteSegment(trimmed)
-    const key = seg.quoted ? seg.value : trimmed
-    return key.toLowerCase()
-}
-
 const SAFE_KEY = /^[A-Za-z0-9_-]+$/
 const SAFE_VALUE = /^[A-Za-z0-9_:@/+.?&%#-]+$/
 

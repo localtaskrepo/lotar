@@ -420,7 +420,9 @@ impl ConfigValidator {
         result
     }
 
-    pub fn check_prefix_conflicts(&self, prefix: &str) -> ValidationResult {
+    /// Warn when the existing project `prefix` is easily confused with another
+    /// project's prefix.
+    pub fn check_prefix_conflicts_for_existing(&self, prefix: &str) -> ValidationResult {
         match PrefixConflictDetector::new(&self.tasks_dir) {
             Ok(detector) => detector.check_conflicts(prefix),
             Err(e) => {
@@ -429,26 +431,6 @@ impl ConfigValidator {
                 result
             }
         }
-    }
-
-    /// Like [`check_prefix_conflicts`] but treats `prefix` as an existing
-    /// project that is expected to match itself — useful when validating an
-    /// already-persisted project config.
-    pub fn check_prefix_conflicts_for_existing(&self, prefix: &str) -> ValidationResult {
-        match PrefixConflictDetector::new(&self.tasks_dir) {
-            Ok(detector) => detector.check_conflicts_excluding(prefix, Some(prefix)),
-            Err(e) => {
-                let mut result = ValidationResult::new();
-                result.add_error(ValidationError::warning(None, format!("Could not check for prefix conflicts: {}", e)));
-                result
-            }
-        }
-    }
-
-    pub fn validate_prefix_format(&self, prefix: &str) -> ValidationResult {
-        let mut result = ValidationResult::new();
-        self.validate_prefix(prefix, &mut result);
-        result
     }
 
     fn validate_project_name(&self, name: &str, result: &mut ValidationResult) {
@@ -466,14 +448,6 @@ impl ConfigValidator {
     }
 
     fn validate_prefix(&self, prefix: &str, result: &mut ValidationResult) {
-        if prefix.is_empty() {
-            result.add_error(ValidationError::warning(
-                Some("default_project".to_string()),
-                "Default prefix is empty, will auto-generate from project name".to_string(),
-            ));
-            return;
-        }
-
         if let Err(message) = crate::storage::safety::validate_project_prefix(prefix) {
             result.add_error(
                 ValidationError::error(Some("default_project".to_string()), message)

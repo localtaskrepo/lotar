@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-    canonicalCustomFilterKey,
     chipsForFilterValue,
     filterFragment,
     findGrammarKey,
@@ -33,7 +32,6 @@ describe('literal object-property names in filters (DEV-98)', () => {
     it('uses quoted field names to distinguish actual custom fields from builtin aliases', () => {
         const parsed = parseFilterQuery('field:"state"=ready field:"sprint"=inc-2')
         expect(parsed.filters).toEqual({ 'field:state': 'ready', 'field:sprint': 'inc-2' })
-        expect(canonicalCustomFilterKey('field:"state"')).toBe('field:state')
     })
 
     it('quotes reserved custom names when serializing a record key or suggesting a field', () => {
@@ -154,8 +152,8 @@ describe('parseFilterQuery assignments (legacy custom input syntax)', () => {
     })
 
     it('parses bare key=value pairs without alias mapping', () => {
-        const parsed = parseFilterQuery('owner=ops')
-        expect(parsed.filters).toEqual({ owner: 'ops' })
+        const parsed = parseFilterQuery('owner=ops state=ready')
+        expect(parsed.filters).toEqual({ owner: 'ops', state: 'ready' })
     })
 
     it('bare owner=ops stays a custom filter while owner:ops means assignee', () => {
@@ -379,26 +377,6 @@ describe('findGrammarKey', () => {
         expect(findGrammarKey('prio')?.key).toBe('priority')
         expect(findGrammarKey('owner')?.key).toBe('assignee')
         expect(findGrammarKey('nope')).toBeNull()
-    })
-})
-
-describe('canonicalCustomFilterKey', () => {
-    it('canonicalizes reserved field names and lowercases custom ones', () => {
-        expect(canonicalCustomFilterKey('field:STATE')).toBe('status')
-        expect(canonicalCustomFilterKey('field:task_type')).toBe('type')
-        expect(canonicalCustomFilterKey('field:deletion')).toBe('deletion')
-        expect(canonicalCustomFilterKey('field:iteration')).toBe('field:iteration')
-        expect(canonicalCustomFilterKey('field:"my field"')).toBe('field:my field')
-    })
-
-    it('lowercases bare keys without alias mapping', () => {
-        expect(canonicalCustomFilterKey('Owner')).toBe('owner')
-        expect(canonicalCustomFilterKey('state')).toBe('state')
-    })
-
-    it('returns empty for blank or nameless keys', () => {
-        expect(canonicalCustomFilterKey('')).toBe('')
-        expect(canonicalCustomFilterKey('field:')).toBe('')
     })
 })
 

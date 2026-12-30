@@ -1,14 +1,14 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "entry": [
-        "view/main.ts",
+        "view/main.ts!",
         "scripts/**/*.mjs",
         "smoke/tests/**/*.ts",
         "smoke/fixtures/*/vitest.config.ts",
         "smoke/fixtures/*/*.fixture.ts",
         "view/__tests__/**/*.ts"
     ],
-    "project": ["view/**/*.{ts,vue}", "smoke/**/*.ts", "scripts/**/*.{mjs,mts}", "*.{mjs,mts}"],
+    "project": ["view/**/*.{ts,vue}!", "!view/__tests__/**!", "smoke/**/*.ts", "scripts/**/*.{mjs,mts}", "*.{mjs,mts}"],
     "ignore": ["scripts/check-lock.d.mts", "scripts/headless-browser.d.mts"],
     "ignoreBinaries": ["actionlint", "betterleaks", "ffmpeg", "img2webp", "uvx", "vhs", "vulture"],
     // mermaid's type definitions import type-fest, but mermaid lists it only as a dev dependency

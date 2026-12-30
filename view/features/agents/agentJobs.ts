@@ -51,20 +51,6 @@ function describeTool(entry: AgentJobLogEntry, text: string): LogEntryView {
     return { label, text: tool.status === 'running' ? `${what} · running` : what, tone: 'tool', mono: true }
 }
 
-/**
- * The entries a log shows: of a tool call's entries only the newest, since it holds all that came
- * before: the end (DEV-766), else the newest running entry, which names Claude's command (DEV-774).
- */
-export function visibleLogEntries(entries: AgentJobLogEntry[]): AgentJobLogEntry[] {
-    const newest = new Map<string, number>()
-    entries.forEach((entry, index) => {
-        if (entry.kind === 'agent_job_tool' && entry.tool) newest.set(entry.tool.id, index)
-    })
-    return entries.filter(
-        (entry, index) => !(entry.kind === 'agent_job_tool' && entry.tool && newest.get(entry.tool.id) !== index),
-    )
-}
-
 // Tool calls are logged as "Tool: <title>" (agent_job_service::drive_session).
 const TOOL_LINE = /^[A-Za-z_][\w.-]*: /
 

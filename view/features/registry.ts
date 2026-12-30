@@ -143,7 +143,7 @@ export function registerFeature(feature: FeatureExtension) {
     features.value = [...features.value.filter((entry) => entry.id !== feature.id), feature]
 }
 
-/** For tests: the state before any feature registered. */
+/** @internal For tests: the state before any feature registered. */
 export function resetFeatures() {
     features.value = []
 }

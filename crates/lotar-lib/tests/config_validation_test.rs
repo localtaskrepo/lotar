@@ -791,61 +791,45 @@ fn test_project_config_validation_invalid_email_format() {
 fn test_prefix_format_validation() {
     let temp_dir = TempDir::new().unwrap();
     let validator = ConfigValidator::new(temp_dir.path());
+    let validate = |prefix: &str| {
+        let result = validator.validate_global_config(&GlobalConfig { default_project: prefix.to_string(), ..GlobalConfig::default() });
+        let on_prefix = |found: &[ValidationError]| found.iter().any(|e| e.field.as_deref() == Some("default_project"));
+        (on_prefix(&result.errors), on_prefix(&result.warnings))
+    };
 
-    // Test valid prefix
-    let result = validator.validate_prefix_format("ABC");
-    assert!(!result.has_errors());
-    assert!(!result.has_warnings());
-
-    // Test empty prefix (should warn)
-    let result = validator.validate_prefix_format("");
-    assert!(result.has_warnings());
-
-    // Test long prefix (should warn)
-    let result = validator.validate_prefix_format("VERY_LONG_PREFIX");
-    assert!(result.has_warnings());
-
-    // Test invalid characters (should error)
-    let result = validator.validate_prefix_format("ABC@123");
-    assert!(result.has_errors());
+    // No default project is fine; a long prefix only warns
+    assert_eq!(validate("ABC"), (false, false));
+    assert_eq!(validate(""), (false, false));
+    assert_eq!(validate("VERY_LONG_PREFIX"), (false, true));
 
     // The same grammar as the project folders (DEV-1831)
     for prefix in ["ÉTÉ", "dev-ops", "THIS_PREFIX_IS_LONG_BUT_VALID"] {
-        assert!(!validator.validate_prefix_format(prefix).has_errors(), "{prefix}");
+        assert!(!validate(prefix).0, "{prefix}");
     }
     let too_long = "A".repeat(65);
-    for prefix in ["A B", "A/B", "AB!", "_AB", too_long.as_str()] {
-        assert!(validator.validate_prefix_format(prefix).has_errors(), "{prefix}");
+    for prefix in ["ABC@123", "A B", "A/B", "AB!", "_AB", too_long.as_str()] {
+        assert!(validate(prefix).0, "{prefix}");
     }
 }
 
 #[test]
 fn test_prefix_conflict_detection() {
     let temp_dir = TempDir::new().unwrap();
-
-    // Create some existing project directories to test against
-    std::fs::create_dir_all(temp_dir.path().join("EXISTING")).unwrap();
-    std::fs::create_dir_all(temp_dir.path().join("TEST")).unwrap();
-
+    for prefix in ["EXISTING", "TEST", "TESTING", "ABCD", "ABCE"] {
+        std::fs::create_dir_all(temp_dir.path().join(prefix)).unwrap();
+    }
     let validator = ConfigValidator::new(temp_dir.path());
+    let warnings = |prefix: &str| {
+        let result = validator.check_prefix_conflicts_for_existing(prefix);
+        assert!(!result.has_errors(), "{result}");
+        result.warnings.into_iter().map(|e| e.message).collect::<Vec<_>>()
+    };
 
-    // Test no conflict
-    let result = validator.check_prefix_conflicts("NEWPREFIX");
-    assert!(!result.has_errors());
-    assert!(!result.has_warnings());
-
-    // Test exact conflict
-    let result = validator.check_prefix_conflicts("EXISTING");
-    assert!(result.has_errors());
-
-    let error_messages: Vec<&str> = result.errors.iter().map(|e| e.message.as_str()).collect();
-    assert!(error_messages.iter().any(|msg| msg.contains("already exists")));
-
-    // The same for a project with a config, whatever the default project is (DEV-1968)
-    std::fs::write(temp_dir.path().join("config.yml"), "default.project: TEST\n").unwrap();
-    std::fs::write(temp_dir.path().join("EXISTING/config.yml"), "project.name: Existing\n").unwrap();
-    let result = validator.check_prefix_conflicts("existing");
-    assert!(result.errors.iter().any(|e| e.message.contains("already exists")), "{result}");
+    // A project's own folder is no conflict, in any letter case
+    assert_eq!(warnings("EXISTING"), Vec::<String>::new());
+    assert_eq!(warnings("existing"), Vec::<String>::new());
+    assert_eq!(warnings("TEST"), ["Project prefix 'TEST' conflicts with existing prefix 'TESTING'"]);
+    assert_eq!(warnings("ABCD"), ["Project prefix 'ABCD' is very similar to existing prefix 'ABCE'"]);
 }
 
 #[test]

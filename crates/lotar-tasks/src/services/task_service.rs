@@ -1246,15 +1246,10 @@ impl TaskService {
     /// the unchanged task (no write, no history, no timestamp churn) when
     /// the new text equals the old one. Comment edits deliberately do not
     /// fire `on.commented`; that trigger belongs to new comments only.
-    pub fn update_comment(storage: &mut Storage, id: &str, index: usize, text: &str) -> LoTaRResult<TaskDTO> {
-        Self::update_comment_with_receipt(storage, id, index, text, None).map(|receipt| receipt.dto)
-    }
-
-    /// [`Self::update_comment`] with a change receipt (DEV-102): the locked
-    /// mutation closure's own `changed` flag reports whether the edit was
-    /// genuine, so transport layers can gate SSE/automation on it without
-    /// DTO or timestamp comparisons. The response body contract is
-    /// unchanged.
+    ///
+    /// The receipt (DEV-102) carries the locked mutation closure's own
+    /// `changed` flag, so transport layers can gate SSE/automation on it
+    /// without DTO or timestamp comparisons.
     pub fn update_comment_with_receipt(
         storage: &mut Storage,
         id: &str,

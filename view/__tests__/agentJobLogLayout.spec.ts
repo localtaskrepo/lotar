@@ -35,6 +35,30 @@ describe('agentJobLog (DEV-769)', () => {
         expect(leaves[0]).toMatchObject({ type: 'tool', call: { what: 'npm test', output: 'ok', status: 'completed' } })
     })
 
+    it('shows a tool call once, where its newest entry stands', () => {
+        const tool = (sequence: number, fields: AgentJobLogEntry['tool']): AgentJobLogEntry => ({
+            kind: 'agent_job_tool',
+            sequence,
+            at,
+            message: null,
+            tool: fields,
+        })
+        const leaves = buildLogLeaves([
+            tool(1, { id: 'a', title: 'T', status: 'running' }),
+            tool(2, { id: 'b', title: 'T', status: 'running' }),
+            tool(3, { id: 'a', title: 'T', status: 'completed' }),
+        ])
+        expect(leaves.map((leaf) => leaf.sequence)).toEqual([2, 3])
+
+        // The newest running entry names Claude's command (DEV-774).
+        const running = buildLogLeaves([
+            tool(1, { id: 'a', title: 'Terminal', kind: 'execute', status: 'running' }),
+            tool(2, { id: 'a', title: 'cargo test', kind: 'execute', status: 'running', input: 'cargo test' }),
+        ])
+        expect(running).toHaveLength(1)
+        expect(running[0]).toMatchObject({ sequence: 2, call: { what: 'cargo test', status: 'running' } })
+    })
+
     it('counts each view, and thinking only behind its toggle', () => {
         const leaves = buildLogLeaves([
             entry('agent_job_thought', 1, 'Hmm'),

@@ -1,11 +1,10 @@
 title: Sorting by effort crashes lotar list and stops lotar serve when more than about 20 tickets mix hours and points
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T15:14:21.573999+00:00
-modified: 2026-12-30T15:37:50.714269+00:00
+modified: 2026-12-30T16:45:55.109073+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1814
   - DEV-2415
   - DEV-2416
+  - DEV-1523
 comments:
 - date: 2026-12-30T15:27:34.489455+00:00
   author: claude
@@ -77,9 +77,48 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261230T152750.780Z-18
+- date: 2026-12-30T16:44:47.381231+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2418` is in `main`.
+
+    - Rebased `agent/DEV-2418` onto `main` (`adc111d340b7`): `72bb66c52b5e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 30 min on `72bb66c52b5e`: https://github.com/localtaskrepo/lotar/actions/runs/52789207774
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2418` onto `main` (`a5cd770e2057`): `be0b55d34c69`
+    - The CI run passed on `72bb66c52b5e`, and the rebase onto `main` was clean: `be0b55d34c69` landed without a new run
+    - Fast-forwarded `main` to `be0b55d34c69`
+    - Amended the pending `.tasks` changes into the merged commit: `dccff6729a21`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: dccff6729
+      what: DEV-2418 Sorting by effort crashes lotar list and stops lotar serve when more than about 20 tickets mix hours and points
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789207774, on `72bb66c52b5e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789207774, on `72bb66c52b5e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789207774, on `72bb66c52b5e` before a clean rebase'
+- date: 2026-12-30T16:45:46.873741+00:00
+  author: automation
+  text: DEV-2418 is on main (`@localtaskrepo/lotar` at `dccff6729`, `step lotar` at `dccff6729`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: dccff6729a21f07aae52ce25775c49d6c21b59ae
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad171c93d646007d1cb25580e02a0413d20f73557bb7f1dc2cf7879a3865ecffc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afffd93320e53e80a13e6da2f4d5e22ff03e48e6bb425266d684d387cea780611
+releases:
+- 34
 description: |-
   Sorting by effort crashes lotar when a list holds both hours (`5h`) and points (`3pt`) and has more than about 20 tickets. `lotar list` aborts, and `lotar serve` stops completely: every open web page loses its server until it is restarted.
 
@@ -219,5 +258,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-30T16:44:48.515508+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-30T16:45:46.554540+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T16:45:47.179906+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T16:45:47.693294+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-30T16:45:48.756283+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T16:45:54.858545+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T16:45:55.109073+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

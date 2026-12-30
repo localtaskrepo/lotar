@@ -26,23 +26,6 @@ pub use blob_batch::BlobBatch;
 pub use commits::FileCommitEvent;
 pub use values::{ValueChange, ValueHistory};
 
-#[derive(Debug, Serialize, Clone)]
-pub struct PropertyChange<T> {
-    pub field: String,
-    pub old: Option<T>,
-    pub new: Option<T>,
-    #[serde(serialize_with = "crate::utils::time::serialize_rfc3339_z")]
-    pub at: Timestamp,
-    pub commit: String,
-}
-
-#[derive(Debug, Serialize, Clone)]
-pub struct TaskHistory<T> {
-    pub id: String,
-    pub file: PathBuf,
-    pub changes: Vec<PropertyChange<T>>,
-}
-
 #[derive(Debug, Clone)]
 struct ParsedCommit {
     sha: String,
