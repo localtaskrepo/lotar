@@ -2155,6 +2155,44 @@ fn t3_usage_hold_dispatches_the_same_work_on_its_fallback() {
     assert_eq!(launches.len(), 3, "returning to Claude starts a new thread");
 }
 
+/// DEV-2421: a `fix` job on the T3 Code instance `claude_sandbox`, then, at once, a `session: continue` job of the same
+/// profile that names `claudeAgent`. `fallback` is the profile's `usage_fallback`, if any.
+fn dev2421_continue_on_another_provider(fallback: &str) -> (TestFixtures, Vec<EnvVarGuard>) {
+    let (fixtures, env) =
+        t3_harness_with(&[("fix", "", &format!("    provider: claude_sandbox\n    model: sonnet\n    continue_within_minutes: 55\n{fallback}"))]);
+    run_t3(&fixtures, "fix").success();
+    assert_eq!(dev1839_launched_on(fixtures.get_temp_path()), ["claude_sandbox"]);
+    run_t3_with(&fixtures, "fix", &["--session", "continue", "--provider", "claudeAgent"]).success();
+    (fixtures, env)
+}
+
+#[test]
+fn dev2421_a_continued_job_on_another_provider_starts_a_new_thread_with_a_handoff() {
+    let (fixtures, _env) = dev2421_continue_on_another_provider("    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n");
+    let root = fixtures.get_temp_path();
+    let logs = job_logs(&fixtures);
+    assert_eq!(dev1839_launched_on(root), ["claude_sandbox", "claudeAgent"], "{logs}");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the job must not turn the claude_sandbox thread");
+    assert!(logs.contains("uses claude_sandbox; this job starts a new thread on claudeAgent with a handoff."), "{logs}");
+    let prompt = std::fs::read_to_string(root.join("t3.log.prompt-1")).unwrap();
+    let (_, handoff) = prompt.split_once("Handoff:").unwrap_or_else(|| panic!("no handoff: {prompt}"));
+    assert!(handoff.contains("the job is routed to a different provider"), "{handoff}");
+    assert!(handoff.contains("- Its T3 Code thread: thread-0\n"), "{handoff}");
+}
+
+/// DEV-2421: without a `usage_fallback` (and no review or usage pause) the job goes on in the old provider's thread.
+#[test]
+fn dev2421_a_continued_job_without_a_usage_fallback_stays_on_the_threads_provider() {
+    let (fixtures, _env) = dev2421_continue_on_another_provider("");
+    let root = fixtures.get_temp_path();
+    let logs = job_logs(&fixtures);
+    assert_eq!(dev1839_launched_on(root), ["claude_sandbox"], "{logs}");
+    let sends = mcp_calls(root, "t3_thread_send");
+    assert_eq!(sends.len(), 1, "{sends:?}");
+    assert_eq!(sends[0]["threadId"], "thread-0", "{sends:?}");
+    assert!(logs.contains("Continuing the session ") && !logs.contains("starts a new thread on"), "{logs}");
+}
+
 /// DEV-963: a T3 harness whose `fix` profile runs on `provider` (none: T3 Code's project default, Claude) with
 /// `session: continue` and a Codex usage fallback. Claude is held, the job moves to Codex and stops at Codex's usage
 /// limit. Returns the fixtures, the env guards and the job's retry.
