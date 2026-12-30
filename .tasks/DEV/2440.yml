@@ -1,0 +1,76 @@
+title: 'GET /api/jobs?limit=50 takes 1.2-3.0 s at load 46: every request looks at every job log'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T18:54:32.858712+00:00
+modified: 2026-12-30T18:55:03.365315+00:00
+relationships:
+  blocks:
+  - DEV-1620
+  related:
+  - DEV-1620
+  - DEV-1611
+  - DEV-1423
+  parent: DEV-1335
+comments:
+- date: 2026-12-30T18:55:03.365315+00:00
+  author: claude
+  text: |-
+    **No fix job started yet: the sandbox of the job that filed this ticket refused it.**
+
+    - The rule "Health: start the fix agent" assigned `@fix`, then lotar reported `Could not start an agent job: IO error: Operation not permitted (os error 1)`.
+    - The ticket is ready to start as it is (`Todo`, `@fix`).
+description: |-
+  The job history request on the standards server misses its 300 ms goal under load. Split from DEV-1620, where the owner's question was answered "speed-up: File a ticket to make the history faster" (by triage, 2026-12-30).
+
+  ## Found (2026-12-30, lotar `0.18.0-next.108`, `curl` on `http://10.0.0.10:19305`)
+
+  - Load 46: `/api/jobs?limit=50` took 3029, 2429, 2004, 1190, 1676 ms. `/api/jobs?active=true&limit=50&tickets=true` took 134-281 ms.
+  - One-minute load about 20-29, five rounds:
+    - `active=true&limit=1`: 23-97 ms
+    - `limit=1`: 180-222 ms
+    - `limit=50`: 146-724 ms
+  - `limit=1` costs about as much as `limit=50`, so the page size is not the cause.
+  - The active list builds the same queue overviews and is fast, so `config_fingerprint` and `job_slots` (DEV-1620's candidates) are unlikely to be the main cost.
+
+  ## Likely cause (from reading the code, not profiled)
+
+  `limit` is applied last, in `query.page`. Before that, `list_hub_jobs` (`crates/lotar-lib/src/routes/jobs.rs`) calls `folder_jobs` for each of the 15 served folders, which:
+
+  - lists the log folder and stats every job log, holding `SUMMARY_CACHE`'s lock (`summaries_read_with` and `cached_summary`, `crates/lotar-agent/src/services/agent_log_service.rs`). Nine of the repos' `.tasks/@agent-logs` folders alone hold about 12,400 entries.
+  - builds a full `AgentJob` for every log (`add_logged_jobs`, `crates/lotar-agent/src/services/agent_job_service/api.rs`).
+
+  ## Check
+
+  Profile it under load before choosing a fix. The response also has `status_counts`, `agents`, `projects`, `providers` and `models`; they must stay correct, so reading only the newest logs is not enough by itself. Keep memory in mind (DEV-1423: copies of 11,000 jobs left hundreds of MB behind).
+
+  ## Done when
+
+  - [ ] A comment names where the time goes, from a profile.
+  - [ ] A test shows a repeated history request no longer does the work the profile blames for every unchanged log.
+  - [ ] A new, changed or deleted log still shows in the next list, also when another process wrote it.
+  - [ ] Before and after times on a seeded hub with about 12,000 logs are in a comment.
+
+  The live check on the standards server at load about 40 stays in DEV-1620.
+tags:
+- health
+custom_fields:
+  finding: perf:api-jobs-history
+history:
+- at: 2026-12-30T18:54:35.126501+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-30T18:54:36.278324+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T18:54:48.558501+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1620"]}'

@@ -271,6 +271,7 @@ const dueInfo = computed(() => {
   font-weight: 600;
   font-size: 0.95rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .task-hover-card__meta {
@@ -297,6 +298,7 @@ const dueInfo = computed(() => {
   margin: 0;
   font-size: 0.85rem;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .task-hover-card__due {

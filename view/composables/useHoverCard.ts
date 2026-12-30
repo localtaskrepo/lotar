@@ -25,6 +25,8 @@ export function useHoverCard(options: {
     const cardRef = ref<HTMLElement | null>(null)
     const open = ref(false)
     const position = ref({ top: 0, left: 0 })
+    /** The card holds more than the window can show. */
+    const clipped = ref(false)
     const cardStyle = computed(() =>
         enabled() ? { top: `${position.value.top}px`, left: `${position.value.left}px` } : undefined,
     )
@@ -49,6 +51,7 @@ export function useHoverCard(options: {
         const trigger = options.trigger()
         const card = cardRef.value
         if (!enabled() || !trigger || !card) return
+        clipped.value = card.scrollHeight > card.clientHeight
         const from = trigger.getBoundingClientRect()
         const { width, height } = card.getBoundingClientRect()
         const maxLeft = window.innerWidth - MARGIN - width
@@ -125,5 +128,5 @@ export function useHoverCard(options: {
         clearCloseTimer()
     })
 
-    return { cardRef, open, cardStyle, show, close, enterTrigger, leaveTrigger, enterCard, leaveCard }
+    return { cardRef, open, clipped, cardStyle, show, close, enterTrigger, leaveTrigger, enterCard, leaveCard }
 }

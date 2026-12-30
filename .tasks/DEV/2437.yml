@@ -1,17 +1,17 @@
 title: 'Dependabot alerts: open'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T18:09:03.953725+00:00
-modified: 2026-12-30T18:28:54.508039+00:00
+modified: 2026-12-30T18:44:30.649429+00:00
 effort: 1.71pt
 relationships:
   related:
   - DEV-705
   - DEV-2425
   - DEV-2438
+  - DEV-1523
 comments:
 - date: 2026-12-30T18:12:27.204497+00:00
   author: claude
@@ -83,9 +83,68 @@ comments:
       reason: merge runs them
     next: Merge and push, then rerun repos.ts after GitHub rescans and confirm alerts:open clears.
   job: job-20261230T181237.317Z-2
+- date: 2026-12-30T18:39:35.477165+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2437` is in `main`.
+
+    - Rebased `agent/DEV-2437` onto `main` (`ef2d00dfed77`): `d69dbdb43074`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `d69dbdb43074`: https://github.com/localtaskrepo/lotar/actions/runs/52811060651
+    - Fast-forwarded `main` to `d69dbdb43074`
+    - The install `npm ci` in the main checkout passed
+    - Amended the pending `.tasks` changes into the merged commit: `293060718f19`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[alerts:open]`
+  report:
+    commits:
+    - hash: '293060718'
+      what: 'DEV-2437 Dependabot alerts: open'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52811060651'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52811060651'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52811060651'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-30T18:41:49.612372+00:00
+  author: automation
+  text: 'DEV-2437 is on main (`@localtaskrepo/lotar` at `293060718`, `step lotar` at `293060718`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 293060718f19a33aefabfb7548838150352acd1b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-30T18:44:21.274731+00:00
+  author: claude
+  text: |-
+    Done: lotar has no open Dependabot alerts.
+
+    - GitHub marked alert 79 (`GHSA-p9q2-3w37-w9wr`) `fixed` at 2026-12-30 18:37 UTC, after `293060718` was pushed.
+    - `main` and `origin/main` both have `minimatch` `11.0.28`.
+    - `repos.ts` no longer lists `[alerts:open]`. It still lists the merged branch `agent/DEV-1471` as safe to delete, which is unrelated.
+    - No files changed and no new commit in this job.
+  report:
+    checks:
+    - command: gh api dependabot/alerts?state=open
+      result: passed
+      reason: 0 open
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no alerts:open; exit 1 only for the merged branch agent/DEV-1471
+  job: job-20261230T184213.964Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf84693a11ee1ab3d39aab937e84fd1d936856db7eb0c872495c3f2c28abb91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A383ff66234c96bf41be8dea986ac28aec3d2af73b98a304b03e5ac41f378163b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa452ef92497437d57cd86726de18b7fe2e4af0f16b92a796f6c4d6c642ab051
+releases:
+- 34
 description: |-
   1 open Dependabot alerts (skill security)
 
@@ -101,7 +160,6 @@ description: |-
 tags:
 - health
 - small-diff
-- continues
 custom_fields:
   finding: alerts:open
   provider: claudeAgent
@@ -186,4 +244,57 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2438"]}'
+- at: 2026-12-30T18:39:39.734258+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff, continues
+    new: health, small-diff, continues, live-pending
+- at: 2026-12-30T18:41:48.587297+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T18:41:50.326074+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T18:41:52.489848+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, continues, live-pending
+    new: health, small-diff, continues, live-closing
+- at: 2026-12-30T18:41:53.034130+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, continues, live-closing
+    new: health, small-diff, continues
+- at: 2026-12-30T18:41:53.945823+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, small-diff, continues
+    new: health, small-diff
+- at: 2026-12-30T18:42:36.601999+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa452ef92497437d57cd86726de18b7fe2e4af0f16b92a796f6c4d6c642ab051
+- at: 2026-12-30T18:44:30.649429+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

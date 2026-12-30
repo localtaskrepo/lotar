@@ -237,6 +237,10 @@ watch([html, root], () => void drawDiagrams(), { flush: 'post', immediate: true 
 </script>
 
 <style scoped>
+.markdown-content {
+  overflow-wrap: anywhere;
+}
+
 .markdown-content__part {
   display: contents;
 }
@@ -297,6 +301,8 @@ watch([html, root], () => void drawDiagrams(), { flush: 'post', immediate: true 
   display: block;
   max-width: 100%;
   overflow-x: auto;
+  /* A wide table scrolls; `anywhere` would break ordinary words in its cells instead. */
+  overflow-wrap: normal;
 }
 
 .markdown-content :deep(th),

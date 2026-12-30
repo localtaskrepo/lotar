@@ -8,9 +8,9 @@
     v-else
     ref="triggerRef"
     :class="rootClasses"
-    @mouseenter="enterTrigger"
+    @mouseenter="onEnterTrigger"
     @mouseleave="leaveTrigger"
-    @focusin="enterTrigger"
+    @focusin="onEnterTrigger"
     @focusout="leaveTrigger"
   >
     <slot />
@@ -26,6 +26,7 @@
         @mouseleave="leaveCard"
         @focusin="enterCard"
         @focusout="leaveCard"
+        @click="triggerRef?.click()"
       >
         <TaskHoverCardBody :task="task" :fields="fields" />
       </div>
@@ -41,6 +42,7 @@
 import { computed, ref, watch } from 'vue'
 import type { TaskDTO } from '../api/types'
 import { useHoverCard } from '../composables/useHoverCard'
+import { useTaskPanelController } from '../composables/useTaskPanelController'
 import TaskHoverCardBody from './TaskHoverCardBody.vue'
 
 const props = withDefaults(
@@ -102,11 +104,12 @@ const triggerRef = ref<HTMLElement | null>(null)
 const external = computed(() => props.anchor !== undefined)
 const teleportToBody = computed(() => external.value || Boolean(props.teleportToBody))
 
-const { cardRef, open, cardStyle, show, close, enterTrigger, leaveTrigger, enterCard, leaveCard } = useHoverCard({
-  trigger: () => (external.value ? props.anchor : triggerRef.value),
-  placement: () => props.placement,
-  enabled: () => teleportToBody.value,
-})
+const { cardRef, open, clipped, cardStyle, show, close, enterTrigger, leaveTrigger, enterCard, leaveCard } =
+  useHoverCard({
+    trigger: () => (external.value ? props.anchor : triggerRef.value),
+    placement: () => props.placement,
+    enabled: () => teleportToBody.value,
+  })
 
 watch(
   () => [props.anchor, props.task] as const,
@@ -117,6 +120,21 @@ watch(
   },
   { immediate: true },
 )
+
+// The card lies above the task panel, so it goes when the panel opens over its trigger.
+// A card for a link inside the panel stays its owner's to open and close.
+const { state: taskPanel } = useTaskPanelController()
+
+watch(
+  () => taskPanel.open,
+  (panelOpen) => {
+    if (panelOpen && !external.value) close()
+  },
+)
+
+function onEnterTrigger() {
+  if (!taskPanel.open) enterTrigger()
+}
 
 const rootClasses = computed(() => ({
   'task-hover': true,
@@ -131,6 +149,7 @@ const cardClasses = computed(() => [
       ? 'task-hover-card--right'
       : 'task-hover-card--left',
   teleportToBody.value && open.value ? 'is-open' : null,
+  !external.value && clipped.value ? 'is-scrollable' : null,
 ])
 </script>
 
@@ -209,5 +228,12 @@ const cardClasses = computed(() => [
 
 .task-hover-card--teleport.is-open {
   pointer-events: none;
+}
+
+/* Only a card that is cut off takes the pointer, to scroll it: others let it through to what they cover. */
+.task-hover-card--teleport.is-open.is-scrollable {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
 }
 </style>

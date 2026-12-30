@@ -43,7 +43,7 @@ vi.mock('../api/client', () => ({
 }))
 
 vi.mock('../composables/useTaskPanelController', () => ({
-    useTaskPanelController: () => ({ navigateTask: referenceMocks.navigateTask }),
+    useTaskPanelController: () => ({ state: { open: false }, navigateTask: referenceMocks.navigateTask }),
 }))
 
 describe('MarkdownContent task references', () => {

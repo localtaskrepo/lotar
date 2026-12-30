@@ -1,15 +1,18 @@
 title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@triage'
+assignee: '@fix'
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-30T18:16:27.069948+00:00
+modified: 2026-12-30T18:55:11.479302+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
   - DEV-1611
+  - DEV-2440
+  related:
+  - DEV-2440
   parent: DEV-1335
 comments:
 - date: 2026-12-30T18:16:22.435485+00:00
@@ -55,8 +58,51 @@ comments:
     - key: speed-up
       label: File a ticket to make the history faster
     recommended: recheck
+- date: 2026-12-30T18:53:23.341483+00:00
+  author: triage
+  text: |-
+    Answer: speed-up (File a ticket to make the history faster)
+
+    All five history requests missed 300 ms. File a fix ticket for job history.
+
+    - Dec 30, 10:52–10:53 PST. Five alternating pairs with `curl` on `10.0.0.10:19305`, all HTTP 200. One-minute load 46.35–46.39, five-minute load 38.49–38.75.
+    - `/api/jobs?active=true&limit=50&tickets=true` took 202, 281, 275, 246, 134 ms.
+    - `/api/jobs?limit=50` took 3029, 2429, 2004, 1190, 1676 ms. Profile history under load before choosing a fix.
+    - Standards `docs/decisions/2026-12-22-kinds-agents-decide.md` and `docs/decisions/2026-12-19-agents-own-failures.md` keep failed checks with agents. To undo, close the follow-up and return this check to HelpNeeded.
+  answer:
+    to: 2026-12-30T18:16:24.034610+00:00
+    choice:
+    - speed-up
+    note: |-
+      All five history requests missed 300 ms. File a fix ticket for job history.
+
+      - Dec 30, 10:52–10:53 PST. Five alternating pairs with `curl` on `10.0.0.10:19305`, all HTTP 200. One-minute load 46.35–46.39, five-minute load 38.49–38.75.
+      - `/api/jobs?active=true&limit=50&tickets=true` took 202, 281, 275, 246, 134 ms.
+      - `/api/jobs?limit=50` took 3029, 2429, 2004, 1190, 1676 ms. Profile history under load before choosing a fix.
+      - Standards `docs/decisions/2026-12-22-kinds-agents-decide.md` and `docs/decisions/2026-12-19-agents-own-failures.md` keep failed checks with agents. To undo, close the follow-up and return this check to HelpNeeded.
+- date: 2026-12-30T18:55:03.668106+00:00
+  author: claude
+  text: |-
+    **Filed [DEV-2440](https://lotar.pyxzl.net/task/DEV-2440) to make the job history faster. This check waits for it.**
+
+    - **New finding:** `limit=1` takes about as long as `limit=50` (180-222 ms against 146-724 ms, one-minute load about 20-29). The page size is not the cause.
+    - **Likely cause, not profiled:** every history request looks at every job log of every served folder, over 12,000 files, and only then cuts to 50.
+    - **Less likely now:** `config_fingerprint` and `job_slots`. The active list builds the same queue overviews and took 23-97 ms.
+    - **DEV-2440 has no running job yet:** my sandbox refused the start (`Operation not permitted`). It is `Todo` with `@fix`.
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: curl /api/jobs?limit=50 under 300 ms at load about 40
+      result: failed
+      reason: 1190-3029 ms at load 46, measured by triage
+    - command: curl /api/jobs?active=true&limit=50&tickets=true under 300 ms at load about 40
+      result: passed
+      reason: 134-281 ms at load 46, measured by triage
+    next: When DEV-2440 is done and a lotar build with it is installed and serving, repeat both requests five times at load about 40
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf8c8880df1c1cdd042c6721d68f5665c5febc88637b3cfedaea91f8a58a026
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -70,6 +116,8 @@ description: |-
   - [x] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
   - [ ] Both requests, five times each with curl against port 19305 at load about 40, answer in under 300 ms; the times are in a comment here.
   - [x] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
+tags:
+- waits
 history:
 - at: 2026-12-30T18:10:54.885402+00:00
   actor: claude
@@ -119,4 +167,82 @@ history:
   - field: tags
     old: triage-start
     new: ''
+- at: 2026-12-30T18:52:11.321654+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-30T18:52:11.684247+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-30T18:52:12.040426+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-30T18:52:27.160006+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2026-12-30T18:52:28.942506+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
+- at: 2026-12-30T18:53:36.436084+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-30T18:53:37.273042+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: triaged
+    new: ''
+- at: 2026-12-30T18:53:43.284038+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T18:53:44.650128+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf8c8880df1c1cdd042c6721d68f5665c5febc88637b3cfedaea91f8a58a026
+- at: 2026-12-30T18:54:33.992704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2440"]}'
+- at: 2026-12-30T18:54:48.557225+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2440"]}'
+- at: 2026-12-30T18:54:49.358736+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-30T18:55:11.479302+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

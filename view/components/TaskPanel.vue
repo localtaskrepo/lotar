@@ -1024,7 +1024,11 @@ watch(
 
 .task-panel__title h2 {
   margin: 0;
+  /* A title of many lines scrolls, so the body keeps its room. */
+  max-height: 30vh;
+  overflow-y: auto;
   font-size: var(--text-lg, 1.25rem);
+  overflow-wrap: anywhere;
 }
 
 .task-panel__id {

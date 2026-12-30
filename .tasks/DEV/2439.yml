@@ -1,20 +1,349 @@
 title: 'Task panel and Calendar hover card: a long word such as a test name or URL runs off the edge and is cut'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T18:28:42.638283+00:00
-modified: 2026-12-30T18:30:47.261055+00:00
+modified: 2026-12-30T18:55:59.737875+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2438
   - DEV-2275
+comments:
+- date: 2026-12-30T18:37:36.894600+00:00
+  author: claude
+  text: |-
+    Long test names, paths and URLs now wrap in the task panel and the Calendar hover card; nothing is cut off.
+
+    - **Changed** (CSS only): the panel title, all rendered Markdown (descriptions, comments, also agent messages and the file viewer) and the hover card's title. I also let the hover card's field values wrap, as they had the same gap.
+    - **Unchanged**: tables still scroll sideways with whole words; code blocks and Mermaid diagrams look the same. The `task-blocks` shots before and after are identical at 390 px; in light at 1440 and 1920 px they differ only in the scratch project's random name.
+    - **Large view**: the title there is a one-line input, which scrolls as before.
+    - **Test**: `smoke/tests/ui.long-words.smoke.spec.ts` checks title, description, comment and table at 390, 768 and 1440 px, and the hover card. Before the fix it failed at its first check (title 364 px too wide at 390 px); after it, it passes.
+    - **Overlap with main**: none in `view` or `smoke`; it merges cleanly.
+    - **Shots**: same bytes before and after: `task-blocks` light 390 and dark 390. The panel fills the phone screen, so each 390 shot is already one screen high.
+
+    - [calendar-hover-after-dark-1440](attachment:calendar-hover-after-dark-1440.dbde24338a283667be042b26cf11b275.png)
+    - [calendar-hover-after-dark-1920](attachment:calendar-hover-after-dark-1920.8c171a7be89c91c6c39efa3f7193953a.png)
+    - [calendar-hover-after-dark-390](attachment:calendar-hover-after-dark-390.0dbdcaea8575fb582ccb04de0ccec6e8.png)
+    - [calendar-hover-after-light-1440](attachment:calendar-hover-after-light-1440.bc68f5bcf5ce711292fbdfe11371fac9.png)
+    - [calendar-hover-after-light-1920](attachment:calendar-hover-after-light-1920.bce335d6a8ff1b5ee232e96ba065b285.png)
+    - [calendar-hover-after-light-390](attachment:calendar-hover-after-light-390.22cb1ec6a297739e1fb5cd0054e6336d.png)
+    - [calendar-hover-before-dark-1440](attachment:calendar-hover-before-dark-1440.0a734d35a92c7c780feb374460978ccf.png)
+    - [calendar-hover-before-dark-1920](attachment:calendar-hover-before-dark-1920.de6b0da10bd9186118ea0fef4a566cf6.png)
+    - [calendar-hover-before-dark-390](attachment:calendar-hover-before-dark-390.575df534775faa00978a38afbc64575a.png)
+    - [calendar-hover-before-light-1440](attachment:calendar-hover-before-light-1440.c3460b1fd0507c4a20dbefc47111bce4.png)
+    - [calendar-hover-before-light-1920](attachment:calendar-hover-before-light-1920.1a756e649e0332e3f2d91d48dfcab7ae.png)
+    - [calendar-hover-before-light-390](attachment:calendar-hover-before-light-390.0bbe37f2344428bec044c538a477f52c.png)
+    - [task-blocks-after-dark-1440](attachment:task-blocks-after-dark-1440.6ca16a7062aa070fa854c7efdf8a6682.png)
+    - [task-blocks-after-dark-1920](attachment:task-blocks-after-dark-1920.5fa2074c8066131ee5f57d580e936c4b.png)
+    - [task-blocks-after-dark-390](attachment:task-blocks-after-dark-390.09baeb8f66df355fcabe3823b0477eea.png)
+    - [task-blocks-after-light-1440](attachment:task-blocks-after-light-1440.bbf6908edb911c3a3d7e455237b4504c.png)
+    - [task-blocks-after-light-1920](attachment:task-blocks-after-light-1920.d39ce997efc48b8e163d5c7e609de8e7.png)
+    - [task-blocks-after-light-390](attachment:task-blocks-after-light-390.1b5af2b648d07395f11639f6a5a08b13.png)
+    - [task-blocks-before-dark-1440](attachment:task-blocks-before-dark-1440.5163b984b499a73f1551a1a2624cc4e8.png)
+    - [task-blocks-before-dark-1920](attachment:task-blocks-before-dark-1920.6224f501513ddf9795f5a1c6990d9cb4.png)
+    - [task-blocks-before-dark-390](attachment:task-blocks-before-dark-390.09baeb8f66df355fcabe3823b0477eea.png)
+    - [task-blocks-before-light-1440](attachment:task-blocks-before-light-1440.ee0d4a437e1033752f2e0630363ab284.png)
+    - [task-blocks-before-light-1920](attachment:task-blocks-before-light-1920.d4269d50b644bb7f2c7c14a98ecb5b36.png)
+    - [task-blocks-before-light-390](attachment:task-blocks-before-light-390.1b5af2b648d07395f11639f6a5a08b13.png)
+    - [task-comment-after-dark-1440](attachment:task-comment-after-dark-1440.42ee0c35ee565615aec5983037446c7e.png)
+    - [task-comment-after-dark-1920](attachment:task-comment-after-dark-1920.7ccb060074b0613f17f993f3b5aca138.png)
+    - [task-comment-after-dark-390](attachment:task-comment-after-dark-390.e001f76436163654bac9eb8b82e7fd0d.png)
+    - [task-comment-after-light-1440](attachment:task-comment-after-light-1440.14f0adaf34f9cc41ac2e0b2a6ae7aa64.png)
+    - [task-comment-after-light-1920](attachment:task-comment-after-light-1920.62517eb1f86aaf1f777f0d0c8c166dbb.png)
+    - [task-comment-after-light-390](attachment:task-comment-after-light-390.c4a54b186283b605ab186e149f6abee2.png)
+    - [task-comment-before-dark-1440](attachment:task-comment-before-dark-1440.6efc93b04512a145d76068c839441a50.png)
+    - [task-comment-before-dark-1920](attachment:task-comment-before-dark-1920.b82af1fd753f3bf963492c09e53c558d.png)
+    - [task-comment-before-dark-390](attachment:task-comment-before-dark-390.1c4b758594b3528895e5510e1e62d908.png)
+    - [task-comment-before-light-1440](attachment:task-comment-before-light-1440.36885163c9d2006760cf0f451733e088.png)
+    - [task-comment-before-light-1920](attachment:task-comment-before-light-1920.b489337b607b066c1adcbff7d66d3de0.png)
+    - [task-comment-before-light-390](attachment:task-comment-before-light-390.215e8f567a818b4fb66ddf86e0e54b22.png)
+    - [task-panel-after-dark-1440](attachment:task-panel-after-dark-1440.f93c2e85b804347d25e37d88902d34b5.png)
+    - [task-panel-after-dark-1920](attachment:task-panel-after-dark-1920.e4f5e68aa9be0021689351f1ef93d060.png)
+    - [task-panel-after-dark-390](attachment:task-panel-after-dark-390.bcdc0e0f643b8ac14bd8cbeb339753f0.png)
+    - [task-panel-after-light-1440](attachment:task-panel-after-light-1440.b433f414c5250485c51d46f174793f60.png)
+    - [task-panel-after-light-1920](attachment:task-panel-after-light-1920.175411610223974cffa485f3032ed825.png)
+    - [task-panel-after-light-390](attachment:task-panel-after-light-390.11fff01befd5e6daacb49f501359d022.png)
+    - [task-panel-before-dark-1440](attachment:task-panel-before-dark-1440.fbb74d2fb1c7829b026456e7a9678363.png)
+    - [task-panel-before-dark-1920](attachment:task-panel-before-dark-1920.893ffefb230e826b687b659282dcdbba.png)
+    - [task-panel-before-dark-390](attachment:task-panel-before-dark-390.cdc82743aa4ef765b9224accfb07b31f.png)
+    - [task-panel-before-light-1440](attachment:task-panel-before-light-1440.417907193bed35d5a5f26c6fb3665d15.png)
+    - [task-panel-before-light-1920](attachment:task-panel-before-light-1920.a6cf646a1ed3e1fb9536bd1e9e9fbe2e.png)
+    - [task-panel-before-light-390](attachment:task-panel-before-light-390.ceda49debee363b8493ffbcfc41420cd.png)
+  report:
+    commits:
+    - hash: cd59a2b03
+      what: wrap long words in the task panel, Markdown and hover card, with a smoke test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.long-words.smoke.spec.ts
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261230T183003.027Z-14
+- date: 2026-12-30T18:37:53.602573+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261230T183748.686Z-17
+- date: 2026-12-30T18:40:58.377553+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `view/components/TaskPanel.vue:1028` wraps into an unbounded header. In Chromium at `768×390`, use title `Check https://example.com/files/` plus `AbcD1234` repeated 48 times. The body starts at y=396, entirely offscreen. Restoring normal wrapping leaves 269 px for it. With 96 repeats, scrolling still leaves the heading ending at y=659 and body starting at y=696. At `390×844` the body starts at y=865. Bound the title height and allow scrolling while keeping actions and body reachable.
+    - `view/components/TaskHoverCardBody.vue:274` and `view/components/TaskHoverCard.vue:205-206` cut off the same 96-repeat title vertically on Calendar at `768×390`. Title ends at y=636, card clips at y=382. Make the full title reachable within the viewport. Add a short-screen case to `smoke/tests/ui.long-words.smoke.spec.ts` checking vertical access in both views.
+    - Reviewed `cd59a2b03`, related tickets, main history, all 48 screenshot cases and fresh light/dark captures at 390, 768, 1440 and 1920. The reported test name, Markdown, tables, blocks and diagrams look correct. Reproduced 364 px overflow with the old heading rule.
+    - Setup, lint, focused smoke and changed tests passed (1,022 unit and 2 smoke). Full suites left for merge. No separate findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.long-words.smoke.spec.ts
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge only
+    - command: npm run smoke
+      result: not_run
+      reason: merge only
+    next: Keep tall wrapped titles readable and the panel body reachable, then test both vertical bounds.
+  job: job-20261230T183758.535Z-18
+- date: 2026-12-30T18:44:42.586720+00:00
+  author: claude
+  text: |-
+    Both review findings are fixed: very long titles scroll, so nothing is out of reach on a short screen.
+
+    - **Task panel**: the title takes at most 30% of the window height and scrolls inside that. The buttons and the body stay in view. Ordinary titles look as before.
+    - **Calendar hover card**: a card taller than the window can now be scrolled by moving the pointer onto it. A click on it opens the task, because on a phone-width screen the card can cover the entry. Cards that fit still let the pointer through.
+    - **Not changed**: the card on a ticket link inside a description or comment uses the same component. It closes when the pointer leaves the link, so a title too tall for the window still can't be scrolled there.
+    - **Test**: a second case in `smoke/tests/ui.long-words.smoke.spec.ts` uses the review's 96-repeat title at 768×390 and 390×844 in the panel, and at 768×390 in the Calendar. Before this fix it failed with the body at y=696, the review's number; now it passes.
+    - **Overlap with main**: none in `view` or `smoke`; it merges cleanly.
+    - **Shots**: 24 new ones, `task-tall-title` and `calendar-tall-title`, taken on short windows (390 px high; the phone panel 664 px). "Before" is the state before this ticket. The after shots of the Calendar card are scrolled to the end. The earlier 48 shots were not retaken: their titles and cards are too short to reach the new limits.
+
+    - [calendar-tall-title-after-dark-1440](attachment:calendar-tall-title-after-dark-1440.a4a9a7e615ddb57e4efc644888018a2f.png)
+    - [calendar-tall-title-after-dark-1920](attachment:calendar-tall-title-after-dark-1920.c755cf8e85eb1386f3ecfdbe03445593.png)
+    - [calendar-tall-title-after-dark-390](attachment:calendar-tall-title-after-dark-390.8f20fcccc75a26be4c6125c2aca20ec5.png)
+    - [calendar-tall-title-after-light-1440](attachment:calendar-tall-title-after-light-1440.43d28536058ea24080353744ed09f570.png)
+    - [calendar-tall-title-after-light-1920](attachment:calendar-tall-title-after-light-1920.19f44fd57dea796b7ade1d15a81df61b.png)
+    - [calendar-tall-title-after-light-390](attachment:calendar-tall-title-after-light-390.f1385d3cdef2ed9928b21020522bffaf.png)
+    - [calendar-tall-title-before-dark-1440](attachment:calendar-tall-title-before-dark-1440.123c437a070497276219e6202a6ea5f5.png)
+    - [calendar-tall-title-before-dark-1920](attachment:calendar-tall-title-before-dark-1920.af63e2a430960a88f5115eb0870c82b8.png)
+    - [calendar-tall-title-before-dark-390](attachment:calendar-tall-title-before-dark-390.d55061f002cddc03c5d72b739297f638.png)
+    - [calendar-tall-title-before-light-1440](attachment:calendar-tall-title-before-light-1440.5bb6f616f6a9249f00f2ffc9ea0ac741.png)
+    - [calendar-tall-title-before-light-1920](attachment:calendar-tall-title-before-light-1920.0b5fe993f65030f4fa7a2331a0f9746a.png)
+    - [calendar-tall-title-before-light-390](attachment:calendar-tall-title-before-light-390.289ae27c3c59ee95f577f00803dae7ac.png)
+    - [task-tall-title-after-dark-1440](attachment:task-tall-title-after-dark-1440.d50d706872947dde4eaa0e0fccd53128.png)
+    - [task-tall-title-after-dark-1920](attachment:task-tall-title-after-dark-1920.c09f9c32a6500a468619f0f7f5acbcce.png)
+    - [task-tall-title-after-dark-390](attachment:task-tall-title-after-dark-390.837148930c26dd0bbdbd5454efbb1c59.png)
+    - [task-tall-title-after-light-1440](attachment:task-tall-title-after-light-1440.3ab35615d5c74a96283cbf34c74b51e1.png)
+    - [task-tall-title-after-light-1920](attachment:task-tall-title-after-light-1920.bd731b110a3973719d875d29fc9d7654.png)
+    - [task-tall-title-after-light-390](attachment:task-tall-title-after-light-390.79cddeac1ba547fbe1f5ccc9b13529f3.png)
+    - [task-tall-title-before-dark-1440](attachment:task-tall-title-before-dark-1440.ac9cda2a47f259357a72bca623975930.png)
+    - [task-tall-title-before-dark-1920](attachment:task-tall-title-before-dark-1920.2194c144d115ad09651ba3cee8869f02.png)
+    - [task-tall-title-before-dark-390](attachment:task-tall-title-before-dark-390.404bb0752b387490cd53c94fdfce9a7d.png)
+    - [task-tall-title-before-light-1440](attachment:task-tall-title-before-light-1440.6314991b6d4078a2f20d80da8dc6df6b.png)
+    - [task-tall-title-before-light-1920](attachment:task-tall-title-before-light-1920.b002d9d1d5a00600318bc70d788fcf1b.png)
+    - [task-tall-title-before-light-390](attachment:task-tall-title-before-light-390.46eeb1506d72fe7826480ee9258168d3.png)
+  report:
+    commits:
+    - hash: afa688399
+      what: wrap long words, and scroll titles too tall for the window, with smoke tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 1301 unit, 3 smoke, on a fresh build
+    - command: npm run test:smoke:quick -- attachment-previews, task-references, calendar-overflow, calendar-hover-card, task-view
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+  job: job-20261230T184109.486Z-20
+- date: 2026-12-30T18:45:36.871964+00:00
+  author: automation
+  text: 'Screenshot check passed: 72 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261230T184455.018Z-24
+- date: 2026-12-30T18:48:17.586049+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `view/components/TaskHoverCard.vue:29,218-220` forwards the click but leaves the scrollable card above the newly opened panel. In touch Chromium at `390×844`, tap the Calendar entry with the smoke test’s 96-repeat title. The card still covers x=8–294, y=8–836 after 1.8 s. Two more taps at (160,200) still hit `.task-hover-card__title`. Clicking the card with a mouse also leaves it over the panel at `768×390`.
+    - Close the card on activation of either the entry or the card. Extend `smoke/tests/ui.long-words.smoke.spec.ts:140-141` to verify the card disappears and the panel receives input. The heading text currently passes behind the card.
+    - Reviewed `afa688399`, ticket history, related tickets, main history, all 72 screenshot cases and fresh light/dark captures at 390, 768, 1440 and 1920. Both previous scrolling issues are fixed. Reproduced 364 px overflow with the old title styles. Markdown, tables, code and diagrams looked correct.
+    - Setup, lint, changed tests (1,301 unit and 3 smoke) and 9 focused smoke tests passed. Full suites left for merge. No separate findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- attachment-previews task-references calendar-overflow calendar-hover-card task-view long-words
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge only
+    - command: npm run smoke
+      result: not_run
+      reason: merge only
+    next: Dismiss the Calendar card on task activation and test that the panel receives input.
+  job: job-20261230T184538.624Z-25
+- date: 2026-12-30T18:52:34.071593+00:00
+  author: claude
+  text: |-
+    The Calendar hover card now closes as soon as the task panel opens, so it no longer covers the panel or takes its taps.
+
+    - **Fix** (`view/components/TaskHoverCard.vue`): the card closes when the panel opens, however it was opened: a click or tap on the entry, a click on the card, or Enter. It also doesn't open while the panel is open. Cards on ticket links inside the panel work as before.
+    - **Test**: `smoke/tests/ui.long-words.smoke.spec.ts` now opens the task three ways: a click on the card (768×390), a tap on the entry (390×844, touch) and Enter while the card is open. Each time the card must be gone and the panel's Close button must take the click or tap. It failed on `afa688399` (card still open) and passes now.
+    - **Unit test**: the mock in `view/__tests__/MarkdownContent.spec.ts` got the panel's `state`, which the card now reads.
+    - **Overlap with main**: none in `view` or `smoke`; it merges cleanly.
+    - **Shots**: none redone. No styles changed in this round, and the 72 shots show the panel and the open card, not the step between them.
+  report:
+    commits:
+    - hash: 55e43de9b
+      what: wrap long words, scroll titles too tall for the window, close the hover card when the task panel opens
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 1301 unit, 3 smoke, on a fresh build
+    - command: npm run test:smoke:quick -- attachment-previews, task-references, calendar-overflow, calendar-hover-card, calendar-back, task-view
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+  job: job-20261230T184831.546Z-27
+- date: 2026-12-30T18:53:24.929890+00:00
+  author: automation
+  text: 'Screenshot check passed: 72 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261230T185259.925Z-34
+- date: 2026-12-30T18:55:50.300174+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `55e43de9b` against `main`, recent file history, the earlier blockers, DEV-2438 and DEV-2275. Setup passed. Clean worktree, no findings or follow-ups.
+    - In Chromium, tapping the Calendar entry at `390×844` and clicking the scrolled card at `768×390` left no card over the panel after 1.8 s. Close worked both times. `smoke/tests/ui.long-words.smoke.spec.ts` also passed the Enter case.
+    - Read all 72 screenshot cases and fresh light/dark captures at 390, 768, 1440 and 1920 px. Restoring the old heading styles reproduced 364 px overflow at 390. The fix left zero horizontal overflow in the heading, description and comment. Buttons stayed clear, tall titles scrolled, and ordinary prose, tables, code and diagrams looked intact.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1301 unit and 3 smoke
+    - command: npm run test:smoke:quick -- attachment-previews task-references calendar-overflow calendar-hover-card calendar-back task-view long-words
+      result: passed
+      reason: 10 tests
+    - command: npm test
+      result: not_run
+      reason: merge only
+    - command: npm run smoke
+      result: not_run
+      reason: merge only
+    next: Merge through the normal checks.
+  job: job-20261230T185327.372Z-35
 references:
-- attachment: task-panel-before-light-1440.f869829bb5c046b0c7cea236c8527be4.png
-- attachment: task-panel-before-light-390.5bc8f016bb253d6d84a59de1c88fe474.png
+- attachment: task-panel-before-light-1440.417907193bed35d5a5f26c6fb3665d15.png
+- attachment: task-panel-before-light-390.ceda49debee363b8493ffbcfc41420cd.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfcb6c2a70b8480bfb6067ddc54391168242b833ed799ed6c3b8d4fca1b76e44
+- attachment: calendar-hover-after-dark-1440.dbde24338a283667be042b26cf11b275.png
+- attachment: calendar-hover-after-dark-1920.8c171a7be89c91c6c39efa3f7193953a.png
+- attachment: calendar-hover-after-dark-390.0dbdcaea8575fb582ccb04de0ccec6e8.png
+- attachment: calendar-hover-after-light-1440.bc68f5bcf5ce711292fbdfe11371fac9.png
+- attachment: calendar-hover-after-light-1920.bce335d6a8ff1b5ee232e96ba065b285.png
+- attachment: calendar-hover-after-light-390.22cb1ec6a297739e1fb5cd0054e6336d.png
+- attachment: calendar-hover-before-dark-1440.0a734d35a92c7c780feb374460978ccf.png
+- attachment: calendar-hover-before-dark-1920.de6b0da10bd9186118ea0fef4a566cf6.png
+- attachment: calendar-hover-before-dark-390.575df534775faa00978a38afbc64575a.png
+- attachment: calendar-hover-before-light-1440.c3460b1fd0507c4a20dbefc47111bce4.png
+- attachment: calendar-hover-before-light-1920.1a756e649e0332e3f2d91d48dfcab7ae.png
+- attachment: calendar-hover-before-light-390.0bbe37f2344428bec044c538a477f52c.png
+- attachment: task-blocks-after-dark-1440.6ca16a7062aa070fa854c7efdf8a6682.png
+- attachment: task-blocks-after-dark-1920.5fa2074c8066131ee5f57d580e936c4b.png
+- attachment: task-blocks-after-dark-390.09baeb8f66df355fcabe3823b0477eea.png
+- attachment: task-blocks-after-light-1440.bbf6908edb911c3a3d7e455237b4504c.png
+- attachment: task-blocks-after-light-1920.d39ce997efc48b8e163d5c7e609de8e7.png
+- attachment: task-blocks-after-light-390.1b5af2b648d07395f11639f6a5a08b13.png
+- attachment: task-blocks-before-dark-1440.5163b984b499a73f1551a1a2624cc4e8.png
+- attachment: task-blocks-before-dark-1920.6224f501513ddf9795f5a1c6990d9cb4.png
+- attachment: task-blocks-before-dark-390.09baeb8f66df355fcabe3823b0477eea.png
+- attachment: task-blocks-before-light-1440.ee0d4a437e1033752f2e0630363ab284.png
+- attachment: task-blocks-before-light-1920.d4269d50b644bb7f2c7c14a98ecb5b36.png
+- attachment: task-blocks-before-light-390.1b5af2b648d07395f11639f6a5a08b13.png
+- attachment: task-comment-after-dark-1440.42ee0c35ee565615aec5983037446c7e.png
+- attachment: task-comment-after-dark-1920.7ccb060074b0613f17f993f3b5aca138.png
+- attachment: task-comment-after-dark-390.e001f76436163654bac9eb8b82e7fd0d.png
+- attachment: task-comment-after-light-1440.14f0adaf34f9cc41ac2e0b2a6ae7aa64.png
+- attachment: task-comment-after-light-1920.62517eb1f86aaf1f777f0d0c8c166dbb.png
+- attachment: task-comment-after-light-390.c4a54b186283b605ab186e149f6abee2.png
+- attachment: task-comment-before-dark-1440.6efc93b04512a145d76068c839441a50.png
+- attachment: task-comment-before-dark-1920.b82af1fd753f3bf963492c09e53c558d.png
+- attachment: task-comment-before-dark-390.1c4b758594b3528895e5510e1e62d908.png
+- attachment: task-comment-before-light-1440.36885163c9d2006760cf0f451733e088.png
+- attachment: task-comment-before-light-1920.b489337b607b066c1adcbff7d66d3de0.png
+- attachment: task-comment-before-light-390.215e8f567a818b4fb66ddf86e0e54b22.png
+- attachment: task-panel-after-dark-1440.f93c2e85b804347d25e37d88902d34b5.png
+- attachment: task-panel-after-dark-1920.e4f5e68aa9be0021689351f1ef93d060.png
+- attachment: task-panel-after-dark-390.bcdc0e0f643b8ac14bd8cbeb339753f0.png
+- attachment: task-panel-after-light-1440.b433f414c5250485c51d46f174793f60.png
+- attachment: task-panel-after-light-1920.175411610223974cffa485f3032ed825.png
+- attachment: task-panel-after-light-390.11fff01befd5e6daacb49f501359d022.png
+- attachment: task-panel-before-dark-1440.fbb74d2fb1c7829b026456e7a9678363.png
+- attachment: task-panel-before-dark-1920.893ffefb230e826b687b659282dcdbba.png
+- attachment: task-panel-before-dark-390.cdc82743aa4ef765b9224accfb07b31f.png
+- attachment: task-panel-before-light-1920.a6cf646a1ed3e1fb9536bd1e9e9fbe2e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A222f80b6188afd896f38b4898f3e65dbba75ff9bdb7fec5be9fda9838d9b28e4
+- attachment: calendar-tall-title-after-dark-1440.a4a9a7e615ddb57e4efc644888018a2f.png
+- attachment: calendar-tall-title-after-dark-1920.c755cf8e85eb1386f3ecfdbe03445593.png
+- attachment: calendar-tall-title-after-dark-390.8f20fcccc75a26be4c6125c2aca20ec5.png
+- attachment: calendar-tall-title-after-light-1440.43d28536058ea24080353744ed09f570.png
+- attachment: calendar-tall-title-after-light-1920.19f44fd57dea796b7ade1d15a81df61b.png
+- attachment: calendar-tall-title-after-light-390.f1385d3cdef2ed9928b21020522bffaf.png
+- attachment: calendar-tall-title-before-dark-1440.123c437a070497276219e6202a6ea5f5.png
+- attachment: calendar-tall-title-before-dark-1920.af63e2a430960a88f5115eb0870c82b8.png
+- attachment: calendar-tall-title-before-dark-390.d55061f002cddc03c5d72b739297f638.png
+- attachment: calendar-tall-title-before-light-1440.5bb6f616f6a9249f00f2ffc9ea0ac741.png
+- attachment: calendar-tall-title-before-light-1920.0b5fe993f65030f4fa7a2331a0f9746a.png
+- attachment: calendar-tall-title-before-light-390.289ae27c3c59ee95f577f00803dae7ac.png
+- attachment: task-tall-title-after-dark-1440.d50d706872947dde4eaa0e0fccd53128.png
+- attachment: task-tall-title-after-dark-1920.c09f9c32a6500a468619f0f7f5acbcce.png
+- attachment: task-tall-title-after-dark-390.837148930c26dd0bbdbd5454efbb1c59.png
+- attachment: task-tall-title-after-light-1440.3ab35615d5c74a96283cbf34c74b51e1.png
+- attachment: task-tall-title-after-light-1920.bd731b110a3973719d875d29fc9d7654.png
+- attachment: task-tall-title-after-light-390.79cddeac1ba547fbe1f5ccc9b13529f3.png
+- attachment: task-tall-title-before-dark-1440.ac9cda2a47f259357a72bca623975930.png
+- attachment: task-tall-title-before-dark-1920.2194c144d115ad09651ba3cee8869f02.png
+- attachment: task-tall-title-before-dark-390.404bb0752b387490cd53c94fdfce9a7d.png
+- attachment: task-tall-title-before-light-1440.6314991b6d4078a2f20d80da8dc6df6b.png
+- attachment: task-tall-title-before-light-1920.b002d9d1d5a00600318bc70d788fcf1b.png
+- attachment: task-tall-title-before-light-390.46eeb1506d72fe7826480ee9258168d3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2af85699ae0401010fd268683935160bcfd99d67332757c9b605127594b608dd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab7f2da34c04e00c5a2cccd658c6cb2bf1a28e216d9dea98ffe995179c344e62b
 description: |-
   A long word without spaces, such as a test name, a path or a URL, doesn't wrap in the task panel. The rest of it runs past the edge of the screen and can't be read there. This repo's own tickets have such names in their titles, for example DEV-2275.
 
@@ -32,16 +361,18 @@ description: |-
 
   ## Done when
 
-  - [ ] At 390, 768 and 1440 px the whole title is readable in the task panel's header, and no part of it lies under the header buttons.
-  - [ ] Long words, URLs and inline code in descriptions and comments wrap inside their box at the same widths.
-  - [ ] The Calendar's hover card shows the whole title inside the card.
-  - [ ] Code blocks, tables and Mermaid diagrams look as before: ordinary words in table cells don't break in the middle.
-  - [ ] Ordinary titles and text wrap between words as before.
-  - [ ] A smoke test with a long test name in the title, description and a comment fails before the fix and passes after it.
-  - [ ] Before and after screenshots in light and dark, as skill `ui-review` says.
+  - [x] At 390, 768 and 1440 px the whole title is readable in the task panel's header, and no part of it lies under the header buttons.
+  - [x] Long words, URLs and inline code in descriptions and comments wrap inside their box at the same widths.
+  - [x] The Calendar's hover card shows the whole title inside the card.
+  - [x] Code blocks, tables and Mermaid diagrams look as before: ordinary words in table cells don't break in the middle.
+  - [x] Ordinary titles and text wrap between words as before.
+  - [x] A smoke test with a long test name in the title, description and a comment fails before the fix and passes after it.
+  - [x] Before and after screenshots in light and dark, as skill `ui-review` says.
 tags:
 - ui
 - spare
+- review-returned
+- review-returned-twice
 custom_fields:
   provider: claudeAgent
 history:
@@ -92,3 +423,384 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfcb6c2a70b8480bfb6067ddc54391168242b833ed799ed6c3b8d4fca1b76e44
+- at: 2026-12-30T18:37:09.665001+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-dark-1440.dbde24338a283667be042b26cf11b275.png
+- at: 2026-12-30T18:37:09.852809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-dark-1920.8c171a7be89c91c6c39efa3f7193953a.png
+- at: 2026-12-30T18:37:10.019642+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-dark-390.0dbdcaea8575fb582ccb04de0ccec6e8.png
+- at: 2026-12-30T18:37:10.193314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-light-1440.bc68f5bcf5ce711292fbdfe11371fac9.png
+- at: 2026-12-30T18:37:10.361303+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-light-1920.bce335d6a8ff1b5ee232e96ba065b285.png
+- at: 2026-12-30T18:37:10.535581+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-after-light-390.22cb1ec6a297739e1fb5cd0054e6336d.png
+- at: 2026-12-30T18:37:10.718419+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-dark-1440.0a734d35a92c7c780feb374460978ccf.png
+- at: 2026-12-30T18:37:10.914501+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-dark-1920.de6b0da10bd9186118ea0fef4a566cf6.png
+- at: 2026-12-30T18:37:11.121460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-dark-390.575df534775faa00978a38afbc64575a.png
+- at: 2026-12-30T18:37:11.314443+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-light-1440.c3460b1fd0507c4a20dbefc47111bce4.png
+- at: 2026-12-30T18:37:11.537252+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-light-1920.1a756e649e0332e3f2d91d48dfcab7ae.png
+- at: 2026-12-30T18:37:11.712126+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-hover-before-light-390.0bbe37f2344428bec044c538a477f52c.png
+- at: 2026-12-30T18:37:11.879873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-after-dark-1440.6ca16a7062aa070fa854c7efdf8a6682.png
+- at: 2026-12-30T18:37:12.071665+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-after-dark-1920.5fa2074c8066131ee5f57d580e936c4b.png
+- at: 2026-12-30T18:37:12.265262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-after-dark-390.09baeb8f66df355fcabe3823b0477eea.png
+- at: 2026-12-30T18:37:12.452663+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-after-light-1440.bbf6908edb911c3a3d7e455237b4504c.png
+- at: 2026-12-30T18:37:12.621063+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-after-light-1920.d39ce997efc48b8e163d5c7e609de8e7.png
+- at: 2026-12-30T18:37:12.813517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-after-light-390.1b5af2b648d07395f11639f6a5a08b13.png
+- at: 2026-12-30T18:37:12.994976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-before-dark-1440.5163b984b499a73f1551a1a2624cc4e8.png
+- at: 2026-12-30T18:37:13.184538+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-before-dark-1920.6224f501513ddf9795f5a1c6990d9cb4.png
+- at: 2026-12-30T18:37:13.409156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-before-dark-390.09baeb8f66df355fcabe3823b0477eea.png
+- at: 2026-12-30T18:37:13.626193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-before-light-1440.ee0d4a437e1033752f2e0630363ab284.png
+- at: 2026-12-30T18:37:13.804482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-before-light-1920.d4269d50b644bb7f2c7c14a98ecb5b36.png
+- at: 2026-12-30T18:37:13.974253+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-blocks-before-light-390.1b5af2b648d07395f11639f6a5a08b13.png
+- at: 2026-12-30T18:37:14.150387+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-after-dark-1440.42ee0c35ee565615aec5983037446c7e.png
+- at: 2026-12-30T18:37:14.350410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-after-dark-1920.7ccb060074b0613f17f993f3b5aca138.png
+- at: 2026-12-30T18:37:14.529539+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-after-dark-390.e001f76436163654bac9eb8b82e7fd0d.png
+- at: 2026-12-30T18:37:14.721808+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-after-light-1440.14f0adaf34f9cc41ac2e0b2a6ae7aa64.png
+- at: 2026-12-30T18:37:14.921338+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-after-light-1920.62517eb1f86aaf1f777f0d0c8c166dbb.png
+- at: 2026-12-30T18:37:15.093805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-after-light-390.c4a54b186283b605ab186e149f6abee2.png
+- at: 2026-12-30T18:37:15.305188+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-before-dark-1440.6efc93b04512a145d76068c839441a50.png
+- at: 2026-12-30T18:37:15.537471+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-before-dark-1920.b82af1fd753f3bf963492c09e53c558d.png
+- at: 2026-12-30T18:37:15.728399+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-before-dark-390.1c4b758594b3528895e5510e1e62d908.png
+- at: 2026-12-30T18:37:15.929292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-before-light-1440.36885163c9d2006760cf0f451733e088.png
+- at: 2026-12-30T18:37:16.102969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-before-light-1920.b489337b607b066c1adcbff7d66d3de0.png
+- at: 2026-12-30T18:37:16.310618+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-comment-before-light-390.215e8f567a818b4fb66ddf86e0e54b22.png
+- at: 2026-12-30T18:37:16.514213+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1440.f93c2e85b804347d25e37d88902d34b5.png
+- at: 2026-12-30T18:37:16.712807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1920.e4f5e68aa9be0021689351f1ef93d060.png
+- at: 2026-12-30T18:37:16.906691+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-390.bcdc0e0f643b8ac14bd8cbeb339753f0.png
+- at: 2026-12-30T18:37:17.097963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-1440.b433f414c5250485c51d46f174793f60.png
+- at: 2026-12-30T18:37:17.331957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-1920.175411610223974cffa485f3032ed825.png
+- at: 2026-12-30T18:37:17.537509+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-390.11fff01befd5e6daacb49f501359d022.png
+- at: 2026-12-30T18:37:17.720949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-1440.fbb74d2fb1c7829b026456e7a9678363.png
+- at: 2026-12-30T18:37:17.918554+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-1920.893ffefb230e826b687b659282dcdbba.png
+- at: 2026-12-30T18:37:18.096472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-390.cdc82743aa4ef765b9224accfb07b31f.png
+- at: 2026-12-30T18:37:18.291026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1440.417907193bed35d5a5f26c6fb3665d15.png
+- at: 2026-12-30T18:37:18.391970+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:task-panel-before-light-1440.f869829bb5c046b0c7cea236c8527be4.png
+- at: 2026-12-30T18:37:18.588010+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1920.a6cf646a1ed3e1fb9536bd1e9e9fbe2e.png
+- at: 2026-12-30T18:37:18.769805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-390.ceda49debee363b8493ffbcfc41420cd.png
+- at: 2026-12-30T18:37:18.884017+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:task-panel-before-light-390.5bc8f016bb253d6d84a59de1c88fe474.png
+- at: 2026-12-30T18:37:36.133541+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-30T18:37:48.007697+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T18:37:57.246749+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T18:38:10.009508+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A222f80b6188afd896f38b4898f3e65dbba75ff9bdb7fec5be9fda9838d9b28e4
+- at: 2026-12-30T18:40:58.806417+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-blocked
+- at: 2026-12-30T18:41:08.269216+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, spare, review-blocked
+    new: ui, spare, review-returned
+- at: 2026-12-30T18:41:22.856250+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T18:44:42.216929+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-tall-title-after-dark-1440.a4a9a7e615ddb57e4efc644888018a2f.png, attachment:calendar-tall-title-after-dark-1920.c755cf8e85eb1386f3ecfdbe03445593.png, attachment:calendar-tall-title-after-dark-390.8f20fcccc75a26be4c6125c2aca20ec5.png, attachment:calendar-tall-title-after-light-1440.43d28536058ea24080353744ed09f570.png, attachment:calendar-tall-title-after-light-1920.19f44fd57dea796b7ade1d15a81df61b.png, attachment:calendar-tall-title-after-light-390.f1385d3cdef2ed9928b21020522bffaf.png, attachment:calendar-tall-title-before-dark-1440.123c437a070497276219e6202a6ea5f5.png, attachment:calendar-tall-title-before-dark-1920.af63e2a430960a88f5115eb0870c82b8.png, attachment:calendar-tall-title-before-dark-390.d55061f002cddc03c5d72b739297f638.png, attachment:calendar-tall-title-before-light-1440.5bb6f616f6a9249f00f2ffc9ea0ac741.png, attachment:calendar-tall-title-before-light-1920.0b5fe993f65030f4fa7a2331a0f9746a.png, attachment:calendar-tall-title-before-light-390.289ae27c3c59ee95f577f00803dae7ac.png, attachment:task-tall-title-after-dark-1440.d50d706872947dde4eaa0e0fccd53128.png, attachment:task-tall-title-after-dark-1920.c09f9c32a6500a468619f0f7f5acbcce.png, attachment:task-tall-title-after-dark-390.837148930c26dd0bbdbd5454efbb1c59.png, attachment:task-tall-title-after-light-1440.3ab35615d5c74a96283cbf34c74b51e1.png, attachment:task-tall-title-after-light-1920.bd731b110a3973719d875d29fc9d7654.png, attachment:task-tall-title-after-light-390.79cddeac1ba547fbe1f5ccc9b13529f3.png, attachment:task-tall-title-before-dark-1440.ac9cda2a47f259357a72bca623975930.png, attachment:task-tall-title-before-dark-1920.2194c144d115ad09651ba3cee8869f02.png, attachment:task-tall-title-before-dark-390.404bb0752b387490cd53c94fdfce9a7d.png, attachment:task-tall-title-before-light-1440.6314991b6d4078a2f20d80da8dc6df6b.png, attachment:task-tall-title-before-light-1920.b002d9d1d5a00600318bc70d788fcf1b.png, attachment:task-tall-title-before-light-390.46eeb1506d72fe7826480ee9258168d3.png
+- at: 2026-12-30T18:44:54.469425+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T18:45:38.106923+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T18:45:48.867741+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2af85699ae0401010fd268683935160bcfd99d67332757c9b605127594b608dd
+- at: 2026-12-30T18:48:18.055181+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, review-blocked
+- at: 2026-12-30T18:48:28.969123+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, spare, review-returned, review-blocked
+    new: ui, spare, review-returned, review-returned-twice
+- at: 2026-12-30T18:48:39.076896+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T18:52:51.551499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T18:53:26.678702+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T18:53:35.687905+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab7f2da34c04e00c5a2cccd658c6cb2bf1a28e216d9dea98ffe995179c344e62b
+- at: 2026-12-30T18:55:58.813309+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned, review-returned-twice
+    new: ui, spare, review-returned, review-returned-twice, review-passed
+- at: 2026-12-30T18:55:59.737875+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-returned, review-returned-twice, review-passed
+    new: ui, spare, review-returned, review-returned-twice
+fix_provider: claude
