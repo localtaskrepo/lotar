@@ -24,6 +24,11 @@ pub(crate) fn format_velocity_value(metric: SprintBurndownMetric, value: f64) ->
     }
 }
 
+/// Digits the id column of a sprint table needs for `ids`; at least three, so short ids keep their layout.
+pub(crate) fn sprint_id_digits(ids: impl Iterator<Item = u32>) -> usize {
+    ids.map(|id| id.to_string().len()).fold(3, usize::max)
+}
+
 pub(crate) fn metric_label(metric: SprintBurndownMetric) -> &'static str {
     match metric {
         SprintBurndownMetric::Tasks => "tasks",

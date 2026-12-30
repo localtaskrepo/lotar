@@ -1,16 +1,17 @@
 title: 'Tasks list and task panel: a status saved as inprogress gets the open mark, InProgress the in-progress one'
-status: HelpNeeded
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@review-shots'
 created: 2026-12-30T07:48:53.476377+00:00
-modified: 2026-12-30T08:27:13.137652+00:00
+modified: 2026-12-30T08:44:59.180883+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2377
   - DEV-1118
+  - DEV-2386
 comments:
 - date: 2026-12-30T07:53:02.731156+00:00
   author: claude
@@ -57,9 +58,124 @@ comments:
     - key: stop
       label: Leave it for now
     recommended: normal-instance
+- date: 2026-12-30T08:37:57.624133+00:00
+  author: mallox
+  text: 'Answer: normal-instance (Run it on the normal instance)'
+  answer:
+    to: 2026-12-30T07:53:03.666095+00:00
+    choice:
+    - normal-instance
+- date: 2026-12-30T08:44:46.621944+00:00
+  author: claude
+  text: |-
+    **A status saved as `inprogress` or `INPROGRESS` now gets the same mark as `InProgress`, in the Tasks list and the task panel. Browser checks and screenshots are done.**
+
+    - **Simpler than the first version:** `main` now sends `task_state.configured_status` with each ticket (DEV-2377, `246407b3b`). The marks and the panel badge's colour use it, through DEV-2377's helper, now exported as `configuredSpelling` in `view/utils/breakdown.ts`. My own lookup `projectStatusKind` is gone; no config request is needed for the spelling.
+    - **Unchanged:** the text shown and the ticket files. `inactive` keeps the open mark (DEV-1118).
+    - **Not covered:** a status the project doesn't list gets its mark from its own spelling.
+    - **Tests:** one each in `TaskTable.spec.ts` and `TaskPanel.statusBadge.spec.ts`; both fail with `main`'s code and pass now.
+    - **Browser:** checked at 1920, 1440 and 390 px, light and dark; no sideways scrolling at 390.
+    - **Overlap:** rebased onto `main` (`a66726264`), no conflict.
+    - **Found, filed as DEV-2386:** the panel's Status field is blank for such a ticket, on `main` too.
+    - **Guidance:** no durable finding.
+
+    **Screenshots** (panel at 390: the `viewport-panel-…` images equal the full page ones)
+
+    - [tasks-after-dark-1440](attachment:tasks-after-dark-1440.babd7f85460c3a64b2255e9864808d45.png)
+    - [tasks-after-dark-1920](attachment:tasks-after-dark-1920.b4bac7c4bfabb06ec3e7e510a68436eb.png)
+    - [tasks-after-dark-390](attachment:tasks-after-dark-390.715da38943f9f4f811647a5b537ba3de.png)
+    - [tasks-after-light-1440](attachment:tasks-after-light-1440.93fa618f9abbd9d854a62ea82a03bac2.png)
+    - [tasks-after-light-1920](attachment:tasks-after-light-1920.f8f26f195f76495fc1cc94b198e9c7f2.png)
+    - [tasks-after-light-390](attachment:tasks-after-light-390.9d6e66aca7d32e83622fd713c47d8600.png)
+    - [tasks-before-dark-1440](attachment:tasks-before-dark-1440.ad6d1969309e34c1f6b2b30d5cea2364.png)
+    - [tasks-before-dark-1920](attachment:tasks-before-dark-1920.4861584f1dcd117caf1304a0571dd624.png)
+    - [tasks-before-dark-390](attachment:tasks-before-dark-390.1843d9f1439cba9b8f2b7cbe06068fd6.png)
+    - [tasks-before-light-1440](attachment:tasks-before-light-1440.0a4ab2d0f585dd4aaf5df9ea63d4d42a.png)
+    - [tasks-before-light-1920](attachment:tasks-before-light-1920.336c6d1569acb7cc5013403e8aaf1a33.png)
+    - [tasks-before-light-390](attachment:tasks-before-light-390.c5a0ecf3cd2ed433b3a96cee292ff31e.png)
+    - [panel-after-dark-1440](attachment:panel-after-dark-1440.6f84cd7abd4c3e8ce38d5e60f6fff5df.png)
+    - [panel-after-dark-1920](attachment:panel-after-dark-1920.b56aa2977e6e0d7d7ab1d9693fdb3368.png)
+    - [panel-after-dark-390](attachment:panel-after-dark-390.76676340df12727b7461951ac299f583.png)
+    - [panel-after-light-1440](attachment:panel-after-light-1440.16c258abb989db1e5d7a2ae3653c71a6.png)
+    - [panel-after-light-1920](attachment:panel-after-light-1920.b0f15e87d801a8480933fa529330aa9f.png)
+    - [panel-after-light-390](attachment:panel-after-light-390.058adbbb442818e1fd61c56a4feddb67.png)
+    - [panel-before-dark-1440](attachment:panel-before-dark-1440.ba3f46ab6c0222f5055d5f43e9b44d04.png)
+    - [panel-before-dark-1920](attachment:panel-before-dark-1920.c44c8c8f59fc5471d6aa56e3cc3c2884.png)
+    - [panel-before-dark-390](attachment:panel-before-dark-390.3fff1bc9d707cc75bd8c980ba16c5356.png)
+    - [panel-before-light-1440](attachment:panel-before-light-1440.2cb4f47a7b5c9f3c9471084583cdb3ee.png)
+    - [panel-before-light-1920](attachment:panel-before-light-1920.bde8df03a9f52a6f2ab6e39077ff7c51.png)
+    - [panel-before-light-390](attachment:panel-before-light-390.3aa9eebf63c6d46d3f4f0d5afe536e38.png)
+    - [viewport-panel-after-dark-390](attachment:viewport-panel-after-dark-390.76676340df12727b7461951ac299f583.png)
+    - [viewport-panel-after-light-390](attachment:viewport-panel-after-light-390.058adbbb442818e1fd61c56a4feddb67.png)
+    - [viewport-panel-before-dark-390](attachment:viewport-panel-before-dark-390.3fff1bc9d707cc75bd8c980ba16c5356.png)
+    - [viewport-panel-before-light-390](attachment:viewport-panel-before-light-390.3aa9eebf63c6d46d3f4f0d5afe536e38.png)
+    - [viewport-tasks-after-dark-390](attachment:viewport-tasks-after-dark-390.9325f50968a4561c78ccf75e5e20e4dc.png)
+    - [viewport-tasks-after-light-390](attachment:viewport-tasks-after-light-390.f6263176f67fc8fa39c37af93e85edf3.png)
+    - [viewport-tasks-before-dark-390](attachment:viewport-tasks-before-dark-390.04d4f6cd1124cbb26e489ecea6c09d35.png)
+    - [viewport-tasks-before-light-390](attachment:viewport-tasks-before-light-390.e6e52be4584ceac18b89c4b86383cf4b.png)
+  report:
+    commits:
+    - hash: 349a90377
+      what: marks follow the configured spelling, in the list, the panel and its badge
+    dropped:
+    - hash: d679da80f
+      what: first version, amended into 349a90377 after the rebase
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately, clippy and zizmor included
+    - command: UI unit specs picked by npm run test:changed
+      result: passed
+      reason: 77 files, 1190 tests
+    - command: smoke/tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: the only smoke pick
+    - command: npm run build:smoke
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: review
+  job: job-20261230T083758.810Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6ebfbc955e61177e313b0449532165b6203234630419d6d093c5368776d4c85
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A396c915b68a60003e581ea689216964668aafef080e4c09883c321d36879b9eb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1f520e697fbcff710a85944326c0430c08ed73c831df4ac44a8c5282f74443b
+- attachment: tasks-after-dark-1440.babd7f85460c3a64b2255e9864808d45.png
+- attachment: tasks-after-dark-1920.b4bac7c4bfabb06ec3e7e510a68436eb.png
+- attachment: tasks-after-dark-390.715da38943f9f4f811647a5b537ba3de.png
+- attachment: tasks-after-light-1440.93fa618f9abbd9d854a62ea82a03bac2.png
+- attachment: tasks-after-light-1920.f8f26f195f76495fc1cc94b198e9c7f2.png
+- attachment: tasks-after-light-390.9d6e66aca7d32e83622fd713c47d8600.png
+- attachment: tasks-before-dark-1440.ad6d1969309e34c1f6b2b30d5cea2364.png
+- attachment: tasks-before-dark-1920.4861584f1dcd117caf1304a0571dd624.png
+- attachment: tasks-before-dark-390.1843d9f1439cba9b8f2b7cbe06068fd6.png
+- attachment: tasks-before-light-1440.0a4ab2d0f585dd4aaf5df9ea63d4d42a.png
+- attachment: tasks-before-light-1920.336c6d1569acb7cc5013403e8aaf1a33.png
+- attachment: tasks-before-light-390.c5a0ecf3cd2ed433b3a96cee292ff31e.png
+- attachment: panel-after-dark-1440.6f84cd7abd4c3e8ce38d5e60f6fff5df.png
+- attachment: panel-after-dark-1920.b56aa2977e6e0d7d7ab1d9693fdb3368.png
+- attachment: panel-after-dark-390.76676340df12727b7461951ac299f583.png
+- attachment: panel-after-light-1440.16c258abb989db1e5d7a2ae3653c71a6.png
+- attachment: panel-after-light-1920.b0f15e87d801a8480933fa529330aa9f.png
+- attachment: panel-after-light-390.058adbbb442818e1fd61c56a4feddb67.png
+- attachment: panel-before-dark-1440.ba3f46ab6c0222f5055d5f43e9b44d04.png
+- attachment: panel-before-dark-1920.c44c8c8f59fc5471d6aa56e3cc3c2884.png
+- attachment: panel-before-dark-390.3fff1bc9d707cc75bd8c980ba16c5356.png
+- attachment: panel-before-light-1440.2cb4f47a7b5c9f3c9471084583cdb3ee.png
+- attachment: panel-before-light-1920.bde8df03a9f52a6f2ab6e39077ff7c51.png
+- attachment: panel-before-light-390.3aa9eebf63c6d46d3f4f0d5afe536e38.png
+- attachment: viewport-panel-after-dark-390.76676340df12727b7461951ac299f583.png
+- attachment: viewport-panel-after-light-390.058adbbb442818e1fd61c56a4feddb67.png
+- attachment: viewport-panel-before-dark-390.3fff1bc9d707cc75bd8c980ba16c5356.png
+- attachment: viewport-panel-before-light-390.3aa9eebf63c6d46d3f4f0d5afe536e38.png
+- attachment: viewport-tasks-after-dark-390.9325f50968a4561c78ccf75e5e20e4dc.png
+- attachment: viewport-tasks-after-light-390.f6263176f67fc8fa39c37af93e85edf3.png
+- attachment: viewport-tasks-before-dark-390.04d4f6cd1124cbb26e489ecea6c09d35.png
+- attachment: viewport-tasks-before-light-390.e6e52be4584ceac18b89c4b86383cf4b.png
 description: |-
   Found while fixing DEV-2377 (seen in its `tasks-after-*` screenshots): in the Tasks list a ticket stored as `inprogress` shows the open circle, one stored as `InProgress` the half-filled one. lotar treats both as the same status.
 
@@ -74,7 +190,6 @@ tags:
 - health
 - spare
 - ui
-- triaged
 custom_fields:
   finding: ui-status-mark:letter-case
   provider: claudeAgent
@@ -182,4 +297,198 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-30T08:37:57.895633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-30T08:38:08.367938+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui, triaged
+    new: health, spare, ui
+- at: 2026-12-30T08:38:09.611959+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1f520e697fbcff710a85944326c0430c08ed73c831df4ac44a8c5282f74443b
+- at: 2026-12-30T08:44:24.722471+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.babd7f85460c3a64b2255e9864808d45.png
+- at: 2026-12-30T08:44:24.884950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.b4bac7c4bfabb06ec3e7e510a68436eb.png
+- at: 2026-12-30T08:44:25.041574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.715da38943f9f4f811647a5b537ba3de.png
+- at: 2026-12-30T08:44:25.193194+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.93fa618f9abbd9d854a62ea82a03bac2.png
+- at: 2026-12-30T08:44:25.350357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.f8f26f195f76495fc1cc94b198e9c7f2.png
+- at: 2026-12-30T08:44:25.509235+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.9d6e66aca7d32e83622fd713c47d8600.png
+- at: 2026-12-30T08:44:25.675823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.ad6d1969309e34c1f6b2b30d5cea2364.png
+- at: 2026-12-30T08:44:25.848645+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.4861584f1dcd117caf1304a0571dd624.png
+- at: 2026-12-30T08:44:26.000559+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.1843d9f1439cba9b8f2b7cbe06068fd6.png
+- at: 2026-12-30T08:44:26.158867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.0a4ab2d0f585dd4aaf5df9ea63d4d42a.png
+- at: 2026-12-30T08:44:26.315062+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.336c6d1569acb7cc5013403e8aaf1a33.png
+- at: 2026-12-30T08:44:26.472803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.c5a0ecf3cd2ed433b3a96cee292ff31e.png
+- at: 2026-12-30T08:44:26.639846+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.6f84cd7abd4c3e8ce38d5e60f6fff5df.png
+- at: 2026-12-30T08:44:26.802563+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1920.b56aa2977e6e0d7d7ab1d9693fdb3368.png
+- at: 2026-12-30T08:44:26.955647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-390.76676340df12727b7461951ac299f583.png
+- at: 2026-12-30T08:44:27.115936+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1440.16c258abb989db1e5d7a2ae3653c71a6.png
+- at: 2026-12-30T08:44:27.266861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1920.b0f15e87d801a8480933fa529330aa9f.png
+- at: 2026-12-30T08:44:27.417999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-390.058adbbb442818e1fd61c56a4feddb67.png
+- at: 2026-12-30T08:44:27.575967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1440.ba3f46ab6c0222f5055d5f43e9b44d04.png
+- at: 2026-12-30T08:44:27.742077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1920.c44c8c8f59fc5471d6aa56e3cc3c2884.png
+- at: 2026-12-30T08:44:27.901470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-390.3fff1bc9d707cc75bd8c980ba16c5356.png
+- at: 2026-12-30T08:44:28.059421+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1440.2cb4f47a7b5c9f3c9471084583cdb3ee.png
+- at: 2026-12-30T08:44:28.214831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1920.bde8df03a9f52a6f2ab6e39077ff7c51.png
+- at: 2026-12-30T08:44:28.366438+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-390.3aa9eebf63c6d46d3f4f0d5afe536e38.png
+- at: 2026-12-30T08:44:28.511158+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-after-dark-390.76676340df12727b7461951ac299f583.png
+- at: 2026-12-30T08:44:28.666473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-after-light-390.058adbbb442818e1fd61c56a4feddb67.png
+- at: 2026-12-30T08:44:28.819237+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-before-dark-390.3fff1bc9d707cc75bd8c980ba16c5356.png
+- at: 2026-12-30T08:44:28.965700+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-panel-before-light-390.3aa9eebf63c6d46d3f4f0d5afe536e38.png
+- at: 2026-12-30T08:44:29.225343+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-after-dark-390.9325f50968a4561c78ccf75e5e20e4dc.png
+- at: 2026-12-30T08:44:29.396893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-after-light-390.f6263176f67fc8fa39c37af93e85edf3.png
+- at: 2026-12-30T08:44:29.552435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-before-dark-390.04d4f6cd1124cbb26e489ecea6c09d35.png
+- at: 2026-12-30T08:44:29.719337+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-before-light-390.e6e52be4584ceac18b89c4b86383cf4b.png
+- at: 2026-12-30T08:44:45.076847+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2386"]}'
+- at: 2026-12-30T08:44:59.180883+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
 fix_provider: claude

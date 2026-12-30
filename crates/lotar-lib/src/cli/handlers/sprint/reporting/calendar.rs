@@ -10,6 +10,8 @@ use crate::services::sprint_service::SprintService;
 use crate::services::sprint_timing::format_calendar_window;
 use crate::storage::manager::Storage;
 
+use super::helpers::sprint_id_digits;
+
 pub(crate) fn handle_calendar(calendar_args: &SprintCalendarArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     if let Some(limit) = calendar_args.limit
         && limit == 0
@@ -39,8 +41,8 @@ pub(crate) fn handle_calendar(calendar_args: &SprintCalendarArgs, tasks_root: &P
 }
 
 /// The header and the rows share one format, so their columns line up.
-fn table_row([id, label, status, window, relative]: [&str; 5]) -> String {
-    format!("{id:>4} {label:<20} {status:<10} {window:<30} {relative}")
+fn table_row(id_width: usize, [id, label, status, window, relative]: [&str; 5]) -> String {
+    format!("{id:>id_width$} {label:<20} {status:<10} {window:<30} {relative}")
 }
 
 fn render_calendar_text(renderer: &OutputRenderer, context: &SprintCalendarContext, include_complete: bool) {
@@ -50,20 +52,19 @@ fn render_calendar_text(renderer: &OutputRenderer, context: &SprintCalendarConte
     }
 
     renderer.emit_success("Sprint calendar:");
-    renderer.emit_raw_stdout(table_row(["ID", "Label", "Status", "Window", "Relative"]));
-    renderer.emit_raw_stdout("--------------------------------------------------------------------------------");
+    let digits = sprint_id_digits(context.entries.iter().map(|entry| entry.id));
+    let id_width = digits + 1;
+    renderer.emit_raw_stdout(table_row(id_width, ["ID", "Label", "Status", "Window", "Relative"]));
+    renderer.emit_raw_stdout("-".repeat(76 + id_width));
 
     for entry in &context.entries {
         let label = entry.summary.label.clone().unwrap_or_else(|| format!("Sprint {}", entry.id));
         let status_display = if entry.summary.has_warnings { format!("{}*", entry.summary.status) } else { entry.summary.status.clone() };
         let window = format_calendar_window(entry.start, entry.end, entry.duration);
-        renderer.emit_raw_stdout(table_row([
-            &format!("#{:>3}", entry.id),
-            &truncate(&label, 20),
-            &truncate(&status_display, 10),
-            &truncate(&window, 30),
-            &entry.relative,
-        ]));
+        renderer.emit_raw_stdout(table_row(
+            id_width,
+            [&format!("#{:>digits$}", entry.id), &truncate(&label, 20), &truncate(&status_display, 10), &truncate(&window, 30), &entry.relative],
+        ));
     }
 
     if context.payload.truncated {

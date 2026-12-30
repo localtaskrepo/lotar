@@ -25,10 +25,10 @@ fn workspace() -> TestFixtures {
     fixtures
 }
 
-fn write_sprints(fixtures: &TestFixtures) {
+fn write_sprints(fixtures: &TestFixtures, ids: [u32; 2]) {
     let dir = fixtures.tasks_root.join("@sprints");
     std::fs::create_dir_all(&dir).unwrap();
-    for (id, label) in [(1, "Alpha"), (12, "A label of 20 chars.")] {
+    for (id, label) in ids.into_iter().zip(["Alpha", "A label of 20 chars."]) {
         let yaml = format!(
             "plan:\n  label: {label}\n  starts_at: 2025-09-01\n  ends_at: 2025-09-12\nactual:\n  started_at: 2025-09-01T09:00:00Z\n  closed_at: 2025-09-12T17:00:00Z\n"
         );
@@ -52,6 +52,23 @@ fn assert_table(out: &str, left: &[&str], right: &[&str]) {
         for name in right {
             let end = header.find(name).expect("right header") + name.len();
             assert!(row[end - 1] != ' ' && row[end] == ' ', "{name} ends elsewhere:\n{out}");
+        }
+    }
+}
+
+/// The table lines up with short and long sprint ids (DEV-2383), and ids up to 999 keep a column of four characters.
+fn assert_sprint_table(args: &[&str], left: &[&str], right: &[&str]) {
+    for (ids, prefixes) in [
+        ([1, 999], ["  ID Label", "#  1 Alpha", "#999 A label"]),
+        ([1, 1000], ["   ID Label", "#   1 Alpha", "#1000 A label"]),
+        ([1, u32::MAX], ["         ID Label", "#         1 Alpha", "#4294967295 A label"]),
+    ] {
+        let fixtures = workspace();
+        write_sprints(&fixtures, ids);
+        let out = stdout(&fixtures, args);
+        assert_table(&out, left, right);
+        for prefix in prefixes {
+            assert!(out.lines().any(|line| line.starts_with(prefix)), "no line starts with {prefix:?}:\n{out}");
         }
     }
 }
@@ -89,22 +106,18 @@ fn sprint_backlog_headers_stand_above_their_values() {
     let fixtures = workspace();
     add(&fixtures, "First", "Todo", &["--due", "2030-12-31"]);
     add(&fixtures, "A title that fills all of its column", "InProgress", &["--assignee", "somebody"]);
-    write_sprints(&fixtures);
+    write_sprints(&fixtures, [1, 12]);
     assert_table(&stdout(&fixtures, &["sprint", "backlog"]), &["ID", "Title", "Status", "Assignee", "Priority", "Due"], &[]);
 }
 
 #[test]
 fn sprint_calendar_headers_stand_above_their_values() {
-    let fixtures = workspace();
-    write_sprints(&fixtures);
-    assert_table(&stdout(&fixtures, &["sprint", "calendar", "--include-complete"]), &["Label", "Status", "Window", "Relative"], &["ID"]);
+    assert_sprint_table(&["sprint", "calendar", "--include-complete"], &["Label", "Status", "Window", "Relative"], &["ID"]);
 }
 
 #[test]
 fn sprint_velocity_headers_stand_above_their_values() {
-    let fixtures = workspace();
-    write_sprints(&fixtures);
-    assert_table(&stdout(&fixtures, &["sprint", "velocity"]), &["Label", "Closed", "Relative"], &["ID", "Committed", "Completed", "% Done", "Capacity"]);
+    assert_sprint_table(&["sprint", "velocity"], &["Label", "Closed", "Relative"], &["ID", "Committed", "Completed", "% Done", "Capacity"]);
 }
 
 #[test]

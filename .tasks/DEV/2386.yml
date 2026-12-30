@@ -1,0 +1,52 @@
+title: 'Task panel: the Status field is blank when the saved status differs from the configured one in letter case'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T08:44:44.710778+00:00
+modified: 2026-12-30T08:45:09.374826+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2381
+description: |-
+  Seen in the `panel-*` screenshots of DEV-2381, before and after its fix: a ticket stored as `inprogress` in a project that configures `InProgress` shows its badge, but the panel's Status field is empty.
+
+  Likely cause (read, not tested): `view/components/task-panel/TaskPanelSummarySection.vue` binds `UiSelect` to `form.status`, and no option equals the stored spelling. The server sends the configured one as `task_state.configured_status`; `configuredSpelling` in `view/utils/breakdown.ts` reads it (exported by DEV-2381).
+
+  ## Done when
+
+  - [ ] The Status field shows the configured status when the stored one differs only in letter case.
+  - [ ] Opening the panel doesn't write the ticket file; picking a status does, as today.
+  - [ ] Type and Priority are checked for the same problem, and fixed if they have it.
+  - [ ] A test that fails first covers it.
+tags:
+- health
+- ui
+- spare
+custom_fields:
+  finding: ui-status-field:letter-case
+  provider: claudeAgent
+history:
+- at: 2026-12-30T08:44:45.556013+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T08:44:46.568683+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T08:45:09.078005+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-30T08:45:09.374826+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

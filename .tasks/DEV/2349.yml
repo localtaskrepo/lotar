@@ -1,11 +1,11 @@
 title: 'Browser tests: start Playwright''s headless shell without access to WindowServer on a Mac'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-30T02:28:32.623993+00:00
-modified: 2026-12-30T03:06:39.414806+00:00
+modified: 2026-12-30T08:38:46.495463+00:00
 effort: 3.77pt
 comments:
 - date: 2026-12-30T02:31:26.266853+00:00
@@ -62,9 +62,17 @@ comments:
     - key: skip
       label: Merge without the Mac check
     recommended: normal-instance
+- date: 2026-12-30T08:38:19.370982+00:00
+  author: mallox
+  text: 'Answer: normal-instance (Run it on the normal instance)'
+  answer:
+    to: 2026-12-30T02:34:48.295901+00:00
+    choice:
+    - normal-instance
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a42d892e15c1b6152c63481fe70f395b1de837fd05b7dc92c3666d3ed8c425
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dc91f696ac0a00f4611156e06febffb5c1bd11048c371f7c99bb1c3996485d5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f90b8f5ac9bbbd5d480500bd4843a2027337f328ea688e065564523873b0f1
 description: |-
   macOS's WindowServer loses Mach ports to headless browsers and never gets them back. When they run out (305,834), macOS logs the user out and closes every app (2026-12-26 01:48 and 2026-12-28 17:23 PST).
 
@@ -77,7 +85,8 @@ description: |-
   Done when: a test shows the smoke tests' browser can't reach WindowServer on a Mac, the smoke suite passes, and its port count (`top -l 1 -pid $(pgrep -x WindowServer) -stats ports`, no other browser running) doesn't grow over a run.
 tags:
 - spare
-- triaged
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T02:28:39.555197+00:00
   actor: claude
@@ -166,4 +175,26 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-30T08:38:19.621553+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+  - field: assignee
+    old: mallox
+    new: '@fix'
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T08:38:45.341537+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, triaged
+    new: spare
+- at: 2026-12-30T08:38:46.495463+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f90b8f5ac9bbbd5d480500bd4843a2027337f328ea688e065564523873b0f1
 fix_provider: claude

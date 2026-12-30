@@ -11,7 +11,7 @@ use crate::services::sprint_service::SprintService;
 use crate::services::sprint_velocity::{DEFAULT_VELOCITY_WINDOW, VelocityComputation, VelocityOptions, compute_velocity};
 use crate::storage::manager::Storage;
 
-use super::helpers::{format_percentage, format_velocity_value, metric_label};
+use super::helpers::{format_percentage, format_velocity_value, metric_label, sprint_id_digits};
 
 pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let limit = match velocity_args.limit {
@@ -44,8 +44,8 @@ pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &P
 }
 
 /// The header and the rows share one format, so their columns line up.
-fn table_row([id, label, closed, committed, completed, done, capacity, relative]: [&str; 8]) -> String {
-    format!("{id:>4} {label:<20} {closed:<11} {committed:>10} {completed:>10} {done:>7} {capacity:>9} {relative}")
+fn table_row(id_width: usize, [id, label, closed, committed, completed, done, capacity, relative]: [&str; 8]) -> String {
+    format!("{id:>id_width$} {label:<20} {closed:<11} {committed:>10} {completed:>10} {done:>7} {capacity:>9} {relative}")
 }
 
 fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputation, had_records: bool) {
@@ -62,8 +62,10 @@ fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputa
         computation.total_matching,
         if computation.total_matching == 1 { "" } else { "s" }
     ));
-    renderer.emit_raw_stdout(table_row(["ID", "Label", "Closed", "Committed", "Completed", "% Done", "Capacity", "Relative"]));
-    renderer.emit_raw_stdout("-------------------------------------------------------------------------------------------");
+    let digits = sprint_id_digits(computation.entries.iter().map(|entry| entry.sprint_id));
+    let id_width = digits + 1;
+    renderer.emit_raw_stdout(table_row(id_width, ["ID", "Label", "Closed", "Committed", "Completed", "% Done", "Capacity", "Relative"]));
+    renderer.emit_raw_stdout("-".repeat(87 + id_width));
 
     for entry in &computation.entries {
         let label = entry.summary.label.clone().unwrap_or_else(|| format!("Sprint {}", entry.sprint_id));
@@ -72,16 +74,19 @@ fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputa
         let completed_display = format_velocity_value(computation.metric, entry.completed);
         let percentage_display = format_percentage(entry.completion_ratio);
         let capacity_display = entry.capacity.map(|cap| format_velocity_value(computation.metric, cap)).unwrap_or_else(|| "-".to_string());
-        renderer.emit_raw_stdout(table_row([
-            &format!("#{:>3}", entry.sprint_id),
-            &truncate(&label, 20),
-            &closed_display,
-            &committed_display,
-            &completed_display,
-            &percentage_display,
-            &capacity_display,
-            &entry.relative,
-        ]));
+        renderer.emit_raw_stdout(table_row(
+            id_width,
+            [
+                &format!("#{:>digits$}", entry.sprint_id),
+                &truncate(&label, 20),
+                &closed_display,
+                &committed_display,
+                &completed_display,
+                &percentage_display,
+                &capacity_display,
+                &entry.relative,
+            ],
+        ));
     }
 
     if let Some(avg_velocity) = computation.average_velocity {
