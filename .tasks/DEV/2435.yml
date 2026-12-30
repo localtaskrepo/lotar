@@ -1,0 +1,85 @@
+title: 'Web filter bar: a second exclusion of the same field (-status:done, then -status:todo) replaces the first'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T16:14:09.990620+00:00
+modified: 2026-12-30T16:14:54.360186+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2433
+references:
+- code: view/composables/filter-bar/useFilterFields.ts#73-139
+description: |-
+  In the web filter bar, a second exclusion of the same field replaces the first one. Someone who leaves out `done` tickets and then also leaves out `todo` tickets gets the `done` tickets back, without a message. Found by the spare pass DEV-2433 on 2026-12-30.
+
+  ## How to reproduce
+
+  1. Open the task list in the web UI, type `-status:done` in the search box and press Enter.
+  2. Type `-status:todo` and press Enter.
+  3. The filter is now `-status: todo` only.
+
+  Seen in a temporary component test that typed both entries into `FilterBar` (not in a browser):
+
+  | First entry | Second entry | Filter after both |
+  | --- | --- | --- |
+  | `-status:done` | `-status:todo` | `-status` = `todo` |
+  | `-tag:x` | `-tag:y` | `-tags` = `y` |
+  | `-priority:low` | `-priority:high` | `-priority` = `high` |
+  | `-field:area=a` | `-field:area=b` | `-field:area` = `b` |
+  | `status:done` | `status:todo` | `status` = `done,todo` (right) |
+  | `-status:done -status:todo` in one entry | | `-status` = `done,todo` (right) |
+
+  `docs/help/list.md` says `key:value` adds to a list filter and `key=value` replaces it.
+
+  ## Cause
+
+  `applyGrammarFilters` in `view/composables/filter-bar/useFilterFields.ts` merges the included list filters with `csvValue`. Keys with a minus fall into the `default` branch, which overwrites the old value. The parser (`useFilterGrammar.ts`) already adds up exclusions within one entry.
+
+  ## Fix (proposal)
+
+  Merge exclusion keys the way the parser does within one entry: lists add up, yes/no filters such as `-mine` keep one value. Share that rule with the parser instead of listing the keys twice.
+
+  ## Done when
+
+  - [ ] Two entries that exclude the same field give the same filter as both in one entry, for status, priority, type, tag, sprint, assignee and a custom field.
+  - [ ] The same value entered twice stays in the filter once.
+  - [ ] A yes/no exclusion (`-mine:true`) entered twice keeps one value, not a list.
+  - [ ] Included filters behave as before: `status:a` then `status:b` adds, `status=b` replaces.
+  - [ ] Picking an exclusion from the suggestions adds in the same way as pressing Enter.
+  - [ ] A test in `view/__tests__/FilterBar.spec.ts` covers the two-entry case and failed before the fix.
+tags:
+- ui
+- web-ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T16:14:11.538532+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T16:14:12.345608+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T16:14:21.094474+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:view/composables/filter-bar/useFilterFields.ts#73-139
+- at: 2026-12-30T16:14:53.466941+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui
+    new: ui, web-ui, spare
+- at: 2026-12-30T16:14:54.360186+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -269,3 +269,78 @@ fn media_supports_byte_ranges() {
     assert_eq!(resp.status, 200);
     assert_eq!(header(&resp, "accept-ranges"), Some("bytes"));
 }
+
+/// DEV-2419: a name without plain letters before the extension keeps the
+/// extension, so an image stays an image.
+#[test]
+fn a_name_without_plain_letters_keeps_its_extension() {
+    let _fx = workspace();
+    let api = server();
+    let id = create(&api, "Names");
+
+    let stored_as = |filename: &str, bytes: &[u8]| {
+        let stored = upload(&api, &id, filename, bytes)["stored_path"].as_str().unwrap().to_string();
+        let hash = hash_of(&stored);
+        (stored.replace(&hash, "HASH"), stored)
+    };
+    let cases = [
+        ("画面.png", "file.HASH.png"),
+        ("😀 .png", "file.HASH.png"),
+        ("...png", "file.HASH.png"),
+        ("画面.png.", "file.HASH.png"),
+        ("ü.txt", "file.HASH.txt"),
+        ("画面", "file.HASH"),
+        // Stored as before.
+        ("a画面.png", "a.HASH.png"),
+        ("画面.tar.gz", "tar.HASH.gz"),
+        ("_.png", "_.HASH.png"),
+        (".gitignore", "gitignore.HASH"),
+        (".env.local", "env.HASH.local"),
+    ];
+    for (index, (filename, expected)) in cases.into_iter().enumerate() {
+        // Each file has its own content, so none shares a stored copy.
+        let size = 10 + u32::try_from(index).unwrap();
+        assert_eq!(stored_as(filename, &png(size, size)).0, expected, "{filename}");
+    }
+
+    let (_, stored) = stored_as("画面.png", &png(40, 40));
+    let resp = api.handle_request(&request("GET", "/api/attachments/get", &[("path", &stored)], json!({})));
+    assert_eq!(resp.status, 200);
+    assert_eq!(header(&resp, "content-type"), Some("image/png"));
+    assert!(header(&resp, "content-disposition").unwrap().contains("file.png"));
+
+    // The same content under a second name (DEV-1439).
+    stored_as("notes.txt", b"twin");
+    assert_eq!(stored_as("ü.md", b"twin").0, "file.HASH.md");
+}
+
+/// DEV-2419: a file stored as `png.<hash>` by an older version still opens
+/// and can be removed; uploaded again, it is served as the image it is.
+#[test]
+fn a_file_stored_without_its_extension_still_works() {
+    let fx = workspace();
+    let api = server();
+    let id = create(&api, "Old");
+    let bytes = png(12, 12);
+    // `.png` is a dotfile name, stored the way `画面.png` was.
+    let old = upload(&api, &id, ".png", &bytes)["stored_path"].as_str().unwrap().to_string();
+    let hash = hash_of(&old);
+    assert_eq!(old, format!("png.{hash}"));
+    let get = |path: &str, query: &[(&str, &str)]| api.handle_request(&request("GET", path, query, json!({})));
+    let resp = get("/api/attachments/get", &[("path", &old)]);
+    assert_eq!((resp.status, &resp.body), (200, &bytes));
+
+    let again = upload(&api, &id, "画面.png", &bytes)["stored_path"].as_str().unwrap().to_string();
+    assert_eq!(again, format!("file.{hash}.png"));
+    assert!(fx.tasks_dir.join("@attachments").join(&old).is_file(), "nothing is renamed");
+    for resp in [get("/api/attachments/get", &[("path", &again)]), get(&format!("/api/attachments/h/{hash}/file.png"), &[("w", "300")])] {
+        assert_eq!((resp.status, &resp.body), (200, &bytes));
+        assert_eq!(header(&resp, "content-type"), Some("image/png"));
+    }
+
+    for (name, deleted) in [(&again, false), (&old, true)] {
+        let resp = api.handle_request(&request("POST", "/api/tasks/attachments/remove", &[], json!({"id": id, "stored_path": name})));
+        assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+        assert_eq!(json_of(&resp)["data"]["deleted"], json!(deleted), "{name}");
+    }
+}

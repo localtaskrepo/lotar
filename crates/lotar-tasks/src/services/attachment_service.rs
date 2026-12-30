@@ -756,7 +756,19 @@ fn sanitize_original_filename(input: &str) -> String {
         }
     }
 
-    let out = out.trim_matches('-').trim_matches('.').to_string();
+    let out = out.trim_matches('-').trim_end_matches('.');
+    // Nothing usable is left before the extension (`画面.png`): keep the
+    // extension under the fallback name. A dotfile (`.gitignore`) has no
+    // extension; its name is what follows the dot (DEV-2419).
+    let is_dotfile = trimmed.trim_end_matches('.').rfind('.') == Some(0);
+    if !is_dotfile
+        && let Some((stem, ext)) = out.rsplit_once('.')
+        && stem.chars().all(|ch| matches!(ch, '.' | '-'))
+    {
+        return format!("file.{ext}");
+    }
+
+    let out = out.trim_matches('.').to_string();
     if out.is_empty() { "file".to_string() } else { out }
 }
 

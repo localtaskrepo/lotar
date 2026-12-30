@@ -301,9 +301,18 @@ fn percent_decode(raw: &str) -> String {
 }
 
 /// Serve an attachment inline or as a download with a content type derived
-/// from its extension.
+/// from its extension. A stored `name.<hash>` has none of its own, so the
+/// requested name's extension counts: another upload of the same content may
+/// have given one (DEV-2419).
 fn attachment_response(path: &std::path::Path, bytes: Vec<u8>, filename: &str, download: bool) -> HttpResponse {
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let is_hash = |ext: &str| ext.len() == 32 && ext.bytes().all(|b| b.is_ascii_hexdigit());
+    let extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .filter(|ext| !is_hash(ext))
+        .or_else(|| std::path::Path::new(filename).extension().and_then(|ext| ext.to_str()))
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let content_type = attachment_content_type(&extension);
     let disposition = if download { "attachment" } else { "inline" };
     let mut response = HttpResponse {

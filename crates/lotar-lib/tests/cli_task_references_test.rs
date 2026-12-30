@@ -294,6 +294,32 @@ fn task_reference_upload_of_identical_content_keeps_each_name() {
     assert!(blobs().iter().any(|blob| blob.starts_with("before-1920.")), "remove only detaches: {:?}", blobs());
 }
 
+/// A file name without plain letters keeps its extension, so the suggested
+/// Markdown shows an image as a picture (DEV-2419).
+#[test]
+fn task_reference_upload_suggests_a_picture_for_a_non_latin_image_name() {
+    let temp = TempDir::new().unwrap();
+    let tasks_dir = temp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    write_minimal_config(&tasks_dir, "TEST", "");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+
+    let mut storage = Storage::new(&tasks_dir.clone());
+    let created = TaskService::create(&mut storage, TaskCreate { title: "Screenshot".to_string(), project: Some("TEST".to_string()), ..TaskCreate::default() })
+        .expect("create task");
+
+    std::fs::write(temp.path().join("画面.png"), b"shot").unwrap();
+    crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(temp.path())
+        .args(["task", "reference", "add", "upload", &created.id, "画面.png"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Stored as file."))
+        .stdout(predicate::str::contains("![画面](attachment:file."))
+        .stdout(predicate::str::contains(".png)"));
+}
+
 /// `reference add upload --replace` swaps a reworked screenshot in place of
 /// the one it supersedes (DEV-1285): the new file takes the old one's slot,
 /// so a replaced cover stays the cover, the old reference is detached, and a

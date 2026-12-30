@@ -1,12 +1,52 @@
 title: 'Spare pass (2026-12-29, round 28): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-30T16:02:11.708667+00:00
-modified: 2026-12-30T16:04:49.089363+00:00
+modified: 2026-12-30T16:14:43.231068+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-2435
+  - DEV-123
+  - DEV-1471
+comments:
+- date: 2026-12-30T16:14:22.384808+00:00
+  author: claude
+  text: |-
+    One bug found and filed; nothing else needs a ticket, and no code changed.
+
+    - **DEV-2435** (Bug, Low): in the web filter bar, typing `-status:done` and later `-status:todo` keeps only the second, so done tickets come back. Reproduced with a temporary component test, not in a browser.
+    - **How I looked:** the usual health checks, then trials in scratch projects: config editing, git identity, `lotar serve` access rules, and a hub with three repos. No other bug worth a ticket.
+    - **Too small for a ticket:** for a few odd folder names (`@scope`, `(x) y zed`) the web UI suggests a different project prefix than `lotar init`. Unusual spellings in a git config (`[user] name = Jane` on one line) are not read as git reads them.
+    - **Security:** no open Dependabot or code scanning alerts. `npm audit` lists one known moderate advisory for `minimatch`.
+    - **Dependencies for the monthly pass:** `minimatch`, `jsdom`, `knip`, `vue-router`, `vue-tsc`, `mermaid` 13 (major). TypeScript 7 waits in DEV-123. Newer Rust crate versions were not checked.
+    - **Housekeeping, left alone:** the finished worktree of DEV-1471, the merged branch `agent/DEV-2234`, and `automation.yml`, which is 7 commits behind the standard copy.
+    - **CI on main:** no failures in the latest 12 runs when I looked; the newest were still running.
+    - **Not covered:** the web UI in a browser, real Jira or GitHub sync, jobs with real agents, a full documentation comparison.
+
+    Filed: DEV-2435
+  report:
+    checks:
+    - command: cargo deny check
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: one known moderate advisory (minimatch), for the monthly pass
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: none; DEV-2435 waits for the planner
+  job: job-20261230T160217.233Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa985fbd4004ff1ad78b3c1db1d1cdf8fa7b8edc7f74bdfee745b24225bd07a86
 description: |-
@@ -57,3 +97,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa985fbd4004ff1ad78b3c1db1d1cdf8fa7b8edc7f74bdfee745b24225bd07a86
+- at: 2026-12-30T16:14:10.885291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2435"]}'
+- at: 2026-12-30T16:14:30.162063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1471"]}'
+- at: 2026-12-30T16:14:43.231068+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

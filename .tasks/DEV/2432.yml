@@ -1,15 +1,49 @@
 title: lotar push counts a ticket as updated when the server redirects the write, and a renamed GitHub repository blocks every later push
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T16:01:07.910373+00:00
-modified: 2026-12-30T16:03:26.372921+00:00
+modified: 2026-12-30T16:19:48.993471+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2431
+  - DEV-2410
+comments:
+- date: 2026-12-30T16:19:33.783578+00:00
+  author: claude
+  text: |-
+    Sync now handles redirects itself: a renamed GitHub repository works under its old name, and a write sent to another server counts as failed.
+
+    - **Same server** (scheme, host, port): 301, 302, 307 and 308 are repeated with the same method, body and sign-in, at most 5 times.
+    - **Another server**: not followed. The run stops at that task, exits 1, and the message names the new address and `base_url` or `api_url`. A create leaves no pending entry.
+    - **Only a 2xx counts as success.** A 303 on a create keeps its pending entry, as an issue may exist.
+    - **`lotar sync check`** fails for a redirect elsewhere and warns with a renamed repository's new name.
+    - **Also fixed:** a filtered pull of a renamed repository. GitHub's search refuses the old name with 422 (checked on the public API), so lotar searches again under the new one.
+    - **To know:** after changing `repo` to the new name, tasks with the old name in their `github` reference no longer match, and a pull imports their issues again. The warning and the help page say so; not changed here.
+
+    All 13 new tests failed on the old behaviour. Main changed the same sync files (DEV-2410): no conflicts, and the merged tree passes. Main code in `client.rs`, `github.rs`, `mod.rs`; tests in `sync_push_refusals.rs` and `dev2432_sync_redirects_test.rs`.
+  report:
+    checks:
+    - command: sync tests (nextest, 252)
+      result: passed
+    - command: sync tests on the tree merged with main (258)
+      result: passed
+    - command: clippy, rustfmt, oxlint, ESLint, Prettier, typechecks, lint:gates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: gate pre-commit
+      result: passed
+    - command: zizmor (part of npm run lint)
+      result: not_run
+      reason: the sandbox refuses its uv cache; no workflow file changed
+    - command: push and pull against real GitHub or Jira
+      result: not_run
+      reason: no network in the sandbox
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b37581bf9b53dffd133a59c5759805d138d5492a88815ad70f4b0339cea0c4b
 description: |-
@@ -32,13 +66,19 @@ description: |-
 
   The behaviour below is a proposal.
 
-  - [ ] A redirect to the same scheme, host and port (301, 302, 307, 308) is repeated with the same method, body and sign-in header, for reads and writes, a limited number of times. So a renamed GitHub repository, also a private one, can be pushed and pulled under its old name.
-  - [ ] A redirect to anywhere else is not followed, for reads and writes, and the sign-in header is never sent there. The error names the new address and the setting to change (`base_url` or `api_url`). The task counts as failed and the command exits 1.
-  - [ ] A create that ends in a redirect lotar doesn't follow counts as refused: no entry stays in `.sync-pending.json`, and the next push tries again.
-  - [ ] `lotar sync check` fails with the same message for a redirect elsewhere, and warns with the new name when GitHub's answer has another `full_name` than the configured `repo` (upper and lower case don't count).
-  - [ ] No push reports a task as created or updated unless the write itself got a 2xx answer.
-  - [ ] Tests that fail first, against the mock server the sync tests use: Jira update and status change with a 301 elsewhere, GitHub update and create with a 307 on the same host, GitHub create with a 307 elsewhere (no pending entry), a redirect loop, and `sync check` for both.
-  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say how redirects are handled.
+  - [x] A redirect to the same scheme, host and port (301, 302, 307, 308) is repeated with the same method, body and sign-in header, for reads and writes, a limited number of times. So a renamed GitHub repository, also a private one, can be pushed and pulled under its old name.
+  - [x] A redirect to anywhere else is not followed, for reads and writes, and the sign-in header is never sent there. The error names the new address and the setting to change (`base_url` or `api_url`). The task counts as failed and the command exits 1.
+  - [x] A create that ends in a redirect lotar doesn't follow counts as refused: no entry stays in `.sync-pending.json`, and the next push tries again.
+  - [x] `lotar sync check` fails with the same message for a redirect elsewhere, and warns with the new name when GitHub's answer has another `full_name` than the configured `repo` (upper and lower case don't count).
+  - [x] No push reports a task as created or updated unless the write itself got a 2xx answer.
+  - [x] Tests that fail first, against the mock server the sync tests use: Jira update and status change with a 301 elsewhere, GitHub update and create with a 307 on the same host, GitHub create with a 307 elsewhere (no pending entry), a redirect loop, and `sync check` for both.
+  - [x] `docs/help/sync.md` and `docs/developers/sync.md` say how redirects are handled.
+
+  Cases the list above left open, as built (agent's choice):
+
+  - A redirect to another server ends the run like a rate limit: that task counts as failed and nothing more is sent.
+  - A 303 on a create keeps its `.sync-pending.json` entry: it answers a request that was carried out, so an issue may exist.
+  - GitHub's search answers a renamed repository's old name with 422 instead of a redirect, so a pull with a filter asks for the new name and searches again.
 tags:
 - sync
 - spare
@@ -70,3 +110,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b37581bf9b53dffd133a59c5759805d138d5492a88815ad70f4b0339cea0c4b
+- at: 2026-12-30T16:19:33.234800+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-30T16:19:33.550343+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-30T16:19:34.381508+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2410"]}'
+- at: 2026-12-30T16:19:48.993471+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
