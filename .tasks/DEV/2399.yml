@@ -1,0 +1,101 @@
+title: lotar scan with the tasks folder in no git repository names files of the repositories below it from their own root, and --reanchor removes them
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T12:53:03.885810+00:00
+modified: 2026-12-30T12:54:29.250705+00:00
+relationships:
+  depends_on:
+  - DEV-2396
+  related:
+  - DEV-2396
+  - DEV-2392
+comments:
+- date: 2026-12-30T12:54:21.826358+00:00
+  author: claude
+  text: |-
+    **Waits for [DEV-2396](https://lotar.pyxzl.net/task/DEV-2396): it adds the code this fix changes, and is still in review.** Nothing is changed or tested here yet.
+
+    - `ScanRoots` is only on `agent/DEV-2396` (`41e1a5f6b`), not on `main`. Fixing `main` now would build the same thing twice and conflict.
+    - Starting point once it is merged, from reading that code (not tried):
+      - `ScanRoots::for_command` and `for_project` in `crates/lotar-core/src/utils/paths.rs`: when neither the working folder nor the tasks are in a repository, use the folder that holds `.tasks` as the root. `display` and `candidates` then agree, so `--reanchor` finds what the scan saved.
+      - `run_anchor_pass` also runs `git_rename_map` on every root: check what it does in a folder that is no repository.
+      - Tests go next to `dev2396_scan_nested_repository_test.rs`; the table "Which repository counts" in `docs/help/scan.md` gets a row.
+    - Next: when DEV-2396 is done, rebase onto `main` and start with the failing test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0c0723636920dbb05c5eda11734d27cc090377361ba1b7a93e0d2cbe7dc7859
+description: |-
+  A folder that is in no git repository holds `.tasks` and one or more repositories. A scan there saves references relative to each repository, so the ticket names a file that isn't there, and `--reanchor` then removes the reference to a live comment.
+
+  Reproduced 2026-12-30 with the DEV-2396 build: `w/.tasks`, and the repository `w/api` with `a.ts` holding `// TODO: x`. From `w`:
+
+  - `lotar scan --tasks-dir w/.tasks` saves `a.ts#1`; the file is `api/a.ts`.
+  - `lotar scan --reanchor --tasks-dir w/.tasks` prints `Removed dead anchor a.ts#1 from W-1`.
+
+  Cause, from the code: `ScanRoots` in `crates/lotar-core/src/utils/paths.rs` has no root there, so `display` falls back to `repo_relative_display` (the repository nearest to the file), while references are looked up from the working folder. DEV-2392 and DEV-2396 left paths outside a repository as they were.
+
+  Proposal, not an owner decision: count from the folder that holds `.tasks`.
+
+  ## Done when
+
+  - [ ] A failing test first: a scan of that folder, with and without a path, saves `api/a.ts#1`; a second scan and `--reanchor` keep that one reference.
+  - [ ] The REST scan saves the same path.
+  - [ ] Scans inside a git repository save the same references as before.
+  - [ ] `docs/help/scan.md` ("Which repository counts") says it.
+tags:
+- spare
+- waits
+history:
+- at: 2026-12-30T12:53:04.969056+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2392"]}'
+- at: 2026-12-30T12:53:39.995803+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-30T12:53:40.214521+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T12:53:40.399752+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:53:52.959533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:53:54.349824+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0c0723636920dbb05c5eda11734d27cc090377361ba1b7a93e0d2cbe7dc7859
+- at: 2026-12-30T12:54:21.003345+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2396"]}'
+- at: 2026-12-30T12:54:21.543856+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-30T12:54:29.250705+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

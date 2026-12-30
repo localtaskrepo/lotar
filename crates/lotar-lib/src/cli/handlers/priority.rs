@@ -11,7 +11,7 @@ use crate::output::OutputRenderer;
 use crate::services::task_edit::TaskEdit;
 use crate::services::task_service::TaskService;
 use crate::storage::task::Task;
-use crate::types::Priority;
+use crate::types::{Priority, enum_token_eq};
 use crate::workspace::TasksDirectoryResolver;
 
 /// Handler for priority change commands
@@ -68,8 +68,8 @@ fn handle_set_priority(
             ExplainPlacement::Before,
         )
     });
-    if old_priority == validated_priority {
-        render_noop_priority(renderer, full_id, &validated_priority, explain);
+    if enum_token_eq(old_priority.as_str(), validated_priority.as_str()) {
+        render_noop_priority(renderer, full_id, &old_priority, explain);
         return Ok(());
     }
     let patch = crate::api_types::TaskUpdate { priority: Some(validated_priority.to_string()), ..Default::default() };

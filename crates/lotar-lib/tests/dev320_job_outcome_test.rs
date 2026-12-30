@@ -407,6 +407,15 @@ fn setting_the_current_value_back_lets_the_job_completed_rule_decide() {
     assert_eq!(json["deferred"], serde_json::json!({"job_id": "job-back", "cleared": ["status"]}));
     assert!(agent_active_jobs::peek_outcome(&tasks_dir, "job-back").is_none(), "nothing is left recorded");
 
+    // The same for a file that spells its status otherwise (DEV-2388).
+    let file = tasks_dir.join("OUTB/1.yml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replacen("status: Todo", "status: todo", 1)).unwrap();
+    run(&["status", "OUTB-1", "HelpNeeded"]);
+    let json: serde_json::Value = serde_json::from_str(&run(&["--format", "json", "status", "OUTB-1", "Todo"])).unwrap();
+    assert_eq!(json["deferred"], serde_json::json!({"job_id": "job-back", "cleared": ["status"]}));
+    std::fs::write(&file, text).unwrap();
+
     AutomationService::apply_job_event(
         &tasks_dir,
         "OUTB-1",

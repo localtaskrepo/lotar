@@ -1,16 +1,21 @@
 title: 'lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T12:19:05.692560+00:00
-modified: 2026-12-30T12:45:52.224991+00:00
+modified: 2026-12-30T13:11:27.646974+00:00
 relationships:
   depends_on:
   - DEV-2392
+  blocks:
+  - DEV-2399
+  - DEV-2400
   related:
   - DEV-2392
+  - DEV-2399
+  - DEV-2400
 comments:
 - date: 2026-12-30T12:21:50.399747+00:00
   author: claude
@@ -22,8 +27,158 @@ comments:
     - **Second case:** `tasks_repo` in `scan_handler.rs` is used only when paths are given (`!scope.is_empty()`), so `--reanchor` without a path from outside still has no root.
     - **Plan (not tried):** one choice of root for saving, checking and writing back a reference, also for absolute paths; failing tests first. REST needs its own look: the server's working folder may not be the project's repository.
     - **Next:** when DEV-2392 is done, bring this branch up to main and start with the failing tests.
+- date: 2026-12-30T12:53:16.416671+00:00
+  author: claude
+  text: |-
+    **A scan from the outer repository now saves `vendor/sub/a.ts#1` for a file in a submodule or nested clone, and `--reanchor` keeps the references it just saved.**
+
+    - **Cause:** naming a file and finding it again used different repositories. Both now use one list, `ScanRoots` in `crates/lotar-core/src/utils/paths.rs`; it replaces `scanned_file_display` from DEV-2392.
+    - **Which repository counts:** the one you run the scan in. From outside any repository, the one the tasks belong to. Also the tasks' one when it lies inside the current one. `docs/help/scan.md` has a new section on it.
+    - **REST scan and Scan page:** always the repository of the project's tasks, whatever folder the server runs in.
+    - **Same as before:** a scan run inside the inner repository, or in a git worktree nested in the main checkout.
+    - **Changes for nested worktrees:** a scan from the main checkout that covers a nested worktree's files now names them by their real path (`trees/one/a.ts`), like any nested repository. Before, it named the main checkout's `a.ts`.
+    - **Old wrong references:** `--reanchor` removes them when the file they name is missing or has no comment with the ticket's ID. A plain scan doesn't.
+    - **Tests:** `crates/lotar-lib/tests/dev2396_scan_nested_repository_test.rs`, 6 tests; 4 failed before the fix, 2 guard what stays.
+    - **Not fixed, filed as [DEV-2399](https://lotar.pyxzl.net/task/DEV-2399):** the same mistake when the tasks folder is in no git repository. I reproduced it.
+    - **Overlap with main:** none (one newer commit, `5850c22c8`, other files). No commit hash: the sandbox refuses signing, so lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: 'cargo nextest run: scan, anchor, output format, instance, paths and help tests (498)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'npm run lint: frontend, js, prettier, clippy, rustfmt, gates'
+      result: passed
+    - command: lint:workflows (zizmor)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow file changed
+    next: Review
+- date: 2026-12-30T12:56:11.990861+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `41e1a5f6b` can delete a live reference **outside the scan path**. In git repo `r`, put `// TODO: outside` in `a.ts`. Make `vendor/sub` another repo with `.tasks` and an `a.ts` containing only `let inside = 1;`.
+    - From `r`, run `lotar scan --tasks-dir vendor/sub/.tasks`, then `lotar scan vendor/sub --reanchor --tasks-dir vendor/sub/.tasks`. The first saves `a.ts#1`. The second reports no TODOs and removes that anchor. The outer comment still has its ticket ID. An unscoped `--reanchor` also drops it on creation.
+    - `crates/lotar-core/src/utils/paths.rs:93,118` gives both files the same name. `crates/lotar-lib/src/services/scan_anchor_service.rs:201-232` checks only the first existing file, so the inner file wins before scope or ticket ID is checked. Also reproduced from a non-git parent with `a.ts`, `r/a.ts` and `--tasks-dir r/.tasks`.
+    - Give colliding files distinct, resolvable paths. For existing ambiguous references, check for the live ID across candidates before pruning. Cover both scopes with same-name files.
+    - Reviewed the diff, main history, scan help, DEV-2392 and DEV-2399. Confirmed four pre-fix failures. All 498 targeted Rust tests, four doc checks and lint including zizmor passed. No new tickets.
+  report:
+    checks:
+    - command: cargo nextest run (498 targeted tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: Scoped reanchor with same-name files
+      result: failed
+      reason: removes live outer reference
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Disambiguate paths across roots and test scoped and unscoped reanchor.
+  job: job-20261230T125331.754Z-34
+- date: 2026-12-30T13:02:16.016350+00:00
+  author: claude
+  text: |-
+    Both review findings are fixed; five new tests failed on `41e1a5f6b` and pass now.
+
+    - **Same name for two files:** when an outer file's path would name another file, it now counts from the root of the tasks' repository: `../../a.ts#1`, or `../a.ts#1` for the non-git parent. Files without a clash keep their path.
+    - **Live reference removed:** `--reanchor` now looks for the ID in every file the path may name, and removes the reference only when none has it. An old ambiguous `a.ts#1` stays in a scoped scan and becomes `../../a.ts#1` once the outer file is in scope.
+    - **Tests:** scoped and unscoped scans with same-name files, the non-git parent, old ambiguous references, and a rename of the outer file.
+    - **Also fixed:** run inside the nested repository with the outer tasks, `--reanchor` no longer removes live references of the outer files.
+    - **Unchanged:** in that last setup, a scan of the outer folder still saves both files as `a.ts`. Outside files given by absolute path from an unrelated repository also keep their own repository's path, so they can still share a name.
+    - **Help:** `docs/help/scan.md` describes the `..` paths.
+    - **Commit:** signing is refused in the sandbox, so the work is staged; lotar commits it when the job ends. No newer commit on `main` touches these files.
+  report:
+    checks:
+    - command: 'nextest: scan, anchor, paths, docs and DEV-2396 tests (503)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'npm run lint: frontend, js, gates, backend, fmt, prettier'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses the uv cache; no workflow file changed
+    next: Review
+- date: 2026-12-30T13:04:38.129183+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - On `4b78f7c26`, a scan limited to `vendor/sub` can remove an outer file’s only reference. This violates `docs/help/scan.md:141`. The earlier same-name tests pass.
+    - Reproduced with git repos `r` and `r/vendor/sub`, tasks in `vendor/sub/.tasks`, and `// TODO: outside` in outer `b.ts`. No inner `b.ts`. From `r`, run `lotar scan --tasks-dir vendor/sub/.tasks`, then `mv b.ts c.ts`, then `lotar scan vendor/sub --reanchor --tasks-dir vendor/sub/.tasks`.
+    - Output was `Removed dead anchor b.ts#1 from R-1`. Outer `c.ts` still contains `// TODO (R-1): outside`. Neither outer path was scanned. Main checks only the outer path here and leaves it alone.
+    - `crates/lotar-lib/src/services/scan_anchor_service.rs:201-217` accepts any in-scope candidate when both files are missing, then the empty list passes the prune guard. For missing ambiguous paths, require all plausible locations to be in scope before pruning, or store an unambiguous outer path. Test the narrow scan and subsequent full scan.
+    - Read both commits, main history, scan help, DEV-2392 and DEV-2399. Worktree setup, 449 Rust tests, four doc checks and lint including zizmor passed. No new tickets.
+  report:
+    checks:
+    - command: cargo nextest run (449 targeted tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Scoped reanchor after outer rename
+      result: failed
+      reason: removes an out-of-scope anchor
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Keep missing ambiguous paths outside scoped pruning and add a regression test.
+  job: job-20261230T130228.733Z-37
+- date: 2026-12-30T13:08:36.290679+00:00
+  author: claude
+  text: |-
+    The review finding on `4b78f7c26` (HEAD) is fixed: a narrow `--reanchor` no longer removes the reference of an outer file that moved.
+
+    - **Fix:** a scan of given paths removes a reference only when those paths cover every place it may count from, whether or not a file is there now.
+    - **Your reproduction as a test:** after `b.ts` becomes `c.ts`, the scan of `vendor/sub` keeps `b.ts#1`; the full `--reanchor` then leaves only `c.ts#1`. It failed before the fix.
+    - **Same gap, also fixed:** when the inner repository has a `b.ts` without the comment, and when a narrow scan runs inside the nested repository with the outer tasks (this one also failed first).
+    - **Trade-off:** in these mixed setups, a narrow `--reanchor` also keeps a truly dead reference if its path fits a place outside the scan. `--reanchor` without paths removes it. With one repository nothing changes; a new test covers narrow removal there.
+    - **Help:** `docs/help/scan.md` says this.
+    - **Commit:** signing is refused in the sandbox, so the work is staged on `4b78f7c26`; lotar commits it when the job ends. No newer commit on `main` touches these files.
+  report:
+    checks:
+    - command: 'nextest: scan, anchor, paths, docs and DEV-2396 tests (506)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'npm run lint: frontend, js, gates, backend, fmt, prettier'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses the uv cache; no workflow file changed
+    next: Review
+- date: 2026-12-30T13:11:14.511089+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed all three commits through `febd71bf5`, recent main history, scan help, prior failures, DEV-2392 and DEV-2399. Clean worktree.
+    - All 14 tests in `dev2396_scan_nested_repository_test.rs` passed. CLI and REST keep `vendor/sub/a.ts#1`. Both earlier blockers are covered. After the outer rename, a narrow scan keeps `b.ts#1` and a full scan leaves only `c.ts#1`.
+    - Worktree setup, 569 targeted Rust tests, four doc checks and lint including zizmor passed.
+    - Filed minor DEV-2400, dependent on this fix. By inspection, `scan_anchor_service.rs:213-216` can retain a dead REST anchor if a different server checkout still has the ID. This affects cleanup, not the nested path saved here. No runtime reproduction of that edge case.
+  report:
+    checks:
+    - command: cargo nextest run (569 targeted tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Merge DEV-2396. Track server checkout cleanup in DEV-2400.
+  job: job-20261230T130847.534Z-39
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1dd04be27caeaace97c7b9b103940a7e11e94e9596edf3daab3a15ed40387ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17ed2d00ddb923d5f3310894f5ba38a85dc4965087a6797106c43dc92166f16b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde79647a4a13eeeb7f652bf13ec6c3cf9e1271a5e1e831d92d736217f2cb658
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2cd0bf7d7c111b3fdb5810a95fe2c2b2dc67517dd9c027e3d346d959c33f7e52
 description: |-
   A scan of a git repository inside the workspace's repository (a submodule, or a nested clone) saves references relative to the inner repository. The ticket then names a missing file, or a file with the same name in the outer root.
 
@@ -37,16 +192,18 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: from the outer root, `lotar scan`, `lotar scan vendor/sub` and a scan with the absolute path save `vendor/sub/a.ts#1`, and a second scan leaves that one reference.
-  - [ ] The REST scan saves the same path.
-  - [ ] A scan run inside the inner repository, and one in a git worktree nested in the main checkout, save the same references as before.
-  - [ ] `docs/help/scan.md` says which repository counts.
+  - [x] A failing test first: from the outer root, `lotar scan`, `lotar scan vendor/sub` and a scan with the absolute path save `vendor/sub/a.ts#1`, and a second scan leaves that one reference.
+  - [x] The REST scan saves the same path.
+  - [x] A scan run inside the inner repository, and one in a git worktree nested in the main checkout, save the same references as before.
+  - [x] `docs/help/scan.md` says which repository counts.
 
   Second case of the same mismatch, also in both builds: from the folder that holds the repository, `lotar scan --reanchor --tasks-dir r/.tasks` without a path saves the right `src/g.ts#1` and then removes it as a dead anchor. With a path (`r/src`) DEV-2392 fixed it.
 
-  - [ ] A failing test first: that scan keeps the reference to a live comment.
+  - [x] A failing test first: that scan keeps the reference to a live comment.
 tags:
 - spare
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-30T12:19:19.461694+00:00
   actor: claude
@@ -101,4 +258,151 @@ history:
   - field: tags
     old: spare, waits
     new: spare
+- at: 2026-12-30T12:53:04.460182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2399"]}'
+- at: 2026-12-30T12:53:14.854063+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:53:15.176086+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:53:15.503361+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:53:15.818470+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:53:16.150701+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:53:31.301157+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:53:37.324609+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17ed2d00ddb923d5f3310894f5ba38a85dc4965087a6797106c43dc92166f16b
+- at: 2026-12-30T12:54:21.002330+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2399"]}'
+- at: 2026-12-30T12:56:12.530686+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-30T12:56:21.363280+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-30T12:56:29.277483+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T13:02:28.171237+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T13:02:34.748868+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde79647a4a13eeeb7f652bf13ec6c3cf9e1271a5e1e831d92d736217f2cb658
+- at: 2026-12-30T13:04:38.612597+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-blocked
+- at: 2026-12-30T13:04:47.252894+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-returned, review-blocked
+    new: spare, review-returned, review-returned-twice
+- at: 2026-12-30T13:04:56.730566+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T13:08:47.082438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T13:08:54.422805+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2cd0bf7d7c111b3fdb5810a95fe2c2b2dc67517dd9c027e3d346d959c33f7e52
+- at: 2026-12-30T13:10:29.665446+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2400"]}'
+- at: 2026-12-30T13:10:37.249117+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2400"]}'
+- at: 2026-12-30T13:11:27.356089+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, review-returned-twice
+    new: spare, review-returned, review-returned-twice, review-passed
+- at: 2026-12-30T13:11:27.646974+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-returned-twice, review-passed
+    new: spare, review-returned, review-returned-twice
 fix_provider: claude

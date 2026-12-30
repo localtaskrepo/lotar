@@ -15,7 +15,7 @@ use crate::output::OutputRenderer;
 use crate::services::running_jobs::running_job_for_ticket;
 use crate::services::task_edit::{FirstOwner, TaskEdit};
 use crate::services::task_service::{TaskService, TaskUpdateReceipt};
-use crate::types::TaskStatus;
+use crate::types::{TaskStatus, enum_token_eq};
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
 
@@ -137,7 +137,10 @@ fn handle_set_status(
             || crate::services::instance_writes::served(&ctx.tasks_dir.path));
     let explain = explain
         .then(|| PropertyExplain::info(explain_status(candidate, assignee, &old_status, &validated_status, named.as_ref(), ctx), ExplainPlacement::After));
-    let unchanged = old_status == validated_status && named.as_ref().is_none_or(|named| named.unchanged);
+    // The status it has, spelled otherwise in the file (`todo` for `Todo`),
+    // is no change, and the file keeps its spelling (DEV-2388).
+    let new_status = if enum_token_eq(old_status.as_str(), validated_status.as_str()) { old_status.clone() } else { validated_status };
+    let unchanged = old_status == new_status && named.as_ref().is_none_or(|named| named.unchanged);
     if unchanged && !to_job {
         renderer.log_info("status: no-op (old == new)");
         render_status_noop(renderer, full_id, &old_status, named.as_ref(), explain);
@@ -145,18 +148,18 @@ fn handle_set_status(
     }
 
     let was_unassigned = task.assignee.is_none();
-    let should_assign = named.is_none() && running_job.is_none() && should_auto_assign(&ctx.config, &old_status, &validated_status, was_unassigned);
+    let should_assign = named.is_none() && running_job.is_none() && should_auto_assign(&ctx.config, &old_status, &new_status, was_unassigned);
     let resolved_assignee = if should_assign { resolve_auto_assign_candidate(task, ctx) } else { None };
 
     let new_assignee = named.as_ref().map(|named| named.new.clone().unwrap_or_default());
-    let patch = TaskUpdate { status: Some(validated_status.to_string()), assignee: new_assignee, ..TaskUpdate::default() };
+    let patch = TaskUpdate { status: Some(new_status.to_string()), assignee: new_assignee, ..TaskUpdate::default() };
     // Only while nobody has the ticket when the change is written (DEV-2260).
     let first_owner = resolved_assignee.clone().map(|assignee| FirstOwner { from: old_status.clone(), assignee });
     let edit = TaskEdit { first_owner, ..TaskEdit::default() };
 
     if dry_run {
         TaskService::preview_update(&ctx.storage, full_id, patch, &edit).map_err(TaskStorageAction::Update.map_err(full_id))?;
-        render_status_preview(renderer, full_id, &old_status, &validated_status, resolved_assignee.as_deref(), named.as_ref(), explain);
+        render_status_preview(renderer, full_id, &old_status, &new_status, resolved_assignee.as_deref(), named.as_ref(), explain);
         return Ok(());
     }
 
@@ -194,7 +197,7 @@ fn handle_set_status(
     renderer.log_info("status: updated successfully");
 
     let now_assigned = receipt.dto.assignee.clone().filter(|now| named.is_none() && task.assignee.as_ref() != Some(now));
-    render_status_success(renderer, full_id, (&old_status, &validated_status), named.as_ref(), now_assigned.as_deref(), receipt, explain);
+    render_status_success(renderer, full_id, (&old_status, &new_status), named.as_ref(), now_assigned.as_deref(), receipt, explain);
     Ok(())
 }
 
@@ -219,7 +222,7 @@ fn explain_status(
             None => add("an empty assignee clears it"),
         }
         add(NAMED_ASSIGNEE_EXPLANATION);
-    } else if old_status != new_status {
+    } else if !enum_token_eq(old_status.as_str(), new_status.as_str()) {
         add(AUTO_ASSIGN_EXPLANATION);
     }
     text
@@ -330,7 +333,7 @@ fn should_auto_assign(config: &ResolvedConfig, old_status: &TaskStatus, new_stat
     if old_status == new_status {
         return false;
     }
-    config.effective_default_status().as_ref().map(|default| default == old_status).unwrap_or(false)
+    config.effective_default_status().is_some_and(|default| enum_token_eq(default.as_str(), old_status.as_str()))
 }
 
 /// The first `CODEOWNERS` default owner that `lotar assignee` would accept,

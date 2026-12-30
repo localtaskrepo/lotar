@@ -1,11 +1,11 @@
 title: lotar status assigns you instead of the CODEOWNERS owner when the file says todo for Todo, and lotar status and priority report a change they don't save
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T11:58:45.022874+00:00
-modified: 2026-12-30T12:50:53.448565+00:00
+modified: 2026-12-30T12:52:24.595024+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -150,6 +150,33 @@ comments:
       reason: no Windows target on this Mac, runs on CI in the merge
     next: Review the one-line change, then merge with a new CI run
   job: job-20261230T124917.138Z-31
+- date: 2026-12-30T12:52:15.981764+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - `68f422d34` meets the ticket criteria. No blocking findings or new follow-ups. Clean worktree, one commit, no overlap with changes on `main`.
+    - The only change since `851d29d06` is `#![cfg(unix)]` at `crates/lotar-lib/tests/dev2388_status_spelling_test.rs:4`. It matches the helpers in `dev1030_writes_through_instance_test.rs:5`, excluding the import that caused Windows E0432. Windows still needs CI.
+    - Checked the CLI handlers, `task_service.rs`, help, related tickets and owner decision. The tests cover CODEOWNERS, preview, text and JSON no-ops, assignee-only history and job handling. The fix agent recorded the five pre-fix failures in comment 1. I reran them on the fixed branch only.
+    - `npm run lint`, 55 targeted Rust tests and `npm run test:changed` passed. The separate multi-field edit issue remains tracked in DEV-2397.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev2388, dev320, task_noop_update, dev2260, dev1030)
+      result: passed
+      reason: 55 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests
+    - command: Windows compile check
+      result: not_run
+      reason: only macOS target installed
+    - command: Full suites
+      result: not_run
+      reason: merge CI
+    next: Rerun merge CI including Windows Binary Sanity and Portable Smoke
+  job: job-20261230T125046.270Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a280b767e013569a71f559c8179cc9cdef3b39d003c38cf57bef0192311074e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d407f3fe002b6b37872b002f350acb9dc0e780a32241b18c46aa5d5a7c4709
@@ -325,4 +352,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1d14e76e8bbe34d535e62d07eae3b7e97ad0cf72316d376d0abd300828ac7f3
+- at: 2026-12-30T12:52:24.048914+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-pending, review-passed
+- at: 2026-12-30T12:52:24.595024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, live-pending, review-passed
+    new: cli, spare, live-pending
 fix_provider: claude

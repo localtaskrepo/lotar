@@ -1,0 +1,38 @@
+title: REST reanchor can keep a dead reference because the server runs in another checkout
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-30T13:10:29.225131+00:00
+modified: 2026-12-30T13:10:37.249600+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2396
+  related:
+  - DEV-2396
+description: |-
+  Found by code review of DEV-2396 at `febd71bf5`. This affects cleanup of old anchors when the server runs in a different repository from the served project. The nested file gets the correct path.
+
+  - `crates/lotar-core/src/utils/paths.rs:104-106` gives REST the server's working repository for naming only. `places` excludes it, but `crates/lotar-lib/src/services/scan_anchor_service.rs:213-216` independently consults `named_elsewhere` before pruning.
+  - Test with a server started in checkout A serving checkout B. In B remove a scanned comment from `src/a.ts`. Leave the same ID in A's `src/a.ts`. Send `POST /api/scan/run` for B with `reanchor: true`. The guard will keep B's dead anchor because A still has the comment. An unreadable file in A also prevents removal.
+
+  ## Done when
+
+  - [ ] A failing service or REST test first shows the server checkout affects pruning.
+  - [ ] A dead anchor in B is removed regardless of A's contents. Limit fallback checks to roots that can hold the project's anchors.
+  - [ ] The CLI mixed-root protections in DEV-2396 still pass.
+tags:
+- scan
+- backend
+history:
+- at: 2026-12-30T13:10:30.979385+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T13:10:37.249600+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2396"]}'

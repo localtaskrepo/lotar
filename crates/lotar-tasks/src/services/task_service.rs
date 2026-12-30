@@ -1797,7 +1797,7 @@ impl TaskService {
         }
         if let Some(next_status) = status.take() {
             patch.status = None;
-            if existing.status == next_status {
+            if crate::types::enum_token_eq(existing.status.as_str(), next_status.as_str()) {
                 outcome.cleared.push(crate::hooks::HeldField::Status);
             } else {
                 outcome.status = Some(next_status.to_string());
@@ -1971,10 +1971,12 @@ impl TaskService {
         if let Some(v) = parsed.status {
             let old_status = t.status.clone();
             let new_status = v;
-            if old_status != new_status {
+            // Another spelling of the stored status changes nothing: the
+            // file keeps its own (DEV-2388).
+            if !crate::types::enum_token_eq(old_status.as_str(), new_status.as_str()) {
                 record_change(&mut changes, "status", Some(old_status.to_string()), Some(new_status.to_string()));
+                t.status = new_status.clone();
             }
-            t.status = new_status.clone();
             let auto = config.auto_assign_on_status;
             // DEV-102: only a genuine EFFECTIVE status transition
             // auto-assigns. A legacy absent status compares as its
@@ -2271,7 +2273,7 @@ impl TaskService {
             return Ok(());
         }
 
-        let status_changed = parsed_status.is_some_and(|next| next != &existing.status);
+        let status_changed = parsed_status.is_some_and(|next| !crate::types::enum_token_eq(next.as_str(), existing.status.as_str()));
         // Assignment-aware identity (DEV-102): switching between a
         // registered agent directive ("@copilot") and the bare human
         // spelling ("copilot") is a real assignee change and must be

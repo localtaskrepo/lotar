@@ -792,6 +792,18 @@ fn other_project_me_assignment_under_review_is_a_byte_exact_noop() {
     assert_eq!(mtime(&task_path), modified);
 }
 
+/// DEV-2388: the status it has, spelled otherwise, needs no reviewer.
+#[test]
+fn the_same_review_status_in_another_spelling_is_a_noop_for_anyone() {
+    let (_tmp, tasks_dir) = other_identity_workspace();
+    let task_path = tasks_dir.join("OTHER/1.yml");
+    std::fs::write(&task_path, RAW_TASK.replace("status: Todo", "status: needsreview")).unwrap();
+    let bytes = std::fs::read(&task_path).unwrap();
+
+    noop_update(&mut Storage::new(&tasks_dir), "OTHER-1", TaskUpdate { status: Some("NeedsReview".to_string()), ..TaskUpdate::default() });
+    assert_eq!(std::fs::read(&task_path).unwrap(), bytes);
+}
+
 #[test]
 fn configured_reviewers_resolve_agent_unknown_and_missing_reporters() {
     for actor in ["reviewer-user", "reviewer@example.com"] {

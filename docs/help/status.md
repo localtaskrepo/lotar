@@ -77,7 +77,7 @@ Changing a status follows these stages:
 
 1. Resolve the workspace/project and load the task.
 2. Validate `<NEW_STATUS>` against the merged `issue_states` from config, and a named assignee as `lotar assignee` does. If either is invalid, neither changes.
-3. Detect no-op transitions and report when the status (and the named assignee) already matches.
+3. Detect no-op transitions and report when the status (and the named assignee) already matches. A ticket file that spells the status otherwise (`todo` for `Todo`) matches too and keeps its spelling.
 4. Without `--assignee`, decide whether this standalone CLI handler should add an owner (when enabled) by checking CODEOWNERS defaults first, then falling back to identity. CODEOWNERS is not itself part of the `@me` identity chain; generic service updates can make their own unassigned-transition decision.
 5. If `--dry-run` is present, emit the preview and exit without touching disk.
 6. Otherwise write the status and the assignee together, as one history entry, and print the result. With `--explain`, the explanation follows the output of steps 3, 5 and 6.

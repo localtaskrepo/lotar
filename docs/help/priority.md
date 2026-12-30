@@ -43,7 +43,7 @@ lotar priority 1 low --format=json
 
 ```
 
-Changed JSON payloads include `status`, `task_id`, `old_priority`, and `new_priority`. An unchanged request returns the current `priority` and an unchanged message without writing; do not require an `action` field.
+Changed JSON payloads include `status`, `task_id`, `old_priority`, and `new_priority`. An unchanged request returns the current `priority` and an unchanged message without writing, also when the ticket file spells the priority otherwise (`high` for `High`); do not require an `action` field.
 
 ## Priority Values
 
