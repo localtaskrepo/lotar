@@ -80,8 +80,8 @@ pub struct ScanRoots {
     /// tasks' references may count from belongs here (DEV-2400).
     naming_only: Option<PathBuf>,
     /// The folder that holds the tasks when they are in no repository
-    /// (DEV-2399). Without `roots`, files in the repositories below it count
-    /// from it; with them, a scan only leaves such a reference alone.
+    /// (DEV-2399). Files in repositories outside `roots` count from it. With
+    /// `roots`, a scan only leaves such a reference alone.
     tasks_folder: Option<PathBuf>,
     /// References may also count from the working folder.
     working_folder: bool,
@@ -113,11 +113,27 @@ impl ScanRoots {
     }
 
     /// The path of a scanned file in code references, findings and titles. A
-    /// file in none of the repositories keeps a relative path as given. A file
-    /// whose path would name another one counts from the first root, with `..`.
+    /// file in no repository keeps a relative path as given. A file whose path
+    /// would name another one counts from the first root, with `..`.
     pub fn display(&self, path: &Path) -> String {
-        let name = self.relative(path).map_or_else(|| repo_relative_display(path), |relative| relative.display().to_string());
+        let name = self.relative(path).or_else(|| self.in_other_repository(path));
+        let name = name.map_or_else(|| repo_relative_display(path), |name| name.display().to_string());
         self.distinct(path, &name).unwrap_or(name)
+    }
+
+    /// The path of a file in a repository that is none of these (DEV-2401). It
+    /// counts from the place of the tasks, where every scan of them looks; from
+    /// the first root when that path would name another file, else absolute.
+    fn in_other_repository(&self, path: &Path) -> Option<PathBuf> {
+        let file = std::fs::canonicalize(path).ok()?;
+        crate::utils::git::find_repo_root(&file)?;
+        let names_file = |name: &PathBuf| {
+            let found = self.places(&name.to_string_lossy()).into_iter().find(|place| place.exists());
+            found.and_then(|found| std::fs::canonicalize(found).ok()).as_ref() == Some(&file)
+        };
+        let bases = self.naming_only.iter().chain(&self.tasks_folder).chain(self.roots.first());
+        let mut names = bases.filter_map(|base| path_from(&std::fs::canonicalize(base).ok()?, &file));
+        Some(names.find(names_file).unwrap_or_else(|| file.clone()))
     }
 
     /// The path from the first root to a file outside it that references are
