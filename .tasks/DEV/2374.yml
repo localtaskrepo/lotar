@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T06:59:52.283926+00:00
-modified: 2026-12-30T07:53:18.073767+00:00
+modified: 2026-12-30T07:58:15.722917+00:00
 relationships:
   related:
   - DEV-2373
@@ -130,6 +130,38 @@ comments:
       reason: left to the merge
     next: Merge
   job: job-20261230T071311.463Z-161
+- date: 2026-12-30T07:58:14.206645+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2374` is in `main`.
+
+    - The lotar process that pushed `d27e9560f1ba` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `d27e9560f1ba`: https://github.com/localtaskrepo/lotar/actions/runs/52704485269
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2374` onto `main` (`052bd202ae79`): `47dcd050c51a`
+    - The CI run passed on `d27e9560f1ba`, and the rebase onto `main` was clean: `47dcd050c51a` landed without a new run
+    - Fast-forwarded `main` to `47dcd050c51a`
+    - Amended the pending `.tasks` changes into the merged commit: `784b1874870f`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui:automation-condition-comma]`
+  report:
+    commits:
+    - hash: 4c7d29ce2
+      what: 'DEV-2374 Rule dialog: saving a rule splits a condition value that contains a comma'
+    - hash: 784b18748
+      what: 'DEV-2374 Rule dialog: saving a rule splits a condition value that contains a comma'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52704485269, on `d27e9560f1ba` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52704485269, on `d27e9560f1ba` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52704485269, on `d27e9560f1ba` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a3f57b5dcb560961939e839b2e987e583b842b761a180e6657b4ce844af8e0c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade4bdde05b2c9495e030ca28ef87c811618fc0e0438112411136fb76434afd91
@@ -148,8 +180,7 @@ description: |-
 tags:
 - health
 - spare
-- review-returned
-- job-paused
+- live-pending
 custom_fields:
   finding: ui:automation-condition-comma
 history:
@@ -268,4 +299,10 @@ history:
   - field: tags
     old: health, spare, review-returned
     new: health, spare, review-returned, job-paused
+- at: 2026-12-30T07:58:15.722917+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned, job-paused
+    new: health, spare, live-pending
 fix_provider: claude

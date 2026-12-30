@@ -1,0 +1,33 @@
+title: 'Sprint calendar and velocity shift the row one column at sprint #1000'
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-30T07:55:39.608775+00:00
+modified: 2026-12-30T07:55:52.829401+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2379
+  related:
+  - DEV-2379
+description: |-
+  The existing sprint number format reserves three digits after #. In `crates/lotar-lib/src/cli/handlers/sprint/reporting/calendar.rs:43,61` and `velocity.rs:48,76` on DEV-2379, the four-character ID field expands to five for #1000. Label begins in column 7 instead of 6 and every later field moves too. This predates the header fix. The allocator in `crates/lotar-tasks/src/services/sprint_service.rs:655` accepts u32 file stems and increments the highest number.
+
+  ## Done when
+  - [ ] Extend the calendar and velocity regression fixtures with closed sprints 1 and 1000 together. Both tests fail before the fix.
+  - [ ] Both tables show full IDs aligned at the right edge of the ID header. Label and subsequent columns line up across both rows and the header. Separators cover the header.
+  - [ ] Keep the current layout for IDs through 999 when no wider ID is displayed. JSON stays unchanged.
+tags:
+- cli
+history:
+- at: 2026-12-30T07:55:45.128532+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T07:55:52.829401+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2379"]}'

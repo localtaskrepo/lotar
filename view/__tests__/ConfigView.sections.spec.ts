@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { ConfigInspectResult, ProjectDTO } from '../api/types'
+import ConfigSearch from '../components/ConfigSearch.vue'
 import { useConfigForm } from '../composables/useConfigForm'
 import ConfigView from '../pages/ConfigView.vue'
 import { configSections, resolveSection } from '../utils/configSections'
@@ -21,10 +22,6 @@ vi.mock('../api/client', () => ({
         status: vi.fn().mockRejectedValue(new Error('no readings')),
         providerUsage: vi.fn().mockResolvedValue({ readings: [] }),
     },
-}))
-
-vi.mock('../components/AutomationRulesEditor.vue', () => ({
-    default: { name: 'AutomationRulesEditor', props: ['modelValue'], template: '<div />' },
 }))
 
 vi.mock('../components/UiModal.vue', () => ({
@@ -207,6 +204,62 @@ describe('ConfigView sections (DEV-19)', () => {
 
         await search.setValue('nothing like this')
         expect(wrapper.text()).toContain('No settings match.')
+        wrapper.unmount()
+    })
+
+    it.each([
+        ['global', '/config'],
+        ['project', '/config?project=APP'],
+    ])('finds the tag colours in %s scope and opens them (DEV-2370)', async (_scope, path) => {
+        ;(api.inspectConfig as any).mockImplementation(async (project?: string) => ({
+            ...inspect(project ? { project_name: 'App' } : null),
+            sources: { tag_properties: project ? 'project' : 'global' },
+        }))
+        const { wrapper, router } = await mountAt(path)
+        const field = wrapper.get('[data-testid="config-tag-colors"]')
+        // The badge is on the page, so its absence from the result means something.
+        expect(field.find('.field-label .provenance').exists()).toBe(true)
+
+        const search = wrapper.get('[data-testid="config-search"]')
+        for (const query of ['colour', 'tag colours']) {
+            await search.setValue(query)
+            const first = wrapper.findAll('.config-search__result')[0]!
+            expect(first.get('.config-search__label').text()).toBe('Tag colours')
+            expect(first.get('.config-search__section').text()).toBe('Tags & fields')
+        }
+        const scrolledTo: Element[] = []
+        field.element.scrollIntoView = function (this: Element) {
+            scrolledTo.push(this)
+        }
+        await search.trigger('keydown', { key: 'Enter' })
+        await flushPromises()
+        expect(router.currentRoute.value.query.section).toBe('fields')
+        expect(visibleSection(wrapper)).toEqual(['fields'])
+        expect(scrolledTo).toEqual([field.element])
+        wrapper.unmount()
+    })
+
+    it.each([
+        ['global', '/config'],
+        ['project', '/config?project=APP'],
+    ])('leaves no setting out of the search in %s scope (DEV-2370)', async (_scope, path) => {
+        const { wrapper } = await mountAt(path)
+        const entries: { element: HTMLElement | null }[] = (wrapper.findComponent(ConfigSearch).vm as any).collect()
+        const found = new Set(entries.map((entry) => entry.element))
+        const isFound = (element: Element) => found.has(element as HTMLElement)
+
+        const sections = wrapper.findAll('section.config-section')
+        const linked = wrapper.findAll('[data-section-link]').map((link) => link.attributes('data-section-link'))
+        expect(new Set(sections.map((section) => section.attributes('data-section')))).toEqual(new Set(linked))
+        for (const section of sections) {
+            const settings = [...section.element.querySelectorAll('.field, .cfg-toggle, .config-group')]
+            expect(settings.length, section.attributes('data-section')).toBeGreaterThan(0)
+            // A block that only groups settings needs no name of its own.
+            const missing = settings.filter(
+                (setting) => !isFound(setting) && ![...setting.querySelectorAll('*')].some(isFound),
+            )
+            expect(missing.map((setting) => setting.outerHTML.slice(0, 200))).toEqual([])
+        }
         wrapper.unmount()
     })
 

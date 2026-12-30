@@ -68,6 +68,7 @@ interface SearchResult {
 }
 
 const MAX_RESULTS = 12
+const SETTINGS = '.cfg-toggle, .field, .config-group'
 const listId = `config-search-${useId()}`
 const inputRef = ref<HTMLInputElement | null>(null)
 const query = ref('')
@@ -80,6 +81,15 @@ function ownText(element: Element | null): string {
   const clone = element.cloneNode(true) as Element
   clone.querySelectorAll('.provenance').forEach((badge) => badge.remove())
   return (clone.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
+/** A field's own label, also inside a header row, but not one of a setting nested in it. */
+function fieldLabel(field: Element): Element | null {
+  return (
+    field.querySelector(':scope > .field-label, :scope > label') ??
+    [...field.querySelectorAll('.field-label')].find((label) => label.closest(SETTINGS) === field) ??
+    null
+  )
 }
 
 function collect(): Omit<SearchResult, 'rank'>[] {
@@ -98,7 +108,7 @@ function collect(): Omit<SearchResult, 'rank'>[] {
   }
   const root = props.root
   if (!root) return entries
-  const units = root.querySelectorAll<HTMLElement>('.cfg-toggle, .field, .config-group')
+  const units = root.querySelectorAll<HTMLElement>(SETTINGS)
   units.forEach((element, index) => {
     const sectionElement = element.closest<HTMLElement>('[data-section]')
     const section = sectionElement?.dataset.section as ConfigSectionId | undefined
@@ -112,7 +122,7 @@ function collect(): Omit<SearchResult, 'rank'>[] {
       label = ownText(element.querySelector('.config-group__titles h3'))
       detail = ownText(element.querySelector('.config-group__description'))
     } else {
-      label = ownText(element.querySelector(':scope > .field-label, :scope > label'))
+      label = ownText(fieldLabel(element))
       detail = ownText(element.querySelector(':scope > .field-hint'))
     }
     if (!label) return
@@ -258,6 +268,14 @@ defineExpose({ focus: () => inputRef.value?.focus() })
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-popover);
+}
+
+/* Narrow windows: where the box sits depends on the project picker, so the list gets no wider than the box. */
+@media (max-width: 720px) {
+  .config-search__results {
+    box-sizing: border-box;
+    width: 100%;
+  }
 }
 
 .config-search__result {
