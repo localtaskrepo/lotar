@@ -516,6 +516,7 @@ onUnmounted(() => {
   position: fixed;
   z-index: var(--z-tooltip);
   width: 300px;
+  box-sizing: border-box;
   max-width: calc(100vw - 16px);
   padding: 9px 12px;
   border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);

@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T06:14:55.213766+00:00
-modified: 2026-12-30T06:42:11.615260+00:00
+modified: 2026-12-30T07:11:24.115407+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2366
   - DEV-1895
   - DEV-2371
+  - DEV-2374
 comments:
 - date: 2026-12-30T06:33:14.341517+00:00
   author: claude
@@ -92,6 +93,33 @@ comments:
       reason: unpinned download
     next: Merge
   job: job-20261230T063359.483Z-130
+- date: 2026-12-30T07:11:22.617938+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2368` is in `main`.
+
+    - Rebased `agent/DEV-2368` onto `main` (`49eb553d11c3`): `5d2a14b97e4d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `5d2a14b97e4d`: https://github.com/localtaskrepo/lotar/actions/runs/52697627240
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2368` onto `main` (`e2c4d17a5a8a`): `b380a7a5ec20`
+    - The CI run passed on `5d2a14b97e4d`, and the rebase onto `main` was clean: `b380a7a5ec20` landed without a new run
+    - Fast-forwarded `main` to `b380a7a5ec20`
+    - Amended the pending `.tasks` changes into the merged commit: `02de4a6f8cab`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 02de4a6f8
+      what: 'DEV-2368 Rule dialog: saving a rule with changes: from: { exists: false } turns the condition into text, so the rule never fires again'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697627240, on `5d2a14b97e4d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697627240, on `5d2a14b97e4d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52697627240, on `5d2a14b97e4d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143
 - attachment: automations-after-dark-1440.690376d08962c95737b44a3ea5d6f20c.png
@@ -178,6 +206,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -266,4 +295,15 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-30T07:11:21.970562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2374"]}'
+- at: 2026-12-30T07:11:24.115407+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

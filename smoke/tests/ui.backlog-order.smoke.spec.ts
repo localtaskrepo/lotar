@@ -264,4 +264,55 @@ describe.concurrent('UI durable central task order (DEV-109)', () => {
             await workspace.dispose();
         }
     });
+
+    it('keeps the automatic sorting tooltip inside the window (DEV-2367)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'ui-order-tooltip-', seedFiles: seedFiles() });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage('about:blank', async (page) => {
+                    await page.addInitScript(() => localStorage.setItem('lotar.sprints.window.v2', 'all'));
+                    const tooltip = page.locator('#task-order-tooltip');
+                    const tooltipAt = async (group: Locator, pointerX: number) => {
+                        const row = group.locator('tr.task-row').nth(1);
+                        await expect.poll(() => row.getAttribute('draggable')).toBe('true');
+                        await row.scrollIntoViewIfNeeded();
+                        const y = (await row.boundingBox())!.y + 8;
+                        await page.mouse.move(pointerX - 10, y);
+                        await page.mouse.down();
+                        await page.mouse.move(pointerX, y, { steps: 3 });
+                        await tooltip.waitFor({ state: 'visible' });
+                        // Polled: the tooltip follows the pointer's last dragover, which can arrive after it shows.
+                        const box = async () => {
+                            const { x, width } = (await tooltip.boundingBox())!;
+                            return { left: x, right: x + width };
+                        };
+                        return { box, release: () => page.mouse.up() };
+                    };
+
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.goto(`${server.url}/sprints`);
+                    for (const id of ['1', 'backlog']) {
+                        const group = page.locator(`[data-sprint-id="${id}"]`);
+                        for (const pointerX of [60, 200, 340]) {
+                            const { box, release } = await tooltipAt(group, pointerX);
+                            await expect.poll(async () => (await box()).right).toBeLessThanOrEqual(390 - 8);
+                            expect((await box()).left).toBeGreaterThanOrEqual(8);
+                            await release();
+                        }
+                    }
+
+                    await page.setViewportSize({ width: 1440, height: 900 });
+                    await page.reload();
+                    const { box, release } = await tooltipAt(page.locator('[data-sprint-id="1"]'), 500);
+                    await expect.poll(async () => (await box()).left).toBe(500 + 12);
+                    await release();
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

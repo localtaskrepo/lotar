@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T06:59:52.283926+00:00
-modified: 2026-12-30T07:08:28.119869+00:00
+modified: 2026-12-30T07:11:22.429953+00:00
 relationships:
   related:
   - DEV-2373
   - DEV-2371
+  - DEV-2368
 comments:
 - date: 2026-12-30T07:07:53.151960+00:00
   author: claude
@@ -36,8 +37,43 @@ comments:
       result: not_run
       reason: no browser starts in the sandbox
     next: Review, then merge
+- date: 2026-12-30T07:11:21.285234+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The branch passes alone, but merged with today's `main` it breaks a DEV-2368 test, so the merge would fail. The rest of the fix is right.
+
+    - **Finding:** `view/utils/automationRules.ts:543-549` makes every `changes` value with a comma YAML-only. DEV-2368 (`02de4a6f8`, on `main` since this branch started) already keeps such a value when it isn't edited (`loaded` in `parseChangeConditionValue`), and has a test that it stays editable.
+    - **Evidence:** I merged `4a9e5639c` with `main` in a scratch copy; git reports no conflict. `automationRules.roundtrip.spec.ts`, "change conditions (DEV-2368) > keeps a text with a comma" fails: 1 of 92 automation tests. `main` alone passes all 78.
+    - **Effect for a user:** a rule such as `changes: { title: { to: 'Hello, world' } }`, editable on `main`, could no longer be edited in the dialog.
+
+    **What fixes it**
+    - Rebase on `main` and remove the `changes` loop from `collectCommaConditionReasons`. Tried in the scratch copy: the DEV-2368 test passes and only this branch's own two `changes` cases fail.
+    - `view/__tests__/automationRules.roundtrip.spec.ts:224-225`: expect those two rules to be kept unchanged, not YAML-only. On the merged code both already save unchanged.
+    - `docs/help/automation.md:133`: drop "or inside a `from` or `to` of `changes`".
+
+    **Checked, no finding**
+    - Conditions with lists, custom fields, `run.args` and tags: the YAML-only reasons are right. `any: 'a, b'` without a list still splits, but the backend accepts only lists there.
+    - No page, component or style changed, so no screenshots.
+    - DEV-2371 and DEV-2373 are not on `main` yet; I read their diffs of `automationRules.ts` but didn't run them combined.
+  report:
+    checks:
+    - command: automation UI specs on the branch
+      result: passed
+    - command: automation UI specs on main 02de4a6f8
+      result: passed
+    - command: automation UI specs on branch merged with main
+      result: failed
+      reason: automationRules.roundtrip.spec.ts, keeps a text with a comma
+    - command: npm run lint
+      result: not_run
+      reason: only prettier on the 3 files, passed
+    next: Rebase on main, drop the changes check, rerun the automation specs
+  job: job-20261230T070831.013Z-156
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a3f57b5dcb560961939e839b2e987e583b842b761a180e6657b4ce844af8e0c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade4bdde05b2c9495e030ca28ef87c811618fc0e0438112411136fb76434afd91
 description: |-
   Found while doing DEV-2373, with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`); neither rule gave an unsupported reason:
 
@@ -52,6 +88,7 @@ description: |-
 tags:
 - health
 - spare
+- review-blocked
 custom_fields:
   finding: ui:automation-condition-comma
 history:
@@ -96,4 +133,20 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-30T07:10:01.774293+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade4bdde05b2c9495e030ca28ef87c811618fc0e0438112411136fb76434afd91
+- at: 2026-12-30T07:11:21.971360+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2368"]}'
+- at: 2026-12-30T07:11:22.429953+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
 fix_provider: claude
