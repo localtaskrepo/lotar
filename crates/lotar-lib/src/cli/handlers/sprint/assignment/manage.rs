@@ -16,6 +16,7 @@ use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sprint_assignment;
 use crate::services::sprint_service::SprintRecord;
 use crate::services::task_list::TaskQueryInput;
+use crate::storage::identity::{TaskId, is_bare_number};
 use crate::storage::manager::Storage;
 use crate::utils::resolve_project_input;
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
@@ -209,7 +210,7 @@ impl Change<'_> {
         let resolved_config = load_resolved_config(&resolver)?;
         let mut context = AssignmentContext::for_mutation(tasks_root)?;
 
-        let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items, self.select.is_given());
+        let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items, self.select.is_given())?;
         ProjectResolver::new(&resolver)?.resolve_numbers(&mut tasks, self.project)?;
         tasks.extend(select_task_ids(self.select, &context.storage, &resolver, &resolved_config, renderer)?);
         tasks.sort();
@@ -275,14 +276,28 @@ impl Change<'_> {
 
 /// The sprint and the tasks the arguments name. Without `--sprint` the first
 /// item can be the sprint when tasks follow it or a `--select*` flag picks them
-/// (`selecting`, DEV-1947); alone, it is a task.
-fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String], selecting: bool) -> (Option<String>, Vec<String>) {
-    match items.split_first() {
-        Some((first, rest)) if explicit.is_none() && (selecting || !rest.is_empty()) && sprint_assignment::likely_sprint_reference(records, first) => {
-            (Some(first.clone()), rest.to_vec())
+/// (`selecting`, DEV-1947); alone, it is a task. A number that names no sprint
+/// is a task too, unless a full ticket ID follows: next to one it was meant as
+/// the sprint, so it is refused (DEV-2398).
+fn split_assignment_inputs(
+    records: &[SprintRecord],
+    explicit: &Option<String>,
+    items: &[String],
+    selecting: bool,
+) -> LoTaRResult<(Option<String>, Vec<String>)> {
+    if explicit.is_none()
+        && let Some((first, rest)) = items.split_first()
+        && (selecting || !rest.is_empty())
+    {
+        if sprint_assignment::likely_sprint_reference(records, first) {
+            return Ok((Some(first.clone()), rest.to_vec()));
         }
-        _ => (explicit.clone(), items.to_vec()),
+        let number = first.trim();
+        if is_bare_number(number) && rest.iter().any(|item| TaskId::parse(item.trim()).is_ok()) {
+            return Err(format!("Sprint #{number} not found. Name the sprint with --sprint <id>, or ticket {number} by its full ID.").into());
+        }
     }
+    Ok((explicit.clone(), items.to_vec()))
 }
 
 fn local_resolver(tasks_root: &Path) -> TasksDirectoryResolver {

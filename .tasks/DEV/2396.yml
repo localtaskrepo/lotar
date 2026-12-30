@@ -1,11 +1,11 @@
 title: 'lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T12:19:05.692560+00:00
-modified: 2026-12-30T12:21:59.869349+00:00
+modified: 2026-12-30T12:45:52.224991+00:00
 relationships:
   depends_on:
   - DEV-2392
@@ -47,7 +47,6 @@ description: |-
   - [ ] A failing test first: that scan keeps the reference to a live comment.
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-30T12:19:19.461694+00:00
   actor: claude
@@ -93,4 +92,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-30T12:45:52.224991+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
 fix_provider: claude

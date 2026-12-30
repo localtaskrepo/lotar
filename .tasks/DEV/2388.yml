@@ -1,11 +1,11 @@
 title: lotar status assigns you instead of the CODEOWNERS owner when the file says todo for Todo, and lotar status and priority report a change they don't save
-status: Merging
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@review'
 created: 2026-12-30T11:58:45.022874+00:00
-modified: 2026-12-30T12:23:16.213907+00:00
+modified: 2026-12-30T12:50:53.448565+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -17,6 +17,8 @@ relationships:
   - DEV-1296
   - DEV-2397
   - DEV-2394
+  - DEV-2390
+  - DEV-2392
 comments:
 - date: 2026-12-30T12:15:10.819184+00:00
   author: claude
@@ -89,9 +91,71 @@ comments:
       reason: the merge runs the full suites
     next: Merge
   job: job-20261230T121536.062Z-17
+- date: 2026-12-30T12:48:38.146777+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/52748955660 failed on `851d29d066e3`, and again when its failed jobs reran. Failed: `Windows Binary Sanity and Portable Smoke`. Its failed jobs' log (`gh run view 52748955660 --log-failed --attempt 2`):\n```\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4206257Z     |        ^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4224933Z     |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4430612Z     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4472920Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4534274Z warning: function `ended_job` is never used\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4558323Z    --> crates\\lotar-agent-t3\\src\\kept.rs:371:8\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4670803Z     |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4706652Z 371 |     fn ended_job(workspace: &Path, logs_dir: &str, job_id: &str, agent: Option<&str>, thread: &str) {\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4752603Z     |        ^^^^^^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4764982Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:24.4826823Z warning: `lotar-agent-t3` (lib test) generated 3 warnings (run `cargo fix --lib -p lotar-agent-t3 --tests` to apply 1 suggestion)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6691630Z warning: associated functions `take_all_for_tests`, `set_taken_by_for_tests`, and `restore_taken_for_tests` are never used\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6693100Z     --> crates\\lotar-agent\\src\\services\\agent_queue_service.rs:1614:19\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6693826Z      |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6694457Z  798 | impl AgentQueueService {\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6695361Z      | ---------------------- associated functions in this implementation\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6696106Z ...\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6696951Z 1614 |     pub(crate) fn take_all_for_tests(tasks_dir: &Path) -> Vec<AgentQueueEntry> {\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6699507Z      |                   ^^^^^^^^^^^^^^^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6700058Z ...\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6700950Z 1627 |     pub(crate) fn set_taken_by_for_tests(tasks_dir: &Path, ticket_id: &str, pid: u32) {\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6701897Z      |                   ^^^^^^^^^^^^^^^^^^^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6702446Z ...\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6703150Z 1639 |     pub(crate) fn restore_taken_for_tests(tasks_dir: &Path) {\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6703926Z      |                   ^^^^^^^^^^^^^^^^^^^^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6704459Z      |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6705118Z      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:25.6705743Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:26.6034734Z warning: `lotar-agent` (lib test) generated 3 warnings (run `cargo fix --lib -p lotar-agent --tests` to apply 2 suggestions)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:36.5424354Z     Checking lotar v0.18.0 (D:\\a\\lotar\\lotar)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5357204Z error[E0432]: unresolved import `crate::dev1030_writes_through_instance_test`\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5357896Z   --> crates\\lotar-lib\\tests\\dev2388_status_spelling_test.rs:6:12\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5358231Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5359081Z  6 | use crate::dev1030_writes_through_instance_test::{Workspace, lotar, serve, workspace};\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5359804Z    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ could not find `dev1030_writes_through_instance_test` in the crate root\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5360226Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5360547Z note: found an item that was configured out\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5360918Z   --> crates\\lotar-lib\\tests\\integration.rs:21:1\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5361195Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5361639Z 21 | lotar_test_modules::lotar_lib_tests!();\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5362017Z    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5362300Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5362678Z   ::: crates\\lotar-lib\\tests\\dev1030_writes_through_instance_test.rs:5:8\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5363008Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5363248Z  5 | #![cfg(unix)]\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5363592Z    |        ---- the item is gated here\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5364349Z    = note: this error originates in the macro `lotar_test_modules::lotar_lib_tests` (in Nightly builds, run with -Z macro-backtrace for more info)\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:39.5365044Z \nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.0672833Z For more information about this error, try `rustc --explain E0432`.\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1139772Z error: could not compile `lotar-lib` (test \"integration\") due to 1 previous error\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1140988Z warning: unused dependency `libc`\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1141584Z   --> crates\\lotar-core\\Cargo.toml:31:1\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1141943Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1142294Z 31 | libc.workspace = true\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1142666Z    | ^^^^\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1142959Z    |\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1143818Z    = note: `cargo::unused_dependencies` is set to `warn` by default\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1144648Z help: consider removing the dependency on `libc`\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1145289Z warning: `lotar-core` (manifest) generated 1 warning\nWindows Binary Sanity and Portable Smoke\tCompile-check all Windows targets\t2026-12-30T12:47:56.1761807Z ##[error]Process completed with exit code 1.\n```\n\n- Rebase onto `main` changed nothing (`851d29d066e3`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748955660'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748955660'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748955660'
+    next: The merge agent takes over in a new session
+- date: 2026-12-30T12:49:07.257942+00:00
+  author: claude
+  text: |-
+    **Not merged: the new test file doesn't compile on Windows. Back to `@fix` for one line.**
+
+    - **Failure:** the CI job `Windows Binary Sanity and Portable Smoke` stops on `851d29d06` with `E0432: unresolved import crate::dev1030_writes_through_instance_test`, also when rerun.
+    - **Cause:** `crates/lotar-lib/tests/dev2388_status_spelling_test.rs` takes its helpers from `dev1030_writes_through_instance_test.rs`, which is `#![cfg(unix)]`. On Windows that module doesn't exist.
+    - **Comes from this branch:** CI passed on `4703e2dd9`, the commit the branch is based on.
+    - **Fix:** put `#![cfg(unix)]` below the `//!` lines of the new test file, as `dev2255_parallel_edits_test.rs`, `dev2257_parallel_release_changes_test.rs` and `dev2260_status_auto_assign_race_test.rs` do.
+    - **The other jobs of the run passed**, among them Rust quality checks, UI unit tests and smoke. The warnings in the Windows log don't fail it.
+    - `main` has moved on by at least 3 commits since (DEV-2390, DEV-2392, DEV-2394), so the next merge rebases and needs a new CI run.
+    - Nothing was changed, merged or pushed to `main`; the CI branch `merge/DEV-2388` is gone from GitHub.
+  report:
+    checks:
+    - command: CI, Windows Binary Sanity and Portable Smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748955660'
+    next: 'Fix agent: add `#![cfg(unix)]` to the new test file, then review and merge again'
+  job: job-20261230T122117.990Z-23
+- date: 2026-12-30T12:50:35.010361+00:00
+  author: claude
+  text: |-
+    **The compile error that stopped the merge on Windows is fixed with one line: the new test file now builds on Unix only.**
+
+    - **Change:** `#![cfg(unix)]` in `crates/lotar-lib/tests/dev2388_status_spelling_test.rs`. Its helpers in `dev1030_writes_through_instance_test.rs` have the same limit, so on Windows the import failed.
+    - **Nothing else changed** since the passed review of `851d29d06`; the line is amended into that commit, now `68f422d34`.
+    - **Not proven here:** the Windows build. That import was the only error in the CI log, but the compiler may have stopped there before finding others.
+    - **Overlap with `main`:** none in the files changed, and a trial merge has no conflict.
+  report:
+    commits:
+    - hash: 68f422d34
+      what: DEV-2388, now with the new test file limited to Unix
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev2388, dev320, task_noop_update tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Windows compile check
+      result: not_run
+      reason: no Windows target on this Mac, runs on CI in the merge
+    next: Review the one-line change, then merge with a new CI run
+  job: job-20261230T124917.138Z-31
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a280b767e013569a71f559c8179cc9cdef3b39d003c38cf57bef0192311074e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d407f3fe002b6b37872b002f350acb9dc0e780a32241b18c46aa5d5a7c4709
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21e7547aaa6d078191f091c76c6889ee3e463b71702a4f44b9c4bea1ef683eb2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23a2387fe702b9be187f208c8e29c03ab4b3571964d8036a56b955c31a0d9ef2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1d14e76e8bbe34d535e62d07eae3b7e97ad0cf72316d376d0abd300828ac7f3
 description: |-
   `lotar status` and `lotar priority` compare the stored value with the configured one letter for letter. A ticket file that says `status: todo` where the project configures `Todo` (saved by an old version, or edited by hand) then gets the wrong owner, and a command that changes nothing reports a change. Found in the spare pass DEV-2387.
 
@@ -124,6 +188,9 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T11:58:46.101951+00:00
   actor: claude
@@ -209,4 +276,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2394"]}'
+- at: 2026-12-30T12:48:39.584262+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21e7547aaa6d078191f091c76c6889ee3e463b71702a4f44b9c4bea1ef683eb2
+- at: 2026-12-30T12:49:07.701095+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2390","DEV-2392"]}'
+- at: 2026-12-30T12:49:16.240956+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-30T12:49:16.519623+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-30T12:49:16.758202+00:00
+  actor: mallox
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T12:49:26.550028+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23a2387fe702b9be187f208c8e29c03ab4b3571964d8036a56b955c31a0d9ef2
+- at: 2026-12-30T12:50:45.081752+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:50:53.448565+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1d14e76e8bbe34d535e62d07eae3b7e97ad0cf72316d376d0abd300828ac7f3
 fix_provider: claude

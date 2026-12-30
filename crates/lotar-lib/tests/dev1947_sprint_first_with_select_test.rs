@@ -1,5 +1,6 @@
 //! DEV-1947: `sprint add|move|remove <ref> --select*` acts on the sprint named
-//! first, and a selection that finds no ticket says so.
+//! first, and a selection that finds no ticket says so. DEV-2398: a number that
+//! names no sprint is refused when a full ticket ID follows it.
 
 use crate::common::cli::{Run, silent_in};
 use crate::common::env_mutex::EnvVarGuard;
@@ -87,6 +88,49 @@ fn a_positional_that_names_no_sprint_stays_a_ticket() {
     assert_eq!(members(&tmp), [ids(&["GA-1", "GA-3"]), ids(&[])]);
     lotar(&tmp).succeeds(&["sprint", "remove", "3", "--select", "id:GA-1"]);
     assert_eq!(members(&tmp), [ids(&[]), ids(&[])], "there is no sprint 3");
+}
+
+/// Runs `sprint add|move|remove` with `rest` in text and JSON: each is refused
+/// for the missing sprint `number` and leaves the memberships alone.
+fn refuses_missing_sprint(tmp: &TempDir, number: &str, rest: &[&str]) {
+    let before = members(tmp);
+    let message = format!("Sprint #{number} not found. Name the sprint with --sprint <id>, or ticket {number} by its full ID.");
+    for action in ["add", "move", "remove"] {
+        for format in ["text", "json"] {
+            let args = [&["--format", format, "sprint", action, number][..], rest].concat();
+            let out = lotar(tmp).output_of(&args);
+            let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            assert_eq!(out.status.code(), Some(1), "{args:?}: {text}");
+            assert!(text.contains(&message), "{args:?}: {text}");
+            assert_eq!(members(tmp), before, "{args:?}");
+        }
+    }
+}
+
+#[test]
+fn a_missing_sprint_before_a_full_id_is_refused() {
+    let tmp = workspace();
+    lotar(&tmp).succeeds(&["sprint", "add", "--sprint", "1", "GA-2"]);
+    lotar(&tmp).succeeds(&["sprint", "add", "--sprint", "2", "GA-3"]);
+    // Ticket 3 exists, ticket 9 doesn't.
+    for number in ["3", "9"] {
+        for rest in [&["GA-1"][..], &["GA-2"], &["1", "GA-2"], &["GA-2", "--select", "status:Done"]] {
+            refuses_missing_sprint(&tmp, number, rest);
+        }
+    }
+    lotar(&tmp).succeeds(&["sprint", "close", "1"]);
+    refuses_missing_sprint(&tmp, "3", &["GA-2"]);
+}
+
+#[test]
+fn bare_numbers_without_such_a_sprint_stay_tickets() {
+    let tmp = workspace();
+    lotar(&tmp).succeeds(&["sprint", "add", "3", "1"]);
+    assert_eq!(members(&tmp), [ids(&["GA-1", "GA-3"]), ids(&[])]);
+    lotar(&tmp).succeeds(&["sprint", "remove", "3"]);
+    assert_eq!(members(&tmp), [ids(&["GA-1"]), ids(&[])]);
+    lotar(&tmp).succeeds(&["sprint", "add", "--sprint", "2", "3", "GA-2"]);
+    assert_eq!(members(&tmp), [ids(&["GA-1"]), ids(&["GA-2", "GA-3"])]);
 }
 
 #[test]

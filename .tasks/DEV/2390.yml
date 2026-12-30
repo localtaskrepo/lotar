@@ -4,12 +4,13 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-30T12:04:33.001438+00:00
-modified: 2026-12-30T12:35:49.221229+00:00
+modified: 2026-12-30T12:49:07.701531+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2389
   - DEV-1523
+  - DEV-2388
 comments:
 - date: 2026-12-30T12:12:08.052967+00:00
   author: claude
@@ -273,4 +274,9 @@ history:
   - field: tags
     old: mcp, spare, live-closing
     new: mcp, spare
+- at: 2026-12-30T12:49:07.701531+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2388"]}'
 fix_provider: claude
