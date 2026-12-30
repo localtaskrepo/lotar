@@ -78,6 +78,35 @@ describe('TaskTable', () => {
         expect(firstRowDesc.text()).toContain('Bravo')
     })
 
+    it('marks a status saved in another letter case as its configured spelling (DEV-2381)', () => {
+        const rows: [string, string?][] = [
+            ['InProgress'],
+            ['inprogress', 'InProgress'],
+            ['INPROGRESS', 'InProgress'],
+            ['inactive', 'Inactive'],
+            ['Todo'],
+        ]
+        const task_state = { is_done: false, done_states: ['Done'], due_bucket: null, calendar_day: '2026-10-05' }
+        const wrapper = mount(TaskTable, {
+            props: {
+                tasks: rows.map(([status, configured_status], index) => ({
+                    ...tasks[0]!,
+                    id: `PRJ-${index + 1}`,
+                    status,
+                    task_state: { ...task_state, configured_status },
+                })),
+            },
+        })
+        const kinds = wrapper.findAll('.status').map((mark) => [mark.text(), mark.attributes('data-kind')])
+        expect(Object.fromEntries(kinds)).toEqual({
+            InProgress: 'active',
+            inprogress: 'active',
+            INPROGRESS: 'active',
+            inactive: 'open',
+            Todo: 'open',
+        })
+    })
+
     it('reorders columns via drag and drop and persists', async () => {
         const wrapper = mount(TaskTable, { props: { tasks, projectKey: 'PRJ' } })
 

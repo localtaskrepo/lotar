@@ -33,7 +33,13 @@
                 v-if="form.status"
                 class="badge task-panel__status-badge"
                 :class="statusBadgeClass"
-                :data-kind="statusKind(form.status, task.task_state?.is_done, projectWaitingStatesFor(form.project))"
+                :data-kind="
+                  statusKind(
+                    configuredSpelling(form.status, task.task_state?.configured_status),
+                    task.task_state?.is_done,
+                    projectWaitingStatesFor(form.project),
+                  )
+                "
                 data-testid="task-panel-status-badge"
                 ><span class="status-mark" aria-hidden="true"></span>{{ form.status }}</span
               >
@@ -484,6 +490,7 @@ import { isDeletedTask, projectPrefixOfTaskId } from '../utils/text'
 import { setTaskPanelCommands } from '../composables/useTaskPanelController'
 import { provideFileProject } from '../composables/useFileViewer'
 import { recordRecentTask } from '../utils/recentTasks'
+import { configuredSpelling } from '../utils/breakdown'
 import { statusKind } from '../utils/statusKind'
 import { projectWaitingStatesFor } from '../composables/useCompletionPolicy'
 import { latestReview } from '../utils/reviews'

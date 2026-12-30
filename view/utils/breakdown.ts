@@ -40,14 +40,14 @@ export function totalRow(value: string | number): BreakdownRow {
 type StatusTicket = Pick<ChildStatus, 'status' | 'configured_status' | 'done' | 'unresolved'>
 
 /** The status as the ticket's project configures it, else as stored; the page may have changed it since the load. */
-function spelling({ status, configured_status: configured }: StatusTicket): string {
+export function configuredSpelling(status: string, configured: string | null | undefined): string {
     return configured && completionStatusKey(configured) === completionStatusKey(status) ? configured : status
 }
 
 /** A row's name: the spelling most of its tickets have. */
 function statusLabel(tickets: readonly StatusTicket[]): string {
     if (tickets[0]?.unresolved) return 'unresolved'
-    return countBy(tickets.map(spelling), (label) => label)[0]?.key ?? '(none)'
+    return countBy(tickets, (ticket) => configuredSpelling(ticket.status, ticket.configured_status))[0]?.key ?? '(none)'
 }
 
 /**

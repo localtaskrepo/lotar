@@ -187,6 +187,24 @@ describe('TaskPanel status badge vs explicit done policy (DEV-21 F2)', () => {
         expect(doing.classes()).toContain('badge--info')
     })
 
+    it('marks a status saved in another letter case as its configured spelling (DEV-2381)', async () => {
+        const state = { done_states: ['Shipped'], is_done: false, due_bucket: null, calendar_day: '2026-10-05' }
+        const saved = await panel('A-12', 'inprogress', { ...state, configured_status: 'InProgress' })
+        const badge = saved.find('[data-testid="task-panel-status-badge"]')
+        expect(badge.text()).toBe('inprogress')
+        expect(badge.attributes('data-kind')).toBe('active')
+        expect(badge.classes()).toContain('badge--info')
+        // A status picked in the panel wins over the loaded ticket's configured spelling.
+        ;(saved.vm as any).form.status = 'Todo'
+        await flushPromises()
+        expect(badge.attributes('data-kind')).toBe('open')
+
+        const inactive = (await panel('A-13', 'inactive', { ...state, configured_status: 'Inactive' })).find(
+            '[data-testid="task-panel-status-badge"]',
+        )
+        expect(inactive.attributes('data-kind')).toBe('open')
+    })
+
     it('badges a configured blocked status as danger (DEV-1522)', async () => {
         api.showConfig.mockImplementation(async (project?: string) => ({
             ...config(project ?? ''),

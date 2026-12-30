@@ -166,7 +166,13 @@
                   <span
                     class="status"
                     :data-status="t.status"
-                    :data-kind="statusKind(t.status, t.task_state?.is_done, projectWaitingStatesFor(projectOf(t.id)))"
+                    :data-kind="
+                      statusKind(
+                        configuredSpelling(t.status, t.task_state?.configured_status),
+                        t.task_state?.is_done,
+                        projectWaitingStatesFor(projectOf(t.id)),
+                      )
+                    "
                     ><span class="status-mark" aria-hidden="true"></span>{{ t.status }}</span
                   >
                 </template>
@@ -417,6 +423,7 @@ import UiCard from './UiCard.vue'
 import { useCompactLayout } from '../composables/useCompactLayout'
 import { sprintLabelOf, sprintStateClassOf } from '../composables/useSprintFormatting'
 import type { ColKey } from '../composables/useColumns'
+import { configuredSpelling } from '../utils/breakdown'
 import { statusKind } from '../utils/statusKind'
 import { projectWaitingStatesFor } from '../composables/useCompletionPolicy'
 import { useProjectNames } from '../composables/useProjectNames'

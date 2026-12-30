@@ -33,6 +33,7 @@ import { useTaskComments, type RequestScope } from './useTaskComments'
 import { useTaskStore } from './useTaskStore'
 import { applyTaskSnapshot, projectPrefixOfTaskId } from '../utils/text'
 import { recordsForTicket } from '../utils/recordFolders'
+import { configuredSpelling } from '../utils/breakdown'
 import { statusKind } from '../utils/statusKind'
 import { relationshipMutation } from '../utils/relationships'
 
@@ -411,7 +412,11 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         if (done) return 'badge--success'
         // DEV-1522: the same kind as the badge's mark, so red means a status
         // the project configures as waiting or blocked, never a name guess.
-        const kind = statusKind(form.status, false, projectWaitingStatesFor(form.project))
+        const kind = statusKind(
+            configuredSpelling(form.status, task.task_state?.configured_status),
+            false,
+            projectWaitingStatesFor(form.project),
+        )
         if (kind === 'blocked') return 'badge--danger'
         if (kind === 'active') return 'badge--info'
         return 'badge--muted'
