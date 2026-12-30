@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T06:11:44.479901+00:00
-modified: 2026-12-30T06:20:39.651318+00:00
+modified: 2026-12-30T06:34:22.711161+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -70,6 +70,7 @@ references:
 - attachment: sprints-before-light-1440.c272479120d1cb15f5ebef43af7d035b.png
 - attachment: sprints-before-light-1920.f029d69edd18b2ddaa6847ffda677836.png
 - attachment: sprints-before-light-390.a6f7b261dbc764312d84a107554eace3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bd1974fcd98fbf889ff7b5a5468c6337b2e3ba62b813601f2e790b56f5036ea
 description: |-
   On a 390 px wide window, the tooltip shown while dragging a row of an automatically sorted sprint or backlog is cut off at the right edge. Main has this too; found in the DEV-2360 review.
 
@@ -202,4 +203,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-30T06:34:22.711161+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bd1974fcd98fbf889ff7b5a5468c6337b2e3ba62b813601f2e790b56f5036ea
 fix_provider: claude

@@ -10,7 +10,7 @@
             :aria-sort="manual ? 'none' : ariaSort(col)"
             :data-column="col"
             @dragover.prevent="onColDragOver(col, $event)"
-            @drop.prevent="onColDrop(col, $event)"
+            @drop.prevent="onColDrop(col)"
           >
             <button
               :class="[

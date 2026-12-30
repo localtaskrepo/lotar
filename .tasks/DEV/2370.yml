@@ -1,15 +1,17 @@
 title: 'Config page: searching settings for ''tag colours'' finds nothing, though the setting is there'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T06:15:06.348451+00:00
-modified: 2026-12-30T06:17:37.209162+00:00
+modified: 2026-12-30T06:34:37.336655+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2366
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
 description: |-
   The search box on the Config page doesn't find the tag colour setting: `tag colours` and `colour` both answer "No settings match.", though the setting is on the page under **Tags & fields**.
 
@@ -54,3 +56,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T06:34:22.652298+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:34:37.336655+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a

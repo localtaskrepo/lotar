@@ -94,7 +94,9 @@ vi.mock('../components/FilterBar.vue', () => ({
 
 vi.mock('../components/ColumnsMenu.vue', () => ({
     default: {
-        template: '<div class="columns-menu"><slot name="trigger" /></div>',
+        props: ['options'],
+        template:
+            '<div class="columns-menu"><i v-for="option in options" :key="option.key" :data-option="option.key" /><slot name="trigger" /></div>',
     },
 }))
 
@@ -159,6 +161,7 @@ vi.mock('../composables/useSprintAnalytics', () => ({
 }))
 
 import SprintsList from '../pages/SprintsList.vue'
+import * as recordFolders from '../utils/recordFolders'
 
 function makeTask(id: string, sprints: number[]) {
     return {
@@ -268,7 +271,7 @@ describe('SprintsList column drag reorder (DEV-112)', () => {
         wrapper.unmount()
     })
 
-    it('tags sprint column drags with the sprints MIME plus text/plain', async () => {
+    it('starts a sprint column drag as a move that carries the column key', async () => {
         const wrapper = await mountSettled()
 
         const dt = makeDataTransfer()
@@ -276,7 +279,6 @@ describe('SprintsList column drag reorder (DEV-112)', () => {
         await titleButton.trigger('dragstart', { dataTransfer: dt })
 
         expect(dt.effectAllowed).toBe('move')
-        expect(dt.__store['application/x-lotar-sprints-col']).toBe('title')
         expect(dt.__store['text/plain']).toBe('title')
 
         wrapper.unmount()
@@ -307,6 +309,63 @@ describe('SprintsList column drag reorder (DEV-112)', () => {
         // Aborting never mutated the stored order (nothing was persisted).
         expect(localStorage.getItem('lotar.sprints.columnOrder')).toBeNull()
 
+        wrapper.unmount()
+    })
+
+    async function dragTicketOverStatusHeader(wrapper: ReturnType<typeof mount>) {
+        const dt = makeDataTransfer()
+        const row = wrapper.find('[data-sprint-id="backlog"] tr[data-task-id="PRJ-002"]')
+        const statusTh = wrapper.find('[data-sprint-id="1"] th[data-column="status"]')
+        await row.trigger('dragstart', { dataTransfer: dt })
+        await statusTh.trigger('dragover', { dataTransfer: dt, clientX: 0 })
+        return { dt, row, statusTh }
+    }
+
+    it('shows no column marker for a ticket row dragged over a header (DEV-2360)', async () => {
+        const wrapper = await mountSettled()
+
+        const { dt, row } = await dragTicketOverStatusHeader(wrapper)
+        expect(wrapper.findAll('.is-drag-over')).toHaveLength(0)
+
+        await row.trigger('dragend', { dataTransfer: dt })
+        expect(wrapper.findAll('.is-drag-over')).toHaveLength(0)
+
+        wrapper.unmount()
+    })
+
+    it('adds a ticket dropped on a header to the sprint and leaves the columns alone (DEV-2360)', async () => {
+        api.sprintAdd.mockReset().mockResolvedValue({ status: 'ok', modified: ['PRJ-002'], unchanged: [] })
+        const wrapper = await mountSettled()
+        const before = sprintHeaders(wrapper)
+
+        const { dt, statusTh } = await dragTicketOverStatusHeader(wrapper)
+        await statusTh.trigger('drop', { dataTransfer: dt, clientX: 0 })
+        await flushPromises()
+
+        expect(api.sprintAdd).toHaveBeenCalledTimes(1)
+        expect(api.sprintAdd).toHaveBeenCalledWith(expect.objectContaining({ sprint: 1, tasks: ['PRJ-002'] }))
+        expect(sprintHeaders(wrapper)).toEqual(before)
+        expect(localStorage.getItem('lotar.sprints.columnOrder')).toBeNull()
+        expect(wrapper.find('.columns-menu [data-option="status"]').exists()).toBe(true)
+        expect(wrapper.find('.columns-menu [data-option="PRJ-002"]').exists()).toBe(false)
+
+        wrapper.unmount()
+    })
+
+    it('refuses a ticket dropped on the header of a sprint that cannot hold it (DEV-2360)', async () => {
+        api.sprintAdd.mockReset()
+        const canHold = vi.spyOn(recordFolders, 'canHoldTask').mockReturnValue(false)
+        const wrapper = await mountSettled()
+
+        const { dt, statusTh } = await dragTicketOverStatusHeader(wrapper)
+        await statusTh.trigger('drop', { dataTransfer: dt, clientX: 0 })
+        await flushPromises()
+
+        expect(canHold).toHaveBeenCalledWith(1, 'PRJ-002')
+        expect(api.sprintAdd).not.toHaveBeenCalled()
+        expect(localStorage.getItem('lotar.sprints.columnOrder')).toBeNull()
+
+        canHold.mockRestore()
         wrapper.unmount()
     })
 

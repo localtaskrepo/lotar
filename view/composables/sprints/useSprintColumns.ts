@@ -45,7 +45,6 @@ export function useSprintColumns(sortContainer: (key: ColumnKey, sprint: number 
         onColDrop,
         onColDragEnd,
     } = useColumnDragReorder({
-        mime: 'application/x-lotar-sprints-col',
         columnOrder,
         onSort: (key) => sortContainer(key, sortingSprint),
     })

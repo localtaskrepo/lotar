@@ -3,9 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useColumnDragReorder } from '../composables/useColumnDragReorder'
 import type { ColKey } from '../composables/useColumns'
 
-const TASKS_MIME = 'application/x-lotar-col'
-const SPRINTS_MIME = 'application/x-lotar-sprints-col'
-
 function makeDataTransfer(initial: Record<string, string> = {}) {
     const store: Record<string, string> = { ...initial }
     return {
@@ -39,10 +36,10 @@ describe('useColumnDragReorder', () => {
         vi.useRealTimers()
     })
 
-    function setup(mime = TASKS_MIME, order: ColKey[] = ['id', 'title', 'status', 'priority', 'reporter', 'modified']) {
+    function setup(order: ColKey[] = ['id', 'title', 'status', 'priority', 'reporter', 'modified']) {
         const columnOrder = ref<ColKey[]>([...order])
         const onSort = vi.fn()
-        const dnd = useColumnDragReorder({ mime, columnOrder, onSort })
+        const dnd = useColumnDragReorder({ columnOrder, onSort })
         return { columnOrder, onSort, dnd }
     }
 
@@ -74,57 +71,47 @@ describe('useColumnDragReorder', () => {
         expect(columnOrder.value).toEqual(['modified', 'id', 'title', 'status', 'priority', 'reporter'])
     })
 
-    it('tags drag payloads with the parameterized MIME plus text/plain', () => {
-        for (const mime of [TASKS_MIME, SPRINTS_MIME]) {
-            const { dnd } = setup(mime)
-            const dt = makeDataTransfer()
-            dnd.onColDragStart('priority', makeEvent({ dataTransfer: dt }))
-            expect(dt.effectAllowed).toBe('move')
-            expect(dt.__store[mime]).toBe('priority')
-            expect(dt.__store['text/plain']).toBe('priority')
-            expect(dnd.draggingCol.value).toBe('priority')
-            expect(dnd.dragOverCol.value).toBeNull()
-            expect(dnd.dragOverPos.value).toBe('before')
-        }
+    it('starts a drag with the column key as its data, which Firefox needs to drag at all', () => {
+        const { dnd } = setup()
+        const dt = makeDataTransfer()
+        dnd.onColDragStart('priority', makeEvent({ dataTransfer: dt }))
+        expect(dt.effectAllowed).toBe('move')
+        expect(dt.__store).toEqual({ 'text/plain': 'priority' })
+        expect(dnd.draggingCol.value).toBe('priority')
+        expect(dnd.dragOverCol.value).toBeNull()
+        expect(dnd.dragOverPos.value).toBe('before')
     })
 
-    it('reads its own MIME first and falls back to text/plain on drop', () => {
-        const { columnOrder, dnd } = setup()
+    it.each([
+        ['a ticket row', { 'text/plain': 'AAA-1' }],
+        ['text that names a column', { 'text/plain': 'modified' }],
+        ['a link', { 'text/uri-list': 'https://example.com/', 'text/plain': 'https://example.com/' }],
+        ['a file', {}],
+    ])('ignores %s dragged over and dropped on a header', (_what, data: Record<string, string>) => {
+        const { columnOrder, onSort, dnd } = setup()
+        const original = columnOrder.value
+        const event = makeEvent({
+            dataTransfer: makeDataTransfer(data),
+            currentTarget: makeTarget({ left: 100, width: 200 }),
+            clientX: 299,
+        })
 
-        // Own MIME wins over the text/plain fallback.
-        const ownMime = makeDataTransfer({ [TASKS_MIME]: 'priority', 'text/plain': 'title' })
-        dnd.onColDragOver(
-            'status',
-            makeEvent({ dataTransfer: ownMime, currentTarget: makeTarget({ left: 100, width: 200 }), clientX: 0 }),
-        )
-        dnd.onColDrop('status', makeEvent({ dataTransfer: ownMime }))
-        expect(columnOrder.value.indexOf('priority')).toBeLessThan(columnOrder.value.indexOf('status'))
-        expect(columnOrder.value.indexOf('title')).toBeLessThan(columnOrder.value.indexOf('status'))
+        dnd.onColDragOver('status', event)
+        expect(dnd.dragOverCol.value).toBeNull()
+        expect(dnd.dragOverPos.value).toBe('before')
 
-        // A foreign table's MIME tag alone is not accepted...
-        const foreignOnly = makeDataTransfer({ [SPRINTS_MIME]: 'modified' })
-        const afterForeign = columnOrder.value
-        dnd.onColDrop('id', makeEvent({ dataTransfer: foreignOnly }))
-        expect(columnOrder.value).toBe(afterForeign)
+        dnd.onColDrop('status')
+        expect(columnOrder.value).toBe(original)
 
-        // ...but the shared text/plain fallback still carries the drag.
-        const plainOnly = makeDataTransfer({ 'text/plain': 'modified' })
-        dnd.onColDragOver(
-            'id',
-            makeEvent({ dataTransfer: plainOnly, currentTarget: makeTarget({ left: 100, width: 200 }), clientX: 0 }),
-        )
-        dnd.onColDrop('id', makeEvent({ dataTransfer: plainOnly }))
-        expect(columnOrder.value.indexOf('modified')).toBeLessThan(columnOrder.value.indexOf('id'))
-
-        const empty = makeDataTransfer()
-        const before = columnOrder.value
-        dnd.onColDrop('title', makeEvent({ dataTransfer: empty }))
-        expect(columnOrder.value).toBe(before)
+        // No column was dragged, so the next header click sorts.
+        dnd.onHeaderActivate('title')
+        expect(onSort).toHaveBeenCalledWith('title')
     })
 
     it('computes before/after from the pointer position against the target midpoint', () => {
         const { dnd } = setup()
         const target = makeTarget({ left: 100, width: 200 }) // midpoint x = 200
+        dnd.onColDragStart('id', makeEvent({ dataTransfer: makeDataTransfer() }))
 
         dnd.onColDragOver('title', makeEvent({ currentTarget: target, clientX: 199 }))
         expect(dnd.dragOverCol.value).toBe('title')
@@ -151,7 +138,7 @@ describe('useColumnDragReorder', () => {
             'status',
             makeEvent({ dataTransfer: dt, currentTarget: makeTarget({ left: 100, width: 200 }) }),
         )
-        dnd.onColDrop('status', makeEvent({ dataTransfer: dt }))
+        dnd.onColDrop('status')
 
         expect(dnd.draggingCol.value).toBeNull()
         expect(dnd.dragOverCol.value).toBeNull()

@@ -105,6 +105,22 @@ describe('TaskTable', () => {
         expect(savedOrder.indexOf('priority')).toBeLessThan(savedOrder.indexOf('status'))
     })
 
+    it('leaves the columns alone when a link is dragged over and dropped on a header (DEV-2360)', async () => {
+        const wrapper = mount(TaskTable, { props: { tasks, projectKey: 'PRJ' } })
+        const labels = () => wrapper.findAll('button.header-button .header-button__label').map((n) => n.text())
+        const before = labels()
+        const statusTh = wrapper.get('th[data-column="status"]')
+
+        const dt = makeDataTransfer()
+        dt.setData('text/plain', 'https://example.com/')
+        await statusTh.trigger('dragover', { dataTransfer: dt, clientX: 0 })
+        expect(wrapper.find('.is-drag-over').exists()).toBe(false)
+
+        await statusTh.trigger('drop', { dataTransfer: dt, clientX: 0 })
+        expect(labels()).toEqual(before)
+        expect(localStorage.getItem('lotar.taskTable.columnOrder::PRJ')).toBeNull()
+    })
+
     it('uses per-project sort keys', async () => {
         localStorage.clear()
         const w1 = mount(TaskTable, { props: { tasks, projectKey: 'P1' } })

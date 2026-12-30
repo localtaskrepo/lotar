@@ -2,8 +2,6 @@ import { ref, type Ref } from 'vue'
 import type { ColKey } from './useColumns'
 
 export interface UseColumnDragReorderOptions {
-    /** MIME type tagging this table's column drags; drops read it first, then fall back to text/plain. */
-    mime: string
     /** The caller's useColumns() columnOrder ref; a reorder assigns the next full order array to it. */
     columnOrder: Ref<ColKey[]>
     /** Sort callback fired by header activation once the post-drag click guard allows it. */
@@ -15,12 +13,14 @@ const DRAG_SORT_GUARD_MS = 250
 
 /**
  * Shared column drag-reorder behavior for task tables (DEV-112).
- * Owns drag indicator state, the 250ms post-drag click guard, MIME-tagged
- * drag payloads, before/after drop positioning, and reorder semantics over
- * the caller's useColumns() columnOrder (hidden columns keep their slots).
+ * Owns drag indicator state, the 250ms post-drag click guard,
+ * before/after drop positioning, and reorder semantics over the caller's
+ * useColumns() columnOrder (hidden columns keep their slots). Headers also
+ * receive other drags (a ticket row, a link, a file): only a drag that started
+ * on one of these headers, `draggingCol`, marks or moves a column (DEV-2360).
  */
 export function useColumnDragReorder(options: UseColumnDragReorderOptions) {
-    const { mime, columnOrder, onSort } = options
+    const { columnOrder, onSort } = options
 
     const draggingCol = ref<ColKey | null>(null)
     const dragOverCol = ref<ColKey | null>(null)
@@ -50,7 +50,7 @@ export function useColumnDragReorder(options: UseColumnDragReorderOptions) {
         if (event.dataTransfer) {
             event.dataTransfer.effectAllowed = 'move'
             try {
-                event.dataTransfer.setData(mime, col)
+                // Never read back; Firefox starts no drag without data.
                 event.dataTransfer.setData('text/plain', col)
             } catch {
                 // ignore
@@ -59,6 +59,7 @@ export function useColumnDragReorder(options: UseColumnDragReorderOptions) {
     }
 
     function onColDragOver(col: ColKey, event: DragEvent) {
+        if (!draggingCol.value) return
         dragOverCol.value = col
         const target = event.currentTarget as HTMLElement | null
         if (!target) {
@@ -74,13 +75,10 @@ export function useColumnDragReorder(options: UseColumnDragReorderOptions) {
         dragOverPos.value = event.clientX <= mid ? 'before' : 'after'
     }
 
-    function onColDrop(target: ColKey, event: DragEvent) {
-        const source = event.dataTransfer?.getData(mime) || event.dataTransfer?.getData('text/plain') || ''
-        if (source) moveColumn(source as ColKey, target, dragOverPos.value)
-        draggingCol.value = null
-        dragOverCol.value = null
-        dragOverPos.value = 'before'
-        lastDragAt.value = Date.now()
+    function onColDrop(target: ColKey) {
+        if (!draggingCol.value) return
+        moveColumn(draggingCol.value, target, dragOverPos.value)
+        onColDragEnd()
     }
 
     function onColDragEnd() {
