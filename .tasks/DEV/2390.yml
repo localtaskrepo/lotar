@@ -1,15 +1,15 @@
 title: 'MCP: editing, deleting or restoring a comment answers ''Internal error'' when lotar only refuses it, such as on an archived ticket'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T12:04:33.001438+00:00
-modified: 2026-12-30T12:16:38.247181+00:00
+modified: 2026-12-30T12:35:49.221229+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-2389
+  - DEV-1523
 comments:
 - date: 2026-12-30T12:12:08.052967+00:00
   author: claude
@@ -67,9 +67,45 @@ comments:
       reason: judged from the old code
     next: Merge
   job: job-20261230T121219.749Z-16
+- date: 2026-12-30T12:35:10.705348+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2390` is in `main`.
+
+    - Rebase onto `main` changed nothing (`5b6906d22f5b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `5b6906d22f5b`: https://github.com/localtaskrepo/lotar/actions/runs/52748225454
+    - Fast-forwarded `main` to `5b6906d22f5b`
+    - Amended the pending `.tasks` changes into the merged commit: `d47481f819c9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d47481f81
+      what: 'DEV-2390 MCP: editing, deleting or restoring a comment answers ''Internal error'' when lotar only refuses it, such as on an archived ticket'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748225454'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748225454'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52748225454'
+- date: 2026-12-30T12:35:45.556227+00:00
+  author: automation
+  text: DEV-2390 is on main (`@localtaskrepo/lotar` at `d47481f81`, `step lotar` at `d47481f81`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d47481f819c9e4a3a6d14cf570e9b3ceeeaf1e86
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cccce48a198d3ae764c0880f08bdf8a0b474535da0a4ba24da4146c19efcfd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84b116f728a863db23f0bec24b45f06f8c0deb52d40d655dbbadfdae9dfb8f0c
+releases:
+- 34
 description: |-
   MCP `task_comment_update`, `task_comment_delete` and `task_comment_restore` answer an ordinary refusal with the protocol error `-32603 Internal error`. An agent reads that as a server fault. The reason, which often says what to do ("restore it first"), is only in `error.data.message`. Found in the spare pass DEV-2389.
 
@@ -101,6 +137,8 @@ description: |-
 tags:
 - mcp
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T12:04:34.850049+00:00
   actor: claude
@@ -190,5 +228,49 @@ history:
     new: '@merge'
   - field: tags
     old: mcp, spare, review-passed
+    new: mcp, spare
+- at: 2026-12-30T12:35:11.991080+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: mcp, spare
+    new: mcp, spare, live-pending
+- at: 2026-12-30T12:35:45.111676+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T12:35:45.304495+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T12:35:45.793174+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T12:35:46.306978+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: mcp, spare, live-pending
+    new: mcp, spare, live-closing
+- at: 2026-12-30T12:35:47.378799+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T12:35:48.967398+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T12:35:49.221229+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: mcp, spare, live-closing
     new: mcp, spare
 fix_provider: claude

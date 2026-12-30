@@ -25,7 +25,7 @@ targeted actions from a dry run. The UI mirrors the CLI flags (paths, include/ex
 modified-only, strip attributes, and re-anchor), but lets you pick individual findings to apply. On a [hub](serve.md#hub), pick a project first: the scan runs in
 that project's repository.
 
-`lotar scan [PATH ...]` accepts zero or more paths. With none, it walks from the repository root using the same workspace detection as other commands.
+`lotar scan [PATH ...]` accepts zero or more paths. With none, it scans the current folder and the folders below it, so run it from the repository root to cover the whole repository.
 
 ## When to reach for scan
 
@@ -113,7 +113,7 @@ Scan reads UTF-8. It finds no TODO in a source file in another encoding (Latin-1
 | `dry_run` | `true` for a preview that wrote nothing |
 | `count` | Number of findings |
 | `summary` | How many findings have each `status`: `created`, `updated`, `skipped` and `failed` |
-| `findings` | One entry per TODO comment: `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` ([below](#finding-status)), `task_id` (the created task or the existing one, or `null`) and `message` (why it failed or was skipped, or `null`) |
+| `findings` | One entry per TODO comment: `file` (the same path as in the ticket's [code reference](#inline-metadata-and-anchor-hygiene), also in the lists below), `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` ([below](#finding-status)), `task_id` (the created task or the existing one, or `null`) and `message` (why it failed or was skipped, or `null`) |
 | `warnings` | Reference updates that failed after the findings were processed |
 | `partial_files` | One entry per [file read only in part](#files-read-only-in-part): `file` and `lines`, the line numbers where reading stopped. The REST scan leaves the field out when there are none |
 | `unread_files` | One entry per [file scan can't read](#files-scan-cant-read): `file` and `reason`. The REST scan leaves the field out when there are none |
@@ -136,7 +136,7 @@ With `--dry-run` each comment gets the status the real run would give it, and no
 - The ticket's title is the comment's text after the signal word and its separator (`:`, `,`, `-`), without its `[key=value]` blocks, whether or not `scan.strip_attributes` keeps them in the source. Other brackets (`[not metadata]`, `arr[0]`) stay. The separator may also follow the blocks: `TODO [tag=ui]: fix y` gets the title `fix y`. A comment with no other text gets the title `TODO in <file>:<line>`. The findings a scan lists (JSON output, REST, Scan page) show the comment's text as written, and titles of existing tickets don't change.
 - Mixed time/point effort values are rejected. Supported units include minutes/hours/days/weeks (`1h 30m`, `90m`) or points (`3pt`).
 - `--strip-attributes <true|false>` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved. A removed block takes the spaces next to it along: one space stays before following text or a closing `*/` or `-->`, none at the line's end or before a `:` or `,` right behind the block (`TODO [tag=ui]: x` becomes `TODO (ABC-1): x`).
-- Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`. Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.
+- Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`, with the path relative to the repository root, whatever folder scan runs in. With `--tasks-dir` from outside any repository, that is the root of the repository the tasks belong to. A file outside that repository, given by a relative path, keeps the path as given. Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.
 - With `scan.enable_mentions` on (the default), bare known-ID mentions in comments — lines carrying an existing ticket key without any signal word — are tracked through the same anchor refresh. Mentions never create tasks: unknown or external ticket keys are skipped, mention tracking never rewrites source text, and keys inside quoted strings or executable code do not count because discovery shares the same quote-aware comment recognizer.
 - Anchor refresh replaces stale locations only within the intended file, retaining repeated live hits, other-file references, links, and metadata on mixed reference entries. Every CLI scan repairs drifted anchors (moved lines, simple git renames), and `--dry-run` lists them without writing; when scan paths are given, only anchors under those paths are touched.
 - `--reanchor` additionally removes dead anchors: the anchored file no longer exists (and was not renamed) or no longer mentions the task ID in any comment. Anchors at live mentions in any file are kept, and links, repository files, attachments and Jira/GitHub references are never removed; on a mixed reference entry only the `code` value is cleared. With `--dry-run`, scan also lists what it would remove. The REST scan (`POST /api/scan/run`) applies the same pass only when `reanchor: true`.

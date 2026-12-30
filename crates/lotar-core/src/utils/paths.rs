@@ -69,3 +69,41 @@ pub fn repo_relative_display(path: &Path) -> String {
     }
     path.display().to_string()
 }
+
+/// The path of a scanned file in code references, findings and titles
+/// (DEV-2392). A relative `path` counts from the working folder and is written
+/// relative to the repository that folder is in, else to the one the code of
+/// `tasks_dir` is in. In neither, it stays as given.
+pub fn scanned_file_display(path: &Path, tasks_dir: &Path) -> String {
+    from_working_repo(path, tasks_dir).map_or_else(|| repo_relative_display(path), |relative| relative.display().to_string())
+}
+
+fn from_working_repo(path: &Path, tasks_dir: &Path) -> Option<PathBuf> {
+    if path.is_absolute() {
+        return None;
+    }
+    let cwd = std::env::current_dir().ok()?;
+    let given = cwd.join(path);
+    let real = std::fs::canonicalize(&given).ok()?;
+    // Behind a symlink, `..` is the parent of the folder the link names.
+    let file = Some(without_dots(&given)).filter(|file| std::fs::canonicalize(file).is_ok_and(|same| same == real)).unwrap_or(real);
+    [crate::utils::git::find_repo_root(&cwd), crate::workspace::code_repo_root(tasks_dir)]
+        .into_iter()
+        .flatten()
+        .find_map(|root| crate::utils::git::repo_relative_path(&root, &file))
+}
+
+/// `path` with its `.` and `..` parts resolved by name, not on disk.
+pub fn without_dots(path: &Path) -> PathBuf {
+    let mut resolved = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            part => resolved.push(part),
+        }
+    }
+    resolved
+}

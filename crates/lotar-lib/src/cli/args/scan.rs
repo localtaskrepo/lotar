@@ -2,7 +2,7 @@ use clap::Args;
 
 #[derive(Args)]
 pub struct ScanArgs {
-    /// One or more paths to scan; if omitted, defaults to current project or '.'
+    /// Files or folders to scan; without any, the current folder and the folders below it
     pub paths: Vec<String>,
 
     /// Include specific file extensions

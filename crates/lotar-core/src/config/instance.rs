@@ -18,7 +18,7 @@
 use crate::config::persistence;
 use crate::config::types::{ConfigError, GlobalConfig, ServeFolders};
 use std::collections::{BTreeMap, HashMap};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
 /// Names the instance's tasks folder for a process the instance didn't run in.
@@ -529,16 +529,7 @@ pub fn repo_tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> 
 pub fn registered_path(local_root: &Path, name: &str) -> Option<PathBuf> {
     let entries = repo_entries(local_root, registry_root(local_root).as_deref(), cli_config());
     let entry = entries.get(name)?;
-    let mut path = PathBuf::new();
-    for part in (RepoEntry { raw: entry.raw.clone(), base: canonical(&entry.base) }).path().ok()?.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                path.pop();
-            }
-            part => path.push(part),
-        }
-    }
+    let mut path = crate::utils::paths::without_dots(&RepoEntry { raw: entry.raw.clone(), base: canonical(&entry.base) }.path().ok()?);
     if path.ends_with(".tasks") {
         path.pop();
     }

@@ -11,6 +11,7 @@ use crate::services::scan_anchor_service::{AnchorPassOptions, AnchorWriter, DEFA
 use crate::services::scan_service::{
     EXTERNAL_KEY, FindingCheck, STATUS_CREATED, STATUS_FAILED, STATUS_SKIPPED, local_task_exists, refresh_status, update_summary,
 };
+use crate::utils::paths::scanned_file_display;
 use crate::utils::scan::{
     ScanConfigSnapshot, configured_line_scanner, merge_signal_words, replace_line_contents, scan_config_from_manager, validate_source_write, write_source,
 };
@@ -63,7 +64,7 @@ impl FindingRun<'_> {
         }
 
         validate_source_write(&entry.file_path)?;
-        let rel = crate::utils::paths::repo_relative_display(&entry.file_path);
+        let rel = scanned_file_display(&entry.file_path, &self.resolver.path);
         let add_args = crate::cli::AddArgs {
             // Same title as the REST scan, never an empty one (DEV-285).
             title: crate::services::scan_service::coerce_entry_title(&entry.title, &rel, entry.line_number),
@@ -260,7 +261,7 @@ impl CommandHandler for ScanHandler {
                 });
                 update_summary(&mut summary, outcome.status);
                 findings.push(serde_json::json!({
-                    "file": entry.file_path,
+                    "file": scanned_file_display(&entry.file_path, &_resolver.path),
                     "line": entry.line_number,
                     "title": entry.title,
                     "key": (!entry.uuid.is_empty()).then_some(&entry.uuid),
@@ -299,8 +300,8 @@ impl CommandHandler for ScanHandler {
                 "summary": summary,
                 "findings": findings,
                 "warnings": warnings,
-                "partial_files": partial_files.iter().map(|partial| serde_json::json!({ "file": partial.file_path, "lines": partial.lines })).collect::<Vec<_>>(),
-                "unread_files": unread_files.iter().map(|unread| serde_json::json!({ "file": unread.file_path, "reason": unread.reason })).collect::<Vec<_>>(),
+                "partial_files": partial_files.iter().map(|partial| serde_json::json!({ "file": scanned_file_display(&partial.file_path, &_resolver.path), "lines": partial.lines })).collect::<Vec<_>>(),
+                "unread_files": unread_files.iter().map(|unread| serde_json::json!({ "file": scanned_file_display(&unread.file_path, &_resolver.path), "reason": unread.reason })).collect::<Vec<_>>(),
             }));
         } else {
             for warning in &warnings {
@@ -430,7 +431,14 @@ impl ScanHandler {
         // Listed again: the scan may have started a project.
         let projects = crate::utils::project::workspace_prefixes(&resolver.path);
         let line_scanner = configured_line_scanner(&projects, ctx.config.scan_ticket_patterns.as_deref(), ctx.config.scan_enable_ticket_words, &[], &[]);
-        let repo_root = std::env::current_dir().ok().and_then(|cwd| crate::utils::git::find_repo_root(&cwd));
+        // From outside any repository, the references of the paths given in the
+        // tasks' repository count from its root (DEV-2392).
+        let tasks_repo = || {
+            let root = std::fs::canonicalize(crate::workspace::code_repo_root(&resolver.path)?).ok()?;
+            let holds = |path: &PathBuf| std::fs::canonicalize(path).is_ok_and(|path| path.starts_with(&root));
+            (!scope.is_empty() && scope.iter().all(holds)).then_some(root)
+        };
+        let repo_root = std::env::current_dir().ok().and_then(|cwd| crate::utils::git::find_repo_root(&cwd)).or_else(tasks_repo);
         let report = run_anchor_pass(
             writer,
             &line_scanner,

@@ -8,7 +8,7 @@ use crate::services::scan_anchor_service::{AnchorPassOptions, AnchorWriter, DEFA
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::types::{CustomFields, custom_value_string};
-use crate::utils::paths::repo_relative_display;
+use crate::utils::paths::scanned_file_display;
 use crate::utils::scan::{
     InlineAttrs, ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, replace_line_contents, scan_config_from_manager,
     strip_bracket_attributes, validate_source_write, write_source,
@@ -192,10 +192,14 @@ impl ScanService {
             all_results.extend(results);
             all_mentions.extend(mentions);
             partial_files.extend(
-                scan.partial_files().iter().map(|partial| ScanPartialFile { file: repo_relative_display(&partial.file_path), lines: partial.lines.clone() }),
+                scan.partial_files()
+                    .iter()
+                    .map(|partial| ScanPartialFile { file: scanned_file_display(&partial.file_path, &resolver.path), lines: partial.lines.clone() }),
             );
             unread_files.extend(
-                scan.unread_files().iter().map(|unread| ScanUnreadFile { file: repo_relative_display(&unread.file_path), reason: unread.reason.clone() }),
+                scan.unread_files()
+                    .iter()
+                    .map(|unread| ScanUnreadFile { file: scanned_file_display(&unread.file_path, &resolver.path), reason: unread.reason.clone() }),
             );
         }
         partial_files.sort_by(|a, b| a.file.cmp(&b.file));
@@ -234,7 +238,7 @@ impl ScanService {
         };
 
         for entry in all_results {
-            let rel_path = repo_relative_display(&entry.file_path);
+            let rel_path = scanned_file_display(&entry.file_path, &resolver.path);
             if !is_target(&target_keys, &rel_path, &entry) {
                 continue;
             }
@@ -395,7 +399,7 @@ impl ScanService {
         // create tasks and never edit source; they only anchor existing tasks.
         // Runs after the entry loop so tasks created in this run are anchored too.
         for mention in all_mentions {
-            let rel_path = repo_relative_display(&mention.file_path);
+            let rel_path = scanned_file_display(&mention.file_path, &resolver.path);
             if !is_target(&target_keys, &rel_path, &mention) {
                 continue;
             }

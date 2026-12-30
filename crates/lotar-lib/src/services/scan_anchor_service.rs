@@ -28,7 +28,7 @@ use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::storage::{TaskFilter, TaskId, moves};
 use crate::types::ReferenceEntry;
-use crate::utils::paths::repo_relative_display;
+use crate::utils::paths::{repo_relative_display, scanned_file_display};
 use crate::utils::scan::{CodeReferenceRefresh, dedupe_code_references, is_user_attached, refresh_code_reference};
 use crate::utils::time;
 use std::collections::HashMap;
@@ -75,7 +75,7 @@ impl AnchorWriter {
         for other in std::iter::once(&task_id).chain(&task.moved_from).filter(|other| *other != key) {
             mentions.merge(line_scanner.key_mentions(path, contents, other));
         }
-        let code_ref = format!("{}#{line}", repo_relative_display(path));
+        let code_ref = format!("{}#{line}", scanned_file_display(path, &self.storage.root_path));
         let mut refresh = CodeReferenceRefresh::default();
         self.mutate(&task_id, |fresh| {
             refresh = refresh_code_reference(&mut fresh.references, &code_ref, &mentions, &fresh.history);
