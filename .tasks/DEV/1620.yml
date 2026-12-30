@@ -1,16 +1,62 @@
 title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@triage'
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-30T18:10:54.985349+00:00
+modified: 2026-12-30T18:16:27.069948+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
   - DEV-1611
   parent: DEV-1335
+comments:
+- date: 2026-12-30T18:16:22.435485+00:00
+  author: claude
+  text: |-
+    **Much faster, but not proven: one of 26 calls took 342 ms, and the Mac was at load 10-13, not about 40.**
+
+    - **Installed:** `lotar 0.18.0-next.108`, which contains DEV-1611 (`32ec9887a`). The server doesn't report its own build, so I couldn't confirm it runs this one.
+    - **Measured** 2026-12-30 10:15 PST with `curl` on `http://10.0.0.10:19305` (the server doesn't listen on localhost), one call at a time.
+    - **`/api/jobs?active=true&limit=50&tickets=true`** (was 2.6-3.5 s)
+      - Five calls: 53, 58, 72, 54, 126 ms
+      - Eight more: 51-95 ms
+    - **`/api/jobs?limit=50`** (was 3.2-3.5 s)
+      - Five calls: **342**, 297, 241, 224, 224 ms
+      - Eight more: 163-236 ms
+    - **What is left:** `limit=50` has little room below 300 ms, so it may go over at load 40. Both known candidates are still in the code: `config_fingerprint` in `crates/lotar-core/src/config/resolution.rs` and `job_slots` in `crates/lotar-agent/src/services/agent_queue_service.rs`. I didn't profile which one costs the time.
+    - No files changed.
+  report:
+    checks:
+    - command: curl /api/jobs?active=true&limit=50&tickets=true, under 300 ms at load 10-13
+      result: passed
+    - command: curl /api/jobs?limit=50, under 300 ms at load 10-13
+      result: failed
+      reason: 1 of 13 calls took 342 ms
+    - command: both requests at load about 40
+      result: not_run
+      reason: the Mac's load was only 10-13
+- date: 2026-12-30T18:16:24.034610+00:00
+  author: claude
+  text: |-
+    Accept the /api/jobs speed as good enough? It was 3 s; now the running list takes 51-126 ms and the history 163-342 ms, at load 10-13. The 300 ms goal at load 40 is not proven.
+
+    Options:
+    - accept: Yes, close this ticket
+    - recheck: Measure again when load is about 40 (recommended)
+    - speed-up: File a ticket to make the history faster
+  question:
+    options:
+    - key: accept
+      label: Yes, close this ticket
+    - key: recheck
+      label: Measure again when load is about 40
+    - key: speed-up
+      label: File a ticket to make the history faster
+    recommended: recheck
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -21,9 +67,9 @@ description: |-
 
   ## Done when
 
-  - [ ] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
+  - [x] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
   - [ ] Both requests, five times each with curl against port 19305 at load about 40, answer in under 300 ms; the times are in a comment here.
-  - [ ] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
+  - [x] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
 history:
 - at: 2026-12-30T18:10:54.885402+00:00
   actor: claude
@@ -39,3 +85,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T18:14:20.338763+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
+- at: 2026-12-30T18:16:23.510027+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-30T18:16:25.204053+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-30T18:16:26.472887+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-30T18:16:27.069948+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+fix_provider: claude

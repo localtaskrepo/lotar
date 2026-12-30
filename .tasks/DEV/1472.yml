@@ -1,11 +1,10 @@
 title: 'Check DEV-1432: the release opened after v0.17.0 is Blocked with a due date, not parked'
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-19T20:24:02.552483+00:00
-modified: 2026-12-30T18:10:53.751140+00:00
+modified: 2026-12-30T18:14:26.468972+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -13,6 +12,26 @@ relationships:
   related:
   - DEV-1432
   - DEV-1410
+  - DEV-1523
+comments:
+- date: 2026-12-30T18:14:16.104966+00:00
+  author: claude
+  text: |-
+    Check passed: the release ticket opened after v0.17.0 is Blocked with a due date, and repo health lists no parked release ticket.
+
+    - **Release v0.18.0** (DEV-1523) was opened 2026-12-21 as Blocked, tag `waits`, due 2026-12-28, unassigned (`dcabf7747`). Its date then started `@fix`, as planned
+    - **Now:** Blocked again, tag `waits`, due 2027-01-02 10:30 UTC, for the harnessmux 3-day hold
+    - **Repo health:** `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` prints no `[parked:tickets]` line. It exits 1 for two other things: merged branch `agent/DEV-1471` can be deleted, and 1 open Dependabot alert
+    - No files changed, no commit
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar (no [parked:tickets] line)
+      result: passed
+    - command: DEV-1523 Blocked with a due date
+      result: passed
+  job: job-20261230T181216.066Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a34dd3d3aef0cb1dca221ce30a0cfdc0d27965ebdfabcbab8d01d6da724f635
 description: 'Found: DEV-1432 changed the release guide and skill to open the next release ticket Blocked, tag waits, with a due date. Check: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar lists no Release v ticket under [parked:tickets], and the ticket opened after v0.17.0 (Release v0.18.0) is Blocked with a due date. Done when both hold.'
 tags:
 - health
@@ -48,3 +67,22 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T18:12:32.353306+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a34dd3d3aef0cb1dca221ce30a0cfdc0d27965ebdfabcbab8d01d6da724f635
+- at: 2026-12-30T18:14:16.875708+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T18:14:26.468972+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

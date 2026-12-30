@@ -1,0 +1,94 @@
+title: 'Task panel and Calendar hover card: a long word such as a test name or URL runs off the edge and is cut'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T18:28:42.638283+00:00
+modified: 2026-12-30T18:30:47.261055+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2438
+  - DEV-2275
+references:
+- attachment: task-panel-before-light-1440.f869829bb5c046b0c7cea236c8527be4.png
+- attachment: task-panel-before-light-390.5bc8f016bb253d6d84a59de1c88fe474.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfcb6c2a70b8480bfb6067ddc54391168242b833ed799ed6c3b8d4fca1b76e44
+description: |-
+  A long word without spaces, such as a test name, a path or a URL, doesn't wrap in the task panel. The rest of it runs past the edge of the screen and can't be read there. This repo's own tickets have such names in their titles, for example DEV-2275.
+
+  ## Evidence
+
+  Headless Chromium on `0.18.0-next.108`, a scratch project, the title "Flaky test: checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run hits its 60 s wait":
+
+  - **Panel title** (`/task/ABC-5`): the heading ends at 1538 px on a 1440 px wide screen, 866 px on 768 px and 738 px on 390 px. The page doesn't scroll sideways, so the end is lost.
+  - **Description and comments**: at 390 px the same name in the description ends at 516 px (inline code at 593 px) and in a comment at 513 px. A long URL in the description also leaves its box at 1440 px.
+  - **Calendar hover card**: the title ends at 609 px in a card whose right edge is at 286 to 386 px, and is cut there.
+
+  The task table, Boards, Sprints, Releases and Dependencies showed no such problem.
+
+  Cause, from the CSS (not yet tried): `.task-panel__title h2` in `view/components/TaskPanel.vue`, `.markdown-content` in `view/components/MarkdownContent.vue` and `.task-hover-card__title` in `view/components/TaskHoverCardBody.vue` have no `overflow-wrap: anywhere`, which other views set.
+
+  ## Done when
+
+  - [ ] At 390, 768 and 1440 px the whole title is readable in the task panel's header, and no part of it lies under the header buttons.
+  - [ ] Long words, URLs and inline code in descriptions and comments wrap inside their box at the same widths.
+  - [ ] The Calendar's hover card shows the whole title inside the card.
+  - [ ] Code blocks, tables and Mermaid diagrams look as before: ordinary words in table cells don't break in the middle.
+  - [ ] Ordinary titles and text wrap between words as before.
+  - [ ] A smoke test with a long test name in the title, description and a comment fails before the fix and passes after it.
+  - [ ] Before and after screenshots in light and dark, as skill `ui-review` says.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T18:28:44.213737+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2275"]}'
+- at: 2026-12-30T18:28:44.706010+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T18:28:45.652954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1440.f869829bb5c046b0c7cea236c8527be4.png
+- at: 2026-12-30T18:28:45.922869+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-390.5bc8f016bb253d6d84a59de1c88fe474.png
+- at: 2026-12-30T18:28:46.130752+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T18:30:01.271738+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T18:30:01.781616+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T18:30:40.942478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T18:30:47.261055+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfcb6c2a70b8480bfb6067ddc54391168242b833ed799ed6c3b8d4fca1b76e44

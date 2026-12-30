@@ -1,18 +1,91 @@
 title: 'Dependabot alerts: open'
-status: InProgress
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T18:09:03.953725+00:00
-modified: 2026-12-30T18:10:03.694310+00:00
+modified: 2026-12-30T18:28:54.508039+00:00
 effort: 1.71pt
 relationships:
   related:
   - DEV-705
   - DEV-2425
+  - DEV-2438
+comments:
+- date: 2026-12-30T18:12:27.204497+00:00
+  author: claude
+  text: |-
+    The one open alert is fixed by a lockfile update; it closes once this is pushed.
+
+    - Alert 79, `GHSA-p9q2-3w37-w9wr` (medium, development only): `minimatch` could use excessive CPU on crafted patterns. Fixed from `11.0.25`.
+    - `package-lock.json`: `minimatch` `11.0.23` to `11.0.28`, within the existing range. No other package moved.
+    - `11.0.28` is the newest release older than the 3-day wait. `supply-chain.ts` exit 0; `npm audit` finds 0 vulnerabilities.
+    - No overlap with main; it merges cleanly.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 23702eb19
+      what: minimatch 11.0.23 to 11.0.28 in package-lock.json
+    checks:
+    - command: supply-chain.ts
+      result: passed
+    - command: npm audit
+      result: passed
+    - command: npm audit signatures
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its parts run in parallel
+    - command: npm run test:changed
+      result: passed
+      reason: no spec maps to the lockfile
+    - command: vitest, 3 UI specs
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, merge and push; then rerun the check command (GitHub closes the alert some minutes after the push)
+  job: job-20261230T180905.245Z-1
+- date: 2026-12-30T18:15:55.651682+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `23702eb19` against `main`, recent lockfile history, DEV-705, DEV-2425 and the owner's patch verification rules. No findings or new tickets.
+    - Only `package-lock.json:6144` changed. Alert 79 affects `minimatch 11.0.23` and is fixed from `11.0.25`. All paths in `npm ls minimatch` use `11.0.28`, the newest release past the three-day wait.
+    - GitHub and `repos.ts` still show one alert on main. Added `continues` for verification after push.
+  report:
+    checks:
+    - command: worktree.ts create
+      result: passed
+    - command: supply-chain.ts --file package-lock.json main
+      result: passed
+    - command: npm audit
+      result: passed
+      reason: 0 vulnerabilities
+    - command: npm audit signatures
+      result: passed
+      reason: 471 signatures, 209 attestations
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no mapped specs
+    - command: npm run test:ui -- TaskPanelChildrenSection.spec.ts addCodeReference.spec.ts MarkdownContent.spec.ts
+      result: passed
+      reason: 25 tests
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: alert 79 still on main, unrelated merged branch DEV-1471
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge and push, then rerun repos.ts after GitHub rescans and confirm alerts:open clears.
+  job: job-20261230T181237.317Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf84693a11ee1ab3d39aab937e84fd1d936856db7eb0c872495c3f2c28abb91
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A383ff66234c96bf41be8dea986ac28aec3d2af73b98a304b03e5ac41f378163b
 description: |-
   1 open Dependabot alerts (skill security)
 
@@ -27,6 +100,8 @@ description: |-
   No open Dependabot alerts: fixed by an update (skill security in standards), or the repo archived by the owner. Dev-only alerts no update can fix wait for upstream and do not count, nor do alerts whose advisory GitHub withdrew.
 tags:
 - health
+- small-diff
+- continues
 custom_fields:
   finding: alerts:open
   provider: claudeAgent
@@ -62,3 +137,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2425"]}'
+- at: 2026-12-30T18:12:27.018450+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-30T18:12:36.796168+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-30T18:13:56.538719+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A383ff66234c96bf41be8dea986ac28aec3d2af73b98a304b03e5ac41f378163b
+- at: 2026-12-30T18:15:55.443719+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, continues
+- at: 2026-12-30T18:16:04.996200+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff, continues
+    new: health, small-diff, continues, review-passed
+- at: 2026-12-30T18:16:05.353416+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, continues, review-passed
+    new: health, small-diff, continues
+- at: 2026-12-30T18:28:54.508039+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2438"]}'
+fix_provider: claude

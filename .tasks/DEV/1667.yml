@@ -1,23 +1,47 @@
 title: 'Check on DEV-1661: no more merge hand-offs name tests/integration.rs'
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T18:46:04.246764+00:00
-modified: 2026-12-30T18:10:55.543169+00:00
+modified: 2026-12-30T18:16:38.335775+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
   - DEV-1661
   related:
   - DEV-1691
+  - DEV-2388
+  - DEV-2432
+comments:
+- date: 2026-12-30T18:16:26.257775+00:00
+  author: claude
+  text: |-
+    DEV-1661 works: no merge has conflicted in `tests/integration.rs` since it landed
+
+    - **Conflicts:** 43 merge hand-offs for a rebase conflict from 2026-12-23 21:06 UTC to now, 0 name `tests/integration.rs`. In the four days before DEV-1661 it was 16 of 33.
+    - **One other hand-off mentions the file:** DEV-2388 on 2026-12-30, in a Windows compile log, not a conflict. Its new test imported helpers from a Unix-only test file. The compiler pointed at `integration.rs` because the modules are listed there. A `mod` line by hand would have failed the same way.
+    - **New tests run without a `mod` line:** the test report of CI run `52800004229` (DEV-2432) has tests from 170 of the 171 test files added since. The other one, `dev1753_worker_priority_test.rs`, is for macOS only and that job runs on Linux. Neither `integration.rs` got a new `mod` line.
+    - **Formatting:** the same CI run passed `npm run lint:fmt`. Here I put a badly formatted line into `dev2432_sync_redirects_test.rs`: the check failed and named the file. I took the line out again.
+    - **Counted from:** the comments "lotar's merge needs the merge agent" in `.tasks/DEV`.
+    - No files changed, so there is no commit.
+  report:
+    checks:
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run lint, npm test, smoke
+      result: not_run
+      reason: no files changed
+    next: 'Nothing to merge: close the ticket'
+  job: job-20261230T181426.474Z-28
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa617ab4e221a76accff8bce43156cddbfdeba479a539cf98b196191cd73f7767
 description: |-
   DEV-1661 generates the module lists of the Rust integration tests (`crates/lotar-test-modules`). Before it, 16 of 33 merge hand-offs for a rebase conflict in four days named `crates/lotar-lib/tests/integration.rs`.
 
   ## Done when
-  - [ ] The merge hand-offs since DEV-1661 landed are counted, and none names `tests/integration.rs`, apart from branches started before it landed
-  - [ ] A test file added since then ran in CI without a `mod` line, and its formatting was checked by `npm run lint:fmt`
+  - [x] The merge hand-offs since DEV-1661 landed are counted, and none names `tests/integration.rs`, apart from branches started before it landed
+  - [x] A test file added since then ran in CI without a `mod` line, and its formatting was checked by `npm run lint:fmt`
 custom_fields:
   provider: claudeAgent
 history:
@@ -45,3 +69,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T18:14:49.890552+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa617ab4e221a76accff8bce43156cddbfdeba479a539cf98b196191cd73f7767
+- at: 2026-12-30T18:16:25.012953+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T18:16:25.684318+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T18:16:27.436965+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2388","DEV-2432"]}'
+- at: 2026-12-30T18:16:38.335775+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
