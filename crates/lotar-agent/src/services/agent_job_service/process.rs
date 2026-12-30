@@ -556,6 +556,10 @@ impl Drop for RunningJobSlot<'_> {
         crate::services::agent_active_jobs::unregister(self.tasks_dir, self.job_id);
         // An end whose rules never ran, such as one cancelled as it ended.
         crate::services::automation_service::drop_held_job_end(self.tasks_dir, self.job_id);
+        // A job that ended before its record was seen still holds the slot
+        // its start took (DEV-987). It goes back before the job counts as
+        // settled: a process that waits for that exits right then.
+        crate::services::provider_gate::release(self.tasks_dir, self.ticket_id, Some(self.started));
         if let Ok(mut registry) = JOB_REGISTRY.lock() {
             if registry.active_by_ticket.get(self.ticket_id).is_some_and(|id| id == self.job_id) {
                 registry.active_by_ticket.remove(self.ticket_id);
@@ -566,9 +570,6 @@ impl Drop for RunningJobSlot<'_> {
             }
             registry.running_count = registry.running_count.saturating_sub(1);
         }
-        // A job that ended before its record was seen still holds the slot
-        // its start took (DEV-987).
-        crate::services::provider_gate::release(self.tasks_dir, self.ticket_id, Some(self.started));
         process_pending_queue();
     }
 }

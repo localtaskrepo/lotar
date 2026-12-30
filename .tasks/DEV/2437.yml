@@ -1,0 +1,58 @@
+title: 'Dependabot alerts: open'
+status: InProgress
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T18:09:03.953725+00:00
+modified: 2026-12-30T18:09:25.089914+00:00
+effort: 1.71pt
+relationships:
+  related:
+  - DEV-705
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf84693a11ee1ab3d39aab937e84fd1d936856db7eb0c872495c3f2c28abb91
+description: |-
+  1 open Dependabot alerts (skill security)
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `alerts:open`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[alerts:open]` while the problem is there.
+
+  ## Done when
+
+  No open Dependabot alerts: fixed by an update (skill security in standards), or the repo archived by the owner. Dev-only alerts no update can fix wait for upstream and do not count, nor do alerts whose advisory GitHub withdrew.
+tags:
+- health
+custom_fields:
+  finding: alerts:open
+  provider: claudeAgent
+history:
+- at: 2026-12-30T18:09:04.592733+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T18:09:04.905479+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T18:09:05.224203+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.71pt
+- at: 2026-12-30T18:09:21.321824+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T18:09:25.089914+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf84693a11ee1ab3d39aab937e84fd1d936856db7eb0c872495c3f2c28abb91
