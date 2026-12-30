@@ -806,14 +806,16 @@ fn compare_missing_last<V>(a: Option<V>, b: Option<V>, order: SortOrder, compare
     }
 }
 
-/// An unparseable effort counts as missing.
+/// Points before hours, each by value (DEV-2418). An unparseable effort counts as missing.
 fn compare_effort(a: Option<&str>, b: Option<&str>, order: SortOrder) -> Ordering {
-    let parse = |raw: Option<&str>| raw.and_then(|s| crate::utils::effort::parse_effort(s).ok());
-    compare_missing_last(parse(a), parse(b), order, |x, y| match (&x.kind, &y.kind) {
-        (crate::utils::effort::EffortKind::TimeHours(av), crate::utils::effort::EffortKind::TimeHours(bv)) => av.partial_cmp(bv).unwrap_or(Ordering::Equal),
-        (crate::utils::effort::EffortKind::Points(av), crate::utils::effort::EffortKind::Points(bv)) => av.partial_cmp(bv).unwrap_or(Ordering::Equal),
-        _ => x.canonical.cmp(&y.canonical),
-    })
+    use crate::utils::effort::{EffortKind, parse_effort};
+    let rank = |raw: Option<&str>| {
+        raw.and_then(|s| parse_effort(s).ok()).map(|effort| match effort.kind {
+            EffortKind::Points(points) => (0, points),
+            EffortKind::TimeHours(hours) => (1, hours),
+        })
+    };
+    compare_missing_last(rank(a), rank(b), order, |x, y| x.partial_cmp(y).unwrap_or(Ordering::Equal))
 }
 
 /// An unparseable due date counts as missing.
@@ -1191,9 +1193,9 @@ mod tests {
         assert_eq!(tasks.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>(), cases.desc);
     }
 
-    /// Number fields and titles, also checked by the web UI comparator (DEV-1931).
+    /// Number fields, titles and efforts, also checked by the web UI comparator (DEV-1931).
     #[test]
-    fn sort_tasks_orders_custom_fields_and_titles_like_the_shared_cases() {
+    fn sort_tasks_orders_custom_fields_titles_and_efforts_like_the_shared_cases() {
         #[derive(serde::Deserialize)]
         struct Case {
             name: String,
@@ -1207,6 +1209,7 @@ mod tests {
             id: String,
             #[serde(default)]
             title: String,
+            effort: Option<String>,
             #[serde(default)]
             custom_fields: crate::types::CustomFields,
         }
@@ -1219,6 +1222,7 @@ mod tests {
                 .map(|row| {
                     let mut task = dto(&row.id, "2026-01-01T00:00:00Z");
                     task.title = row.title;
+                    task.effort = row.effort;
                     task.custom_fields = row.custom_fields;
                     (row.id, task)
                 })
@@ -1232,6 +1236,36 @@ mod tests {
                     assert_eq!(&read.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>(), expected, "{} {order:?}, read from {shift}", case.name);
                 }
                 tasks.reverse();
+            }
+        }
+    }
+
+    /// Rust's sort panics on a circular comparison, but only in lists of more than 20 (DEV-2418).
+    #[test]
+    fn long_lists_of_hours_and_points_sort_by_kind_then_value() {
+        const COUNT: usize = 64;
+        // Points on even IDs, hours on odd ones, each amount on two tickets.
+        let amount = |n: usize| n / 2 % 16 + 1;
+        let tasks: Vec<(String, TaskDTO)> = (0..COUNT)
+            .map(|n| {
+                let id = format!("A-{n}");
+                let mut task = dto(&id, "2026-01-01T00:00:00Z");
+                task.effort = Some(format!("{}{}", amount(n), if n % 2 == 0 { "pt" } else { "h" }));
+                (id, task)
+            })
+            .collect();
+        for order in [SortOrder::Asc, SortOrder::Desc] {
+            let mut expected: Vec<usize> = (0..COUNT).collect();
+            expected.sort_by_key(|&n| {
+                let rank = (n % 2 * COUNT + amount(n)).cast_signed();
+                (if order.is_desc() { -rank } else { rank }, n)
+            });
+            let expected: Vec<String> = expected.into_iter().map(|n| format!("A-{n}")).collect();
+            // Odd steps visit each ticket once.
+            for step in (1..COUNT).step_by(2) {
+                let mut read: Vec<_> = (0..COUNT).map(|at| tasks[at * step % COUNT].clone()).collect();
+                sort_tasks(&mut read, &SortSpec::Builtin(SortKey::Effort), order);
+                assert_eq!(read.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), expected, "{order:?}, read in steps of {step}");
             }
         }
     }

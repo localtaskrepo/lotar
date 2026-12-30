@@ -514,6 +514,37 @@ fn missing_effort_and_due_sort_last_in_both_orders_across_transports() {
     }
 }
 
+/// DEV-2418: a list of more than 20 tickets with hours and points stopped the server.
+#[test]
+fn hours_and_points_sort_in_one_group_each_across_transports() {
+    let fx = Fixture::new("QL");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+
+    // Points on 1 to 30 and hours on 31 to 60, each amount once per kind.
+    let amount = |n: u32| n * 7 % 31;
+    for n in 1..=30 {
+        for (id, unit) in [(n, "pt"), (n + 30, "h")] {
+            fx.write(id, &fx.task_yaml(id, "mixed", "2026-01-01T00:00:00Z", &[("effort", quote(&format!("{}{unit}", amount(n))))]));
+        }
+    }
+    let mut points: Vec<u32> = (1..=30).collect();
+    points.sort_by_key(|&n| amount(n));
+    let ascending: Vec<u32> = points.iter().copied().chain(points.iter().map(|n| n + 30)).collect();
+    let descending: Vec<u32> = ascending.iter().rev().copied().collect();
+
+    let api = api();
+    for (order, expected) in [("asc", ascending), ("desc", descending)] {
+        let expected = ids_prefixed("QL", &expected);
+        assert_ids(&rest_list_all(&api, &[("project", "QL"), ("sort_by", "effort"), ("order", order)], 50).1, &expected);
+        assert_ids(&mcp_list_all(json!({"project": "QL", "sort_by": "effort", "order": order}), 50), &expected);
+        let mut args = vec!["--sort-by", "effort", "--limit", "100"];
+        if order == "asc" {
+            args.push("--reverse");
+        }
+        assert_ids(&cli_ids(&cli_list_json(&fx.tasks_dir, &args).unwrap()), &expected);
+    }
+}
+
 #[test]
 fn project_sort_uses_id_prefixes() {
     let fx = Fixture::new("QJ");

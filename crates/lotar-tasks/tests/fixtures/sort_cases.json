@@ -156,5 +156,66 @@
             "T-3",
             "T-2"
         ]
+    },
+    {
+        "name": "effort: points before hours, each by value, unreadable ones last",
+        "sort_by": "effort",
+        "tasks": [
+            { "id": "E-1", "effort": "5h" },
+            { "id": "E-2", "effort": "3pt" },
+            { "id": "E-3", "effort": "20h" },
+            { "id": "E-4", "effort": "16h" },
+            { "id": "E-5", "effort": "12h" },
+            { "id": "E-6", "effort": "2.5h" },
+            { "id": "E-7" },
+            { "id": "E-8", "effort": "13" },
+            { "id": "E-9", "effort": "1d" },
+            { "id": "E-10", "effort": "8h" },
+            { "id": "E-11", "effort": "banana" },
+            { "id": "E-12", "effort": "3 points" },
+            { "id": "E-13", "effort": "0.5pt" },
+            { "id": "E-14", "effort": "30m" },
+            { "id": "E-15", "effort": "0h" },
+            { "id": "E-16", "effort": "0pt" },
+            { "id": "E-17", "effort": "1w 1d" }
+        ],
+        "asc": [
+            "E-16",
+            "E-13",
+            "E-2",
+            "E-12",
+            "E-8",
+            "E-15",
+            "E-14",
+            "E-6",
+            "E-1",
+            "E-9",
+            "E-10",
+            "E-5",
+            "E-4",
+            "E-3",
+            "E-17",
+            "E-7",
+            "E-11"
+        ],
+        "desc": [
+            "E-17",
+            "E-3",
+            "E-4",
+            "E-5",
+            "E-9",
+            "E-10",
+            "E-1",
+            "E-6",
+            "E-14",
+            "E-15",
+            "E-8",
+            "E-2",
+            "E-12",
+            "E-13",
+            "E-16",
+            "E-7",
+            "E-11"
+        ]
     }
 ]

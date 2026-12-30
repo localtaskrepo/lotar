@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-30T15:35:30.912357+00:00
-modified: 2026-12-30T15:35:44.986907+00:00
+modified: 2026-12-30T16:40:35.871546+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -31,6 +32,7 @@ description: |-
   - [ ] Names with an extension, and the older `name-<hash>.ext` form, behave as today
 tags:
 - attachments
+- spare
 history:
 - at: 2026-12-30T15:35:39.690683+00:00
   actor: claude
@@ -42,3 +44,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2419"]}'
+- at: 2026-12-30T16:40:35.652832+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: attachments
+    new: attachments, spare
+- at: 2026-12-30T16:40:35.871546+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

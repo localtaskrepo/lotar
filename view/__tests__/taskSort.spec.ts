@@ -246,14 +246,6 @@ describe('sortTasks', () => {
         expect(sortTasks(tasks, 'effort', 'desc').map((t) => t.id)).toEqual(['A-2', 'A-1', 'A-4', 'A-3'])
     })
 
-    it('compares cross-kind efforts by canonical string', () => {
-        const a = task({ id: 'A-1', effort: '5pt' })
-        const b = task({ id: 'A-2', effort: '2h' })
-        // '2.00h' < '5pt' byte-wise, so hours sort first in asc.
-        expect(compareTasks(a, b, 'effort')).toBeGreaterThan(0)
-        expect(compareTasks(b, a, 'effort')).toBeLessThan(0)
-    })
-
     it('treats unparseable effort as missing', () => {
         const a = task({ id: 'A-1', effort: 'banana' })
         const b = task({ id: 'A-2', effort: '1h' })
@@ -389,7 +381,7 @@ describe('sortTasks', () => {
     })
 })
 
-describe('number fields and titles (DEV-1931)', () => {
+describe('number fields, titles and efforts (DEV-1931)', () => {
     // The server sort (crates/lotar-tasks/src/services/task_query.rs) runs the same cases.
     const cases = JSON.parse(
         readFileSync(resolve(__dirname, '../../crates/lotar-tasks/tests/fixtures/sort_cases.json'), 'utf8'),

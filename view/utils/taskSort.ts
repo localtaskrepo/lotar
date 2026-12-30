@@ -437,8 +437,10 @@ function cmpDueValues(a: string, b: string): number {
     return cmpStr(a, b)
 }
 
+/** Points before hours, each by value, like the backend's `compare_effort`. */
 function cmpEffort(a: EffortParsed, b: EffortParsed): number {
-    return a.kind === b.kind ? a.value - b.value : cmpStr(a.canonical, b.canonical)
+    if (a.kind !== b.kind) return a.kind === 'points' ? -1 : 1
+    return a.value - b.value
 }
 
 /** Mirrors `types::custom_value_to_string` for comparable display strings. */

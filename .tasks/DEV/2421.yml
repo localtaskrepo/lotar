@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T15:17:29.495473+00:00
-modified: 2026-12-30T15:40:33.757011+00:00
+modified: 2026-12-30T16:40:36.671992+00:00
 relationships:
   related:
   - DEV-2425
@@ -58,6 +58,36 @@ comments:
       reason: the merge runs the full suites
     next: Merge
   job: job-20261230T153452.217Z-21
+- date: 2026-12-30T16:40:35.424777+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2421` is in `main`.
+
+    - Rebased `agent/DEV-2421` onto `main` (`adc111d340b7`): `36127aa43e90`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `36127aa43e90`: https://github.com/localtaskrepo/lotar/actions/runs/52789294295
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2421` onto `main` (`231bcea1f661`): `16e870f223ff`
+    - The CI run passed on `36127aa43e90`, and the rebase onto `main` was clean: `16e870f223ff` landed without a new run
+    - Fast-forwarded `main` to `16e870f223ff`
+    - Amended the pending `.tasks` changes into the merged commit: `a5cd770e2057`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:continue-provider-switch]`
+  report:
+    commits:
+    - hash: a5cd770e2
+      what: DEV-2421 No test that a continued T3 job on another provider starts a new thread
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789294295, on `36127aa43e90` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789294295, on `36127aa43e90` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789294295, on `36127aa43e90` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A778e2f7335f4cff62fd028ae476f7036f8e2abf465fdbdbb2157f59854e96485
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4cfe9248f2088aab7d306a02a363eae6751343537ba1fa7642c6e57099b48f27
@@ -74,6 +104,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: test:continue-provider-switch
 history:
@@ -141,4 +172,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-30T16:40:36.671992+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude
