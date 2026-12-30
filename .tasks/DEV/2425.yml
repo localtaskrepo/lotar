@@ -1,11 +1,11 @@
 title: A continued T3 job that stays in another provider's thread records the provider it named as fix_provider
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T17:19:45.098967+00:00
+modified: 2026-12-30T17:39:21.973509+00:00
 relationships:
   related:
   - DEV-2421
@@ -139,10 +139,39 @@ comments:
     - `npm run lint`: ran to its end, no findings in the output I read.
     - Not run: `npm run test:changed`, the full suites.
   job: job-20261230T170545.944Z-6
+- date: 2026-12-30T17:39:04.130054+00:00
+  author: claude
+  text: |-
+    The random test failure is fixed: a job now gives its provider slot back before it counts as ended.
+
+    - **Cause confirmed:** `lotar agent run --wait` could exit between the two steps. Here the slot check failed in 1 of 60 runs before the fix, and in none of 150 after it.
+    - **Fix:** in `process.rs`, `RunningJobSlot::drop` calls `provider_gate::release` before it clears `worker_running`, as the review proposed. Nothing else changed.
+    - **Wider tests:** 62 tests fail here, and I ran those 62 again with the old `process.rs`: all of them fail there too. The errors I read are mostly refused ssh to `dyson`, `ps` and `/tmp`, and jobs that never pause. 38 are `hosted::tests`, 13 `dev584`. **They need a run outside the sandbox.**
+    - **The review's one unexplained failed run:** I didn't see another kind of failure in the 210 runs.
+    - **Merge conflict:** still only `docs/help/agent.md`; keep this branch's line ("in four cases").
+    - **Not amended:** the sandbox refuses signing. The change is staged on top of `c559fe749`, for lotar to commit when this job ends.
+  report:
+    checks:
+    - command: the slot test 150 times (nextest --stress-count 150)
+      result: passed
+      reason: 150 of 150; 59 of 60 without the fix. Harnessmux's home temporarily on a short path, as the sandbox refuses /tmp/harnessmux-*
+    - command: dev503, dev510, dev584, dev592, dev626, dev1368, provider_gate, agent_queue_service and agent_job_service tests, same path
+      result: failed
+      reason: 612 of 674 passed; the same 62 fail in this sandbox with the old process.rs
+    - command: npm run lint (frontend, js, fmt:js, backend, fmt, gates)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow file changed
+    - command: npm run test:changed
+      result: failed
+      reason: 55 passed; 25 smoke tests stopped by the sandbox (no browser, EPERM)
+    next: Review; run the agent_job_service, agent_queue_service, dev584 and dev626 tests outside the sandbox; at the merge, keep this branch's line in docs/help/agent.md
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb6c89c88b8a073849c867df08439c358a881d3b01c5139615ff286ad09e8a95
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad9a858881c8d46f1683692e6e0f507578f8c1e4724586a934d0d074c4d06b7
 description: |-
   **Found** (DEV-2421, 2026-12-30, run against the fake T3 Code server of `dev503_harness_jobs_test.rs`): a `t3` job on `codex`, then a `session: continue` job of the same profile (no `usage_fallback`) with `--provider claudeAgent`. The second job sends its turn to the Codex thread (1 launch on `codex`, 1 send), but the ticket gets `fix_provider: claude`. So `avoid_author` can give the review to Codex, which wrote the fix.
 
@@ -273,4 +302,18 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-30T17:39:14.220173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T17:39:21.973509+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad9a858881c8d46f1683692e6e0f507578f8c1e4724586a934d0d074c4d06b7
 fix_provider: claude

@@ -3,7 +3,7 @@
 //! DEV-2262: and when a ticket is deleted, archived or moved while it runs.
 //! DEV-2267: or was moved before the issue it has was linked.
 use std::sync::Arc;
-use std::sync::atomic::AtomicU16;
+use std::sync::atomic::{AtomicBool, AtomicU16};
 
 use super::test_support::{MockApi, RecordedRequest, recorder, workspace};
 use super::*;
@@ -528,5 +528,212 @@ fn a_pull_of_the_new_project_does_not_import_the_issue_of_a_moved_ticket() {
         )
         .unwrap();
         assert_eq!((recorder.summary.created, recorder.entries[0].task_id.as_deref()), (0, Some("OPS-1")), "dry_run={dry_run}");
+    }
+}
+
+/// DEV-2432: what a push does when the server answers with a redirect.
+mod redirects {
+    use super::*;
+
+    const ELSEWHERE: &str = "The server redirects to https://new.example/";
+
+    /// One ticket, linked to issue 7 when `link` says so, with a title and a status to push.
+    fn one_ticket(provider: SyncProvider, link: bool) -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+        let (temp, resolver, mut remote) = fixture(provider, 1);
+        let (kind, reference, field) = match provider {
+            SyncProvider::Github => ("github", "org/repo#7", "{field: state, set: closed}"),
+            SyncProvider::Jira => ("jira", "ENG-7", "{field: status, set: Done}"),
+        };
+        remote.mapping.insert("status".into(), serde_yaml_ng::from_str(field).unwrap());
+        if link {
+            attach_sync_reference(&mut Storage::new(&resolver.path), "TEST-1", kind, reference).unwrap();
+        }
+        (temp, resolver, remote)
+    }
+
+    fn is_write(request: &RecordedRequest) -> bool {
+        request.method != "GET"
+    }
+
+    fn elsewhere(request: &RecordedRequest, status: u16) -> (u16, JsonValue) {
+        (status, json!({"location": format!("https://new.example{}?token=secret", request.path)}))
+    }
+
+    /// GitHub after a rename: reads and writes of the old name are redirected to the repository's number.
+    fn renamed(request: &RecordedRequest) -> (u16, JsonValue) {
+        if let Some(rest) = request.path.strip_prefix("/repos/org/repo") {
+            let status = if is_write(request) { 307 } else { 301 };
+            return (status, json!({"location": format!("/repositories/42{rest}")}));
+        }
+        (200, healthy(request, 9))
+    }
+
+    #[test]
+    fn a_write_redirected_to_another_server_fails_and_is_not_followed() {
+        for provider in PROVIDERS {
+            for status in [301, 302, 307, 308] {
+                let (_temp, resolver, remote) = one_ticket(provider, true);
+                let server = MockApi::start(move |request| if is_write(request) { elsewhere(request, status) } else { (200, healthy(request, 0)) });
+                let pushed = push(&resolver, &remote, &server, false);
+                pushed.result.as_ref().unwrap();
+                assert_eq!(counts(&pushed), (0, 0, 0, 1), "{provider:?} {status}: {:?}", pushed.warnings);
+                assert!(server.requests().last().is_some_and(is_write), "{:?}", server.request_lines());
+                assert_eq!(server.write_count(), 1);
+                assert_eq!(mentions(&pushed.warnings, ELSEWHERE), 1, "{:?}", pushed.warnings);
+                let setting = if provider == SyncProvider::Jira { "base_url" } else { "api_url" };
+                assert_eq!(mentions(&pushed.warnings, &format!("set {setting} to https://new.example")), 1, "{:?}", pushed.warnings);
+                assert_eq!(mentions(&pushed.warnings, "secret"), 0, "{:?}", pushed.warnings);
+            }
+        }
+    }
+
+    #[test]
+    fn a_status_change_redirected_to_another_server_is_not_reported_as_set() {
+        let (_temp, resolver, remote) = one_ticket(SyncProvider::Jira, true);
+        let server = MockApi::start(|request| if request.method == "POST" { elsewhere(request, 301) } else { (200, healthy(request, 0)) });
+        let pushed = push(&resolver, &remote, &server, false);
+        assert_eq!(counts(&pushed), (0, 0, 0, 1), "{:?}", pushed.warnings);
+        assert_eq!(pushed.entries[0].fields, ["summary"]);
+        assert_eq!(mentions(&pushed.warnings, "status not set: "), 1, "{:?}", pushed.warnings);
+        assert_eq!(mentions(&pushed.warnings, ELSEWHERE), 1, "{:?}", pushed.warnings);
+    }
+
+    /// Also in a dry run, and without a write: nothing is known about the issue.
+    #[test]
+    fn a_read_redirected_to_another_server_fails_the_ticket() {
+        for provider in PROVIDERS {
+            for dry_run in [true, false] {
+                let (_temp, resolver, remote) = one_ticket(provider, true);
+                let server = MockApi::start(|request| elsewhere(request, 301));
+                let pushed = push(&resolver, &remote, &server, dry_run);
+                assert_eq!((counts(&pushed), server.requests().len()), ((0, 0, 0, 1), 1), "{provider:?} dry_run={dry_run}: {:?}", pushed.warnings);
+                assert_eq!(mentions(&pushed.warnings, ELSEWHERE), 1, "{:?}", pushed.warnings);
+            }
+        }
+    }
+
+    #[test]
+    fn a_renamed_github_repository_is_updated_under_its_old_name() {
+        let (_temp, resolver, remote) = one_ticket(SyncProvider::Github, true);
+        let server = MockApi::start(renamed);
+        let pushed = push(&resolver, &remote, &server, false);
+        assert_eq!(counts(&pushed), (0, 1, 0, 0), "{:?}", pushed.warnings);
+        let requests = server.requests();
+        let [.., first, repeated] = requests.as_slice() else { panic!("{requests:?}") };
+        assert_eq!((repeated.method.as_str(), repeated.path.as_str()), ("PATCH", "/repositories/42/issues/7"));
+        assert!(repeated.signed_in);
+        assert_eq!(repeated.body, first.body);
+        assert!(repeated.body.contains("Task 1"), "{}", repeated.body);
+    }
+
+    #[test]
+    fn a_renamed_github_repository_gets_one_new_issue() {
+        let (_temp, resolver, remote) = fixture(SyncProvider::Github, 1);
+        let server = MockApi::start(renamed);
+        let pushed = push(&resolver, &remote, &server, false);
+        assert_eq!(counts(&pushed), (1, 0, 0, 0), "{:?}", pushed.warnings);
+        assert_eq!((pending(&resolver), linked(&resolver, &remote)), (0, 1));
+        assert_eq!(server.count(|request| request.method == "POST" && request.path == "/repositories/42/issues"), 1);
+    }
+
+    #[test]
+    fn a_create_whose_redirect_is_not_followed_is_tried_again_by_the_next_push() {
+        // Another server, the same server without end, and no address at all.
+        for location in [json!({"location": "https://new.example/repos/org/repo/issues"}), json!({"location": "/repos/org/repo/issues"}), json!({})] {
+            for provider in PROVIDERS {
+                let (_temp, resolver, remote) = fixture(provider, 1);
+                let answer = match (&location["location"], provider) {
+                    (JsonValue::String(path), SyncProvider::Jira) if path.starts_with('/') => json!({"location": "/rest/api/3/issue"}),
+                    _ => location.clone(),
+                };
+                let redirecting = Arc::new(AtomicBool::new(true));
+                let on = redirecting.clone();
+                let server = creating(move |_| on.load(Ordering::SeqCst).then(|| (307, answer.clone())));
+                let first = push(&resolver, &remote, &server, false);
+                first.result.as_ref().unwrap();
+                assert_eq!((counts(&first), pending(&resolver)), ((0, 0, 0, 1), 0), "{location}: {:?}", first.warnings);
+                assert_eq!(mentions(&first.warnings, "The server redirects"), 1, "{:?}", first.warnings);
+                assert!(server.count(is_create) <= 6, "{:?}", server.request_lines());
+
+                redirecting.store(false, Ordering::SeqCst);
+                let second = push(&resolver, &remote, &server, false);
+                assert_eq!((counts(&second), pending(&resolver)), ((1, 0, 0, 0), 0), "{location}: {:?}", second.warnings);
+            }
+        }
+    }
+
+    /// A 303 answers a request that was carried out: whether an issue exists is open.
+    #[test]
+    fn a_see_other_answer_to_a_create_keeps_its_entry() {
+        let (_temp, resolver, remote) = fixture(SyncProvider::Github, 1);
+        let server = creating(|_| Some((303, json!({"location": "/repos/org/repo/issues/7"}))));
+        let pushed = push(&resolver, &remote, &server, false);
+        assert_eq!((counts(&pushed), pending(&resolver), server.count(is_create)), ((0, 0, 0, 1), 1, 1), "{:?}", pushed.warnings);
+    }
+
+    #[test]
+    fn a_redirect_loop_fails_the_update() {
+        let (_temp, resolver, remote) = one_ticket(SyncProvider::Github, true);
+        let server = MockApi::start(|request| if is_write(request) { (307, json!({"location": request.path})) } else { (200, healthy(request, 0)) });
+        let pushed = push(&resolver, &remote, &server, false);
+        assert_eq!((counts(&pushed), server.write_count()), ((0, 0, 0, 1), 6), "{:?}", pushed.warnings);
+        assert_eq!(mentions(&pushed.warnings, "more than 5 times"), 1, "{:?}", pushed.warnings);
+    }
+
+    #[test]
+    fn a_redirect_is_followed_only_on_the_same_scheme_host_and_port() {
+        let port = |server: &MockApi| server.address().port();
+        let same: [fn(u16) -> String; 4] = [
+            |port| format!("http://127.0.0.1:{port}/new?a=1"),
+            |port| format!("HTTP://127.0.0.1:{port}/new?a=1#top"),
+            |port| format!("//127.0.0.1:{port}/new?a=1"),
+            |_| "../new?a=1".into(),
+        ];
+        let other: [fn(u16) -> String; 4] = [
+            |port| format!("https://127.0.0.1:{port}/new"),
+            |port| format!("http://localhost:{port}/new"),
+            |_| "http://127.0.0.1/new".into(),
+            |_| "//new.example/new".into(),
+        ];
+        for (addresses, followed) in [(same, true), (other, false)] {
+            for address in addresses {
+                let server = MockApi::start(move |request| {
+                    if request.path.contains("new") {
+                        return (200, json!({"number": 7}));
+                    }
+                    let here = request.path.rsplit_once('=').and_then(|(_, port)| port.parse().ok()).unwrap_or(0);
+                    (301, json!({"location": address(here)}))
+                });
+                let client = server.client(SyncProvider::Github);
+                let url = format!("{}/repos/org?port={}", client.auth.api_base, port(&server));
+                let answer = send_json_request(&client, client.agent.get(&url).force_send_body(), None);
+                assert_eq!(answer.is_ok(), followed, "{}: {answer:?}", address(port(&server)));
+                assert_eq!(server.requests().len(), if followed { 2 } else { 1 });
+                assert!(server.requests().iter().all(|request| request.signed_in));
+                assert_eq!(client.rate_limit().is_none(), followed);
+            }
+        }
+    }
+
+    /// GitHub's search refuses the old name with a 422 instead of a redirect.
+    #[test]
+    fn a_filtered_pull_of_a_renamed_repository_searches_under_the_new_name() {
+        let server = MockApi::start(|request| {
+            if request.path.starts_with("/search/issues") {
+                let new = request.path.contains("repo%3Aorg%2Fnew");
+                return if new { (200, json!({"items": [{"number": 7, "title": "Found"}]})) } else { (422, json!({"message": "Validation Failed"})) };
+            }
+            if request.path == "/repositories/42" { (200, json!({"full_name": "Org/New"})) } else { renamed(request) }
+        });
+        let issues = github_search_issues(&server.client(SyncProvider::Github), "org/repo", "is:open", &mut Vec::new()).unwrap();
+        assert_eq!(issues.len(), 1);
+
+        // A repository that kept its name: the 422 is about the filter.
+        let server = MockApi::start(|request| {
+            if request.path.starts_with("/search/issues") { (422, json!({"message": "Validation Failed"})) } else { (200, json!({"full_name": "Org/Repo"})) }
+        });
+        let err = github_search_issues(&server.client(SyncProvider::Github), "org/repo", "is:open", &mut Vec::new()).unwrap_err();
+        assert!(err.to_string().contains("422"), "{err}");
+        assert_eq!(server.requests().len(), 2);
     }
 }

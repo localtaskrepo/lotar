@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T14:55:12.940081+00:00
-modified: 2026-12-30T17:07:01.109611+00:00
+modified: 2026-12-30T17:36:36.581034+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -137,6 +137,35 @@ comments:
       reason: the merge runs it
     next: Merge
   job: job-20261230T165451.148Z-3
+- date: 2026-12-30T17:36:35.263736+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2415` is in `main`.
+
+    - Rebased `agent/DEV-2415` onto `main` (`af1f248d688a`): `61d0630ea3a1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `61d0630ea3a1`: https://github.com/localtaskrepo/lotar/actions/runs/52800186735
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2415` onto `main` (`fb4fa2562190`): `ede9043d4fa4`
+    - The CI run passed on `61d0630ea3a1`, and the rebase onto `main` was clean: `ede9043d4fa4` landed without a new run
+    - Fast-forwarded `main` to `ede9043d4fa4`
+    - Amended the pending `.tasks` changes into the merged commit: `bfe5f2ae4845`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 07cfbc9a8
+      what: DEV-2415 lotar agent cancel says 'Job not found' for an ended job, and cancel and logs exit 0 for a job that doesn't exist
+    - hash: bfe5f2ae4
+      what: DEV-2415 lotar agent cancel says 'Job not found' for an ended job, and cancel and logs exit 0 for a job that doesn't exist
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52800186735, on `61d0630ea3a1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52800186735, on `61d0630ea3a1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52800186735, on `61d0630ea3a1` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa840a3c949c72a2453146121d112393d693587b97830a16e91f2d51042e959b3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae40bb36ced0c932fc9c1f96683b34c9202420abd685531c23aeab2fa0117368
@@ -168,7 +197,7 @@ description: |-
 tags:
 - agent
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-30T14:55:29.483104+00:00
   actor: claude
@@ -309,4 +338,10 @@ history:
   - field: tags
     old: agent, spare, review-returned, review-passed
     new: agent, spare, review-returned
+- at: 2026-12-30T17:36:36.581034+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, review-returned
+    new: agent, spare, live-pending
 fix_provider: claude

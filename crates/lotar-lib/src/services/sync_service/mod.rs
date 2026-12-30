@@ -217,11 +217,17 @@ impl SyncService {
             }
             SyncProvider::Github => {
                 let repo = remote_config.repo.as_deref().ok_or_else(|| LoTaRError::ValidationError("GitHub remote must define repo".to_string()))?;
-                let _ = github_fetch_repo(&client, repo)?;
+                let new_name = github_new_name(repo, &github_fetch_repo(&client, repo)?);
+                if let Some(name) = &new_name {
+                    warnings.push(format!(
+                        "GitHub repository '{}' is now '{name}'. Sync still works under the old name. If you change `repo` to the new one, change the old name in the tasks' `github` references too, else a pull imports their issues again",
+                        repo.trim()
+                    ));
+                }
                 if let Some(filter) = remote_config.filter.as_deref() {
                     let trimmed = filter.trim();
                     if !trimmed.is_empty() {
-                        github_validate_search(&client, repo, trimmed, &mut warnings)?;
+                        github_validate_search(&client, new_name.as_deref().unwrap_or(repo), trimmed, &mut warnings)?;
                     }
                 }
             }

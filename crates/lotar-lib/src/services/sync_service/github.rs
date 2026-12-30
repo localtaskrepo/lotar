@@ -43,6 +43,12 @@ pub(super) fn github_fetch_repo(client: &SyncClient, repo: &str) -> LoTaRResult<
     send_json_request(client, req, None)
 }
 
+/// The name GitHub's answer gives the repository, when it isn't `repo` any more.
+pub(super) fn github_new_name(repo: &str, answer: &JsonValue) -> Option<String> {
+    let name = answer.get("full_name").and_then(|v| v.as_str())?;
+    (normalize_github_repo(name) != normalize_github_repo(repo)).then(|| name.to_string())
+}
+
 /// The search query for a remote's `filter`. Without a state term GitHub finds
 /// open and closed issues; it has no `state:all` and matches nothing for it, so
 /// that term is dropped (DEV-1736).
@@ -73,12 +79,25 @@ pub(super) fn github_search_issues(client: &SyncClient, repo: &str, filter: &str
     let mut issues = Vec::new();
     let mut page = 1u32;
     let mut total_processed = 0usize;
-    let query = github_build_search_query(repo, filter);
+    let mut query = github_build_search_query(repo, filter);
+    let mut renamed = false;
 
     loop {
         let url = format!("{}/search/issues", client.auth.api_base);
         let req = client.agent.get(&url).query("q", &query).query("per_page", "100").query("page", page.to_string()).force_send_body();
-        let payload = send_json_request(client, req, None)?;
+        let payload = match send_request(client, req, None) {
+            Ok(payload) => payload,
+            // The search refuses a renamed repository's old name instead of redirecting it.
+            Err(failure) if failure.status == Some(422) && page == 1 && !renamed => {
+                let Some(name) = github_fetch_repo(client, repo).ok().and_then(|answer| github_new_name(repo, &answer)) else {
+                    return Err(failure.error);
+                };
+                query = github_build_search_query(&name, filter);
+                renamed = true;
+                continue;
+            }
+            Err(failure) => return Err(failure.error),
+        };
         let batch = payload.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         if batch.is_empty() {
             break;

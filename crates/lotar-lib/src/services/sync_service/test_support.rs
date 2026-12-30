@@ -15,10 +15,12 @@ pub(super) struct RecordedRequest {
     /// Path including the query string.
     pub(super) path: String,
     pub(super) body: String,
+    pub(super) signed_in: bool,
 }
 
-/// A route's answer; `None` closes the connection without replying, like a
-/// remote that committed a change but lost the response.
+/// A route's answer; a 3xx sends its payload's `location` as the header. `None`
+/// closes the connection without replying, like a remote that committed a change
+/// but lost the response.
 type Reply = Option<(u16, JsonValue)>;
 type Route = dyn Fn(&RecordedRequest) -> Reply + Send + Sync;
 
@@ -54,9 +56,11 @@ impl MockApi {
                     continue;
                 };
                 let body = payload.to_string();
+                let location = payload.get("location").and_then(|v| v.as_str()).filter(|_| (300..400).contains(&status));
+                let location = location.map(|address| format!("Location: {address}\r\n")).unwrap_or_default();
                 let _ = write!(
                     stream,
-                    "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    "HTTP/1.1 {status} X\r\n{location}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
                 );
             }
@@ -68,6 +72,7 @@ impl MockApi {
         SyncClient::new(AuthContext {
             provider,
             api_base: format!("http://{}", self.address),
+            api_base_setting: if provider == SyncProvider::Jira { "base_url" } else { "api_url" },
             auth_header: Some("Bearer test".into()),
             user_agent: "sync-test".into(),
         })
@@ -112,12 +117,14 @@ fn read_request(stream: &TcpStream) -> RecordedRequest {
     let mut first = String::new();
     reader.read_line(&mut first).unwrap();
     let mut length = 0;
+    let mut signed_in = false;
     loop {
         let mut header = String::new();
         reader.read_line(&mut header).unwrap();
         if header == "\r\n" || header.is_empty() {
             break;
         }
+        signed_in |= header.trim_end().eq_ignore_ascii_case("authorization: bearer test");
         if let Some(value) = header.to_ascii_lowercase().strip_prefix("content-length:") {
             length = value.trim().parse::<usize>().unwrap();
         }
@@ -129,6 +136,7 @@ fn read_request(stream: &TcpStream) -> RecordedRequest {
         method: parts.next().unwrap_or_default().to_string(),
         path: parts.next().unwrap_or_default().to_string(),
         body: String::from_utf8_lossy(&body).into_owned(),
+        signed_in,
     }
 }
 

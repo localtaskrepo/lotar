@@ -45,7 +45,8 @@ fn skip_gone(task: &TaskDTO, gone: &Gone, recorder: &mut SyncReportRecorder) {
     recorder.record(SyncEntryStatus::Skipped, entry);
 }
 
-/// The payload for one task. A rate limit during its lookups is an error: the
+/// The payload for one task. A rate limit (or a redirect to another server, see
+/// [`SyncClient::rate_limit`]) during its lookups is an error: the
 /// payload would lack what they were for, and the push stops there. The error
 /// then stands for the warnings those lookups gave.
 fn build_payload(
