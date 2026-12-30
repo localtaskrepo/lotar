@@ -104,6 +104,9 @@ fn a_misspelled_excluded_filter_is_refused_before_the_first_change() {
             ("-tag:,", EMPTY_HINT.to_string()),
             ("-owner:", EMPTY_HINT.replace("tag", "owner")),
             ("-tag: -asignee:bob", format!("{HINT} {EMPTY_HINT}")),
+            // Finds nothing: a ticket named beside it would still change.
+            ("tag:none -tag:", EMPTY_HINT.to_string()),
+            ("tag:none -asignee:bob -tag:", format!("{HINT} {EMPTY_HINT}")),
         ] {
             let args = [*command, &[query]].concat();
             let out = lotar(&tmp).output_of(&args);
@@ -119,8 +122,15 @@ fn a_misspelled_excluded_filter_is_refused_before_the_first_change() {
 #[test]
 fn the_refusal_is_a_json_error_with_format_json() {
     let tmp = workspace();
-    for command in [&["task", "edit", "--tag", "zz"][..], &["sprint", "add", "1"], &["release", "add", "1.0.0"], &["automation", "run", "Mark"]] {
-        for (query, reason) in [("-asignee:bob", "Did you mean"), ("-tag:", "has no value")] {
+    for command in [
+        &["task", "edit", "--tag", "zz"][..],
+        &["task", "edit", "GA-2", "--tag", "zz", "--dry-run"],
+        &["sprint", "add", "1"],
+        &["sprint", "add", "1", "GA-2"],
+        &["release", "add", "1.0.0"],
+        &["automation", "run", "Mark"],
+    ] {
+        for (query, reason) in [("-asignee:bob", "Did you mean"), ("-tag:", "has no value"), ("tag:none -tag:", "has no value")] {
             let args = [&["--format", "json"], command, &["--select", query]].concat();
             let out = lotar(&tmp).output_of(&args);
             assert_eq!(out.status.code(), Some(1), "{args:?}");
@@ -167,7 +177,6 @@ fn a_selection_that_finds_nothing_keeps_its_message_and_adds_the_hint() {
             // Nothing found, so nothing is changed: a hint, no refusal.
             ("tag:none -asignee:bob", Some(HINT)),
             ("tag:", Some(EMPTY_HINT)),
-            ("tag:none -tag:", Some(EMPTY_HINT)),
             ("assignee:nobody", None),
         ] {
             let args = [command, &["--select", query]].concat();

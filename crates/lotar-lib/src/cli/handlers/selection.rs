@@ -24,17 +24,22 @@ pub(crate) fn select_ids(
     input.add_search(&crate::utils::search_syntax::parse(text)).map_err(|err| err.cli_message())?;
     let query = input.resolve(config, &resolver.path).map_err(|err| err.cli_message())?;
     let ids: Vec<String> = task_list::run(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
+    refuse_misspelled(text, ids.is_empty(), &query, resolver, renderer)?;
     if ids.is_empty() {
         emit_hints(text, true, &query, resolver, renderer);
-    } else {
-        refuse_misspelled(text, &query, resolver, renderer)?;
     }
     Ok(ids)
 }
 
 /// [`filter_hints::refuse_misspelled`], with a failure in the debug log.
-pub(crate) fn refuse_misspelled(text: &str, query: &TaskQuery, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    Ok(filter_hints::refuse_misspelled(text, query, resolver, |err| log_failure(renderer, err))?)
+pub(crate) fn refuse_misspelled(
+    text: &str,
+    nothing_found: bool,
+    query: &TaskQuery,
+    resolver: &TasksDirectoryResolver,
+    renderer: &OutputRenderer,
+) -> LoTaRResult<()> {
+    Ok(filter_hints::refuse_misspelled(text, nothing_found, query, resolver, |err| log_failure(renderer, err))?)
 }
 
 /// Print the hints about the filters in `text`, as `lotar list` does.

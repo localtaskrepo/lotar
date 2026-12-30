@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T14:18:03.037406+00:00
-modified: 2026-12-30T14:53:14.990842+00:00
+modified: 2026-12-30T15:10:30.743778+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -67,6 +67,30 @@ comments:
       reason: merge only
     next: Merge via automation
   job: job-20261230T142704.502Z-20
+- date: 2026-12-30T15:10:29.118111+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2408` is in `main`.
+
+    - The lotar process that pushed `a0cf6ccfecff` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `a0cf6ccfecff`: https://github.com/localtaskrepo/lotar/actions/runs/52774269525
+    - Fast-forwarded `main` to `a0cf6ccfecff`
+    - Amended the pending `.tasks` changes into the merged commit: `f18fc96891bb`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f18fc9689
+      what: DEV-2408 lotar push drops numbers and true/false values from a custom list field, and the next pull deletes them from the ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52774269525'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52774269525'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52774269525'
 references:
 - file: crates/lotar-lib/src/services/sync_service/fields.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabc32c8c92b808c27174970a0444d9f9969ec18690331ef62d4663dabd444adc
@@ -107,7 +131,7 @@ description: |-
 tags:
 - sync
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-30T14:18:07.102797+00:00
   actor: claude
@@ -199,4 +223,10 @@ history:
   - field: tags
     old: sync, spare
     new: sync, spare, job-paused
+- at: 2026-12-30T15:10:30.743778+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare, job-paused
+    new: sync, spare, live-pending
 fix_provider: claude

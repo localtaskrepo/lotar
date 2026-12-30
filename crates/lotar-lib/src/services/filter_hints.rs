@@ -42,10 +42,21 @@ pub fn workspace_hints(
 /// An error when `text` excludes a word that looks like a misspelled filter
 /// or a filter without a value, in the cases where `lotar list` warns although
 /// it found tickets: a change would reach the tickets meant to be left out
-/// (DEV-2063, DEV-2404). `on_error` as for [`workspace_hints`]: a hint that
+/// (DEV-2063). A query that found nothing is refused only for an excluded
+/// filter without a value: tickets named beside it would still change
+/// (DEV-2404). `on_error` as for [`workspace_hints`]: a hint that
 /// can't be worked out refuses nothing.
-pub fn refuse_misspelled(text: &str, query: &TaskQuery, resolver: &TasksDirectoryResolver, on_error: impl FnOnce(&LoTaRError)) -> Result<(), String> {
-    let hints = workspace_hints(text, false, query, resolver, on_error);
+pub fn refuse_misspelled(
+    text: &str,
+    nothing_found: bool,
+    query: &TaskQuery,
+    resolver: &TasksDirectoryResolver,
+    on_error: impl FnOnce(&LoTaRError),
+) -> Result<(), String> {
+    if nothing_found && !empty_filters(text).iter().any(|filter| filter.excluded) {
+        return Ok(());
+    }
+    let hints = workspace_hints(text, nothing_found, query, resolver, on_error);
     if hints.is_empty() {
         return Ok(());
     }
@@ -58,9 +69,7 @@ pub fn refuse_misspelled(text: &str, query: &TaskQuery, resolver: &TasksDirector
 pub fn select_ids(storage: &Storage, config: &ResolvedConfig, resolver: &TasksDirectoryResolver, text: &str) -> Result<Vec<String>, TaskQueryError> {
     let query = task_list::search_query(config, &resolver.path, text)?;
     let ids: Vec<String> = task_list::run(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
-    if !ids.is_empty() {
-        refuse_misspelled(text, &query, resolver, |_| {}).map_err(TaskQueryError::Invalid)?;
-    }
+    refuse_misspelled(text, ids.is_empty(), &query, resolver, |_| {}).map_err(TaskQueryError::Invalid)?;
     Ok(ids)
 }
 

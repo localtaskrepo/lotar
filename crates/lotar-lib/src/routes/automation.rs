@@ -122,7 +122,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let search = body.query.as_deref().filter(|query| !query.trim().is_empty());
         let query = search.and_then(|search| Some((search, filter_hints::run_query(search, &resolver)?)));
         let check = |tasks: &[_]| match &query {
-            Some((search, query)) if !tasks.is_empty() => Ok(filter_hints::refuse_misspelled(search, query, &resolver, |_| {})?),
+            Some((search, query)) => Ok(filter_hints::refuse_misspelled(search, tasks.is_empty(), query, &resolver, |_| {})?),
             _ => Ok(()),
         };
         match AutomationService::run_manual(&mut storage, &body.rules, search, body.dry_run, check) {

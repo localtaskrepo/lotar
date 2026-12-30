@@ -122,7 +122,9 @@ impl Workspace {
 fn assert_refused(name: &str, arguments: &Value) {
     let ws = Workspace::new();
     let before = ws.files();
-    for (query, hint) in [("-asignee:bob", HINT), ("-asignee=bob", FIELD_HINT), ("-tag:", EMPTY_HINT), ("status:Todo -tag:\"\"", EMPTY_HINT)] {
+    for (query, hint) in
+        [("-asignee:bob", HINT), ("-asignee=bob", FIELD_HINT), ("-tag:", EMPTY_HINT), ("status:Todo -tag:\"\"", EMPTY_HINT), ("status:Done -tag:", EMPTY_HINT)]
+    {
         let message = ws.call(name, arguments, query).expect_err(name);
         assert!(message.contains(&format!("{hint} {REFUSED}")), "{name} {arguments} {query}: {message}");
         assert!(ws.files() == before, "{name} {arguments} {query} changed a file");
@@ -176,6 +178,7 @@ fn a_query_that_finds_nothing_is_not_refused() {
         let accepted = arguments.get("tasks").is_some() || name.starts_with("/api/automation");
         assert_eq!(answer.is_ok(), accepted, "{name} {arguments}: {answer:?}");
         assert!(!format!("{answer:?}").contains("Did you mean"), "{name} {arguments}: {answer:?}");
+        assert_eq!(Workspace::new().call(name, &arguments, "tag:"), answer, "{name} {arguments}");
     }
 }
 

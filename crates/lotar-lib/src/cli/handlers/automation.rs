@@ -35,7 +35,7 @@ impl AutomationHandler {
         // Checked on the tickets the rules run on: a second selection could
         // find others.
         let report = AutomationService::run_manual(&mut storage, &args.rules, search, args.dry_run, |tasks| match &query {
-            Some((search, query)) if !tasks.is_empty() => refuse_misspelled(search, query, resolver, renderer),
+            Some((search, query)) => refuse_misspelled(search, tasks.is_empty(), query, resolver, renderer),
             _ => Ok(()),
         })?;
         let failed = report.entries.iter().filter(|e| e.error.is_some()).count();
