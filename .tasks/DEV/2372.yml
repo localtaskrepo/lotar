@@ -1,11 +1,11 @@
 title: 'Config page: searching settings for ''type aliases'' finds nothing, though the three alias lists are there'
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T06:42:22.767166+00:00
-modified: 2026-12-30T07:12:00.622899+00:00
+modified: 2026-12-30T08:07:35.747987+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -27,8 +27,62 @@ comments:
     - Test the three searches in global and project scope: name, section, picking opens and scrolls to the list, badge not in the name.
     - Take before and after screenshots of the search results: light and dark, 1920, 1440 and 390 px.
   job: job-20261230T064403.374Z-138
+- date: 2026-12-30T08:07:01.975166+00:00
+  author: claude
+  text: |-
+    Searching the Config page for `type aliases`, `status aliases` or `priority aliases` now finds each list, in global and project scope.
+
+    - **Fix:** `view/components/ConfigSearch.vue` also reads the three alias lists and names each by its title, so the "Project"/"Global" badge stays out. Picking one opens "Git & scanning" and scrolls to that list.
+    - **Tests:** in `view/__tests__/ConfigView.sections.spec.ts`, "leaves no setting out of the search" now requires each alias list to have its own result, and a new test covers name, section, badge, opening and scrolling. Both failed before the fix, in both scopes.
+    - **Other results:** old and new build compared in Chromium with every word on the page (675 global, 486 project). Only the three lists were added, and the order of the others is the same. For four broad words (`as`, `can`, `git`, `it`) they push 1 to 3 results out of the 12-result limit.
+    - **Keyboard focus:** picking a list focuses its first button, as for other settings. In a project with its own aliases that is "Clear overrides"; pressing it changes only the form until you save. Not changed here.
+    - Rebased onto `main` (`1d2cd48bb`, with DEV-2370). No guidance correction needed.
+
+    Screenshots (project scope, sample data, one screen high):
+    - config-alias-search, before: [light 1920](attachment:config-alias-search-before-light-1920.f6aecb34831157194d93673602a06b8f.png), [light 1440](attachment:config-alias-search-before-light-1440.3445a4f8a3b2b929b3d2e6296f9272e5.png), [light 390](attachment:config-alias-search-before-light-390.adb20acb92eefb6be37bcadaae68b335.png), [dark 1920](attachment:config-alias-search-before-dark-1920.ea796c44be94a8b0db8924206fdc048d.png), [dark 1440](attachment:config-alias-search-before-dark-1440.1496770e1d6c10829746217913f17310.png), [dark 390](attachment:config-alias-search-before-dark-390.6e917da437037bbeee8e1635f152f966.png)
+    - config-alias-search, after: [light 1920](attachment:config-alias-search-after-light-1920.cd0ee79f521a4e54aa7ee69a8ed5d954.png), [light 1440](attachment:config-alias-search-after-light-1440.73874a69e857f960f615c4369b90ea73.png), [light 390](attachment:config-alias-search-after-light-390.3ca5c550671488342f53ae94367e95f5.png), [dark 1920](attachment:config-alias-search-after-dark-1920.07eba6b04409c3c2da6851eee4909ec3.png), [dark 1440](attachment:config-alias-search-after-dark-1440.5da7245f3c0e3d37a4081e394dcf34d4.png), [dark 390](attachment:config-alias-search-after-dark-390.30ca96c3e411024e5c552fd5bf054876.png)
+    - config-alias-search-picked, new: [light 1920](attachment:config-alias-search-picked-new-light-1920.8dba0d326f1b37db1eeeb828b6521d84.png), [light 1440](attachment:config-alias-search-picked-new-light-1440.b0f0186d593d6fb3ec7becabeafe9768.png), [light 390](attachment:config-alias-search-picked-new-light-390.d4d9a2851a1d7cbfdb6216af38b38a28.png), [dark 1920](attachment:config-alias-search-picked-new-dark-1920.efa64e70225bae0f65f8027a73677592.png), [dark 1440](attachment:config-alias-search-picked-new-dark-1440.d3149f181d6b4aeca2a364b963b1ec20.png), [dark 390](attachment:config-alias-search-picked-new-dark-390.7ac98b1e957435e3b6f2a059d2edd908.png)
+  report:
+    commits:
+    - hash: a0ee897cb
+      what: the config search finds the three branch alias lists
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 52 unit and 61 smoke tests; build:smoke ran separately, then --no-build
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261230T080058.210Z-3
+- date: 2026-12-30T08:07:23.872300+00:00
+  author: automation
+  text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261230T080713.804Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab728339be9d022c42d03208b903dab67bc4200627a8a5cb554d5203439d32be2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674e362a8a8148c2a3ded2da5ad520cb7afabc396d9804d078e8cc6777ea496c
+- attachment: config-alias-search-after-dark-1440.5da7245f3c0e3d37a4081e394dcf34d4.png
+- attachment: config-alias-search-after-dark-1920.07eba6b04409c3c2da6851eee4909ec3.png
+- attachment: config-alias-search-after-dark-390.30ca96c3e411024e5c552fd5bf054876.png
+- attachment: config-alias-search-after-light-1440.73874a69e857f960f615c4369b90ea73.png
+- attachment: config-alias-search-after-light-1920.cd0ee79f521a4e54aa7ee69a8ed5d954.png
+- attachment: config-alias-search-after-light-390.3ca5c550671488342f53ae94367e95f5.png
+- attachment: config-alias-search-before-dark-1440.1496770e1d6c10829746217913f17310.png
+- attachment: config-alias-search-before-dark-1920.ea796c44be94a8b0db8924206fdc048d.png
+- attachment: config-alias-search-before-dark-390.6e917da437037bbeee8e1635f152f966.png
+- attachment: config-alias-search-before-light-1440.3445a4f8a3b2b929b3d2e6296f9272e5.png
+- attachment: config-alias-search-before-light-1920.f6aecb34831157194d93673602a06b8f.png
+- attachment: config-alias-search-before-light-390.adb20acb92eefb6be37bcadaae68b335.png
+- attachment: config-alias-search-picked-new-dark-1440.d3149f181d6b4aeca2a364b963b1ec20.png
+- attachment: config-alias-search-picked-new-dark-1920.efa64e70225bae0f65f8027a73677592.png
+- attachment: config-alias-search-picked-new-dark-390.7ac98b1e957435e3b6f2a059d2edd908.png
+- attachment: config-alias-search-picked-new-light-1440.b0f0186d593d6fb3ec7becabeafe9768.png
+- attachment: config-alias-search-picked-new-light-1920.8dba0d326f1b37db1eeeb828b6521d84.png
+- attachment: config-alias-search-picked-new-light-390.d4d9a2851a1d7cbfdb6216af38b38a28.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551cbe8dd89f86e8a8d2bf64e2150be8bcabcc0c9455d62a643ab6b040313137
 description: |-
   Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `6ebe3c53e` (DEV-2370), and the same before it.
 
@@ -38,14 +92,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Searching `type aliases`, `status aliases` and `priority aliases` lists each under its own name with its section, in global and project scope; picking one opens the section and scrolls to that list.
-  - [ ] The badge that says where a value comes from stays out of the result's name.
-  - [ ] The test "leaves no setting out of the search" in `view/__tests__/ConfigView.sections.spec.ts` covers the alias lists too, and fails before the fix.
-  - [ ] Other search results stay as they are.
+  - [x] Searching `type aliases`, `status aliases` and `priority aliases` lists each under its own name with its section, in global and project scope; picking one opens the section and scrolls to that list.
+  - [x] The badge that says where a value comes from stays out of the result's name.
+  - [x] The test "leaves no setting out of the search" in `view/__tests__/ConfigView.sections.spec.ts` covers the alias lists too, and fails before the fix.
+  - [x] Other search results stay as they are.
 tags:
 - ui
 - spare
-- waits
 custom_fields:
   provider: claudeAgent
 history:
@@ -108,4 +161,148 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-30T08:00:57.669422+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: ui, spare, waits
+    new: ui, spare
+- at: 2026-12-30T08:01:27.170767+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674e362a8a8148c2a3ded2da5ad520cb7afabc396d9804d078e8cc6777ea496c
+- at: 2026-12-30T08:06:49.081092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-after-dark-1440.5da7245f3c0e3d37a4081e394dcf34d4.png
+- at: 2026-12-30T08:06:49.242483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-after-dark-1920.07eba6b04409c3c2da6851eee4909ec3.png
+- at: 2026-12-30T08:06:49.399851+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-after-dark-390.30ca96c3e411024e5c552fd5bf054876.png
+- at: 2026-12-30T08:06:49.558295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-after-light-1440.73874a69e857f960f615c4369b90ea73.png
+- at: 2026-12-30T08:06:49.711465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-after-light-1920.cd0ee79f521a4e54aa7ee69a8ed5d954.png
+- at: 2026-12-30T08:06:49.861139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-after-light-390.3ca5c550671488342f53ae94367e95f5.png
+- at: 2026-12-30T08:06:50.012909+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-before-dark-1440.1496770e1d6c10829746217913f17310.png
+- at: 2026-12-30T08:06:50.197536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-before-dark-1920.ea796c44be94a8b0db8924206fdc048d.png
+- at: 2026-12-30T08:06:50.345847+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-before-dark-390.6e917da437037bbeee8e1635f152f966.png
+- at: 2026-12-30T08:06:50.491544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-before-light-1440.3445a4f8a3b2b929b3d2e6296f9272e5.png
+- at: 2026-12-30T08:06:50.658071+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-before-light-1920.f6aecb34831157194d93673602a06b8f.png
+- at: 2026-12-30T08:06:50.809029+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-before-light-390.adb20acb92eefb6be37bcadaae68b335.png
+- at: 2026-12-30T08:06:50.965788+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-picked-new-dark-1440.d3149f181d6b4aeca2a364b963b1ec20.png
+- at: 2026-12-30T08:06:51.114367+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-picked-new-dark-1920.efa64e70225bae0f65f8027a73677592.png
+- at: 2026-12-30T08:06:51.259241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-picked-new-dark-390.7ac98b1e957435e3b6f2a059d2edd908.png
+- at: 2026-12-30T08:06:51.413011+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-picked-new-light-1440.b0f0186d593d6fb3ec7becabeafe9768.png
+- at: 2026-12-30T08:06:51.571300+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-picked-new-light-1920.8dba0d326f1b37db1eeeb828b6521d84.png
+- at: 2026-12-30T08:06:51.720147+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-alias-search-picked-new-light-390.d4d9a2851a1d7cbfdb6216af38b38a28.png
+- at: 2026-12-30T08:07:00.911648+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T08:07:01.177499+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T08:07:01.472651+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T08:07:01.750440+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T08:07:13.343038+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T08:07:25.184687+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T08:07:35.747987+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551cbe8dd89f86e8a8d2bf64e2150be8bcabcc0c9455d62a643ab6b040313137
 fix_provider: claude

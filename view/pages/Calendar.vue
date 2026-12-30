@@ -378,10 +378,12 @@ const filterOptions = useFilterOptions(
     versionFields: () => versionFields.value,
   },
 )
-const cursor = ref<Date>(new Date()) // month cursor
+// The month and sprint schedule come from the address at setup too: Next pressed while the page still loads
+// starts from them.
+const cursor = ref<Date>(monthFromQuery(route.query.month)) // month cursor
 const monthKey = computed(() => `${cursor.value.getFullYear()}-${String(cursor.value.getMonth() + 1).padStart(2, '0')}`)
 const monthSlideDirection = ref<'forward' | 'backward'>('forward')
-const showSprints = ref(false)
+const showSprints = ref(route.query.sprints === '1')
 const filter = ref<Record<string, string>>(typeof route.query.q === 'string' ? { q: route.query.q } : {})
 const filterBarRef = ref<{ clear?: () => void } | null>(null)
 const filterPayload = computed(() => ({
@@ -722,7 +724,7 @@ function isTodayCell(d: Date) {
 
 /** The month an address asks for (`YYYY-MM`); without a valid one, the current month. */
 function monthFromQuery(value: unknown): Date {
-  const match = /^(\d{4})-(\d{2})$/.exec(String(value ?? ''))
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(value ?? ''))
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, 1) : new Date()
 }
 
@@ -842,9 +844,6 @@ onMounted(async () => {
     window.addEventListener('keydown', onCalendarKey)
   }
   await Promise.all([refreshProjects(), refreshSprints('recent')])
-  const q = route.query
-  cursor.value = monthFromQuery(q.month)
-  showSprints.value = q.sprints === '1'
   await refreshConfig(project.value)
   await refreshCalendarTasks()
 })

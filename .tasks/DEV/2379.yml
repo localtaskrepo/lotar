@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T07:46:42.079143+00:00
-modified: 2026-12-30T07:56:22.962325+00:00
+modified: 2026-12-30T07:58:59.324178+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-2378
   - DEV-2383
+  - DEV-2370
 comments:
 - date: 2026-12-30T07:52:44.762609+00:00
   author: claude
@@ -192,4 +193,9 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-30T07:58:59.324178+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2370"]}'
 fix_provider: claude

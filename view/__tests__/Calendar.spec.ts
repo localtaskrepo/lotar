@@ -631,8 +631,10 @@ describe('Calendar month and browser history (DEV-1783)', () => {
         expect(shown()).toBe(currentMonth)
         await go({ month: '2031-01' })
         expect(shown()).toBe(monthLabel(new Date(2031, 0, 1)))
-        await go({ month: 'soon' })
-        expect(shown()).toBe(currentMonth)
+        for (const month of ['soon', '2031-13', '2031-00']) {
+            await go({ month })
+            expect(shown()).toBe(currentMonth)
+        }
         wrapper.unmount()
     })
 
@@ -676,5 +678,56 @@ describe('Calendar month and browser history (DEV-1783)', () => {
         await go({}, '/boards')
         expect(shown()).toBe(monthLabel(new Date(2031, 0, 1)))
         wrapper.unmount()
+    })
+
+    describe('while projects and sprints load (DEV-2376)', () => {
+        let answer: () => void
+        beforeEach(() => {
+            const held = new Promise<void>((resolve) => {
+                answer = resolve
+            })
+            projectsStore.refresh.mockReturnValueOnce(held)
+            sprintsStore.refresh.mockReturnValueOnce(held)
+        })
+
+        it('shows the month and sprint schedule of the address from the first render', async () => {
+            routeState.query = { month: '2031-03', sprints: '1' }
+            const wrapper = mount(Calendar)
+            const shown = () => [
+                wrapper.get('.month-picker__trigger').text(),
+                wrapper.get('button.toggle-sprints').attributes('aria-pressed'),
+            ]
+            const asked = [monthLabel(new Date(2031, 2, 1)), 'true']
+            expect(shown()).toEqual(asked)
+            answer()
+            await flushPromises()
+            expect(shown()).toEqual(asked)
+            wrapper.unmount()
+        })
+
+        it.each([
+            ['Next month', '[aria-label="Next month"]', { month: '2031-04', sprints: '1' }],
+            ['Previous month', '[aria-label="Previous month"]', { month: '2031-02', sprints: '1' }],
+            ['Sprint schedule', 'button.toggle-sprints', { month: '2031-03' }],
+        ])('%s starts from the address', async (_name, button, query) => {
+            const { wrapper } = await openCalendar({ month: '2031-03', sprints: '1' })
+            await wrapper.get(button).trigger('click')
+            expect(routerPushMock.mock.calls).toEqual([[{ path: '/calendar', query }]])
+            answer()
+            await flushPromises()
+            wrapper.unmount()
+        })
+
+        it.each<Record<string, string>>([{}, { month: 'soon' }, { month: '2031-13' }])(
+            'opens the current month for %j',
+            async (query) => {
+                const { wrapper, shown, sprintsOn } = await openCalendar(query)
+                expect([shown(), sprintsOn()]).toEqual([currentMonth, 'false'])
+                answer()
+                await flushPromises()
+                expect(shown()).toBe(currentMonth)
+                wrapper.unmount()
+            },
+        )
     })
 })

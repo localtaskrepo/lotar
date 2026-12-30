@@ -1,0 +1,61 @@
+title: Releases page shows zero tickets when loading a release fails
+status: InProgress
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-30T08:05:21.268396+00:00
+modified: 2026-12-30T08:06:16.737446+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2377
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738
+description: |-
+  On a cold /releases?project=SPL in Chromium, a release with four open tickets showed “0 open · 0 done” and “No Spelling tickets in this release” when only /api/releases/get returned 503, 429 or disconnected. The release list and backlog loaded normally.
+
+  Already on main at 1d2cd48bb. In view/pages/ReleasesList.vue:645-657 loadReleaseTasks catches each error and substitutes cached tickets or an empty array. countsOf at line 628 counts that array for the selected project. refreshAll clears the error.
+
+  ## Done when
+  - [ ] A failed detail load shows which release could not load and offers retry. Never describe unknown tickets as empty or stale counts as current.
+  - [ ] Other releases and the backlog remain usable. A successful retry restores the correct counts and breakdown. A genuinely empty release keeps its empty view.
+  - [ ] A regression test fails first and covers a cold failure and retry with a project selected.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T08:05:21.983104+00:00
+  actor: codex
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T08:05:22.686724+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T08:05:59.462568+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T08:05:59.693416+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T08:06:15.243161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T08:06:16.737446+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738

@@ -1,17 +1,19 @@
 title: 'Rule dialog: saving a rule splits a condition value that contains a comma'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T06:59:52.283926+00:00
-modified: 2026-12-30T07:58:15.722917+00:00
+modified: 2026-12-30T08:01:07.194735+00:00
 relationships:
   related:
   - DEV-2373
   - DEV-2371
   - DEV-2368
   - DEV-2369
+  - DEV-2370
+  - DEV-1523
+  - DEV-2377
 comments:
 - date: 2026-12-30T07:07:53.151960+00:00
   author: claude
@@ -162,10 +164,22 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52704485269, on `d27e9560f1ba` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-30T08:01:02.047352+00:00
+  author: automation
+  text: DEV-2374 is on main (`@localtaskrepo/lotar` at `784b18748`, `step lotar` at `1d2cd48bb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 784b1874870f038e5087dce1d6960a500e9187c7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a3f57b5dcb560961939e839b2e987e583b842b761a180e6657b4ce844af8e0c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade4bdde05b2c9495e030ca28ef87c811618fc0e0438112411136fb76434afd91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fc72b9994675315661be0a83e843dd9e266d0759b11c5fda6ac11301f4e9bd3
+releases:
+- 34
 description: |-
   Found while doing DEV-2373, with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`); neither rule gave an unsupported reason:
 
@@ -180,9 +194,9 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: ui:automation-condition-comma
+  provider: claudeAgent
 history:
 - at: 2026-12-30T07:00:15.293945+00:00
   actor: claude
@@ -305,4 +319,52 @@ history:
   - field: tags
     old: health, spare, review-returned, job-paused
     new: health, spare, live-pending
+- at: 2026-12-30T07:58:59.322077+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2370"]}'
+- at: 2026-12-30T08:01:01.486644+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T08:01:01.703759+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T08:01:02.288009+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T08:01:02.775872+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-30T08:01:04.196299+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T08:01:06.085371+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T08:01:06.330774+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-30T08:01:07.194735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2377"]}'
 fix_provider: claude

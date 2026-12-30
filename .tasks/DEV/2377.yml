@@ -1,11 +1,11 @@
 title: Child count hover card lists InProgress and inprogress as two statuses
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T07:40:57.083438+00:00
-modified: 2026-12-30T07:53:14.087823+00:00
+modified: 2026-12-30T08:05:45.995636+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +13,9 @@ relationships:
   - DEV-2369
   - DEV-2381
   - DEV-1608
+  - DEV-2370
+  - DEV-2374
+  - DEV-2384
 comments:
 - date: 2026-12-30T07:48:58.467054+00:00
   author: claude
@@ -189,6 +192,184 @@ comments:
       reason: merge only
     next: Remove hover-only requests and cover request counts before re-review
   job: job-20261230T074927.209Z-183
+- date: 2026-12-30T08:01:04.284879+00:00
+  author: claude
+  text: |-
+    **The hover cards show the configured status names without any extra config request.**
+
+    - **Extra requests (blocking finding): fixed.** Both config fetches are gone from `ReleasesList.vue` and `ChildProgressCount.vue`. The server now sends the name with the tickets the page already loads.
+    - **API addition:** `task_state` and each child in `child_progress` carry `configured_status`, the project's own spelling. It is left out unless the stored status differs in letter case. The stored `status` stays as it is. Types, `docs/openapi.json` and three help pages match.
+    - **Better than before:** a child in another repo now also reads as that repo configures it. The description's settled list says so.
+    - **Edge case:** when a row mixes projects and one of them doesn't list the status, the spelling most tickets have wins.
+    - **Cold page test:** the smoke test opens `/releases` first and allows no `/api/config/show`. It fails with the previous UI and passes now. The child test now requires zero config requests; before, it required one.
+    - **Single-status release:** covered by the same removal, since nothing on the page asks for config any more; no separate test.
+    - **Overlap:** `main` has three newer commits (DEV-2370, DEV-2374), none in these files; the test merge is clean.
+    - **Guidance:** no durable finding. The rule was there (DEV-1608) and I missed it.
+
+    **Screenshots:** all "after" shots were taken again. 36 of 40 are byte-identical to the attached ones; the other 4 are replaced. On the board at 390 the `viewport-…` image equals the full page one.
+
+    **tasks**
+
+    - [tasks-before-light-1920](attachment:tasks-before-light-1920.1ec966ba85f74eb9de604e9bf662cfa4.png)
+    - [tasks-after-light-1920](attachment:tasks-after-light-1920.517b556470338064f5c5d9a8f6c4726f.png)
+    - [tasks-before-dark-1920](attachment:tasks-before-dark-1920.f5f727e54b493c505d43cf3df4bbc2a3.png)
+    - [tasks-after-dark-1920](attachment:tasks-after-dark-1920.b63427c4469c77f1f5a39b3aa504532f.png)
+    - [tasks-before-light-1440](attachment:tasks-before-light-1440.48974ee7ebb07103c8c006534b5839ee.png)
+    - [tasks-after-light-1440](attachment:tasks-after-light-1440.da7ecf886551e14a90ce113fc104e987.png)
+    - [tasks-before-dark-1440](attachment:tasks-before-dark-1440.44872608e4195bc66e8676872787f63a.png)
+    - [tasks-after-dark-1440](attachment:tasks-after-dark-1440.228931dcdee558e64f9f0bce738649c6.png)
+    - [tasks-before-light-390](attachment:tasks-before-light-390.b7c340ad258fa2495e54cf75d8893b66.png)
+    - [tasks-after-light-390](attachment:tasks-after-light-390.552f1a4e0c695a55651dbb358264d111.png)
+    - [tasks-before-dark-390](attachment:tasks-before-dark-390.630f585807d09a6c1bf121fb3059fa11.png)
+    - [tasks-after-dark-390](attachment:tasks-after-dark-390.162205e641654214353f802252fa314b.png)
+    - [viewport-tasks-before-light-390](attachment:viewport-tasks-before-light-390.e77ba7241d79415dc40b6b85ab38aa7a.png)
+    - [viewport-tasks-after-light-390](attachment:viewport-tasks-after-light-390.27e761277b1ae3ad80e3ff3b96425e84.png)
+    - [viewport-tasks-before-dark-390](attachment:viewport-tasks-before-dark-390.f1db2a91c0e0e5f47911d255cf93d1cb.png)
+    - [viewport-tasks-after-dark-390](attachment:viewport-tasks-after-dark-390.418d4ab17941046f28aa7ac18e02d276.png)
+
+    **board**
+
+    - [board-before-light-1920](attachment:board-before-light-1920.73fd9efb15752fe7c5797f07edfe6108.png)
+    - [board-after-light-1920](attachment:board-after-light-1920.673d2b53c00554a4137ee5c249117973.png)
+    - [board-before-dark-1920](attachment:board-before-dark-1920.a10396547cb931b64f4e99e17ca12bc1.png)
+    - [board-after-dark-1920](attachment:board-after-dark-1920.a3363fe6cf449bf7a59b374cc2a34bac.png)
+    - [board-before-light-1440](attachment:board-before-light-1440.dfc847528e48073e54a3baf883b80bc7.png)
+    - [board-after-light-1440](attachment:board-after-light-1440.4222b1da85ad202411ee3a2e0f7c43d8.png)
+    - [board-before-dark-1440](attachment:board-before-dark-1440.5b5670c79d6d1309c057e2e13a5b3a4b.png)
+    - [board-after-dark-1440](attachment:board-after-dark-1440.c9018fb51705bd81ee20b0432df37f8a.png)
+    - [board-before-light-390](attachment:board-before-light-390.293dac623515f47e61b95f3252ec31b1.png)
+    - [board-after-light-390](attachment:board-after-light-390.b23e996d4de316acdf96987b20b10156.png)
+    - [board-before-dark-390](attachment:board-before-dark-390.ac84ee9b96f676ab82b226f9d5d3a06e.png)
+    - [board-after-dark-390](attachment:board-after-dark-390.b9a65ff9db2757de71290f651623dfce.png)
+    - [viewport-board-before-light-390](attachment:viewport-board-before-light-390.293dac623515f47e61b95f3252ec31b1.png)
+    - [viewport-board-after-light-390](attachment:viewport-board-after-light-390.b23e996d4de316acdf96987b20b10156.png)
+    - [viewport-board-before-dark-390](attachment:viewport-board-before-dark-390.ac84ee9b96f676ab82b226f9d5d3a06e.png)
+    - [viewport-board-after-dark-390](attachment:viewport-board-after-dark-390.b9a65ff9db2757de71290f651623dfce.png)
+
+    **sprint**
+
+    - [sprint-before-light-1920](attachment:sprint-before-light-1920.0a9749b3aa44eb4098d245d3a3440183.png)
+    - [sprint-after-light-1920](attachment:sprint-after-light-1920.ef44b6e487e7d53a8e7afd02c0cf0b99.png)
+    - [sprint-before-dark-1920](attachment:sprint-before-dark-1920.9e1d45dd1bf5085e7d2309750546ca8d.png)
+    - [sprint-after-dark-1920](attachment:sprint-after-dark-1920.0cfb9cfa998cea10eb51a028cfa95823.png)
+    - [sprint-before-light-1440](attachment:sprint-before-light-1440.1b89b19101dc8b0af8aa1542a6bad125.png)
+    - [sprint-after-light-1440](attachment:sprint-after-light-1440.67bb31ff51d8dc6b41dcde4af91ed474.png)
+    - [sprint-before-dark-1440](attachment:sprint-before-dark-1440.0d5265b6ba64ddff85161e800dbbcd41.png)
+    - [sprint-after-dark-1440](attachment:sprint-after-dark-1440.b911af95f419fab6f991c3662fc77ce2.png)
+    - [sprint-before-light-390](attachment:sprint-before-light-390.ab5409c8c8fd4543abc7a6f6be6a305f.png)
+    - [sprint-after-light-390](attachment:sprint-after-light-390.dd57a39bbe9eea9adc11fcc7b3b95e30.png)
+    - [sprint-before-dark-390](attachment:sprint-before-dark-390.5f84d087d8e3b2cdef7aa86632e6a54e.png)
+    - [sprint-after-dark-390](attachment:sprint-after-dark-390.d8b5b859be786dbacd074157a0599c66.png)
+    - [viewport-sprint-before-light-390](attachment:viewport-sprint-before-light-390.b941f5a541ca2bae36115fd40d27b2c2.png)
+    - [viewport-sprint-after-light-390](attachment:viewport-sprint-after-light-390.0c7654ff676a2922ac0ce90551b30bbd.png)
+    - [viewport-sprint-before-dark-390](attachment:viewport-sprint-before-dark-390.dba2d66313bb37c1ad9f854c26846b64.png)
+    - [viewport-sprint-after-dark-390](attachment:viewport-sprint-after-dark-390.280165da1f5816869ead8dacffbf5917.png)
+
+    **backlog**
+
+    - [backlog-before-light-1920](attachment:backlog-before-light-1920.b8b8364da5de81f0df0ff89fdf97b0a6.png)
+    - [backlog-after-light-1920](attachment:backlog-after-light-1920.9ca6417199db0621e7ecd7f6f399d5e5.png)
+    - [backlog-before-dark-1920](attachment:backlog-before-dark-1920.bb5add9877a3c71d3296f1dcc52c4a39.png)
+    - [backlog-after-dark-1920](attachment:backlog-after-dark-1920.170d06d177eced6cc5429a0d96f7c543.png)
+    - [backlog-before-light-1440](attachment:backlog-before-light-1440.4710814ae2c40b8fc87ad64bedaca272.png)
+    - [backlog-after-light-1440](attachment:backlog-after-light-1440.7f64804f0c25646569138806fb5fa981.png)
+    - [backlog-before-dark-1440](attachment:backlog-before-dark-1440.57ea629b25f0ccf418569081d9ad6729.png)
+    - [backlog-after-dark-1440](attachment:backlog-after-dark-1440.27373e0619ed645c6cab76467eb0e292.png)
+    - [backlog-before-light-390](attachment:backlog-before-light-390.549dff8b3285c0c282e29122fa96def2.png)
+    - [backlog-after-light-390](attachment:backlog-after-light-390.8bacdd73388b4bf3a5ddbb2462bbb011.png)
+    - [backlog-before-dark-390](attachment:backlog-before-dark-390.a4efbe72a765903b0eb2e0a1e0983ad0.png)
+    - [backlog-after-dark-390](attachment:backlog-after-dark-390.30099bbcdb0a5d939e03bcce1a7b4cbc.png)
+    - [viewport-backlog-before-light-390](attachment:viewport-backlog-before-light-390.7a95001a9a1b7c171e2f529f4312eb5c.png)
+    - [viewport-backlog-after-light-390](attachment:viewport-backlog-after-light-390.12653367dd787514ad97675588f91ad4.png)
+    - [viewport-backlog-before-dark-390](attachment:viewport-backlog-before-dark-390.41671a725af8ea81d8ca0bcc2f8d6521.png)
+    - [viewport-backlog-after-dark-390](attachment:viewport-backlog-after-dark-390.3cefef3babceb6cc1dc3d648c0564bb1.png)
+
+    **release**
+
+    - [release-before-light-1920](attachment:release-before-light-1920.4ec9434f0c3cbb626ab52b56e21910d9.png)
+    - [release-after-light-1920](attachment:release-after-light-1920.3fc0ea711cc22a401ea11d6b796ef3aa.png)
+    - [release-before-dark-1920](attachment:release-before-dark-1920.60a1eacfef579daad0748b0cac695b02.png)
+    - [release-after-dark-1920](attachment:release-after-dark-1920.651ad1d6485d1afa1548a0303823cdbd.png)
+    - [release-before-light-1440](attachment:release-before-light-1440.36c6a40e2b0510edb707042de06ba9cf.png)
+    - [release-after-light-1440](attachment:release-after-light-1440.add6318692bdbc7548db0da0fb38df1c.png)
+    - [release-before-dark-1440](attachment:release-before-dark-1440.ee6e895a852f2588328c6767f42f0ef9.png)
+    - [release-after-dark-1440](attachment:release-after-dark-1440.39d9cd75744342f645dc11085159ab57.png)
+    - [release-before-light-390](attachment:release-before-light-390.195304be89f8eb53f4601511f28dc20a.png)
+    - [release-after-light-390](attachment:release-after-light-390.164e7e40ee888cebaa62670ed7bda6f8.png)
+    - [release-before-dark-390](attachment:release-before-dark-390.cfb43b35292498a9734063a4b0ff1695.png)
+    - [release-after-dark-390](attachment:release-after-dark-390.990d5bb361dacbde7bd23b5eda60c408.png)
+    - [viewport-release-before-light-390](attachment:viewport-release-before-light-390.cda0e35f00e44fe769f25bbeac0abef3.png)
+    - [viewport-release-after-light-390](attachment:viewport-release-after-light-390.492915d92a4c96ed3b21ee519c88a67e.png)
+    - [viewport-release-before-dark-390](attachment:viewport-release-before-dark-390.aec4e27f77afb00f3e04eedf79e46807.png)
+    - [viewport-release-after-dark-390](attachment:viewport-release-after-dark-390.06b997a0c66413d9bf914fde9be07172.png)
+  report:
+    commits:
+    - hash: d3272ccbd963f0a8780f9f1bb40a20baa8f792e3
+      what: statuses count by letter case, named by configured_status from the server
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately
+    - command: npm run test:changed
+      result: passed
+      reason: its picks run in parallel parts, 176 unit files (2464 tests) and 2 smoke files
+    - command: cargo nextest run (lotar-core, lotar-tasks and the API, epic and contract tests)
+      result: passed
+      reason: 825 tests
+    - command: npm run build:smoke
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: review
+  job: job-20261230T075250.255Z-187
+- date: 2026-12-30T08:02:08.838756+00:00
+  author: automation
+  text: 'Screenshot check passed: 80 shots, 10 views; the review starts (STD-1041)'
+  job: job-20261230T080119.863Z-4
+- date: 2026-12-30T08:05:34.649407+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `052bd202a..d3272ccbd`, main’s file history, related tickets, DEV-1608 and the API contract. No blocking findings.
+    - Confirmed the new regression input splits on main. All five counts now merge case variants, keep distinct statuses apart and match totals. Open children retain stored spelling.
+    - Previous blocker cleared. Cold Releases made zero `/api/config/show` calls, including four Todo tickets with no breakdown button. Without `configured_status`, the majority stored spelling won.
+    - Inspected 80 linked shots (including four board aliases) and 40 fresh captures, light and dark at 1920, 1440 and 390. Tapped all five visible counts directly at 390, no horizontal overflow.
+    - Filed DEV-2384 separately. On main too, `view/pages/ReleasesList.vue:651` swallows a failed release detail load and shows zero tickets on a cold project view (503, 429, disconnect). DEV-2381 already covers the status marks.
+  report:
+    commits:
+    - hash: d3272ccbd
+      what: reviewed configured status labels and hover counts
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 2464 unit and 3 smoke tests
+    - command: npm run build:smoke
+      result: passed
+      reason: via test:changed
+    - command: cargo nextest run --cargo-profile dev
+      result: passed
+      reason: 655 selected core, tasks, epic, completion, API and contract tests
+    - command: Chromium and agent-browser
+      result: passed
+      reason: counts, accessible buttons and cold requests
+    - command: Lighthouse
+      result: not_run
+      reason: unpinned external tool
+    - command: npm test
+      result: not_run
+      reason: merge only
+    - command: npm run smoke
+      result: not_run
+      reason: merge only
+    next: Merge through the normal checks
+  job: job-20261230T080210.783Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ac339e9c195aeab2875de3c1faae9d7f6e06f289068482edb58958df559dc1d
 - attachment: backlog-after-dark-1440.27373e0619ed645c6cab76467eb0e292.png
@@ -207,7 +388,7 @@ references:
 - attachment: board-after-dark-1920.a3363fe6cf449bf7a59b374cc2a34bac.png
 - attachment: board-after-dark-390.b9a65ff9db2757de71290f651623dfce.png
 - attachment: board-after-light-1440.4222b1da85ad202411ee3a2e0f7c43d8.png
-- attachment: board-after-light-1920.eef7ea473782eb2e990061f542ea8326.png
+- attachment: board-after-light-1920.673d2b53c00554a4137ee5c249117973.png
 - attachment: board-after-light-390.b23e996d4de316acdf96987b20b10156.png
 - attachment: board-before-dark-1440.5b5670c79d6d1309c057e2e13a5b3a4b.png
 - attachment: board-before-dark-1920.a10396547cb931b64f4e99e17ca12bc1.png
@@ -216,9 +397,9 @@ references:
 - attachment: board-before-light-1920.73fd9efb15752fe7c5797f07edfe6108.png
 - attachment: board-before-light-390.293dac623515f47e61b95f3252ec31b1.png
 - attachment: release-after-dark-1440.39d9cd75744342f645dc11085159ab57.png
-- attachment: release-after-dark-1920.6a055bbd9d775c1ba1ce5e0abf8dabe4.png
+- attachment: release-after-dark-1920.651ad1d6485d1afa1548a0303823cdbd.png
 - attachment: release-after-dark-390.990d5bb361dacbde7bd23b5eda60c408.png
-- attachment: release-after-light-1440.380f4bb178c35a66e8a603f4ce7ec4e9.png
+- attachment: release-after-light-1440.add6318692bdbc7548db0da0fb38df1c.png
 - attachment: release-after-light-1920.3fc0ea711cc22a401ea11d6b796ef3aa.png
 - attachment: release-after-light-390.164e7e40ee888cebaa62670ed7bda6f8.png
 - attachment: release-before-dark-1440.ee6e895a852f2588328c6767f42f0ef9.png
@@ -240,7 +421,7 @@ references:
 - attachment: sprint-before-light-1920.0a9749b3aa44eb4098d245d3a3440183.png
 - attachment: sprint-before-light-390.ab5409c8c8fd4543abc7a6f6be6a305f.png
 - attachment: tasks-after-dark-1440.228931dcdee558e64f9f0bce738649c6.png
-- attachment: tasks-after-dark-1920.b8dc57dfaa7283c3d660faeebde0d338.png
+- attachment: tasks-after-dark-1920.b63427c4469c77f1f5a39b3aa504532f.png
 - attachment: tasks-after-dark-390.162205e641654214353f802252fa314b.png
 - attachment: tasks-after-light-1440.da7ecf886551e14a90ce113fc104e987.png
 - attachment: tasks-after-light-1920.517b556470338064f5c5d9a8f6c4726f.png
@@ -272,6 +453,7 @@ references:
 - attachment: viewport-tasks-before-dark-390.f1db2a91c0e0e5f47911d255cf93d1cb.png
 - attachment: viewport-tasks-before-light-390.e77ba7241d79415dc40b6b85ab38aa7a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8291cd0632df62d045c80d6a5e84d1735581660096c3dc026e470ec1a902436c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97e30f670a314f2af159c369df15db626d1986af13d288bc10d5c115593530f4
 description: |-
   The hover card of a ticket's child count (`0/3`) lists one status twice when the ticket files spell it differently. Insights counts such spellings as one, and board swimlanes do since DEV-2369.
 
@@ -297,9 +479,10 @@ description: |-
 
   - [x] Same means equal without letter case, as in the swimlanes and the server's `status_key`. `In Progress` and `InProgress` stay two rows.
   - [x] A row reads as the ticket's own project configures the status, also for a child in another project. If projects spell it differently, the spelling most of the row's tickets have wins, a tie goes alphabetically. A list with two spellings: its first one.
-  - [x] A status in no list, a child in another repo, or a project whose config fails to load: the stored spelling most of the row's tickets have, a tie alphabetically.
+  - [x] A child in another repo reads as that repo configures it. A status in no list: the stored spelling most of the row's tickets have, a tie alphabetically.
   - [x] An `unresolved` child stays apart from a status of that name.
   - [x] The open children listed under the counts keep their stored status. Ticket files aren't rewritten.
+  - [x] The page asks the server for nothing extra: tickets and children carry `configured_status`, given only when the stored letter case differs.
 tags:
 - ui
 - spare
@@ -410,4 +593,97 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-30T08:00:47.483597+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.673d2b53c00554a4137ee5c249117973.png
+- at: 2026-12-30T08:00:47.601378+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:board-after-light-1920.eef7ea473782eb2e990061f542ea8326.png
+- at: 2026-12-30T08:00:47.815386+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-after-dark-1920.651ad1d6485d1afa1548a0303823cdbd.png
+- at: 2026-12-30T08:00:47.931421+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:release-after-dark-1920.6a055bbd9d775c1ba1ce5e0abf8dabe4.png
+- at: 2026-12-30T08:00:48.205574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-after-light-1440.add6318692bdbc7548db0da0fb38df1c.png
+- at: 2026-12-30T08:00:48.373993+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:release-after-light-1440.380f4bb178c35a66e8a603f4ce7ec4e9.png
+- at: 2026-12-30T08:00:48.571033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.b63427c4469c77f1f5a39b3aa504532f.png
+- at: 2026-12-30T08:00:48.725606+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:tasks-after-dark-1920.b8dc57dfaa7283c3d660faeebde0d338.png
+- at: 2026-12-30T08:01:03.207920+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -1 lines
+- at: 2026-12-30T08:01:07.195157+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2370","DEV-2374"]}'
+- at: 2026-12-30T08:01:19.362535+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T08:02:10.279875+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T08:02:24.699898+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97e30f670a314f2af159c369df15db626d1986af13d288bc10d5c115593530f4
+- at: 2026-12-30T08:05:21.678730+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2384"]}'
+- at: 2026-12-30T08:05:45.674674+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, review-passed
+- at: 2026-12-30T08:05:45.995636+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-returned, review-passed
+    new: ui, spare, review-returned
 fix_provider: claude
