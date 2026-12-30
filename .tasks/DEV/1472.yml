@@ -1,10 +1,11 @@
 title: 'Check DEV-1432: the release opened after v0.17.0 is Blocked with a due date, not parked'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-19T20:24:02.552483+00:00
-modified: 2026-12-19T20:54:14.437236+00:00
+modified: 2026-12-30T18:10:53.751140+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -14,8 +15,9 @@ relationships:
   - DEV-1410
 description: 'Found: DEV-1432 changed the release guide and skill to open the next release ticket Blocked, tag waits, with a due date. Check: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar lists no Release v ticket under [parked:tickets], and the ticket opened after v0.17.0 (Release v0.18.0) is Blocked with a due date. Done when both hold.'
 tags:
-- waits
 - health
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-19T20:24:16.223321+00:00
   actor: claude
@@ -27,3 +29,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-30T18:10:51.183598+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T18:10:53.651478+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits, health
+    new: health
+- at: 2026-12-30T18:10:53.751140+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

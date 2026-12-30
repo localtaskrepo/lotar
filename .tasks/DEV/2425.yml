@@ -1,16 +1,19 @@
 title: A continued T3 job that stays in another provider's thread records the provider it named as fix_provider
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T17:51:23.013404+00:00
+modified: 2026-12-30T18:10:59.289215+00:00
 relationships:
   related:
   - DEV-2421
   - DEV-1108
   - DEV-2436
+  - DEV-1523
+  - DEV-2415
+  - DEV-2434
+  - DEV-2437
 comments:
 - date: 2026-12-30T16:03:18.549043+00:00
   author: claude
@@ -211,12 +214,53 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2425` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2425` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-30T18:10:03.406927+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed (`5a782870b`).
+
+    - **Conflict:** `docs/help/agent.md`, one line. I kept this branch's line ("in four cases"). My first try also dropped `main`'s DEV-2415 text; I caught that before the CI run and redid it, so both are in.
+    - **Checks:** the CI run passed on `9b00fd2c1`. `main` then moved by one commit (`91e57eff3`, automation rules only); the rebase onto it was clean, so there was no new run.
+    - **Ticket files:** the last commit also carries the pending changes to DEV-1523, DEV-2425, DEV-2434, DEV-2436 and DEV-2437.
+    - **Rules not trusted:** `lotar trust --status` lists `.tasks` as changed since it was trusted. This merge changes no rules; `91e57eff3` from another session does. I did not run `lotar trust`. Until someone does, lotar skips the rules' run commands.
+    - **Follow-ups:** none left over from the fix or review comments.
+  report:
+    commits:
+    - hash: 383764d5b
+      what: a continued T3 job counts for its thread's provider
+    - hash: db3e82aff
+      what: gives the provider slot back when the job ends
+    - hash: 5a782870b
+      what: frees the slot before the job counts as ended; also carries pending ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52806742342, on 9b00fd2c1 before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52806742342, on 9b00fd2c1 before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52806742342, on 9b00fd2c1 before a clean rebase'
+  job: job-20261230T174919.646Z-14
+- date: 2026-12-30T18:10:55.037703+00:00
+  author: automation
+  text: DEV-2425 is on main (`@localtaskrepo/lotar` at `5a782870b`, `step lotar` at `5a782870b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5a782870b45b2ab25dda915f04976637a864c35c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb6c89c88b8a073849c867df08439c358a881d3b01c5139615ff286ad09e8a95
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad9a858881c8d46f1683692e6e0f507578f8c1e4724586a934d0d074c4d06b7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3892085ffd1fc6ba61c3f8802905f05165883be93ee7edecd7d10aa1090e07a8
+releases:
+- 34
 description: |-
   **Found** (DEV-2421, 2026-12-30, run against the fake T3 Code server of `dev503_harness_jobs_test.rs`): a `t3` job on `codex`, then a `session: continue` job of the same profile (no `usage_fallback`) with `--provider claudeAgent`. The second job sends its turn to the Codex thread (1 launch on `codex`, 1 send), but the ticket gets `fix_provider: claude`. So `avoid_author` can give the review to Codex, which wrote the fix.
 
@@ -230,10 +274,9 @@ description: |-
 tags:
 - health
 - spare
-- review-returned
-- review-returned-twice
 custom_fields:
   finding: agent:continue-fix-provider
+  provider: claudeAgent
 history:
 - at: 2026-12-30T15:35:37.923004+00:00
   actor: claude
@@ -384,4 +427,54 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3892085ffd1fc6ba61c3f8802905f05165883be93ee7edecd7d10aa1090e07a8
+- at: 2026-12-30T18:10:03.693578+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523","DEV-2415","DEV-2434","DEV-2437"]}'
+- at: 2026-12-30T18:10:11.679579+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned, review-returned-twice
+    new: health, spare
+- at: 2026-12-30T18:10:11.883254+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-30T18:10:52.858671+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T18:10:54.722327+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T18:10:55.696295+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-30T18:10:56.794977+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T18:10:59.029611+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T18:10:59.289215+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

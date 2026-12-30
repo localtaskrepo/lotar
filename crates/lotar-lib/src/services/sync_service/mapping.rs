@@ -348,7 +348,9 @@ pub(super) fn map_remote_value_for_pull(
                     let kept: Vec<String> = existing.iter().filter(maps_to_raw).cloned().collect();
                     if kept.is_empty() { candidates.first().cloned().into_iter().collect() } else { kept }
                 };
-                FieldValue::List(values.into_iter().flat_map(to_local).collect())
+                // Labels that differ only in case can translate to one item: it counts once.
+                let mut seen = HashSet::new();
+                FieldValue::List(values.into_iter().flat_map(to_local).filter(|item| seen.insert(item.clone())).collect())
             }
         }
     }

@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-24T18:00:15.937061+00:00
-modified: 2026-12-30T05:12:42.763888+00:00
+modified: 2026-12-30T18:10:52.390841+00:00
 due_date: 2027-01-04
 relationships:
   depends_on:
@@ -26,6 +26,8 @@ description: |-
   - [ ] The result is commented here. If the counts did not drop and the output is still cut, a follow-up ticket names what agents searched for.
 tags:
 - waits
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-25T15:43:50.957647+00:00
   actor: claude
@@ -37,3 +39,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2351"]}'
+- at: 2026-12-30T18:10:52.390841+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

@@ -1,9 +1,11 @@
 title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T05:32:19.310061+00:00
+modified: 2026-12-30T18:10:54.985349+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -22,5 +24,18 @@ description: |-
   - [ ] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
   - [ ] Both requests, five times each with curl against port 19305 at load about 40, answer in under 300 ms; the times are in a comment here.
   - [ ] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
-tags:
-- waits
+history:
+- at: 2026-12-30T18:10:54.885402+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-30T18:10:54.985349+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

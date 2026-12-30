@@ -3364,15 +3364,15 @@ mod names_with_other_letters {
         assert_eq!(setup.pulled(&github_labels(&["Über", "Neu"])).tags, ["über", "Neu"]);
     }
 
-    /// A task linked to issue 7 that holds `held` in its custom field `team`, mapped to `field`.
-    fn with_team(provider: SyncProvider, field: &str, values: &[(&str, &str)], held: CustomFieldValue) -> Setup {
+    /// A task linked to issue 7 that holds `held`, if any, in its custom field `team`, mapped to `field`.
+    fn with_team(provider: SyncProvider, field: &str, values: &[(&str, &str)], held: impl Into<Option<CustomFieldValue>>) -> Setup {
         let (temp, resolver, mut remote) = workspace(provider);
         let path = crate::utils::paths::global_config_path(temp.path());
         let config = fs::read_to_string(&path).unwrap();
         fs::write(path, format!("{config}custom:\n  fields: [team]\n")).unwrap();
         remote.mapping.insert("team".into(), mapped(field, values));
         let mut storage = Storage::new(&resolver.path);
-        let custom_fields = Some(CustomFields::from_iter([("team".to_string(), held)]));
+        let custom_fields = held.into().map(|held| CustomFields::from_iter([("team".to_string(), held)]));
         let create = TaskCreate { title: "T".into(), project: Some("TEST".into()), custom_fields, ..Default::default() };
         let id = TaskService::create(&mut storage, create).unwrap().id;
         let reference = if provider == SyncProvider::Jira { "ENG-7" } else { "org/repo#7" };
@@ -3385,12 +3385,27 @@ mod names_with_other_letters {
         let pulled = |held: JsonValue, labels: &[&str]| {
             let labels = json!(labels);
             let api = MockApi::start(move |_| ok(json!({"key": "ENG-7", "fields": {"labels": labels}})));
-            let task = with_team(SyncProvider::Jira, "labels", &[], serde_json::from_value(held).unwrap()).pulled(&api);
+            let task = with_team(SyncProvider::Jira, "labels", &[], serde_json::from_value::<CustomFieldValue>(held).unwrap()).pulled(&api);
             serde_json::to_value(&task.custom_fields["team"]).unwrap()
         };
         assert_eq!(pulled(json!([7, "über"]), &["Über", "über", "Neu"]), json!(["über", "Neu"]));
         assert_eq!(pulled(json!(["über", "Über"]), &["Über", "über", "Neu"]), json!(["über", "Über", "Neu"]), "the task holds both");
         assert_eq!(pulled(json!(["alt"]), &["Neu", "neu"]), json!(["Neu", "neu"]), "the task holds neither");
+    }
+
+    #[test]
+    fn a_first_pull_stores_a_translated_custom_list_item_once() {
+        let pulled = |values: &[(&str, &str)], held: Option<CustomFieldValue>, labels: &[&str]| {
+            let labels = json!(labels);
+            let api = MockApi::start(move |_| ok(json!({"key": "ENG-7", "fields": {"labels": labels}})));
+            let task = with_team(SyncProvider::Jira, "labels", values, held).pulled(&api);
+            serde_json::to_value(&task.custom_fields["team"]).unwrap()
+        };
+        let backend = [("be", "Backend")];
+        assert_eq!(pulled(&backend, None, &["Backend", "backend", "x"]), json!(["be", "x"]));
+        assert_eq!(pulled(&backend, None, &["Backend", "be"]), json!(["be"]), "a label spelled as the item");
+        assert_eq!(pulled(&backend, Some(custom_value_list(vec!["old".into()])), &["Backend", "backend", "x"]), json!(["be", "x"]));
+        assert_eq!(pulled(&[], None, &["Neu", "neu"]), json!(["Neu", "neu"]), "nothing translates them to one item");
     }
 
     #[test]

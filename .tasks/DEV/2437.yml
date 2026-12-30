@@ -5,11 +5,12 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T18:09:03.953725+00:00
-modified: 2026-12-30T18:09:25.089914+00:00
+modified: 2026-12-30T18:10:03.694310+00:00
 effort: 1.71pt
 relationships:
   related:
   - DEV-705
+  - DEV-2425
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf84693a11ee1ab3d39aab937e84fd1d936856db7eb0c872495c3f2c28abb91
 description: |-
@@ -56,3 +57,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf84693a11ee1ab3d39aab937e84fd1d936856db7eb0c872495c3f2c28abb91
+- at: 2026-12-30T18:10:03.694310+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2425"]}'

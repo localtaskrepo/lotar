@@ -4,6 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T23:01:51.785672+00:00
+modified: 2026-12-30T18:10:50.657088+00:00
 due_date: 2027-01-08
 relationships:
   depends_on:
@@ -19,3 +20,11 @@ description: |-
 tags:
 - waits
 - agents
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T18:10:50.657088+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

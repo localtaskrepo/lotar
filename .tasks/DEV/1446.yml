@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T22:16:05.174855+00:00
-modified: 2026-12-17T22:16:12.022962+00:00
+modified: 2026-12-30T18:10:50.384054+00:00
 due_date: 2027-01-07
 relationships:
   depends_on:
@@ -15,6 +15,8 @@ relationships:
 description: 'Check whether fix/rework jobs after DEV-1445 lands grep view/__tests__, smoke/tests and crates/*/tests for renamed testids, visible text, API fields and error messages, and whether merges still fail on tests a targeted run missed (as in DEV-1360). Done when: 2-3 recent hand-off comments checked; finding recorded.'
 tags:
 - waits
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-17T22:16:05.876680+00:00
   actor: claude
@@ -26,3 +28,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1445"]}'
+- at: 2026-12-30T18:10:50.384054+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

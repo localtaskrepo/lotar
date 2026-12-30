@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T20:21:58.039798+00:00
-modified: 2026-12-30T16:14:30.120333+00:00
+modified: 2026-12-30T18:10:50.928279+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -60,6 +60,8 @@ description: |-
   v0.17.0 passed both, but had no git harnessmux to drop. Check them on v0.18.0 (DEV-1523), the first stable that needs step 0.
 tags:
 - waits
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-19T20:21:58.742278+00:00
   actor: claude
@@ -167,4 +169,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2433"]}'
+- at: 2026-12-30T18:10:50.928279+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
 fix_provider: claude

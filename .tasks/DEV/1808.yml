@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-25T08:59:24.120379+00:00
-modified: 2026-12-25T08:59:27.058447+00:00
+modified: 2026-12-30T18:10:52.609039+00:00
 due_date: 2027-01-08
 relationships:
   depends_on:
@@ -25,9 +25,16 @@ description: |-
   - [ ] Refused `--type` values for the ticket's own project are gone or nearly so, and fewer sessions filter `config show`: close as Done. If not, comment which command failed and in which project, and file a ticket for the next fix.
 tags:
 - waits
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-25T08:59:27.058447+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1793"]}'
+- at: 2026-12-30T18:10:52.609039+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

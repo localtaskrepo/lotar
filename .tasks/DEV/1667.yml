@@ -1,10 +1,11 @@
 title: 'Check on DEV-1661: no more merge hand-offs name tests/integration.rs'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-23T18:46:04.246764+00:00
-modified: 2026-12-24T10:23:04.959825+00:00
+modified: 2026-12-30T18:10:55.543169+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -17,11 +18,30 @@ description: |-
   ## Done when
   - [ ] The merge hand-offs since DEV-1661 landed are counted, and none names `tests/integration.rs`, apart from branches started before it landed
   - [ ] A test file added since then ran in CI without a `mod` line, and its formatting was checked by `npm run lint:fmt`
-tags:
-- waits
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-24T10:23:04.959825+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1691"]}'
+- at: 2026-12-30T18:10:51.921747+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T18:10:55.450097+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-30T18:10:55.543169+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
