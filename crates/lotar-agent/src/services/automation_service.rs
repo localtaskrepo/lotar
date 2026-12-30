@@ -4691,18 +4691,26 @@ fn start_agent(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, 
     let start_job = |storage: &Storage, task: &TaskDTO, run: AgentRunSettings| {
         maybe_queue_agent_on_assignment(&storage.root_path, None, task.assignee.as_deref(), task, config, run.for_ticket(task))
     };
+    // A job that can't be queued says so on the ticket (DEV-2348).
+    let assign = |storage: &mut Storage| {
+        start_job(storage, &task, start.run.clone()).unwrap_or_else(|failure| {
+            if let Err(err) = append_automation_note(storage, &task.id, &failure) {
+                report_automation_failure(&task.id, "agent assignment", &format!("{failure} The note could not be written: {err}"));
+            }
+            Some(failure)
+        })
+    };
     let Some(rule) = start.rule.as_deref() else {
-        return Ok(start_job(storage, &task, start.run.clone()));
+        return Ok(assign(storage));
     };
     recording_changes(storage, ticket_id, rule, |storage| {
         let Some(message) = start.message.as_deref() else {
-            return Ok(start_job(storage, &task, start.run.clone()));
+            return Ok(assign(storage));
         };
         // A job may have started since: it gets the message instead.
         let told = match tell_agent(storage, ticket_id, config, message, None, start.run.clone(), true) {
-            Ok(Told::Starts { run, .. }) => {
-                TaskService::get_without_progress(storage, ticket_id, None).map(|task| start_job(storage, &task, run).map_or(Told::Done, Told::Later))
-            }
+            Ok(Told::Starts { run, .. }) => TaskService::get_without_progress(storage, ticket_id, None)
+                .map(|task| start_job(storage, &task, run).unwrap_or_else(Some).map_or(Told::Done, Told::Later)),
             told => told,
         };
         note_told(storage, ticket_id, rule, told).map(|_| None)
@@ -4735,14 +4743,15 @@ fn assignment_run_settings(automation: &AutomationFile, task: &TaskDTO) -> Agent
 }
 
 /// Queue `req` for the worker, whose queue checks the prerequisites again
-/// before the job starts (DEV-524, DEV-530). `Some` says why it isn't queued.
-fn enqueue_for_prerequisites_check(tasks_dir: &Path, req: AgentJobCreateRequest) -> Option<String> {
+/// before the job starts (DEV-524, DEV-530). `Err` says why it isn't queued.
+fn enqueue_for_prerequisites_check(tasks_dir: &Path, req: AgentJobCreateRequest) -> Result<(), String> {
     let ticket = req.ticket_id.clone();
     let _watch = step(&ticket, "the agent queue to take the job");
-    let err = AgentQueueService::enqueue(tasks_dir, req).err()?;
-    let message = format!("Could not queue the agent job: {err}");
-    report_automation_failure(&ticket, "agent assignment", &message);
-    Some(message)
+    AgentQueueService::enqueue(tasks_dir, req).map(|_| ()).map_err(|err| {
+        let message = format!("Could not queue the agent job: {err}");
+        report_automation_failure(&ticket, "agent assignment", &message);
+        message
+    })
 }
 
 /// The max_iterations safety net: why `agent_name`'s job on `task` is
@@ -4811,15 +4820,16 @@ fn waits_for_prerequisites(config: &ResolvedConfig, agent: &str) -> bool {
 
 /// Hold `req` back while `task` has open prerequisites: park it and block
 /// the ticket, or queue it when it can't be parked or the check fails.
-/// `Ok` gives `req` back to start now; `Err` is what the assignment says
-/// instead (`None`: queued, the ticket's note says why).
+/// `Ok` gives `req` back to start now; `Err` is what
+/// [`maybe_queue_agent_on_assignment`] returns instead (`Ok(None)`: queued,
+/// the ticket's note says why).
 fn prerequisites_route(
     tasks_dir: &Path,
     task: &TaskDTO,
     config: &ResolvedConfig,
     agent_name: &str,
     req: AgentJobCreateRequest,
-) -> Result<AgentJobCreateRequest, Option<String>> {
+) -> Result<AgentJobCreateRequest, Result<Option<String>, String>> {
     if !waits_for_prerequisites(config, agent_name) {
         return Ok(req);
     }
@@ -4837,10 +4847,10 @@ fn prerequisites_route(
             let parked = mark_task_blocked(&mut storage, task, config, &AgentQueueEntry::retry_of(&req, None, None), &blocked_by);
             drop(watch);
             let Err(err) = parked else {
-                return Err(Some(waits));
+                return Err(Ok(Some(waits)));
             };
             report_automation_failure(&task.id, "agent assignment", &format!("Could not hold the job for its prerequisites: {err}"));
-            Err(enqueue_for_prerequisites_check(tasks_dir, req).or(Some(waits)))
+            Err(enqueue_for_prerequisites_check(tasks_dir, req).map(|()| Some(waits)))
         }
         // A check that fails is no prerequisite (DEV-524): the ticket keeps
         // its state, and the queue checks again before the job starts.
@@ -4852,7 +4862,7 @@ fn prerequisites_route(
             drop(watch);
             report_automation_failure(&task.id, "agent assignment", &message);
             // Queued for the worker; the note above says why.
-            Err(enqueue_for_prerequisites_check(tasks_dir, req))
+            Err(enqueue_for_prerequisites_check(tasks_dir, req).map(|()| None))
         }
     }
 }
@@ -4861,7 +4871,8 @@ fn prerequisites_route(
 /// This is the implicit behavior: assigning a ticket to an agent starts a job.
 /// Returns why the agent's job doesn't run now, for [`tell_agent`] to say on
 /// the ticket (DEV-525); `None` when it runs, is queued for the worker, or
-/// the assignee is no agent.
+/// the assignee is no agent. `Err` is a job that could not be queued, which
+/// the caller says on the ticket.
 fn maybe_queue_agent_on_assignment(
     tasks_dir: &Path,
     previous_assignee: Option<&str>,
@@ -4869,18 +4880,21 @@ fn maybe_queue_agent_on_assignment(
     task: &TaskDTO,
     config: &ResolvedConfig,
     run: AgentRunSettings,
-) -> Option<String> {
+) -> Result<Option<String>, String> {
     // No change in assignee
     if previous_assignee == new_assignee {
-        return None;
+        return Ok(None);
     }
 
     // Check if new assignee is an agent profile
-    let agent_name = new_assignee
+    let Some(agent_name) = new_assignee
         .filter(|assignee| assignee.starts_with('@'))
         .map(|assignee| assignee.trim_start_matches('@'))
-        .filter(|name| config.is_agent(name))?
-        .to_string();
+        .filter(|name| config.is_agent(name))
+        .map(str::to_string)
+    else {
+        return Ok(None);
+    };
     #[cfg(test)]
     checkpoint_fault::exit_at("assigned");
 
@@ -4888,7 +4902,7 @@ fn maybe_queue_agent_on_assignment(
     if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(task) {
         let mut storage = Storage::new(tasks_dir);
         let _ = append_automation_comment(&mut storage, &task.id, &format!("No @{agent_name} job: {reason}"));
-        return Some(reason);
+        return Ok(Some(reason));
     }
 
     // Don't queue if there's already an active job for this ticket. One that
@@ -4900,11 +4914,11 @@ fn maybe_queue_agent_on_assignment(
     let has_job = AgentJobService::has_active_job(&task.id) || (elsewhere.is_some() && !ending);
     drop(watch);
     if has_job {
-        return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
+        return Ok(Some(format!("{} already has a job; it reads the ticket when it starts", task.id)));
     }
 
     if let Some(reason) = loop_guard_refusal(tasks_dir, task, config, &agent_name) {
-        return Some(reason);
+        return Ok(Some(reason));
     }
 
     let req = AgentJobCreateRequest {
@@ -4922,7 +4936,7 @@ fn maybe_queue_agent_on_assignment(
 
     let req = match prerequisites_route(tasks_dir, task, config, &agent_name, req) {
         Ok(req) => req,
-        Err(note) => return note,
+        Err(not_now) => return not_now,
     };
 
     // This job replaces one still parked from an earlier assignment. Dropped
@@ -4940,15 +4954,12 @@ fn maybe_queue_agent_on_assignment(
     };
     #[cfg(test)]
     checkpoint_fault::exit_at("queued");
-    match started {
-        Ok(waiting) => waiting,
-        // An assignment that can't start its job must say so (DEV-278).
-        Err(err) => {
-            let message = format!("Could not start an agent job: {err}");
-            report_automation_failure(&ticket, "agent assignment", &message);
-            Some(message)
-        }
-    }
+    // An assignment that can't start its job must say so (DEV-278).
+    started.map_err(|err| {
+        let message = format!("Could not start an agent job: {err}");
+        report_automation_failure(&ticket, "agent assignment", &message);
+        message
+    })
 }
 
 /// Name `what` on stderr while it keeps `ticket`'s automation waiting over
@@ -5935,7 +5946,7 @@ mod dev21_cross_root_dependency_tests {
         let config = resolve_config_for_project(&tasks, Some("PX")).unwrap();
         let task = TaskService::get(&storage, "PX-2", None).unwrap();
 
-        let note = maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &task, &config, AgentRunSettings::default());
+        let note = maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap();
         assert_eq!(note.as_deref(), Some("PX-2 waits for PX-1"));
         let pending = AgentQueueService::list_pending(&tasks).unwrap();
         assert_eq!(pending.iter().map(|item| item.ticket_id.as_str()).collect::<Vec<_>>(), ["PX-2"], "queued instead");
@@ -5978,7 +5989,7 @@ mod dev21_cross_root_dependency_tests {
 
             reset();
             let task = TaskService::get(&storage, &id, None).unwrap();
-            let note = maybe_queue_agent_on_assignment(&tasks, None, Some(&format!("@{agent}")), &task, &config, AgentRunSettings::default());
+            let note = maybe_queue_agent_on_assignment(&tasks, None, Some(&format!("@{agent}")), &task, &config, AgentRunSettings::default()).unwrap();
             assert_eq!(note, waits.then(|| format!("{id} waits for PX-1")), "@{agent}");
             let queued = AgentQueueService::list_pending(&tasks).unwrap().iter().any(|item| item.ticket_id == id);
             let parked = AgentQueueService::list_parked(&tasks).unwrap().iter().any(|item| item.entry.ticket_id == id);
@@ -5988,6 +5999,59 @@ mod dev21_cross_root_dependency_tests {
             let req = AgentJobCreateRequest { ticket_id: id.clone(), prompt: "Look".into(), agent: Some(agent.into()), ..Default::default() };
             let starts = prerequisites_allow_start(&tasks, &AgentQueueEntry::retry_of(&req, None, None), false).unwrap();
             assert_eq!((starts, status().as_str()), (!waits, expected), "@{agent} from the queue");
+        }
+    }
+
+    /// DEV-2348: an assignment, by hand or by a rule, whose job can't be
+    /// queued (here the queue can't be written) says so once in the ticket's
+    /// event log, also with an open prerequisite; `tell_agent` keeps its own
+    /// one note.
+    #[test]
+    fn an_assignment_whose_job_cannot_be_queued_says_so_once_on_the_ticket() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks = tmp.path().join(".tasks");
+        std::fs::create_dir_all(tasks.join("PX")).unwrap();
+        std::fs::write(
+            tasks.join("config.yml"),
+            "issue:\n  states: [Todo, Reviewing, Done]\nagents:\n  fix:\n    runner: command\n    command: /usr/bin/true\n",
+        )
+        .unwrap();
+        for number in 1..=5 {
+            write_task(tmp.path(), "PX", number, "Todo");
+        }
+        let path = tasks.join("PX/4.yml");
+        let yaml = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, format!("{yaml}relationships:\n  depends_on: [PX-5]\n")).unwrap();
+        AutomationService::set(
+            &tasks,
+            None,
+            "automation:\n  rules:\n    - name: Assign\n      when:\n        status: Reviewing\n      on:\n        updated:\n          set:\n            assignee: '@fix'\n    - name: Tell\n      on:\n        commented:\n          tell_agent:\n            agent: fix\n            message: Work it\n",
+        )
+        .unwrap();
+        let not_a_dir = tmp.path().join("queue");
+        std::fs::write(&not_a_dir, "").unwrap();
+        // nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &not_a_dir);
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        let mut storage = Storage::new(&tasks);
+        let by_hand = || TaskUpdate { assignee: Some("@fix".into()), ..TaskUpdate::default() };
+
+        TaskService::update(&mut storage, "PX-1", by_hand()).unwrap();
+        TaskService::update(&mut storage, "PX-2", TaskUpdate { status: Some("Reviewing".into()), ..TaskUpdate::default() }).unwrap();
+        TaskService::add_comment(&mut storage, "PX-3", "please").unwrap();
+        TaskService::update(&mut storage, "PX-4", by_hand()).unwrap();
+
+        for (id, starts_with) in [
+            ("PX-1", "Could not start an agent job: "),
+            ("PX-2", "Could not start an agent job: "),
+            ("PX-3", "Automation rule 'Tell' told no agent on PX-3 yet. Could not start an agent job: "),
+            ("PX-4", "Could not queue the agent job: "),
+        ] {
+            assert_eq!(TaskService::get(&storage, id, None).unwrap().assignee.as_deref(), Some("@fix"), "{id}");
+            let notes: Vec<_> = crate::services::ticket_event_log::load(&tasks, id).into_iter().map(|event| event.text).collect();
+            assert!(matches!(notes.as_slice(), [note] if note.starts_with(starts_with)), "{id}: {notes:?}");
         }
     }
 
@@ -6017,7 +6081,7 @@ mod dev21_cross_root_dependency_tests {
         let epic = TaskService::get(&storage, "PX-1", None).unwrap();
         let reason = "PX-1 is an Epic: it groups child tickets, and lotar starts no agent job for it.";
 
-        let note = maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &epic, &config, AgentRunSettings::default());
+        let note = maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &epic, &config, AgentRunSettings::default()).unwrap();
         assert_eq!(note.as_deref(), Some(reason));
         let said: Vec<_> = TaskService::get(&storage, "PX-1", None).unwrap().comments.into_iter().map(|comment| comment.text).collect();
         assert_eq!(said, [format!("No @fix job: {reason}")]);
@@ -6032,7 +6096,7 @@ mod dev21_cross_root_dependency_tests {
         assert!(described.iter().any(|action| action.action == "no_agent_job" && action.description == format!("No agent job: {reason}")), "{described:?}");
 
         let feature = TaskService::get(&storage, "PX-2", None).unwrap();
-        assert_eq!(maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &feature, &config, AgentRunSettings::default()), None);
+        assert_eq!(maybe_queue_agent_on_assignment(&tasks, None, Some("@fix"), &feature, &config, AgentRunSettings::default()), Ok(None));
         assert_eq!(AgentQueueService::list_pending(&tasks).unwrap().len(), 1, "other types keep their jobs");
     }
 
@@ -7188,7 +7252,7 @@ mod pending_outcome_tests {
 
         // A refused start says so on the ticket.
         let config = resolve_config_for_project(&tasks_dir, Some("PX")).unwrap();
-        let reason = maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap();
+        let reason = maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap().unwrap();
         let next = ended_at(3).strftime("%Y-%m-%d %H:%M UTC").to_string();
         assert!(reason.starts_with("No @fix job on PX-1: 2 agent jobs ended on it"), "{reason}");
         assert!(reason.contains("the limit (max_iterations) is 2") && reason.contains(&format!("possible from {next}")), "{reason}");
@@ -7209,7 +7273,7 @@ mod pending_outcome_tests {
             std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         }
         assert_eq!(loop_guard_jobs(&tasks_dir, &task).agent.len(), 2);
-        assert_eq!(maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@merge"), &task, &config, AgentRunSettings::default()), None);
+        assert_eq!(maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@merge"), &task, &config, AgentRunSettings::default()), Ok(None));
         let queued: Vec<_> = AgentQueueService::list_pending(&tasks_dir).unwrap().into_iter().map(|entry| entry.agent).collect();
         assert_eq!(queued, ["merge"]);
     }
@@ -7255,7 +7319,7 @@ mod pending_outcome_tests {
             task.comments.push(serde_yaml_ng::from_str(&answer).unwrap());
         }
         let config = resolve_config_for_project(&tasks_dir, Some("PX")).unwrap();
-        let said = maybe_queue_agent_on_assignment(&tasks_dir, None, Some(&format!("@{agent}")), &task, &config, AgentRunSettings::default());
+        let said = maybe_queue_agent_on_assignment(&tasks_dir, None, Some(&format!("@{agent}")), &task, &config, AgentRunSettings::default()).unwrap();
         let queued = AgentQueueService::list_pending(&tasks_dir).unwrap().len();
         assert_eq!(queued, usize::from(said.is_none()), "{said:?}");
         said
@@ -7332,7 +7396,7 @@ mod pending_outcome_tests {
         let task = TaskService::get(&storage, "PX-1", None).unwrap();
         assert_eq!(loop_guard_jobs(&tasks_dir, &task), LoopGuardJobs::default());
         let config = resolve_config_for_project(&tasks_dir, Some("PX")).unwrap();
-        let reason = maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap();
+        let reason = maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap().unwrap();
         assert!(reason.starts_with("No @fix job on PX-1: the limit (max_iterations) is 0"), "{reason}");
         assert!(reason.contains("Raise max_iterations"), "{reason}");
         assert!(!reason.contains("fewer jobs") && !reason.contains("at once after an answer"), "{reason}");

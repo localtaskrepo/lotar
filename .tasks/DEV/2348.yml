@@ -1,0 +1,164 @@
+title: An assignment whose agent job can't be queued leaves no note on the ticket
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T00:44:01.715270+00:00
+modified: 2026-12-30T01:33:21.331061+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - standards:STD-1650
+comments:
+- date: 2026-12-30T01:00:46.196040+00:00
+  author: claude
+  text: |-
+    An assignment whose agent job can't be queued now leaves one note on the ticket's timeline.
+
+    - By hand or by a rule: `Could not start an agent job: <error>`; with an open prerequisite: `Could not queue the agent job: <error>`. Both match `LOST_START` in standards (`STD-1650` branch).
+    - `tell_agent` rules keep their one "told no agent on ... yet" note, no second one.
+    - If the event log can't be written either, the note becomes a comment, as other notes do.
+    - Code: `start_agent` in `crates/lotar-agent/src/services/automation_service.rs`; the note is listed in `docs/help/automation.md`.
+    - New test `an_assignment_whose_job_cannot_be_queued_says_so_once_on_the_ticket` covers all four cases. It failed before the fix (no note) and passes now.
+    - 2 tests failed here:
+      - `run_timeout_stops_nested_process_groups`: the sandbox refuses `ps`.
+      - `cancel_stops_commands_the_agent_started_in_their_own_session`: probably the same limit (it cancels a detached process); not confirmed. This change doesn't touch cancelling.
+    - No overlap with main. No commit hash: the sandbox can't sign, so lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: 'cargo nextest: automation tests, 325 across the workspace'
+      result: failed
+      reason: 323 passed; 2 process tests failed in the sandbox, see comment
+    - command: npm run lint, without zizmor
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's Python folder; no workflow file changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review; the merge should run the 2 process tests outside the sandbox
+- date: 2026-12-30T01:33:00.645977+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    An assignment whose job can't be queued now leaves one note on the ticket. No findings, no tickets filed.
+
+    - **Read:** the diff of `9da204c9a`, the start, prerequisite and `tell_agent` code around it, `docs/help/automation.md`, and `LOST_START` on standards' `agent/STD-1650`. Both note texts match it, and it reads them from the timeline, where they are written.
+    - **Done when:** by hand, by a rule and with an open prerequisite each leave one note; `tell_agent` still leaves one.
+    - **Test fails first:** I put the new test on main's old code: it fails with no note on `PX-1`. It passes on the branch.
+    - **The 2 tests that failed for the fix agent** (`run_timeout_stops_nested_process_groups`, `cancel_stops_commands_the_agent_started_in_their_own_session`) were in my run outside its sandbox, where all 564 passed. `zizmor` passes here too.
+    - **Mac restart:** the Mac restarted at 17:16 (a watchdog reset) while my first full run of these tests was going, on an already busy machine (load 30-57 before it). I don't know whether my run contributed. The run above is a repeat with fewer threads.
+  report:
+    checks:
+    - command: cargo nextest run (automation, queue and prerequisite tests, 564)
+      result: passed
+    - command: npm run lint (each part on its own)
+      result: passed
+    - command: docLinks.spec.ts
+      result: passed
+    - command: smoke
+      result: not_run
+      reason: no smoke spec reaches this change; the merge runs the suite
+  job: job-20261230T010138.204Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32cc28be6bb2d822e19d872780b340e3f4fd2c5f7d9c961f6860883c68ba746
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65f65f47cdcc3f8f1b7286ab1d5f4b67965b18ff6b06d91dc6a98e87d750488a
+description: |-
+  When an assignment can't queue its agent job, the ticket says nothing: only stderr and the event stream get the error. `tell_agent` rules do leave a note ("... told no agent on X yet. Could not start an agent job: ...").
+
+  It matters for sandboxed Claude jobs, which can't write the agent queue. The live check in standards (STD-1650) restarts a ticket whose last job failed only when it finds that note. After a plain `lotar assignee <ID> @fix` or a rule with `set: assignee`, such a ticket stays stuck until a `stalled:<ID>` ticket is filed. Tickets without a failed last job restart anyway.
+
+  Found by reading the code in the review of STD-1650 (2026-12-29); not reproduced.
+
+  ## Cause
+
+  `crates/lotar-agent/src/services/automation_service.rs`: `maybe_queue_agent_on_assignment` calls only `report_automation_failure`, and the callers of `start_agents` other than the manual run keep only the failures (`.1`) and drop the notes (`.0`).
+
+  ## Done when
+
+  - [x] An assignment (by command or by a rule) whose job can't be queued leaves one timeline note that contains `Could not start an agent job: <error>` or `Could not queue the agent job: <error>`, the texts `LOST_START` in standards' `scripts/repos.ts` matches
+  - [x] `tell_agent` rules still leave one note, not two
+  - [x] A test that fails first covers it
+tags:
+- spare
+history:
+- at: 2026-12-30T00:44:17.906195+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-30T00:45:57.765233+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T00:45:59.052019+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T00:46:36.530985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T00:46:46.491976+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32cc28be6bb2d822e19d872780b340e3f4fd2c5f7d9c961f6860883c68ba746
+- at: 2026-12-30T01:00:45.155069+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T01:00:45.538041+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T01:00:45.932435+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T01:01:16.858914+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T01:02:10.114252+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65f65f47cdcc3f8f1b7286ab1d5f4b67965b18ff6b06d91dc6a98e87d750488a
+- at: 2026-12-30T01:33:20.588775+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T01:33:21.331061+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

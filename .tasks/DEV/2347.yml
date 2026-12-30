@@ -1,17 +1,17 @@
 title: Comment help asks Go? before --answer fix, which belongs to the previous question
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-29T23:14:14.819591+00:00
-modified: 2026-12-29T23:46:08.850704+00:00
+modified: 2026-12-30T00:21:48.622891+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-2338
   related:
   - DEV-2338
+  - DEV-2346
 comments:
 - date: 2026-12-29T23:42:02.238118+00:00
   author: claude
@@ -64,6 +64,37 @@ comments:
       reason: merge only
     next: Merge b55a8b5ad
   job: job-20261229T234247.608Z-28
+- date: 2026-12-30T00:16:27.410742+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2347` is in `main`.
+
+    - Rebased `agent/DEV-2347` onto `main` (`c98d07970382`): `3e53d81ebd01`
+    - Waited 4 min after CI for the merge of DEV-2346 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `3e53d81ebd01`: https://github.com/localtaskrepo/lotar/actions/runs/52640921744
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2347` onto `main` (`ac714f977117`): `de200672ce90`
+    - The CI run passed on `3e53d81ebd01`, and the rebase onto `main` was clean: `de200672ce90` landed without a new run
+    - Fast-forwarded `main` to `de200672ce90`
+    - Amended the pending `.tasks` changes into the merged commit: `967354f67f72`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 967354f67
+      what: DEV-2347 Comment help asks Go? before --answer fix, which belongs to the previous question
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52640921744, on `3e53d81ebd01` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52640921744, on `3e53d81ebd01` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52640921744, on `3e53d81ebd01` before a clean rebase'
+- date: 2026-12-30T00:21:31.408639+00:00
+  author: automation
+  text: DEV-2347 is on main (`@localtaskrepo/lotar` at `967354f67`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae63f27ddbebb602f7c393972b1a10b7e8ac8dfef8d39c43866b6e371884b8717
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cf3e23c01b348376b524ec8b5d1ac06c12dbdc9f841cc880a4e60e1dbe54e81
@@ -149,5 +180,39 @@ history:
     new: '@merge'
   - field: tags
     old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+- at: 2026-12-30T00:16:30.343195+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2346"]}'
+- at: 2026-12-30T00:16:35.283675+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, live-pending
+- at: 2026-12-30T00:21:32.567227+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2026-12-30T00:21:34.544445+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T00:21:48.019473+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T00:21:48.622891+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
 fix_provider: claude

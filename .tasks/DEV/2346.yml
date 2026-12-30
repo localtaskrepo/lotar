@@ -1,11 +1,10 @@
 title: 'Configuration page on phones: a long suggestion in a list field sticks out of its box'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-29T21:58:22.879023+00:00
-modified: 2026-12-30T00:16:01.491245+00:00
+modified: 2026-12-30T00:17:53.525049+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -16,6 +15,7 @@ relationships:
   - DEV-1471
   - DEV-1523
   - DEV-2344
+  - DEV-2347
 comments:
 - date: 2026-12-29T23:27:58.642694+00:00
   author: claude
@@ -207,6 +207,16 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52641099910'
   job: job-20261229T235351.710Z-3
+- date: 2026-12-30T00:17:27.522978+00:00
+  author: automation
+  text: DEV-2346 is on main (`@localtaskrepo/lotar` at `ac714f977`, `step lotar` at `ac714f977`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ac714f9771179ce3dd2f1bcbf53f603ef068eee7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa386cd3756dc4442e63e51152ff72a6f54498b268a53ce4bce190f06170ff020
 - attachment: config-scanning-chosen-after-dark-1440.11cc4d4c03f6ba6348589eec371f04f8.png
@@ -260,6 +270,8 @@ references:
 - attachment: viewport-config-scanning-word-error-before-light-390.a2615423c3dc10895189d0bc225bd7c3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f8a96b1f76a74cef0a88bf8551f70e6c8022928a0b890fa0099f15e3f3985a4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A645ed210d5ec40d3fdc810c38c3022f97e636228c30b1ef924f93197cecb6761
+releases:
+- 34
 description: |-
   Found in the review of DEV-2340. At 390 px, open **Add word** or **Add pattern** in a project (Git & scanning): a suggestion longer than the box runs past its right edge. DEV-2340 made this easier to reach, because inherited ticket patterns are now offered there and regular expressions are often long. The page itself doesn't scroll sideways.
 
@@ -276,7 +288,6 @@ tags:
 - ui
 - health
 - spare
-- live-pending
 custom_fields:
   finding: config-form:suggestion-overflow
   provider: claudeAgent
@@ -669,4 +680,37 @@ history:
   - field: tags
     old: ui, health, spare, review-returned, job-paused
     new: ui, health, spare, live-pending
+- at: 2026-12-30T00:16:30.335677+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2347"]}'
+- at: 2026-12-30T00:17:19.609544+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T00:17:39.334165+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-30T00:17:44.227705+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T00:17:52.209890+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T00:17:53.525049+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
+    new: ui, health, spare
 fix_provider: claude
