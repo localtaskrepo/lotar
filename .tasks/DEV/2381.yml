@@ -1,17 +1,17 @@
 title: 'Tasks list and task panel: a status saved as inprogress gets the open mark, InProgress the in-progress one'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T07:48:53.476377+00:00
-modified: 2026-12-30T09:26:21.348263+00:00
+modified: 2026-12-30T09:31:10.908784+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2377
   - DEV-1118
   - DEV-2386
+  - DEV-1523
 comments:
 - date: 2026-12-30T07:53:02.731156+00:00
   author: claude
@@ -204,6 +204,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52717767342, on `309ad84bce89` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-30T09:31:00.577697+00:00
+  author: automation
+  text: DEV-2381 is on main (`@localtaskrepo/lotar` at `12c0cfbd9`, `step lotar` at `afde2e4ce`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 12c0cfbd9c4bad17d26fde611e398f24144f079c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6ebfbc955e61177e313b0449532165b6203234630419d6d093c5368776d4c85
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A396c915b68a60003e581ea689216964668aafef080e4c09883c321d36879b9eb
@@ -241,6 +251,8 @@ references:
 - attachment: viewport-tasks-before-dark-390.04d4f6cd1124cbb26e489ecea6c09d35.png
 - attachment: viewport-tasks-before-light-390.e6e52be4584ceac18b89c4b86383cf4b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0a44ddf267dfc04f7cefe806e549b25dd5688b52f4b76a3647c734b2ed57f90
+releases:
+- 34
 description: |-
   Found while fixing DEV-2377 (seen in its `tasks-after-*` screenshots): in the Tasks list a ticket stored as `inprogress` shows the open circle, one stored as `InProgress` the half-filled one. lotar treats both as the same status.
 
@@ -255,7 +267,6 @@ tags:
 - health
 - spare
 - ui
-- live-pending
 custom_fields:
   finding: ui-status-mark:letter-case
   provider: claudeAgent
@@ -592,4 +603,37 @@ history:
   - field: tags
     old: health, spare, ui
     new: health, spare, ui, live-pending
+- at: 2026-12-30T09:31:00.215821+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T09:31:00.884950+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T09:31:01.515873+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-pending
+    new: health, spare, ui, live-closing
+- at: 2026-12-30T09:31:03.480695+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T09:31:10.645593+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T09:31:10.908784+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-closing
+    new: health, spare, ui
 fix_provider: claude

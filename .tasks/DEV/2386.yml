@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T08:44:44.710778+00:00
-modified: 2026-12-30T09:11:22.525192+00:00
+modified: 2026-12-30T09:31:27.377573+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -110,6 +110,36 @@ comments:
       reason: the merge runs the full suite
     next: merge
   job: job-20261230T090542.623Z-4
+- date: 2026-12-30T09:31:25.899379+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2386` is in `main`.
+
+    - Rebased `agent/DEV-2386` onto `main` (`02c0a1d23955`): `324782585203`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `324782585203`: https://github.com/localtaskrepo/lotar/actions/runs/52718666328
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2386` onto `main` (`12c0cfbd9c4b`): `1bc51afeeb6a`
+    - The CI run passed on `324782585203`, and the rebase onto `main` was clean: `1bc51afeeb6a` landed without a new run
+    - Fast-forwarded `main` to `1bc51afeeb6a`
+    - Amended the pending `.tasks` changes into the merged commit: `afde2e4cebf3`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui-status-field:letter-case]`
+  report:
+    commits:
+    - hash: afde2e4ce
+      what: 'DEV-2386 Task panel: the Status field is blank when the saved status differs from the configured one in letter case'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52718666328, on `324782585203` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52718666328, on `324782585203` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52718666328, on `324782585203` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab43921100c7989749d4396961de6721578529ac67b8dc57e30d195a7ea88dc6a
 - attachment: panel-after-dark-1440.2fe13d55267e67cd107c39907c77578a.png
@@ -160,6 +190,7 @@ tags:
 - health
 - ui
 - spare
+- live-pending
 custom_fields:
   finding: ui-status-field:letter-case
   provider: claudeAgent
@@ -404,4 +435,10 @@ history:
   - field: tags
     old: health, ui, spare, review-passed
     new: health, ui, spare
+- at: 2026-12-30T09:31:27.377573+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
 fix_provider: claude

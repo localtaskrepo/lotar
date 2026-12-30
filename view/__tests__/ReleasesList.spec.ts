@@ -695,6 +695,90 @@ describe('ReleasesList', () => {
         })
     })
 
+    describe('when the backlog fails to load after a project switch (DEV-2385)', () => {
+        const backlogOf = (...tasks: TaskDTO[]) => ({
+            status: 'ok',
+            total: tasks.length,
+            count: tasks.length,
+            limit: 50,
+            offset: 0,
+            tasks,
+        })
+        const countIn = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
+            groupOf(wrapper, 'backlog').get('[data-testid="release-backlog-count"]').text()
+
+        it('shows nothing of the previous project, and loads the picked one on retry', async () => {
+            router.route.query = { project: 'A' }
+            const wrapper = await mountPage()
+            expect(rowsOf(wrapper, 'backlog')).toEqual(['A-9'])
+            await groupOf(wrapper, 'backlog').get('input[aria-label="Select A-9"]').setValue(true)
+
+            let fail = (_error: Error) => {}
+            vi.mocked(api.releaseBacklog).mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
+            router.route.query = { project: 'B' }
+            await flushPromises()
+            expect(rowsOf(wrapper, 'backlog')).toEqual([])
+            expect(countIn(wrapper)).toBe('Loading…')
+            expect(groupOf(wrapper, 'backlog').text()).toContain('Loading tickets…')
+
+            fail(new Error('Service Unavailable'))
+            await flushPromises()
+            expect(wrapper.get('.releases-error').text()).toContain('Service Unavailable')
+            expect(rowsOf(wrapper, 'backlog')).toEqual([])
+            expect(countIn(wrapper)).toBe('Count unknown')
+            expect(groupOf(wrapper, 'backlog').text()).toContain('Tickets not loaded.')
+            expect(groupOf(wrapper, 'backlog').find('input[type="checkbox"]').exists()).toBe(false)
+            expect(wrapper.find('.releases-bulk').exists()).toBe(false)
+
+            vi.mocked(api.releaseBacklog).mockResolvedValue(backlogOf(task('B-7'), task('B-8')))
+            await wrapper.get('.releases-error button').trigger('click')
+            await flushPromises()
+            expect(vi.mocked(api.releaseBacklog).mock.lastCall?.[0]).toMatchObject({ project: 'B', offset: 0 })
+            expect(wrapper.find('.releases-error').exists()).toBe(false)
+            expect(rowsOf(wrapper, 'backlog')).toEqual(['B-7', 'B-8'])
+            expect(countIn(wrapper)).toBe('2 tickets')
+        })
+
+        it('loads the whole backlog on a task event once the outage is over', async () => {
+            vi.useFakeTimers()
+            try {
+                router.route.query = { project: 'A' }
+                const wrapper = await mountPage()
+                vi.mocked(api.releaseBacklog).mockRejectedValueOnce(new Error('Service Unavailable'))
+                router.route.query = { project: 'B' }
+                await flushPromises()
+                expect(countIn(wrapper)).toBe('Count unknown')
+
+                vi.mocked(api.releaseBacklog).mockResolvedValue({
+                    ...backlogOf(task('B-7')),
+                    named: [task('B-7')],
+                    positions: { 'B-7': 0 },
+                })
+                events.handlers.get('task_updated')?.({ data: JSON.stringify({ id: 'B-7' }) })
+                await vi.advanceTimersByTimeAsync(1100)
+                await flushPromises()
+                expect(rowsOf(wrapper, 'backlog')).toEqual(['B-7'])
+                expect(countIn(wrapper)).toBe('1 ticket')
+                expect(wrapper.find('.releases-error').exists()).toBe(false)
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it('keeps the rows and the selection when a refresh of the same project fails', async () => {
+            router.route.query = { project: 'A' }
+            const wrapper = await mountPage()
+            await groupOf(wrapper, 'backlog').get('input[aria-label="Select A-9"]').setValue(true)
+            vi.mocked(api.releaseBacklog).mockRejectedValue(new Error('Service Unavailable'))
+            await wrapper.get('.reload').trigger('click')
+            await flushPromises()
+            expect(wrapper.get('.releases-error').text()).toContain('Service Unavailable')
+            expect(rowsOf(wrapper, 'backlog')).toEqual(['A-9'])
+            expect(countIn(wrapper)).toBe('1 ticket')
+            expect(wrapper.get('.releases-bulk__count').text()).toBe('1 selected')
+        })
+    })
+
     it('searches releases by version, label and notes, and tickets by ID and title (DEV-1320)', async () => {
         const wrapper = await mountPage()
         const search = wrapper.get('[data-testid="release-search"]')

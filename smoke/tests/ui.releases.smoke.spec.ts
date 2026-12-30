@@ -193,6 +193,57 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
         }
     });
 
+    it('shows no backlog of the previous project when a project switch fails to load it (DEV-2385)', async ({
+        expect,
+    }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            const web = await workspace.addTask('Web backlog ticket', { args: ['--project', 'WEB'] });
+            const api = await workspace.addTask('Api backlog ticket', { args: ['--project', 'API'] });
+            await workspace.runLotar(['release', 'create', '1.0.0']);
+            const server = await startLotarServer(workspace);
+
+            try {
+                await withPage(server.url, async (page) => {
+                    const backlog = page.getByTestId('release-backlog');
+                    const count = page.getByTestId('release-backlog-count');
+                    const row = (id: string) => backlog.locator(`tr[data-task-id="${id}"]`);
+                    const failure = page.locator('.releases-error');
+                    const isBacklog = (url: URL) => url.pathname === '/api/releases/backlog';
+
+                    await page.goto(`${server.url}/releases?project=WEB`);
+                    await row(web.id).waitFor({ timeout: 15_000 });
+                    await page.check(`[data-release-id="backlog"] input[aria-label="Select ${web.id}"]`);
+
+                    // A failed refresh of the same project keeps its rows and the selection.
+                    await page.route(isBacklog, (route) => route.fulfill({ status: 503, body: '' }));
+                    await page.getByRole('button', { name: 'Refresh releases' }).click();
+                    await failure.waitFor({ timeout: 10_000 });
+                    expect(await count.innerText()).toBe('1 ticket');
+                    expect(await page.locator('.releases-bulk__count').innerText()).toBe('1 selected');
+
+                    await page.getByTestId('release-project').selectOption('API');
+                    await expect.poll(() => count.innerText(), { timeout: 10_000 }).toBe('Count unknown');
+                    expect(await failure.count()).toBe(1);
+                    expect(await backlog.locator('tr[data-task-id]').count()).toBe(0);
+                    expect(await page.locator('.releases-bulk').count()).toBe(0);
+
+                    await page.unroute(isBacklog);
+                    await failure.getByRole('button', { name: 'Retry' }).click();
+                    await row(api.id).waitFor({ timeout: 10_000 });
+                    expect(await count.innerText()).toBe('1 ticket');
+                    expect(await row(web.id).count()).toBe(0);
+                    expect(await failure.count()).toBe(0);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('offers Add to release in the row menu once a release appears (DEV-464)', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
 

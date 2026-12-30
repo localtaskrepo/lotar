@@ -312,12 +312,12 @@
                 <span class="muted">Open tickets in no release. Drop a ticket here to take it out of a release.</span>
               </div>
             </div>
-            <span class="group-count" data-testid="release-backlog-count">{{
-              backlogLoaded ? `${backlogTotal} ticket${backlogTotal === 1 ? '' : 's'}` : 'Count unknown'
-            }}</span>
+            <span class="group-count" data-testid="release-backlog-count">{{ backlogCountText }}</span>
           </header>
           <div v-show="isExpanded('backlog')" class="group-body">
-            <p v-if="!backlogLoaded" class="muted empty-placeholder">Tickets not loaded.</p>
+            <p v-if="!backlogLoaded" class="muted empty-placeholder">
+              {{ tasksLoading ? 'Loading tickets…' : 'Tickets not loaded.' }}
+            </p>
             <p v-else-if="!backlog.length" class="muted empty-placeholder">Every open ticket is in a release.</p>
             <ReleaseTaskTable
               v-else
@@ -512,9 +512,14 @@ const releaseTasks = ref<Record<number, TaskDTO[]>>({})
 /** Why the last load of a release's tickets failed; empty when it succeeded. */
 const releaseErrors = ref<Record<number, string>>({})
 const backlog = ref<TaskDTO[]>([])
+/** Whether `backlog` and `backlogTotal` are of the project shown. */
 const backlogLoaded = ref(false)
 const backlogTotal = ref(0)
 const backlogOffset = ref(0)
+const backlogCountText = computed(() => {
+  if (!backlogLoaded.value) return tasksLoading.value ? 'Loading…' : 'Count unknown'
+  return `${backlogTotal.value} ticket${backlogTotal.value === 1 ? '' : 's'}`
+})
 const pageSize = ref(readTasksPageSizePreference())
 
 // Released releases start collapsed, unless a search found tickets in them;
@@ -554,11 +559,19 @@ watch(
     const next = typeof value === 'string' ? value : ''
     if (next === project.value) return
     project.value = next
-    backlogOffset.value = 0
+    clearBacklog()
     clearSelection()
     void refreshAll()
   },
 )
+
+/** Forgets the backlog of the previous project, so a failed load can't leave it on the page. */
+function clearBacklog() {
+  backlog.value = []
+  backlogTotal.value = 0
+  backlogOffset.value = 0
+  backlogLoaded.value = false
+}
 
 function shownTasks(id: number): TaskDTO[] {
   const tasks = releaseTasks.value[id] ?? []
@@ -1230,6 +1243,7 @@ async function patchTaskRows(ids: string[]): Promise<boolean> {
     return true
   }
   if (busy.value) return askLater()
+  if (!backlogLoaded.value) return false
   const generation = loadGeneration
   const rows = backlog.value
   const changed = new Set(ids.map((id) => id.toUpperCase()))
