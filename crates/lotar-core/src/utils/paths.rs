@@ -140,9 +140,7 @@ impl ScanRoots {
 
     fn relative(&self, path: &Path) -> Option<PathBuf> {
         let given = std::env::current_dir().ok()?.join(path);
-        let real = std::fs::canonicalize(&given).ok()?;
-        // Behind a symlink, `..` is the parent of the folder the link names.
-        let file = Some(without_dots(&given)).filter(|file| std::fs::canonicalize(file).is_ok_and(|same| same == real)).unwrap_or(real);
+        let file = without_dots_on_disk(&given)?;
         let in_repository = || crate::utils::git::find_repo_root(&file).is_some();
         let folder = self.counting_folder().filter(|_| in_repository());
         self.roots.iter().chain(folder).chain(&self.naming_only).find_map(|root| crate::utils::git::repo_relative_path(root, &file))
@@ -180,7 +178,13 @@ impl ScanRoots {
 
 /// The folder that holds the tasks folder, as an absolute path.
 fn folder_of_tasks(tasks_dir: &Path) -> Option<PathBuf> {
-    Some(without_dots(&std::path::absolute(tasks_dir).ok()?).parent()?.to_path_buf())
+    let given = std::path::absolute(tasks_dir).ok()?;
+    let resolved = |path: &Path| without_dots_on_disk(path).unwrap_or_else(|| without_dots(path));
+    // `.tasks` may be a symlink itself: the folder that holds the link counts.
+    match given.file_name() {
+        Some(_) => Some(resolved(given.parent()?)),
+        None => Some(resolved(&given).parent()?.to_path_buf()),
+    }
 }
 
 fn working_repo() -> Option<PathBuf> {
@@ -198,6 +202,15 @@ fn path_from(base: &Path, file: &Path) -> Option<PathBuf> {
     let shared = base.ancestors().find(|folder| file.starts_with(folder))?;
     let up = base.strip_prefix(shared).ok()?.components().map(|_| Component::ParentDir);
     Some(up.chain(file.strip_prefix(shared).ok()?.components()).collect())
+}
+
+/// [`without_dots`] when that names the same file, else the real path: behind
+/// a symlink, `..` is the parent of the folder the link names. `None` when
+/// `path` is not there.
+fn without_dots_on_disk(path: &Path) -> Option<PathBuf> {
+    let real = std::fs::canonicalize(path).ok()?;
+    let by_name = without_dots(path);
+    Some(if std::fs::canonicalize(&by_name).is_ok_and(|same| same == real) { by_name } else { real })
 }
 
 /// `path` with its `.` and `..` parts resolved by name, not on disk.

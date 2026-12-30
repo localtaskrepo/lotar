@@ -1,11 +1,11 @@
 title: 'lotar task archive --select ''status:todo -tag:'' archives every Todo ticket: an excluded filter without a value leaves nothing out, without a message'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T14:02:27.663046+00:00
-modified: 2026-12-30T14:22:16.307098+00:00
+modified: 2026-12-30T14:28:16.848271+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -73,6 +73,43 @@ comments:
       reason: merge only
     next: Guard named tickets when the query returns no IDs and add a regression test.
   job: job-20261230T141221.079Z-10
+- date: 2026-12-30T14:27:46.344709+00:00
+  author: claude
+  text: |-
+    Review finding fixed: `-tag:` is now refused also when the query finds no ticket, so a ticket named beside it no longer changes.
+
+    - **Your example:** `--format json task edit <ID> --tag x --dry-run --select 'tag:absent -tag:'` now gives the JSON error with the reason, exit code 1.
+    - **Everywhere:** the CLI commands with `--select`, the MCP tools, and the REST routes, including `automation run`. The check is in `refuse_misspelled` in `crates/lotar-lib/src/services/filter_hints.rs`.
+    - **This replaces** what my first comment said: that a selection without a match gets only the hint.
+    - **Unchanged without a match:** `tag:` (not excluded) and misspelled filters keep their message, exit code and hint.
+    - **Tests:** a query without a match now runs through every command, tool and route in the `dev2063` and `dev2068` tests, with named tickets, `--dry-run` and unchanged files. JSON is covered for `task edit`, `sprint add`, `release add` and `automation run`.
+    - Docs: `docs/help/list.md` and `docs/help/mcp-tools.md` say it.
+    - Merges with `main` (`3199f87bc`) without conflict. Signing is refused in this sandbox, so I couldn't amend: LoTaR commits this when the job ends.
+  report:
+    commits:
+    - hash: 797fc9265
+      what: first version; this fix is on top, uncommitted
+    checks:
+    - command: extended tests before the fix
+      result: failed
+      reason: 6 failed, as intended
+    - command: 'cargo nextest run (193 tests: search syntax, hints, --select, backlogs, automation run, openapi, help)'
+      result: failed
+      reason: 192 passed; dev278 run_timeout_stops_nested_process_groups needs ps, which the sandbox refuses
+    - command: cargo clippy, lint:fmt, lint:frontend, lint:js, fmt:js:check, lint:gates, actionlint
+      result: passed
+    - command: docLinks.spec.ts (test:changed)
+      result: passed
+    - command: perf.budgets.smoke.spec.ts (test:changed)
+      result: not_run
+      reason: no browser starts in the sandbox
+    - command: zizmor
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1585b09f85caf71aca37d0964e901869ae63f236496941397ee23cbe16095258
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ec24cc7904655b08992e4951f5f246a70851020e19642cf951dbec9e74d126b
@@ -198,4 +235,13 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-30T14:28:16.848271+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'lotar scan of another repository by its absolute path saves its files from their own root: the ticket names a wrong or missing file'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T13:39:14.369632+00:00
-modified: 2026-12-30T13:40:43.741967+00:00
+modified: 2026-12-30T14:28:04.544921+00:00
 relationships:
   depends_on:
   - DEV-2399
@@ -51,7 +51,6 @@ description: |-
 tags:
 - scan
 - spare
-- waits
 history:
 - at: 2026-12-30T13:39:15.913764+00:00
   actor: claude
@@ -102,4 +101,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-30T14:28:04.544921+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: scan, spare, waits
+    new: scan, spare
 fix_provider: claude

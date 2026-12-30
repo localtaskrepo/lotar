@@ -1,11 +1,10 @@
 title: REST reanchor can keep a dead reference because the server runs in another checkout
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-30T13:10:29.225131+00:00
-modified: 2026-12-30T14:09:15.169305+00:00
+modified: 2026-12-30T14:28:15.429765+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2399
   - DEV-2401
   - DEV-2402
+  - DEV-1523
 comments:
 - date: 2026-12-30T13:39:13.482125+00:00
   author: claude
@@ -97,10 +97,51 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52762643524'
     next: The merge agent takes over in a new session
+- date: 2026-12-30T14:24:36.238994+00:00
+  author: claude
+  text: |-
+    **Merged and pushed: `3199f87bc` is on `main`.**
+
+    - **Conflict:** `crates/lotar-core/src/utils/paths.rs`, with DEV-2399, which landed first. Resolved as both tickets and the review agreed: DEV-2399's `tasks_folder` stays, `naming_only_has_tasks` is gone, and a REST scan no longer uses the server's repository at all.
+    - **Changed by the resolution:** the fix still counted the server's repository when the tasks are in none. Now it doesn't: DEV-2399 counts from the folder that holds `.tasks`. An older reference saved from such a repository's own root can be removed by a REST `reanchor`, even if its comment is live; the scan then saves it under the new path when it reads that file.
+    - **Test:** the fourth DEV-2400 test now expects `api/a.ts#1`, not just one reference.
+    - **CI:** full run on the rebased commit `262d8a406`. `main` hadn't moved since; only pending `.tasks` files were amended in, giving `3199f87bc`.
+    - **Trust:** not needed, no rules or config changed.
+    - **Follow-up:** paths outside the project are in DEV-2401; no new ticket.
+  report:
+    commits:
+    - hash: 3199f87bc
+      what: DEV-2400 REST reanchor can keep a dead reference because the server runs in another checkout
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52766440791, on 262d8a406'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52766440791, on 262d8a406'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52766440791, on 262d8a406'
+    - command: cargo nextest run (380 scan, anchor, paths and reference tests, with those of DEV-2396, DEV-2399 and DEV-2400)
+      result: passed
+    next: 'None: ships with v0.18.0 (DEV-1523)'
+  job: job-20261230T135343.127Z-3
+- date: 2026-12-30T14:27:32.057755+00:00
+  author: automation
+  text: DEV-2400 is on main (`@localtaskrepo/lotar` at `3199f87bc`, `step lotar` at `3199f87bc`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3199f87bc189c15ecc66db720412253c30a0fa44
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b68efcb47e08cb438f2611d81dfa0b6b702c2081362f82562866c56ec53941
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07c588449bc7d7cd78d856c45df50c4577ec3901e356ae2216341adc73f04df0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d00442969e7dae8de28e271f7bc9fabcf5e6dc82f21204aac84b914df4a6c01
+releases:
+- 34
 description: |-
   Found by code review of DEV-2396 at `febd71bf5`. This affects cleanup of old anchors when the server runs in a different repository from the served project. The nested file gets the correct path.
 
@@ -116,7 +157,8 @@ tags:
 - scan
 - backend
 - spare
-- job-paused
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T13:10:30.979385+00:00
   actor: claude
@@ -228,4 +270,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2402"]}'
+- at: 2026-12-30T14:24:55.174008+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, backend, spare, job-paused
+    new: scan, backend, spare, live-pending
+- at: 2026-12-30T14:27:24.520931+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T14:27:28.800916+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T14:27:36.984808+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T14:27:47.539903+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, backend, spare, live-pending
+    new: scan, backend, spare, live-closing
+- at: 2026-12-30T14:27:53.233518+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T14:28:14.196313+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T14:28:15.429765+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, backend, spare, live-closing
+    new: scan, backend, spare
 fix_provider: claude

@@ -1,0 +1,141 @@
+title: lotar push sends a Jira date and time again on every run when the ticket writes the same moment with another UTC offset
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T14:24:13.616313+00:00
+modified: 2026-12-30T14:37:43.985523+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2409
+  - DEV-2408
+  - DEV-2411
+comments:
+- date: 2026-12-30T14:29:26.382854+00:00
+  author: claude
+  text: |-
+    DEV-2411 runs at the same time and changes files next to yours
+
+    - It replaces the A to Z name comparisons (`eq_ignore_ascii_case`, `to_ascii_lowercase`) in `crates/lotar-lib/src/services/sync_service/` (`jira.rs`, `mapping.rs`, `fields.rs`, `payloads.rs`, `push.rs`, `github.rs`) and adds tests to `provider_tests.rs`.
+    - It leaves date and time comparison alone.
+- date: 2026-12-30T14:36:45.857717+00:00
+  author: claude
+  text: |-
+    `lotar push` and `lotar pull` now treat the same moment in a Jira date-and-time field as equal, whatever its UTC offset.
+
+    - **Push:** `10:00:00Z`, `10:00:00.000+0000` and `11:00:00+01:00` are no longer sent when Jira has that moment (`payloads.rs`).
+    - **Pull:** the ticket keeps its spelling and counts as skipped, so there is no history entry (`mapping.rs`). A name translated through `values` stays too.
+    - **Still an update:** another moment, even 1 ms apart.
+    - **Still compared as text:** date-only fields, text fields that look like a date and time, and values without an offset or time.
+    - **One extra request:** a pull asks Jira for its field list, at most once, and only when the same moment is written in two ways. That is how it tells a date-and-time field from text. If that request fails, the pull takes Jira's text, as before.
+    - **Tests:** four new ones in `provider_tests.rs`. The two that cover the bug failed before the fix; the other two guard what must not change or how often Jira is asked.
+    - **Docs:** `docs/help/sync.md`, "Kinds of Jira field".
+    - **Limit:** tested against the mock Jira server, not a real site.
+    - **Overlap:** none with main; merges cleanly with DEV-2408's branch. DEV-2411 works in the same folder and has a comment about it.
+    - No commit hash: the sandbox can't sign, so lotar commits after this comment.
+  report:
+    checks:
+    - command: npm run lint, run in parts (frontend, js, fmt, clippy, gates, actionlint)
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox blocks uv's folders; no workflow file changed
+    - command: cargo nextest run -p lotar-lib --lib -E 'test(/sync_service/)'
+      result: passed
+    - command: cargo nextest run -E 'test(/sync/) + test(/docs/) + test(/help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review; lotar commits the worktree when this job ends
+- date: 2026-12-30T14:36:55.590212+00:00
+  author: claude
+  text: |-
+    Correction to the tests line in comment 2: which two tests failed before the fix
+
+    - **Failed before the fix:** `the_same_moment_with_another_offset_is_no_change` and `a_pull_lists_the_jira_fields_only_to_tell_a_moment_from_text`
+    - **Passed before and after, as guards:** `another_moment_is_a_change` and `other_dates_and_texts_are_compared_as_text`
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
+description: |-
+  A mapped Jira date-and-time field is compared as text. When the ticket writes a moment with another UTC offset than Jira returns, every `lotar push` sends the field again and counts the ticket as updated, although nothing changed. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API; not tried on a real Jira site.
+
+  ## How to see it
+
+  Mapping `when: customfield_4`, a field of type `datetime`. The mock returns the same moment with the site's offset.
+
+  1. The ticket holds `when: "2026-12-26T10:00:00.000+0000"`. Push: the issue is created.
+  2. Push again, twice, without a change: `Updated: 1` both times, each with `PUT {"customfield_4": "2026-12-26T10:00:00.000+0000"}`.
+  3. Pull: `Updated: 1`. It rewrites the ticket to `2026-12-26T11:00:00.000+0100`, the same moment, and adds a history entry. When Jira's offset changes, the next pull rewrites it again.
+
+  `2026-12-26T10:00:00Z` against `2026-12-26T10:00:00.000+0000` does the same.
+
+  `docs/help/sync.md` says a push "sends only what differs". Which offset Jira uses: Atlassian reports say the site's time zone (<https://jira.atlassian.com/browse/JRACLOUD-72404>), read in a search summary only.
+
+  ## Cause
+
+  `filter_jira_payload_against_issue` (`payloads.rs`) compares the field with `field_values_match`, which compares text. On pull, `mapping.rs` keeps the ticket's spelling for equal numbers (`same_number`), with nothing like it for dates and times. All in `crates/lotar-lib/src/services/sync_service/`.
+
+  ## Done when
+
+  How it should behave is the filing agent's proposal, not an owner decision.
+
+  - [x] Failing tests come first, in `provider_tests.rs`, for push and pull.
+  - [x] A push of a `datetime` field whose moment equals Jira's is skipped, whatever the offset (`Z`, `+0000`, `+01:00`) and with or without milliseconds.
+  - [x] A pull of the same moment keeps the ticket's spelling, adds no history entry and counts as skipped.
+  - [x] Another moment still updates, on push and pull.
+  - [x] Date-only fields, and text fields that only look like a date and time, behave as before.
+  - [x] A value that isn't a full date and time is still compared as text.
+  - [x] `docs/help/sync.md` says in "Kinds of Jira field" that the same moment counts as equal.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-30T14:24:25.236490+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:26:15.551966+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T14:26:16.202502+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:29:08.476282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:29:10.297408+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
+- at: 2026-12-30T14:29:26.902106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2411"]}'
+- at: 2026-12-30T14:36:45.294228+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-30T14:37:43.985523+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

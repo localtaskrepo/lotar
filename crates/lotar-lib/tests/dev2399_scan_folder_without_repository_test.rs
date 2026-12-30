@@ -33,7 +33,7 @@ impl Folder {
     }
 
     fn scan_in(&self, dir: &Path, args: &[&str]) -> serde_json::Value {
-        silent_in(dir).json_ok(&[&["--format", "json", "scan", "--tasks-dir", self.root.join(".tasks").to_str().unwrap()], args].concat())
+        scan(dir, self.root.join(".tasks").to_str().unwrap(), args)
     }
 
     /// The code references of every ticket, sorted.
@@ -43,6 +43,10 @@ impl Folder {
         codes.sort();
         codes
     }
+}
+
+fn scan(dir: &Path, tasks_dir: &str, args: &[&str]) -> serde_json::Value {
+    silent_in(dir).json_ok(&[&["--format", "json", "scan", "--tasks-dir", tasks_dir], args].concat())
 }
 
 #[test]
@@ -126,4 +130,30 @@ fn a_scan_inside_one_repository_counts_from_its_root() {
     fs::write(web.join("a.ts"), "// TODO: y\n").unwrap();
     folder.scan_in(&web, &["--reanchor"]);
     assert_eq!(folder.references(), ["a.ts#1", API]);
+}
+
+/// DEV-2402: behind a symlink, `..` is the parent of the folder the link
+/// names. The folder counts as opened, also when `.tasks` is a symlink itself.
+#[cfg(unix)]
+#[test]
+fn the_tasks_folder_behind_a_symlink_and_dots_counts_from_the_same_folder() {
+    use std::os::unix::fs::symlink;
+    for linked_tasks in [false, true] {
+        for tasks_dir in [".tasks", "../link/../.tasks"] {
+            let folder = Folder::new();
+            let parent = folder.root.parent().unwrap();
+            fs::create_dir(folder.root.join("plain")).unwrap();
+            symlink(folder.root.join("plain"), parent.join("link")).unwrap();
+            if linked_tasks {
+                fs::create_dir_all(parent.join("store/tasks")).unwrap();
+                fs::remove_dir(folder.root.join(".tasks")).unwrap();
+                symlink(parent.join("store/tasks"), folder.root.join(".tasks")).unwrap();
+            }
+            let api = folder.root.join("api").display().to_string();
+            for args in [&[api.as_str()][..], &[&api, "--reanchor"], &["--reanchor"]] {
+                scan(&folder.root, tasks_dir, args);
+                assert_eq!(folder.references(), [API], "{tasks_dir} {args:?}, linked tasks: {linked_tasks}");
+            }
+        }
+    }
 }

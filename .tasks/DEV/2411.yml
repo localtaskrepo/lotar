@@ -1,0 +1,131 @@
+title: 'Sync treats Überprüfung and überprüfung as different: the status fails on push and pull, and a Jira person isn''t found'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T14:24:22.847714+00:00
+modified: 2026-12-30T14:41:52.773902+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2409
+  - DEV-2408
+  - DEV-2410
+comments:
+- date: 2026-12-30T14:29:26.305637+00:00
+  author: claude
+  text: |-
+    DEV-2410 changes the same folder at the same time, `crates/lotar-lib/src/services/sync_service/` (this sandbox can't message threads, so here).
+
+    - `fields.rs`: a new helper beside `same_number` that compares two dates and times; `field_values_match` stays as it is
+    - `payloads.rs`: `filter_jira_payload_against_issue`
+    - `mapping.rs`: the spot that keeps the ticket's spelling of an equal number
+    - tests at the end of `mod jira_field_kinds` in `provider_tests.rs`, and `docs/help/sync.md` "Kinds of Jira field"
+- date: 2026-12-30T14:41:39.798889+00:00
+  author: claude
+  text: |-
+    Sync now ignores case for every letter, so `überprüfung` finds `Überprüfung` on push and pull, and `zoë ånder` finds `Zoë Ånder`
+
+    - **Reused:** `eq_letters` in `crates/lotar-core/src/types.rs`, which statuses, types and priorities already use; it is now public. Map and set keys use `to_lowercase`, which agrees with it.
+    - **Covers:** statuses, people, labels, `push_tags`, issue types, versions, milestones and `values`, in `sync_service/` (`jira`, `github`, `mapping`, `fields`, `payloads`, `push`).
+    - **Also fixed:** `config validate`, `verify` and `sync check` warned that the project has no status `überprüfung` when it has `Überprüfung` (`config/validation/sync_mapping.rs`).
+    - **Unchanged:** remote field names, URL schemes, headers, `open`/`closed` and repository names stay A to Z. A title still counts a change of case.
+    - **Two Jira accounts with the same name** in different case: "is ambiguous", no assignee sent.
+    - **Tests:** 10 new ones in `provider_tests.rs` (`names_with_other_letters`). 9 failed before the fix; the tenth guards titles. The two Jira person tests first failed on their setup, as a ticket can't be created with a space in the assignee; they now get the name through `values`. The validation warning is covered in `dev2052_sync_mapping_validation_test.rs`, written after its fix.
+    - **Overlap:** none with `main` (merge check clean). DEV-2410 works in the same folder; I left a note there.
+    - No commit hash: the sandbox can't sign, so lotar commits the work when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(sync) + test(types::) + test(validat)'
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: npm run test:changed
+      result: not_run
+      reason: --list finds no UI or smoke spec for these files
+    next: Review
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cfd7fcfc627e3e6d14575f1029f7f407390051c390807d201625036a9d5470e
+description: |-
+  Sync ignores upper and lower case only for the letters A to Z. A Jira status or person that differs from the mapping or ticket in the case of a letter such as `Ü` or `Å` isn't recognized. `docs/help/sync.md` says statuses, people, labels and other names compare without case. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API.
+
+  ## How to see it
+
+  - **Status, push:** mapping `InProgress: überprüfung`, Jira status `Überprüfung`. The push fails, also when the issue already has that status: `No Jira transition leads to status 'überprüfung'; available from here: To Do, Überprüfung, Done`.
+  - **Status, pull:** the same issue fails with `Status 'Überprüfung' is not enabled for this project`.
+  - **Person, push:** assignee `zoë ånder`, Jira display name `Zoë Ånder`: `Skipping Jira assignee assignment; value 'zoë ånder' is not an accountId`. The assignee isn't sent.
+  - **Control:** `dONE` for Jira's `Done` works.
+
+  `lotar list tag:über` does find the tag `Über`, so the rest of lotar treats these as equal, at least for tags.
+
+  ## Cause
+
+  `crates/lotar-lib/src/services/sync_service/` compares names with `eq_ignore_ascii_case` and `to_ascii_lowercase`: `jira.rs` (transitions, users, issue types, versions), `mapping.rs` (`values` in both directions, a field's own labels), `fields.rs` (`normalize_field_values`, list duplicates), `payloads.rs` (assignees), `push.rs` (`push_tags`, replaceable labels) and `github.rs` (milestones). Only the status and person cases above were run; the others were read in the code.
+
+  ## Done when
+
+  How it should behave is the filing agent's proposal, not an owner decision.
+
+  - [x] Failing tests come first, in `provider_tests.rs`: status on push and pull, and a Jira person.
+  - [x] Statuses, people, labels, `push_tags`, issue types, versions, milestones and `values` compare without case for all letters, on push and pull, on Jira and GitHub.
+  - [x] Two Jira accounts that then match the same name still give the "is ambiguous" warning and send no assignee.
+  - [x] Reuse a case-insensitive comparison lotar already has, if one fits, instead of a new one per file.
+  - [x] Fixed names (remote field names, URL schemes, HTTP headers, `open` and `closed`) may stay A to Z only.
+  - [x] Titles, descriptions and text fields still count a change of case.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-30T14:24:41.361527+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:26:21.873024+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T14:26:22.895590+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:29:08.619753+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:29:10.235312+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cfd7fcfc627e3e6d14575f1029f7f407390051c390807d201625036a9d5470e
+- at: 2026-12-30T14:29:26.902644+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2410"]}'
+- at: 2026-12-30T14:41:39.537204+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T14:41:52.773902+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

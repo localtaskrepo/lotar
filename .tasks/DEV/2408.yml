@@ -1,18 +1,50 @@
 title: lotar push drops numbers and true/false values from a custom list field, and the next pull deletes them from the ticket
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T14:18:03.037406+00:00
-modified: 2026-12-30T14:19:23.572609+00:00
+modified: 2026-12-30T14:29:48.505048+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2407
+  - DEV-2410
+  - DEV-2411
+  - DEV-2409
+comments:
+- date: 2026-12-30T14:26:37.151203+00:00
+  author: claude
+  text: |-
+    `lotar push` now sends numbers and true/false values in a custom list field, and the next pull leaves the ticket alone.
+
+    - **Push:** `[7, 12, core]`, `[7, 12]` and `[true, x]` go out whole, on GitHub and Jira labels, Jira multi-select, components and custom labels fields (`fields.rs`).
+    - **Pull, nothing changed:** counted as skipped; `7` stays a number instead of becoming `'7'`. This also holds for a single `teams: 7`.
+    - **Pull, a label added or removed:** updates the ticket; the items that stay keep their form.
+    - **Nested list or map in a list:** the push warns and sends the rest, such as `TEST-1: 1 item of 'teams' not pushed: a nested list or map can't be sent as text`. I followed the ticket's proposal here.
+    - **My addition:** a pull keeps that nested item in the ticket, also with `when_empty: clear`. Otherwise the next pull would delete what the push warned about.
+    - **Limit:** with `when_empty: clear`, a list of only nested items still counts as empty, so the push clears the issue's labels, as before, but now warns.
+    - **Tests:** four new ones in `provider_tests.rs`, all failing before the fix. `docs/help/sync.md` describes the behaviour.
+    - **Overlap with main:** none. No commit hash: the sandbox can't sign, so lotar commits after this comment.
+  report:
+    checks:
+    - command: npm run lint (frontend, js, fmt, clippy, gates, actionlint)
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox blocks uv's folders; no workflow file changed
+    - command: cargo nextest run -p lotar-lib --lib -E 'test(/sync_service/)'
+      result: passed
+    - command: 'cargo nextest run: other sync, docs and help tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review; lotar commits the worktree when this job ends
 references:
 - file: crates/lotar-lib/src/services/sync_service/fields.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabc32c8c92b808c27174970a0444d9f9969ec18690331ef62d4663dabd444adc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A768089bba1093fcff4d02fc28b4c82f33cfff29de706166817ab567e5bac389a
 description: |-
   `lotar push` leaves out every number and every true/false value in a custom field that holds a list, without a warning. The issue loses those labels, and the next `lotar pull` then deletes the values from the ticket too. Found in the spare pass DEV-2407 (2026-12-30) with lotar `0.18.0-next.104`, in a scratch project against a local mock of the GitHub API.
 
@@ -40,12 +72,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, in `provider_tests.rs` or `crates/lotar-lib/tests/common/sync_*.rs`.
-  - [ ] A push to GitHub sends `7`, `12` and `core` for `[7, 12, core]`, sends both for `[7, 12]`, and sends `true` and `x` for `[true, x]`.
-  - [ ] A push to a Jira labels field and a Jira multi-select field sends the same full lists.
-  - [ ] A pull right after such a push leaves the ticket unchanged and counts it as skipped, on GitHub and Jira.
-  - [ ] A pull that adds or removes a label still updates the ticket.
-  - [ ] A list item that can't be sent as text (a nested list or map) gives a warning instead of disappearing (proposal of the agent that filed this, not an owner decision).
+  - [x] A failing test comes first, in `provider_tests.rs` or `crates/lotar-lib/tests/common/sync_*.rs`.
+  - [x] A push to GitHub sends `7`, `12` and `core` for `[7, 12, core]`, sends both for `[7, 12]`, and sends `true` and `x` for `[true, x]`.
+  - [x] A push to a Jira labels field and a Jira multi-select field sends the same full lists.
+  - [x] A pull right after such a push leaves the ticket unchanged and counts it as skipped, on GitHub and Jira.
+  - [x] A pull that adds or removes a label still updates the ticket.
+  - [x] A list item that can't be sent as text (a nested list or map) gives a warning instead of disappearing (proposal of the agent that filed this, not an owner decision).
 tags:
 - sync
 - spare
@@ -82,3 +114,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabc32c8c92b808c27174970a0444d9f9969ec18690331ef62d4663dabd444adc
+- at: 2026-12-30T14:24:19.534038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2410"]}'
+- at: 2026-12-30T14:24:24.252470+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2411"]}'
+- at: 2026-12-30T14:24:50.723278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2409"]}'
+- at: 2026-12-30T14:26:36.823004+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T14:26:56.365235+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T14:29:48.505048+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A768089bba1093fcff4d02fc28b4c82f33cfff29de706166817ab567e5bac389a
+fix_provider: claude
