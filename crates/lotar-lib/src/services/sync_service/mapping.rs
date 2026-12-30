@@ -94,21 +94,24 @@ pub(super) fn map_issue_to_local_fields(
 }
 
 /// Pulled names as the task spells them: another letter case is no change, as
-/// on a push. The task keeps all its items that are the same name.
+/// on a push. The task keeps all its items that are the same name, once each.
 fn with_local_spelling(value: FieldValue, existing: &FieldValue) -> FieldValue {
     let existing = existing.to_list_value();
     let held = |name: &str| existing.iter().filter(|item| eq_letters(item, name.trim())).cloned().collect::<Vec<_>>();
     match value {
         FieldValue::String(name) => FieldValue::String(held(&name).into_iter().next().unwrap_or(name)),
-        FieldValue::List(names) => FieldValue::List(
-            names
-                .into_iter()
-                .flat_map(|name| {
-                    let held = held(&name);
-                    if held.is_empty() { vec![name] } else { held }
-                })
-                .collect(),
-        ),
+        FieldValue::List(names) => {
+            let mut out: Vec<String> = Vec::new();
+            for name in names {
+                let held = held(&name);
+                for item in if held.is_empty() { vec![name] } else { held } {
+                    if !out.contains(&item) {
+                        out.push(item);
+                    }
+                }
+            }
+            FieldValue::List(out)
+        }
     }
 }
 

@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T15:55:47.162358+00:00
-modified: 2026-12-30T16:48:58.518423+00:00
+modified: 2026-12-30T17:07:47.962583+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2429
   - DEV-2401
+  - DEV-2419
 comments:
 - date: 2026-12-30T16:03:19.689434+00:00
   author: claude
@@ -74,6 +75,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2430` onto `main` conflicts in `docs/help/task.md`; lotar aborted the rebase, `agent/DEV-2430` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-30T17:07:36.911175+00:00
+  author: claude
+  text: |-
+    **Merged into `main` and pushed.**
+
+    - **Conflict:** `docs/help/task.md` only. DEV-2419 had changed the `upload` bullet right below the new `#` bullet; both texts are kept.
+    - **Commit:** `7fd7e4113`. It is the tested `c88481337` plus the pending ticket files and attachments in `.tasks`; the code is the same.
+    - **Checks:** all CI jobs passed on the rebased commit, including Rust, UI unit, smoke and Windows. The temporary branch `merge/DEV-2430` is deleted.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Follow-ups:** none left by the fix or the review.
+  report:
+    commits:
+    - hash: 7fd7e4113
+      what: 'references with # in the path work in scan --reanchor, reference add/remove code and the preview'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52795558177, on c88481337'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52795558177, on c88481337'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52795558177, on c88481337'
+    next: none
+  job: job-20261230T161138.595Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A851de9138c10b766ac82b0a6f5222c0b7096082b0dba800825ecc9f1339e0d99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d353f84f7dc11227dce2fbfe9f0aae22c3c834120680498e3d9f169934d289d
@@ -109,6 +136,7 @@ description: |-
   - [x] `docs/help/task.md` says how a `#` in a path is read.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-30T15:55:48.755159+00:00
   actor: claude
@@ -179,4 +207,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe182a7aa5524303a879e7ac4793a03c4878f7ecd2e6d234a02b044ba553388
+- at: 2026-12-30T17:07:37.886247+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2419"]}'
+- at: 2026-12-30T17:07:47.962583+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
