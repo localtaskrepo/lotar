@@ -1,14 +1,43 @@
 title: 'Rule dialog: saving a rule drops a condition with an empty value, such as reporter: '''''
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T06:46:09.309756+00:00
-modified: 2026-12-30T06:54:56.264986+00:00
+modified: 2026-12-30T07:00:16.801556+00:00
 relationships:
   related:
   - DEV-2371
+  - DEV-2374
+comments:
+- date: 2026-12-30T07:00:02.797842+00:00
+  author: claude
+  text: |-
+    Rules with an empty condition value now show as YAML-only, so the dialog can't drop the condition.
+
+    - **Both rules from the ticket** (`reporter: ''`, `from: ''`) give a reason in `view/utils/automationRules.ts`. So do `tags: []`, an empty entry in a list, `any: []` and `changes: { status: {} }`.
+    - **Also fixed: saving another rule.** Reading the file dropped `tags: []`, `any: []` and `changes: { status: {} }` from every rule, so any save lost them. `when` now keeps them.
+    - **Also fixed: `from: { exists: false }`**, which `docs/help/automation.md` documents. The dialog can't show it in a change row, so it is YAML-only too.
+    - **A row left empty** is still not saved (tested).
+    - 12 of the new tests failed before the fix. One sentence added to `docs/help/automation.md`.
+    - **Overlap:** DEV-2371 (`2c277bd18`, merging) changes the same three files; `git merge-tree` finds no conflict with it or with `main`. The tests did not run on the combined code.
+    - **New ticket:** DEV-2374, a value with a comma (`'a, b'`) is split on save.
+    - No commit hash: lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately, except zizmor
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses uv's cache; actionlint passed, no workflow changed
+    - command: test:changed, 149 UI unit specs
+      result: passed
+    - command: test:changed, perf.budgets smoke
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d89390c0fe9f028319951a66212e3f58249c1418041fc07e2472f40da54a807
 description: |-
@@ -20,9 +49,9 @@ description: |-
   The rows are dropped because an empty value also means "not filled in yet" (`buildFieldConditionFromDraft`, `buildWhenEntries`).
 
   ## Done when
-  - [ ] Both rules keep their meaning when opened and saved, or show as YAML-only with a reason
-  - [ ] A row the user left empty is still not saved
-  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
+  - [x] Both rules keep their meaning when opened and saved, or show as YAML-only with a reason
+  - [x] A row the user left empty is still not saved
+  - [x] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
 tags:
 - health
 - spare
@@ -51,3 +80,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d89390c0fe9f028319951a66212e3f58249c1418041fc07e2472f40da54a807
+- at: 2026-12-30T06:59:52.871924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2374"]}'
+- at: 2026-12-30T07:00:02.569610+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-30T07:00:16.801556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

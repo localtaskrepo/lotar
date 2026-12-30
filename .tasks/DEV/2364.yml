@@ -1,16 +1,16 @@
 title: lotar push removes the indent of a description's first line, so a code block at the start becomes plain text and the next pull saves it that way
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T05:55:16.619844+00:00
-modified: 2026-12-30T06:38:32.958568+00:00
+modified: 2026-12-30T06:56:27.336770+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2363
   - DEV-2365
+  - DEV-1523
 comments:
 - date: 2026-12-30T06:12:02.820005+00:00
   author: claude
@@ -65,9 +65,48 @@ comments:
       reason: only Rust files changed
     next: Merge
   job: job-20261230T061231.354Z-110
+- date: 2026-12-30T06:55:23.981766+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2364` is in `main`.
+
+    - Rebased `agent/DEV-2364` onto `main` (`09fd5cc7f303`): `5225d48753c7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `5225d48753c7`: https://github.com/localtaskrepo/lotar/actions/runs/52696274158
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2364` onto `main` (`49eb553d11c3`): `15add45323a9`
+    - The CI run passed on `5225d48753c7`, and the rebase onto `main` was clean: `15add45323a9` landed without a new run
+    - Fast-forwarded `main` to `15add45323a9`
+    - Amended the pending `.tasks` changes into the merged commit: `71540759674c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '715407596'
+      what: DEV-2364 lotar push removes the indent of a description's first line, so a code block at the start becomes plain text and the next pull saves it that way
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52696274158, on `5225d48753c7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52696274158, on `5225d48753c7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52696274158, on `5225d48753c7` before a clean rebase'
+- date: 2026-12-30T06:56:21.326562+00:00
+  author: automation
+  text: DEV-2364 is on main (`@localtaskrepo/lotar` at `715407596`, `step lotar` at `715407596`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 71540759674c85870d329280b21c1979c2e63a24
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b1ba7a4fbdfd5b3ddc4e13a9f3f1bd439a12ef43d79521b3049d96dbb4088e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab245a0c64352c723a339c4b156f6a6a85cc7580e54cbd061a34a645b7f0c3517
+releases:
+- 34
 description: |-
   A ticket whose description starts with an indented code block loses the first line's indent when it is pushed, and the next pull writes the damaged text back into the ticket. Found in spare pass DEV-2363 on `0.18.0-next.99`, with local stand-ins for the GitHub and Jira APIs.
 
@@ -97,6 +136,8 @@ description: |-
 tags:
 - sync
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T05:55:37.519929+00:00
   actor: claude
@@ -167,4 +208,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2365"]}'
+- at: 2026-12-30T06:55:26.213260+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-30T06:56:20.745177+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T06:56:20.989678+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:56:21.642739+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T06:56:22.280652+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-30T06:56:23.848754+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T06:56:26.646296+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T06:56:27.336770+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
 fix_provider: claude

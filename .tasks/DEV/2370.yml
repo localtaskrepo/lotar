@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-30T06:15:06.348451+00:00
-modified: 2026-12-30T06:48:47.252923+00:00
+modified: 2026-12-30T07:00:30.973020+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -44,6 +44,10 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261230T061739.007Z-119
+- date: 2026-12-30T06:55:52.272888+00:00
+  author: automation
+  text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261230T064852.172Z-141
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
 - attachment: config-search-after-dark-1440.1d50fa7e47365e43ae0d23c92d7fbf2b.png
@@ -64,6 +68,7 @@ references:
 - attachment: config-search-picked-new-light-1440.daea45c202b43345f31d6f8e87ff1e86.png
 - attachment: config-search-picked-new-light-1920.857a95113f1eae29c08cd06e20ca8e62.png
 - attachment: config-search-picked-new-light-390.78eabca9968dd7294816d44e1f22af54.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4266136fd10291d3423fdba3253c987632595376eec0192766983b72a9347303
 description: |-
   The search box on the Config page doesn't find the tag colour setting: `tag colours` and `colour` both answer "No settings match.", though the setting is on the page under **Tags & fields**.
 
@@ -163,4 +168,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-30T06:55:53.817566+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T07:00:30.973020+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4266136fd10291d3423fdba3253c987632595376eec0192766983b72a9347303
 fix_provider: claude

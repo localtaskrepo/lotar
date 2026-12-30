@@ -306,9 +306,7 @@ pub(super) fn apply_jira_field(
                 Err(reason) => format!("Jira field '{field}' not pushed: {reason}"),
             };
             // The kind is the same for every task: said once per push.
-            if !warnings.contains(&message) {
-                warnings.push(message);
-            }
+            warn_once(warnings, message);
         }
     }
 }

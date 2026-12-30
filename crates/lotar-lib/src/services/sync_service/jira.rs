@@ -191,7 +191,7 @@ pub(super) fn jira_user_value(
         return Some(json!({"accountId": account_id}));
     }
 
-    warnings.push(format!("Skipping Jira {} assignment; value '{}' is not an accountId", field, trimmed));
+    warn_once(warnings, format!("Skipping Jira {} assignment; value '{}' is not an accountId", field, trimmed));
     None
 }
 
@@ -202,8 +202,8 @@ pub(super) fn lookup_jira_account_id(value: &str, client: Option<&SyncClient>, l
     }
 
     let key = trimmed.to_ascii_lowercase();
-    if let Some(account_id) = lookup.user_cache.get(&key) {
-        return Some(account_id.clone());
+    if let Some(known) = lookup.user_cache.get(&key) {
+        return known.clone();
     }
 
     let client = client?;
@@ -218,20 +218,20 @@ pub(super) fn lookup_jira_account_id(value: &str, client: Option<&SyncClient>, l
                         || user.email.as_deref().is_some_and(|email| email.trim().eq_ignore_ascii_case(trimmed))
                 })
                 .collect();
-            match exact.as_slice() {
-                [only] => {
-                    lookup.user_cache.insert(key, only.account_id.clone());
-                    Some(only.account_id.clone())
-                }
+            let account_id = match exact.as_slice() {
+                [only] => Some(only.account_id.clone()),
                 [] => None,
                 _ => {
-                    warnings.push(format!("Jira user '{}' is ambiguous ({} accounts match); use an accountId", trimmed, exact.len()));
+                    warn_once(warnings, format!("Jira user '{}' is ambiguous ({} accounts match); use an accountId", trimmed, exact.len()));
                     None
                 }
-            }
+            };
+            lookup.user_cache.insert(key, account_id.clone());
+            account_id
         }
+        // Not kept: the next task's push tries again.
         Err(err) => {
-            warnings.push(format!("Failed to resolve Jira user '{}': {}", trimmed, err));
+            warn_once(warnings, format!("Failed to resolve Jira user '{}': {}", trimmed, err));
             None
         }
     }
@@ -286,7 +286,7 @@ pub(super) fn resolve_jira_issue_type(value: &str, lookup: &LookupCache, warning
 
     let fallback = types.iter().find(|candidate| candidate.eq_ignore_ascii_case("Task")).cloned().or_else(|| types.first().cloned());
     if let Some(fallback) = fallback {
-        warnings.push(format!("Jira issue type '{}' not found; falling back to '{}'", trimmed, fallback));
+        warn_once(warnings, format!("Jira issue type '{}' not found; falling back to '{}'", trimmed, fallback));
         return fallback;
     }
 
@@ -306,7 +306,7 @@ pub(super) fn ensure_jira_issue_types(lookup: &mut LookupCache, client: Option<&
 
     match jira_fetch_issue_types(client, project) {
         Ok(types) => lookup.issue_types = Some(types),
-        Err(err) => warnings.push(format!("Failed to load Jira issue types for '{}': {}", project, err)),
+        Err(err) => warn_once(warnings, format!("Failed to load Jira issue types for '{}': {}", project, err)),
     }
 }
 

@@ -2793,3 +2793,124 @@ mod several_assignees {
         assert_eq!(writes, [json!({"title": "T"}), json!({"title": "T", "assignees": []})]);
     }
 }
+
+/// DEV-2365: a warning that names no task is given once per push.
+mod repeated_warnings {
+    use super::*;
+
+    fn jira_with_types() -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+        let (temp, resolver, mut remote) = workspace(SyncProvider::Jira);
+        for (local, field) in [("type", "issuetype"), ("assignee", "assignee"), ("reporter", "reporter")] {
+            remote.mapping.insert(local.into(), SyncFieldMapping::Simple(field.into()));
+        }
+        (temp, resolver, remote)
+    }
+
+    fn task(resolver: &TasksDirectoryResolver, number: usize, task_type: &str, assignee: &str, reporter: &str) {
+        let create = TaskCreate {
+            title: format!("T{number}"),
+            project: Some("TEST".into()),
+            task_type: Some(task_type.into()),
+            assignee: Some(assignee.into()),
+            reporter: Some(reporter.into()),
+            ..Default::default()
+        };
+        let mut storage = Storage::new(&resolver.path);
+        let id = TaskService::create(&mut storage, create).unwrap().id;
+        attach_sync_reference(&mut storage, &id, "jira", &format!("ENG-{number}")).unwrap();
+    }
+
+    /// A project with the types Bug and Task. `users` answers a user search by its query and how often that was asked before.
+    fn jira(users: impl Fn(&str, usize) -> (u16, JsonValue) + Send + Sync + 'static) -> MockApi {
+        let asked = std::sync::Mutex::new(HashMap::<String, usize>::new());
+        MockApi::start(move |request| match request.path.split('?').next().unwrap() {
+            "/rest/api/3/project/ENG" => ok(json!({"id": "1"})),
+            "/rest/api/3/issuetype/project" => ok(json!([{"name": "Task"}, {"name": "Bug"}])),
+            "/rest/api/3/user/search" => {
+                let query = query_param(request, "query").unwrap();
+                let mut asked = asked.lock().unwrap();
+                let before = asked.entry(query.to_string()).or_default();
+                *before += 1;
+                users(query, *before - 1)
+            }
+            _ => ok(json!({"fields": {}})),
+        })
+    }
+
+    fn push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi) -> (Vec<String>, SyncReportRecorder) {
+        let mut recorder = recorder(SyncDirection::Push, false);
+        let mut warnings = Vec::new();
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_push(
+            SyncTarget { resolver, remote, task_id: None, dry_run: false },
+            Some("TEST"),
+            Some(&api.client(SyncProvider::Jira)),
+            SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal },
+        )
+        .unwrap();
+        warnings.sort();
+        (warnings, recorder)
+    }
+
+    fn sent(api: &MockApi, field: &str) -> Vec<JsonValue> {
+        let writes = api.requests().into_iter().filter(|request| request.method == "PUT");
+        writes.map(|request| serde_json::from_str::<JsonValue>(&request.body).unwrap()["fields"][field].clone()).collect()
+    }
+
+    #[test]
+    fn a_missing_issue_type_is_reported_once_per_type() {
+        let (_temp, resolver, remote) = jira_with_types();
+        for (number, task_type) in ["Feature", "Chore", "Feature", "Chore", "Feature"].into_iter().enumerate() {
+            task(&resolver, number, task_type, "5b10ac8d82e05b22cc7d4ef5", "5b10ac8d82e05b22cc7d4ef5");
+        }
+        let api = jira(|_, _| ok(json!([])));
+
+        let (warnings, recorder) = push(&resolver, &remote, &api);
+        assert_eq!(warnings, ["Jira issue type 'Chore' not found; falling back to 'Task'", "Jira issue type 'Feature' not found; falling back to 'Task'"]);
+        assert_eq!(sent(&api, "issuetype"), vec![json!({"name": "Task"}); 5], "every task is still sent with the fallback");
+        assert_eq!(recorder.summary.updated, 5);
+    }
+
+    #[test]
+    fn a_person_without_a_single_match_is_searched_and_reported_once() {
+        let (_temp, resolver, remote) = jira_with_types();
+        for number in 0..3 {
+            task(&resolver, number, "Bug", "nobody", "jane");
+        }
+        task(&resolver, 3, "Bug", "jane", "nobody");
+        let api = jira(|query, _| match query {
+            "jane" => ok(json!([{"accountId": "1:a", "displayName": "Jane"}, {"accountId": "1:b", "displayName": "jane"}])),
+            _ => ok(json!([])),
+        });
+
+        let (warnings, recorder) = push(&resolver, &remote, &api);
+        assert_eq!(
+            warnings,
+            [
+                "Jira user 'jane' is ambiguous (2 accounts match); use an accountId",
+                "Skipping Jira assignee assignment; value 'jane' is not an accountId",
+                "Skipping Jira assignee assignment; value 'nobody' is not an accountId",
+                "Skipping Jira reporter assignment; value 'jane' is not an accountId",
+                "Skipping Jira reporter assignment; value 'nobody' is not an accountId",
+            ]
+        );
+        assert_eq!(api.count(|request| request.path.starts_with("/rest/api/3/user/search")), 2, "one search per person");
+        assert_eq!(recorder.summary.updated, 4);
+    }
+
+    #[test]
+    fn a_failed_person_lookup_is_tried_again_for_the_next_task() {
+        let (_temp, resolver, remote) = jira_with_types();
+        for number in 0..4 {
+            task(&resolver, number, "Bug", "ada", "5b10ac8d82e05b22cc7d4ef5");
+        }
+        let api = jira(|_, before| if before < 2 { (400, json!({"message": "down"})) } else { ok(json!([{"accountId": "1:ada", "displayName": "Ada"}])) });
+
+        let (warnings, _) = push(&resolver, &remote, &api);
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
+        assert!(warnings[0].starts_with("Failed to resolve Jira user 'ada'"), "{warnings:?}");
+        assert_eq!(warnings[1], "Skipping Jira assignee assignment; value 'ada' is not an accountId");
+        assert_eq!(api.count(|request| request.path.starts_with("/rest/api/3/user/search")), 3, "two failures, then found and kept");
+        assert_eq!(sent(&api, "assignee").iter().filter(|value| **value == json!({"accountId": "1:ada"})).count(), 2);
+    }
+}

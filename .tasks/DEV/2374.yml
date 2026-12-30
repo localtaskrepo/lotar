@@ -1,0 +1,39 @@
+title: 'Rule dialog: saving a rule splits a condition value that contains a comma'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:59:52.283926+00:00
+modified: 2026-12-30T07:00:15.532002+00:00
+relationships:
+  related:
+  - DEV-2373
+description: |-
+  Found while doing DEV-2373, with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`); neither rule gave an unsupported reason:
+
+  - `title: { any: ['a, b', 'c'] }` is saved as `any: [a, b, c]`.
+  - `changes: { title: { to: 'a, b' } }` is saved as `to: [a, b]`.
+
+  The rows join lists with ", " and split them again at every comma (`conditionToDraft`, `listFromCsv`, `parseChangeConditionValue`).
+
+  ## Done when
+  - [ ] Both rules keep their meaning when opened and saved, or show as YAML-only with a reason
+  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
+tags:
+- health
+- spare
+custom_fields:
+  finding: ui:automation-condition-comma
+history:
+- at: 2026-12-30T07:00:15.293945+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T07:00:15.532002+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

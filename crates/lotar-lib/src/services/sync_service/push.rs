@@ -418,7 +418,8 @@ impl PushTarget {
 #[derive(Default)]
 pub(super) struct LookupCache {
     pub(super) issue_types: Option<Vec<String>>,
-    pub(super) user_cache: HashMap<String, String>,
+    /// Account IDs by lowercase name or email; `None` when no single account matches.
+    pub(super) user_cache: HashMap<String, Option<String>>,
     /// GitHub milestones as (title, number), or why listing them failed.
     pub(super) github_milestones: Option<Result<Vec<(String, u64)>, String>>,
     /// Jira project version names, or why listing them failed.

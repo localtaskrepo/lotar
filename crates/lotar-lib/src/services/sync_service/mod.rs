@@ -471,6 +471,13 @@ fn select_auth_profile(provided: Option<&str>, remote: &SyncRemoteConfig) -> Opt
     }
 }
 
+/// Adds a warning that holds for the whole run unless it is there already.
+fn warn_once(warnings: &mut Vec<String>, message: String) {
+    if !warnings.contains(&message) {
+        warnings.push(message);
+    }
+}
+
 fn append_failure_warnings(failures: &[String], warnings: &mut Vec<String>) {
     if failures.is_empty() {
         return;
