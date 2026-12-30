@@ -107,6 +107,18 @@ impl JiraIssuePayload {
     }
 }
 
+/// Says which list items a push leaves out because they have no text.
+fn warn_unsendable_items(task: &TaskDTO, local_key: &str, detail: &SyncFieldMappingDetail, warnings: &mut Vec<String>) {
+    if detail.set.is_some() || is_scalar_local_field(local_key) || local_key == "tags" {
+        return;
+    }
+    let count = task.custom_fields.get(local_key).map_or(0, |value| unsendable_items(value).count());
+    if count > 0 {
+        let items = if count == 1 { "item" } else { "items" };
+        warnings.push(format!("{}: {count} {items} of '{local_key}' not pushed: a nested list or map can't be sent as text", task.id));
+    }
+}
+
 pub(super) fn build_jira_payload(
     remote: &SyncRemoteConfig,
     task: &TaskDTO,
@@ -119,6 +131,7 @@ pub(super) fn build_jira_payload(
     for (local_key, mapping) in &remote.mapping {
         let detail = normalize_mapping_detail(local_key, mapping);
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
+        warn_unsendable_items(task, local_key, &detail, warnings);
         let value = local_value_for_field(task, local_key);
         let is_list = field_expects_list(remote.provider, &remote_field)
             || (!detail.add.is_empty() && client.is_some_and(|client| jira_field_kind(client, &remote_field, lookup).is_ok_and(JiraFieldKind::is_list)));
@@ -194,6 +207,7 @@ pub(super) fn build_github_payload(
     for (local_key, mapping) in &remote.mapping {
         let detail = normalize_mapping_detail(local_key, mapping);
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
+        warn_unsendable_items(task, local_key, &detail, warnings);
         let value = local_value_for_field(task, local_key);
         let mapped = apply_mapping_for_push(field_expects_list(remote.provider, &remote_field), value, &detail, op);
         let Some(value) = mapped else {

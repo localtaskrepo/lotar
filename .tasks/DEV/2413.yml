@@ -1,17 +1,67 @@
 title: lotar git hooks install refuses ./.githooks or the absolute path of the same folder and says its hooks would stop running
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T14:44:55.887322+00:00
-modified: 2026-12-30T14:45:56.185167+00:00
+modified: 2026-12-30T15:06:15.081745+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2412
+comments:
+- date: 2026-12-30T14:52:38.723849+00:00
+  author: claude
+  text: |-
+    `lotar git hooks install` now accepts every spelling of the checkout's own `.githooks` folder.
+
+    - **Fix:** it compares the folders `core.hooksPath` and `.githooks` lead to, not the text. `./.githooks`, `.githooks/`, the absolute path, a symlink and `~/…` answer `unchanged`, from any git config, and the config stays as written. The check after writing uses the same comparison.
+    - **Still refused:** another folder, a missing folder, an empty value, and the main checkout's `.githooks` seen from a linked worktree.
+    - **Tests:** 5 new in `git_hooks_install_test.rs`. 4 failed before the fix (spellings, symlink, global and worktree config, linked worktree); the fifth guards the missing folder, refused before too. All 14 in the file pass.
+    - **Not tested:** the check after writing with another spelling. I found no setup that reaches it: such a value already counts as configured before the write.
+    - **Docs:** `docs/help/git.md` names the spellings that count.
+    - **Overlap with main:** none; merges cleanly with `1e9c676b1`.
+    - No commit hash: the sandbox can't sign, so lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^git_hooks_install_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: every step passed except zizmor (GitHub workflows), whose cache the sandbox blocks; no workflow changed
+    next: Review the diff
+- date: 2026-12-30T15:06:06.595280+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `lotar git hooks install` accepts other spellings of the checkout's own `.githooks` and still refuses other folders. No findings block the merge, and I filed no tickets.
+
+    - **Read:** the diff of `752745bb6`, the ticket, DEV-2412, `git.rs`, `docs/help/git.md` and their recent commits on `main`. It merges with `main` without conflicts.
+    - **Tests:** all 14 in `git_hooks_install_test.rs` pass. With `main`'s `git.rs` in a detached copy, the 4 tests the fix agent named fail, so they do prove the fix.
+    - **Real binary, scratch repository, local config:** `./.githooks`, `.githooks/` and the absolute path exit 0 as `unchanged`, and the config stays as written. `other`, `missing` and an empty value exit 1.
+    - **Lint:** every part passes, including `zizmor`, which the fix agent's sandbox blocked.
+    - **Wording in "Done when":** it says `state` is `dry_run` with `--dry-run`. The command answers `unchanged`, as it already does for plain `.githooks` and as `docs/help/git.md` says. "The same as for `.githooks`" is the main point there, so the code is right.
+    - **Not covered by a test:** the check after writing with another spelling, as the fix agent said. I read it: it uses the same comparison.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^git_hooks_install_test::/)'
+      result: passed
+    - command: npm run lint (each part on its own)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge
+  job: job-20261230T150011.346Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c6d5a1d8891cf09b3fd3c3c885da2238cf8a0f2f38313b7b03f8518c10b9caa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fdf58bad6124e1a9267702d265b36738bb2fb488bd73fe7f311f10452930c4f
 description: |-
   `lotar git hooks install` compares `core.hooksPath` with the text `.githooks`. When git already uses that same folder under another spelling, the command fails and says the hooks "would stop running", which is false. Found in the spare pass DEV-2412.
 
@@ -26,12 +76,12 @@ description: |-
   `handle_hooks_install` in `crates/lotar-lib/src/cli/handlers/git.rs` tests `current.path == desired_path`, a text comparison. The check after writing (`current.path != desired_path`) does the same.
 
   ## Done when
-  - [ ] A `core.hooksPath` that leads to the `.githooks` folder of the checkout the command runs in counts as configured, from any config scope: `./.githooks`, `.githooks/`, the absolute path, and a path through a symlink. A relative path is read from the checkout's root, as git does
-  - [ ] The answer is then the same as for `.githooks`: exit 0, `state` `unchanged` (`dry_run` with `--dry-run`), scripts made executable except with `--dry-run`, and the git config stays as it is; `previous` gives the value as written
-  - [ ] A path to another folder is refused as today, also the `.githooks` of another checkout: in a linked worktree, the main checkout's absolute path. So are an empty value and a folder that doesn't exist
-  - [ ] The check after writing uses the same comparison
-  - [ ] Tests in `crates/lotar-lib/tests/git_hooks_install_test.rs` that failed before the fix cover the spellings, the worktree config and the linked worktree
-  - [ ] `docs/help/git.md` ("If it already equals `.githooks`") says that other spellings of the same folder count
+  - [x] A `core.hooksPath` that leads to the `.githooks` folder of the checkout the command runs in counts as configured, from any config scope: `./.githooks`, `.githooks/`, the absolute path, and a path through a symlink. A relative path is read from the checkout's root, as git does
+  - [x] The answer is then the same as for `.githooks`: exit 0, `state` `unchanged` (`dry_run` with `--dry-run`), scripts made executable except with `--dry-run`, and the git config stays as it is; `previous` gives the value as written
+  - [x] A path to another folder is refused as today, also the `.githooks` of another checkout: in a linked worktree, the main checkout's absolute path. So are an empty value and a folder that doesn't exist
+  - [x] The check after writing uses the same comparison
+  - [x] Tests in `crates/lotar-lib/tests/git_hooks_install_test.rs` that failed before the fix cover the spellings, the worktree config and the linked worktree
+  - [x] `docs/help/git.md` ("If it already equals `.githooks`") says that other spellings of the same folder count
 tags:
 - cli
 - spare
@@ -63,3 +113,66 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c6d5a1d8891cf09b3fd3c3c885da2238cf8a0f2f38313b7b03f8518c10b9caa
+- at: 2026-12-30T14:52:36.328309+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T14:52:36.662932+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T14:52:37.007442+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T14:52:37.423821+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T14:52:37.878282+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T14:52:38.336707+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T14:52:50.156806+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T15:00:19.606347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fdf58bad6124e1a9267702d265b36738bb2fb488bd73fe7f311f10452930c4f
+- at: 2026-12-30T15:06:14.336684+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-30T15:06:15.081745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

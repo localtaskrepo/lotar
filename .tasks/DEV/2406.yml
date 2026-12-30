@@ -1,17 +1,17 @@
 title: 'REST: /api/relationships/graph ignores parameters it doesn''t know: ?porject=XYZ or ?status=Done returns every project''s tickets'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T14:08:02.032835+00:00
-modified: 2026-12-30T14:27:41.622517+00:00
+modified: 2026-12-30T14:51:30.881540+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2405
   - DEV-2058
   - DEV-2404
+  - DEV-1523
 comments:
 - date: 2026-12-30T14:19:57.699217+00:00
   author: claude
@@ -71,9 +71,54 @@ comments:
       reason: merge only
     next: Merge via automation
   job: job-20261230T142023.587Z-15
+- date: 2026-12-30T14:49:59.076369+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2406` is in `main`.
+
+    - Rebased `agent/DEV-2406` onto `main` (`3199f87bc189`): `0ee8f94eb62a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `0ee8f94eb62a`: https://github.com/localtaskrepo/lotar/actions/runs/52770098891
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2406` onto `main` (`7878475af899`): `5343bb960e8f`
+    - The CI run passed on `0ee8f94eb62a`, and the rebase onto `main` was clean: `5343bb960e8f` landed without a new run
+    - Fast-forwarded `main` to `5343bb960e8f`
+    - Amended the pending `.tasks` changes into the merged commit: `1e9c676b1a34`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/2402.yml
+     M .tasks/DEV/2404.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1e9c676b1
+      what: 'DEV-2406 REST: /api/relationships/graph ignores parameters it doesn''t know: ?porject=XYZ or ?status=Done returns every project''s tickets'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52770098891, on `0ee8f94eb62a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52770098891, on `0ee8f94eb62a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52770098891, on `0ee8f94eb62a` before a clean rebase'
+- date: 2026-12-30T14:51:24.209100+00:00
+  author: automation
+  text: DEV-2406 is on main (`@localtaskrepo/lotar` at `1e9c676b1`, `step lotar` at `1e9c676b1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1e9c676b1a346332150c2d924adc418a71df4a16
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cc71c71310124cd666fc8be79f6c3e0eeb5cbcb43573585b8a2c15d24f65681
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f072fded66645705c235b7941874b08af97370cbc262ce9f08203628072e023
+releases:
+- 34
 description: |-
   `GET /api/relationships/graph` drops every query parameter it doesn't know and answers 200 with the whole graph. The docs say it reads such a name as a custom field filter. A script with a misspelled `project`, or with a filter written as for `/api/tasks/list`, gets every project's tickets and no hint. Found in spare pass DEV-2405 with `0.18.0-next.104`.
 
@@ -106,6 +151,8 @@ description: |-
   - [x] `docs/help/api-quick-reference.md` no longer lists it among the endpoints that read other names as custom fields, and `docs/openapi.json` has the 400.
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T14:08:15.949992+00:00
   actor: claude
@@ -175,5 +222,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-30T14:50:00.538881+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-30T14:51:23.394492+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T14:51:23.821888+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T14:51:24.558911+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T14:51:25.271292+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-30T14:51:26.527966+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T14:51:30.412211+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T14:51:30.881540+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

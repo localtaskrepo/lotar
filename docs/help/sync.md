@@ -225,6 +225,8 @@ A pull stores the Jira version's name or the milestone's title without a leading
 
 A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it; the next pull tries the issue again. `--dry-run` doesn't check the values, so it counts such an issue as created. When several local values map to the same remote value, a pull keeps the task's current value. A new task, or one whose value is not among them, gets the project's default status when it is one of them, else the status listed first in `issue.states`; a priority or type gets the first one in alphabetical order. In a list, such as tags mapped to `labels`, a pull keeps all of the task's values that map to the remote value, or adds the first one in alphabetical order when the task has none of them. A list that differs only in order stays as it is.
 
+A push sends the numbers and true/false values of a custom field, also those in a list, as text: `[7, true, core]` becomes the labels `7`, `true` and `core`. A pull keeps them as the task writes them while the issue has them. A nested list or map in a list can't be sent: the push leaves it out with a warning and sends the other items, and a pull keeps it in the task.
+
 A push compares each mapped field with the issue and sends only what differs. In titles, descriptions and custom text fields, a change from lower to upper case counts. Labels, statuses, people and other names, and values translated through `values`, compare without case. Line endings and blank lines at the start or end of a text don't count.
 
 ### Kinds of Jira field

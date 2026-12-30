@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-29, round 22): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-30T14:45:18.785867+00:00
-modified: 2026-12-30T14:45:21.538432+00:00
+modified: 2026-12-30T14:55:59.619194+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-2415
+  - DEV-2416
+  - DEV-123
+comments:
+- date: 2026-12-30T14:55:39.835454+00:00
+  author: claude
+  text: |-
+    Two small command-line bugs found and filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2415** (Low): `lotar agent cancel` says `Job not found` for a job that already ended, though `lotar agent status` shows it. For a job that doesn't exist, `cancel` and `logs` report success (exit 0), so a script doesn't notice a mistyped ID. How it should behave is my proposal.
+    - **DEV-2416** (Low): `lotar init --dry-run` names the workflow `default` when you chose an agent, Jira or GitHub template. The rest of the preview is right. Reproduced for a project; for `--global` I only read the code.
+    - **How I looked:** scratch projects with small shell-command agent jobs (run, fail, time out, usage, logs), project templates with `--copy-from`, and ticket history. No other bug found.
+    - **CI on main:** no failed run among the last 40; the newest were still running.
+    - **Known housekeeping, left alone:** worktree `DEV-1471` and branch `agent/DEV-2234` are merged and can go; `.tasks/DEV/automation.yml` is 6 commits behind the standard copy.
+    - **Dependencies for the monthly pass:** `jsdom`, `knip`, `vue-router`, `vue-tsc`, `minimatch`, and `mermaid` 13 (major). TypeScript 7 waits in DEV-123.
+    - **Not covered:** the web UI, sync, jobs with a real agent, new test coverage numbers.
+
+    Filed: DEV-2415, DEV-2416
+  report:
+    checks:
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known housekeeping findings
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: 0 open
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 1 known moderate alert (minimatch, dev only), for the monthly dependency pass
+    - command: npm run lint:gates:js (knip, jscpd)
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: the checks were run directly
+    next: None here; DEV-2415 and DEV-2416 wait for the planner
+  job: job-20261230T144522.115Z-28
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa6cc4bb3eed572c8cd1ba6f6f71eefe5b9d2c014494d66f7f671b28fd37100b
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -44,3 +91,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T14:52:17.929205+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:52:19.523145+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa6cc4bb3eed572c8cd1ba6f6f71eefe5b9d2c014494d66f7f671b28fd37100b
+- at: 2026-12-30T14:55:19.130534+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2415"]}'
+- at: 2026-12-30T14:55:29.332936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2416"]}'
+- at: 2026-12-30T14:55:40.469456+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-30T14:55:59.619194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

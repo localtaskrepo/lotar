@@ -403,8 +403,8 @@ pub(super) fn build_task_update_from_issue(
     }
     if let (Some(fields), Some(existing)) = (local.custom_fields.as_mut(), existing) {
         for (name, value) in fields.iter_mut() {
-            if let Some(held) = existing.custom_fields.get(name).filter(|held| same_custom_items(held, value)) {
-                *value = held.clone();
+            if let Some(held) = existing.custom_fields.get(name) {
+                *value = merge_pulled_value(held, value);
             }
         }
     }

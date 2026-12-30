@@ -1649,6 +1649,91 @@ mod empty_fields {
         }
     }
 
+    /// A task whose custom field `teams` holds `items`, mapped to the labels of an issue that has `labels`.
+    fn teams(
+        provider: SyncProvider,
+        when_empty: Option<SyncWhenEmpty>,
+        items: &JsonValue,
+        labels: &[&str],
+    ) -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig, MockApi, String) {
+        let (temp, resolver, remote) = mapped(provider, vec![("teams", detail("labels", when_empty, &[]))]);
+        let fields = crate::types::CustomFields::from_iter([("teams".to_string(), serde_yaml_ng::to_value(items).unwrap())]);
+        let id = task(&resolver, provider, true, TaskCreate { custom_fields: Some(fields), ..Default::default() });
+        (temp, resolver, remote, issue_api(provider, "", labels), id)
+    }
+
+    fn teams_of(resolver: &TasksDirectoryResolver, id: &str) -> JsonValue {
+        serde_json::to_value(TaskService::get(&Storage::new(&resolver.path), id, None).unwrap().custom_fields.get("teams")).unwrap()
+    }
+
+    /// DEV-2408: a push left out the numbers and true/false values of a list, and the next pull deleted them.
+    #[test]
+    fn a_list_with_numbers_and_booleans_is_pushed_whole_and_a_pull_leaves_it() {
+        for provider in PROVIDERS {
+            for (items, sent) in [
+                (json!([7, 12, "core"]), json!(["7", "12", "core"])),
+                (json!([7, 12]), json!(["7", "12"])),
+                (json!([true, "x"]), json!(["true", "x"])),
+                (json!([1.5, null, "x"]), json!(["1.5", "x"])),
+            ] {
+                let case = format!("{provider:?} {items}");
+                let (_temp, resolver, remote, api, id) = teams(provider, None, &items, &["old"]);
+                assert_eq!(push(&resolver, &remote, &api, &id), [json!({"labels": sent})], "{case}");
+                assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], &case);
+                assert_eq!(teams_of(&resolver, &id), items, "{case}");
+                assert_eq!(push(&resolver, &remote, &api, &id).len(), 1, "{case}: nothing more to push");
+            }
+        }
+    }
+
+    #[test]
+    fn a_pulled_label_change_keeps_the_other_items_as_written() {
+        for provider in PROVIDERS {
+            for (items, labels, expected) in [
+                (json!([7, true, "core"]), vec!["core", "7", "true", "new"], json!(["core", 7, true, "new"])),
+                (json!([7, 12, "core"]), vec!["7", "core"], json!([7, "core"])),
+                (json!([7, ["a"]]), vec!["7", "8"], json!([7, "8", ["a"]])),
+                (json!(7), vec!["7", "8"], json!([7, "8"])),
+            ] {
+                let case = format!("{provider:?} {items}");
+                let (_temp, resolver, remote, api, id) = teams(provider, None, &items, &labels);
+                assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &["custom_fields"], &case);
+                assert_eq!(teams_of(&resolver, &id), expected, "{case}");
+                assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], &case);
+            }
+            let (_temp, resolver, remote, api, id) = teams(provider, None, &json!(7), &["7"]);
+            assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], "a single number");
+        }
+    }
+
+    /// A nested list or map has no text to send: the push says so, and a pull doesn't delete it.
+    #[test]
+    fn a_nested_list_item_is_not_pushed_with_a_warning_and_a_pull_keeps_it() {
+        for provider in PROVIDERS {
+            for (when_empty, items, warned) in [(None, json!(["core", ["a"], {"b": 1}]), "2 items"), (Some(SyncWhenEmpty::Clear), json!([["a"]]), "1 item ")] {
+                let case = format!("{provider:?} {items}");
+                let (_temp, resolver, mut remote, api, id) = teams(provider, when_empty, &items, &["old"]);
+                let task = TaskService::get(&Storage::new(&resolver.path), &id, None).unwrap();
+                let warnings = |remote: &SyncRemoteConfig| {
+                    let mut warnings = Vec::new();
+                    PushPayload::build(remote, &task, SyncOperation::Update, None, &mut LookupCache::default(), &mut warnings);
+                    warnings
+                };
+                let given = warnings(&remote);
+                assert_eq!(given.len(), 1, "{case}: {given:?}");
+                assert!(given[0].starts_with(&format!("{id}: ")) && given[0].contains("'teams'") && given[0].contains(warned), "{case}: {given:?}");
+
+                push(&resolver, &remote, &api, &id);
+                assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], &case);
+                assert_eq!(teams_of(&resolver, &id), items, "{case}");
+
+                let fixed = SyncFieldMappingDetail { set: Some("fixed".into()), ..detail("labels", None, &[]) };
+                remote.mapping.insert("teams".into(), SyncFieldMapping::Detailed(fixed));
+                assert_eq!(warnings(&remote), Vec::<String>::new(), "{case}: `set` never sends the task's value");
+            }
+        }
+    }
+
     /// DEV-2126: `backend` and `server` both map to the label `area`.
     #[test]
     fn a_pull_keeps_the_tags_that_map_to_a_label_the_issue_has() {
@@ -2364,6 +2449,21 @@ mod jira_field_kinds {
         });
         assert_eq!(setup.push(&api), (expected, Vec::new()));
         assert_eq!(api.count(|request| request.path.starts_with("/rest/api/3/field")), 1, "one request for all fields");
+        setup.assert_push_has_nothing_to_send(&api);
+    }
+
+    /// DEV-2408: `areas` is a multi-select, `marks` a custom labels field.
+    #[test]
+    fn a_push_sends_the_numbers_and_booleans_of_a_list_and_a_pull_leaves_it() {
+        let setup = Setup::new(None, &[("areas", json!([7, 12, "core"])), ("comps", json!([7, 12])), ("marks", json!([true, "x"]))]);
+        let expected = json!({
+            "customfield_2": [{"value": "7"}, {"value": "12"}, {"value": "core"}],
+            "components": [{"name": "7"}, {"name": "12"}],
+            "customfield_6": ["true", "x"],
+        });
+        let api = site(json!({"customfield_2": [{"value": "core"}]}), ok(field_list()));
+        assert_eq!(setup.push(&api), (expected, Vec::new()));
+        assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
         setup.assert_push_has_nothing_to_send(&api);
     }
 

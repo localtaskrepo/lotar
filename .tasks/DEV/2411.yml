@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T14:24:22.847714+00:00
-modified: 2026-12-30T14:45:59.610184+00:00
+modified: 2026-12-30T15:00:01.935410+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -50,6 +50,60 @@ comments:
       result: not_run
       reason: --list finds no UI or smoke spec for these files
     next: Review
+- date: 2026-12-30T14:50:42.972331+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - Pull still counts case alone as a change. Traced in `crates/lotar-lib/src/services/sync_service/` at `49082c40d`.
+    - `pull.rs:456-459` uses exact membership (`fields.rs:80-81`). With plain `tags: labels`, local `über` and remote `Über`, both providers leave tags in the update. Even dry run reports Updated (`pull.rs:87-101`). `provider_tests.rs:3064-3066` checks this pair only on push.
+    - `pull.rs:432-454` also compares Jira assignee and reporter exactly. A direct mapping from `ånder` to the same person spelled `Ånder` triggers an update.
+    - Use `eq_letters` for names and unordered tag membership when dropping unchanged fields. Keep text case-sensitive. Test case-only pulls for Skipped, original spelling and unchanged history.
+    - Read the ticket, related work, `docs/help/sync.md`, branch diff and main history. Setup and lint including zizmor passed. No separate minor findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync) + test(types::) + test(validat)'
+      result: passed
+      reason: 401 passed
+    - command: npm run test:changed
+      result: passed
+      reason: no affected UI or smoke specs
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Fix case-only pull updates and add provider regressions.
+  job: job-20261230T144153.224Z-25
+- date: 2026-12-30T14:59:50.816682+00:00
+  author: claude
+  text: |-
+    Both review findings are fixed: a pull that finds only another letter case now skips the task.
+
+    - **Tags** (`über` / `Über`): Skipped on GitHub and Jira, with the task file unchanged, history included. Tags are compared without case or order. If another label is new, the pull adds it and keeps the task's spelling of the rest.
+    - **Jira assignee and reporter** (`ånder` / `Ånder`): the same, and so are status, priority and type.
+    - **Custom fields** had the same fault, beyond what the review named. Names (labels, a milestone, a select option, values translated through `values`) now ignore case.
+    - **Text keeps its case**: titles, descriptions and custom text fields still update. Tests cover the title and custom text.
+    - **How**: `mapping.rs` gives a pulled name the task's own spelling. On Jira it tells names from text with the function push uses.
+    - **Tests**: the two case-only pull tests failed before the fix. A third one covers a new label next to a case change.
+    - `docs/help/sync.md` now says that a pull follows the same rule.
+
+    No conflict with main. No commit hash: the sandbox can't sign, so lotar commits this when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync) + test(types::) + test(help)'
+      result: passed
+      reason: 307 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (all parts except lint:workflows)
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses its uv cache
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cfd7fcfc627e3e6d14575f1029f7f407390051c390807d201625036a9d5470e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a164deb962a78057523e4a5d9c4153f1bad54d42bbbd3b0a91c78d98d4fd7
@@ -82,6 +136,7 @@ description: |-
 tags:
 - sync
 - spare
+- review-returned
 history:
 - at: 2026-12-30T14:24:41.361527+00:00
   actor: claude
@@ -134,4 +189,34 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a164deb962a78057523e4a5d9c4153f1bad54d42bbbd3b0a91c78d98d4fd7
+- at: 2026-12-30T14:50:43.491828+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-blocked
+- at: 2026-12-30T14:50:57.757233+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: sync, spare, review-blocked
+    new: sync, spare, review-returned
+- at: 2026-12-30T14:53:02.910077+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T15:00:01.935410+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

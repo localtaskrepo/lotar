@@ -1,11 +1,11 @@
 title: 'lotar scan of another repository by its absolute path saves its files from their own root: the ticket names a wrong or missing file'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T13:39:14.369632+00:00
-modified: 2026-12-30T14:44:32.267595+00:00
+modified: 2026-12-30T15:08:16.970296+00:00
 relationships:
   depends_on:
   - DEV-2399
@@ -29,9 +29,85 @@ comments:
       - Check that a file in no repository keeps its path as given, as DEV-2399 requires.
       - `docs/help/scan.md`: the sentence about files outside these repositories, under "Which repository counts".
     - **Next:** when both are done, rebase onto `main` and start with the failing test.
+- date: 2026-12-30T14:52:40.226975+00:00
+  author: claude
+  text: |-
+    **A scan of another repository now saves a path that leads to the file: `api/a.ts` in the ticket's example, no longer `a.ts`.**
+
+    - **Counts from the tasks:** their repository, else the folder that holds `.tasks`. A repository outside it gets `../other/a.ts`.
+    - **Differs from the proposal** (`../api/a.ts`, from the current repository): every other scan of these tickets, also REST, looks from the tasks' place. So the ticket keeps one reference instead of two.
+    - **Never another file:** if the current repository has its own `api/a.ts`, the path is `../api/a.ts`; if no relative path is safe, it is absolute.
+    - **Also changed:** a relative argument (`lotar scan ../api`) gets the same path; it was kept as typed. Another worktree counts as another repository, as the docs already say.
+    - **Limit, as before for the tasks' repository:** `--reanchor` without paths, run in `w/web`, keeps `api/a.ts#1`, and removes it once the comment is gone. A comment that moved to another line is followed when `w/api` is scanned.
+    - **Tests:** 6 of the 7 in `dev2401_scan_other_repository_test.rs` failed before the fix with the reported path; the 7th guards unchanged references. All 303 scan and path tests pass.
+    - **Files:** `crates/lotar-core/src/utils/paths.rs`, `docs/help/scan.md`. Uncommitted: signing is refused here, lotar commits when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|dev2396|dev2399|dev2400|dev2401|anchor|paths/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'lint parts: frontend, js, fmt:js, backend, fmt, gates'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, the sandbox refuses zizmor's cache (~/.cache/uv); no workflow changed
+    next: Review, then merge
+- date: 2026-12-30T14:56:55.078443+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-core/src/utils/paths.rs:130-136` accepts a fallback that only works from the current checkout. Reproduced with `a012478b3` via `ScanHandler::execute` in a temporary workspace.
+    - Put `w/.tasks` outside Git, with repos `w/web`, `w/api` and `api`. Give `w/api/a.ts` plain code and `api/a.ts` a TODO. From `w/web`, scan the absolute path to the outer `api` with `--reanchor`. It saves `../../api/a.ts#1`. From `w`, run `scan --reanchor` on the same tasks. It prints `Removed dead anchor ../../api/a.ts#1 from WEB-1`. The ticket has zero references while the file still says `// TODO (WEB-1): here`.
+    - Require the fallback to reach the file from the tasks root too. Use an absolute path when no relative spelling works from both. Add that change of directory to the collision tests in `dev2401_scan_other_repository_test.rs` and update `docs/help/scan.md:161`.
+    - Read the diff, main history, anchor lookup, help and DEV-2396/2399/2400. All 303 focused Rust tests, 4 link tests and lint including zizmor passed. No follow-ups filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|dev2396|dev2399|dev2400|dev2401|anchor|paths/)'
+      result: passed
+      reason: '303'
+    - command: ScanHandler cross-folder collision
+      result: failed
+      reason: live reference removed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Fix collision fallback and test reanchor from the tasks folder.
+  job: job-20261230T145322.202Z-2
+- date: 2026-12-30T15:03:01.176749+00:00
+  author: claude
+  text: |-
+    **Review finding fixed: a scan from the tasks folder no longer removes the live reference.**
+
+    - **Finding confirmed** on `a012478b3`: the new test saved `../../api/a.ts#1`, which leads to the file only from `w/web`.
+    - **Fix** in `crates/lotar-core/src/utils/paths.rs`: a relative path must now lead to the file from the tasks' place and from where the scan looks. If none does, the reference is absolute.
+    - **Tests:** `a_path_that_works_from_the_current_repository_only_is_absolute` scans from `w/web`, then from `w`, then from `w/web` again, for your layout and for `w/api`. The reference stays; the scan from `w` turns the absolute path into `../api/a.ts` or `api/a.ts`.
+    - **Correction to my last comment:** when `w/web` has its own `api/a.ts`, the path is now absolute, not `../api/a.ts`.
+    - **Docs:** `docs/help/scan.md`, "Which repository counts", says it.
+    - **No commit hash:** signing is refused in this sandbox, so I couldn't amend. The changes are uncommitted on top of `a012478b3`; lotar commits them when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|dev2396|dev2399|dev2400|dev2401|anchor|paths/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'lint parts: frontend, js, fmt:js, backend, fmt, gates'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, the sandbox refuses zizmor's cache (~/.cache/uv); no workflow changed
+    next: Review again, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accccd908e4beff8a70d75282c18e3232a163cdfb5dc533fe864b64f2e412d349
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b1ae359e3990c8c4b1b7c43001b39e75bb56441bf7521d929428896aae38294
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2b558e7c2588d4af13e2a949f140f8fd91f5d9cb61fc9951fed11e81963d664
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3197aac8ba7d6fa112aa6745284e9c5449b07fbdc9d6864829d5123a04befbbc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9339c485300b4ed5917bed4c7a29e362aad12c787ad076eaf32cdabe0a4632f
 description: |-
   Found while testing DEV-2399, which left it as it was: it covers scans outside a repository, of the repositories below the tasks folder.
 
@@ -45,13 +121,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: that scan saves a path that `--reanchor` finds again, and never one that names another file.
-  - [ ] The same for a scan outside any repository, of a repository that isn't below the tasks folder.
-  - [ ] Scans of files inside the current or the tasks' repository save the same references as before.
-  - [ ] `docs/help/scan.md` ("Which repository counts") says it.
+  - [x] A failing test first: that scan saves a path that `--reanchor` finds again, and never one that names another file.
+  - [x] The same for a scan outside any repository, of a repository that isn't below the tasks folder.
+  - [x] Scans of files inside the current or the tasks' repository save the same references as before.
+  - [x] `docs/help/scan.md` ("Which repository counts") says it.
 tags:
 - scan
 - spare
+- review-returned
+- job-paused
 history:
 - at: 2026-12-30T13:39:15.913764+00:00
   actor: claude
@@ -116,4 +194,69 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b1ae359e3990c8c4b1b7c43001b39e75bb56441bf7521d929428896aae38294
+- at: 2026-12-30T14:52:39.947083+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-30T14:52:54.974133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T14:53:25.672118+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2b558e7c2588d4af13e2a949f140f8fd91f5d9cb61fc9951fed11e81963d664
+- at: 2026-12-30T14:56:55.841796+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, review-blocked
+- at: 2026-12-30T14:57:10.499316+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: scan, spare, review-blocked
+    new: scan, spare, review-returned
+- at: 2026-12-30T14:58:28.236397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T15:03:43.371102+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T15:06:14.435167+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3197aac8ba7d6fa112aa6745284e9c5449b07fbdc9d6864829d5123a04befbbc
+- at: 2026-12-30T15:07:26.248932+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare, review-returned
+    new: scan, spare, review-returned, job-paused
+- at: 2026-12-30T15:08:16.970296+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9339c485300b4ed5917bed4c7a29e362aad12c787ad076eaf32cdabe0a4632f
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T14:24:13.616313+00:00
-modified: 2026-12-30T14:45:44.065309+00:00
+modified: 2026-12-30T14:58:17.441949+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -56,6 +56,58 @@ comments:
 
     - **Failed before the fix:** `the_same_moment_with_another_offset_is_no_change` and `a_pull_lists_the_jira_fields_only_to_tell_a_moment_from_text`
     - **Passed before and after, as guards:** `another_moment_is_a_change` and `other_dates_and_texts_are_compared_as_text`
+- date: 2026-12-30T14:51:13.355302+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `sync_service/pull.rs:38,77,242` turns every field lookup error into false. If `GET /rest/api/3/field` returns 429, `client.rs:218-232` records the limit but pull can save Jira's spelling and report success. Bulk pull can also update later tickets. `docs/help/sync.md:282` promises a stop. Return `client.rate_limit()` errors before recording or saving either update. Test 429 with no local writes and keep the 500 fallback.
+    - `sync_service/mapping.rs:76` skips the moment check when strings match without case. Local `2026-12-26t11:00:00.000+0100` and Jira's uppercase `T` parse identically, but `pull.rs:467-471` compares stored strings exactly and rewrites the ticket. Use exact equality for the fast path. Test that pull skips and retains lowercase `t` on datetime while text still changes.
+    - Traced both in `821ed35b5` against main, related tickets, recent file history and sync help. Confirmed both pre-fix failures in the fix log. Existing mock tests pass. No live Jira run, UI change or separate findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --lib -E 'test(/sync_service/)'
+      result: passed
+      reason: '178'
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/) + test(/docs/) + test(/help/)'
+      result: passed
+      reason: '276'
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Add regression tests for the two pull cases and fix both before merge.
+  job: job-20261230T143749.673Z-24
+- date: 2026-12-30T14:58:06.299040+00:00
+  author: claude
+  text: |-
+    Both review findings were right and are fixed; the review had read the current commit, `821ed35b5`.
+
+    - **Rate limit:** when Jira limits the request for its field list, the pull now stops with the rate limit error before it records or saves that ticket or a later one (`pull.rs`, for one ticket and for all). Any other error, such as a 500, still falls back to Jira's text.
+    - **Lower-case `t`:** a pull now keeps `2026-12-26t11:00:00.000+0100` when Jira has the same moment with `T` (`mapping.rs` compares the exact text first). A text field still takes Jira's spelling.
+    - **Tests:** one new test per finding in `provider_tests.rs`; both failed before the fix. The rate limit test covers one ticket and all, dry run and real.
+    - **Worth knowing:** in a pull of all tickets, those saved before the limit stay as pulled, and that run writes no report, as with any pull that stops with an error. `docs/help/sync.md` now says that they stay.
+    - **Overlap:** main has two new commits, neither in these files. Merges cleanly with main, DEV-2408 and DEV-2411.
+    - **Not amended:** the sandbox can't sign, so the changes are uncommitted and lotar commits them after this comment.
+  report:
+    commits:
+    - hash: 821ed35b5
+      what: the reviewed work; this rework comes on top
+    checks:
+    - command: npm run lint, run in parts (frontend, js, fmt, clippy, gates, actionlint)
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox blocks uv's folders; no workflow file changed
+    - command: cargo nextest run -E 'test(/sync/) + test(/docs/) + test(/help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review again; lotar commits the worktree when this job ends
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
@@ -92,6 +144,7 @@ description: |-
 tags:
 - sync
 - spare
+- review-returned
 history:
 - at: 2026-12-30T14:24:25.236490+00:00
   actor: claude
@@ -144,4 +197,34 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
+- at: 2026-12-30T14:51:13.781364+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-blocked
+- at: 2026-12-30T14:51:27.920404+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: sync, spare, review-blocked
+    new: sync, spare, review-returned
+- at: 2026-12-30T14:53:09.098341+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T14:58:17.441949+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

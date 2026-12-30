@@ -1,0 +1,68 @@
+title: lotar agent cancel says 'Job not found' for an ended job, and cancel and logs exit 0 for a job that doesn't exist
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T14:55:12.940081+00:00
+modified: 2026-12-30T14:58:57.731405+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2414
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa840a3c949c72a2453146121d112393d693587b97830a16e91f2d51042e959b3
+description: |-
+  `lotar agent cancel` and `lotar agent logs` treat a job they can't act on as a success, and `cancel` says an ended job doesn't exist.
+
+  Reproduced in a scratch project with 0.18.0-next.105 (runner `command`), with and without a running `lotar serve`:
+
+  - `lotar agent cancel <ended job>`: prints `Job not found`, exit 0. `lotar agent status` with the same ID shows `cancelled`. JSON: `{"job":null}`, exit 0.
+  - `lotar agent cancel nope`: the same text, JSON and exit 0. A script can't tell a typo from a cancelled job.
+  - `lotar agent logs nope`: `No job events recorded.`, exit 0; JSON `{"events":[]}`. `lotar agent logs nope --inputs` and `lotar agent status nope` answer `Job 'nope' not found`, exit 1.
+  - MCP `agent_cancel` and REST `POST /api/jobs/cancel` (404) also say an ended job is not found, but at least as an error.
+
+  Code: `crates/lotar-lib/src/cli/handlers/agent/run.rs` (`logs`, `cancel`), `crates/lotar-lib/src/mcp/server/handlers/agent.rs` (`handle_agent_cancel`), `crates/lotar-agent/src/services/agent_job_service/api.rs` (`cancel_job_in`).
+
+  How it should behave is the finder's proposal, not an owner decision.
+
+  ## Done when
+
+  - [ ] `lotar agent cancel <unknown ID>` fails with `Job '<ID>' not found` and exit 1, in text and JSON, with and without a running instance
+  - [ ] `lotar agent cancel <ended job>` changes nothing, says the job already ended and how (completed, failed, cancelled), exit 0; JSON gives the job with its status instead of `null`
+  - [ ] `lotar agent logs <unknown ID>` fails like `agent logs --inputs`: `Job '<ID>' not found`, exit 1, in text and JSON. A known job without events, or with agent logging off, keeps its notice (JSON: `{"events":[]}`) and exit 0
+  - [ ] MCP `agent_cancel` and REST `POST /api/jobs/cancel` still refuse an ended job (REST keeps 404 and its error code), but the message says it already ended; an unknown ID keeps today's answer
+  - [ ] Cancelling a running or queued job works as before on all three surfaces
+  - [ ] A test that fails before the fix covers each case. `a_cli_agent_cancel_goes_through_the_running_instance` in `crates/lotar-lib/tests/dev1171_relationships_agent_through_instance_test.rs` expects exit 0 for an unknown job today: change it
+  - [ ] `docs/help/agent.md` and `docs/help/mcp-tools.md` say so
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-30T14:55:29.483104+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:55:43.391625+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-30T14:55:43.701766+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:58:52.032638+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:58:57.731405+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa840a3c949c72a2453146121d112393d693587b97830a16e91f2d51042e959b3

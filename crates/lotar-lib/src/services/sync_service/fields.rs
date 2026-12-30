@@ -81,16 +81,42 @@ pub(super) fn same_items<T: PartialEq>(a: &[T], b: &[T]) -> bool {
     a.iter().all(|item| b.contains(item)) && b.iter().all(|item| a.contains(item))
 }
 
-/// Whether a pulled list holds the items the task has; a single value counts
-/// as a list of one.
-pub(super) fn same_custom_items(held: &CustomFieldValue, pulled: &CustomFieldValue) -> bool {
-    let serde_yaml_ng::Value::Sequence(pulled) = pulled else {
-        return false;
-    };
-    match held {
-        serde_yaml_ng::Value::Sequence(held) => same_items(held, pulled),
-        single => same_items(std::slice::from_ref(single), pulled),
+/// The text a push sends for a single value or list item; `None` for an empty
+/// value and for a nested list or map, which has none.
+fn scalar_text(value: &CustomFieldValue) -> Option<String> {
+    match value {
+        serde_yaml_ng::Value::String(text) => Some(text.clone()),
+        serde_yaml_ng::Value::Number(number) => Some(number.to_string()),
+        serde_yaml_ng::Value::Bool(flag) => Some(flag.to_string()),
+        _ => None,
     }
+}
+
+/// The items of a list that a push can't send as text: nested lists and maps.
+pub(super) fn unsendable_items(value: &CustomFieldValue) -> impl Iterator<Item = &CustomFieldValue> {
+    let items = value.as_sequence().map(Vec::as_slice).unwrap_or_default();
+    items.iter().filter(|item| !item.is_null() && scalar_text(item).is_none())
+}
+
+/// The value a pull stores where the task holds `held`. The remote knows only
+/// text, so an item it still has stays as the task writes it (`7`, not `'7'`),
+/// and an item a push can't send stays too. A list with the same items keeps
+/// its order; a single value counts as a list of one.
+pub(super) fn merge_pulled_value(held: &CustomFieldValue, pulled: &CustomFieldValue) -> CustomFieldValue {
+    let held_items = held.as_sequence().map_or(std::slice::from_ref(held), Vec::as_slice);
+    let mut unsendable = unsendable_items(held).peekable();
+    let pulled_items = match pulled {
+        serde_yaml_ng::Value::Sequence(items) => items.as_slice(),
+        serde_yaml_ng::Value::Null if unsendable.peek().is_some() => &[],
+        single if scalar_text(single).is_some() && scalar_text(single) == scalar_text(held) => return held.clone(),
+        _ => return pulled.clone(),
+    };
+    let texts = |items: &[CustomFieldValue]| items.iter().filter_map(scalar_text).collect::<Vec<_>>();
+    if same_items(&texts(held_items), &texts(pulled_items)) {
+        return held.clone();
+    }
+    let as_held = |item: &CustomFieldValue| held_items.iter().find(|held| scalar_text(held) == scalar_text(item)).unwrap_or(item).clone();
+    serde_yaml_ng::Value::Sequence(pulled_items.iter().map(as_held).chain(unsendable.cloned()).collect())
 }
 
 /// Whether two values are the same number, however it is written.
@@ -211,15 +237,8 @@ pub(super) fn task_update_field_names(update: &TaskUpdate, existing: Option<&Tas
 
 pub(super) fn custom_field_value_to_field_value(value: &CustomFieldValue) -> Option<FieldValue> {
     match value {
-        serde_yaml_ng::Value::Null => None,
-        serde_yaml_ng::Value::String(s) => Some(FieldValue::String(s.clone())),
-        serde_yaml_ng::Value::Number(n) => Some(FieldValue::String(n.to_string())),
-        serde_yaml_ng::Value::Bool(b) => Some(FieldValue::String(b.to_string())),
-        serde_yaml_ng::Value::Sequence(items) => {
-            let list = items.iter().filter_map(|item| item.as_str().map(|s| s.to_string())).collect::<Vec<_>>();
-            Some(FieldValue::List(list))
-        }
-        _ => None,
+        serde_yaml_ng::Value::Sequence(items) => Some(FieldValue::List(items.iter().filter_map(scalar_text).collect())),
+        single => scalar_text(single).map(FieldValue::String),
     }
 }
 

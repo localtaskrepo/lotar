@@ -1,0 +1,105 @@
+title: lotar init --dry-run names the workflow 'default' for the agent, jira and github templates
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T14:55:27.767752+00:00
+modified: 2026-12-30T15:05:55.758880+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2414
+comments:
+- date: 2026-12-30T15:05:42.075436+00:00
+  author: claude
+  text: |-
+    `lotar init --dry-run` now names the template you chose, in text and JSON.
+
+    - All nine names from `lotar config templates` show as themselves, for a project and with `--global`. `Agent-Team` shows as `agent-team`; without `--workflow` it stays `default`.
+    - The wizard passes on the name of the chosen template too. A unit test checks the name it returns, not the printed preview.
+    - Fix: `resolve_template_alias` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` also returns the listed name, and the dry run prints that. The preset's `label()` had no other use and is gone.
+    - What init writes and the other plan lines are the same: presets and scaffolds per name didn't change.
+    - New test `a_dry_run_names_the_chosen_template` fails without the fix. `json_output_is_one_object_with_the_planned_paths` expected the wrong `default` for `agent-team`; it now expects `agent-team`.
+    - One failed test, `dev503_harness_jobs_test`, runs an agent job, which this sandbox stops; I didn't run it without my change.
+    - No conflict or overlap with `main`. The work is staged; lotar commits it when the job ends, so there is no hash yet.
+  report:
+    checks:
+    - command: cargo nextest run (init, wizard, config tests)
+      result: failed
+      reason: 228 of 229 passed; dev503_harness_jobs_test::a_continue_job_whose_agent_refuses_initialize_fails_and_keeps_the_session starts an agent job, which the sandbox stops
+    - command: npm run lint (frontend, js, fmt:js, backend, fmt, gates, actionlint)
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uvx's cache; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review; the merge runs the full suites
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70834dc0b543bc7c9d7354e570ebdef7565e17895dc3d032fc7ecca6f8b0d6e5
+description: |-
+  `lotar init --dry-run` names the workflow `default` for six of the nine templates, so the preview looks as if `--workflow` was ignored.
+
+  Reproduced in a scratch project with 0.18.0-next.105:
+
+  - `lotar config init --project Z --prefix ZZ --workflow agent-team --dry-run` prints `DRY RUN — workflow 'default', prefix 'ZZ'`; `--format json` gives `"workflow":"default"`.
+  - The same for `agent-reviewed`, `agent-pipeline`, `jira`, `github` and `jira-github`. `agile` and `kanban` are named correctly.
+  - The rest of the plan is right: it lists the automation and sync scaffolds.
+
+  Cause: `resolve_template_alias` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` turns these names into the `default` preset plus scaffolds, and `plan.emit` gets the preset's label (project and `--global` paths).
+
+  ## Done when
+
+  - [x] The dry run names the chosen template, in text and in the JSON field `workflow`, for all nine names `lotar config templates` lists
+  - [x] The name is the canonical spelling, also when typed in other letter case (`Agent-Team` → `agent-team`); without `--workflow` it stays `default`
+  - [x] The same with `--global`, and for a template chosen in the interactive wizard
+  - [x] What init writes and the other plan lines don't change
+  - [x] A test that fails before the fix covers a project and a `--global` dry run (next to `crates/lotar-lib/tests/dev1928_init_dry_run_test.rs`)
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T14:55:31.694493+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T14:56:21.448188+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T14:56:21.929394+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T14:59:48.503285+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T14:59:50.117641+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70834dc0b543bc7c9d7354e570ebdef7565e17895dc3d032fc7ecca6f8b0d6e5
+- at: 2026-12-30T15:05:41.728027+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-30T15:05:55.758880+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T14:18:03.037406+00:00
-modified: 2026-12-30T14:45:11.543795+00:00
+modified: 2026-12-30T14:53:14.990842+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -107,6 +107,7 @@ description: |-
 tags:
 - sync
 - spare
+- job-paused
 history:
 - at: 2026-12-30T14:18:07.102797+00:00
   actor: claude
@@ -192,4 +193,10 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-30T14:53:14.990842+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, job-paused
 fix_provider: claude
