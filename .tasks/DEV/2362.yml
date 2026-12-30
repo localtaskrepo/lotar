@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T05:48:04.361221+00:00
-modified: 2026-12-30T06:05:49.209588+00:00
+modified: 2026-12-30T06:32:41.088028+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -68,6 +68,30 @@ comments:
       reason: the merge runs it
     next: Merge
   job: job-20261230T055550.017Z-97
+- date: 2026-12-30T06:32:34.463338+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2362` is in `main`.
+
+    - Rebased `agent/DEV-2362` onto `main` (`976aa14a1a87`): `fc0abeaa6e4b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `fc0abeaa6e4b`: https://github.com/localtaskrepo/lotar/actions/runs/52692789667
+    - Fast-forwarded `main` to `fc0abeaa6e4b`
+    - Amended the pending `.tasks` changes into the merged commit: `fd85064139ca`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: fd8506413
+      what: 'DEV-2362 lotar pull: the warning for an issue it can''t import doesn''t say which issue'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52692789667'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52692789667'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52692789667'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25851912ccfb551111cf735713daa1d8dcad2262ca34cca3404ed397a7af53d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A490fa32e3e6d82dbeecb3a21d7fe179b73230d389b52f221949cc22e1206257d
@@ -103,6 +127,7 @@ description: |-
 tags:
 - sync
 - spare
+- live-pending
 history:
 - at: 2026-12-30T05:48:05.778943+00:00
   actor: claude
@@ -168,4 +193,10 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-30T06:32:41.088028+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
 fix_provider: claude

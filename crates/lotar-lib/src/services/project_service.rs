@@ -12,7 +12,7 @@ impl ProjectService {
     pub fn list(storage: &Storage) -> Vec<ProjectDTO> {
         let tasks_root = &storage.root_path;
 
-        crate::utils::filesystem::list_visible_subdirs(tasks_root)
+        crate::utils::store_folders::project_dirs(tasks_root)
             .into_iter()
             .map(|(prefix, _)| {
                 let name = match crate::config::persistence::load_project_config_from_dir(&prefix, tasks_root) {

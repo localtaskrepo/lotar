@@ -115,6 +115,7 @@ impl ConfigHandler {
             }
         };
 
+        crate::utils::store_folders::check_not_store_folder(&prefix, &tasks_root)?;
         validate_init_path(&tasks_root, Some(&prefix))?;
         validate_init_path(&tasks_root, None)?;
         // Fail before creating a project if the global config cannot be preserved.

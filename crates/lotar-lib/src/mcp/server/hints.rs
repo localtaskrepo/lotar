@@ -64,7 +64,7 @@ impl EnumHints {
 pub(super) fn gather_enum_hints() -> Option<EnumHints> {
     let resolver = TasksDirectoryResolver::resolve(None, None).ok()?;
     let manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).ok()?;
-    let project_dirs = crate::utils::filesystem::list_visible_subdirs(&resolver.path);
+    let project_dirs = crate::utils::store_folders::project_dirs(&resolver.path);
 
     if project_dirs.len() > 1 {
         return None;

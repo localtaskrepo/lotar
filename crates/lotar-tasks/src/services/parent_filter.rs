@@ -7,7 +7,7 @@ use crate::services::task_service::TaskService;
 use crate::storage::identity::{TaskId, aliases_match};
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
-use crate::utils::filesystem::list_visible_subdirs;
+use crate::utils::store_folders::project_dirs;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -185,7 +185,7 @@ fn roots(dir: &Path) -> Vec<PathBuf> {
 fn holding(dir: &Path, id: &TaskId) -> Vec<(PathBuf, bool)> {
     let prefix = id.project.to_lowercase();
     let held = |root: PathBuf| {
-        let names: Vec<String> = list_visible_subdirs(&root).into_iter().map(|(name, _)| name).filter(|name| name.to_lowercase() == prefix).collect();
+        let names: Vec<String> = project_dirs(&root).into_iter().map(|(name, _)| name).filter(|name| name.to_lowercase() == prefix).collect();
         (!names.is_empty()).then(|| (root, names.contains(&id.project)))
     };
     roots(dir).into_iter().filter_map(held).collect()

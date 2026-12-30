@@ -150,9 +150,14 @@ fn deciding_variable(definition: &EnvOverrideDefinition) -> Option<(&'static str
 
 /// The default project as the environment gives it: a prefix or a full name.
 pub fn env_project_name() -> Option<String> {
-    let definition = ENV_OVERRIDE_DEFINITIONS.iter().find(|definition| definition.key == "default_project")?;
-    let (_, value) = deciding_variable(definition)?;
-    value.ok().map(|name| name.trim().to_string())
+    env_text("default_project").map(|(_, name)| name.trim().to_string())
+}
+
+/// The variable that sets the core setting `key`, with its text.
+pub(crate) fn env_text(key: &str) -> Option<(&'static str, String)> {
+    let definition = ENV_OVERRIDE_DEFINITIONS.iter().find(|definition| definition.key == key)?;
+    let (variable, value) = deciding_variable(definition)?;
+    Some((variable, value.ok()?))
 }
 
 pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {

@@ -1,11 +1,11 @@
 title: Board grouped by priority shows high and High as two swimlanes, where lotar list and stats count them as one
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-30T06:14:58.000755+00:00
-modified: 2026-12-30T06:26:30.450497+00:00
+modified: 2026-12-30T06:33:21.240253+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -15,8 +15,82 @@ relationships:
   - DEV-2184
   - DEV-1924
   - DEV-2193
+comments:
+- date: 2026-12-30T06:32:46.864131+00:00
+  author: claude
+  text: |-
+    The board now shows `high` and `High` as one swimlane; type, assignee and custom field lanes work the same way.
+
+    - **Name**: priority and type lanes read as the configured list spells them. Any other value reads as the ticket changed last does, in any sort order. A ticket that lists both spellings shows once.
+    - **Non-English letters**: `Örs` and `örs` share a lane. `@fix` stays apart from `fix`; versions, parents and projects stay exact.
+    - **Counts, hover card, collapsing**: work on the merged lane, on desktop and phone. A lane you collapsed before stays collapsed. Ticket files were unchanged.
+    - **People**: a lane takes a ticket's spelling, not the one in `members`, as this ticket says; `lotar stats` uses `members` first. In the screenshots the lane reads `example amy`, where `members` has `Example Amy`.
+    - **Changed tests**: a DEV-87 test expected `ä` and `Ä` as two lanes, now one. One in `Board.spec.ts` expected `Low` where its config lists `low`.
+    - **Help**: `docs/help/serve.md` describes it.
+    - **Overlap**: none; nothing on main touches these files, and a trial merge had no conflict. No durable guidance finding.
+
+    **Screenshots** (no sideways scroll at 390 px)
+
+    - Grouped by priority, before, light: [1920](attachment:board-priority-before-light-1920.df20c50ed60fe4a63e12d52fd0677641.png), [1440](attachment:board-priority-before-light-1440.ba236d7a43240465ab1e13b1bfd83a25.png), [390](attachment:board-priority-before-light-390.124d0ffc68c1f20c895b0c18c7536b6c.png), [390 viewport](attachment:viewport-board-priority-before-light-390.280839faae62bd0c4278629720ce1bdf.png)
+    - Grouped by priority, before, dark: [1920](attachment:board-priority-before-dark-1920.27e453ccd1d4c66dce2da3627723c652.png), [1440](attachment:board-priority-before-dark-1440.ffec9080f635a6d8793b70ba82a8cc18.png), [390](attachment:board-priority-before-dark-390.c80930db5c5beb288806260a4f42f304.png), [390 viewport](attachment:viewport-board-priority-before-dark-390.b1b21b46d163b1a232a4644c210a582a.png)
+    - Grouped by priority, after, light: [1920](attachment:board-priority-after-light-1920.098bc397a7e9a16ca96a65e4b245b2f1.png), [1440](attachment:board-priority-after-light-1440.837a5ac1054726bdae21a90ae38b5e12.png), [390](attachment:board-priority-after-light-390.c81205f584740c8865217557657356a3.png), [390 viewport](attachment:viewport-board-priority-after-light-390.c81205f584740c8865217557657356a3.png)
+    - Grouped by priority, after, dark: [1920](attachment:board-priority-after-dark-1920.c4644d5ea468c4b7ce1325fecdbd45cd.png), [1440](attachment:board-priority-after-dark-1440.8c8afe95a4d757e469215ecdc250b74f.png), [390](attachment:board-priority-after-dark-390.afd15bc07ef8676af19b98744b3426e7.png), [390 viewport](attachment:viewport-board-priority-after-dark-390.afd15bc07ef8676af19b98744b3426e7.png)
+    - Grouped by assignee, before, light: [1920](attachment:board-assignee-before-light-1920.1c22ab6d728fe724d8b3cf4751199ae0.png), [1440](attachment:board-assignee-before-light-1440.147a6db2dabde7addde7febe02bcf008.png), [390](attachment:board-assignee-before-light-390.02e9b9646bc4e97f2bb6a4e916f62346.png), [390 viewport](attachment:viewport-board-assignee-before-light-390.f8d54b17eda05c5358aac6b718a978ec.png)
+    - Grouped by assignee, before, dark: [1920](attachment:board-assignee-before-dark-1920.620262a84114ebba3a98344b4d0ebd5d.png), [1440](attachment:board-assignee-before-dark-1440.857c7f024f38a5e7889a4de07be9197e.png), [390](attachment:board-assignee-before-dark-390.316851dfe2226336d5c6b0a2a505fcdf.png), [390 viewport](attachment:viewport-board-assignee-before-dark-390.1911e91a5200ccbff67c2f89bf5da41f.png)
+    - Grouped by assignee, after, light: [1920](attachment:board-assignee-after-light-1920.c690bdafb82a0ca169f8ed3bf232b370.png), [1440](attachment:board-assignee-after-light-1440.a6eae9a453e599946f3fc7e871308d08.png), [390](attachment:board-assignee-after-light-390.158153cc85c4036c1351f52d79c2eb8d.png), [390 viewport](attachment:viewport-board-assignee-after-light-390.158153cc85c4036c1351f52d79c2eb8d.png)
+    - Grouped by assignee, after, dark: [1920](attachment:board-assignee-after-dark-1920.9eb7d512f4de67dffcc3a3594701a730.png), [1440](attachment:board-assignee-after-dark-1440.751625eb739b8755fe01637fafe5e7da.png), [390](attachment:board-assignee-after-dark-390.d85bd9321a1df5b14758437c84e049df.png), [390 viewport](attachment:viewport-board-assignee-after-dark-390.d85bd9321a1df5b14758437c84e049df.png)
+
+    The four `after` viewport shots are identical to their full-page 390 shots (the page fits the screen).
+  report:
+    commits:
+    - hash: 5355f847e5a04f44d09f7bc15a556507b9cf46d5
+      what: the fix, tests and help text
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately
+    - command: npm run test:changed
+      result: passed
+      reason: 118 unit tests, 89 smoke tests; the new unit tests failed before the fix
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261230T061727.888Z-117
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A265f3ccd54353ded0e02abfc5dc65ff0dcb0564cbe3a559eadf5b00722c322d0
+- attachment: board-assignee-after-dark-1440.751625eb739b8755fe01637fafe5e7da.png
+- attachment: board-assignee-after-dark-1920.9eb7d512f4de67dffcc3a3594701a730.png
+- attachment: board-assignee-after-dark-390.d85bd9321a1df5b14758437c84e049df.png
+- attachment: board-assignee-after-light-1440.a6eae9a453e599946f3fc7e871308d08.png
+- attachment: board-assignee-after-light-1920.c690bdafb82a0ca169f8ed3bf232b370.png
+- attachment: board-assignee-after-light-390.158153cc85c4036c1351f52d79c2eb8d.png
+- attachment: board-assignee-before-dark-1440.857c7f024f38a5e7889a4de07be9197e.png
+- attachment: board-assignee-before-dark-1920.620262a84114ebba3a98344b4d0ebd5d.png
+- attachment: board-assignee-before-dark-390.316851dfe2226336d5c6b0a2a505fcdf.png
+- attachment: board-assignee-before-light-1440.147a6db2dabde7addde7febe02bcf008.png
+- attachment: board-assignee-before-light-1920.1c22ab6d728fe724d8b3cf4751199ae0.png
+- attachment: board-assignee-before-light-390.02e9b9646bc4e97f2bb6a4e916f62346.png
+- attachment: board-priority-after-dark-1440.8c8afe95a4d757e469215ecdc250b74f.png
+- attachment: board-priority-after-dark-1920.c4644d5ea468c4b7ce1325fecdbd45cd.png
+- attachment: board-priority-after-dark-390.afd15bc07ef8676af19b98744b3426e7.png
+- attachment: board-priority-after-light-1440.837a5ac1054726bdae21a90ae38b5e12.png
+- attachment: board-priority-after-light-1920.098bc397a7e9a16ca96a65e4b245b2f1.png
+- attachment: board-priority-after-light-390.c81205f584740c8865217557657356a3.png
+- attachment: board-priority-before-dark-1440.ffec9080f635a6d8793b70ba82a8cc18.png
+- attachment: board-priority-before-dark-1920.27e453ccd1d4c66dce2da3627723c652.png
+- attachment: board-priority-before-dark-390.c80930db5c5beb288806260a4f42f304.png
+- attachment: board-priority-before-light-1440.ba236d7a43240465ab1e13b1bfd83a25.png
+- attachment: board-priority-before-light-1920.df20c50ed60fe4a63e12d52fd0677641.png
+- attachment: board-priority-before-light-390.124d0ffc68c1f20c895b0c18c7536b6c.png
+- attachment: viewport-board-assignee-after-dark-390.d85bd9321a1df5b14758437c84e049df.png
+- attachment: viewport-board-assignee-after-light-390.158153cc85c4036c1351f52d79c2eb8d.png
+- attachment: viewport-board-assignee-before-dark-390.1911e91a5200ccbff67c2f89bf5da41f.png
+- attachment: viewport-board-assignee-before-light-390.f8d54b17eda05c5358aac6b718a978ec.png
+- attachment: viewport-board-priority-after-dark-390.afd15bc07ef8676af19b98744b3426e7.png
+- attachment: viewport-board-priority-after-light-390.c81205f584740c8865217557657356a3.png
+- attachment: viewport-board-priority-before-dark-390.b1b21b46d163b1a232a4644c210a582a.png
+- attachment: viewport-board-priority-before-light-390.280839faae62bd0c4278629720ce1bdf.png
 description: |-
   On the board grouped by priority, a ticket saved as `high` gets its own swimlane next to `High`, so one priority shows as two groups with split counts.
 
@@ -32,12 +106,20 @@ description: |-
 
   How it should behave is a proposal, following DEV-1930, DEV-2158 and DEV-2184.
 
-  - [ ] Grouped by priority or type, values that differ only in letter case share one swimlane, named as the project's configured list spells it. A value in no list keeps a stored spelling.
-  - [ ] Grouped by assignee or a custom field, values that differ only in letter case share one swimlane too, named in one of the stored spellings; the choice doesn't depend on the board's sort order.
-  - [ ] A ticket whose custom field lists both spellings shows once in that lane.
-  - [ ] Letters outside English count too (`Örs` and `örs`), as in DEV-2193.
-  - [ ] Lane counts, the hover breakdown and collapsing work on the merged lane, on the desktop and the compact board. Ticket files aren't rewritten.
-  - [ ] A failing test first, in the board's unit specs.
+  - [x] Grouped by priority or type, values that differ only in letter case share one swimlane, named as the project's configured list spells it. A value in no list keeps a stored spelling.
+  - [x] Grouped by assignee or a custom field, values that differ only in letter case share one swimlane too, named in one of the stored spellings; the choice doesn't depend on the board's sort order.
+  - [x] A ticket whose custom field lists both spellings shows once in that lane.
+  - [x] Letters outside English count too (`Örs` and `örs`), as in DEV-2193.
+  - [x] Lane counts, the hover breakdown and collapsing work on the merged lane, on the desktop and the compact board. Ticket files aren't rewritten.
+  - [x] A failing test first, in the board's unit specs.
+
+  Settled while building (following DEV-1930, DEV-2158, DEV-2184):
+
+  - [x] A value in no configured list, an assignee or a custom field value takes the spelling of the ticket changed last on the board; on a tie, the lower ID's.
+  - [x] When the configured list itself holds two spellings, its first one names the lane.
+  - [x] Values of a version field stay apart, as in `lotar stats`. So do parent and project lanes.
+  - [x] The board of all projects uses the global configured list; a value only a project's own list has keeps a stored spelling.
+  - [x] A lane collapsed before the update stays collapsed, whichever spelling was saved.
 tags:
 - ui
 - spare
@@ -81,3 +163,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A265f3ccd54353ded0e02abfc5dc65ff0dcb0564cbe3a559eadf5b00722c322d0
+- at: 2026-12-30T06:32:35.256257+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-assignee-after-dark-1440.751625eb739b8755fe01637fafe5e7da.png, attachment:board-assignee-after-dark-1920.9eb7d512f4de67dffcc3a3594701a730.png, attachment:board-assignee-after-dark-390.d85bd9321a1df5b14758437c84e049df.png, attachment:board-assignee-after-light-1440.a6eae9a453e599946f3fc7e871308d08.png, attachment:board-assignee-after-light-1920.c690bdafb82a0ca169f8ed3bf232b370.png, attachment:board-assignee-after-light-390.158153cc85c4036c1351f52d79c2eb8d.png, attachment:board-assignee-before-dark-1440.857c7f024f38a5e7889a4de07be9197e.png, attachment:board-assignee-before-dark-1920.620262a84114ebba3a98344b4d0ebd5d.png, attachment:board-assignee-before-dark-390.316851dfe2226336d5c6b0a2a505fcdf.png, attachment:board-assignee-before-light-1440.147a6db2dabde7addde7febe02bcf008.png, attachment:board-assignee-before-light-1920.1c22ab6d728fe724d8b3cf4751199ae0.png, attachment:board-assignee-before-light-390.02e9b9646bc4e97f2bb6a4e916f62346.png, attachment:board-priority-after-dark-1440.8c8afe95a4d757e469215ecdc250b74f.png, attachment:board-priority-after-dark-1920.c4644d5ea468c4b7ce1325fecdbd45cd.png, attachment:board-priority-after-dark-390.afd15bc07ef8676af19b98744b3426e7.png, attachment:board-priority-after-light-1440.837a5ac1054726bdae21a90ae38b5e12.png, attachment:board-priority-after-light-1920.098bc397a7e9a16ca96a65e4b245b2f1.png, attachment:board-priority-after-light-390.c81205f584740c8865217557657356a3.png, attachment:board-priority-before-dark-1440.ffec9080f635a6d8793b70ba82a8cc18.png, attachment:board-priority-before-dark-1920.27e453ccd1d4c66dce2da3627723c652.png, attachment:board-priority-before-dark-390.c80930db5c5beb288806260a4f42f304.png, attachment:board-priority-before-light-1440.ba236d7a43240465ab1e13b1bfd83a25.png, attachment:board-priority-before-light-1920.df20c50ed60fe4a63e12d52fd0677641.png, attachment:board-priority-before-light-390.124d0ffc68c1f20c895b0c18c7536b6c.png, attachment:viewport-board-assignee-after-dark-390.d85bd9321a1df5b14758437c84e049df.png, attachment:viewport-board-assignee-after-light-390.158153cc85c4036c1351f52d79c2eb8d.png, attachment:viewport-board-assignee-before-dark-390.1911e91a5200ccbff67c2f89bf5da41f.png, attachment:viewport-board-assignee-before-light-390.f8d54b17eda05c5358aac6b718a978ec.png, attachment:viewport-board-priority-after-dark-390.afd15bc07ef8676af19b98744b3426e7.png, attachment:viewport-board-priority-after-light-390.c81205f584740c8865217557657356a3.png, attachment:viewport-board-priority-before-dark-390.b1b21b46d163b1a232a4644c210a582a.png, attachment:viewport-board-priority-before-light-390.280839faae62bd0c4278629720ce1bdf.png
+- at: 2026-12-30T06:32:35.947484+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +14 -6 lines
+- at: 2026-12-30T06:33:21.240253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

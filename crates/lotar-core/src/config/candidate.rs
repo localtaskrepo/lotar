@@ -184,7 +184,7 @@ fn run_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigSetRequ
                 // Enumerate real projects fail-closed: a malformed project
                 // config or task file must block the change rather than
                 // silently shrinking the affected set.
-                let mut projects = crate::utils::filesystem::list_visible_subdirs(tasks_dir);
+                let mut projects = crate::utils::store_folders::project_dirs(tasks_dir);
                 projects.sort_by(|a, b| a.0.cmp(&b.0));
                 for (prefix, dir) in projects {
                     let project_cfg = load_project_base(tasks_dir, &prefix)?;

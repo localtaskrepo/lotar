@@ -56,6 +56,7 @@ fn first_letters<'a>(words: impl Iterator<Item = &'a str>) -> String {
 pub fn generate_unique_project_prefix(project_name: &str, tasks_dir: &std::path::Path) -> Result<String, String> {
     let generated_prefix = generate_project_prefix(project_name);
     crate::storage::safety::validate_project_prefix(&generated_prefix)?;
+    crate::utils::store_folders::check_not_store_folder(&generated_prefix, tasks_dir)?;
 
     // Check if tasks directory exists - if not, no conflicts possible
     if !tasks_dir.exists() {
@@ -66,7 +67,7 @@ pub fn generate_unique_project_prefix(project_name: &str, tasks_dir: &std::path:
     let mut existing_projects = Vec::new();
     let mut existing_prefixes = Vec::new();
 
-    for (dir_name, _dir_path) in crate::utils::filesystem::list_visible_subdirs(tasks_dir) {
+    for (dir_name, _dir_path) in crate::utils::store_folders::project_dirs(tasks_dir) {
         existing_prefixes.push(dir_name.clone());
 
         // Try to read project name from config
@@ -166,6 +167,7 @@ pub fn validate_explicit_prefix(explicit_prefix: &str, project_name: &str, tasks
         return Err(RESERVED_PREFIX_MESSAGE.to_string());
     }
     crate::storage::safety::validate_project_prefix(explicit_prefix)?;
+    crate::utils::store_folders::check_not_store_folder(explicit_prefix, tasks_dir)?;
 
     // Check if tasks directory exists - if not, no conflicts possible
     if !tasks_dir.exists() {
@@ -176,7 +178,7 @@ pub fn validate_explicit_prefix(explicit_prefix: &str, project_name: &str, tasks
     let mut existing_projects = Vec::new();
     let mut existing_prefixes = Vec::new();
 
-    for (dir_name, _dir_path) in crate::utils::filesystem::list_visible_subdirs(tasks_dir) {
+    for (dir_name, _dir_path) in crate::utils::store_folders::project_dirs(tasks_dir) {
         existing_prefixes.push(dir_name.clone());
 
         // Try to read project name from config
@@ -235,7 +237,7 @@ pub fn workspace_prefixes(tasks_dir: &std::path::Path) -> Vec<String> {
 }
 
 fn project_folders(tasks_dir: &std::path::Path) -> Vec<String> {
-    crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(name, _)| name).collect()
+    crate::utils::store_folders::project_dirs(tasks_dir).into_iter().map(|(name, _)| name).collect()
 }
 
 /// Folder names are compared by listing the directory, never with
@@ -266,9 +268,15 @@ fn find_project_in(input: &str, tasks_dir: &std::path::Path, folders: &[String])
 
 /// Smart resolver that accepts either a project name or prefix and returns the appropriate prefix
 /// for storage operations. This allows users to use either format in --project parameters.
+/// The name of a folder that a setting keeps its files in stays that name, so a create refuses it
+/// ([`check_not_store_folder`](crate::utils::store_folders::check_not_store_folder)) instead of
+/// starting a project with a similar prefix.
 pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String {
     let folders = project_folders(tasks_dir);
     if let Some(folder) = find_project_in(input, tasks_dir, &folders) {
+        return folder;
+    }
+    if let Some(folder) = crate::utils::store_folders::refused_folder(input, tasks_dir) {
         return folder;
     }
 
@@ -285,7 +293,11 @@ pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String
     loop {
         match existing_folder(&folders, &candidate) {
             Some(folder) if configured_name(tasks_dir, &folder).is_none_or(|name| same_ignoring_case(&name, input)) => return folder,
-            None if find_project_in(&candidate, tasks_dir, &folders).is_none() => return candidate,
+            None if find_project_in(&candidate, tasks_dir, &folders).is_none()
+                && crate::utils::store_folders::refused_folder(&candidate, tasks_dir).is_none() =>
+            {
+                return candidate;
+            }
             _ => {}
         }
         candidate = format!("{generated_prefix}{suffix}");

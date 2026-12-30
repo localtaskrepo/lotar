@@ -731,6 +731,7 @@ impl TaskService {
 
         // Explicit project, else the configured default, else the repo folder name
         let project = Self::resolve_create_project(&storage.root_path, project);
+        crate::utils::store_folders::check_not_store_folder(&project, &storage.root_path).map_err(LoTaRError::ValidationError)?;
 
         let config = Self::resolve_config_for_mutation(storage.root_path.as_path(), &project)?;
 

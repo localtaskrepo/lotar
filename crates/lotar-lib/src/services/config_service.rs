@@ -175,7 +175,7 @@ impl ConfigService {
         let tasks_dir = &resolver.path;
 
         // Ensure the project name does not collide with existing prefixes or names.
-        for (prefix, _) in crate::utils::filesystem::list_visible_subdirs(tasks_dir) {
+        for (prefix, _) in crate::utils::store_folders::project_dirs(tasks_dir) {
             if prefix.eq_ignore_ascii_case(trimmed) {
                 return Err(LoTaRError::ValidationError(format!(
                     "Project name '{}' conflicts with existing prefix '{}'. Choose a different name.",
@@ -237,7 +237,7 @@ impl ConfigService {
         };
 
         let prefix = resolve_project_input(name, tasks_dir);
-        if crate::utils::filesystem::list_visible_subdirs(tasks_dir).iter().any(|(folder, _)| *folder == prefix) {
+        if crate::utils::store_folders::project_dirs(tasks_dir).iter().any(|(folder, _)| *folder == prefix) {
             return Ok(Some(prefix));
         }
         // Its usual prefix may be another project's (DEV-1694).

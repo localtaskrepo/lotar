@@ -53,8 +53,13 @@ impl TaskService {
     fn move_past(storage: &mut Storage, request: &TaskMoveRequest, promised: u64) -> LoTaRResult<TaskMoveResponse> {
         let root = storage.root_path.clone();
         let named = request.project.trim();
-        let target = find_project(named, &root)
-            .ok_or_else(|| LoTaRError::ValidationError(format!("Project '{named}' does not exist; create it first, or check the prefix")))?;
+        let target = match find_project(named, &root) {
+            Some(target) => target,
+            None => {
+                crate::utils::store_folders::check_not_store_folder(named, &root).map_err(LoTaRError::ValidationError)?;
+                return Err(LoTaRError::ValidationError(format!("Project '{named}' does not exist; create it first, or check the prefix")));
+            }
+        };
 
         // An old ID of an already moved task moves the task it became.
         let (current, _) = Self::follow_moves(storage, request.id.trim(), None)?;

@@ -69,9 +69,9 @@ fn repos_with(local_root: &Path, project: &str) -> Vec<String> {
 
 /// Whether a tasks folder, or a sibling workspace root of it, holds `project`.
 fn has_project(root: &Path, project: &str) -> bool {
-    crate::storage::locator::StorageLocator::candidate_task_roots(root).iter().any(|candidate| {
-        std::fs::read_dir(candidate).is_ok_and(|entries| entries.flatten().any(|entry| entry.file_name().to_str() == Some(project) && entry.path().is_dir()))
-    })
+    crate::storage::locator::StorageLocator::candidate_task_roots(root)
+        .iter()
+        .any(|candidate| crate::utils::store_folders::project_dirs(candidate).iter().any(|(name, _)| name == project))
 }
 
 /// [`qualify`] every bare ID in the links of a new ticket of `project`, each

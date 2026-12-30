@@ -148,7 +148,7 @@ impl TaskId {
     pub fn in_any_case(&self, root: &Path) -> Vec<Self> {
         let mut out: Vec<Self> = StorageLocator::candidate_task_roots(root)
             .iter()
-            .flat_map(|candidate| crate::utils::filesystem::list_visible_subdirs(candidate))
+            .flat_map(|candidate| crate::utils::store_folders::project_dirs(candidate))
             .map(|(project, _)| Self { project, number: self.number })
             .filter(|id| id.same_in_any_case(self))
             .collect();

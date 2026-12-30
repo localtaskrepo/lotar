@@ -10,7 +10,7 @@ pub struct PrefixConflictDetector {
 impl PrefixConflictDetector {
     /// Collects the project folder names: a project's folder is its prefix.
     pub fn new(tasks_dir: &Path) -> Result<Self, String> {
-        let existing_prefixes = crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(dir_name, _)| dir_name.to_uppercase()).collect();
+        let existing_prefixes = crate::utils::store_folders::project_dirs(tasks_dir).into_iter().map(|(dir_name, _)| dir_name.to_uppercase()).collect();
 
         Ok(Self { existing_prefixes })
     }

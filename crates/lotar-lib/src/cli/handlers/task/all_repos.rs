@@ -11,8 +11,8 @@ use crate::services::task_list::{self, QueryFolder, TaskQueryInput};
 use crate::services::task_service::TaskService;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
-use crate::utils::filesystem::list_visible_subdirs;
 use crate::utils::project::{find_project, project_in, resolve_project_input, unknown_project};
+use crate::utils::store_folders::project_dirs;
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
 use std::path::{Path, PathBuf};
@@ -198,7 +198,7 @@ fn folder_config(path: &Path, project: Option<&str>) -> LoTaRResult<ResolvedConf
         prefix if prefix.trim().is_empty() => resolver.get_config().clone(),
         prefix => resolver.get_project_config(&prefix)?,
     };
-    for (prefix, _) in list_visible_subdirs(path) {
+    for (prefix, _) in project_dirs(path) {
         if let Ok(other) = resolver.get_project_config(&prefix) {
             add_missing(&mut config.issue_states.values, other.issue_states.values);
             add_missing(&mut config.issue_priorities.values, other.issue_priorities.values);

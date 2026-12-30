@@ -1,0 +1,49 @@
+title: 'Rule dialog: saving a rule with nested or mixed any/all conditions drops some or turns and into or'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:32:36.040506+00:00
+modified: 2026-12-30T06:33:59.454813+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2368
+description: |-
+  Saving a rule in the web rule editor can change what its conditions mean, without a warning. Found while doing DEV-2368; checked with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`), which reported no unsupported reason for any of these:
+
+  - `any: [{status: Done, type: Bug}, {priority: High}]` is saved as `any: [{status: Done}, {type: Bug}, {priority: High}]`: "Done and Bug" becomes "Done or Bug", so the rule fires far too often.
+  - The same with two fields in one `changes` inside `any`: they are split into two entries.
+  - `type: Bug` beside `all: [{status: Done}]` is saved as `status: Done`: the `type` condition is gone.
+  - `all: [{status: Done}]` beside `any: [{type: Bug}, {type: Chore}]` is saved as only the `any`: the `all` is gone.
+
+  Small one in the same place: a `version` condition is described as "(condition)" in the summary (`describeCondition`, `view/utils/automationText.ts`; seen in the code, not tried).
+
+  ## Done when
+  - [ ] Each of the four rules above keeps its meaning when it is opened, updated and saved, or is shown as YAML-only with a reason
+  - [ ] Rules the editor can show today stay editable
+  - [ ] The summary puts a `version` condition in words
+  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts`
+tags:
+- health
+- spare
+custom_fields:
+  finding: rule-editor:mixed-conditions
+history:
+- at: 2026-12-30T06:32:55.006998+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T06:33:58.145066+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T06:33:59.454813+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

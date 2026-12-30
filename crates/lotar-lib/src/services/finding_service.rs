@@ -212,6 +212,7 @@ impl FindingService {
     /// Hold the project's finding lock while checking and writing.
     pub fn lock(tasks_root: &Path, project: &str) -> LoTaRResult<crate::storage::safety::StorageLock> {
         crate::storage::safety::validate_project_prefix(project).map_err(LoTaRError::ValidationError)?;
+        crate::utils::store_folders::check_not_store_folder(project, tasks_root).map_err(LoTaRError::ValidationError)?;
         let dir = tasks_root.join(project);
         std::fs::create_dir_all(&dir)?;
         Ok(crate::storage::safety::acquire_storage_lock_within(&dir, "finding", LOCK_WAIT)?)

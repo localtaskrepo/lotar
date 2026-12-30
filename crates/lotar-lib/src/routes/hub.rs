@@ -33,11 +33,14 @@ impl Hub {
     fn scan(folders: &[Folder]) -> Result<BTreeMap<String, usize>, String> {
         let mut projects = BTreeMap::new();
         for (index, folder) in folders.iter().enumerate() {
+            let stores = crate::utils::store_folders::non_project_folders(&folder.path);
             let entries = std::fs::read_dir(&folder.path).map_err(|err| format!("Cannot read served folder {}: {err}", folder.path.display()))?;
             for entry in entries {
                 let entry = entry.map_err(|err| format!("Cannot read served folder {}: {err}", folder.path.display()))?;
                 let name = entry.file_name();
-                let Some(prefix) = name.to_str().filter(|name| crate::storage::safety::is_valid_project_prefix(name)) else {
+                let Some(prefix) =
+                    name.to_str().filter(|name| crate::storage::safety::is_valid_project_prefix(name) && !stores.iter().any(|store| store == name))
+                else {
                     continue;
                 };
                 if !entry.path().is_dir() {
@@ -330,4 +333,24 @@ pub(super) fn resolver(root: PathBuf) -> TasksDirectoryResolver {
 
 pub(super) fn request_resolver() -> Option<TasksDirectoryResolver> {
     REQUEST.with_borrow(|req| req.as_ref().map(|req| resolver(req.root.as_ref().unwrap_or(&req.hub.folders[0].path).clone())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two repos may keep their uploads in a folder of the same name (DEV-2356).
+    #[test]
+    fn a_store_folder_is_no_project_two_repos_share() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folders = ["one", "two"].map(|repo| {
+            let path = tmp.path().join(repo);
+            std::fs::create_dir_all(path.join("uploads")).unwrap();
+            std::fs::create_dir_all(path.join(repo.to_uppercase())).unwrap();
+            std::fs::write(path.join("config.yml"), "attachments:\n  dir: uploads\n").unwrap();
+            Folder { repo: repo.to_string(), path }
+        });
+        let projects = Hub::scan(&folders).unwrap();
+        assert_eq!(projects.into_iter().collect::<Vec<_>>(), [("ONE".to_string(), 0), ("TWO".to_string(), 1)]);
+    }
 }

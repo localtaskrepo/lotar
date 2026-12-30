@@ -1,18 +1,114 @@
 title: 'Rule dialog: saving a rule with changes: from: { exists: false } turns the condition into text, so the rule never fires again'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T06:14:55.213766+00:00
-modified: 2026-12-30T06:23:19.263173+00:00
+modified: 2026-12-30T06:33:55.798563+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2366
   - DEV-1895
+  - DEV-2371
+comments:
+- date: 2026-12-30T06:33:14.341517+00:00
+  author: claude
+  text: |-
+    Saving a rule in the dialog no longer breaks `changes` conditions such as `from: { exists: false }`.
+
+    - **Operators:** a rule with an operator under `from` or `to` is now marked YAML-only and Edit is off, so the dialog can't change it. Its card says "assignee changes from empty to bob" instead of JSON.
+    - **Plain values and lists** stay editable. Text you don't touch is saved exactly as it was, also a list with one entry or a value with a comma.
+    - **Field menu:** a `changes` row shows the field its rule names. The menu now also has Reporter, Tags, Title, Description, Due date, Effort and Custom field (with a box for its name).
+    - **Also fixed:** a rule with only `changes` conditions no longer opens with a stray empty "Status is" row.
+    - **Help page:** `docs/help/automation.md` says which `changes` conditions the editor can edit.
+    - **Tests:** the new tests failed before the fix (20 failures) and pass now. A browser test edits and saves a tags rule and checks the file.
+    - **Found, not fixed here:** DEV-2371, saving a rule with mixed `any`/`all` conditions drops some of them or turns "and" into "or".
+    - **Overlap with `main`:** none, it merges cleanly.
+
+    Screenshots (48, attached; no two are identical): views `automations`, `rule-dialog` and `config-automation`, before and after, light and dark, at 1920, 1440 and 390, plus `viewport-` shots at 390. The `rule-dialog` shots at 390 use a taller window so the condition rows show; `viewport-rule-dialog` has the normal phone height. No page scrolls sideways.
+
+    ![rule-dialog-before-light-1440](attachment:rule-dialog-before-light-1440.1de67213d0893ba029115c6bf898afa3.png)
+    ![rule-dialog-after-light-1440](attachment:rule-dialog-after-light-1440.6711697f977475c5029a03e92cfb5ab6.png)
+    ![automations-before-light-1440](attachment:automations-before-light-1440.255229f781419f935f63358ada64322c.png)
+    ![automations-after-light-1440](attachment:automations-after-light-1440.1318fbb06b74691309371fb2b74b0ddf.png)
+  report:
+    commits:
+    - hash: 4ebc75a73
+      what: the fix, tests and help page
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately; after the last CSS edit only the frontend, oxlint, eslint and prettier parts were repeated
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 2184 unit and 69 browser tests
+    - command: npm run test:agent and full smoke
+      result: not_run
+      reason: the merge runs them
+    - command: npx lighthouse@latest
+      result: not_run
+      reason: unpinned download
+    - command: agent-browser snapshot -i
+      result: not_run
+      reason: a unit test checks the control names instead
+    next: Review, then merge
+  job: job-20261230T061714.651Z-115
+- date: 2026-12-30T06:33:50.624384+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261230T063341.902Z-129
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143
+- attachment: automations-after-dark-1440.690376d08962c95737b44a3ea5d6f20c.png
+- attachment: automations-after-dark-1920.1f12ea269d067513d66ade5f52dd4f53.png
+- attachment: automations-after-dark-390.e3aa31e926239b817c7542e68926206d.png
+- attachment: automations-after-light-1440.1318fbb06b74691309371fb2b74b0ddf.png
+- attachment: automations-after-light-1920.fa9dbf0c9a9a4bac57b81290c7d74b59.png
+- attachment: automations-after-light-390.93f9b910a57a18548eb703ac25912b29.png
+- attachment: automations-before-dark-1440.f91b46c3a3b70e4a760434ab578554e1.png
+- attachment: automations-before-dark-1920.7da93dcfca8c135acad13c581d66ddfc.png
+- attachment: automations-before-dark-390.0c475f13a5726867583003a022827c2b.png
+- attachment: automations-before-light-1440.255229f781419f935f63358ada64322c.png
+- attachment: automations-before-light-1920.86bf868755c93fa2e7ebfb9d7d549830.png
+- attachment: automations-before-light-390.eeed7a887d998854f58308f53b82414d.png
+- attachment: config-automation-after-dark-1440.a97035877d4d754a47457e7e9c52f4af.png
+- attachment: config-automation-after-dark-1920.070a5c97c73f65cef46ca3e330bac508.png
+- attachment: config-automation-after-dark-390.823e226a343595c34157efb09bda29d0.png
+- attachment: config-automation-after-light-1440.67e52c2f559b3580ee5e7eb289b88b04.png
+- attachment: config-automation-after-light-1920.0e5cfcd3fcfa0ed024117df3cd1f1ab2.png
+- attachment: config-automation-after-light-390.236a3c622035b1411039b0a5a983e68d.png
+- attachment: config-automation-before-dark-1440.a05d2a02f3992e868c4e1469e0ee0833.png
+- attachment: config-automation-before-dark-1920.3239fc3a205af510f1f64c3fb67a3eca.png
+- attachment: config-automation-before-dark-390.2ac87afd5d8902f2c21ac6817cf12e3f.png
+- attachment: config-automation-before-light-1440.953fc6185b84625f1ae5ec60fe9be3c1.png
+- attachment: config-automation-before-light-1920.7976c8cc952de4e9f23ac09da8b51223.png
+- attachment: config-automation-before-light-390.d96cfa7ae6c1735a08447a6b23fdb5d6.png
+- attachment: rule-dialog-after-dark-1440.c8051eac9b9b896dd21187dd92f84412.png
+- attachment: rule-dialog-after-dark-1920.59126e58af1f158e229773516cc6afd0.png
+- attachment: rule-dialog-after-dark-390.ef0918b26b3967abf5ebad7f2725db89.png
+- attachment: rule-dialog-after-light-1440.6711697f977475c5029a03e92cfb5ab6.png
+- attachment: rule-dialog-after-light-1920.4f20aabb751773c583aea84f086ea11c.png
+- attachment: rule-dialog-after-light-390.fd77d90616e4accf94b60405bb96a3bd.png
+- attachment: rule-dialog-before-dark-1440.fa38a5a4df2137b5c0d20ce4ae1f1c82.png
+- attachment: rule-dialog-before-dark-1920.f476b42068e10d0e533b54ab3e9601a9.png
+- attachment: rule-dialog-before-dark-390.12e0b94808270e052ca29d800786c284.png
+- attachment: rule-dialog-before-light-1440.1de67213d0893ba029115c6bf898afa3.png
+- attachment: rule-dialog-before-light-1920.992f05ee063ba90c0d2a041874ac59af.png
+- attachment: rule-dialog-before-light-390.913ec80a7851b92e4b89042df3437adb.png
+- attachment: viewport-automations-after-dark-390.3e18265e083f4a063fc861e5f780b639.png
+- attachment: viewport-automations-after-light-390.9e0c9b7e8029708232e8caf7320e570b.png
+- attachment: viewport-automations-before-dark-390.43e1db07c7f4db210fb34732f9ab1963.png
+- attachment: viewport-automations-before-light-390.b4c7c5aed25f80dd82412d9043432fe4.png
+- attachment: viewport-config-automation-after-dark-390.f9bc96b1bbf76e0dc34cea01aec06958.png
+- attachment: viewport-config-automation-after-light-390.70e5451cf8452439208c5a503cc3a149.png
+- attachment: viewport-config-automation-before-dark-390.ce8a0a228b4ee23063bd98fa59b5400a.png
+- attachment: viewport-config-automation-before-light-390.2cd3cc91615bf72096483ab98f759ec2.png
+- attachment: viewport-rule-dialog-after-dark-390.8d859b67871d082b841da493f303b722.png
+- attachment: viewport-rule-dialog-after-light-390.d297a00a5a2de5209e3db1c5820d60c2.png
+- attachment: viewport-rule-dialog-before-dark-390.5e5328fd3b718e2436d212cdbef592e8.png
+- attachment: viewport-rule-dialog-before-light-390.254db9eb5a0aa3c1205f0bc2e3c6d9d8.png
 description: |-
   Opening an automation rule in the web rule dialog and pressing **Update rule**, then **Save rules**, can break the rule without a warning, even when nothing was edited.
 
@@ -40,11 +136,11 @@ description: |-
 
   How it should behave is a proposal.
 
-  - [ ] A rule whose `from` or `to` is a condition with an operator (`exists`, `in`, `contains`, ...) is never changed by opening, updating and saving it in the dialog. The simplest way is to treat it as YAML-only with a reason, as `not` and `current` are; a dialog that can edit it is fine too.
-  - [ ] Plain values and lists under `from` and `to` stay editable in the dialog.
-  - [ ] The rule's summary puts these conditions in words, such as "assignee changes from empty to bob", not as JSON.
-  - [ ] A `changes` row shows the field its rule names, also `tags`, `due_date` and a custom field, and saving keeps it. The menu offers the fields the help page lists.
-  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts` (the `exists: false` rule above) and for the field menu.
+  - [x] A rule whose `from` or `to` is a condition with an operator (`exists`, `in`, `contains`, ...) is never changed by opening, updating and saving it in the dialog. The simplest way is to treat it as YAML-only with a reason, as `not` and `current` are; a dialog that can edit it is fine too.
+  - [x] Plain values and lists under `from` and `to` stay editable in the dialog.
+  - [x] The rule's summary puts these conditions in words, such as "assignee changes from empty to bob", not as JSON.
+  - [x] A `changes` row shows the field its rule names, also `tags`, `due_date` and a custom field, and saving keeps it. The menu offers the fields the help page lists.
+  - [x] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts` (the `exists: false` rule above) and for the field menu.
 tags:
 - ui
 - spare
@@ -83,3 +179,34 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143
+- at: 2026-12-30T06:32:40.679249+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2371"]}'
+- at: 2026-12-30T06:33:01.449118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1440.690376d08962c95737b44a3ea5d6f20c.png, attachment:automations-after-dark-1920.1f12ea269d067513d66ade5f52dd4f53.png, attachment:automations-after-dark-390.e3aa31e926239b817c7542e68926206d.png, attachment:automations-after-light-1440.1318fbb06b74691309371fb2b74b0ddf.png, attachment:automations-after-light-1920.fa9dbf0c9a9a4bac57b81290c7d74b59.png, attachment:automations-after-light-390.93f9b910a57a18548eb703ac25912b29.png, attachment:automations-before-dark-1440.f91b46c3a3b70e4a760434ab578554e1.png, attachment:automations-before-dark-1920.7da93dcfca8c135acad13c581d66ddfc.png, attachment:automations-before-dark-390.0c475f13a5726867583003a022827c2b.png, attachment:automations-before-light-1440.255229f781419f935f63358ada64322c.png, attachment:automations-before-light-1920.86bf868755c93fa2e7ebfb9d7d549830.png, attachment:automations-before-light-390.eeed7a887d998854f58308f53b82414d.png, attachment:config-automation-after-dark-1440.a97035877d4d754a47457e7e9c52f4af.png, attachment:config-automation-after-dark-1920.070a5c97c73f65cef46ca3e330bac508.png, attachment:config-automation-after-dark-390.823e226a343595c34157efb09bda29d0.png, attachment:config-automation-after-light-1440.67e52c2f559b3580ee5e7eb289b88b04.png, attachment:config-automation-after-light-1920.0e5cfcd3fcfa0ed024117df3cd1f1ab2.png, attachment:config-automation-after-light-390.236a3c622035b1411039b0a5a983e68d.png, attachment:config-automation-before-dark-1440.a05d2a02f3992e868c4e1469e0ee0833.png, attachment:config-automation-before-dark-1920.3239fc3a205af510f1f64c3fb67a3eca.png, attachment:config-automation-before-dark-390.2ac87afd5d8902f2c21ac6817cf12e3f.png, attachment:config-automation-before-light-1440.953fc6185b84625f1ae5ec60fe9be3c1.png, attachment:config-automation-before-light-1920.7976c8cc952de4e9f23ac09da8b51223.png, attachment:config-automation-before-light-390.d96cfa7ae6c1735a08447a6b23fdb5d6.png, attachment:rule-dialog-after-dark-1440.c8051eac9b9b896dd21187dd92f84412.png, attachment:rule-dialog-after-dark-1920.59126e58af1f158e229773516cc6afd0.png, attachment:rule-dialog-after-dark-390.ef0918b26b3967abf5ebad7f2725db89.png, attachment:rule-dialog-after-light-1440.6711697f977475c5029a03e92cfb5ab6.png, attachment:rule-dialog-after-light-1920.4f20aabb751773c583aea84f086ea11c.png, attachment:rule-dialog-after-light-390.fd77d90616e4accf94b60405bb96a3bd.png, attachment:rule-dialog-before-dark-1440.fa38a5a4df2137b5c0d20ce4ae1f1c82.png, attachment:rule-dialog-before-dark-1920.f476b42068e10d0e533b54ab3e9601a9.png, attachment:rule-dialog-before-dark-390.12e0b94808270e052ca29d800786c284.png, attachment:rule-dialog-before-light-1440.1de67213d0893ba029115c6bf898afa3.png, attachment:rule-dialog-before-light-1920.992f05ee063ba90c0d2a041874ac59af.png, attachment:rule-dialog-before-light-390.913ec80a7851b92e4b89042df3437adb.png, attachment:viewport-automations-after-dark-390.3e18265e083f4a063fc861e5f780b639.png, attachment:viewport-automations-after-light-390.9e0c9b7e8029708232e8caf7320e570b.png, attachment:viewport-automations-before-dark-390.43e1db07c7f4db210fb34732f9ab1963.png, attachment:viewport-automations-before-light-390.b4c7c5aed25f80dd82412d9043432fe4.png, attachment:viewport-config-automation-after-dark-390.f9bc96b1bbf76e0dc34cea01aec06958.png, attachment:viewport-config-automation-after-light-390.70e5451cf8452439208c5a503cc3a149.png, attachment:viewport-config-automation-before-dark-390.ce8a0a228b4ee23063bd98fa59b5400a.png, attachment:viewport-config-automation-before-light-390.2cd3cc91615bf72096483ab98f759ec2.png, attachment:viewport-rule-dialog-after-dark-390.8d859b67871d082b841da493f303b722.png, attachment:viewport-rule-dialog-after-light-390.d297a00a5a2de5209e3db1c5820d60c2.png, attachment:viewport-rule-dialog-before-dark-390.5e5328fd3b718e2436d212cdbef592e8.png, attachment:viewport-rule-dialog-before-light-390.254db9eb5a0aa3c1205f0bc2e3c6d9d8.png
+- at: 2026-12-30T06:33:02.323175+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-30T06:33:38.548031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T06:33:55.798563+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

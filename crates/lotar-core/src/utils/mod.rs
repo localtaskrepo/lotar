@@ -18,6 +18,7 @@ pub mod scan;
 pub mod search_syntax;
 pub mod spawn;
 pub mod step_watch;
+pub mod store_folders;
 pub mod tags;
 pub mod task_intel;
 pub mod text_search;

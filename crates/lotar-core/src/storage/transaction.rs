@@ -274,10 +274,11 @@ impl MultiFileTransaction {
         let mut projects = Vec::new();
         let unavailable =
             |error: std::io::Error| LoTaRError::ValidationError(format!("Relationship project inventory unavailable at {}: {error}", root.display()));
+        let stores = crate::utils::store_folders::non_project_folders(root);
         for entry in fs::read_dir(root).map_err(unavailable)? {
             let entry = entry.map_err(unavailable)?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if crate::storage::safety::is_valid_project_prefix(&name) {
+            if crate::storage::safety::is_valid_project_prefix(&name) && !stores.contains(&name) {
                 let ty = entry.file_type().map_err(unavailable)?;
                 if ty.is_symlink() {
                     return Err(LoTaRError::ValidationError(format!("Relationship snapshot refuses symlink project '{name}'")));

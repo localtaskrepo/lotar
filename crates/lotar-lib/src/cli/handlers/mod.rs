@@ -532,7 +532,7 @@ struct ProjectChoice {
 }
 
 fn project_folder_exists(tasks_dir: &std::path::Path, prefix: &str) -> bool {
-    crate::utils::filesystem::list_visible_subdirs(tasks_dir).iter().any(|(name, _)| name.eq_ignore_ascii_case(prefix))
+    crate::utils::store_folders::project_dirs(tasks_dir).iter().any(|(name, _)| name.eq_ignore_ascii_case(prefix))
 }
 
 impl AddHandler {

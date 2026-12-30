@@ -16,8 +16,8 @@ use crate::services::spellings::Spellings;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::utils::custom_fields::version_field_name;
-use crate::utils::filesystem::list_visible_subdirs;
 use crate::utils::project::existing_project;
+use crate::utils::store_folders::project_dirs;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Project a stats query covers: `None` (every project) with `--global`,
@@ -38,7 +38,7 @@ pub(crate) fn scope_configs(scope_project: Option<&str>, resolver: &TasksDirecto
     let mut configs = vec![config_for_project(&resolver.path, scope_project).map_err(|e| format!("Failed to load config: {e}"))?];
     // The counted tickets also come from the workspaces nested next to this one.
     for root in StorageLocator::candidate_task_roots(&resolver.path) {
-        let mut projects: Vec<String> = list_visible_subdirs(&root).into_iter().map(|(name, _)| name).collect();
+        let mut projects: Vec<String> = project_dirs(&root).into_iter().map(|(name, _)| name).collect();
         projects.sort();
         configs.extend(
             projects.into_iter().filter(|name| scope_project.is_none_or(|scope| scope == name)).filter_map(|name| config_for_project(&root, Some(&name)).ok()),

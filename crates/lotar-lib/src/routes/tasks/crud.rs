@@ -148,10 +148,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
         let project = match req.query.get("project").map(|v| v.trim()).filter(|v| !v.is_empty()) {
             Some(name) => {
-                let prefix = crate::utils::project::resolve_project_input(name, &resolver.path);
-                if !resolver.path.join(&prefix).is_dir() {
+                let Some(prefix) = crate::utils::project::project_in(name, &resolver.path) else {
                     return not_found(format!("Project '{name}' not found"));
-                }
+                };
                 Some(prefix)
             }
             None => None,

@@ -42,5 +42,5 @@ fn determine_smart_default_project(root_path: &Path, project_context: Option<&st
         return Some(prefix);
     }
 
-    crate::utils::filesystem::list_visible_subdirs(root_path).into_iter().map(|(dir_name, _)| dir_name).next()
+    crate::utils::store_folders::project_dirs(root_path).into_iter().map(|(dir_name, _)| dir_name).next()
 }
