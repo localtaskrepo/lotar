@@ -1,0 +1,65 @@
+title: 'Uploading 画面.png or ü.txt loses the file extension: the image is stored as png.<hash> and not shown as a picture'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T15:14:32.463877+00:00
+modified: 2026-12-30T15:19:15.111406+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2417
+  - DEV-1439
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1978e1742eea1177723ceeda16a73d519790b19089f3332ecfdd84c4d915d040
+description: |-
+  A file whose name before the extension has no plain letters or digits loses its extension when it is uploaded: `画面.png` is stored as `png.<hash>` instead of `file.<hash>.png`. So a screenshot with a Japanese, Chinese or Cyrillic name is not recognised as an image.
+
+  Reproduced with 0.18.0-next.105 in a scratch folder, with `lotar task reference add upload` and with `POST /api/tasks/attachments/upload`:
+
+  - `画面.png`, `😀 .png` and `...png` become `png.<hash>`; `ü.txt` becomes `txt.<hash>`.
+  - `a画面.png` becomes `a.<hash>.png`, which is right.
+  - The command suggests a plain link (`[画面](attachment:...)`) instead of an image (`![...]`).
+  - `/api/attachments/get` sends the file as `application/octet-stream` instead of `image/png`, with the download name `png`.
+  - By reading, the web UI also decides by the extension (`isImageAttachment` in `view/utils/taskAttachments.ts`), so it shows no picture. Not tried in a browser.
+
+  Cause: `sanitize_original_filename` in `crates/lotar-tasks/src/services/attachment_service.rs` drops all characters outside A-Z, a-z, 0-9, `.`, `-` and `_`, which leaves `.png`, and then trims the leading dot. `split_stem_ext` then reads `png` as the name. `stored_name` already falls back to `file` for an empty name, but never gets one.
+
+  ## Done when
+
+  - [ ] A failing test comes first, for `画面.png`, `😀 .png` and `ü.txt`
+  - [ ] Such a file is stored as `file.<hash>.<ext>` from the CLI, REST and the web UI, and an image is suggested as `![...]` and served with its image type
+  - [ ] The same content uploaded again under such a name (`alias_for`, DEV-1439) also gets the right extension
+  - [ ] Names that keep at least one plain letter or digit before the extension are stored as today; a dotfile such as `.gitignore` too
+  - [ ] Attachments already stored under a name like `png.<hash>` still open and can be removed; nothing is renamed
+tags:
+- spare
+history:
+- at: 2026-12-30T15:14:50.739311+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:15:44.341492+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T15:15:44.970919+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:19:13.536817+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:19:15.111406+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1978e1742eea1177723ceeda16a73d519790b19089f3332ecfdd84c4d915d040

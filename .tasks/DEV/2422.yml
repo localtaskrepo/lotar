@@ -1,0 +1,48 @@
+title: lotar pull stores a custom list item twice when Jira has the label in two letter cases
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T15:17:49.026563+00:00
+modified: 2026-12-30T15:17:57.029064+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2411
+  related:
+  - DEV-2411
+description: |-
+  Since DEV-2411 a pull gives each pulled name the task's own spelling. When Jira has two labels that differ only in case (Jira labels are case-sensitive), both become the task's one item, and a custom list field then stores it twice. Found in the review of DEV-2411 with a temporary test against the mock Jira API, on `ccc3bbeed` merged with main `729fea0e5`.
+
+  ## How to see it
+
+  - Mapping `team: {field: labels}` on a Jira remote; the ticket holds `team: [7, über]`.
+  - The issue has the labels `Über`, `über` and `Neu`.
+  - After `lotar pull` the ticket holds `[über, über, Neu]`. Expected: `[über, Neu]`.
+
+  A label must also be added or removed; otherwise the list counts as unchanged. `tags` are not affected: `apply_local_value` removes duplicates there.
+
+  ## Cause
+
+  `with_local_spelling` in `crates/lotar-lib/src/services/sync_service/mapping.rs` replaces every pulled name with the task's matching items, without checking that they are already in the result.
+
+  ## Done when
+
+  How it should behave is the filing agent's proposal, not an owner decision.
+
+  - [ ] A failing test comes first, in `provider_tests.rs` (`names_with_other_letters`).
+  - [ ] The pull above stores `[über, Neu]`.
+  - [ ] A task that itself holds `über` and `Über` keeps both, once each.
+tags:
+- sync
+history:
+- at: 2026-12-30T15:17:50.297521+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:17:57.029064+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2411"]}'

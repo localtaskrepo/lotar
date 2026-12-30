@@ -1,0 +1,83 @@
+title: Sorting by effort crashes lotar list and stops lotar serve when more than about 20 tickets mix hours and points
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T15:14:21.573999+00:00
+modified: 2026-12-30T15:18:48.760709+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2417
+  - DEV-1814
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad171c93d646007d1cb25580e02a0413d20f73557bb7f1dc2cf7879a3865ecffc
+description: |-
+  Sorting by effort crashes lotar when a list holds both hours (`5h`) and points (`3pt`) and has more than about 20 tickets. `lotar list` aborts, and `lotar serve` stops completely: every open web page loses its server until it is restarted.
+
+  Reproduced with 0.18.0-next.105 in scratch folders with a random mix of hours and points:
+
+  - `lotar list --sort-by effort`: exit 134 in 4 of 10 folders with 21 tickets, 9 of 10 with 25, 10 of 10 with 60.
+  - `GET /api/tasks/list?sort_by=effort&order=desc` on one such folder of 30 tickets: no reply, the server process exits with 134.
+  - Message: `user-provided comparison function does not correctly implement a total order`.
+  - Small lists don't crash but come out in a wrong order: `5h, 3pt, 20h, 16h, 12h, 2.5h` (descending).
+
+  Cause: `compare_effort` in `crates/lotar-tasks/src/services/task_query.rs` compares two efforts of the same kind by value, but hours with points by their text. So `20h < 3pt`, `3pt < 5h`, and `5h < 20h`: a circle. Rust's sort panics when it notices, and the release build has `panic = "abort"`. `view/utils/taskSort.ts` (line 441) has the same comparison; a browser doesn't crash on it but gives a wrong order.
+
+  Not tried: MCP `task_list` and a hub over several repos. By reading, they sort with the same code.
+
+  Proposed order (not decided by the owner): group by kind, then by value. Ascending lists points before hours, descending is the exact reverse, so hours come first.
+
+  ## Done when
+
+  - [ ] A failing test comes first: a list of 60 or more tickets with mixed hours and points, in several fixed orders, sorts without a panic in both directions
+  - [ ] `lotar list --sort-by effort`, REST `sort_by=effort` and MCP `task_list` give the same order: hours and points each in one group, by value within the group; descending puts hours first, ascending points first
+  - [ ] Tickets without a readable effort stay last in both directions, and equal efforts still break by ID ascending (DEV-1814)
+  - [ ] Lists with only hours or only points keep today's order
+  - [ ] `view/utils/taskSort.ts` gives the same order as the server, with a unit test on the same cases
+  - [ ] The other comparisons in `task_query.rs` are checked for the same kind of circle; the hand-off comment says which were checked
+  - [ ] `docs/help/list.md` says how hours and points sort together
+tags:
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T15:14:30.584581+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T15:14:42.154487+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:15:00.504496+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ''
+- at: 2026-12-30T15:15:32.743486+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T15:15:33.502489+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:18:47.212247+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:18:48.760709+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad171c93d646007d1cb25580e02a0413d20f73557bb7f1dc2cf7879a3865ecffc

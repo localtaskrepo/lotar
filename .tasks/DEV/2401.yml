@@ -1,11 +1,11 @@
 title: 'lotar scan of another repository by its absolute path saves its files from their own root: the ticket names a wrong or missing file'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T13:39:14.369632+00:00
-modified: 2026-12-30T15:08:16.970296+00:00
+modified: 2026-12-30T15:11:28.774213+00:00
 relationships:
   depends_on:
   - DEV-2399
@@ -102,6 +102,33 @@ comments:
       result: not_run
       reason: actionlint passed, the sandbox refuses zizmor's cache (~/.cache/uv); no workflow changed
     next: Review again, then merge
+- date: 2026-12-30T15:11:17.532219+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Earlier blocker is fixed.** With a build of `4cf11859d`, your layout (`w/.tasks`, `w/web`, `w/api`, outer `api`) saves an absolute path from `w/web`. `scan --reanchor` from `w` then turns it into `../api/a.ts#1` and no longer removes it.
+    - **Ticket's case works:** a scan of `w/api` from `w/web` saves `api/a.ts#1`, and `--reanchor` keeps it from both folders. The installed `0.18.0-next.105` saves `a.ts#1` there and then removes it.
+    - **Also tried with the built CLI:** tasks in a repository of their own with a name clash, and a tasks folder reached through a symlink. The reference stayed and named the right file.
+    - **"Done when":** all four points hold; `docs/help/scan.md` matches the code.
+    - **Not filed, harmless:** only when `w/web` has its own file at the same path, scanning `w/api` from `w/web` again after a scan from `w` lists the file twice, absolute and relative. Both name the right file, and the next `--reanchor` from `w` leaves one.
+    - **Read:** the diff, the anchor pass, the help page, the ticket's comments and the history on `main`. The branch merges into `main` without conflicts.
+    - **Not rerun:** the new tests against the old code; I compared the ticket's case with the installed build instead.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|dev2396|dev2399|dev2400|dev2401|anchor|paths/)'
+      result: passed
+      reason: 304 tests
+    - command: npm run lint
+      result: passed
+      reason: including zizmor
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge
+  job: job-20261230T150811.729Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accccd908e4beff8a70d75282c18e3232a163cdfb5dc533fe864b64f2e412d349
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0b1ae359e3990c8c4b1b7c43001b39e75bb56441bf7521d929428896aae38294
@@ -259,4 +286,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9339c485300b4ed5917bed4c7a29e362aad12c787ad076eaf32cdabe0a4632f
+- at: 2026-12-30T15:11:26.434705+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare, review-returned, job-paused
+    new: scan, spare, review-returned, job-paused, review-passed
+- at: 2026-12-30T15:11:28.774213+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, spare, review-returned, job-paused, review-passed
+    new: scan, spare, review-returned, job-paused
 fix_provider: claude

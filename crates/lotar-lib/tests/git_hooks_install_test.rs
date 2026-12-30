@@ -254,4 +254,100 @@ mod git_required {
         let text = String::from_utf8_lossy(&out.stderr);
         assert!(text.contains("git still uses another value") && text.contains("'other'"), "{text}");
     }
+
+    /// The hooks count as configured: nothing but the script's permissions changes.
+    fn assert_configured_as(root: &Path, written: &str) {
+        write_hook(&root.join(".githooks/pre-commit"));
+        let json: serde_json::Value = serde_json::from_str(&dry_run_ok(root, &["--format", "json"])).expect("JSON");
+        assert_eq!(json["state"], "unchanged", "{written}");
+        assert_eq!(json["previous"], written);
+
+        let config = state(root).0;
+        let json = json_of(lotar(root).output_of(&["git", "hooks", "install", "--format", "json"]));
+        assert_eq!(json["state"], "unchanged", "{written}");
+        assert_eq!(json["previous"], written);
+        let (config_after, permissions) = state(root);
+        assert_eq!(config_after, config, "{written}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(permissions.mode() & 0o111, 0o111, "{written}");
+        }
+        #[cfg(not(unix))]
+        let _ = permissions;
+    }
+
+    #[test]
+    fn other_spellings_of_the_hooks_folder_count_as_configured() {
+        let temp = repo();
+        let root = temp.path();
+        fs::create_dir_all(root.join("home")).expect("create home");
+        let absolute = root.join(".githooks");
+        for written in ["./.githooks", ".githooks/", "~/../.githooks", absolute.to_str().expect("UTF-8 path")] {
+            git(root, &["config", "core.hooksPath", written]);
+            assert_configured_as(root, written);
+        }
+
+        // Read from the root of the checkout, not from the current folder.
+        git(root, &["config", "core.hooksPath", "./.githooks"]);
+        let json = json_of(lotar(root).current_dir(root.join("home")).output_of(&["git", "hooks", "install", "--format", "json"]));
+        assert_eq!(json["state"], "unchanged");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_to_the_hooks_folder_counts_as_configured() {
+        let temp = repo();
+        let root = temp.path();
+        std::os::unix::fs::symlink(".githooks", root.join("hooks-link")).expect("symlink");
+        git(root, &["config", "core.hooksPath", "hooks-link"]);
+        assert_configured_as(root, "hooks-link");
+    }
+
+    #[test]
+    fn another_spelling_in_the_global_or_worktree_config_counts_as_configured() {
+        let temp = repo();
+        let root = temp.path();
+        let global = set_global_hooks_path(root, "./.githooks");
+        assert_configured_as(root, "./.githooks");
+        assert_eq!(fs::read_to_string(root.join("home/.gitconfig")).expect("read .gitconfig"), global);
+
+        let absolute = root.join(".githooks");
+        let absolute = absolute.to_str().expect("UTF-8 path");
+        git(root, &["config", "extensions.worktreeConfig", "true"]);
+        git(root, &["config", "--worktree", "core.hooksPath", absolute]);
+        assert_configured_as(root, absolute);
+        assert_eq!(git(root, &["config", "--worktree", "--get", "core.hooksPath"]).trim(), absolute);
+    }
+
+    #[test]
+    fn a_linked_worktree_counts_only_its_own_hooks_folder() {
+        let temp = repo();
+        let root = temp.path();
+        git(root, &["add", ".githooks"]);
+        git(root, &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "hooks"]);
+        let linked = root.join("linked");
+        git(root, &["worktree", "add", "-q", "linked"]);
+
+        // The main checkout's folder, from the config both checkouts share.
+        let main_hooks = root.join(".githooks");
+        git(root, &["config", "core.hooksPath", main_hooks.to_str().expect("UTF-8 path")]);
+        let out = lotar(&linked).output_of(&["git", "hooks", "install"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("Its hooks would stop running"), "{out:?}");
+
+        for written in ["./.githooks", linked.join(".githooks").to_str().expect("UTF-8 path")] {
+            git(root, &["config", "core.hooksPath", written]);
+            let json = json_of(lotar(&linked).output_of(&["git", "hooks", "install", "--format", "json"]));
+            assert_eq!(json["state"], "unchanged", "{written}");
+            assert_eq!(json["previous"], written);
+        }
+    }
+
+    #[test]
+    fn a_hooks_path_that_does_not_exist_needs_force() {
+        let temp = repo();
+        git(temp.path(), &["config", "core.hooksPath", "./missing/.githooks"]);
+        assert_dry_run_refuses_like_the_real_run(temp.path(), "core.hooksPath is currently set to './missing/.githooks'");
+    }
 }

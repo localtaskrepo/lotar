@@ -58,7 +58,7 @@ impl GitHandler {
         let script_count = scripts.len();
 
         if let Some(ref current) = current {
-            if current.path == desired_path {
+            if Self::uses_hooks_dir(&repo_root, &hooks_dir, current) {
                 // Ensure permissions for scripts even if already configured.
                 if !args.dry_run {
                     Self::ensure_executable(&scripts)?;
@@ -109,7 +109,7 @@ impl GitHandler {
             Self::write_hooks_path(&repo_root, desired_path)?;
             // A file the local config includes can still override the new value.
             if let Some(current) = Self::read_hooks_path(&repo_root)?
-                && current.path != desired_path
+                && !Self::uses_hooks_dir(&repo_root, &hooks_dir, &current)
             {
                 return Err(format!(
                     "Set core.hooksPath to '{desired_path}' in the local git config, but git still uses another value: {current}. Remove that value."
@@ -188,6 +188,29 @@ impl GitHandler {
             } else {
                 format!("Failed to read git configuration: {}", stderr.trim()).into()
             })
+        }
+    }
+
+    /// Whether `current` leads to `hooks_dir`, however it is written (DEV-2413).
+    /// Git reads a relative path from the checkout's root and expands `~`.
+    fn uses_hooks_dir(repo_root: &Path, hooks_dir: &Path, current: &HooksPath) -> bool {
+        // Joined to the root, an empty value would name the root itself.
+        if current.path.is_empty() {
+            return false;
+        }
+        let Ok(output) = crate::utils::git::git_command(repo_root).args(["config", "--null", "--type=path", "--get", "core.hooksPath"]).output() else {
+            return false;
+        };
+        let Ok(text) = String::from_utf8(output.stdout) else {
+            return false;
+        };
+        let expanded = text.trim_end_matches('\0');
+        if !output.status.success() || expanded.is_empty() {
+            return false;
+        }
+        match (fs::canonicalize(repo_root.join(expanded)), fs::canonicalize(hooks_dir)) {
+            (Ok(used), Ok(wanted)) => used == wanted,
+            _ => false,
         }
     }
 

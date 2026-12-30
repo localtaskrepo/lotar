@@ -1,0 +1,35 @@
+title: No test that a continued T3 job on another provider starts a new thread
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T15:17:29.495473+00:00
+modified: 2026-12-30T15:18:26.741597+00:00
+description: |-
+  **Found** (split from STD-1670, 2026-12-30): `crates/lotar-agent/src/services/agent_job_service/run.rs` (about line 228) drops the session of a `session: continue` job when the job names another provider, and starts a new thread with a handoff. A search of the crates' tests for that log line ("this job starts a new thread on") found none. The sandbox trial relies on it: a ticket with `provider: claudeAgent` must leave its `claude_sandbox` thread.
+
+  It also applies only when the profile has a `usage_fallback`, the job is a review, or a usage pause is open; otherwise the job stays on the old provider's thread, whatever provider it names. Seen in the code, not run.
+
+  **Check:** `rg -n "starts a new thread on" crates -g '*.rs'`
+
+  **Done when**
+  - [ ] A test runs a t3 job on instance `claude_sandbox`, then a `session: continue` job with provider `claudeAgent` within `continue_within_minutes`: it launches a second thread on `claudeAgent`, with the handoff.
+  - [ ] The same with a profile without `usage_fallback`: a test pins what happens, and docs/help/agent.md says it.
+tags:
+- health
+- spare
+custom_fields:
+  finding: test:continue-provider-switch
+history:
+- at: 2026-12-30T15:18:26.514513+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T15:18:26.741597+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

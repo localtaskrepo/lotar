@@ -1,11 +1,11 @@
 title: lotar push sends a Jira date and time again on every run when the ticket writes the same moment with another UTC offset
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T14:24:13.616313+00:00
-modified: 2026-12-30T14:58:17.441949+00:00
+modified: 2026-12-30T15:16:49.132846+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -108,9 +108,39 @@ comments:
     - command: npm run test:changed
       result: passed
     next: Review again; lotar commits the worktree when this job ends
+- date: 2026-12-30T15:16:42.036348+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Earlier findings:** both are fixed in `08b912d97`. A rate limit on Jira's field list stops the pull before that ticket or a later one is saved (`pull.rs`, one ticket and all), and a lower-case `t` keeps the ticket's spelling (`mapping.rs`).
+    - **Tests prove it:** with the code of `821ed35b5` put back, exactly the two new tests fail; with the fix all 278 sync, docs and help tests pass.
+    - **Done when:** every point is covered, for push and pull. Date-only fields, text fields and incomplete values are still compared as text. `docs/help/sync.md` matches the code.
+    - **With main:** DEV-2408 has landed in the same files since. The branch merges without conflicts, and all 184 `sync_service` tests pass on the merged code.
+    - **zizmor**, which the fix agent couldn't run, ran here as part of lint: no findings.
+    - No findings to fix, no tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/) + test(/docs/) + test(/help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: sync_service lib tests on a merge with current main
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: real Jira site
+      result: not_run
+      reason: mock server only
+    next: Merge
+  job: job-20261230T145817.930Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951a1c53a89aae8df68596ac6e9a1076b8d953a72f74f568169499f5aec56cd9
 description: |-
   A mapped Jira date-and-time field is compared as text. When the ticket writes a moment with another UTC offset than Jira returns, every `lotar push` sends the field again and counts the ticket as updated, although nothing changed. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API; not tried on a real Jira site.
 
@@ -227,4 +257,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-30T15:10:45.337012+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951a1c53a89aae8df68596ac6e9a1076b8d953a72f74f568169499f5aec56cd9
+- at: 2026-12-30T15:16:48.659625+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare, review-returned
+    new: sync, spare, review-returned, review-passed
+- at: 2026-12-30T15:16:49.132846+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-returned, review-passed
+    new: sync, spare, review-returned
 fix_provider: claude

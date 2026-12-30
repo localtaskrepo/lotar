@@ -1,17 +1,20 @@
 title: 'Sync treats Überprüfung and überprüfung as different: the status fails on push and pull, and a Jira person isn''t found'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T14:24:22.847714+00:00
-modified: 2026-12-30T15:00:01.935410+00:00
+modified: 2026-12-30T15:18:05.298010+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2422
   related:
   - DEV-2409
   - DEV-2408
   - DEV-2410
+  - DEV-2422
 comments:
 - date: 2026-12-30T14:29:26.305637+00:00
   author: claude
@@ -104,9 +107,34 @@ comments:
       result: not_run
       reason: the sandbox refuses its uv cache
     next: Review again
+- date: 2026-12-30T15:17:57.337427+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Both earlier findings are fixed** in `ccc3bbeed`: a pull that finds only another letter case skips the task and leaves its file unchanged, for tags, Jira assignee and reporter, and custom names. Titles and custom text still count a change of case.
+    - **"Done when" is met.** The comparison reuses `eq_letters`; what still compares A to Z only is fixed names, such as fields, URLs, headers and `open`/`closed`.
+    - **Tests cover the bug:** on the old code (`3199f87bc`) 12 of the 13 new sync tests fail. The other one guards titles and is meant to pass.
+    - **For the merge:** `docs/help/sync.md` now conflicts with DEV-2408, which landed after the fix. Keep DEV-2408's new paragraph and this branch's sentence "A pull follows the same rule…". The code merges cleanly: with `main` at `729fea0e5` the same targeted tests pass (457, including one temporary test of mine).
+    - **Minor, filed as DEV-2422** (starts after this one): a custom list field can store a label twice when Jira has it in two letter cases and another label changed.
+    - **Read:** the ticket and comments, DEV-2408, DEV-2409, DEV-2410, the branch diff and the changes on `main`. Setup and lint passed, `zizmor` included, which the fix agent couldn't run.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync) + test(types::) + test(validat) + test(help)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge; keep both sides in docs/help/sync.md
+  job: job-20261230T150004.723Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cfd7fcfc627e3e6d14575f1029f7f407390051c390807d201625036a9d5470e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a164deb962a78057523e4a5d9c4153f1bad54d42bbbd3b0a91c78d98d4fd7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85eb59bd28ec2432999d4b82a211f0214ebed71908f05570542308a95e9d8086
 description: |-
   Sync ignores upper and lower case only for the letters A to Z. A Jira status or person that differs from the mapping or ticket in the case of a letter such as `Ü` or `Å` isn't recognized. `docs/help/sync.md` says statuses, people, labels and other names compare without case. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API.
 
@@ -219,4 +247,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-30T15:11:19.930466+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85eb59bd28ec2432999d4b82a211f0214ebed71908f05570542308a95e9d8086
+- at: 2026-12-30T15:17:49.365872+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2422"]}'
+- at: 2026-12-30T15:17:57.028753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2422"]}'
+- at: 2026-12-30T15:18:04.978866+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare, review-returned
+    new: sync, spare, review-returned, review-passed
+- at: 2026-12-30T15:18:05.298010+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-returned, review-passed
+    new: sync, spare, review-returned
 fix_provider: claude
