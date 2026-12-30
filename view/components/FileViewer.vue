@@ -94,7 +94,7 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
 import { provideFileProject, useFileViewer } from '../composables/useFileViewer'
-import { fileDirectory } from '../utils/fileReferences'
+import { fileDirectory, type FileLocation } from '../utils/fileReferences'
 import { highlightLines, languageForPath } from '../utils/highlight'
 import IconGlyph from './IconGlyph.vue'
 import MarkdownContent from './MarkdownContent.vue'
@@ -120,6 +120,7 @@ const lines = shallowRef<string[]>([])
 const markdownMode = ref<'rendered' | 'source'>('rendered')
 const body = ref<HTMLElement | null>(null)
 let loadToken = 0
+let anchor: number | undefined
 
 const path = computed(() => location.value?.path ?? '')
 const directory = computed(() => fileDirectory(path.value))
@@ -192,14 +193,17 @@ function selectLine(event: MouseEvent, line: number) {
   event.preventDefault()
   const current = location.value
   if (!current) return
-  // Shift-click extends the selection to a range, as in code hosts.
-  if (event.shiftKey && current.line && current.line !== line) {
-    const start = Math.min(current.line, line)
-    const end = Math.max(current.endLine ?? current.line, line)
-    void openFile({ path: current.path, line: start, endLine: end, project: current.project }, { replace: true })
-    return
-  }
-  void openFile({ path: current.path, line, project: current.project }, { replace: true })
+  // Shift-click moves one end of the range, as in text editors; the other end stays.
+  const fixed = event.shiftKey ? fixedLine(current) : undefined
+  anchor = fixed ?? line
+  const start = Math.min(anchor, line)
+  const end = Math.max(anchor, line)
+  void openFile({ path: current.path, line: start, endLine: end, project: current.project }, { replace: true })
+}
+
+/** The line last clicked without Shift while it still ends the range in the address, else the range's first line. */
+function fixedLine({ line, endLine }: FileLocation): number | undefined {
+  return anchor !== undefined && anchor === endLine ? anchor : line
 }
 
 async function scrollToLine() {
@@ -213,6 +217,7 @@ async function scrollToLine() {
 watch(
   [path, project],
   ([next]) => {
+    anchor = undefined
     if (!next) return
     // A reference to a line means the source; otherwise markdown reads rendered.
     markdownMode.value = location.value?.line ? 'source' : 'rendered'

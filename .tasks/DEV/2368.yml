@@ -1,11 +1,11 @@
 title: 'Rule dialog: saving a rule with changes: from: { exists: false } turns the condition into text, so the rule never fires again'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T06:14:55.213766+00:00
-modified: 2026-12-30T06:33:55.798563+00:00
+modified: 2026-12-30T06:42:11.615260+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -59,6 +59,39 @@ comments:
   author: automation
   text: 'Screenshot check passed: 48 shots, 6 views; the review starts (STD-1041)'
   job: job-20261230T063341.902Z-129
+- date: 2026-12-30T06:41:56.284084+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Commit `4ebc75a73` does what "Done when" asks. I found nothing blocking and filed no new tickets.
+
+    - **Operators under `from`/`to`:** the rule is YAML-only with Edit off, and its card reads "assignee changes from empty to bob".
+    - **Saving, tried in a browser:** I renamed a rule with `labels: [urgent]`, `Due_Date`, a long custom field name, the text `"one, two"` and a three-entry list. In the saved file only the name changed.
+    - **Field menu:** it offers the fields the help page lists, and the names and aliases match the ones the rule engine uses (`automation_matching.rs`).
+    - **Tests fail without the fix:** with the four changed UI files taken from `main`, 20 of the 72 tests in these specs fail; with the fix all pass.
+    - **`test:changed`:** 2184 unit and 69 browser tests pass, on a fresh web build of this branch.
+    - **Screenshots:** the 48 attached ones are complete. I also took my own of the Automations page, the dialog and Config > Automation, light and dark, at 1920, 1440 and 390. No visible problems and no sideways scroll.
+    - **Control names:** I read the dialog's accessibility tree with Playwright, not `agent-browser`. The condition rows' controls have clear, unique names.
+    - **Split:** DEV-2371 (mixed `any`/`all` conditions) is an older bug outside this ticket and has its own "Done when".
+    - **Merge:** no conflicts with `main`.
+  report:
+    checks:
+    - command: vitest automationRules AutomationRulesEditor automationText
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: ran lint:frontend, oxlint, eslint, fmt:js:check, lint:fmt and lint:gates:js, all passed; no Rust or workflow file changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: npx lighthouse@latest
+      result: not_run
+      reason: unpinned download
+    next: Merge
+  job: job-20261230T063359.483Z-130
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143
 - attachment: automations-after-dark-1440.690376d08962c95737b44a3ea5d6f20c.png
@@ -109,6 +142,7 @@ references:
 - attachment: viewport-rule-dialog-after-light-390.d297a00a5a2de5209e3db1c5820d60c2.png
 - attachment: viewport-rule-dialog-before-dark-390.5e5328fd3b718e2436d212cdbef592e8.png
 - attachment: viewport-rule-dialog-before-light-390.254db9eb5a0aa3c1205f0bc2e3c6d9d8.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6deb98266290e7b103a1dc12b5ec8f087691216b43173c40d475c3c7ecf8767c
 description: |-
   Opening an automation rule in the web rule dialog and pressing **Update rule**, then **Save rules**, can break the rule without a warning, even when nothing was edited.
 
@@ -209,4 +243,27 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-30T06:37:18.395857+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6deb98266290e7b103a1dc12b5ec8f087691216b43173c40d475c3c7ecf8767c
+- at: 2026-12-30T06:42:10.113201+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-30T06:42:11.615260+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

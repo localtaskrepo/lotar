@@ -1,0 +1,52 @@
+title: 'Config page: searching settings for ''type aliases'' finds nothing, though the three alias lists are there'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:42:22.767166+00:00
+modified: 2026-12-30T06:43:57.520159+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2370
+description: |-
+  Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `df5bdce93` (DEV-2370), and the same before it.
+
+  ## Cause
+
+  `collect()` in `view/components/ConfigSearch.vue` reads `.cfg-toggle`, `.field` and `.config-group`. `view/components/ConfigAliasSection.vue` is a `section.alias-section` with an `h4` title, so only the group "Branch aliases" is listed. "Status aliases" and "Priority aliases" are built the same way.
+
+  ## Done when
+
+  - [ ] Searching `type aliases`, `status aliases` and `priority aliases` lists each under its own name with its section, in global and project scope; picking one opens the section and scrolls to that list.
+  - [ ] The badge that says where a value comes from stays out of the result's name.
+  - [ ] The test "leaves no setting out of the search" in `view/__tests__/ConfigView.sections.spec.ts` covers the alias lists too, and fails before the fix.
+  - [ ] Other search results stay as they are.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T06:42:44.056326+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:42:50.158850+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T06:43:56.285053+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T06:43:57.520159+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

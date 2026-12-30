@@ -1,16 +1,16 @@
 title: 'lotar pull: the warning for an issue it can''t import doesn''t say which issue'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T05:48:04.361221+00:00
-modified: 2026-12-30T06:32:41.088028+00:00
+modified: 2026-12-30T06:40:18.020845+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2361
   - DEV-1984
+  - DEV-1523
 comments:
 - date: 2026-12-30T05:55:08.356521+00:00
   author: claude
@@ -92,9 +92,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52692789667'
+- date: 2026-12-30T06:40:07.976129+00:00
+  author: automation
+  text: DEV-2362 is on main (`@localtaskrepo/lotar` at `fd8506413`, `step lotar` at `09fd5cc7f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: fd85064139ca50fdd6a485cdfa172fe69511a0c3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25851912ccfb551111cf735713daa1d8dcad2262ca34cca3404ed397a7af53d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A490fa32e3e6d82dbeecb3a21d7fe179b73230d389b52f221949cc22e1206257d
+releases:
+- 34
 description: |-
   When a pull can't turn a new issue into a ticket, the command line and the JSON output give the reason but not the issue. On a remote with hundreds of issues you can't tell which one to fix. Found in spare pass DEV-2361 on `0.18.0-next.99`.
 
@@ -127,7 +139,8 @@ description: |-
 tags:
 - sync
 - spare
-- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T05:48:05.778943+00:00
   actor: claude
@@ -199,4 +212,42 @@ history:
   - field: tags
     old: sync, spare
     new: sync, spare, live-pending
+- at: 2026-12-30T06:40:04.248499+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T06:40:05.394463+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:40:09.245861+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T06:40:11.121052+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-30T06:40:13.662003+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T06:40:17.431228+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T06:40:18.020845+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
 fix_provider: claude

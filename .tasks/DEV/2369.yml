@@ -1,11 +1,11 @@
 title: Board grouped by priority shows high and High as two swimlanes, where lotar list and stats count them as one
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-30T06:14:58.000755+00:00
-modified: 2026-12-30T06:33:21.240253+00:00
+modified: 2026-12-30T06:43:08.068170+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -57,6 +57,39 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261230T061727.888Z-117
+- date: 2026-12-30T06:36:37.052315+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261230T063329.099Z-128
+- date: 2026-12-30T06:42:54.115320+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `high` and `High` now share one swimlane, as do type, assignee and custom field values. I found nothing to fix and filed no tickets.
+
+    - **Read**: the diff of `5355f847e`, this ticket, DEV-1930, DEV-2158, DEV-2184 and DEV-2193. A trial merge with `main` has no conflict. The original "Done when" points are unchanged; the fix agent only added settled details.
+    - **Test first**: on `main`'s code, 10 of the 11 new unit tests fail. The other one checks that versions stay apart, which was already so.
+    - **Rerun here**: 163 board unit tests and 16 board smoke tests pass.
+    - **Own browser check**: a scratch workspace with two projects, light and dark, at 1920, 1440 and 390 px. `High`/`high`/`HIGH`, `Örs`/`örs`/`ÖRS` and `UI`/`ui`/`Ui` each give one lane with the right count, also on the board of all projects. A ticket listing `UI, ui` shows once. No sideways scroll, no page errors, ticket files unchanged.
+    - **Screenshots**: the fix agent's set is complete and shows no visible problem.
+    - **Good to know**: an assignee lane can read `example amy` where `members` and `lotar stats` say `Example Amy`. This ticket asks for a stored spelling, so it isn't a finding.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: npm run test:ui:agent (13 board spec files)
+      result: passed
+    - command: npm run test:smoke:quick:agent (11 board smoke files)
+      result: passed
+    - command: npm run lint (Rust, workflow, machete and vulture parts)
+      result: not_run
+      reason: the branch changes no Rust, workflow or script
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: merge
+  job: job-20261230T063642.615Z-132
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A265f3ccd54353ded0e02abfc5dc65ff0dcb0564cbe3a559eadf5b00722c322d0
 - attachment: board-assignee-after-dark-1440.751625eb739b8755fe01637fafe5e7da.png
@@ -91,6 +124,7 @@ references:
 - attachment: viewport-board-priority-after-light-390.c81205f584740c8865217557657356a3.png
 - attachment: viewport-board-priority-before-dark-390.b1b21b46d163b1a232a4644c210a582a.png
 - attachment: viewport-board-priority-before-light-390.280839faae62bd0c4278629720ce1bdf.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1282b5c91c7d889a742688296e04d30923d039acae76f6c17a28792bc1b4276b
 description: |-
   On the board grouped by priority, a ticket saved as `high` gets its own swimlane next to `High`, so one priority shows as two groups with split counts.
 
@@ -182,4 +216,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-30T06:36:41.284331+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T06:40:14.155296+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1282b5c91c7d889a742688296e04d30923d039acae76f6c17a28792bc1b4276b
+- at: 2026-12-30T06:43:04.264229+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-30T06:43:08.068170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

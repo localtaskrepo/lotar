@@ -1,15 +1,17 @@
 title: 'Rule dialog: saving a rule with nested or mixed any/all conditions drops some or turns and into or'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T06:32:36.040506+00:00
-modified: 2026-12-30T06:33:59.454813+00:00
+modified: 2026-12-30T06:40:25.634159+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2368
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affbc2008cc98e15246e8d18a02e046cebbe1b99f2f564a5019b1e7f040fdfa61
 description: |-
   Saving a rule in the web rule editor can change what its conditions mean, without a warning. Found while doing DEV-2368; checked with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`), which reported no unsupported reason for any of these:
 
@@ -47,3 +49,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T06:40:23.684861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:40:25.634159+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affbc2008cc98e15246e8d18a02e046cebbe1b99f2f564a5019b1e7f040fdfa61

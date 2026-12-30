@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T06:15:06.348451+00:00
-modified: 2026-12-30T06:34:37.336655+00:00
+modified: 2026-12-30T06:42:34.848393+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2366
+  - DEV-2372
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
 description: |-
@@ -67,3 +68,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
+- at: 2026-12-30T06:42:34.848393+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2372"]}'
