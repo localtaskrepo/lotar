@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T12:20:34.306205+00:00
-modified: 2026-12-30T13:53:16.756515+00:00
+modified: 2026-12-30T13:57:03.881645+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -63,6 +63,30 @@ comments:
       reason: merge CI
     next: Merge through CI
   job: job-20261230T133504.208Z-43
+- date: 2026-12-30T13:57:02.491791+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2397` is in `main`.
+
+    - The lotar process that pushed `69b73fbe6bd5` to CI exited before this merge ended: waited for that commit's run again, without a new rebase
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `69b73fbe6bd5`: https://github.com/localtaskrepo/lotar/actions/runs/52761670759
+    - Fast-forwarded `main` to `69b73fbe6bd5`
+    - Amended the pending `.tasks` changes into the merged commit: `d4f870aa1124`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d4f870aa1
+      what: DEV-2397 lotar task edit --priority High with another field rewrites high as High and records a priority change
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52761670759'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52761670759'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52761670759'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0485f01708c488d8bfa46eec38f973ce95be5bc3e79846503ce9e7634e62b287
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a775ded83829d4976a417cc2badb24ac7a31c51b70b6d82fbc8b68071c49144
@@ -86,7 +110,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-30T12:20:39.810173+00:00
   actor: claude
@@ -163,4 +187,10 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-30T13:57:03.881645+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude

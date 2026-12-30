@@ -80,6 +80,10 @@ pub struct ScanRoots {
     naming_only: Option<PathBuf>,
     /// `naming_only` holds the tasks, so other scans count references from it.
     naming_only_has_tasks: bool,
+    /// The folder that holds the tasks when they are in no repository
+    /// (DEV-2399). Without `roots`, files in the repositories below it count
+    /// from it; with them, a scan only leaves such a reference alone.
+    tasks_folder: Option<PathBuf>,
     /// References may also count from the working folder.
     working_folder: bool,
 }
@@ -91,19 +95,21 @@ impl ScanRoots {
         let working = working_repo();
         let tasks = crate::workspace::code_repo_root(tasks_dir);
         let working_folder = working.is_none();
+        let tasks_folder = if tasks.is_none() { folder_of_tasks(tasks_dir) } else { None };
         let (roots, naming_only) = match (working, tasks) {
             (Some(working), Some(tasks)) if is_inside(&tasks, &working) => (vec![tasks, working], None),
             (Some(working), tasks) => (vec![working], tasks),
             (None, tasks) => (tasks.into_iter().collect(), None),
         };
-        Self { roots, naming_only, naming_only_has_tasks: true, working_folder }
+        Self { roots, naming_only, naming_only_has_tasks: true, tasks_folder, working_folder }
     }
 
     /// For a server: the repository of the project's tasks. The folder the
     /// server runs in may belong to another project.
     pub fn for_project(tasks_dir: &Path) -> Self {
         let roots: Vec<PathBuf> = crate::workspace::code_repo_root(tasks_dir).into_iter().collect();
-        Self { working_folder: roots.is_empty(), roots, naming_only: working_repo(), naming_only_has_tasks: false }
+        let tasks_folder = if roots.is_empty() { folder_of_tasks(tasks_dir) } else { None };
+        Self { working_folder: roots.is_empty(), roots, naming_only: working_repo(), naming_only_has_tasks: false, tasks_folder }
     }
 
     /// The path of a scanned file in code references, findings and titles. A
@@ -137,7 +143,14 @@ impl ScanRoots {
         let real = std::fs::canonicalize(&given).ok()?;
         // Behind a symlink, `..` is the parent of the folder the link names.
         let file = Some(without_dots(&given)).filter(|file| std::fs::canonicalize(file).is_ok_and(|same| same == real)).unwrap_or(real);
-        self.roots.iter().chain(&self.naming_only).find_map(|root| crate::utils::git::repo_relative_path(root, &file))
+        let in_repository = || crate::utils::git::find_repo_root(&file).is_some();
+        let folder = self.counting_folder().filter(|_| in_repository());
+        self.roots.iter().chain(folder).chain(&self.naming_only).find_map(|root| crate::utils::git::repo_relative_path(root, &file))
+    }
+
+    /// The tasks' folder when references are looked up from it.
+    fn counting_folder(&self) -> Option<&PathBuf> {
+        self.tasks_folder.as_ref().filter(|_| self.roots.is_empty())
     }
 
     /// The repositories references are looked up in.
@@ -148,13 +161,14 @@ impl ScanRoots {
     /// The files the path of a reference may name, the likeliest first.
     pub fn candidates(&self, reference: &str) -> Vec<PathBuf> {
         let working = self.working_folder.then(|| PathBuf::from(reference));
-        self.roots.iter().map(|root| root.join(reference)).chain(working).collect()
+        let folder = self.counting_folder().map(|folder| folder.join(reference));
+        self.roots.iter().map(|root| root.join(reference)).chain(working).chain(folder).collect()
     }
 
     /// The file the path of a reference names in the repository that only
-    /// names files.
+    /// names files, else in the tasks' folder.
     pub fn named_elsewhere(&self, reference: &str) -> Option<PathBuf> {
-        self.naming_only.as_ref().map(|root| root.join(reference))
+        self.naming_only.as_ref().or(self.tasks_folder.as_ref()).map(|root| root.join(reference))
     }
 
     /// Every place the path of a reference may count from, whether or not a
@@ -163,6 +177,11 @@ impl ScanRoots {
         let elsewhere = self.named_elsewhere(reference).filter(|_| self.naming_only_has_tasks);
         self.candidates(reference).into_iter().chain(elsewhere).collect()
     }
+}
+
+/// The folder that holds the tasks folder, as an absolute path.
+fn folder_of_tasks(tasks_dir: &Path) -> Option<PathBuf> {
+    Some(without_dots(&std::path::absolute(tasks_dir).ok()?).parent()?.to_path_buf())
 }
 
 fn working_repo() -> Option<PathBuf> {

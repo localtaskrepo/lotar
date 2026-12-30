@@ -155,11 +155,12 @@ A code reference counts from the root of one repository, also for files in a rep
 | Run inside a repository | The root of that repository: from the outer root, `vendor/sub/a.ts`; run inside `vendor/sub`, `a.ts`. A git worktree is a repository of its own here, also one inside the main checkout |
 | `--tasks-dir` names tasks in a repository inside the current one | The root of the tasks' repository; its other files count from the current repository |
 | `--tasks-dir` from outside any repository | The root of the tasks' repository |
-| REST scan and Scan page | The root of the repository of the project's tasks, whatever folder the server runs in |
+| Run outside any repository, and the tasks are in none either | For files in the repositories below it, the folder that holds the tasks folder: with `w/.tasks` and the repository `w/api`, `api/a.ts` |
+| REST scan and Scan page | The root of the repository of the project's tasks, else the folder that holds the tasks folder as above, whatever folder the server runs in |
 
-A file outside these repositories counts from the root of its own repository when given by an absolute path; given by a relative path, it keeps the path as given.
+Any other file counts from the root of its own repository when given by an absolute path; given by a relative path, or in no repository, it keeps the path as given.
 
-When a file outside the tasks' repository would get the same path as another file, it counts from the root of the tasks' repository, for example `../../a.ts`. When a reference fits a place in more than one of these repositories (or the current folder), `--reanchor` looks in each and removes it only when none has the ID. A scan of given paths keeps it unless the paths cover all these places, as the comment may have moved outside them; `--reanchor` without paths removes it.
+When a file outside the tasks' repository would get the same path as another file, it counts from the root of the tasks' repository, for example `../../a.ts`. When a reference fits more than one of these places (or the current folder), `--reanchor` looks in each and removes it only when none has the ID. A scan of given paths keeps it unless the paths cover all these places, as the comment may have moved outside them; `--reanchor` without paths removes it.
 
 ## Signal words & supported files
 
