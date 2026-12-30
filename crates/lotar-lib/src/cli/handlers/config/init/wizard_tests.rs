@@ -1,8 +1,11 @@
 //! DEV-1973: the wizard's questions follow the project being set up.
 
-use super::{ConfigHandler, Terminal};
+use super::builder::InitOverrides;
+use super::scaffolds::ScaffoldPlan;
+use super::{ConfigHandler, Terminal, WizardInputs, wizard as wizard_module};
 use crate::cli::ConfigInitArgs;
 use crate::cli::handlers::config::{PRESETS, TEMPLATES};
+use crate::config::types::GlobalConfig;
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use clap::Parser;
@@ -189,4 +192,19 @@ fn another_workflow_replaces_the_flags_template_but_not_with() {
 #[test]
 fn an_unknown_workflow_is_refused() {
     wizard(&[], &[("Workflow", "scrum")]).refused(&["'scrum'", "agent-team"]);
+}
+
+/// DEV-2416: the dry run shows this name.
+#[test]
+fn the_wizard_returns_the_name_of_the_chosen_template() {
+    for (answer, expected) in [("Agent-Team", "agent-team"), ("jira", "jira"), ("", "github")] {
+        let mut script = Script { screen: Rc::default(), answers: vec![("Workflow", answer.into())] };
+        let mut terminal = Terminal { input: &mut BufReader::new(script.clone()), output: &mut script };
+        let overrides = InitOverrides::default();
+        let inputs = WizardInputs { project_name: None, prefix: None, template: "github", overrides: &overrides, scaffolds: ScaffoldPlan::default() };
+        let renderer = OutputRenderer::new(OutputFormat::Text, LogLevel::Error);
+        let preview = |_: &str, _, _: &ScaffoldPlan| Ok(crate::config::resolution::preview_base_resolved(&GlobalConfig::default()));
+        let outcome = wizard_module::run(&mut terminal, inputs, preview, &renderer).expect("answers are valid");
+        assert_eq!(outcome.template, expected, "{answer}");
+    }
 }

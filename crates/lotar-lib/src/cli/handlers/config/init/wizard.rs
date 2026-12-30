@@ -17,6 +17,8 @@ use crate::output::OutputRenderer;
 pub struct WizardOutcome {
     pub project_name: String,
     pub prefix: Option<String>,
+    /// The chosen workflow's name, as `lotar config templates` lists it.
+    pub template: &'static str,
     pub workflow: WorkflowPreset,
     pub scaffolds: ScaffoldPlan,
     /// Only what was answered; the flags are not in here.
@@ -26,8 +28,8 @@ pub struct WizardOutcome {
 pub struct WizardInputs<'a> {
     pub project_name: Option<String>,
     pub prefix: Option<String>,
-    /// `--workflow` as given: a preset or a template.
-    pub workflow: &'a str,
+    /// The name of the `--workflow` preset or template.
+    pub template: &'static str,
     pub overrides: &'a InitOverrides,
     /// `--with`, without the scaffolds of the `--workflow` template.
     pub scaffolds: ScaffoldPlan,
@@ -58,10 +60,8 @@ pub fn run(
     let prefix = if prefix_raw.is_empty() { None } else { Some(prefix_raw.to_ascii_uppercase()) };
 
     let names = workflow_names();
-    let given = inputs.workflow.trim();
-    let default_workflow = names.iter().find(|name| name.eq_ignore_ascii_case(given)).copied().unwrap_or("default");
-    let answer = prompt(terminal, &format!("Workflow ({}) [{}]", names.join("/"), default_workflow), default_workflow)?;
-    let (workflow, implicit_scaffolds) = resolve_template_alias(&answer)?;
+    let answer = prompt(terminal, &format!("Workflow ({}) [{}]", names.join("/"), inputs.template), inputs.template)?;
+    let (template, workflow, implicit_scaffolds) = resolve_template_alias(&answer)?;
 
     // Asked before the priority: an agent scaffold brings its own priorities.
     let mut scaffolds = merge_scaffolds(inputs.scaffolds, implicit_scaffolds);
@@ -93,7 +93,7 @@ pub fn run(
         }
     }
 
-    Ok(WizardOutcome { project_name, prefix, workflow, scaffolds, answers })
+    Ok(WizardOutcome { project_name, prefix, template, workflow, scaffolds, answers })
 }
 
 /// The trimmed answer to `label`, or `default` for a blank one.

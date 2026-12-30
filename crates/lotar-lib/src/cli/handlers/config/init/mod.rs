@@ -55,9 +55,8 @@ impl ConfigHandler {
             )));
         }
 
-        // Resolve workflow / template alias → workflow + implicit scaffolds.
-        let raw_workflow = args.workflow.as_deref().unwrap_or("default");
-        let (workflow, implicit_scaffolds) = resolve_template_alias(raw_workflow)?;
+        // Resolve workflow / template alias → template name + workflow + implicit scaffolds.
+        let (template, workflow, implicit_scaffolds) = resolve_template_alias(args.workflow.as_deref().unwrap_or("default"))?;
 
         // Parse --with.
         let with = ScaffoldPlan::parse(&args.with)?;
@@ -68,14 +67,14 @@ impl ConfigHandler {
 
         // Global init: minimal prompts, write global config only.
         if args.global {
-            return init_global(&tasks_root, renderer, args, workflow, &overrides, &scaffolds);
+            return init_global(&tasks_root, renderer, args, template, workflow, &overrides, &scaffolds);
         }
 
         // Project init: figure out project name + prefix.
         let detected = crate::project::detect_project_name();
         let prefix = args.prefix.as_ref().map(|p| p.to_ascii_uppercase());
         let outcome = if let Some(terminal) = terminal.filter(|_| !args.yes && args.project.is_none()) {
-            let inputs = WizardInputs { project_name: detected, prefix, workflow: raw_workflow, overrides: &overrides, scaffolds: with };
+            let inputs = WizardInputs { project_name: detected, prefix, template, overrides: &overrides, scaffolds: with };
             // The config the answers so far lead to, as the new project will resolve it.
             let preview = |project_name: &str, workflow, scaffolds: &ScaffoldPlan| -> LoTaRResult<ResolvedConfig> {
                 validate_init_path(&tasks_root, None)?;
@@ -89,6 +88,7 @@ impl ConfigHandler {
             WizardOutcome {
                 project_name: args.project.clone().or(detected).unwrap_or_else(|| "default".to_string()),
                 prefix,
+                template,
                 workflow,
                 scaffolds,
                 answers: InitOverrides::default(),
@@ -138,7 +138,7 @@ impl ConfigHandler {
             plan.project_config(&crate::utils::paths::project_config_path(&tasks_root, &prefix));
             plan.default_project(&global_config_path, existing_global.as_ref(), &prefix);
             plan.scaffolds(&tasks_root, Some(&prefix), &scaffolds, args.force);
-            plan.emit(renderer, outcome.workflow.label(), Some(&prefix));
+            plan.emit(renderer, outcome.template, Some(&prefix));
             scaffolds::writes_automation(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)
         } else {
             with_config_lock(&tasks_root, &ConfigScope::Project(prefix.clone()), || {
@@ -191,6 +191,7 @@ fn init_global(
     tasks_root: &Path,
     renderer: &OutputRenderer,
     args: &crate::cli::ConfigInitArgs,
+    template: &str,
     workflow: WorkflowPreset,
     overrides: &InitOverrides,
     scaffolds: &ScaffoldPlan,
@@ -218,7 +219,7 @@ fn init_global(
         let mut plan = InitPlan::default();
         plan.global_config(&global_path);
         plan.scaffolds(tasks_root, None, scaffolds, args.force);
-        plan.emit(renderer, workflow.label(), None);
+        plan.emit(renderer, template, None);
         scaffolds::writes_automation(tasks_root, None, scaffolds, args.force, renderer)
     } else {
         with_config_lock(tasks_root, &ConfigScope::Global, || {
@@ -402,37 +403,24 @@ fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> LoTaRResult<InitOverrid
     Ok(o)
 }
 
-/// Translate a raw workflow / template name into a workflow preset plus any
-/// implicit scaffolds (agent-pipeline etc.).
-fn resolve_template_alias(raw: &str) -> LoTaRResult<(WorkflowPreset, ScaffoldPlan)> {
+/// Translate a raw workflow / template name into its name as `lotar config templates`
+/// lists it, a workflow preset and any implicit scaffolds (agent-pipeline etc.).
+fn resolve_template_alias(raw: &str) -> LoTaRResult<(&'static str, WorkflowPreset, ScaffoldPlan)> {
+    let agents = |automation, agents| ScaffoldPlan { automation, agents, sync_remotes: vec![] };
+    let sync = |sync_remotes| ScaffoldPlan { sync_remotes, ..ScaffoldPlan::default() };
     let lower = raw.trim().to_ascii_lowercase();
-    match lower.as_str() {
-        "default" | "" => Ok((WorkflowPreset::Default, ScaffoldPlan::default())),
-        "agile" => Ok((WorkflowPreset::Agile, ScaffoldPlan::default())),
-        "kanban" => Ok((WorkflowPreset::Kanban, ScaffoldPlan::default())),
-        "agent-pipeline" => {
-            Ok((WorkflowPreset::Default, ScaffoldPlan { automation: AutomationScaffold::Pipeline, agents: AgentsScaffold::Pipeline, sync_remotes: vec![] }))
-        }
-        "agent-reviewed" => {
-            Ok((WorkflowPreset::Default, ScaffoldPlan { automation: AutomationScaffold::Reviewed, agents: AgentsScaffold::Reviewed, sync_remotes: vec![] }))
-        }
-        "agent-team" => {
-            Ok((WorkflowPreset::Default, ScaffoldPlan { automation: AutomationScaffold::Team, agents: AgentsScaffold::Team, sync_remotes: vec![] }))
-        }
-        "jira" => Ok((
-            WorkflowPreset::Default,
-            ScaffoldPlan { automation: AutomationScaffold::None, agents: AgentsScaffold::None, sync_remotes: vec![SyncRemote::Jira] },
-        )),
-        "github" => Ok((
-            WorkflowPreset::Default,
-            ScaffoldPlan { automation: AutomationScaffold::None, agents: AgentsScaffold::None, sync_remotes: vec![SyncRemote::GitHub] },
-        )),
-        "jira-github" => Ok((
-            WorkflowPreset::Default,
-            ScaffoldPlan { automation: AutomationScaffold::None, agents: AgentsScaffold::None, sync_remotes: vec![SyncRemote::Jira, SyncRemote::GitHub] },
-        )),
-        other => Err(format!("Unknown workflow/template '{other}'. Supported: {}.", workflow_names().join(", ")).into()),
-    }
+    Ok(match lower.as_str() {
+        "default" | "" => ("default", WorkflowPreset::Default, ScaffoldPlan::default()),
+        "agile" => ("agile", WorkflowPreset::Agile, ScaffoldPlan::default()),
+        "kanban" => ("kanban", WorkflowPreset::Kanban, ScaffoldPlan::default()),
+        "agent-pipeline" => ("agent-pipeline", WorkflowPreset::Default, agents(AutomationScaffold::Pipeline, AgentsScaffold::Pipeline)),
+        "agent-reviewed" => ("agent-reviewed", WorkflowPreset::Default, agents(AutomationScaffold::Reviewed, AgentsScaffold::Reviewed)),
+        "agent-team" => ("agent-team", WorkflowPreset::Default, agents(AutomationScaffold::Team, AgentsScaffold::Team)),
+        "jira" => ("jira", WorkflowPreset::Default, sync(vec![SyncRemote::Jira])),
+        "github" => ("github", WorkflowPreset::Default, sync(vec![SyncRemote::GitHub])),
+        "jira-github" => ("jira-github", WorkflowPreset::Default, sync(vec![SyncRemote::Jira, SyncRemote::GitHub])),
+        other => return Err(format!("Unknown workflow/template '{other}'. Supported: {}.", workflow_names().join(", ")).into()),
+    })
 }
 
 /// Every name `--workflow` takes, as `lotar config templates` lists them.

@@ -189,7 +189,7 @@ fn json_output_is_one_object_with_the_planned_paths() {
     let project = plan(tmp.path(), &["--project=frontend", "--workflow=agent-team", "--with=sync:jira"]);
     assert_eq!(project["status"], "success");
     assert_eq!(project["dry_run"], true);
-    assert_eq!(project["workflow"], "default");
+    assert_eq!(project["workflow"], "agent-team");
     assert_eq!(project["prefix"], "FRON");
     assert_eq!(
         actions(&project),
@@ -279,6 +279,32 @@ fn init_shows_each_finding_with_one_sign() {
                 .filter_map(|line| serde_json::from_str::<Value>(line).ok())
                 .any(|item| item["status"] == status && item["message"].as_str().is_some_and(|message| message.starts_with(field)));
             assert!(shown, "{args:?} {dry_run:?}: {json}");
+        }
+    }
+}
+
+/// DEV-2416: the preview names the template chosen, not the preset it builds on.
+#[test]
+fn a_dry_run_names_the_chosen_template() {
+    let tmp = TempDir::new().unwrap();
+    let listed: Value = serde_json::from_slice(&ok(tmp.path(), &["config", "templates", "--format=json"]).stdout).unwrap();
+    let names: Vec<String> =
+        ["presets", "templates"].iter().flat_map(|key| listed[key].as_array().unwrap()).map(|item| item["name"].as_str().unwrap().to_string()).collect();
+    assert_eq!(names.len(), 9, "{listed}");
+
+    let mut cases = vec![(None, "default".to_string()), (Some("Agent-Team".to_string()), "agent-team".to_string())];
+    cases.extend(names.into_iter().map(|name| (Some(name.clone()), name)));
+    for (given, name) in cases {
+        let flag = given.map(|given| format!("--workflow={given}"));
+        for (scope, line) in
+            [("--project=app", format!("DRY RUN — workflow '{name}', prefix 'APP'")), ("--global", format!("DRY RUN — global workflow '{name}'"))]
+        {
+            let args: Vec<&str> = [scope].into_iter().chain(flag.as_deref()).collect();
+            let text = dry_ok(tmp.path(), &args);
+            assert!(format!("{}{}", stdout(&text), stderr(&text)).contains(&line), "{args:?}: {text:?}");
+            let json = dry_ok(tmp.path(), &[&args[..], &["--format=json"]].concat());
+            let json: Value = serde_json::from_slice(&json.stdout).unwrap();
+            assert_eq!(json["workflow"], name.as_str(), "{args:?}");
         }
     }
 }

@@ -337,13 +337,3 @@ pub enum WorkflowPreset {
     Agile,
     Kanban,
 }
-
-impl WorkflowPreset {
-    pub fn label(&self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Agile => "agile",
-            Self::Kanban => "kanban",
-        }
-    }
-}

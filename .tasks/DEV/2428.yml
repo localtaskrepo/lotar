@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T15:41:23.797417+00:00
-modified: 2026-12-30T15:55:54.797340+00:00
+modified: 2026-12-30T16:46:45.862753+00:00
 effort: 1.69pt
 relationships:
   related:
@@ -70,6 +70,33 @@ comments:
       reason: no page, component or style changes; the merge runs them
     next: Merge
   job: job-20261230T155221.661Z-36
+- date: 2026-12-30T16:46:44.650005+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2428` is in `main`.
+
+    - Rebased `agent/DEV-2428` onto `main` (`adc111d340b7`): `af2a5bfa906c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 30 min on `af2a5bfa906c`: https://github.com/localtaskrepo/lotar/actions/runs/52789661878
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2428` onto `main` (`dccff6729a21`): `fab8a2910a84`
+    - The CI run passed on `af2a5bfa906c`, and the rebase onto `main` was clean: `fab8a2910a84` landed without a new run
+    - Fast-forwarded `main` to `fab8a2910a84`
+    - Amended the pending `.tasks` changes into the merged commit: `184fdda94b83`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 184fdda94
+      what: 'DEV-2428 Functions only tests call: 4 in the web UI and 6 in Rust look like app code, and lint doesn''t report them'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789661878, on `af2a5bfa906c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789661878, on `af2a5bfa906c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789661878, on `af2a5bfa906c` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34be6c5c1f3328d47fe51a85af3a0dd90411fe61d7974d8fbb15b9a4ec9338f5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e862d329c5f1bfd78945aa50b6ab39adf187c1e49f3960aaf0128abb2cb6845
@@ -103,6 +130,7 @@ description: |-
   - [x] `npm run lint` and the tests for the changed files pass
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-30T15:41:24.680866+00:00
   actor: claude
@@ -198,4 +226,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-30T16:46:45.862753+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
