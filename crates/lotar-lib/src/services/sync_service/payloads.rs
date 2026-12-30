@@ -99,6 +99,8 @@ pub(super) struct JiraIssuePayload {
     pub(super) desired_status: Option<String>,
     /// Fields holding free text, compared with their case; others hold names.
     pub(super) text_fields: HashSet<String>,
+    /// Fields holding a date and time, compared as moments.
+    pub(super) moment_fields: HashSet<String>,
 }
 
 impl JiraIssuePayload {
@@ -144,6 +146,10 @@ pub(super) fn build_jira_payload(
             continue;
         }
         apply_jira_field(&mut payload.fields, &task.id, &remote_field, &value, client, lookup, warnings);
+        // Equal to itself: a full date and time. Other values need no field kind.
+        if same_moment(&value, &value) && client.is_some_and(|client| jira_field_kind(client, &remote_field, lookup) == Ok(JiraFieldKind::DateTime)) {
+            payload.moment_fields.insert(remote_field.clone());
+        }
         if payload.fields.get(&remote_field).is_some_and(|sent| is_jira_text_field(local_key, &remote_field, sent, &detail)) {
             payload.text_fields.insert(remote_field);
         }
@@ -408,6 +414,7 @@ pub(super) fn filter_jira_payload_against_issue(issue: &JsonValue, payload: &mut
         let is_version = matches!(field.to_ascii_lowercase().as_str(), "fixversions" | "versions");
         let matches = match (desired.as_ref(), current.as_ref()) {
             (Some(desired), Some(current)) if is_version => version_values_match(desired, current),
+            (Some(desired), Some(current)) if payload.moment_fields.contains(field) && same_moment(desired, current) => true,
             (Some(desired), Some(current)) if payload.text_fields.contains(field) => text_values_match(field, desired, current),
             (Some(desired), Some(current)) => field_values_match(desired, current),
             _ => false,

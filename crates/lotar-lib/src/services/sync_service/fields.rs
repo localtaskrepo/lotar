@@ -125,6 +125,16 @@ pub(super) fn same_number(a: &FieldValue, b: &FieldValue) -> bool {
     number(a).is_some_and(|a| number(b) == Some(a))
 }
 
+/// Whether two values are the same moment, whatever their UTC offset. False
+/// unless both are one full date and time with an offset.
+pub(super) fn same_moment(a: &FieldValue, b: &FieldValue) -> bool {
+    let moment = |value: &FieldValue| match value.to_list_value().as_slice() {
+        [text] => time::parse_rfc3339(text).ok(),
+        _ => None,
+    };
+    moment(a).is_some_and(|a| moment(b) == Some(a))
+}
+
 /// Version names compare without a leading `v`, which a pull drops.
 pub(super) fn version_values_match(a: &FieldValue, b: &FieldValue) -> bool {
     let unprefixed = |value: &FieldValue| FieldValue::List(value.to_list_value().iter().map(|name| without_version_prefix(name).to_string()).collect());

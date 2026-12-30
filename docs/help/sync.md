@@ -238,7 +238,8 @@ Besides the fields named above, these kinds of Jira field sync, custom fields in
 | Text (single line), URL | text | |
 | Paragraph text (several lines), Environment | Markdown-style text | Converted like a description: see [Jira and GitHub notes](#jira-and-github-notes) for what is kept. |
 | Number | number | `5` and `5.0` are the same number. |
-| Date, date and time | text | Write it the way Jira does, such as `2026-12-26`. |
+| Date | text | Write it the way Jira does, such as `2026-12-26`. |
+| Date and time | text | Write it the way Jira does, such as `2026-12-26T10:00:00.000+0000`. The same moment with another UTC offset, or without the milliseconds, counts as equal: a push doesn't send it, and a pull keeps the task's spelling. |
 | Select, radio buttons | the option's name | |
 | Multi-select, checkboxes | list of option names | `add` works here too. |
 | Components | list of component names | `add` works here too. |

@@ -32,6 +32,11 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
     // Used to store pulled values the way task writes do.
     let config = crate::config::resolution::config_for_project(&resolver.path, Some(project)).ok();
 
+    // Lists the site's fields at most once per pull. When that fails, the kind
+    // is unknown and the pull takes Jira's text.
+    let mut lookup = LookupCache::default();
+    let mut is_datetime = |field: &str| jira_field_kind(client, field, &mut lookup) == Ok(JiraFieldKind::DateTime);
+
     if let Some(task_id) = task_id {
         let trimmed = task_id.trim();
         if trimmed.is_empty() {
@@ -69,7 +74,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
             }
         };
 
-        let update = build_task_update_from_issue(remote.provider, remote, &issue, Some(&existing), config.as_ref(), warnings);
+        let update = build_task_update_from_issue(remote.provider, remote, &issue, Some(&existing), config.as_ref(), &mut is_datetime, warnings);
         if task_update_is_empty(&update) {
             recorder.record(
                 SyncEntryStatus::Skipped,
@@ -234,7 +239,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 );
                 continue;
             }
-            let update = build_task_update_from_issue(remote.provider, remote, &issue, existing.as_ref(), config.as_ref(), warnings);
+            let update = build_task_update_from_issue(remote.provider, remote, &issue, existing.as_ref(), config.as_ref(), &mut is_datetime, warnings);
             if task_update_is_empty(&update) {
                 recorder.record(
                     SyncEntryStatus::Skipped,
@@ -388,9 +393,10 @@ pub(super) fn build_task_update_from_issue(
     issue: &JsonValue,
     existing: Option<&TaskDTO>,
     config: Option<&crate::config::types::ResolvedConfig>,
+    is_datetime: &mut dyn FnMut(&str) -> bool,
     warnings: &mut Vec<String>,
 ) -> TaskUpdate {
-    let mut local = map_issue_to_local_fields(provider, remote, issue, existing, config, warnings);
+    let mut local = map_issue_to_local_fields(provider, remote, issue, existing, config, is_datetime, warnings);
     // A version field stores milestone `v0.15.0` as `0.15.0`; normalised
     // here, an unchanged remote value is no change. A value the field
     // rejects is left for the task update to report.
@@ -478,7 +484,7 @@ pub(super) fn build_task_create_from_issue(
     config: Option<&crate::config::types::ResolvedConfig>,
     warnings: &mut Vec<String>,
 ) -> LoTaRResult<TaskCreate> {
-    let local = map_issue_to_local_fields(provider, remote, issue, None, config, warnings);
+    let local = map_issue_to_local_fields(provider, remote, issue, None, config, &mut |_| false, warnings);
     let title = local.title.or_else(|| default_title_from_issue(provider, issue));
     let Some(title) = title.map(single_line_title) else {
         return Err(LoTaRError::ValidationError("Remote issue missing title".to_string()));

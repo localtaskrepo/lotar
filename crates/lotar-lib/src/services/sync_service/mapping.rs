@@ -9,6 +9,7 @@ pub(super) fn map_issue_to_local_fields(
     issue: &JsonValue,
     existing: Option<&TaskDTO>,
     config: Option<&crate::config::types::ResolvedConfig>,
+    is_datetime: &mut dyn FnMut(&str) -> bool,
     warnings: &mut Vec<String>,
 ) -> LocalFieldValues {
     let mut out = LocalFieldValues::default();
@@ -65,6 +66,17 @@ pub(super) fn map_issue_to_local_fields(
         if let Some(value) = mapped {
             // A local `5.0` or `5` stays as written while Jira has that number.
             if raw.is_some_and(JsonValue::is_number) && existing_value.as_ref().is_some_and(|existing| same_number(existing, &value)) {
+                continue;
+            }
+            // So does a date and time while Jira has that moment. Asking for
+            // the field's kind can take a request, so it comes last.
+            if raw.is_some()
+                && existing_value.as_ref().is_some_and(|existing| {
+                    let sent = map_local_value(&detail, existing.clone());
+                    !field_values_match(existing, &value) && same_moment(&sent, &value)
+                })
+                && is_datetime(&remote_field)
+            {
                 continue;
             }
             let is_text = match provider {
@@ -557,7 +569,7 @@ mod sync_mapping_tests {
             ]
         });
 
-        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, None, None, &mut Vec::new());
+        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, None, None, &mut |_| false, &mut Vec::new());
         assert_eq!(update.task_type.unwrap().to_string(), "Feature");
         assert_eq!(update.priority.unwrap().to_string(), "Medium");
     }
@@ -586,7 +598,7 @@ mod sync_mapping_tests {
         let mut existing = sample_task();
         existing.status = TaskStatus::from("Todo");
 
-        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, Some(&existing), None, &mut Vec::new());
+        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, Some(&existing), None, &mut |_| false, &mut Vec::new());
         assert!(update.status.is_none());
     }
 

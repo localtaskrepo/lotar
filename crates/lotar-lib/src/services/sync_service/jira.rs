@@ -376,8 +376,9 @@ pub(super) enum JiraFieldKind {
     Text,
     /// Text of several lines, which Jira takes as a document.
     Paragraphs,
-    /// A date, or a date and time.
     Date,
+    /// A date and time, which Jira returns with a UTC offset of its own.
+    DateTime,
     Number,
     Select,
     MultiSelect,
@@ -393,7 +394,8 @@ impl JiraFieldKind {
             ("string", _) => Ok(Self::Text),
             // Jira gives the epic link no type; it takes the epic's key.
             ("any", _) if text("custom").ends_with(":gh-epic-link") => Ok(Self::Text),
-            ("date" | "datetime", _) => Ok(Self::Date),
+            ("date", _) => Ok(Self::Date),
+            ("datetime", _) => Ok(Self::DateTime),
             ("number", _) => Ok(Self::Number),
             ("option", _) => Ok(Self::Select),
             ("array", "option") => Ok(Self::MultiSelect),

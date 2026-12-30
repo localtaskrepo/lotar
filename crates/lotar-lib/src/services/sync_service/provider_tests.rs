@@ -2299,6 +2299,7 @@ mod jira_field_kinds {
             {"id": "customfield_6", "name": "Marks", "schema": {"type": "array", "items": "string"}},
             {"id": "customfield_7", "name": "Start", "schema": {"type": "date"}},
             {"id": "customfield_8", "name": "Epic Link", "schema": {"type": "any", "custom": "com.pyxis.greenhopper.jira:gh-epic-link"}},
+            {"id": "customfield_10", "name": "When", "schema": {"type": "datetime"}},
             {"id": "customfield_9", "name": "Story", "schema": {"type": "string", "custom": "com.atlassian.jira.plugin.system.customfieldtypes:textarea"}},
             {"id": "environment", "name": "Environment", "schema": {"type": "string", "system": "environment"}},
             {"id": "components", "name": "Components", "schema": {"type": "array", "items": "component", "system": "components"}},
@@ -2479,6 +2480,76 @@ mod jira_field_kinds {
         }
         let setup = Setup::new(None, &[("points", json!("2.5"))]);
         assert_eq!(setup.push(&site(json!({"customfield_3": 5}), ok(field_list()))).0, json!({"customfield_3": 2.5}));
+    }
+
+    /// A task whose `notes` holds `local`, mapped to the field `field` of an issue that has `remote` there.
+    fn notes_in(field: &str, local: &JsonValue, remote: &str) -> (Setup, MockApi) {
+        let mut setup = Setup::new(None, &[("notes", local.clone())]);
+        setup.detail("notes").field = Some(field.into());
+        (setup, site(json!({field: remote}), ok(field_list())))
+    }
+
+    /// DEV-2410: Jira returns a date and time with the site's UTC offset.
+    #[test]
+    fn the_same_moment_with_another_offset_is_no_change() {
+        let remote = "2026-12-26T11:00:00.000+0100";
+        for local in ["2026-12-26T10:00:00.000+0000", "2026-12-26T10:00:00Z", "2026-12-26T11:00:00+01:00", "2026-12-26T05:00:00-0500"] {
+            let (setup, api) = notes_in("customfield_10", &json!(local), remote);
+            setup.assert_push_has_nothing_to_send(&api);
+            assert_eq!(setup.run(&api, SyncDirection::Pull), ("No changes to apply".to_string(), Vec::new()), "{local}");
+            assert_eq!(setup.pull(&api).0, json!({"notes": local}), "the local spelling stays");
+        }
+
+        let (mut setup, api) = notes_in("customfield_10", &json!("kickoff"), remote);
+        setup.detail("notes").values.insert("kickoff".into(), "2026-12-26T10:00:00Z".into());
+        setup.assert_push_has_nothing_to_send(&api);
+        assert_eq!(setup.pull(&api).0, json!({"notes": "kickoff"}), "a name in `values` stays too");
+    }
+
+    #[test]
+    fn another_moment_is_a_change() {
+        let remote = "2026-12-26T10:00:00.000+0100";
+        for local in ["2026-12-26T10:00:00.000+0000", "2026-12-26T09:00:00.001Z"] {
+            let (setup, api) = notes_in("customfield_10", &json!(local), remote);
+            assert_eq!(setup.pull(&api), (json!({"notes": remote}), Vec::new()));
+            let (setup, api) = notes_in("customfield_10", &json!(local), remote);
+            assert_eq!(setup.push(&api), (json!({"customfield_10": local}), Vec::new()));
+        }
+    }
+
+    /// Only a full date and time in a field of that kind is compared as a moment.
+    #[test]
+    fn other_dates_and_texts_are_compared_as_text() {
+        for (field, local, remote) in [
+            ("customfield_4", "2026-12-26T10:00:00Z", "2026-12-26T11:00:00.000+0100"),
+            ("customfield_7", "2026-12-26", "2026-12-27"),
+            ("customfield_10", "2026-12-26", "2026-12-26T00:00:00.000+0000"),
+            ("customfield_10", "2026-12-26T10:00:00", "2026-12-26T10:00:00.000+0000"),
+        ] {
+            let (setup, api) = notes_in(field, &json!(local), remote);
+            assert_eq!(setup.push(&api), (json!({field: local}), Vec::new()), "{field} {local}");
+            let (setup, api) = notes_in(field, &json!(local), remote);
+            assert_eq!(setup.pull(&api), (json!({"notes": remote}), Vec::new()), "{field} {local}");
+        }
+        let (setup, api) = notes_in("customfield_7", &json!("2026-12-26"), "2026-12-26");
+        setup.assert_push_has_nothing_to_send(&api);
+        assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
+    }
+
+    /// A pull asks for the kinds only when the same moment is written in two ways.
+    #[test]
+    fn a_pull_lists_the_jira_fields_only_to_tell_a_moment_from_text() {
+        let remote = "2026-12-26T11:00:00.000+0100";
+        for (local, listings) in [(remote, 0), ("2026-12-26T11:00:00Z", 0), ("2026-12-26T10:00:00Z", 1)] {
+            let (setup, api) = notes_in("customfield_10", &json!(local), remote);
+            setup.pull(&api);
+            assert_eq!(api.count(|request| request.path.starts_with("/rest/api/3/field")), listings, "{local}");
+        }
+
+        // Without the kinds, a pull takes Jira's text.
+        let setup = Setup::new(None, &[("notes", json!("2026-12-26T10:00:00Z"))]);
+        let api = site(json!({"customfield_4": remote}), (500, json!({"message": "down"})));
+        assert_eq!(setup.pull(&api), (json!({"notes": remote}), Vec::new()));
     }
 
     #[test]
