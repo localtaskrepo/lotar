@@ -304,10 +304,10 @@ impl QuestionDraft {
         if let Some(QuestionBackground { text, report }) = background {
             let text = crate::services::task_service::strip_author_prefix(&text, actor.as_deref())?.to_string();
             let date = background_date(&now).ok_or_else(|| LoTaRError::ValidationError(format!("invalid comment date '{now}'")))?;
-            comments.push(TaskComment { report, ..TaskComment::new(date, actor.clone(), text) });
+            comments.push(TaskComment { report: report.map(Box::new), ..TaskComment::new(date, actor.clone(), text) });
         }
         let text = question_text(prompt, &question);
-        comments.push(TaskComment { question: Some(question), ..TaskComment::new(now, actor, text) });
+        comments.push(TaskComment { question: Some(Box::new(question)), ..TaskComment::new(now, actor, text) });
         Ok(DraftedQuestion::New(comments))
     }
 }
@@ -335,7 +335,7 @@ pub(crate) fn prepare_answer(
     let project = crate::storage::TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(err.to_string()))?.project;
     let actor = crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&project));
     let mut comment = TaskComment::new(time::now_rfc3339(), actor, answer_text(spec, &answer));
-    comment.answer = Some(answer);
+    comment.answer = Some(Box::new(answer));
     Ok((comment, patch))
 }
 
@@ -554,8 +554,9 @@ pub(crate) fn apply_comment_edit(comments: &mut [TaskComment], index: usize, tex
         comments[index].text = question_text(prompt, spec);
     } else if let Some(answer) = comment.answer.as_ref() {
         let asked = comments.iter().find(|other| other.date == answer.to).and_then(|other| other.question.clone());
-        let spec = asked.unwrap_or_else(|| CommentQuestion { options: Vec::new(), recommended: None, multiple: false, other: true, extra: Default::default() });
-        let mut answer = answer.clone();
+        let spec = asked
+            .unwrap_or_else(|| Box::new(CommentQuestion { options: Vec::new(), recommended: None, multiple: false, other: true, extra: Default::default() }));
+        let mut answer = CommentAnswer::clone(answer);
         let mut note = text.trim();
         if let Some(relay) = answer.relay_label() {
             note = note.strip_suffix(format!("({relay})").as_str()).unwrap_or(note).trim_end();
@@ -571,7 +572,7 @@ pub(crate) fn apply_comment_edit(comments: &mut [TaskComment], index: usize, tex
         }
         answer.note = Some(note.to_string()).filter(|note| !note.is_empty());
         comments[index].text = answer_text(&spec, &answer);
-        comments[index].answer = Some(answer);
+        comments[index].answer = Some(Box::new(answer));
     } else if let Some(review) = comment.review.as_ref() {
         comments[index].text = super::task_reviews::edited_review_text(text, review);
     } else {
@@ -710,7 +711,7 @@ mod tests {
         spec.multiple = true;
         let expected = question_text("Which colour?", &spec);
         let mut comment = TaskComment::new("2026-12-23T10:00:00Z".into(), None, question_text("Which color?", &spec));
-        comment.question = Some(spec);
+        comment.question = Some(Box::new(spec));
         let mut comments = vec![comment];
         for text in [
             "Which colour?",
@@ -732,11 +733,11 @@ mod tests {
     fn an_edited_answer_keeps_its_choice_and_source() {
         let spec = question(vec![option("a", "Red"), option("b", "Blue")]);
         let mut asked = TaskComment::new("2026-12-23T10:00:00Z".into(), None, question_text("Which color?", &spec));
-        asked.question = Some(spec.clone());
+        asked.question = Some(Box::new(spec.clone()));
         let input = AnswerInput { choice: vec!["a".into()], note: Some("teh dark one".into()), via: Some("INBOX-1".into()), ..Default::default() };
         let stored = resolve_answer(&asked, &spec, &input).unwrap();
         let mut answer = TaskComment::new("2026-12-23T11:00:00Z".into(), None, answer_text(&spec, &stored));
-        answer.answer = Some(stored);
+        answer.answer = Some(Box::new(stored));
         let mut comments = vec![asked, answer];
         let expected = "Answer: a (Red)\n\nthe dark one\n\n(Relayed from INBOX-1)";
         for text in ["the dark one", expected] {
@@ -803,12 +804,18 @@ mod tests {
     #[test]
     fn the_last_open_question_is_the_default_target() {
         let mut first = TaskComment::new("2026-11-13T10:00:00Z".into(), None, "first".into());
-        first.question = Some(question(vec![option("a", "A")]));
+        first.question = Some(Box::new(question(vec![option("a", "A")])));
         let mut second = first.clone();
         second.date = "2026-11-13T11:00:00Z".into();
         let mut answer = TaskComment::new("2026-11-13T12:00:00Z".into(), None, "Answer: a".into());
-        answer.answer =
-            Some(CommentAnswer { to: second.date.clone(), choice: vec!["a".into()], note: None, via: None, relayed_by: None, extra: Default::default() });
+        answer.answer = Some(Box::new(CommentAnswer {
+            to: second.date.clone(),
+            choice: vec!["a".into()],
+            note: None,
+            via: None,
+            relayed_by: None,
+            extra: Default::default(),
+        }));
         let comments = vec![first, second, answer];
         assert_eq!(crate::types::open_questions(&comments), vec![0]);
         assert_eq!(find_question(&comments, None).unwrap().date, "2026-11-13T10:00:00Z");
@@ -821,7 +828,7 @@ mod tests {
     fn only_an_open_question_with_the_same_text_and_keys_is_identical() {
         let spec = question(vec![option("fix", "Retry"), option("wontdo", "WontDo")]);
         let mut open = TaskComment::new("2026-11-29T10:00:00Z".into(), None, question_text("Retry or WontDo?", &spec));
-        open.question = Some(spec.clone());
+        open.question = Some(Box::new(spec.clone()));
         let comments = vec![open.clone()];
         let relabeled = question(vec![option("wontdo", "Close it"), option("fix", "Fix")]);
         assert_eq!(identical_open_question(&comments, "Retry or WontDo? ", &relabeled).map(|c| c.date.as_str()), Some("2026-11-29T10:00:00Z"));
@@ -829,8 +836,14 @@ mod tests {
         assert!(identical_open_question(&comments, "Retry or WontDo?", &question(vec![option("fix", "Retry")])).is_none());
 
         let mut answer = TaskComment::new("2026-11-29T11:00:00Z".into(), None, "Answer: fix".into());
-        answer.answer =
-            Some(CommentAnswer { to: open.date.clone(), choice: vec!["fix".into()], note: None, via: None, relayed_by: None, extra: Default::default() });
+        answer.answer = Some(Box::new(CommentAnswer {
+            to: open.date.clone(),
+            choice: vec!["fix".into()],
+            note: None,
+            via: None,
+            relayed_by: None,
+            extra: Default::default(),
+        }));
         assert!(identical_open_question(&[open.clone(), answer], "Retry or WontDo?", &spec).is_none());
         let mut withdrawn = open;
         withdrawn.deleted_at = Some("2026-11-29T12:00:00Z".into());

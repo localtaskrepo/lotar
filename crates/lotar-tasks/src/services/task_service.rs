@@ -1137,7 +1137,7 @@ impl TaskService {
         let report = context.report.clone().map(normalize_report).transpose()?.flatten();
         let pushed = Self::push_comment(storage, id, context, |_, now, actor| {
             let text = strip_author_prefix(text, actor.as_deref())?;
-            Ok(crate::types::TaskComment { report, ..crate::types::TaskComment::new(now, actor, text.to_string()) })
+            Ok(crate::types::TaskComment { report: report.map(Box::new), ..crate::types::TaskComment::new(now, actor, text.to_string()) })
         })?;
         Ok(Self::finish_comment(storage, pushed, fire_commented))
     }

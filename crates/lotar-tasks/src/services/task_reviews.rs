@@ -19,7 +19,7 @@ impl TaskService {
         let pushed = Self::push_comment(storage, id, CommentContext::default(), |_, now, actor| {
             let summary = summary.map(|summary| crate::services::task_service::strip_author_prefix(summary, actor.as_deref())).transpose()?;
             let mut comment = TaskComment::new(now, actor, review_text(summary, &review));
-            comment.review = Some(review);
+            comment.review = Some(Box::new(review));
             Ok(comment)
         })?;
         Ok(Self::finish_comment(storage, pushed, true))

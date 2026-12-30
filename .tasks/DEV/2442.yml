@@ -1,0 +1,34 @@
+title: serve help says every job log is checked every 2 seconds; quiet logs are now checked once a minute
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T22:06:06.696683+00:00
+modified: 2026-12-30T22:06:08.847795+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1423
+  related:
+  - DEV-1423
+description: |-
+  **Found** (review of DEV-1423, `7d944c4b5`): `docs/help/serve.md:384` says the logs of jobs other processes run are "also checked every 2 seconds". With that commit, `LogFollower::unreported` (`crates/lotar-agent/src/services/agent_job_service/follow.rs`) checks new logs and logs written in the last hour every 2 seconds, and the rest on every 30th check, about once a minute.
+
+  **Effect:** when the system misses a file event, a job that was quiet for over an hour can show its new lines up to a minute late. The help promises 2 seconds.
+
+  **Done when:** the line in `docs/help/serve.md` names both intervals, and the docs link check passes.
+tags:
+- docs
+custom_fields:
+  finding: docs:serve-job-log-check
+history:
+- at: 2026-12-30T22:06:08.570324+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1423"]}'
+- at: 2026-12-30T22:06:08.847795+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

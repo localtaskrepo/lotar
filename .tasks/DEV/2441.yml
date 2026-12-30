@@ -1,0 +1,68 @@
+title: 'lotar serve memory grows with every ticket and job: about 24 KB per ticket and 4 KB per job stay in memory'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T21:53:49.049866+00:00
+modified: 2026-12-30T21:54:08.776295+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-1423
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4464e1ad304f256b7f93e3ba97eb31c12d79d67356fcd436119f66eb7068c25
+description: |-
+  **Found** (DEV-1423, 2026-12-30): the standards server (11 repos, 9,997 tickets, 13,714 job logs) holds 355 MB of live data 5 minutes after a start (`heap -s`, PID `24286`, `0.18.0-next.110`). It is not allocator waste any more (`MallocSpaceEfficient=1` is set, 12% fragmentation), so it grows with the backlog: DEV alone gained about 1,000 tickets in 13 days.
+
+  **Where** (`malloc_history -callTree` on a copy, 334 MB live):
+  - Ticket cache: 244 MB, every ticket parsed whole (`parse_to_keep` in `crates/lotar-core/src/storage/search.rs`), 2.6× the YAML size. Comments 107 MB, history 79 MB, description 15 MB.
+  - Job summaries: 55 MB, about 4 KB per job (`cached_summary` in `crates/lotar-agent/src/services/agent_log_service.rs`).
+  - DEV-1423 (`7d944c4b5`) cut 51 MB with smaller structs: about 2,000 tickets' worth, some four weeks of growth, not a bound.
+
+  **Wanted:** memory that does not grow with closed tickets and ended jobs.
+  - Keep a lean row per ticket in memory (what lists, boards and filters read); load comments, history and description on demand for one ticket.
+  - Callers that scan whole tickets today: `search_located` in `automation_service.rs`, `task_service.rs`, `task_list.rs`, `jobs.rs`, `release_service.rs`, `project_service.rs`.
+  - Same for jobs: summaries of ended jobs older than the list's first pages stay on disk.
+  - A byte-bounded cache that re-parses YAML on each scan was rejected: CPU per scan.
+
+  **Check:** on a copy of the standards workspace, `heap -s` after the same requests shows under 200 MB live; adding 1,000 closed tickets adds under 2 MB.
+
+  **Done when:** the DEV-1423 check holds: `footprint` under 400 MB after 24 h on the standards listener.
+tags:
+- health
+- backend
+custom_fields:
+  finding: memory:serve-ticket-cache
+history:
+- at: 2026-12-30T21:53:50.218724+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T21:53:50.565875+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T21:54:00.161550+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +0 -16 lines
+- at: 2026-12-30T21:54:05.432575+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T21:54:07.288903+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4464e1ad304f256b7f93e3ba97eb31c12d79d67356fcd436119f66eb7068c25
+- at: 2026-12-30T21:54:08.776295+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +16 -0 lines

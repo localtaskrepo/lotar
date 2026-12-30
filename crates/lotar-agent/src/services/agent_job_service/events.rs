@@ -41,10 +41,10 @@ pub(super) fn push_entry(state: &mut AgentJobState, event: AgentJobEvent) -> Age
                 at: event.at.clone(),
                 message: event.message.clone(),
                 sequence: Some(event.sequence),
-                tool: event.tool.clone(),
+                tool: event.tool.clone().map(Box::new),
                 plan: event.plan.clone(),
-                transcript: event.transcript.clone(),
-                question: state.record.question.clone().filter(|_| state.record.status == AgentJobStatus::Running),
+                transcript: event.transcript.clone().map(Box::new),
+                question: state.record.question.clone().filter(|_| state.record.status == AgentJobStatus::Running).map(Box::new),
             },
         });
     }

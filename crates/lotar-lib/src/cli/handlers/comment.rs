@@ -294,7 +294,7 @@ fn handle_add_comment(ctx: &mut TaskCommandContext, renderer: &OutputRenderer, f
         let author = crate::utils::identity::resolve_current_user_for_project(Some(ctx.storage.root_path.as_path()), prefix.as_deref());
         let text = crate::services::task_service::strip_author_prefix(&inputs.text, author.as_deref())?.to_string();
         let report = inputs.report.map(crate::services::task_service::normalize_report).transpose()?.flatten();
-        let entry = TaskComment { report, ..TaskComment::new(timestamp, author, text) };
+        let entry = TaskComment { report: report.map(Box::new), ..TaskComment::new(timestamp, author, text) };
         render_comment_preview(renderer, full_id, inputs.project.as_deref(), &entry, live_count(&inputs.task.comments) + 1, inputs.explain);
         return Ok(());
     }
@@ -376,7 +376,7 @@ fn render_question_preview(renderer: &OutputRenderer, task_id: &str, project: Op
         _ => {
             renderer.emit_info(format_args!("DRY RUN: Would add a comment and a question to {task_id} ({total_after} total)"));
             renderer.emit_info(format_args!("Comment: {}", background.text));
-            for line in background.report.iter().flat_map(report_lines) {
+            for line in background.report.as_deref().into_iter().flat_map(report_lines) {
                 renderer.emit_info(format_args!("  {line}"));
             }
             renderer.emit_info(format_args!("Question: {}", question.text));

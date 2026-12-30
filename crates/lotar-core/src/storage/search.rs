@@ -420,4 +420,11 @@ mod tests {
             assert_eq!((task.history[0].changes.len(), task.history[0].changes.capacity()), (1, 1));
         }
     }
+
+    /// DEV-1423: a server keeps every comment of every ticket, and few of them ask, answer, review or report.
+    /// With those four parts in each comment, one took 584 bytes before its text.
+    #[test]
+    fn a_plain_comment_keeps_no_room_for_a_question_answer_review_or_report() {
+        assert!(std::mem::size_of::<crate::types::TaskComment>() <= 200, "{} bytes", std::mem::size_of::<crate::types::TaskComment>());
+    }
 }

@@ -317,14 +317,14 @@ mod tests {
     #[test]
     fn a_review_verdict_comment_counts() {
         let mut review = comment(None, "All good");
-        review.review = Some(crate::types::CommentReview { verdict: "block".into(), commit: None, findings: Vec::new(), extra: Default::default() });
+        review.review = Some(Box::new(crate::types::CommentReview { verdict: "block".into(), commit: None, findings: Vec::new(), extra: Default::default() }));
         assert_eq!(comment_verdict(&review), Some(Verdict::Blocking));
     }
 
     #[test]
     fn a_structured_pass_whose_text_blocks_blocks() {
         let mut review = comment(None, "Review: blocking. The test is missing.");
-        review.review = Some(crate::types::CommentReview { verdict: "pass".into(), commit: None, findings: Vec::new(), extra: Default::default() });
+        review.review = Some(Box::new(crate::types::CommentReview { verdict: "pass".into(), commit: None, findings: Vec::new(), extra: Default::default() }));
         assert_eq!(comment_verdict(&review), Some(Verdict::Blocking));
         review.text = "Checked the migration".into();
         assert_eq!(comment_verdict(&review), Some(Verdict::Passed));

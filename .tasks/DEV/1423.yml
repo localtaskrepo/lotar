@@ -1,10 +1,11 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: Blocked
+status: Merging
 priority: High
 type: Bug
 reporter: triage
+assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-30T19:10:17.370380+00:00
+modified: 2026-12-30T22:06:17.938118+00:00
 due_date: 2026-12-30T18:56:54.194+00:00
 relationships:
   depends_on:
@@ -12,6 +13,7 @@ relationships:
   blocks:
   - DEV-1386
   - DEV-1387
+  - DEV-2442
   related:
   - DEV-1386
   - DEV-1387
@@ -132,6 +134,8 @@ relationships:
   - DEV-2238
   - DEV-2325
   - DEV-2440
+  - DEV-2441
+  - DEV-2442
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -887,6 +891,122 @@ comments:
       reason: the checks have not passed
     next: LOCA-1699 sets MallocSpaceEfficient=1 and restarts the server; then read footprint and idle CPU again
   job: job-20261230T190330.404Z-8
+- date: 2026-12-30T20:53:44.251510+00:00
+  author: claude
+  text: |-
+    With `MallocSpaceEfficient=1` the live server was at 367 MB after 57 min, under the 400 MB goal. Its peak was 484 MB, and 24 hours are still unproven.
+
+    - Server read: PID `18490`, `0.18.0-next.109`, started 2026-12-30 11:53:40 Pacific (19:53:40Z), with the setting in its environment
+    - `footprint 18490`: 361 to 367 MB in 11 readings from 12:31 to 12:51 Pacific, 367 MB in the last. It was not rising clearly, but 20 minutes is short
+    - Before, without the setting: 436 MB after 71 min, peak 634 MB (`next.108`). Different build and load, so not a clean comparison
+    - The gain is smaller than on the copies (155 MB with the setting)
+    - LOCA-1699 first restarted the server at 11:26:22 (PID `25533`). The updates to `next.109` and `next.110` restarted it at 11:53 and 12:53, so no server reached a full hour. PID `24286` runs now, also with the setting
+  report:
+    checks:
+    - command: footprint under 400 MB after about an hour
+      result: passed
+    - command: footprint under 400 MB after 24 h
+      result: not_run
+      reason: each new build restarts the server
+    - command: idle CPU over a request-free hour
+      result: not_run
+      reason: not part of LOCA-1699
+    next: '24 h reading: same build with the setting on a copy of the data, on another port (comment 52)'
+- date: 2026-12-30T20:55:44.843342+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `7e2c20ef9`, `step lotar` at `8cf16af4a`.'
+- date: 2026-12-30T20:55:45.110436+00:00
+  author: automation
+  text: 'Live failure handed to @fix-fable: the same failure came back after @fix (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2026-12-30T21:54:24.719715+00:00
+  author: claude
+  text: |-
+    **The live check failed for a real reason: the server's memory is live data now, not allocator waste. One commit cuts 51 MB and halves idle CPU; the 24 h check stays open.**
+
+    - **Cause:** `heap -s` on the live server (PID `24286`, `0.18.0-next.110`, `MallocSpaceEfficient=1` set): 355 MB live in 2.8 M blocks, 12% fragmentation, `footprint` 390 MB after 4.5 minutes. The allocator setting from the last tries works; what is left is every ticket of 11 repos parsed whole (244 MB) and every job's summary (55 MB).
+    - **Change** (`7d944c4b5`):
+      - `TaskComment` 584 → under 200 bytes, `JobLogEntry` 576 → under 136: question, answer, review, report, tool call and transcript sit behind a pointer, as few entries have one. Files and REST shapes are unchanged.
+      - A followed job log that was never read: about 800 → 32 bytes.
+      - The 2-second check for missed log lines asked for the size of all 13,714 logs each time. Now: logs written in the last hour and new ones every time, the rest once a minute. A file event still sends lines at once.
+    - **Measured** on a copy of the standards workspace, same requests, installed `next.110` against this build: live 315 → 264 MB, `footprint` 323 → 276 MB. Idle CPU 2.9 → 1.4 s per minute (dev build both).
+    - **Not fixed here:** memory still grows about 24 KB per ticket and 4 KB per job, so 51 MB is some four weeks of growth. The bound is DEV-2441 (filed, High): lean rows in memory, comments and history on demand.
+    - **After-release boxes:** all three stay open. No 24 h reading exists: builds restart the server every few hours.
+    - **Sources:** Rust Performance Book, "Type Sizes" (box rare large fields, assert the size in a test): https://nnethercote.github.io/perf-book/type-sizes.html. Linux kernel docs, "Multigrain Timestamps" (two changes in one clock tick can share a time, hence the 2-second guard on folder times): https://docs.kernel.org/filesystems/multigrain-ts.html. Earlier tries: Apple libmalloc `malloc.3`.
+  report:
+    commits:
+    - hash: 7d944c4b5
+      what: smaller comment, job-log and followed-log structs; job-log size check looks at quiet logs once a minute
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks -p lotar-agent
+      result: passed
+      reason: 1,470 tests
+    - command: cargo nextest run --cargo-profile dev --workspace (other crates, comment/question/review/job/follow/watch tests)
+      result: passed
+      reason: 809 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests in 9 files
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict with main 8cf16af4a
+    - command: heap -s and footprint on a copy of the standards workspace
+      result: passed
+      reason: 315 to 264 MB live, footprint 323 to 276 MB
+    - command: ps -o time over an idle minute on the copy
+      result: passed
+      reason: 2.9 s to 1.4 s CPU per minute, dev build
+    - command: footprint under 400 MB after 24 h on the standards listener
+      result: failed
+      reason: 390 MB after 4.5 minutes on next.110 (PID 24286), no 24 h reading
+    - command: idle CPU under 5% over a request-free hour on the live server
+      result: not_run
+      reason: needs the release with this commit
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: 'After the release with 7d944c4b5: read footprint and idle CPU on the live server; the 24 h check can only hold for good once DEV-2441 bounds the ticket cache'
+  job: job-20261230T205710.233Z-1
+- date: 2026-12-30T22:06:09.080537+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **No blocking findings** in `7d944c4b5`. I read all 12 changed files, this ticket, DEV-1386, DEV-2440 and DEV-2441.
+    - **Smaller structs:** the rare parts of comments and job-log entries move behind a pointer. File and REST formats stay the same. Tests hold the new sizes.
+    - **Log check** (`follow.rs`): new logs, partial lines, shrunk logs and deleted logs are still handled. A file event still sends lines at once.
+    - **Overlap with main:** DEV-2440 landed in `agent_log_service.rs` after this branch started. The two merge without a conflict, and I ran the Rust tests on the merged code.
+    - **Minor, filed as DEV-2442:** `docs/help/serve.md:384` still says every log is checked every 2 seconds. Quiet logs are now checked about once a minute. It depends on this ticket, which stays open after the merge, so it may need a manual start.
+    - **This does not finish the ticket:** the three after-release boxes stay open, and `continues` is set. The lasting limit on memory is DEV-2441 (High, in progress). It changes the same ticket cache and job summaries, so it should build on this commit.
+    - **Not repeated:** the memory and idle CPU readings (315 to 264 MB live, 2.9 to 1.4 s per minute) are the fix agent's.
+  report:
+    commits:
+    - hash: 7d944c4b5
+      what: reviewed, no blocking finding
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks -p lotar-agent (merged with main 8cf16af4a)
+      result: passed
+      reason: 1,471 tests
+    - command: cargo nextest run, other crates, comment/question/review/job/follow/watch tests (merged with main)
+      result: passed
+      reason: 677 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests
+    - command: heap -s, footprint and idle CPU on a workspace copy
+      result: not_run
+      reason: the fix agent's readings were not repeated
+    - command: footprint after 24 h and idle CPU on the live server
+      result: not_run
+      reason: needs the release
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Merge, then the live checks after the release
+  job: job-20261230T215447.713Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -899,6 +1019,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c49e738be649d7118c02c01fe941f21ff0b930d33893eb3b3571c750e594cf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d6af162a5551770cbb38344ae600307f164376df201ba83f9d93716a8be68da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ab5e33b96ea84ca1b37a048ebbc8eeb027b9bef3a06ffeed2f6c9447fdc431
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A288da8ab9e9ab8f397a316c07e36d5328b0e3dde2accf8983a7d25c34779c797
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51bf7fe7e42afb5de3fd82bb2852b2c0e28358372dbdc1cbab83e2ad44f1e731
 releases:
 - 21
 description: |-
@@ -2059,4 +2181,64 @@ history:
     new: Blocked
   - field: assignee
     old: '@fix'
+- at: 2026-12-30T20:55:45.793706+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix-fable'
+- at: 2026-12-30T20:57:35.522344+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A288da8ab9e9ab8f397a316c07e36d5328b0e3dde2accf8983a7d25c34779c797
+- at: 2026-12-30T21:53:49.416436+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2441"]}'
+- at: 2026-12-30T21:54:42.377777+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review'
+- at: 2026-12-30T21:54:54.906948+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51bf7fe7e42afb5de3fd82bb2852b2c0e28358372dbdc1cbab83e2ad44f1e731
+- at: 2026-12-30T22:06:07.326252+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2442"]}'
+- at: 2026-12-30T22:06:08.567087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2442"]}'
+- at: 2026-12-30T22:06:17.162661+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, backend, live-pending, continues
+    new: health, backend, live-pending, continues, review-passed
+- at: 2026-12-30T22:06:17.938118+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, backend, live-pending, continues, review-passed
+    new: health, backend, live-pending, continues
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: 'GET /api/jobs?limit=50 takes 1.2-3.0 s at load 46: every request looks at every job log'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T18:54:32.858712+00:00
-modified: 2026-12-30T20:18:42.891072+00:00
+modified: 2026-12-30T20:47:33.885030+00:00
 relationships:
   blocks:
   - DEV-1620
@@ -13,6 +12,7 @@ relationships:
   - DEV-1620
   - DEV-1611
   - DEV-1423
+  - DEV-1523
   parent: DEV-1335
 comments:
 - date: 2026-12-30T18:55:03.365315+00:00
@@ -101,9 +101,48 @@ comments:
       reason: taken from the fix comment
     next: Merge; the live check at load 40 stays in DEV-1620
   job: job-20261230T201420.107Z-4
+- date: 2026-12-30T20:40:52.310396+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2440` is in `main`.
+
+    - Rebase onto `main` changed nothing (`b684396479c6`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `b684396479c6`: https://github.com/localtaskrepo/lotar/actions/runs/52832315629
+    - Fast-forwarded `main` to `b684396479c6`
+    - Amended the pending `.tasks` changes into the merged commit: `8cf16af4af20`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[perf:api-jobs-history]`
+  report:
+    commits:
+    - hash: 8cf16af4a
+      what: 'DEV-2440 GET /api/jobs?limit=50 takes 1.2-3.0 s at load 46: every request looks at every job log'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52832315629'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52832315629'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52832315629'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-30T20:46:41.150329+00:00
+  author: automation
+  text: DEV-2440 is on main (`@localtaskrepo/lotar` at `8cf16af4a`, `step lotar` at `8cf16af4a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8cf16af4af2093b74be2d29c52d11b8de6ff4ee8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4a6d83b0607a86b384e80212ff8cb133a5b00d8ba7f7d85a33102d51d1fbc4f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2abcb4ea15743d1d01de3490f5ece4d3c03af29a06cff637880297fe1f67a6
+releases:
+- 34
 description: |-
   The job history request on the standards server misses its 300 ms goal under load. Split from DEV-1620, where the owner's question was answered "speed-up: File a ticket to make the history faster" (by triage, 2026-12-30).
 
@@ -140,6 +179,7 @@ tags:
 - health
 custom_fields:
   finding: perf:api-jobs-history
+  provider: claudeAgent
 history:
 - at: 2026-12-30T18:54:35.126501+00:00
   actor: claude
@@ -218,5 +258,49 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-30T20:40:54.513196+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-30T20:46:39.826946+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T20:46:40.509357+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T20:46:42.165569+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T20:46:43.837666+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-30T20:46:46.269595+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T20:47:33.074902+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T20:47:33.885030+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health
 fix_provider: claude

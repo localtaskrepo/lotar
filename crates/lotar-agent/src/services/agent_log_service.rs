@@ -34,17 +34,17 @@ pub struct JobLogEntry {
     pub sequence: Option<u64>,
     /// The tool call of an `agent_job_tool` entry (DEV-766).
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub tool: Option<crate::api_types::AgentJobTool>,
+    pub tool: Option<Box<crate::api_types::AgentJobTool>>,
     /// The plan of an `agent_job_plan` entry (DEV-774).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub plan: Option<Vec<crate::api_types::AgentJobPlanEntry>>,
     /// The turn of an `agent_job_transcript` entry (DEV-909).
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub transcript: Option<crate::api_types::AgentJobTranscriptRef>,
+    pub transcript: Option<Box<crate::api_types::AgentJobTranscriptRef>>,
     /// The question open when the entry was written, so other processes can
     /// show and answer it (DEV-2175).
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub question: Option<crate::api_types::AgentJobQuestion>,
+    pub question: Option<Box<crate::api_types::AgentJobQuestion>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -750,7 +750,7 @@ pub fn shows_as_last_message(kind: &str, tool: Option<&crate::api_types::AgentJo
 impl JobLogEntry {
     /// Whether the job list shows this entry's message as the job's last message (DEV-1362).
     pub fn shows_as_last_message(&self) -> bool {
-        self.message.is_some() && shows_as_last_message(&self.kind, self.tool.as_ref())
+        self.message.is_some() && shows_as_last_message(&self.kind, self.tool.as_deref())
     }
 }
 
@@ -866,6 +866,13 @@ fn resolve_log_path(workspace_root: &Path, logs_dir: &str, job_id: &str) -> LoTa
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    /// DEV-1423: a server keeps up to five events of every job, and few events carry a tool call, a transcript
+    /// or a question. With those in each event, one took 576 bytes.
+    #[test]
+    fn a_plain_event_keeps_no_room_for_a_tool_call_transcript_or_question() {
+        assert!(std::mem::size_of::<JobLogEntry>() <= 136, "{} bytes", std::mem::size_of::<JobLogEntry>());
+    }
 
     fn entry(kind: &str, at: &str, message: Option<&str>) -> JobLogEntry {
         JobLogEntry {

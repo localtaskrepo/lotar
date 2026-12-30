@@ -7,10 +7,11 @@ use super::{AgentJobEvent, JOB_REGISTRY, job_event_payload, job_log_dirs, saved_
 use crate::api_events::ApiEvent;
 use crate::api_types::AgentJobQuestion;
 use crate::services::agent_log_service::{JobLogEntry, JobLogHeader, JobLogLine, JobStatusLine, SavedJob, is_job_log, resolve_logs_dir};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 /// Where one log has been read to, and the job as its lines so far tell it.
 #[derive(Default)]
@@ -22,6 +23,14 @@ struct Followed {
     /// Lines that end at or before this offset were in the log when the server started: they set the job's fields
     /// but are not sent.
     sent_from: u64,
+    /// Set by the first line read. Most followed logs are of ended jobs and are never read, and a server follows
+    /// thousands of them, so the job's fields are kept apart from the three numbers above (DEV-1423).
+    job: Option<Box<FollowedJob>>,
+}
+
+/// The job of a followed log, as the lines read so far tell it.
+#[derive(Default)]
+struct FollowedJob {
     header: Option<JobLogHeader>,
     status: Option<JobStatusLine>,
     started_at: Option<String>,
@@ -33,6 +42,32 @@ struct Followed {
 pub struct LogFollower {
     dirs: Vec<PathBuf>,
     logs: HashMap<PathBuf, Followed>,
+    /// The logs `unreported` looks at on every call: those written within `QUIET_AFTER` when all were last looked at.
+    recent: HashSet<PathBuf>,
+    /// Each folder's `settled_change` when `unreported` last listed it, in the order of `dirs`.
+    listed: Vec<Option<SystemTime>>,
+    /// Calls of `unreported` so far.
+    checks: u32,
+}
+
+/// A log nobody wrote to for this long is of an ended job, or of one that waits.
+const QUIET_AFTER: Duration = Duration::from_secs(60 * 60);
+
+/// `unreported` lists the folders and looks at the quiet logs on every this-many-th call only. A server follows
+/// thousands of logs of ended jobs, and listing them and asking for the size of each one every two seconds
+/// kept an idle server busy (DEV-1423).
+const QUIET_LOG_CHECKS: u32 = 30;
+
+/// When the folder last changed, if a later change is sure to show as another time: file systems count time in
+/// steps of up to two seconds, so a folder that changed just now can change again within the same step.
+fn settled_change(dir: &Path) -> Option<SystemTime> {
+    let modified = std::fs::metadata(dir).and_then(|metadata| metadata.modified()).ok()?;
+    SystemTime::now().duration_since(modified).is_ok_and(|age| age > Duration::from_secs(2)).then_some(modified)
+}
+
+/// Whether the log was written within `QUIET_AFTER`. An unreadable time counts as written.
+fn written_lately(metadata: &std::fs::Metadata) -> bool {
+    metadata.modified().ok().and_then(|modified| SystemTime::now().duration_since(modified).ok()).is_none_or(|age| age < QUIET_AFTER)
 }
 
 impl LogFollower {
@@ -47,14 +82,20 @@ impl LogFollower {
             }
         }
         let mut logs = HashMap::new();
+        let mut recent = HashSet::new();
+        let listed = dirs.iter().map(|dir| settled_change(dir)).collect();
         for dir in &dirs {
             let Ok(entries) = std::fs::read_dir(dir) else { continue };
             for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
-                let size = std::fs::metadata(&path).map_or(0, |metadata| metadata.len());
+                let metadata = std::fs::metadata(&path).ok();
+                if metadata.as_ref().is_none_or(written_lately) {
+                    recent.insert(path.clone());
+                }
+                let size = metadata.map_or(0, |metadata| metadata.len());
                 logs.insert(path, Followed { size, sent_from: size, ..Followed::default() });
             }
         }
-        Self { dirs, logs }
+        Self { dirs, logs, recent, listed, checks: 0 }
     }
 
     /// The folders to watch, as configured.
@@ -106,12 +147,13 @@ impl LogFollower {
         let mut line_end = followed.offset;
         for piece in appended[..complete].split_inclusive(|byte| *byte == b'\n') {
             line_end += piece.len() as u64;
-            if let Some((event, question)) = followed.read_line(&piece[..piece.len() - 1])
+            let job = followed.job.get_or_insert_default();
+            if let Some((event, question)) = job.read_line(&piece[..piece.len() - 1])
                 && line_end > followed.sent_from
-                && let Some(header) = &followed.header
+                && let Some(header) = &job.header
                 && !holds_job(&header.job_id)
             {
-                events.push(followed.api_event(header, &event, question));
+                events.push(job.api_event(header, &event, question));
             }
         }
         followed.offset += complete as u64;
@@ -119,23 +161,40 @@ impl LogFollower {
     }
 
     /// The events of every followed log whose size changed without a call of `changed`: the system can report a
-    /// file change late or never (a busy `fseventsd`, DEV-1546).
+    /// file change late or never (a busy `fseventsd`, DEV-1546). New logs and those written within `QUIET_AFTER`
+    /// are looked at on every call, the quiet ones on every `QUIET_LOG_CHECKS`-th.
     pub fn unreported(&mut self) -> Vec<ApiEvent> {
-        let mut grown = Vec::new();
-        for dir in &self.dirs {
+        self.checks = self.checks.wrapping_add(1);
+        let all = self.checks.is_multiple_of(QUIET_LOG_CHECKS);
+        let mut look_at: Vec<PathBuf> = if all { Vec::new() } else { self.recent.iter().cloned().collect() };
+        for (dir, listed) in self.dirs.iter().zip(&mut self.listed) {
+            // A new log changes its folder's time, so a folder with the time of the last listing has none.
+            let modified = settled_change(dir);
+            if !all && modified.is_some() && modified == *listed {
+                continue;
+            }
+            *listed = modified;
             let Ok(entries) = std::fs::read_dir(dir) else { continue };
-            for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
-                let known = self.logs.get(&path).map(|followed| followed.size);
-                if std::fs::metadata(&path).is_ok_and(|metadata| known != Some(metadata.len())) {
-                    grown.push(path);
-                }
+            look_at.extend(entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path) && (all || !self.logs.contains_key(path))));
+        }
+        look_at.sort_unstable();
+        look_at.dedup();
+        let mut grown = Vec::new();
+        self.recent.clear();
+        for path in look_at {
+            let Ok(metadata) = std::fs::metadata(&path) else { continue };
+            if self.logs.get(&path).map(|followed| followed.size) != Some(metadata.len()) {
+                grown.push(path.clone());
+            }
+            if written_lately(&metadata) {
+                self.recent.insert(path);
             }
         }
         grown.iter().flat_map(|path| self.changed(path)).collect()
     }
 }
 
-impl Followed {
+impl FollowedJob {
     /// Take one log line into the job's fields; an event line is returned to be sent, with the question it names as open.
     fn read_line(&mut self, line: &[u8]) -> Option<(AgentJobEvent, Option<AgentJobQuestion>)> {
         match serde_json::from_slice::<JobLogLine>(line).ok()? {
@@ -159,11 +218,11 @@ impl Followed {
                     sequence: entry.sequence.unwrap_or(self.events),
                     at: entry.at,
                     message: entry.message,
-                    tool: entry.tool,
+                    tool: entry.tool.map(|tool| *tool),
                     plan: entry.plan,
-                    transcript: entry.transcript,
+                    transcript: entry.transcript.map(|transcript| *transcript),
                 };
-                Some((event, entry.question))
+                Some((event, entry.question.map(|question| *question)))
             }
         }
     }
@@ -179,7 +238,7 @@ impl Followed {
             tool: None,
             plan: None,
             transcript: None,
-            question,
+            question: question.map(Box::new),
         };
         let mut job = saved_job_dto(&SavedJob { header: header.clone(), events: vec![last], status: self.status.clone() }, true);
         job.started_at = self.started_at.clone();
@@ -194,9 +253,18 @@ fn holds_job(job_id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::LogFollower;
+    use super::{LogFollower, QUIET_AFTER, QUIET_LOG_CHECKS};
+    use std::fs::File;
     use std::io::Write;
     use std::path::Path;
+    use std::time::Duration;
+
+    /// DEV-1423: a server follows every job log there is, and reads only those that grow. With the job's
+    /// fields in each, a log that was never read took about 800 bytes.
+    #[test]
+    fn a_log_that_was_never_read_keeps_no_room_for_its_job() {
+        assert!(std::mem::size_of::<super::Followed>() <= 32, "{} bytes", std::mem::size_of::<super::Followed>());
+    }
 
     const HEADER: &str = r#"{"type":"header","job_id":"JOB","ticket_id":"FOL-1","runner":"claude","created_at":"2026-11-21T10:00:00Z","agent_profile":"fix"}"#;
 
@@ -280,6 +348,30 @@ mod tests {
         append(&new, &format!("{}\n", event("agent_job_message", 2, "reported")));
         assert_eq!(sent(follower.changed(&new)), [2]);
         assert!(follower.unreported().is_empty(), "nor does the check after a file event");
+    }
+
+    /// DEV-1423: a log nobody wrote to for an hour is not asked for its size on every check.
+    #[test]
+    fn a_quiet_log_is_looked_at_on_every_thirtieth_check_only() {
+        let (_dir, tasks) = tasks_dir();
+        let log = tasks.join("@agent-logs/job-follow-quiet.jsonl");
+        let long_ago = std::time::SystemTime::now() - QUIET_AFTER - Duration::from_secs(60);
+        let age = |log: &Path| File::options().append(true).open(log).unwrap().set_modified(long_ago).unwrap();
+        append(&log, &format!("{}\n{}\n", HEADER.replace("JOB", "job-follow-quiet"), event("agent_job_started", 1, "")));
+        age(&log);
+        let mut follower = LogFollower::new(&tasks);
+
+        append(&log, &format!("{}\n", event("agent_job_message", 2, "later")));
+        age(&log);
+        for check in 1..QUIET_LOG_CHECKS {
+            assert!(follower.unreported().is_empty(), "check {check} skips the quiet log");
+        }
+        let sent: Vec<u64> = follower.unreported().iter().map(|event| event.data["sequence"].as_u64().unwrap()).collect();
+        assert_eq!(sent, [2]);
+
+        append(&log, &format!("{}\n", event("agent_job_message", 3, "written just now")));
+        assert!(follower.unreported().is_empty(), "the log was quiet when all were last looked at");
+        assert_eq!(follower.changed(&log).len(), 1, "a file event still sends its lines at once");
     }
 
     /// Logs from before the server started are not replayed, but their header still names the job.

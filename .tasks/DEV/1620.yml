@@ -5,8 +5,8 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-30T18:55:11.479302+00:00
-due_date: 2026-12-30
+modified: 2026-12-30T20:48:14.677707+00:00
+due_date: 2026-12-31T17:00:00+00:00
 relationships:
   depends_on:
   - DEV-1611
@@ -99,10 +99,27 @@ comments:
       result: passed
       reason: 134-281 ms at load 46, measured by triage
     next: When DEV-2440 is done and a lotar build with it is installed and serving, repeat both requests five times at load about 40
+- date: 2026-12-30T20:48:13.538904+00:00
+  author: claude
+  text: |-
+    **Not checked yet: the faster job history (DEV-2440) is merged but not installed on this Mac.**
+
+    - **Installed:** `0.18.0-next.109`, tagged 10:12 PST today. The fix `8cf16af4a` reached `main` at about 12:40, and no `next` tag contains it yet.
+    - **Waits for:** the first `next` build with `8cf16af4a`. Builds are tagged at most hourly and an hourly schedule installs them, so I set the due date to Dec 31, 09:00 PST.
+    - **Then:** `git merge-base --is-ancestor 8cf16af4a <installed tag>`, and time both requests five times each on port 19305 at load about 40.
+    - **One call on the old build:** `/api/jobs?limit=50` took 446 ms at load 23. It says nothing about the fix.
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: /api/jobs timings at load about 40
+      result: not_run
+      reason: installed next.109 lacks DEV-2440
+    next: 'After 2026-12-31 09:00 PST: confirm the installed next build contains 8cf16af4a and the server on 19305 was restarted on it, then time both requests five times each at load about 40'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf8c8880df1c1cdd042c6721d68f5665c5febc88637b3cfedaea91f8a58a026
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6ad68ee12d0b0e976c418ceaf5c5a3f503c3ea935f908df323a24ef72bc1114
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -240,6 +257,35 @@ history:
     old: ''
     new: waits
 - at: 2026-12-30T18:55:11.479302+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-30T20:47:12.348042+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-30T20:47:44.558583+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6ad68ee12d0b0e976c418ceaf5c5a3f503c3ea935f908df323a24ef72bc1114
+- at: 2026-12-30T20:48:14.333568+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-30
+    new: 2026-12-31T17:00:00+00:00
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-30T20:48:14.677707+00:00
   actor: claude
   changes:
   - field: status

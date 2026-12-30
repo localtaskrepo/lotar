@@ -277,9 +277,9 @@ pub fn saved_events(saved: &crate::services::agent_log_service::SavedJob) -> Vec
             sequence: entry.sequence.unwrap_or(line),
             at: entry.at.clone(),
             message: entry.message.clone(),
-            tool: entry.tool.clone(),
+            tool: entry.tool.as_deref().cloned(),
             plan: entry.plan.clone(),
-            transcript: entry.transcript.clone(),
+            transcript: entry.transcript.as_deref().cloned(),
         })
         .collect()
 }
@@ -381,7 +381,7 @@ pub(super) fn job_without_log(record: ActiveJob) -> AgentJob {
 /// Logs from before DEV-2175 name none: their question has the event's message as its title and no options.
 pub(super) fn logged_question(saved: &crate::services::agent_log_service::SavedJob, running: bool) -> Option<crate::api_types::AgentJobQuestion> {
     let last = saved.events.last().filter(|_| running && saved.status.is_none())?;
-    last.question.clone().or_else(|| {
+    last.question.as_deref().cloned().or_else(|| {
         (last.kind == "agent_job_question").then(|| crate::api_types::AgentJobQuestion {
             request: String::new(),
             title: last.message.clone().unwrap_or_default(),

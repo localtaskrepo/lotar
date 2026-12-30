@@ -342,18 +342,18 @@ pub struct TaskComment {
     /// The comment asks a question with options (DEV-488). `text` holds
     /// the question and its options in prose for readers without this.
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub question: Option<CommentQuestion>,
+    pub question: Option<Box<CommentQuestion>>,
     /// The comment answers a question (DEV-488); `text` holds the answer in
     /// prose.
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub answer: Option<CommentAnswer>,
+    pub answer: Option<Box<CommentAnswer>>,
     /// The comment reports a review's verdict and findings (DEV-489);
     /// `text` holds the summary and the findings in prose.
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub review: Option<CommentReview>,
+    pub review: Option<Box<CommentReview>>,
     /// A hand-off report with a plain comment.
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub report: Option<CommentReport>,
+    pub report: Option<Box<CommentReport>>,
     /// The agent job whose agent posted the comment on its own ticket
     /// (DEV-1356): a review job's verdict counts only from its own comments.
     #[serde(skip_serializing_if = "Option::is_none", default)]
