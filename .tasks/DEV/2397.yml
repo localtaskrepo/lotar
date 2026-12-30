@@ -1,0 +1,43 @@
+title: lotar task edit --priority High with another field rewrites high as High and records a priority change
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T12:20:34.306205+00:00
+modified: 2026-12-30T12:20:54.122296+00:00
+effort: 2.23pt
+relationships:
+  depends_on:
+  - DEV-2388
+  related:
+  - DEV-2388
+description: |-
+  Found in the review of DEV-2388, which made `status` keep the file's spelling. Priority and type still differ.
+
+  ## Reproduce
+  Scratch repository, ticket file with `priority: high`, project configures `High`:
+
+  `lotar task edit AAA-5 --priority High --title x`
+
+  The history then has `field: priority, old: high, new: High` next to the title change, and the file says `High`. Seen with `0.18.0-next.103` and with the DEV-2388 branch. Without `--title` the same edit changes nothing.
+
+  ## Cause
+  `apply_fields` in `crates/lotar-tasks/src/services/task_service.rs` compares `parsed.priority` and `parsed.task_type` with `!=`. The no-op check in the same file, and `status` since DEV-2388, use `enum_token_eq`. The type case is read in the code, not run.
+
+  ## Done when
+  - [ ] An edit that names the current priority or type, spelled otherwise in the file, together with another field, records only the other field; the file keeps its spelling.
+  - [ ] A real priority or type change is recorded as today.
+  - [ ] A test that fails first covers both fields.
+tags:
+- cli
+history:
+- at: 2026-12-30T12:20:39.810173+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2388"]}'
+- at: 2026-12-30T12:20:54.122296+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt

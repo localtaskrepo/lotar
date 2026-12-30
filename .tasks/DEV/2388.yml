@@ -1,0 +1,212 @@
+title: lotar status assigns you instead of the CODEOWNERS owner when the file says todo for Todo, and lotar status and priority report a change they don't save
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T11:58:45.022874+00:00
+modified: 2026-12-30T12:23:16.213907+00:00
+effort: 2.23pt
+relationships:
+  blocks:
+  - DEV-2397
+  related:
+  - DEV-2387
+  - DEV-2386
+  - DEV-2260
+  - DEV-1296
+  - DEV-2397
+  - DEV-2394
+comments:
+- date: 2026-12-30T12:15:10.819184+00:00
+  author: claude
+  text: |-
+    **`todo` in a ticket file now counts as `Todo`: `lotar status` picks the CODEOWNERS owner, and setting the value a ticket has is reported as no change.**
+
+    - `lotar status` and `lotar priority` compare with `enum_token_eq` (`cli/handlers/status.rs`, `priority.rs`). `--dry-run` names the owner; `--explain` leaves out auto-assign when nothing changes.
+    - The "already" answer shows the file's spelling: `already has status 'todo'`, `priority is already high`.
+
+    **Three places in `task_service.rs` changed too, so REST and MCP get this as well:**
+    - `--assignee` with the same status saved `Todo` over `todo` and a status change in the history. Now the file keeps its spelling and only the assignee is recorded.
+    - Setting the status back during an agent job recorded `Todo` for the job's end when the file said `todo`. Now it clears the recorded status, as DEV-340 meant.
+    - Someone who isn't a reviewer was refused for sending `NeedsReview` on a ticket saved as `needsreview`. Now that is no change.
+
+    **Tests**
+    - New `dev2388_status_spelling_test.rs`, each case with and without a running server; additions in `dev320_job_outcome_test.rs` and `task_noop_update_test.rs`. All five failed before the fix.
+    - The 19 other failures are tests that start agent jobs or T3 sessions or change process priority. The errors I read were `Operation not permitted` from the sandbox; I didn't run those 19 without my change.
+    - Help updated: `docs/help/status.md`, `priority.md`.
+    - No overlap with `main`, no conflict. Changes are staged, not committed: lotar commits them when the job ends.
+
+    Left as it is: `lotar task edit --priority High` together with another field still saves `High` over `high`, with a history entry (read in the code, not run).
+  report:
+    checks:
+    - command: new and changed tests (dev2388, dev320, task_noop_update)
+      result: passed
+    - command: cargo nextest run (lotar-tasks and the status, assignee, instance, no-op, web API suites)
+      result: failed
+      reason: 451 of 456 pass; 5 file-watcher/SSE tests in web_api_integration_test fail here, also without the source change
+    - command: cargo nextest run (every test named status, review, assign or priority)
+      result: failed
+      reason: 19 agent-job, T3-session and worker-priority tests, plus one mistake in the new test, since fixed
+    - command: npm run lint
+      result: failed
+      reason: only zizmor, which can't write ~/.cache/uv in the sandbox; the other steps pass, lint:gates run on its own
+    - command: npm run test:changed
+      result: passed
+    - command: gate pre-commit
+      result: passed
+    next: Review; the merge runs the full suites outside the sandbox
+- date: 2026-12-30T12:21:03.265079+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **`851d29d06` does what "Done when" asks. No blocking findings, one minor one filed.**
+
+    - **Old and new build compared** in scratch repositories (`0.18.0-next.103` against this branch). The old one shows the bugs from the ticket. The new one picks `owner1`, names it with `--dry-run`, and answers `already has status 'todo'` and `priority is already high`, also in JSON.
+    - **`--assignee bob` with the same status:** the file keeps `todo`, and the history records only the assignee.
+    - **Agent jobs and a running server:** a status set back still reaches both (DEV-340, DEV-1296), read in the code and covered by the tests I ran.
+    - **The three changes in `task_service.rs`** all use `enum_token_eq`, as the no-op check there already did. A real status change on a ticket in review still needs the reporter or a reviewer.
+    - **The fix agent's test failures don't occur here:** the job, T3, file-watcher and live-event tests in my selection pass, and so does `zizmor`. That fits its sandbox explanation.
+    - **Not rerun:** the new tests against the old source. The old build shows the command-line bugs; for the job and reviewer cases I rely on the code and the fix comment.
+    - The branch is one commit on top of `main`, with no stray files. The help pages match the behaviour.
+
+    **Minor, filed:** DEV-2397. `lotar task edit --priority High --title x` still rewrites `high` as `High` and records a priority change. `main` does this too; the ticket starts after this merge.
+  report:
+    checks:
+    - command: 'cargo nextest run (dev2388, dev320, task_noop_update: 44 tests)'
+      result: passed
+    - command: 'cargo nextest run (status, review, assign, priority, outcome, no-op, instance tests: 600)'
+      result: passed
+    - command: 'cargo nextest run (lotar-tasks and web_api tests: 251)'
+      result: passed
+    - command: npm run lint (its steps run separately, zizmor included)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge
+  job: job-20261230T121536.062Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a280b767e013569a71f559c8179cc9cdef3b39d003c38cf57bef0192311074e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d407f3fe002b6b37872b002f350acb9dc0e780a32241b18c46aa5d5a7c4709
+description: |-
+  `lotar status` and `lotar priority` compare the stored value with the configured one letter for letter. A ticket file that says `status: todo` where the project configures `Todo` (saved by an old version, or edited by hand) then gets the wrong owner, and a command that changes nothing reports a change. Found in the spare pass DEV-2387.
+
+  ## Reproduce
+  Seen on 2026-12-30 with `0.18.0-next.103` in a scratch repository, no server running, `CODEOWNERS` with `* @owner1`, nobody assigned. "Stored" is the value in the ticket file.
+
+  | Stored | Command | Result | Expected |
+  | --- | --- | --- | --- |
+  | `Todo` | `lotar status AAA-2 InProgress` | assignee `owner1` | the same |
+  | `todo` | `lotar status AAA-1 InProgress` | assignee is the current user | `owner1` |
+  | `todo` | the same with `--dry-run` | names no assignee, though the real run sets one | `would set assignee = owner1` |
+  | `todo` | `lotar status AAA-3 Todo` | `status changed from todo to Todo`; the file stays byte for byte the same | `already has status 'todo'` |
+  | `high` | `lotar priority AAA-1 High` | `priority changed from high to High`; the file still says `high`, no history entry | `priority is already high` |
+
+  `--format json` reports the last two as changes too (`old_status`, `new_status`; `old_priority`, `new_priority`). `lotar task edit AAA-1 --type Feature` on a stored `feature` already answers `Nothing changed`.
+
+  ## Cause
+  Read in the code:
+  - `should_auto_assign` in `crates/lotar-lib/src/cli/handlers/status.rs` tests `default == old_status`, so `todo` is not the default status and the CODEOWNERS lookup is skipped. `TaskService` then assigns the current user: its own check uses `enum_token_eq`.
+  - `handle_set_status`, `explain_status`, `render_status_preview` and `render_status_success` in the same file, and `handle_set_priority` in `priority.rs`, compare with `==`. `TaskService` treats a difference in spelling only as no change and writes nothing.
+
+  ## Done when
+  How it should behave is a proposal, following what `TaskService` does today.
+  - [x] `lotar status <ID> <next>` on an unassigned ticket picks the same assignee whether the file says `todo` or `Todo`, and `--dry-run` names that assignee.
+  - [x] `lotar status` and `lotar priority` with the value the ticket has, spelled differently in the file, give the "already" answer in text and JSON, also with `--dry-run`; `--explain` leaves out the auto-assign part.
+  - [x] With `--assignee`, a new assignee is still saved, and the message doesn't call the status changed.
+  - [x] The comparison is the one `TaskService` uses (`enum_token_eq`), not a second rule. The ticket file keeps its spelling; nothing is rewritten.
+  - [x] A running agent job or a serving instance still receives a status set back to the current one (DEV-340, DEV-1296).
+  - [x] Failing tests come first, for the CODEOWNERS case and for both messages.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T11:58:46.101951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1296"]}'
+- at: 2026-12-30T11:58:47.087268+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-30T11:59:17.020953+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T11:59:17.280718+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T11:59:36.246925+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T11:59:37.824697+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a280b767e013569a71f559c8179cc9cdef3b39d003c38cf57bef0192311074e
+- at: 2026-12-30T12:15:10.513653+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T12:15:33.295310+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:15:50.217508+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d407f3fe002b6b37872b002f350acb9dc0e780a32241b18c46aa5d5a7c4709
+- at: 2026-12-30T12:20:35.126454+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2397"]}'
+- at: 2026-12-30T12:20:39.803110+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2397"]}'
+- at: 2026-12-30T12:21:13.814009+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-30T12:21:14.973146+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-30T12:23:16.213907+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2394"]}'
+fix_provider: claude

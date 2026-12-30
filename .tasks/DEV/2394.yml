@@ -1,0 +1,175 @@
+title: lotar task relationships --kind BLOCKS is refused, though the help page says case-insensitive
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T12:15:52.663930+00:00
+modified: 2026-12-30T12:26:44.571005+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2393
+  - DEV-2388
+  - DEV-2392
+comments:
+- date: 2026-12-30T12:23:15.709827+00:00
+  author: claude
+  text: |-
+    `lotar task relationships` now accepts kinds in any letter case, and `depends_on` and `duplicate_of`.
+
+    - Covers `--kind` of the list, `add` and `remove`, and `--from`/`--to` of `move` (`crates/lotar-lib/src/cli/args/task.rs`).
+    - An unknown kind is still refused; the error and `-h` list the same seven values as before.
+    - `docs/help/task.md` says what the commands accept.
+    - Two tests in `dev15_relationships_cli_test.rs`: the letter-case one failed before the fix (`invalid value 'BLOCKS'`); the one for unknown kinds and `-h` passed before and after.
+    - No overlap with `main`, nor with the files of the running DEV-2388 and DEV-2392.
+    - No commit hash: signing is refused in this sandbox, so the change is staged and lotar commits it when the job ends.
+  report:
+    checks:
+    - command: 'cargo nextest run (dev2394 and related relationship, help, tip, completion tests: 59)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'npm run lint: frontend, js, fmt, clippy, gates, actionlint'
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: sandbox refuses ~/.cache/uv; no workflow file changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+- date: 2026-12-30T12:26:37.746955+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `b8b93208a` (3 files), the ticket, DEV-2393, DEV-2388 and DEV-2392. It merges into `main` without conflicts.
+    - All five options have it: `--kind` of the list, `add` and `remove`, `--from` and `--to` of `move`. No other CLI option takes these kinds.
+    - The bug is real: the installed build, without the fix, refuses `--kind BLOCKS` and `move --from BLOCKS`. The new test covers both and passes on the branch.
+    - An unknown kind is still refused, with the same seven values. `-h` shows the same list, and the generated bash, zsh and fish completions don't contain `depends_on` or `duplicate_of`.
+    - `docs/help/task.md` matches the behaviour.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: 'cargo nextest run (relationship, completion and help tests: 239)'
+      result: passed
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run fmt:js:check
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: lint:frontend, lint:js, lint:workflows, lint:gates
+      result: not_run
+      reason: the fix agent ran them, except zizmor; no such files changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261230T122328.900Z-25
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a48f84adb7748973ea9cd9749d715121e71b2f4069ed3146a4b7bf7845bde4d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A047a507ebda4a8a69e1fc1720c9b7a9d370cf8865942c5cc3f41a218f5096097
+description: |-
+  `lotar help task` says `--kind` of `lotar task relationships` is case-insensitive (`docs/help/task.md:188`), but only lowercase works. Found in the spare pass DEV-2393 with `0.18.0-next.103`.
+
+  ## Reproduce
+
+  In a scratch project with `AAA-1` and `AAA-2`:
+
+  - `lotar task relationships AAA-1 --kind BLOCKS`: `error: invalid value 'BLOCKS' for '--kind <KINDS>'`; `--kind blocks` works.
+  - `lotar task relationships add AAA-1 --kind RELATED AAA-2` and `remove AAA-1 --kind BLOCKS AAA-2`: the same error.
+  - `--kind depends_on`, the spelling ticket files and JSON use, is refused too, with the tip `depends-on`.
+
+  ## Cause
+
+  The arguments that take `RelationshipKind` in `crates/lotar-lib/src/cli/args/task.rs` (`--kind` of the list, `add` and `remove`; `--from` and `--to` of `move`) have no `ignore_case = true`, so clap compares exactly. `move` was read in the code, not run.
+
+  ## Proposal (not an owner decision)
+
+  - Do what the help page says: accept any letter case in all five arguments.
+  - Also accept `depends_on` and `duplicate_of` as aliases that `--help` and completions don't list.
+
+  ## Done when
+
+  - [x] A test that fails first covers `--kind BLOCKS` for the list, `add` and `remove`, and mixed-case `--from`/`--to` for `move`
+  - [x] The same commands accept `depends_on` and `duplicate_of`
+  - [x] An unknown kind is still refused with the list of possible values, and `--help` lists the same values as today
+  - [x] `docs/help/task.md` says what the commands accept
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T12:15:57.597128+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-30T12:16:49.300663+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T12:16:50.025110+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:17:31.665808+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:17:33.189731+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a48f84adb7748973ea9cd9749d715121e71b2f4069ed3146a4b7bf7845bde4d
+- at: 2026-12-30T12:23:15.474597+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-30T12:23:16.214943+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2388","DEV-2392"]}'
+- at: 2026-12-30T12:23:28.433366+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:24:04.181035+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A047a507ebda4a8a69e1fc1720c9b7a9d370cf8865942c5cc3f41a218f5096097
+- at: 2026-12-30T12:26:44.188659+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-30T12:26:44.571005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

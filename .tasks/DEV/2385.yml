@@ -1,17 +1,17 @@
 title: Releases shows the previous project's backlog when switching projects during a backlog outage
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-30T08:34:24.896451+00:00
-modified: 2026-12-30T09:16:51.245095+00:00
+modified: 2026-12-30T09:36:28.846810+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2384
   related:
   - DEV-2384
+  - DEV-1523
 comments:
 - date: 2026-12-30T09:12:23.749979+00:00
   author: claude
@@ -108,6 +108,43 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261230T091259.371Z-8
+- date: 2026-12-30T09:35:50.834426+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2385` is in `main`.
+
+    - Rebase onto `main` changed nothing (`b90edd550a40`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `b90edd550a40`: https://github.com/localtaskrepo/lotar/actions/runs/52719534607
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2385` onto `main` (`afde2e4cebf3`): `76131f47dfa3`
+    - The CI run passed on `b90edd550a40`, and the rebase onto `main` was clean: `76131f47dfa3` landed without a new run
+    - Fast-forwarded `main` to `76131f47dfa3`
+    - Amended the pending `.tasks` changes into the merged commit: `4703e2dd9ede`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4703e2dd9
+      what: DEV-2385 Releases shows the previous project's backlog when switching projects during a backlog outage
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52719534607, on `b90edd550a40` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52719534607, on `b90edd550a40` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52719534607, on `b90edd550a40` before a clean rebase'
+- date: 2026-12-30T09:36:23.054664+00:00
+  author: automation
+  text: DEV-2385 is on main (`@localtaskrepo/lotar` at `4703e2dd9`, `step lotar` at `4703e2dd9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4703e2dd9ede75fd3103cf4de96af1617f074719
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50f038e58e8e27bc9d4b1fd7af4af724eb2ff3d457c5154d0e4d071fc743c71d
 - attachment: releases-outage-after-dark-1440.b12960d7653c0cbb1cc9413390f18f1e.png
@@ -143,6 +180,8 @@ references:
 - attachment: viewport-releases-switching-before-dark-390.f6b9ef8fc618dd9e9e3a01a6cdc6f8d3.png
 - attachment: viewport-releases-switching-before-light-390.0abd9bb4da2dc45d0add817ebfcf048a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8c60e47f53f5fbf51ff86e3acf4f7f26e236107f8d7af31fdc0dd1ed65deddf
+releases:
+- 34
 description: |-
   In Chromium on 3d84b5aea, load /releases?project=SPL with SPL-5 in the backlog. Fail only /api/releases/backlog with 503 and navigate in the same page to ?project=ABC. The heading and release rows switch to ABC. Despite the refresh warning the backlog still says "1 ticket" and offers SPL-5 for selection.
 
@@ -396,5 +435,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-30T09:35:52.757706+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-30T09:36:22.671858+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T09:36:23.448500+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T09:36:24.250669+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-30T09:36:25.831514+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T09:36:28.066925+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T09:36:28.846810+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

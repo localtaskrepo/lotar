@@ -1,0 +1,177 @@
+title: lotar sprint add 3 ABC-1 without a sprint 3 puts ticket 3 into the active sprint too, instead of saying the sprint doesn't exist
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T12:21:49.754123+00:00
+modified: 2026-12-30T12:33:42.024781+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2395
+  - DEV-1221
+  - DEV-1947
+comments:
+- date: 2026-12-30T12:30:52.289754+00:00
+  author: claude
+  text: |-
+    `lotar sprint add 3 ABC-1` without a sprint 3 now changes nothing and exits 1; `move` and `remove` too.
+
+    - **Message:** `Sprint #3 not found. Name the sprint with --sprint <id>, or ticket 3 by its full ID.` It is the same in text and JSON, with `--select`, with or without a ticket 3, and with or without an active sprint.
+    - **Unchanged:** only bare numbers (`sprint add 3 7`), `sprint add 3` alone, `3 --select` without a full ID, existing sprints, `#N`, keywords and `--sprint`.
+    - **Also refused:** `sprint add 3 7 ABC-1`, because a full ID follows somewhere after the number.
+    - **Code:** `split_assignment_inputs` in `crates/lotar-lib/src/cli/handlers/sprint/assignment/manage.rs`; help in `docs/help/sprints.md`.
+    - **Tests:** in `dev1947_sprint_first_with_select_test.rs`. The refusal test failed before the fix (`Attached sprint #1 (S1) to 2 task(s)`).
+    - **For the merge:** `web_api_integration_test::sprint_changes_announce_the_sprint_and_its_tasks` fails here, and on the original code too, along with three other live-event tests (`sse_project_changed_emitted_on_fs_change` and two `sse_streams_job_log_lines_*`). File events probably don't arrive in this sandbox; I didn't prove that. The merge runs them outside it.
+    - **Overlap with main:** none. No commit hash: lotar commits the worktree when the job ends.
+  report:
+    checks:
+    - command: npx nextest dev1947 + cli_sprint (63 tests)
+      result: passed
+    - command: nextest test(/sprint/) (267 tests)
+      result: failed
+      reason: 266 pass; sprint_changes_announce_the_sprint_and_its_tasks also fails without this change
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uvx its cache in ~/.cache/uv (zizmor); no workflow file changed
+    - command: npm run test:changed
+      result: passed
+    next: review
+- date: 2026-12-30T12:33:35.419187+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `433252f73` does what "Done when" asks; no findings, no tickets filed.
+
+    - **Read:** the diff (3 files), DEV-2395, DEV-1221, DEV-1947, and the recent commits on `main` to the touched files. The branch sits on the current `main`.
+    - **Old and new build compared in a scratch project:** `0.18.0-next.103` changes the sprints for `sprint add 3 ABC-1`, `move 4 ABC-1` and `remove 3 ABC-1`. The branch's build refuses all three with exit 1, and the sprint files stay identical.
+    - **Same refusal:** with `--format json`, with `--select`, and for a lower-case `abc-1`. The new tests also cover no active sprint and a missing ticket.
+    - **Unchanged:** `sprint add 3 2`, `sprint add 2 ABC-1`, `'#9' ABC-1` and `3 --select` without a full ID.
+    - **The failing tests the fix agent named pass here:** `sprint_changes_announce_the_sprint_and_its_tasks` and the three `sse_*` tests. That fits their guess that its sandbox was the cause.
+    - **Proposal, not an owner decision:** the ticket says so itself. The change stays within it and leaves what DEV-1221 and DEV-1947 kept for bare numbers.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev1947|cli_sprint/)'
+      result: passed
+      reason: 63 tests
+    - command: cargo nextest, all sprint tests plus the live-event tests
+      result: passed
+      reason: 270 tests
+    - command: npm run lint, each part run separately
+      result: passed
+      reason: lint:workflows too
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent/DEV-2398
+  job: job-20261230T123104.886Z-28
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A839f300802aa6b17aca87b26e9dcc6c120e20e303e5787af7a2b1c7ecbdc9bfa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c4bbc966ca02a9b07fc8e6c963b0f1d47de4d65671cb24dda7ca408c0b2f729
+description: |-
+  `lotar sprint add 3 ABC-1`, typed when there is no sprint 3, doesn't say so. If one sprint is active and a ticket ABC-3 exists, lotar puts both ABC-3 and ABC-1 into the active sprint and reports success. `move` and `remove` do the same, so a mistyped sprint number changes the sprints of a ticket nobody meant. Found in the spare pass DEV-2395.
+
+  **Seen** with `0.18.0-next.103` in a scratch project: tickets ABC-1 to ABC-4, sprint 1 active, sprint 2 pending with ABC-4 in it, no sprint 3 or 4.
+
+  ```
+  $ lotar sprint add 3 ABC-1
+  ✅ Attached sprint #1 (One) to 2 task(s).       # ABC-3 and ABC-1
+  $ lotar sprint move 4 ABC-1
+  ✅ Moved 1 task(s) to sprint #1 (One).
+  ℹ️  ABC-4 moved from sprint(s) #2               # ABC-4 lost its sprint
+  $ lotar sprint remove 3 ABC-1
+  ✅ Removed sprint #1 (One) from 2 task(s).
+  ```
+
+  `--sprint 3` and `'#3'` correctly answer `Sprint #3 not found.`
+
+  ## Cause
+
+  `split_assignment_inputs` in `crates/lotar-lib/src/cli/handlers/sprint/assignment/manage.rs` takes the first number as the sprint only when `likely_sprint_reference` (`crates/lotar-tasks/src/services/sprint_assignment.rs`) finds that sprint. Otherwise the number stays a ticket. `docs/help/sprints.md` describes this, and DEV-1221 and DEV-1947 kept it on purpose for lists of bare numbers such as `sprint add 3 7`. They didn't look at a number followed by a full ticket ID, where it is almost certainly meant as the sprint.
+
+  ## Proposed behaviour
+
+  This is the filing agent's proposal, not an owner decision. Only the mixed form changes: a bare number first, no sprint with that number, and at least one full ticket ID (`ABC-1`) after it.
+
+  ## Done when
+
+  - [x] `lotar sprint add|move|remove 3 ABC-1` without a sprint 3 changes nothing, exits 1 and says that sprint #3 doesn't exist. The message also says how to name ticket 3 instead (its full ID, or `--sprint <id>` for the sprint). The same with `--format json`, and when a `--select*` flag is given too.
+  - [x] It answers the same whether or not a ticket 3 exists, and whether or not a sprint is active.
+  - [x] Unchanged: `sprint add 3 7` (only bare numbers), `sprint add 3` alone, and `sprint add 7 --select '<query>'` without a full ID still read the number as a ticket.
+  - [x] Unchanged: an existing sprint's number, `#N` and keywords still name the sprint; with `--sprint` every positional is a ticket.
+  - [x] Tests that fail before the fix cover `add`, `move` and `remove`, and check that no ticket's sprints changed.
+  - [x] `docs/help/sprints.md` describes the refusal where it now says "A bare number with no such sprint stays a task".
+tags:
+- spare
+history:
+- at: 2026-12-30T12:21:54.654176+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-30T12:22:24.404596+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T12:22:25.025061+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:22:45.842355+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:22:47.340612+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A839f300802aa6b17aca87b26e9dcc6c120e20e303e5787af7a2b1c7ecbdc9bfa
+- at: 2026-12-30T12:30:52.069831+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T12:31:04.428201+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:31:12.960469+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c4bbc966ca02a9b07fc8e6c963b0f1d47de4d65671cb24dda7ca408c0b2f729
+- at: 2026-12-30T12:33:41.744142+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T12:33:42.024781+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -61,11 +61,13 @@ Reports add optional `report: {commits?, checks?, next?}` to plain comments only
 ### `task_comment_update`
 - **Params:** `id` (required), `index` (0-based, required), `text` (required).
 - **Behavior:** updates the comment at the specified index and records a history entry. A question keeps its options, an answer its choice, a review its verdict and findings ([lotar comment](./comment.md#edit-delete-and-restore)). A deleted comment is refused; restore it first.
+- **Errors:** a refused change (a deleted comment, a deleted ticket, an archived one without `force_archived: true`) is an `isError` result with the reason, and nothing is written. An `index` the ticket doesn't have returns `-32602`.
 - **Response:** Updated `TaskDTO`.
 
 ### `task_comment_delete` and `task_comment_restore`
 - **Params:** `id` (required), `index` (0-based, counting deleted comments, required).
 - **Behavior:** soft-deletes or restores the comment (DEV-809): it stays in `comments` with `deleted_at`, and the history records `comment#N.deleted_at`. A deleted question is withdrawn (no longer open, can't be answered); a deleted answer leaves its question open again, and restoring it is refused while another answer to that question exists. Deleting a deleted comment, or restoring one that isn't deleted, changes nothing (`changed: false`). See [lotar comment](./comment.md#edit-delete-and-restore).
+- **Errors:** as for `task_comment_update`; a restore refused over another answer is an `isError` result too.
 - **Response:** `{ status, action, id, index, changed, task }` with the updated `TaskDTO`.
 
 ### `task_reference_add`

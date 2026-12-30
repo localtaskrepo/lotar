@@ -1,16 +1,17 @@
 title: 'Task panel: the Status field is blank when the saved status differs from the configured one in letter case'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T08:44:44.710778+00:00
-modified: 2026-12-30T09:31:27.377573+00:00
+modified: 2026-12-30T11:58:45.560492+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2381
   - DEV-2384
+  - DEV-1523
+  - DEV-2388
 comments:
 - date: 2026-12-30T08:59:16.616273+00:00
   author: claude
@@ -140,6 +141,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52718666328, on `324782585203` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-30T09:36:31.385063+00:00
+  author: automation
+  text: DEV-2386 is on main (`@localtaskrepo/lotar` at `afde2e4ce`, `step lotar` at `4703e2dd9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: afde2e4cebf383fa0caeabc649f856abc128c9ae
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab43921100c7989749d4396961de6721578529ac67b8dc57e30d195a7ea88dc6a
 - attachment: panel-after-dark-1440.2fe13d55267e67cd107c39907c77578a.png
@@ -175,6 +186,8 @@ references:
 - attachment: viewport-panel-large-before-dark-390.2f049f9a1d0bc0f8c543be82611f4ccd.png
 - attachment: viewport-panel-large-before-light-390.8e17dd20f9a7a52a837271206fc4f461.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02850402849eb1c45be346cdd668f1929307062b74f110d7a0e7060077d6086e
+releases:
+- 34
 description: |-
   Seen in the `panel-*` screenshots of DEV-2381, before and after its fix: a ticket stored as `inprogress` in a project that configures `InProgress` shows its badge, but the panel's Status field is empty.
 
@@ -190,7 +203,6 @@ tags:
 - health
 - ui
 - spare
-- live-pending
 custom_fields:
   finding: ui-status-field:letter-case
   provider: claudeAgent
@@ -441,4 +453,42 @@ history:
   - field: tags
     old: health, ui, spare
     new: health, ui, spare, live-pending
+- at: 2026-12-30T09:36:31.026556+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T09:36:31.669863+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T09:36:32.477140+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-30T09:36:33.620418+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T09:36:35.443714+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T09:36:35.773204+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
+    new: health, ui, spare
+- at: 2026-12-30T11:58:45.560492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2388"]}'
 fix_provider: claude

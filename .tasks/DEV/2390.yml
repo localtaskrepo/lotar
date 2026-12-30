@@ -1,0 +1,194 @@
+title: 'MCP: editing, deleting or restoring a comment answers ''Internal error'' when lotar only refuses it, such as on an archived ticket'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T12:04:33.001438+00:00
+modified: 2026-12-30T12:16:38.247181+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2389
+comments:
+- date: 2026-12-30T12:12:08.052967+00:00
+  author: claude
+  text: |-
+    **A refused comment edit, delete or restore over MCP is now an `isError` result with its reason, no longer `-32603 Internal error`.**
+
+    - Fix: `comment_error` in `crates/lotar-lib/src/mcp/server/handlers/tasks.rs` hands everything except a missing ticket and an invalid index to `domain_service_error`. No second list.
+    - Tests: new `crates/lotar-lib/tests/dev2390_mcp_comment_refusals_test.rs` covers each row of the table, through `tools/call` and as a direct method, with and without `lotar serve`, and checks that the ticket file is unchanged. Before the fix both refusal tests failed with `-32603`, at their first row.
+    - Unchanged: a missing ticket, an invalid index, missing arguments, and `task_comment_add` refusing an answer. A folder that can't be written or a file that can't be read still returns `-32603`.
+    - Two side effects: the `-32603` message now names the change (`Task comment update failed`) instead of `Internal error`, as in the sprint and release tools. A ticket file with broken YAML is now an `isError` too, since lotar refuses it with "repair the task file first".
+    - Docs: `docs/help/mcp-tools.md` says how the three tools refuse.
+    - No overlap with main. The work is staged, not committed: the sandbox can't sign, so lotar commits it when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/^dev2390/)'
+      result: passed
+    - command: cargo nextest run (dev809, dev280, dev64, dev58, dev327, dev489, dev949, mcp)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (all but zizmor)
+      result: passed
+    - command: zizmor in lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: dev584_usage_limit_pause_test and 4 hosted::tests in lotar-agent
+      result: not_run
+      reason: they start agent jobs or processes and fail in the sandbox; the merge runs them
+    next: Review, then merge
+- date: 2026-12-30T12:16:26.659169+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `5b6906d22`, the only commit on the branch, with the ticket, `domain_service_error`, `invoke_tool`, `instance_writes.rs` and the MCP and error docs. No findings, no follow-up tickets.
+    - **Done when:** all six points hold. The tests cover every row of the table, through `tools/call` and as a direct method, with and without `lotar serve`, and check that the ticket file is unchanged.
+    - **Faults stay faults:** a folder that can't be written and a file that can't be read still return `-32603`. A 5xx from the running instance does too (read in `instance_writes.rs`).
+    - **Failing test before the fix:** not rerun. The old `comment_error` sent every one of these refusals to `internal_error`, so the new assertions had to fail.
+    - **Side effects:** both that the fix comment names are fine and match the sprint and release tools. One more: `task_comment_add` shares the function, so a refusal such as a busy ticket or a conflict is now `isError` too. Its `-32602` refusals are unchanged.
+    - **Not run by the fix agent, passed here:** `zizmor`, the `dev584` tests and `hosted::tests`.
+  report:
+    checks:
+    - command: cargo nextest run, dev2390 tests
+      result: passed
+    - command: cargo nextest run, dev809/280/64/58/327/489/949/584 and mcp
+      result: passed
+    - command: cargo nextest run -p lotar-agent, hosted::tests
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint, all parts run separately, with zizmor
+      result: passed
+    - command: new tests against the code before the fix
+      result: not_run
+      reason: judged from the old code
+    next: Merge
+  job: job-20261230T121219.749Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cccce48a198d3ae764c0880f08bdf8a0b474535da0a4ba24da4146c19efcfd3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84b116f728a863db23f0bec24b45f06f8c0deb52d40d655dbbadfdae9dfb8f0c
+description: |-
+  MCP `task_comment_update`, `task_comment_delete` and `task_comment_restore` answer an ordinary refusal with the protocol error `-32603 Internal error`. An agent reads that as a server fault. The reason, which often says what to do ("restore it first"), is only in `error.data.message`. Found in the spare pass DEV-2389.
+
+  ## Reproduce
+  Seen on 2026-12-30 with `0.18.0-next.103` in a scratch project; the first three rows with and without a running `lotar serve`, the last one only with it.
+
+  | Call | Reason in `error.data.message` |
+  | --- | --- |
+  | `task_comment_update` on a deleted comment | `Comment #1 is deleted; restore it first` |
+  | `task_comment_update`, `_delete` or `_restore` on an archived ticket | `Task 'DA-1' is archived and read-only; unarchive it first, or force the change …` |
+  | the same on a deleted ticket | `Task 'DA-2' is deleted; restore it before modifying it` |
+  | `task_comment_restore` of an answer whose question has another answer | `comment #4 can't be restored: its question is answered by comment #5 already; delete #5 first` |
+
+  Other surfaces treat these as refusals: REST answers 400 with the reason in `message`, `task_reference_add` returns an `isError` result, and `task_comment_add` returns `-32602` with the reason as its message.
+
+  The docs reserve `-32603` for internal faults: `docs/help/errors.md` ("resolver/storage failures, serialization issues") and `docs/help/mcp.md`, section Errors (domain failures are `isError` results).
+
+  ## Cause
+  Read in the code: `comment_error` in `crates/lotar-lib/src/mcp/server/handlers/tasks.rs` knows only a missing ticket and an invalid comment index; every other error goes to `internal_error`. `domain_service_error` in `crates/lotar-lib/src/mcp/server.rs` already sorts refusals from faults.
+
+  ## Done when
+  How it should behave is a proposal, following the docs and `domain_service_error`.
+  - [x] Every case in the table returns a result with `isError: true` and the reason in its text, through `tools/call` and as a direct method, with and without a running instance. The ticket file is unchanged.
+  - [x] A failed read or write of the ticket file still returns `-32603`.
+  - [x] A missing ticket, an invalid comment index (`-32602`) and a missing `id`, `index` or `text` answer as today, and so does `task_comment_add` when it refuses a question, an answer or a review.
+  - [x] The errors are sorted by `domain_service_error`, not by a second list.
+  - [x] A test that fails before the fix covers each row of the table.
+  - [x] `docs/help/mcp-tools.md` says how the three tools refuse, if its text needs it.
+tags:
+- mcp
+- spare
+history:
+- at: 2026-12-30T12:04:34.850049+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-30T12:05:06.040866+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: mcp
+    new: mcp, spare
+- at: 2026-12-30T12:05:06.274454+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:05:23.866926+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:05:25.914682+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cccce48a198d3ae764c0880f08bdf8a0b474535da0a4ba24da4146c19efcfd3
+- at: 2026-12-30T12:11:57.923814+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:11:58.261425+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:11:58.606472+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:11:58.937185+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:11:59.318943+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:11:59.652167+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T12:12:19.157989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:12:27.052288+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84b116f728a863db23f0bec24b45f06f8c0deb52d40d655dbbadfdae9dfb8f0c
+- at: 2026-12-30T12:16:35.974639+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: mcp, spare
+    new: mcp, spare, review-passed
+- at: 2026-12-30T12:16:38.247181+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: mcp, spare, review-passed
+    new: mcp, spare
+fix_provider: claude

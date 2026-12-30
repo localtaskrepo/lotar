@@ -1,0 +1,118 @@
+title: 'Spare pass (2026-12-29, round 14): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-30T12:05:09.701856+00:00
+modified: 2026-12-30T12:10:28.030196+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2392
+comments:
+- date: 2026-12-30T12:10:17.982908+00:00
+  author: claude
+  text: |-
+    **One bug in `lotar scan` found and filed; no open security alerts on GitHub. Nothing to commit: this pass changes no code.**
+
+    - [DEV-2392](https://lotar.pyxzl.net/task/DEV-2392) (Medium): when `lotar scan <path>` runs from a subfolder, the ticket's code reference is saved relative to that folder, such as `g.ts#2` instead of `src/g.ts#2`. It then names a missing file, or another file with the same name, and tickets with a correct reference get a second, wrong one. Scans from the repository root are fine. Reproduced in scratch projects. How it should behave is my proposal.
+
+    Looked at, not filed:
+    - **Help pages against the program**, for commands earlier rounds barely touched: `scan`, `verify`, task history and diff, `changelog`, `git hooks install`, project templates and `whoami`. The only other mismatch, which folder a scan without paths covers, is in DEV-2392.
+    - **`lotar whoami --explain` with `auto.identity` off** says "using configured default only", though it also uses the system user, as the help page says. One line, too small for its own ticket.
+    - **`lotar scan --include foo`:** an unknown extension answers "No TODO comments found" without naming the mistake. Also small.
+    - **`scripts/repos.ts`:** worktree `DEV-1471` can be removed, branch `agent/DEV-2234` can be deleted, `.tasks/DEV/automation.yml` is 5 commits behind the standard copy. I changed none of them.
+    - **`npm audit`:** `minimatch` (GHSA-p9q2-3w37-w9wr) has a fix in range.
+
+    Not covered: web UI in a browser, sync, MCP and REST, agent jobs, newer dependency versions, measured test coverage. I read the skill `doc-drift` and part of `security`, and ran none of the skills.
+
+    Filed: DEV-2392
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 3 housekeeping findings, listed in the comment
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 1 moderate, minimatch, known since round 3
+    - command: cargo deny check
+      result: passed
+    - command: knip
+      result: failed
+      reason: 8 unused exported types, as in earlier rounds
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: GitHub Actions on main
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2392 waits for the planner
+  job: job-20261230T120511.985Z-11
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac70cfc2d9c28c91f36ab4f78d0c9231ba56d5f7fcfe9a0f60794166d2bffd3e0
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-29:repo:@localtaskrepo_lotar:14
+  provider: claudeAgent
+history:
+- at: 2026-12-30T12:05:10.512985+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T12:05:11.103848+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-30T12:05:11.338500+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-30T12:05:11.461227+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:05:42.061612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:05:44.208559+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac70cfc2d9c28c91f36ab4f78d0c9231ba56d5f7fcfe9a0f60794166d2bffd3e0
+- at: 2026-12-30T12:10:07.261697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2392"]}'
+- at: 2026-12-30T12:10:28.030196+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

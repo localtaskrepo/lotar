@@ -1,0 +1,96 @@
+title: 'lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T12:19:05.692560+00:00
+modified: 2026-12-30T12:21:59.869349+00:00
+relationships:
+  depends_on:
+  - DEV-2392
+  related:
+  - DEV-2392
+comments:
+- date: 2026-12-30T12:21:50.399747+00:00
+  author: claude
+  text: |-
+    **Waits for [DEV-2392](https://lotar.pyxzl.net/task/DEV-2392): it rewrites the code this fix changes, and is still in review.** Nothing is changed or tested here yet.
+
+    - **Why wait:** DEV-2392 (`8326d4a4e`, not in main) adds `scanned_file_display` in `crates/lotar-core/src/utils/paths.rs` and a new choice of root in `scan_handler.rs`. Both cases here need edits to exactly those. A fix from today's main would conflict, and the review may still change that code.
+    - **First case, from reading its branch:** relative paths are already written from the root of the repository you stand in. Absolute paths (also scans without paths, and REST) still take the repository nearest to the file, and `run_anchor_pass` still writes back with `repo_relative_display`.
+    - **Second case:** `tasks_repo` in `scan_handler.rs` is used only when paths are given (`!scope.is_empty()`), so `--reanchor` without a path from outside still has no root.
+    - **Plan (not tried):** one choice of root for saving, checking and writing back a reference, also for absolute paths; failing tests first. REST needs its own look: the server's working folder may not be the project's repository.
+    - **Next:** when DEV-2392 is done, bring this branch up to main and start with the failing tests.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1dd04be27caeaace97c7b9b103940a7e11e94e9596edf3daab3a15ed40387ef
+description: |-
+  A scan of a git repository inside the workspace's repository (a submodule, or a nested clone) saves references relative to the inner repository. The ticket then names a missing file, or a file with the same name in the outer root.
+
+  Reproduced 2026-12-30 with the installed lotar and with the DEV-2392 build: outer repository `r` with `a.ts`, inner repository `r/vendor/sub` with `a.ts` holding `// TODO: nested`. From `r`:
+
+  - `lotar scan vendor/sub` first saves `vendor/sub/a.ts#1`, then prints `Moved reference of R-1: vendor/sub/a.ts#1 → a.ts#1`. The ticket names the outer `a.ts`.
+
+  Cause, from the code: `run_anchor_pass` (`crates/lotar-lib/src/services/scan_anchor_service.rs`) resolves a reference against the outer root, but writes it back with `repo_relative_display`, which takes the repository nearest to the file. Scans with absolute paths, and scans without paths, use the same function.
+
+  DEV-2392 left this as it was: it asked that scans from the root save the same references as before.
+
+  ## Done when
+
+  - [ ] A failing test first: from the outer root, `lotar scan`, `lotar scan vendor/sub` and a scan with the absolute path save `vendor/sub/a.ts#1`, and a second scan leaves that one reference.
+  - [ ] The REST scan saves the same path.
+  - [ ] A scan run inside the inner repository, and one in a git worktree nested in the main checkout, save the same references as before.
+  - [ ] `docs/help/scan.md` says which repository counts.
+
+  Second case of the same mismatch, also in both builds: from the folder that holds the repository, `lotar scan --reanchor --tasks-dir r/.tasks` without a path saves the right `src/g.ts#1` and then removes it as a dead anchor. With a path (`r/src`) DEV-2392 fixed it.
+
+  - [ ] A failing test first: that scan keeps the reference to a live comment.
+tags:
+- spare
+- waits
+history:
+- at: 2026-12-30T12:19:19.461694+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -0 lines
+- at: 2026-12-30T12:20:25.115314+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T12:20:25.397564+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:21:21.065045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:21:26.221885+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1dd04be27caeaace97c7b9b103940a7e11e94e9596edf3daab3a15ed40387ef
+- at: 2026-12-30T12:21:49.265615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2392"]}'
+- at: 2026-12-30T12:21:49.951524+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-30T12:21:59.869349+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

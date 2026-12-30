@@ -1,0 +1,192 @@
+title: 'lotar scan from a subfolder saves code references relative to that folder: they name a missing or a wrong file, and tickets get duplicates'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T12:10:06.714241+00:00
+modified: 2026-12-30T12:25:26.316489+00:00
+effort: 2.23pt
+relationships:
+  blocks:
+  - DEV-2396
+  related:
+  - DEV-2391
+  - DEV-2396
+  - DEV-2394
+comments:
+- date: 2026-12-30T12:19:20.106511+00:00
+  author: claude
+  text: |-
+    **`lotar scan` now saves `src/g.ts#2` whatever folder it runs in, and a ticket no longer gets a second, wrong reference.**
+
+    - **Fix:** a relative path is written from the root of the repository you stand in, else from the root of the repository the tasks belong to (`--tasks-dir` from outside). New `scanned_file_display` in `crates/lotar-core/src/utils/paths.rs`; it builds on `repo_relative_path`. The CLI and REST scans both use it.
+    - **Same path everywhere:** references, bare mentions, `findings[].file`, `partial_files`, `unread_files` and the title `TODO in src/g.ts:2`. Text output still shows the path as you typed it.
+    - **JSON change:** `file` was the path as scanned (absolute for a scan without paths). In a repository it is now relative to the root.
+    - **From outside with a path:** `--reanchor` finds the files from the tasks' repository, so it doesn't remove the reference it just saved.
+    - **Unchanged:** absolute paths, files in no repository, and what a scan without paths covers. Help and `scan -h` now say that is the current folder.
+    - **Small cleanup:** `registered_path` in `config/instance.rs` shares the new `without_dots` instead of its own copy.
+    - **Tests:** `crates/lotar-lib/tests/dev2392_scan_subfolder_paths_test.rs`, 8 tests; 5 failed before the fix, the other 3 guard what stays.
+    - **Not fixed, filed as [DEV-2396](https://lotar.pyxzl.net/task/DEV-2396):** two older mistakes I reproduced. A scan of a submodule names the wrong root file, and `--reanchor` without a path from outside the repository removes live references.
+    - **Overlap with main:** none. No commit hash: the sandbox refuses signing, so lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: 'cargo nextest: scan, anchor, output format, instance and repos tests (459)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'npm run lint: frontend, js, prettier, clippy, rustfmt, actionlint, gates'
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache and Python folders; no workflow file changed
+    next: Review
+- date: 2026-12-30T12:25:17.842890+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **`lotar scan` saves `src/g.ts#2` from every folder I tried, and I found nothing that blocks the merge.**
+
+    - **Read:** commit `8326d4a4e`, the ticket, DEV-2391, DEV-2396, and the anchor pass and `git.rs` helpers the fix relies on.
+    - **Old against new build:** I ran 8 scans in scratch repositories with the installed `lotar` and this branch: from the root, `src/`, `other/` and the parent folder, with and without paths. The installed one saved `g.ts#2`, `./g.ts#2`, `../src/g.ts#2` and `r5/src/g.ts#2`; this branch saved `src/g.ts#2` each time. `findings[].file` matches.
+    - **Other cases, all right:** a worktree using the main checkout's tasks, standing in another repository that has a file of the same name, a symlinked folder, `--modified-only`.
+    - **Test before the fix:** I did not run the new test file on the old code. The installed build shows the same wrong paths the tests check for.
+    - **"Done when":** each point is covered by the diff, and by a test where it changes behaviour. The help and `scan -h` describe the current folder; the scope is unchanged.
+    - **Known, already in DEV-2396:** `--reanchor` without a path, from outside the repository, still removes a live reference. The installed build does the same, so this branch doesn't cause it.
+    - **Note:** DEV-2396 changes the same code but has no depends-on link to this ticket, so its fix could start on main's old code.
+    - **Tickets filed:** none.
+  report:
+    checks:
+    - command: 'cargo nextest: scan, anchor, instance, repos, output format, help and path tests (564)'
+      result: passed
+    - command: cargo clippy --all-targets --all-features, cargo fmt --check
+      result: passed
+    - command: npm run lint:frontend, oxlint, lint:gates, prettier on scan.md
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: eslint and lint:workflows
+      result: not_run
+      reason: no Vue or workflow file changed
+    next: Merge
+  job: job-20261230T122017.034Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64db84614fce32c570a019a3397a9d1c20fd8a7e26e48521e9c7e4c72d506cd4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57279dff7eaa1cd2d95bfd08d4e7eed23db1b6c37557ddf3716b6f1e0ba7c1d
+description: |-
+  `lotar scan <path>` run from a subfolder saves code references relative to that folder, not to the repository. The references then name a file that isn't there, or another file with the same name in the root. A ticket that already had the right reference gets a second, wrong one.
+
+  Reproduced 2026-12-30 with 0.18.0-next.103 in scratch git repositories (`src/g.ts` holds `// TODO: one`):
+
+  | Command | Saved reference | Should be |
+  | --- | --- | --- |
+  | `cd src; lotar scan g.ts` | `g.ts#2` | `src/g.ts#2` |
+  | `cd src; lotar scan .` | `./g.ts#2` | `src/g.ts#2` |
+  | `cd other; lotar scan ../src` | `../src/g.ts#2` | `src/g.ts#2` |
+  | from the repository's parent folder: `lotar scan r5/src --tasks-dir <r5>/.tasks` | `r5/src/g.ts#2` | `src/g.ts#2` |
+  | repository root: `lotar scan src`, `lotar scan ./src` | `src/g.ts#2` | the same, correct |
+
+  - After a correct scan from the root, `cd src; lotar scan .` and then `lotar scan g.ts` left one ticket with `src/g.ts#3`, `./g.ts#3` and `g.ts#3`.
+  - With a `g.ts` in the root as well, the ticket of `src/g.ts` got the reference `g.ts#1`, which is the other file.
+  - `lotar scan --reanchor` from the root removed the wrong `g.ts#2` in the scratch project; a plain scan from the root leaves it.
+  - JSON output (`findings[].file`) and the title `TODO in h.ts:2` of a comment without text have the same wrong path.
+
+  Cause, from the code: `repo_relative_display` (`crates/lotar-core/src/utils/paths.rs:60`) finds the repository root also for a relative path, but `strip_prefix` of the absolute root fails on it, so the path comes back as typed. `repo_relative_path` in `crates/lotar-core/src/utils/git.rs:626` may already do what is needed (it also handles symlinks); check it before writing anything new. Callers: `scan_handler.rs`, `scan_service.rs`, `scan_anchor_service.rs`.
+
+  Second mismatch, same command: `docs/help/scan.md` says a scan without paths "walks from the repository root". From `src/` it scanned only `src/`.
+
+  How it should behave is a proposal by the agent that found it, not an owner decision.
+
+  ## Done when
+
+  - [x] A failing test first: from a subfolder, `lotar scan <file>`, `lotar scan .` and `lotar scan ../<folder>` save the path relative to the repository root, as a scan from the root does. Also from outside the repository with `--tasks-dir`.
+  - [x] A ticket that already has the right reference gets no second one from these scans, and a moved comment moves the one reference.
+  - [x] A file with the same name in the root is never named for a comment in the subfolder.
+  - [x] References of bare ticket mentions, `findings[].file`, `partial_files` and `unread_files` in JSON, and the title `TODO in <file>:<line>` use the same path.
+  - [x] Scans from the root, scans with absolute paths and the REST scan save the same references as before. Outside a git repository the path stays as it is today.
+  - [x] Wrong references saved earlier are not rewritten by a plain scan; `lotar scan --reanchor` from the root still removes them (a test covers it).
+  - [x] `docs/help/scan.md` and the `[PATHS]` line of `lotar scan -h` say what a scan without paths covers: the current folder. The scope itself doesn't change.
+tags:
+- spare
+history:
+- at: 2026-12-30T12:10:08.725436+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-30T12:10:37.904438+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T12:10:38.133851+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T12:10:53.587110+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T12:10:55.244769+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64db84614fce32c570a019a3397a9d1c20fd8a7e26e48521e9c7e4c72d506cd4
+- at: 2026-12-30T12:19:06.559193+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2396"]}'
+- at: 2026-12-30T12:19:19.827755+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-30T12:20:15.443575+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T12:20:29.293944+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57279dff7eaa1cd2d95bfd08d4e7eed23db1b6c37557ddf3716b6f1e0ba7c1d
+- at: 2026-12-30T12:21:49.264532+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2396"]}'
+- at: 2026-12-30T12:23:16.214488+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2394"]}'
+- at: 2026-12-30T12:25:25.614248+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T12:25:26.316489+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

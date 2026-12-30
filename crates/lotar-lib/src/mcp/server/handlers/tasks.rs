@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 
 use super::super::hints::{EnumHints, enum_hints_to_value, make_enum_error_data};
 use super::super::{
-    JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_TASK_LIST_LIMIT, MCP_MAX_TASK_LIST_LIMIT, err, internal_error, parse_cursor_value, parse_limit_value,
-    resolve_tasks_dir, text_result,
+    JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_TASK_LIST_LIMIT, MCP_MAX_TASK_LIST_LIMIT, domain_service_error, err, internal_error, parse_cursor_value,
+    parse_limit_value, resolve_tasks_dir, text_result,
 };
 use crate::api_types::{TaskCreate, TaskDTO, TaskUpdate};
 use crate::cli::project::ProjectResolver;
@@ -410,14 +410,14 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
     }
 }
 
-/// A failed comment change on task `id`.
-fn comment_error(req_id: Option<Value>, id: &str, error: &LoTaRError) -> JsonRpcResponse {
+/// A failed comment change on task `id`; `envelope` names the change.
+fn comment_error(req_id: Option<Value>, id: &str, envelope: &str, error: &LoTaRError) -> JsonRpcResponse {
     match error {
         LoTaRError::TaskNotFound(_) | LoTaRError::ProjectNotFound(_) => {
             err(req_id, -32004, "Task not found", Some(json!({"message": format!("Task '{id}' not found")})))
         }
         LoTaRError::ValidationError(message) if message.starts_with("Invalid comment index") => err(req_id, -32602, "Invalid comment index", None),
-        error => internal_error(req_id, error),
+        error => domain_service_error(req_id, envelope, error),
     }
 }
 
@@ -439,7 +439,7 @@ pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
     let added = match crate::services::instance_writes::comment(&mut storage, &id, request, &|_| {}) {
         Ok(added) => added,
         Err(LoTaRError::ValidationError(message)) => return err(req.id, -32602, &message, None),
-        Err(error) => return comment_error(req.id, &id, &error),
+        Err(error) => return comment_error(req.id, &id, "Task comment add failed", &error),
     };
 
     // An identical open question writes nothing (DEV-949).
@@ -489,7 +489,7 @@ pub(crate) fn handle_task_comment_update(req: JsonRpcRequest) -> JsonRpcResponse
         match crate::services::instance_writes::change_comment(&mut storage, &id, index, crate::services::instance_writes::CommentChange::Edit(&text), &|_| {})
         {
             Ok(receipt) => receipt.dto,
-            Err(error) => return comment_error(req.id, &id, &error),
+            Err(error) => return comment_error(req.id, &id, "Task comment update failed", &error),
         };
 
     let payload = json!({
@@ -531,7 +531,7 @@ fn comment_deleted(req: JsonRpcRequest, delete: bool) -> JsonRpcResponse {
     let result = crate::services::instance_writes::change_comment(&mut storage, &id, index, change, &|_| {});
     let receipt = match result {
         Ok(receipt) => receipt,
-        Err(error) => return comment_error(req.id, &id, &error),
+        Err(error) => return comment_error(req.id, &id, if delete { "Task comment delete failed" } else { "Task comment restore failed" }, &error),
     };
     let payload = json!({
         "status": "ok",
