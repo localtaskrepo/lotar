@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T06:32:36.040506+00:00
-modified: 2026-12-30T07:07:53.785430+00:00
+modified: 2026-12-30T07:37:02.419314+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -69,6 +69,37 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261230T064735.476Z-139
+- date: 2026-12-30T07:37:00.567889+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2371` is in `main`.
+
+    - Rebased `agent/DEV-2371` onto `main` (`71540759674c`): `f651a16668cb`
+    - Waited 18 min after CI for the merge of DEV-2373 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `f651a16668cb`: https://github.com/localtaskrepo/lotar/actions/runs/52698697041
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2371` onto `main` (`5075dbf43946`): `a298b220ab47`
+    - The CI run passed on `f651a16668cb`, and the rebase onto `main` was clean: `a298b220ab47` landed without a new run
+    - Fast-forwarded `main` to `a298b220ab47`
+    - Amended the pending `.tasks` changes into the merged commit: `237271166021`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[rule-editor:mixed-conditions]`
+  report:
+    commits:
+    - hash: '237271166'
+      what: 'DEV-2371 Rule dialog: saving a rule with nested or mixed any/all conditions drops some or turns and into or'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52698697041, on `f651a16668cb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52698697041, on `f651a16668cb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52698697041, on `f651a16668cb` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affbc2008cc98e15246e8d18a02e046cebbe1b99f2f564a5019b1e7f040fdfa61
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53965aa54fad3f106266a94fe3480427f23899152cbb36d2702a04940e564620
@@ -90,6 +121,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: rule-editor:mixed-conditions
 history:
@@ -167,4 +199,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2374"]}'
+- at: 2026-12-30T07:37:02.419314+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

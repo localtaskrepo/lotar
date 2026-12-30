@@ -1,11 +1,10 @@
 <template>
   <div class="board grid" :style="gridStyle" @dragend="draggingId = ''">
     <template v-if="groupBy !== 'none'">
-      <template v-for="group in allGroupLabels" :key="group">
+      <template v-for="group in groups" :key="group">
         <!-- Swimlane header spans all columns -->
         <div class="swimlane-row" :style="{ gridColumn: `1 / -1` }">
           <BoardSwimlaneHeader
-            :group="group"
             :label="groupLabel(group)"
             :count="groupTotalCount(group)"
             :statuses="groupStatusCounts(group)"
@@ -248,7 +247,7 @@ const {
 } = props.columns
 const {
   groupBy,
-  allGroupLabels,
+  groups,
   collapsedGroups,
   toggleGroup,
   groupLabel,

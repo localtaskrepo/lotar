@@ -121,4 +121,67 @@ describe.concurrent('Project-configured Board swimlane order (DEV-87)', () => {
             await workspace.dispose();
         }
     });
+
+    it('puts spellings that differ only in letter case in one swimlane (DEV-2369)', async ({ expect }) => {
+        const ticket = (index: number, fields: Record<string, unknown>) => ({
+            [`.tasks/BRD/${index}.yml`]: stringify({
+                title: `Card ${index}`,
+                status: 'Todo',
+                type: 'Bug',
+                created: '2026-10-01T00:00:00Z',
+                modified: `2026-10-01T00:00:0${index}Z`,
+                ...fields,
+            }),
+        });
+        const files = {
+            '.tasks/config.yml': '{}\n',
+            '.tasks/BRD/config.yml': projectConfig(['Low', 'High'], ['Bug']) + 'custom_fields: [component]\n',
+            ...ticket(1, { priority: 'High', assignee: 'örs', custom_fields: { component: ['UI', 'ui'] } }),
+            ...ticket(2, { priority: 'High', assignee: 'Örs', custom_fields: { component: 'Ui' } }),
+            ...ticket(3, { priority: 'high', assignee: 'amy', status: 'Done' }),
+        };
+        const workspace = await SmokeWorkspace.create({ seedFiles: files });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/boards?project=BRD`, async (page) => {
+                    const group = page.getByTestId('board-groupby');
+                    const lanes = () =>
+                        page
+                            .locator('.swimlane-header')
+                            .evaluateAll((headers) =>
+                                headers.map((header) =>
+                                    ['.swimlane-label', '.swimlane-count']
+                                        .map((part) => header.querySelector(part)?.textContent.trim())
+                                        .join(' '),
+                                ),
+                            );
+                    await group.selectOption('assignee');
+                    await expect.poll(lanes).toEqual(['amy 1', 'Örs 2']);
+                    await group.selectOption('field:component');
+                    await expect.poll(lanes).toEqual(['Ui 2', '(none) 1']);
+                    await group.selectOption('priority');
+                    await expect.poll(lanes).toEqual(['High 3']);
+
+                    await page.locator('.swimlane-count button').hover();
+                    const card = page.getByRole('tooltip');
+                    await expect.poll(() => card.textContent()).toMatch(/Todo\s*2.*Done\s*1/s);
+
+                    await page.locator('.swimlane-label').click();
+                    await expect.poll(() => page.locator('article.task').count()).toBe(0);
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.getByTestId('board-compact').waitFor();
+                    await expect.poll(lanes).toEqual(['High 2']);
+                    expect(await page.locator('article.task').count()).toBe(0);
+                    await page.locator('.swimlane-label').click();
+                    await expect.poll(() => page.locator('article.task').count()).toBe(2);
+                });
+                for (const [name, content] of Object.entries(files)) expect(await workspace.read(name)).toBe(content);
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

@@ -58,7 +58,6 @@
       <template v-if="groupBy !== 'none'">
         <section v-for="group in compactGroups" :key="group" class="board-compact__group">
           <BoardSwimlaneHeader
-            :group="group"
             :label="groupLabel(group)"
             :count="laneGroupCount(activeLane, group)"
             :statuses="groupStatusCounts(group, activeLane.columns)"
@@ -202,7 +201,7 @@ const {
 } = props.columns
 const {
   groupBy,
-  allGroupLabels,
+  groups,
   collapsedGroups,
   toggleGroup,
   groupLabel,
@@ -251,7 +250,7 @@ function onSwipeEnd(event: TouchEvent) {
 /** Groups with at least one task in the shown lane. */
 const compactGroups = computed(() => {
   const lane = activeLane.value
-  return lane ? allGroupLabels.value.filter((group) => laneGroupCount(lane, group) > 0) : []
+  return lane ? groups.value.filter((group) => laneGroupCount(lane, group) > 0) : []
 })
 </script>
 

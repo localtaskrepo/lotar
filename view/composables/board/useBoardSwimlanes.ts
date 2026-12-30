@@ -27,6 +27,11 @@ export type LaneBreakdown = {
     overlapping: boolean
 }
 
+/** Whether `a` was changed after `b`; the lower ID wins a tie. */
+function changedAfter(a: TaskDTO, b: TaskDTO): boolean {
+    return a.modified === b.modified ? a.id < b.id : a.modified > b.modified
+}
+
 export type BoardSwimlanes = ReturnType<typeof useBoardSwimlanes>
 
 /** Group by: the board's swimlanes, their tasks per column, and which are collapsed. */
@@ -84,16 +89,14 @@ export function useBoardSwimlanes(options: {
         const saved = storageGetJson(key)
         return new Set(Array.isArray(saved) ? saved.filter((label): label is string => typeof label === 'string') : [])
     }
-    const collapsedGroups = ref<Set<string>>(loadCollapsed())
-    function setCollapsed(next: Set<string>) {
-        collapsedGroups.value = next
-        storageSetJson(collapsedKey(), [...next])
-    }
-    function toggleGroup(label: string) {
+    const savedCollapsed = ref<Set<string>>(loadCollapsed())
+    // Earlier versions saved a stored spelling, so the saved names are folded as the groups are.
+    const collapsedGroups = computed(() => new Set([...savedCollapsed.value].map(groupKey)))
+    function toggleGroup(group: string) {
         const next = new Set(collapsedGroups.value)
-        if (next.has(label)) next.delete(label)
-        else next.add(label)
-        setCollapsed(next)
+        if (!next.delete(group)) next.add(group)
+        savedCollapsed.value = next
+        storageSetJson(collapsedKey(), [...next])
     }
 
     // -- Collapsible status sections of stacked lanes, by column key (DEV-1607) --
@@ -142,8 +145,17 @@ export function useBoardSwimlanes(options: {
         return listed?.length ? listed : ['(none)']
     }
 
+    /**
+     * The swimlane a value belongs to: letter case doesn't count, as in the task filters and
+     * `lotar stats` (DEV-2369). Task IDs, project prefixes and versions stay exact.
+     */
+    function groupKey(value: string): string {
+        const exact = groupBy.value === 'parent' || groupBy.value === 'project' || groupByVersionField.value
+        return exact ? value : value.toLowerCase()
+    }
+
     // A task whose custom field holds a list shows in the lane of each value.
-    function groupKeysFor(task: TaskDTO): string[] {
+    function groupValuesFor(task: TaskDTO): string[] {
         if (groupBy.value === 'assignee') return [(task.assignee || '').trim() || '(none)']
         if (groupBy.value === 'priority') return [(task.priority || '').trim() || '(none)']
         if (groupBy.value === 'type') return [(task.task_type || '').trim() || '(none)']
@@ -151,18 +163,28 @@ export function useBoardSwimlanes(options: {
         if (groupBy.value === 'project') return [projectOf(task.id) || '(none)']
         if (groupByField.value) {
             const values = customFieldValues(task.custom_fields, groupByField.value)
-            return values.length ? [...new Set(values)] : ['(none)']
+            return values.length ? values : ['(none)']
         }
         return ['']
     }
 
     /** Each swimlane's tasks by column key, in column order, sorted in one pass (DEV-1400). */
-    const groupedCells = computed(() => {
+    const swimlanes = computed(() => {
         const cells = new Map<string, Map<string, TaskDTO[]>>()
-        if (groupBy.value === 'none') return cells
+        // Each swimlane's name: the spelling of its ticket changed last, whatever the board's sort order.
+        const names = new Map<string, { value: string; task: TaskDTO }>()
+        if (groupBy.value === 'none') return { cells, names }
         for (const col of boardColumns.value) {
             for (const task of columnTasks(col)) {
-                for (const group of groupKeysFor(task)) {
+                // Two spellings of one value in a list count once.
+                const values = new Map<string, string>()
+                for (const value of groupValuesFor(task)) {
+                    const group = groupKey(value)
+                    if (!values.has(group)) values.set(group, value)
+                }
+                for (const [group, value] of values) {
+                    const named = names.get(group)
+                    if (!named || changedAfter(task, named.task)) names.set(group, { value, task })
                     let row = cells.get(group)
                     if (!row) {
                         row = new Map()
@@ -174,49 +196,59 @@ export function useBoardSwimlanes(options: {
                 }
             }
         }
-        return cells
+        return { cells, names }
     })
 
-    const allGroupLabels = computed<string[]>(() => {
-        if (groupBy.value === 'none') return []
-        const labels = groupedCells.value.keys()
+    /** The configured priorities or types, in order; empty for other groupings. */
+    const configuredValues = computed(() => {
         const source = groupBy.value === 'priority' ? priorities.value : groupBy.value === 'type' ? types.value : []
-        // Match the server's enum keys without folding distinct non-ASCII labels.
-        const keyFor = (label: string) =>
-            label
-                .trim()
-                .replace(/[A-Z]/g, (char) => char.toLowerCase())
-                .replace(/[ _-]/g, '')
+        return source.map((label) => label.trim()).filter(Boolean)
+    })
+
+    /** Each swimlane's value in one spelling: the configured list's (its first match), else a stored one. */
+    const groupNames = computed(() => {
+        const names = new Map([...swimlanes.value.names].map(([group, { value }]) => [group, value]))
+        for (const label of [...configuredValues.value].reverse()) {
+            if (names.has(groupKey(label))) names.set(groupKey(label), label)
+        }
+        return names
+    })
+    function groupName(group: string): string {
+        return groupNames.value.get(group) ?? group
+    }
+
+    /** The swimlanes' keys, in display order. */
+    const groups = computed<string[]>(() => {
+        // Spaces, `-` and `_` don't count for the order either, as in the server's enum keys.
+        const rankKey = (label: string) => label.toLowerCase().replace(/[ _-]/g, '')
         const ranks = new Map<string, number>()
-        source.forEach((label, index) => {
-            const key = keyFor(label)
+        configuredValues.value.forEach((label, index) => {
+            const key = rankKey(label)
             if (key && !ranks.has(key)) ranks.set(key, groupBy.value === 'priority' ? -index : index)
         })
-        const arr = Array.from(labels).sort((a, b) => {
-            if (a === b) return 0
+        return [...swimlanes.value.cells.keys()].sort((a, b) => {
             if (a === '(none)') return 1
             if (b === '(none)') return -1
-            const aRank = ranks.get(keyFor(a)) ?? Infinity
-            const bRank = ranks.get(keyFor(b)) ?? Infinity
+            const aRank = ranks.get(rankKey(a)) ?? Infinity
+            const bRank = ranks.get(rankKey(b)) ?? Infinity
             if (aRank !== bRank) return aRank - bRank
             if (groupByVersionField.value) return compareVersionText(a, b)
             // Parent IDs in number order: SHOP-2 before SHOP-10.
             return a.localeCompare(b, undefined, { numeric: groupBy.value === 'parent' })
         })
-        return arr
     })
 
     /** A lane's heading: a parent lane names the parent's title (fetched when the filter hides it). */
     function groupLabel(group: string): string {
         if (groupBy.value === 'project') return group === '(none)' ? group : projectLabel(group)
-        if (groupBy.value !== 'parent' || group === '(none)') return group
+        if (groupBy.value !== 'parent' || group === '(none)') return groupName(group)
         const title = store._map.value.get(group)?.title
         return title ? `${group} ${title}` : group
     }
 
     // Parents the board has asked for once; a failed fetch leaves the bare ID (DEV-1068).
     const fetchedParents = new Set<string>()
-    watch(allGroupLabels, (labels) => {
+    watch(groups, (labels) => {
         if (groupBy.value !== 'parent') return
         for (const id of labels) {
             if (id === '(none)' || fetchedParents.has(id) || store._map.value.has(id)) continue
@@ -227,12 +259,12 @@ export function useBoardSwimlanes(options: {
 
     const NO_TASKS: TaskDTO[] = []
     function groupedColumnTasks(col: BoardColumnDescriptor, group: string): TaskDTO[] {
-        return groupedCells.value.get(group)?.get(col.key) ?? NO_TASKS
+        return swimlanes.value.cells.get(group)?.get(col.key) ?? NO_TASKS
     }
 
     function groupTotalCount(group: string): number {
         let count = 0
-        for (const tasks of groupedCells.value.get(group)?.values() ?? []) count += tasks.length
+        for (const tasks of swimlanes.value.cells.get(group)?.values() ?? []) count += tasks.length
         return count
     }
 
@@ -254,21 +286,21 @@ export function useBoardSwimlanes(options: {
     function laneBreakdown(lane: BoardLane): LaneBreakdown | null {
         if (!lane.stacked) return null
         const statuses = lane.columns.map((col) => ({ key: col.key, label: col.label, count: countOf(col) }))
-        const swimlanes = allGroupLabels.value
+        const parts = groups.value
             .map((group) => ({ key: group, label: groupLabel(group), count: laneGroupCount(lane, group) }))
             .filter((group) => group.count > 0)
         const loaded = lane.columns.reduce((sum, col) => sum + columnTasks(col).length, 0)
         return {
             statuses,
-            swimlanes,
+            swimlanes: parts,
             unloaded: lane.columns.reduce((sum, col) => sum + unloadedCount(col), 0),
-            overlapping: swimlanes.reduce((sum, group) => sum + group.count, 0) > loaded,
+            overlapping: parts.reduce((sum, group) => sum + group.count, 0) > loaded,
         }
     }
 
     watch(groupBy, () => {
         saveGroupBy()
-        collapsedGroups.value = loadCollapsed()
+        savedCollapsed.value = loadCollapsed()
         collapsedSections.value = loadCollapsed(collapsedSectionsKey())
     })
 
@@ -276,13 +308,13 @@ export function useBoardSwimlanes(options: {
     function clearGrouping() {
         groupBy.value = 'none'
         saveGroupBy()
-        collapsedGroups.value = new Set()
+        savedCollapsed.value = new Set()
     }
 
     /** Re-read the saved grouping, for a new project. */
     function reloadGrouping() {
         groupBy.value = loadGroupBy()
-        collapsedGroups.value = loadCollapsed()
+        savedCollapsed.value = loadCollapsed()
         collapsedSections.value = loadCollapsed(collapsedSectionsKey())
     }
 
@@ -296,7 +328,7 @@ export function useBoardSwimlanes(options: {
         toggleGroup,
         sectionCollapsed,
         toggleSection,
-        allGroupLabels,
+        groups,
         groupLabel,
         groupedColumnTasks,
         groupStatusCounts,

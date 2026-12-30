@@ -5,9 +5,9 @@
       <span
         v-if="member"
         class="member-badge"
-        :style="{ background: memberColor(group === '(none)' ? '' : group) }"
-        :title="group"
-        >{{ memberInitials(group === '(none)' ? '' : group) }}</span
+        :style="{ background: memberColor(label === '(none)' ? '' : label) }"
+        :title="label"
+        >{{ memberInitials(label === '(none)' ? '' : label) }}</span
       >
       <span class="swimlane-label">{{ label }}</span>
     </button>
@@ -32,7 +32,6 @@ import UiHoverButton from '../UiHoverButton.vue'
 
 /** A swimlane's heading, which folds the lane on a click; its count shows the tickets per status on hover. */
 const props = defineProps<{
-  group: string
   label: string
   count: number
   /** The lane's tickets per status, in column order. */

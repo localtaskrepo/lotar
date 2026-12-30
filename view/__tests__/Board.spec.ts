@@ -104,7 +104,7 @@ describe('Board field visibility', () => {
         try {
             await flushPromises()
             const vm = wrapper.vm as any
-            vm.swimlanes.collapsedGroups.value = new Set(['kept'])
+            vm.swimlanes.toggleGroup('kept')
             const queries = tasksStore.getQuery.mock.calls.length
             const configs = configStore.refresh.mock.calls.length
             const handle = boardHandleFor({ project: 'ACME' })
@@ -520,7 +520,7 @@ describe('Board group-by swimlanes', () => {
         expect(headers.length).toBeGreaterThanOrEqual(2)
         const headerTexts = headers.map((h) => h.text())
         expect(headerTexts.some((t) => t.includes('Critical'))).toBe(true)
-        expect(headerTexts.some((t) => t.includes('Low'))).toBe(true)
+        expect(headerTexts.some((t) => t.includes('low'))).toBe(true) // as the configured list spells it
     })
 
     it('groups by parent with the parent title in the lane heading (DEV-1061)', async () => {

@@ -101,7 +101,7 @@ describe('Board semantic swimlane order (DEV-87)', () => {
         }
     })
 
-    it('matches backend ASCII case/separators without merging distinct Unicode labels', async () => {
+    it('matches backend case and separators for the order, and names lanes as the first listed spelling (DEV-2369)', async () => {
         configStore.priorities.value = ['\u00e4', 'Very High', 'Zed', '\u00c4', 'Low', 'very-high']
         const tasks = ['VERY_HIGH', 'low', '\u00c4', '\u00e4', 'Zed'].map((priority, index) =>
             baseTask({ id: `ACME-${index + 1}`, priority }),
@@ -112,8 +112,7 @@ describe('Board semantic swimlane order (DEV-87)', () => {
             await flushPromises()
             await wrapper.find('[data-testid="board-groupby"]').setValue('priority')
             expect(wrapper.findAll('.swimlane-label').map((label) => label.text())).toEqual([
-                'low',
-                '\u00c4',
+                'Low',
                 'Zed',
                 'VERY_HIGH',
                 '\u00e4',
