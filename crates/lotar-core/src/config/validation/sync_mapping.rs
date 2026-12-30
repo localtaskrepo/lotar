@@ -4,6 +4,7 @@
 
 use super::errors::{ValidationError, ValidationResult};
 use crate::config::types::{ResolvedConfig, SyncFieldMapping, SyncProvider, SyncRemoteConfig};
+use crate::types::eq_letters;
 use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
 use crate::utils::text_search::typo_distance;
 
@@ -37,7 +38,7 @@ pub fn validate_sync_mapping(name: &str, remote: &SyncRemoteConfig, config: &Res
         };
 
         if let Some((kind, names)) = configured_names(local, config) {
-            for value in detail.values.keys().filter(|value| !names.iter().any(|name| name.eq_ignore_ascii_case(value))) {
+            for value in detail.values.keys().filter(|value| !names.iter().any(|name| eq_letters(name, value))) {
                 let hint = did_you_mean(value, names.iter().map(String::as_str));
                 warn(format!("{path}.values.{value}"), format!("this project has no {kind} '{value}'{hint}"));
             }
@@ -58,7 +59,7 @@ pub fn validate_sync_mapping(name: &str, remote: &SyncRemoteConfig, config: &Res
                 check("set".to_string(), set);
             }
             // `values` translates a default it lists.
-            if let Some(default) = detail.default.as_ref().filter(|default| !detail.values.keys().any(|value| value.eq_ignore_ascii_case(default))) {
+            if let Some(default) = detail.default.as_ref().filter(|default| !detail.values.keys().any(|value| eq_letters(value, default))) {
                 check("default".to_string(), default);
             }
         }

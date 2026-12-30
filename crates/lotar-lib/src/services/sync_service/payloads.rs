@@ -33,7 +33,7 @@ impl GithubIssuePayload {
         if !self.assignees_explicit || self.owns_assignees {
             return;
         }
-        let has = |list: &[String], person: &str| list.iter().any(|other| other.eq_ignore_ascii_case(person));
+        let has = |list: &[String], person: &str| list.iter().any(|other| eq_letters(other, person));
         let mut current = read_github_field(issue, "assignees").map(|assignees| assignees.to_list_value()).unwrap_or_default();
         if self.people.iter().any(|person| !has(&current, person)) && !current.is_empty() {
             current.remove(0);

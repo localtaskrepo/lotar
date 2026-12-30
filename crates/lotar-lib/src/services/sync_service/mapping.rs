@@ -52,7 +52,7 @@ pub(super) fn map_issue_to_local_fields(
         let remote_value = match remote_value {
             Some(FieldValue::List(people)) if provider == SyncProvider::Github && is_person_field(local_key) && !people.is_empty() => {
                 let current = existing_value.clone().and_then(|value| map_local_value(&detail, value).to_string_value());
-                if current.is_some_and(|current| people.iter().any(|person| person.eq_ignore_ascii_case(&current))) {
+                if current.is_some_and(|current| people.iter().any(|person| eq_letters(person, &current))) {
                     continue;
                 }
                 people.into_iter().next().map(FieldValue::String)
@@ -94,9 +94,9 @@ fn scalar_field_labels_where(
     for (local_key, mapping) in &remote.mapping {
         let detail = normalize_mapping_detail(local_key, mapping);
         if is_scalar_local_field(local_key) && maps_to_labels(local_key, &detail) && include(local_key, &detail) {
-            labels.extend(detail.values.values().map(|label| label.to_ascii_lowercase()));
+            labels.extend(detail.values.values().map(|label| label.to_lowercase()));
             if let Some(config) = config {
-                labels.extend(unmapped_names(config, local_key, &detail).into_iter().map(|name| name.to_ascii_lowercase()));
+                labels.extend(unmapped_names(config, local_key, &detail).into_iter().map(|name| name.to_lowercase()));
             }
         }
     }
@@ -158,7 +158,7 @@ fn preferred_statuses(config: Option<&crate::config::types::ResolvedConfig>) -> 
 
 pub(super) fn filter_consumed_labels(value: FieldValue, consumed: &HashSet<String>) -> FieldValue {
     match value {
-        FieldValue::List(values) => FieldValue::List(values.into_iter().filter(|v| !consumed.contains(&v.to_ascii_lowercase())).collect()),
+        FieldValue::List(values) => FieldValue::List(values.into_iter().filter(|v| !consumed.contains(&v.to_lowercase())).collect()),
         other => other,
     }
 }
@@ -262,20 +262,20 @@ pub(super) fn map_remote_value_for_pull(
 ) -> FieldValue {
     let mut reverse: HashMap<String, Vec<String>> = HashMap::new();
     for (local, remote) in &detail.values {
-        reverse.entry(remote.to_ascii_lowercase()).or_default().push(local.clone());
+        reverse.entry(remote.to_lowercase()).or_default().push(local.clone());
     }
 
     let existing_scalar = existing_value.and_then(|value| value.to_string_value());
     let pick_candidate = |candidates: &[String]| {
         if let Some(existing) = existing_scalar.as_ref() {
-            let existing_norm = existing.to_ascii_lowercase();
-            if let Some(found) = candidates.iter().find(|candidate| candidate.to_ascii_lowercase() == existing_norm) {
+            let existing_norm = existing.to_lowercase();
+            if let Some(found) = candidates.iter().find(|candidate| candidate.to_lowercase() == existing_norm) {
                 return found.clone();
             }
         }
         preferred
             .iter()
-            .find_map(|wanted| candidates.iter().find(|candidate| candidate.eq_ignore_ascii_case(wanted)))
+            .find_map(|wanted| candidates.iter().find(|candidate| eq_letters(candidate, wanted)))
             .or_else(|| candidates.first())
             .cloned()
             .unwrap_or_default()
@@ -283,13 +283,13 @@ pub(super) fn map_remote_value_for_pull(
 
     match value {
         FieldValue::String(raw) => {
-            let lookup = raw.to_ascii_lowercase();
+            let lookup = raw.to_lowercase();
             if let Some(candidates) = reverse.get(&lookup) { FieldValue::String(pick_candidate(candidates)) } else { FieldValue::String(raw) }
         }
         FieldValue::List(values) => {
             if is_scalar_local_field(local_key) {
                 for raw in &values {
-                    let lookup = raw.to_ascii_lowercase();
+                    let lookup = raw.to_lowercase();
                     if let Some(candidates) = reverse.get(&lookup) {
                         return FieldValue::String(pick_candidate(candidates));
                     }
@@ -299,10 +299,10 @@ pub(super) fn map_remote_value_for_pull(
                 // The task keeps all its items that a push sends as this value (DEV-2126).
                 let existing = existing_value.map(FieldValue::to_list_value).unwrap_or_default();
                 let to_local = |raw: String| {
-                    let Some(candidates) = reverse.get(&raw.to_ascii_lowercase()) else {
+                    let Some(candidates) = reverse.get(&raw.to_lowercase()) else {
                         return vec![raw];
                     };
-                    let maps_to_raw = |item: &&String| lookup_mapping_value(&detail.values, item).is_some_and(|sent| sent.eq_ignore_ascii_case(&raw));
+                    let maps_to_raw = |item: &&String| lookup_mapping_value(&detail.values, item).is_some_and(|sent| eq_letters(&sent, &raw));
                     let kept: Vec<String> = existing.iter().filter(maps_to_raw).cloned().collect();
                     if kept.is_empty() { candidates.first().cloned().into_iter().collect() } else { kept }
                 };
@@ -364,8 +364,8 @@ pub(super) fn lookup_mapping_value(map: &std::collections::BTreeMap<String, Stri
     if let Some(found) = map.get(value) {
         return Some(found.clone());
     }
-    let target = value.to_ascii_lowercase();
-    map.iter().find(|(key, _)| key.to_ascii_lowercase() == target).map(|(_, val)| val.clone())
+    let target = value.to_lowercase();
+    map.iter().find(|(key, _)| key.to_lowercase() == target).map(|(_, val)| val.clone())
 }
 
 pub(super) fn field_expects_list(provider: SyncProvider, remote_field: &str) -> bool {

@@ -14,7 +14,7 @@ const GLOBAL: &str = "default:\n  project: APP\n";
 
 const PROJECT: &str = "\
 issue:
-  states: [Backlog, Doing, Shipped]
+  states: [Backlog, Doing, Überprüfung, Shipped]
   types: [Bug, Story]
   priorities: [Low, High]
 custom:
@@ -38,6 +38,7 @@ remotes:
         default: Backlog
         values:
           backlog: OPEN
+          überprüfung: open
           Doin: open
           Shipped: close
       type:

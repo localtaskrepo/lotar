@@ -51,7 +51,7 @@ impl FieldValue {
 }
 
 pub(super) fn normalize_field_values(value: &FieldValue) -> Vec<String> {
-    let mut values = value.to_list_value().into_iter().map(|item| item.trim().to_ascii_lowercase()).filter(|item| !item.is_empty()).collect::<Vec<_>>();
+    let mut values = value.to_list_value().into_iter().map(|item| item.trim().to_lowercase()).filter(|item| !item.is_empty()).collect::<Vec<_>>();
     values.sort();
     values.dedup();
     values
@@ -160,7 +160,7 @@ pub(super) fn dedupe_list(values: Vec<String>) -> Vec<String> {
         if trimmed.is_empty() {
             continue;
         }
-        let key = trimmed.to_ascii_lowercase();
+        let key = trimmed.to_lowercase();
         if seen.insert(key) {
             out.push(trimmed.to_string());
         }

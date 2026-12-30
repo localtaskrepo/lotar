@@ -118,7 +118,7 @@ pub(super) fn jira_transition_issue(client: &SyncClient, key: &str, status: &str
     let req = client.agent.get(&url).force_send_body();
     let payload = send_json_request(client, req, None)?;
     let transitions = payload.get("transitions").and_then(|v| v.as_array()).map(Vec::as_slice).unwrap_or_default();
-    let matches = |name: Option<&str>| name.is_some_and(|name| name.eq_ignore_ascii_case(status));
+    let matches = |name: Option<&str>| name.is_some_and(|name| eq_letters(name, status));
 
     let desired = transitions
         .iter()
@@ -201,7 +201,7 @@ pub(super) fn lookup_jira_account_id(value: &str, client: Option<&SyncClient>, l
         return None;
     }
 
-    let key = trimmed.to_ascii_lowercase();
+    let key = trimmed.to_lowercase();
     if let Some(known) = lookup.user_cache.get(&key) {
         return known.clone();
     }
@@ -214,8 +214,8 @@ pub(super) fn lookup_jira_account_id(value: &str, client: Option<&SyncClient>, l
             let exact: Vec<&JiraUser> = users
                 .iter()
                 .filter(|user| {
-                    user.display_name.as_deref().is_some_and(|name| name.trim().eq_ignore_ascii_case(trimmed))
-                        || user.email.as_deref().is_some_and(|email| email.trim().eq_ignore_ascii_case(trimmed))
+                    user.display_name.as_deref().is_some_and(|name| eq_letters(name.trim(), trimmed))
+                        || user.email.as_deref().is_some_and(|email| eq_letters(email.trim(), trimmed))
                 })
                 .collect();
             let account_id = match exact.as_slice() {
@@ -280,7 +280,7 @@ pub(super) fn resolve_jira_issue_type(value: &str, lookup: &LookupCache, warning
     let Some(types) = lookup.issue_types.as_ref() else {
         return trimmed.to_string();
     };
-    if let Some(found) = types.iter().find(|candidate| candidate.eq_ignore_ascii_case(trimmed)) {
+    if let Some(found) = types.iter().find(|candidate| eq_letters(candidate, trimmed)) {
         return found.clone();
     }
 
@@ -343,7 +343,7 @@ pub(super) fn resolve_jira_version(client: &SyncClient, project: &str, name: &st
     versions
         .iter()
         .find(|version| version.trim() == name.trim())
-        .or_else(|| versions.iter().find(|version| without_version_prefix(version).eq_ignore_ascii_case(wanted)))
+        .or_else(|| versions.iter().find(|version| eq_letters(without_version_prefix(version), wanted)))
         .cloned()
         .unwrap_or_else(|| name.to_string())
 }

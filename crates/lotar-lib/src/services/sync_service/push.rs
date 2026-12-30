@@ -4,7 +4,7 @@ use super::*;
 
 /// `push_tags` limits a push to tasks with one of those tags (DEV-182); none set selects every task.
 fn carries_push_tag(remote: &SyncRemoteConfig, task: &TaskDTO) -> bool {
-    remote.push_tags.is_empty() || task.tags.iter().any(|tag| remote.push_tags.iter().any(|wanted| wanted.trim().eq_ignore_ascii_case(tag.trim())))
+    remote.push_tags.is_empty() || task.tags.iter().any(|tag| remote.push_tags.iter().any(|wanted| eq_letters(wanted.trim(), tag.trim())))
 }
 
 /// The entry of a task whose issue got `fields`, but whose status or state
@@ -431,7 +431,7 @@ pub(super) struct LookupCache {
 /// The pushed labels plus the issue's current ones that are not `replaceable`.
 fn with_kept_labels(mut pushed: Vec<String>, current: Option<FieldValue>, replaceable: &HashSet<String>) -> Vec<String> {
     let current = current.map(|labels| labels.to_list_value()).unwrap_or_default();
-    pushed.extend(current.into_iter().filter(|label| !replaceable.contains(&label.to_ascii_lowercase())));
+    pushed.extend(current.into_iter().filter(|label| !replaceable.contains(&label.to_lowercase())));
     dedupe_list(pushed)
 }
 

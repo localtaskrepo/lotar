@@ -12,7 +12,8 @@ pub fn canonical_key(input: &str) -> String {
 }
 
 /// Equality without letter case, also of non-English letters (`Örs`, `örs`).
-fn eq_letters(a: &str, b: &str) -> bool {
+/// A map or set key that agrees with it is `to_lowercase`.
+pub fn eq_letters(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b) || (!(a.is_ascii() && b.is_ascii()) && a.to_lowercase() == b.to_lowercase())
 }
 

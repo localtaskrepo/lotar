@@ -24,7 +24,7 @@ use crate::services::reference_service::ReferenceService;
 use crate::services::sync_report_service::SyncReportService;
 use crate::services::task_service::{CreateFailure, CreateOptions, TaskService, TaskUpdateContext};
 use crate::storage::manager::Storage;
-use crate::types::{CustomFieldValue, CustomFields, Priority, TaskStatus, TaskType};
+use crate::types::{CustomFieldValue, CustomFields, Priority, TaskStatus, TaskType, eq_letters};
 use crate::workspace::TasksDirectoryResolver;
 
 mod adf;

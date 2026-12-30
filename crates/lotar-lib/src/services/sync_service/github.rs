@@ -138,7 +138,7 @@ pub(super) fn resolve_github_milestone(client: &SyncClient, repo: &str, title: &
     milestones
         .iter()
         .find(|(name, _)| name.trim() == title)
-        .or_else(|| milestones.iter().find(|(name, _)| without_version_prefix(name).eq_ignore_ascii_case(wanted)))
+        .or_else(|| milestones.iter().find(|(name, _)| eq_letters(without_version_prefix(name), wanted)))
         .map(|(_, number)| *number)
         .ok_or_else(|| format!("GitHub milestone '{title}' does not exist in {}; create it on GitHub first", normalize_github_repo(repo)))
 }

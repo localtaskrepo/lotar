@@ -3014,3 +3014,200 @@ mod repeated_warnings {
         assert_eq!(sent(&api, "assignee").iter().filter(|value| **value == json!({"accountId": "1:ada"})).count(), 2);
     }
 }
+
+/// DEV-2411: names compare without case for every letter, not only A to Z.
+mod names_with_other_letters {
+    use super::*;
+
+    struct Setup {
+        _temp: tempfile::TempDir,
+        resolver: TasksDirectoryResolver,
+        remote: SyncRemoteConfig,
+        id: String,
+    }
+
+    fn mapped(field: &str, values: &[(&str, &str)]) -> SyncFieldMapping {
+        let values = values.iter().map(|(local, remote)| ((*local).to_string(), (*remote).to_string())).collect();
+        SyncFieldMapping::Detailed(SyncFieldMappingDetail { field: Some(field.into()), values, ..Default::default() })
+    }
+
+    impl Setup {
+        /// A task linked to issue 7.
+        fn new(provider: SyncProvider, mapping: Vec<(&str, SyncFieldMapping)>, create: TaskCreate) -> Self {
+            let (temp, resolver, mut remote) = workspace(provider);
+            remote.mapping.extend(mapping.into_iter().map(|(local, mapping)| (local.to_string(), mapping)));
+            let mut storage = Storage::new(&resolver.path);
+            let id = TaskService::create(&mut storage, TaskCreate { title: "T".into(), project: Some("TEST".into()), ..create }).unwrap().id;
+            let reference = if provider == SyncProvider::Jira { "ENG-7" } else { "org/repo#7" };
+            attach_sync_reference(&mut storage, &id, provider_label(&provider), reference).unwrap();
+            Self { _temp: temp, resolver, remote, id }
+        }
+
+        /// The run's report and warnings.
+        fn run(&self, api: &MockApi, direction: SyncDirection) -> (SyncReportRecorder, Vec<String>) {
+            let mut recorder = recorder(direction, false);
+            let mut warnings = Vec::new();
+            let mut journal = SyncJournal::open(&self.resolver.path, false).unwrap();
+            let target = SyncTarget { resolver: &self.resolver, remote: &self.remote, task_id: Some(&self.id), dry_run: false };
+            let sinks = SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal };
+            let client = api.client(self.remote.provider);
+            match direction {
+                SyncDirection::Push => perform_push(target, Some("TEST"), Some(&client), sinks),
+                SyncDirection::Pull => perform_pull(target, "TEST", None, &client, sinks),
+            }
+            .unwrap();
+            (recorder, warnings)
+        }
+
+        /// The JSON body of each write a push makes.
+        #[track_caller]
+        fn pushed(&self, api: &MockApi) -> Vec<JsonValue> {
+            let (report, warnings) = self.run(api, SyncDirection::Push);
+            assert_eq!((report.summary.failed, warnings), (0, Vec::new()), "{:?}", report.entries);
+            api.requests().iter().filter(|request| request.method != "GET").map(|request| serde_json::from_str(&request.body).unwrap()).collect()
+        }
+
+        #[track_caller]
+        fn pulled(&self, api: &MockApi) -> TaskDTO {
+            let (report, warnings) = self.run(api, SyncDirection::Pull);
+            assert_eq!((report.summary.failed, warnings), (0, Vec::new()), "{:?}", report.entries);
+            TaskService::get(&Storage::new(&self.resolver.path), &self.id, None).unwrap()
+        }
+    }
+
+    /// Jira with one issue in `status`, and a transition to `Überprüfung`.
+    fn jira(status: &'static str) -> MockApi {
+        MockApi::start(move |request| {
+            if request.path.contains("/issuetype/project") {
+                ok(json!([{"name": "Task"}]))
+            } else if request.path.contains("/project/ENG") {
+                ok(json!({"id": "1"}))
+            } else if request.path.contains("/transitions") {
+                ok(json!({"transitions": [{"id": "11", "name": "Prüfen", "to": {"name": "Überprüfung"}}]}))
+            } else {
+                ok(json!({"key": "ENG-7", "fields": {"summary": "T", "status": {"name": status}, "assignee": null}}))
+            }
+        })
+    }
+
+    fn with_status(status: &str) -> Setup {
+        let values = [("Todo", "To Do"), ("InProgress", "überprüfung"), ("Done", "Done")];
+        Setup::new(SyncProvider::Jira, vec![("status", mapped("status", &values))], TaskCreate { status: Some(status.into()), ..Default::default() })
+    }
+
+    #[test]
+    fn a_status_is_pushed() {
+        assert_eq!(with_status("InProgress").pushed(&jira("To Do")), [json!({"transition": {"id": "11"}})]);
+        assert_eq!(with_status("InProgress").pushed(&jira("Überprüfung")), Vec::<JsonValue>::new(), "the issue has that status");
+    }
+
+    #[test]
+    fn a_status_is_pulled() {
+        assert_eq!(with_status("Todo").pulled(&jira("Überprüfung")).status.as_str(), "InProgress");
+    }
+
+    /// Jira whose user search finds these display names.
+    fn jira_people(names: &'static [&'static str]) -> MockApi {
+        MockApi::start(move |request| {
+            if request.path.contains("/issuetype/project") {
+                return ok(json!([{"name": "Task"}]));
+            }
+            if request.path.contains("/project/ENG") {
+                return ok(json!({"id": "1"}));
+            }
+            if request.path.contains("/user/search") {
+                let users: Vec<_> = names.iter().enumerate().map(|(i, name)| json!({"accountId": format!("557058:{i}"), "displayName": name})).collect();
+                return ok(json!(users));
+            }
+            ok(json!({"key": "ENG-7", "fields": {"summary": "T", "assignee": null}}))
+        })
+    }
+
+    /// A task of `ann`, whom the remote knows as `person`.
+    fn assigned(provider: SyncProvider, field: &str, person: &str) -> Setup {
+        Setup::new(provider, vec![("assignee", mapped(field, &[("ann", person)]))], TaskCreate { assignee: Some("ann".into()), ..Default::default() })
+    }
+
+    #[test]
+    fn a_jira_person_is_found() {
+        let sent = assigned(SyncProvider::Jira, "assignee", "zoë ånder").pushed(&jira_people(&["Zoë Ånders", "Zoë Ånder"]));
+        assert_eq!(sent, [json!({"fields": {"assignee": {"accountId": "557058:1"}}})]);
+    }
+
+    #[test]
+    fn two_jira_people_with_the_name_are_ambiguous() {
+        let api = jira_people(&["Zoë Ånder", "ZOË ÅNDER"]);
+        let (_, warnings) = assigned(SyncProvider::Jira, "assignee", "zoë ånder").run(&api, SyncDirection::Push);
+        assert!(warnings.iter().any(|warning| warning.contains("'zoë ånder' is ambiguous (2 accounts match)")), "{warnings:?}");
+        assert_eq!(api.write_count(), 0, "no assignee is sent");
+    }
+
+    #[test]
+    fn a_github_person_the_issue_has_is_kept() {
+        let api = MockApi::start(|_| ok(json!({"number": 7, "title": "T", "assignees": [{"login": "bob"}, {"login": "Ånder"}]})));
+        let setup = assigned(SyncProvider::Github, "assignees", "ånder");
+        assert_eq!(setup.pushed(&api), Vec::<JsonValue>::new());
+        assert_eq!(setup.pulled(&api).assignee.as_deref(), Some("ann"));
+    }
+
+    fn github_labels(labels: &'static [&'static str]) -> MockApi {
+        let labels: Vec<_> = labels.iter().map(|name| json!({ "name": name })).collect();
+        MockApi::start(move |_| ok(json!({"number": 7, "title": "T", "labels": labels})))
+    }
+
+    #[test]
+    fn labels_and_values_match_in_both_directions() {
+        let tags = |tag: &str| {
+            let mapping = vec![("tags", mapped("labels", &[("Öffentlich", "Für alle")]))];
+            Setup::new(SyncProvider::Github, mapping, TaskCreate { tags: vec![tag.into()], ..Default::default() })
+        };
+        assert_eq!(tags("über").pushed(&github_labels(&["Über"])), Vec::<JsonValue>::new());
+        assert_eq!(tags("öffentlich").pushed(&github_labels(&["other"])), [json!({"labels": ["Für alle"]})]);
+        assert_eq!(tags("other").pulled(&github_labels(&["FÜR ALLE", "über", "Über"])).tags, ["Öffentlich", "über"]);
+    }
+
+    #[test]
+    fn a_priority_label_replaces_its_old_one_and_is_no_tag() {
+        let priority = || ("priority", mapped("labels", &[("High", "dringend"), ("Low", "später")]));
+        let create = || TaskCreate { priority: Some("High".into()), ..Default::default() };
+        let sent = Setup::new(SyncProvider::Github, vec![priority()], create()).pushed(&github_labels(&["SPÄTER", "bug"]));
+        assert_eq!(sent, [json!({"labels": ["dringend", "bug"]})]);
+
+        let both = Setup::new(SyncProvider::Github, vec![priority(), ("tags", mapped("labels", &[]))], create());
+        let task = both.pulled(&github_labels(&["SPÄTER", "bug"]));
+        assert_eq!((task.priority.as_str(), task.tags), ("Low", vec!["bug".to_string()]));
+    }
+
+    #[test]
+    fn push_tags_select_the_task() {
+        let mut setup =
+            Setup::new(SyncProvider::Github, vec![("title", mapped("title", &[]))], TaskCreate { tags: vec!["Öffentlich".into()], ..Default::default() });
+        setup.remote.push_tags = vec!["öffentlich".into()];
+        TaskService::update(&mut Storage::new(&setup.resolver.path), &setup.id, TaskUpdate { title: Some("New".into()), ..Default::default() }).unwrap();
+        assert_eq!(setup.pushed(&github_labels(&[])), [json!({"title": "New"})]);
+    }
+
+    #[test]
+    fn issue_types_versions_and_milestones_are_found() {
+        let mut warnings = Vec::new();
+        let mut lookup = LookupCache {
+            issue_types: Some(vec!["Task".into(), "Änderung".into()]),
+            jira_versions: Some(Ok(vec!["Frühling".into()])),
+            github_milestones: Some(Ok(vec![("Frühling".into(), 3)])),
+            ..Default::default()
+        };
+        assert_eq!(resolve_jira_issue_type("änderung", &lookup, &mut warnings), "Änderung");
+        let api = MockApi::start(|_| (404, json!({})));
+        assert_eq!(resolve_jira_version(&api.client(SyncProvider::Jira), "ENG", "FRÜHLING", &mut lookup, &mut warnings), "Frühling");
+        assert_eq!(resolve_github_milestone(&api.client(SyncProvider::Github), "org/repo", "FRÜHLING", &mut lookup), Ok(3));
+        assert_eq!(warnings, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_title_still_counts_a_change_of_case() {
+        let setup = Setup::new(SyncProvider::Github, vec![("title", mapped("title", &[]))], TaskCreate::default());
+        TaskService::update(&mut Storage::new(&setup.resolver.path), &setup.id, TaskUpdate { title: Some("Über".into()), ..Default::default() }).unwrap();
+        let api = MockApi::start(|_| ok(json!({"number": 7, "title": "über"})));
+        assert_eq!(setup.pushed(&api), [json!({"title": "Über"})]);
+    }
+}
