@@ -96,6 +96,74 @@ impl Drop for EndsInOwnProcess<'_> {
     }
 }
 
+/// What [`take_threads_provider`] did.
+enum ThreadsProvider {
+    /// The thread runs on the job's own provider, or the session doesn't say.
+    Own,
+    /// The job counts on the thread's provider now, this one.
+    Taken(String),
+    /// The thread's provider has no free slot, and why.
+    Full(String),
+}
+
+/// A job that continues a thread on another provider than its own becomes a
+/// job on the thread's (DEV-2425): its slot, usage limits, health and the
+/// ticket's `fix_provider` are that provider's, and so are its retries. One
+/// that retries after a usage limit takes a full provider as well: a new
+/// thread would run beside the paused one (DEV-833).
+#[expect(clippy::too_many_arguments, reason = "independent inputs from the single caller")]
+fn take_threads_provider(
+    job_id: &str,
+    ticket_id: &str,
+    tasks_dir: &std::path::Path,
+    config: &ResolvedConfig,
+    profile: &mut AgentProfileDetail,
+    record: &harnessmux::SessionRecord,
+    after_limit: bool,
+    setup: Option<&mut crate::services::agent_active_jobs::ActiveJob>,
+) -> ThreadsProvider {
+    if record.profile.provider.is_none() {
+        return ThreadsProvider::Own;
+    }
+    let threads = AgentProfileDetail { provider: record.profile.provider.clone(), model: record.profile.model.clone(), ..profile.clone() };
+    let provider = job_provider(&crate::services::provider_registry::ProviderRegistry::of(config), &threads);
+    let Ok(mut registry) = JOB_REGISTRY.lock() else {
+        return ThreadsProvider::Own;
+    };
+    if registry.jobs.get(job_id).is_none_or(|state| state.scope.provider == provider) {
+        return ThreadsProvider::Own;
+    }
+    // The ledger stays locked until the job's record names the provider:
+    // the slot taken in it counts only for a job without a record.
+    let mut slots = None;
+    if job_host(job_id).is_none() {
+        let slots = slots.insert(crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &own_providers(&registry)));
+        slots.set_rank(profile_rank(profile));
+        if !after_limit && let Some(why) = slots.full(&provider) {
+            return ThreadsProvider::Full(format!("its thread runs on {provider}, which has {why}"));
+        }
+        slots.reserve(tasks_dir, ticket_id, &provider);
+    }
+    if let Some(state) = registry.jobs.get_mut(job_id) {
+        state.scope.provider.clone_from(&provider);
+        if let Some(request) = state.request.as_mut() {
+            request.provider.clone_from(&threads.provider);
+            if threads.model.is_some() {
+                request.model.clone_from(&threads.model);
+            }
+        }
+    }
+    if let Some(setup) = setup
+        && let Some(record) = setup_record(&registry, job_id, ticket_id)
+    {
+        *setup = crate::services::agent_active_jobs::ActiveJob { assignee_at_start: setup.assignee_at_start.take(), ..record };
+        crate::services::agent_active_jobs::register(tasks_dir, setup);
+    }
+    drop(slots);
+    profile.provider = threads.provider;
+    ThreadsProvider::Taken(provider)
+}
+
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,
@@ -303,6 +371,21 @@ pub(super) fn run_job(
             record.name
         );
         session_reason = Some(session_reason.map_or(note.clone(), |reason| format!("{reason} {note}")));
+    }
+    // A thread runs on the provider it started with: the job counts for that one.
+    if let Some(record) = continued.as_ref().filter(|record| backend.keeps_provider() && !crate::services::agent_runner::t3_session_without_thread(record)) {
+        match take_threads_provider(&job_id, &ticket_id, &tasks_dir, &config, &mut profile, record, after_limit, setup.as_mut()) {
+            ThreadsProvider::Own => {}
+            ThreadsProvider::Taken(provider) => {
+                let note = format!("It counts as a job on {provider}, which the thread runs on.");
+                session_reason = Some(session_reason.map_or(note.clone(), |reason| format!("{reason} {note}")));
+            }
+            ThreadsProvider::Full(why) => {
+                session_reason = Some(format!("The session {} can't continue now: {why}; this job starts a new thread with a handoff.", record.name));
+                handoff_from = continued.take();
+                handoff_why = "the job is routed to a different provider";
+            }
+        }
     }
     // A resumed session runs on the model and effort it started with, also
     // a merge that continues the reviewer's (DEV-672): the job shows those.

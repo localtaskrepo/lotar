@@ -3262,6 +3262,82 @@ fn a_thread_with_an_active_run_or_a_question_holds_the_ticket() {
     assert_eq!(std::fs::read_to_string(root.join("t3.log")).unwrap().lines().count(), 1, "no second thread started");
 }
 
+/// DEV-2425: a harness with a finished `fix` job on `codex` in `thread-0`, for a second job that names `claudeAgent`.
+/// The agent's turns copy the machine's records of running jobs to `active-<n>` (n: 0 for the first job).
+fn dev2425_codex_thread() -> (TestFixtures, Vec<EnvVarGuard>) {
+    let (fixtures, mut env) = t3_harness_with(&[(
+        "fix",
+        "n=$(ls -d $LOTAR_TEST_ROOT/active-* 2>/dev/null | wc -l | tr -d ' '); cp -R $LOTAR_TEST_ROOT/queue $LOTAR_TEST_ROOT/active-$n",
+        "    provider: codex\n    model: gpt-6.2-sol\n    continue_within_minutes: 55\n",
+    )]);
+    let root = fixtures.get_temp_path().to_path_buf();
+    env.push(EnvVarGuard::set("LOTAR_TEST_ROOT", root.to_str().unwrap()));
+    env.push(EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap()));
+    run_t3(&fixtures, "fix").success();
+    assert_eq!(dev1839_launched_on(&root), ["codex"]);
+    assert_eq!(dev2425_fix_provider(&fixtures).as_deref(), Some("codex"));
+    (fixtures, env)
+}
+
+fn dev2425_fix_provider(fixtures: &TestFixtures) -> Option<String> {
+    let ticket = std::fs::read_to_string(fixtures.tasks_root.join("TEST/1.yml")).unwrap();
+    ticket.lines().find_map(|line| line.strip_prefix("fix_provider: ")).map(str::to_string)
+}
+
+const DEV2425_ON_CLAUDE: [&str; 4] = ["--session", "continue", "--provider", "claudeAgent"];
+
+/// DEV-2425: a job that names Claude but goes on in the Codex thread is Codex's: its `fix_provider`, and the provider
+/// whose slot it takes while it runs.
+#[test]
+fn dev2425_a_continued_job_counts_for_the_threads_provider() {
+    let (fixtures, _env) = dev2425_codex_thread();
+    let root = fixtures.get_temp_path();
+    run_t3_with(&fixtures, "fix", &DEV2425_ON_CLAUDE).success();
+    assert_eq!(dev1839_launched_on(root), ["codex"], "{}", job_logs(&fixtures));
+    assert_eq!(mcp_calls(root, "t3_thread_send").len(), 1);
+    let running = std::process::Command::new("grep").args(["-rhoE", r#""provider": ?"[^"]*""#, root.join("active-1").to_str().unwrap()]).output().unwrap();
+    let running = String::from_utf8(running.stdout).unwrap();
+    assert!(running.contains("codex") && !running.contains("claude"), "{running}");
+    assert_eq!(dev2425_fix_provider(&fixtures).as_deref(), Some("codex"));
+}
+
+/// DEV-2425: the thread's provider has no free slot: the job runs on the provider it names, in a new thread.
+#[test]
+fn dev2425_a_full_thread_provider_sends_the_job_to_its_own_in_a_new_thread() {
+    let (fixtures, _env) = dev2425_codex_thread();
+    let root = fixtures.get_temp_path();
+    let slot = |n: u32| {
+        serde_json::json!({
+            "key": format!("/elsewhere/.tasks\nOTHER-{n}"), "provider": "codex", "pid": std::process::id(), "at": jiff::Timestamp::now().to_string(),
+        })
+    };
+    let ledger = serde_json::json!({ "reservations": [slot(1), slot(2), slot(3)] });
+    std::fs::write(root.join("queue/agent-queue/provider-slots.json"), ledger.to_string()).unwrap();
+    run_t3_with(&fixtures, "fix", &DEV2425_ON_CLAUDE).success();
+    let logs = job_logs(&fixtures);
+    assert_eq!(dev1839_launched_on(root), ["codex", "claudeAgent"], "{logs}");
+    assert!(mcp_calls(root, "t3_thread_send").is_empty(), "{logs}");
+    assert!(logs.contains("its thread runs on codex, which has no free slot (3 of"), "{logs}");
+    assert_eq!(dev2425_fix_provider(&fixtures).as_deref(), Some("claude"));
+}
+
+/// DEV-2425: a usage limit in the continued Codex thread is Codex's: the retry waits for it there, and Claude, which
+/// the job named, isn't held.
+#[test]
+fn dev2425_a_usage_limit_in_the_continued_thread_is_the_threads_providers() {
+    let (fixtures, mut env) = dev2425_codex_thread();
+    env.push(EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1"));
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), "Codex usage limit reached. Try again later.").unwrap();
+    let _ = run_t3_with(&fixtures, "fix", &DEV2425_ON_CLAUDE);
+    let logs = job_logs(&fixtures);
+    assert!(logs.contains("Paused, not failed: codex hit its usage limit"), "{logs}");
+    let retry = dev963_retry(&fixtures);
+    assert_eq!((retry.provider.as_deref(), retry.model.as_deref()), (Some("codex"), Some("gpt-6.2-sol")), "{retry:?}");
+    assert_eq!(dev2425_fix_provider(&fixtures).as_deref(), Some("codex"));
+}
+
 /// DEV-833: each retry of a t3 job paused on a usage limit started one more thread, and T3 Code resumed every one of
 /// them at the reset, in the same worktree. The retry now sends its turn to the paused job's thread, also when it
 /// waited longer than `continue_within_minutes`.
