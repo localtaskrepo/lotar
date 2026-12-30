@@ -231,6 +231,8 @@ when:
     area: { from: { exists: false }, to: backend }    # custom field
 ```
 
+The web UI's rule editor edits plain values and lists under `from` and `to`. A rule with an operator there, such as `exists`, it shows but edits only in YAML, as with `not`.
+
 It can't match `sprint`, `release`, [relationships](#relationship-conditions), `created`, `modified` or `status_changed`: such a condition never matches, and saving or validating the rules [warns about it](#validation). Name them outside `changes`, where they are checked as they are now; the `sprint_changed` and `release_changed` events fire when a ticket's sprints or releases change.
 
 ### Comment conditions

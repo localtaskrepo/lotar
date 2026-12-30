@@ -1,11 +1,11 @@
 title: 'Config page: searching settings for ''tag colours'' finds nothing, though the setting is there'
-status: Reviewing
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-30T06:15:06.348451+00:00
-modified: 2026-12-30T07:00:30.973020+00:00
+modified: 2026-12-30T07:08:49.708807+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -48,6 +48,44 @@ comments:
   author: automation
   text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
   job: job-20261230T064852.172Z-141
+- date: 2026-12-30T07:03:34.354456+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The search fix is right, but the extra phone fix cuts the results list off in windows 452 to 479 px wide, where it fitted before.
+
+    **Blocking**
+    - `view/components/ConfigSearch.vue:273-279`, the new `@media (max-width: 479px)` rule (`right: 0; left: auto`). It assumes the search box sits at the right edge. From about 452 px the project picker fits beside the box, so the box moves to the left edge and the 350 px list opens out of the window.
+    - Measured in Chromium, global and project scope, project "Shop (SHOP)": at 460 px the list runs from -53 to 297 px, on `main` from 17 to 367. The setting names lose their start ("Default tags" shows as "lt tags", "Tags" is gone), and you can't scroll to them.
+    - The width where it starts depends on the project picker's width, so another fixed breakpoint isn't safe.
+    - **Fix:** make it independent of where the box sits, for example `width: 100%` for the list on phones instead of moving it. Or take the rule out and give it a ticket of its own: this ticket didn't ask for it. Check 320 to 480 px in steps of 10, not only up to 430.
+
+    **Holds**
+    - `tag colours` and `colour` find "Tag colours" under "Tags & fields" in both scopes. Picking it opens the section and scrolls there; the badge stays out of the name.
+    - The new tests fail on the old code, and the one that checks every section names only the tag colours field.
+    - Old and new build compared with every word on the page (663 searches global, 496 project): only "Tag colours" was added. For 5 broad words (`can`, `global`, `project`, `is`, `id`) it pushes the last result out of the 12-result limit. That is expected, not a finding.
+    - From 320 to 448 px the phone fix works; `main` cuts the list there.
+    - The 18 screenshots and my own at 390, 1440 and 1920 px, light and dark, show no other problem.
+
+    No tickets filed; `type aliases` is already DEV-2372.
+  report:
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/ConfigView
+      result: passed
+      reason: 37 tests
+    - command: ConfigView.sections.spec.ts with main's ConfigSearch.vue
+      result: failed
+      reason: as it should, exactly the 4 new tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: fix the results list between 452 and 479 px, then review again
+  job: job-20261230T065554.800Z-144
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92a6b3c46c6b9735077d09eb64a015d777045c29c75b95db7791d445ca9fe11a
 - attachment: config-search-after-dark-1440.1d50fa7e47365e43ae0d23c92d7fbf2b.png
@@ -89,6 +127,7 @@ description: |-
 tags:
 - ui
 - spare
+- review-returned
 custom_fields:
   provider: claudeAgent
 history:
@@ -179,4 +218,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4266136fd10291d3423fdba3253c987632595376eec0192766983b72a9347303
+- at: 2026-12-30T07:03:35.111404+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-blocked
+- at: 2026-12-30T07:03:47.413230+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, spare, review-blocked
+    new: ui, spare, review-returned
+- at: 2026-12-30T07:08:49.708807+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
 fix_provider: claude

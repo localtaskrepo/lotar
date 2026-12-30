@@ -298,3 +298,66 @@ describe('automation yaml documents', () => {
         expect(buildAutomationRuleFromDraft(draft).on).toEqual({ updated: { set: { status: 'Done' } } })
     })
 })
+
+describe('change conditions (DEV-2368)', () => {
+    const changing = (changes: AutomationRecord): AutomationRecord => ({
+        name: 'Changed',
+        when: { changes },
+        on: { updated: { comment: 'Seen' } },
+    })
+
+    it.each([
+        ['exists: false', { exists: false }, 'empty'],
+        ['exists: true', { exists: true }, 'any value'],
+        ['equals', { equals: 'bob' }, 'bob'],
+        ['in', { in: ['ann', 'bob'] }, 'ann or bob'],
+        ['any', { any: ['ann', 'bob'] }, 'ann or bob'],
+        ['all', { all: ['ann', 'bob'] }, 'all of ann, bob'],
+        ['none', { none: ['ann', 'bob'] }, 'none of ann, bob'],
+        ['contains', { contains: 'bo' }, 'a value containing bo'],
+        ['starts_with', { starts_with: 'bo' }, 'a value starting with bo'],
+        ['matches', { matches: '^bo' }, 'a value matching /^bo/'],
+        ['before', { before: 'today' }, 'a date before today'],
+        ['within', { within: '7d' }, 'a date within the next 7d'],
+        ['older_than', { older_than: '7d' }, 'a date more than 7d ago'],
+        ['version', { version: '>=0.13' }, 'a version in >=0.13'],
+        ['two operators', { starts_with: 'b', none: ['bob'] }, 'none of bob and a value starting with b'],
+    ])('leaves from and to with %s to YAML and puts them in words', (_name, condition, words) => {
+        for (const side of ['from', 'to']) {
+            const rule = changing({ assignee: { [side]: condition } })
+            const state = getEditableRuleState(rule)
+            expect(state.editable).toBe(false)
+            expect(state.unsupportedReasons.join(' ')).toContain(`assignee.${side}`)
+            expect(describeAutomationRule(rule).conditions.items).toEqual([`assignee changes ${side} ${words}`])
+        }
+    })
+
+    it('says "from empty to bob" for a ticket nobody had', () => {
+        const rule = changing({ assignee: { from: { exists: false }, to: 'bob' } })
+        expect(getEditableRuleState(rule).editable).toBe(false)
+        expect(describeAutomationRule(rule).conditions.items).toEqual(['assignee changes from empty to bob'])
+    })
+
+    it.each([
+        ['a value', { status: { from: 'Todo', to: 'Done' } }],
+        ['a list', { status: { to: ['Review', 'Done'] } }],
+        ['a list of one', { tags: { to: ['urgent'] } }],
+        ['a text with a comma', { title: { to: 'Hello, world' } }],
+        ['an alias', { labels: { to: 'urgent' } }],
+        ['another letter case', { Due_Date: { from: '2026-12-01' } }],
+        ['a custom field', { area: { to: 'backend' } }],
+        ['a prefixed custom field', { 'field:area': { to: 'backend' } }],
+    ])('keeps %s', (_name, changes) => {
+        const { state, rebuilt } = roundTrip(changing(changes))
+        expect(state.unsupportedReasons).toEqual([])
+        expect(rebuilt).toEqual(changing(changes))
+    })
+
+    it('writes an edited value, not the one it loaded', () => {
+        const { draft } = getEditableRuleState(changing({ tags: { from: ['old'], to: ['urgent'] } }))
+        draft.changeConditions[0]!.to = 'urgent, late'
+        expect(buildAutomationRuleFromDraft(draft).when).toEqual({
+            changes: { tags: { from: ['old'], to: ['urgent', 'late'] } },
+        })
+    })
+})

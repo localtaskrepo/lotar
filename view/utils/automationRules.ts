@@ -70,9 +70,14 @@ export interface AutomationConditionDraft {
 
 export interface AutomationChangeDraft {
     id: string
+    scope: 'field' | 'custom_field'
+    /** The field as the rule writes it, an alias such as `labels` included. */
     field: string
+    customFieldKey: string
     from: string
     to: string
+    /** `from` and `to` as the rule has them: a side whose text stays the same is written back unchanged. */
+    loaded?: { from?: unknown; to?: unknown }
 }
 
 export interface AutomationSetFieldDraft {
@@ -268,6 +273,27 @@ const CONDITION_OPERATORS: AutomationConditionOperator[] = [
     'older_than',
     'version',
 ]
+
+/** The built-in fields `changes` can match; any other name is a custom field. */
+const CHANGE_FIELDS = new Set([
+    'status',
+    'priority',
+    'type',
+    'assignee',
+    'reporter',
+    'tags',
+    'title',
+    'description',
+    'due_date',
+    'effort',
+])
+
+/** The built-in field a `changes` key names, in any letter case or by its alias; `null` for a custom field. */
+export function changeFieldName(key: string): string | null {
+    const lower = key.trim().toLowerCase()
+    const name = lower === 'labels' ? 'tags' : lower === 'task_type' ? 'type' : lower
+    return CHANGE_FIELDS.has(name) ? name : null
+}
 
 const SUPPORTED_RULE_KEYS = new Set(['name', 'enabled', 'cooldown', 'when', 'triggers', 'on'])
 const SUPPORTED_ACTION_KEYS = new Set(['set', 'add', 'remove', 'run', 'comment', 'agent', 'archive'])
@@ -499,11 +525,14 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
                 continue
             }
             const changeRecord = value as AutomationRecord
-            if (changeRecord.from != null && !isSupportedFieldCondition(changeRecord.from)) {
-                reasons.push(`Change condition for ${key}.from uses an unsupported shape.`)
-            }
-            if (changeRecord.to != null && !isSupportedFieldCondition(changeRecord.to)) {
-                reasons.push(`Change condition for ${key}.to uses an unsupported shape.`)
+            for (const side of ['from', 'to'] as const) {
+                const condition = changeRecord[side]
+                if (condition == null || isScalarOrListValue(condition)) continue
+                reasons.push(
+                    isRecord(condition)
+                        ? `Operators in the change condition for ${key}.${side} are currently YAML-only.`
+                        : `Change condition for ${key}.${side} uses an unsupported shape.`,
+                )
             }
         }
     }
@@ -657,7 +686,7 @@ function createRuleDraftFromRule(rule: AutomationRecord): AutomationRuleDraft {
         enabled: rule.enabled !== false,
         cooldown: typeof rule.cooldown === 'string' ? rule.cooldown : '',
         matchMode: when.matchMode,
-        conditions: when.conditions.length ? when.conditions : [createConditionDraft()],
+        conditions: when.conditions,
         changeConditions: when.changeConditions,
         eventActions: automationEventOptions.map((option) => {
             const action = resolveActionForEvent(on, option.value)
@@ -707,11 +736,15 @@ function extractLeafConditions(
         for (const [field, change] of Object.entries(record.changes)) {
             if (!change || typeof change !== 'object' || Array.isArray(change)) continue
             const changeRecord = change as Record<string, unknown>
+            const custom = changeFieldName(field) === null
             changeConditions.push({
                 id: nextRowId('change'),
-                field,
+                scope: custom ? 'custom_field' : 'field',
+                field: custom ? 'custom_field' : field,
+                customFieldKey: custom ? field : '',
                 from: stringifyConditionValue(changeRecord.from),
                 to: stringifyConditionValue(changeRecord.to),
+                loaded: { from: changeRecord.from, to: changeRecord.to },
             })
         }
     }
@@ -922,14 +955,14 @@ function buildWhenEntries(
     })
 
     changeConditions.forEach((change) => {
-        const field = change.field.trim()
+        const field = (change.scope === 'custom_field' ? change.customFieldKey : change.field).trim()
         if (!field) return
         const changeRecord: AutomationRecord = {}
         if (change.from.trim()) {
-            changeRecord.from = parseChangeConditionValue(change.from)
+            changeRecord.from = parseChangeConditionValue(change.from, change.loaded?.from)
         }
         if (change.to.trim()) {
-            changeRecord.to = parseChangeConditionValue(change.to)
+            changeRecord.to = parseChangeConditionValue(change.to, change.loaded?.to)
         }
         if (Object.keys(changeRecord).length) {
             entries.push({ changes: { [field]: changeRecord } })
@@ -966,7 +999,9 @@ function buildFieldConditionFromDraft(condition: AutomationConditionDraft): stri
     }
 }
 
-function parseChangeConditionValue(value: string): string | string[] | undefined {
+function parseChangeConditionValue(value: string, loaded: unknown): unknown {
+    // A comma in a text and a list of one don't survive the text field (DEV-2368).
+    if (loaded != null && value === stringifyConditionValue(loaded)) return loaded
     const trimmed = value.trim()
     if (!trimmed) return undefined
     if (trimmed.includes(',')) {
@@ -1103,7 +1138,9 @@ export function createConditionDraft(): AutomationConditionDraft {
 export function createChangeDraft(): AutomationChangeDraft {
     return {
         id: nextRowId('change'),
+        scope: 'field',
         field: 'status',
+        customFieldKey: '',
         from: '',
         to: '',
     }

@@ -337,7 +337,6 @@ function applyRecipe(recipe: AutomationRecipe) {
 
 function load(rule: AutomationRecord | null) {
   const next = rule ? getEditableRuleState(rule).draft : blankDraft()
-  next.conditions = next.conditions.filter((row) => row.field.trim() || row.customFieldKey.trim() || row.value.trim())
   draft.value = next
   resetTry(next.eventActions.find((entry) => entry.enabled)?.event ?? '')
 }

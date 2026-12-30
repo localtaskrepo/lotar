@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { pickAssignee, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -132,6 +136,50 @@ describe.concurrent('UI Automation page smoke tests', () => {
                         const rect = (await box.boundingBox())!;
                         expect(rect.x + rect.width).toBeLessThanOrEqual(card.x + card.width);
                     }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('keeps change conditions through the rule dialog, and leaves those with operators to YAML (DEV-2368)', async () => {
+        const rules = `automation:
+  rules:
+    - name: Picked up
+      when: { changes: { assignee: { from: { exists: false }, to: bob } } }
+      on: { updated: { add: { tags: [picked-up] } } }
+    - name: Tagged urgent
+      when: { changes: { tags: { to: [urgent] } } }
+      on: { updated: { set: { priority: High } } }
+`;
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': BASE_CONFIG, '.tasks/automation.yml': rules },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/automations`, async (page) => {
+                    const pickedUp = page.getByTestId('automation-rule-0');
+                    await pickedUp.getByText('assignee changes from empty to bob').waitFor({ timeout: 15_000 });
+                    expect(await pickedUp.getByRole('button', { name: 'Edit Picked up' }).isDisabled()).toBe(true);
+
+                    await page.getByRole('button', { name: 'Edit Tagged urgent' }).click();
+                    const field = page.getByLabel('Field that changes in condition 1');
+                    expect(await field.inputValue()).toBe('tags');
+                    await page.getByTestId('automation-rule-name').fill('Urgent');
+                    await page.getByTestId('automation-rule-save').click();
+                    await page.getByRole('button', { name: 'Save rules', exact: true }).click();
+                    const file = path.join(workspace.tasksDir, 'automation.yml');
+                    await expect.poll(() => readFile(file, 'utf8'), { timeout: 10_000 }).toContain('name: Urgent');
+                    const saved = (parse(await readFile(file, 'utf8')) as { automation: { rules: unknown[] } })
+                        .automation;
+                    expect(saved.rules).toMatchObject([
+                        { when: { changes: { assignee: { from: { exists: false }, to: 'bob' } } } },
+                        { when: { changes: { tags: { to: ['urgent'] } } } },
+                    ]);
                 });
             } finally {
                 await server.stop();

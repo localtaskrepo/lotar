@@ -128,6 +128,28 @@ export function describeCondition(field: string, condition: unknown): string {
     return parts.join(' and ') || `${name} (condition)`
 }
 
+/** One side of a change (`from` or `to`) in words, e.g. "empty" or "Todo or Done". */
+function describeChangeValue(condition: unknown): string {
+    if (!condition || typeof condition !== 'object' || Array.isArray(condition)) return asList(condition).join(' or ')
+    const map = condition as AutomationRecord
+    const parts: string[] = []
+    if (map.equals != null) parts.push(displayText(map.equals))
+    if (map.in != null) parts.push(asList(map.in).join(' or '))
+    if (map.any != null) parts.push(asList(map.any).join(' or '))
+    if (map.all != null) parts.push(`all of ${asList(map.all).join(', ')}`)
+    if (map.none != null) parts.push(`none of ${asList(map.none).join(', ')}`)
+    if (map.contains != null) parts.push(`a value containing ${displayText(map.contains)}`)
+    if (map.starts_with != null) parts.push(`a value starting with ${displayText(map.starts_with)}`)
+    if (map.matches != null) parts.push(`a value matching /${displayText(map.matches)}/`)
+    const isSet = !!map.exists
+    if (map.exists != null) parts.push(isSet ? 'any value' : 'empty')
+    if (map.before != null) parts.push(`a date before ${displayText(map.before)}`)
+    if (map.within != null) parts.push(`a date within the next ${displayText(map.within)}`)
+    if (map.older_than != null) parts.push(`a date more than ${displayText(map.older_than)} ago`)
+    if (map.version != null) parts.push(`a version in ${displayText(map.version)}`)
+    return parts.join(' and ') || '(condition)'
+}
+
 /** The `when:` block as a list of readable conditions, plus how they combine. */
 export function describeConditions(when: unknown): { join: 'all' | 'any'; items: string[] } {
     if (!when || typeof when !== 'object' || Array.isArray(when)) return { join: 'all', items: [] }
@@ -149,8 +171,8 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
             if (key === 'changes' && inner && typeof inner === 'object') {
                 for (const [field, change] of Object.entries(inner as AutomationRecord)) {
                     const changeRecord = (change ?? {}) as AutomationRecord
-                    const from = changeRecord.from != null ? ` from ${asList(changeRecord.from).join(' or ')}` : ''
-                    const to = changeRecord.to != null ? ` to ${asList(changeRecord.to).join(' or ')}` : ''
+                    const from = changeRecord.from != null ? ` from ${describeChangeValue(changeRecord.from)}` : ''
+                    const to = changeRecord.to != null ? ` to ${describeChangeValue(changeRecord.to)}` : ''
                     items.push(`${fieldText(field)} changes${from}${to}`)
                 }
                 continue

@@ -342,6 +342,71 @@ describe('AutomationRuleDialog (DEV-241)', () => {
         wrapper.unmount()
     })
 
+    it('shows and keeps the field a change condition names, and offers every field it can match (DEV-2368)', async () => {
+        const modelValue = `automation:
+  rules:
+    - name: Changed
+      when:
+        all:
+          - changes: { tags: { to: urgent } }
+          - changes: { due_date: { from: "2026-12-01" } }
+          - changes: { task_type: { to: Bug } }
+          - changes: { area: { to: backend } }
+      on:
+        updated: { comment: Seen }
+`
+        const wrapper = mount(AutomationRulesEditor, { props: { modelValue }, attachTo: document.body })
+        await flushPromises()
+        await byTestId(wrapper, 'automation-edit-0').trigger('click')
+        await flushPromises()
+        const selects = wrapper.findAll('[data-testid="automation-change"] select')
+        expect(selects.map((select) => (select.element as HTMLSelectElement).value)).toEqual([
+            'tags',
+            'due_date',
+            'type',
+            'custom_field',
+        ])
+        expect(selects[0]!.findAll('option').map((option) => option.text())).toEqual([
+            'Status',
+            'Priority',
+            'Type',
+            'Assignee',
+            'Reporter',
+            'Tags',
+            'Title',
+            'Description',
+            'Due date',
+            'Effort',
+            'Custom field…',
+        ])
+        const key = wrapper.find('input[aria-label="Field name in condition 4"]')
+        expect((key.element as HTMLInputElement).value).toBe('area')
+        const names = controlNames(byTestId(wrapper, 'automation-rule-dialog'))
+        expect(names).toContain('Remove condition 4: area changes')
+        expect(repeated(names)).toEqual([])
+
+        const saved = () => parseAutomationYamlDocument(lastYaml(wrapper)).rules[0]!
+        await byTestId(wrapper, 'automation-rule-save').trigger('click')
+        expect(saved()).toEqual(parseAutomationYamlDocument(modelValue).rules[0])
+
+        // A name that passes through a built-in one while it is typed stays a custom field.
+        await byTestId(wrapper, 'automation-edit-0').trigger('click')
+        await flushPromises()
+        await wrapper.find('select[aria-label="Field that changes in condition 1"]').setValue('custom_field')
+        const typed = wrapper.find('input[aria-label="Field name in condition 1"]')
+        await typed.setValue('type')
+        await typed.setValue('typeface')
+        await wrapper.find('select[aria-label="Field that changes in condition 4"]').setValue('effort')
+        await byTestId(wrapper, 'automation-rule-save').trigger('click')
+        expect((saved().when as { all: unknown[] }).all).toEqual([
+            { changes: { typeface: { to: 'urgent' } } },
+            { changes: { due_date: { from: '2026-12-01' } } },
+            { changes: { task_type: { to: 'Bug' } } },
+            { changes: { effort: { to: 'backend' } } },
+        ])
+        wrapper.unmount()
+    })
+
     it('offers placeholders for the chosen triggers and previews them on a task', async () => {
         api.getTask.mockResolvedValue({ id: 'DEV-7', title: 'Fix login', tags: [], status: 'Todo' })
         api.simulateAutomation.mockResolvedValue({

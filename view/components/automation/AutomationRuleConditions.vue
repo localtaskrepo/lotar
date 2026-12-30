@@ -87,17 +87,26 @@
       data-testid="automation-change"
     >
       <select
-        v-model="row.field"
         class="input rule-dialog__field-select"
+        :value="changeField(row)"
         :aria-label="`Field that changes in condition ${changeNumber(index)}`"
+        @change="setChangeField(row, ($event.target as HTMLSelectElement).value)"
       >
         <option v-for="option in changeFields" :key="option.value" :value="option.value">
           {{ option.label }}
         </option>
       </select>
+      <input
+        v-if="row.scope === 'custom_field'"
+        v-model="row.customFieldKey"
+        class="input rule-dialog__key-input"
+        placeholder="Field name"
+        list="automation-custom-fields"
+        :aria-label="`Field name in condition ${changeNumber(index)}`"
+      />
       <span class="rule-dialog__word">changes from</span>
       <AssigneePicker
-        v-if="usesPersonPicker(row.field)"
+        v-if="usesPersonPicker(changeField(row))"
         v-model="row.from"
         class="rule-dialog__value-input"
         :aria-label="`From in condition ${changeNumber(index)}`"
@@ -112,13 +121,13 @@
         v-else
         v-model="row.from"
         class="input rule-dialog__value-input"
-        :list="valueListFor(row.field)"
+        :list="valueListFor(changeField(row))"
         placeholder="anything"
         :aria-label="`From in condition ${changeNumber(index)}`"
       />
       <span class="rule-dialog__word">to</span>
       <AssigneePicker
-        v-if="usesPersonPicker(row.field)"
+        v-if="usesPersonPicker(changeField(row))"
         v-model="row.to"
         class="rule-dialog__value-input"
         :aria-label="`To in condition ${changeNumber(index)}`"
@@ -133,7 +142,7 @@
         v-else
         v-model="row.to"
         class="input rule-dialog__value-input"
-        :list="valueListFor(row.field)"
+        :list="valueListFor(changeField(row))"
         placeholder="anything"
         :aria-label="`To in condition ${changeNumber(index)}`"
       />
@@ -141,7 +150,7 @@
         type="button"
         class="rule-dialog__remove"
         title="Remove condition"
-        :aria-label="`Remove condition ${changeNumber(index)}: ${fieldText(row.field)} changes`"
+        :aria-label="`Remove condition ${changeNumber(index)}: ${changeText(row)} changes`"
         @click="removeChange(row.id)"
       >
         <IconGlyph name="close" />
@@ -170,8 +179,10 @@ import { computed } from 'vue'
 import type { AssigneeProfile } from '../../utils/assigneeOptions'
 import { usesPersonPicker, valueListFor } from '../../utils/automationRuleFields'
 import {
+  changeFieldName,
   createChangeDraft,
   createConditionDraft,
+  type AutomationChangeDraft,
   type AutomationConditionDraft,
   type AutomationEventKey,
   type AutomationRuleDraft,
@@ -371,7 +382,28 @@ const changeFields = [
   { value: 'type', label: 'Type' },
   { value: 'assignee', label: 'Assignee' },
   { value: 'reporter', label: 'Reporter' },
+  { value: 'tags', label: 'Tags' },
+  { value: 'title', label: 'Title' },
+  { value: 'description', label: 'Description' },
+  { value: 'due_date', label: 'Due date' },
+  { value: 'effort', label: 'Effort' },
+  { value: 'custom_field', label: 'Custom field…' },
 ]
+
+/** The menu entry of a change row; the row itself keeps the name the rule uses, such as `labels`. */
+function changeField(row: AutomationChangeDraft) {
+  return row.scope === 'custom_field' ? 'custom_field' : (changeFieldName(row.field) ?? row.field)
+}
+
+function changeText(row: AutomationChangeDraft) {
+  return row.scope === 'custom_field' ? row.customFieldKey || 'custom field' : fieldText(changeField(row))
+}
+
+function setChangeField(row: AutomationChangeDraft, value: string) {
+  row.scope = value === 'custom_field' ? 'custom_field' : 'field'
+  row.field = value
+  row.customFieldKey = ''
+}
 
 function addChange() {
   const row = createChangeDraft()
@@ -404,5 +436,12 @@ function removeChange(id: string) {
 .rule-dialog__add:hover {
   color: var(--color-fg);
   border-color: var(--color-accent);
+}
+
+/* A named custom field takes room: narrower values keep the remove button on the row. */
+@media (min-width: 641px) {
+  .rule-dialog__key-input ~ .rule-dialog__value-input {
+    min-width: 7rem;
+  }
 }
 </style>
