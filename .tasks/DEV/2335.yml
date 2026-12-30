@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: codex
 created: 2026-12-29T18:26:37.291246+00:00
-modified: 2026-12-29T22:09:52.173838+00:00
+modified: 2026-12-30T05:24:55.740257+00:00
 due_date: 2026-12-29T22:00:00+00:00
 effort: 2.28pt
 relationships:
@@ -13,6 +13,8 @@ relationships:
   - DEV-2336
   - DEV-1523
   - DEV-2332
+  - DEV-2351
+  - DEV-2355
 comments:
 - date: 2026-12-29T19:28:13.255164+00:00
   author: claude
@@ -347,4 +349,14 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-30T05:12:42.764643+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2351"]}'
+- at: 2026-12-30T05:24:55.740257+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2355"]}'
 fix_provider: claude

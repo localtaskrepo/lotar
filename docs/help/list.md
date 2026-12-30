@@ -139,6 +139,23 @@ A common word often turns up in comments only. When the results don't fit on one
 
 The list itself stays the same. With `--format json` this is a JSON warning on stderr, so stdout stays one valid document. The hint is left out when every search word is limited to a field (`title:`, `comment:`) and when the results are sorted by relevance. The MCP tool `task_list` gives it in `message`.
 
+### Show the matching text
+
+`--matches` adds, under each listed task, where the search text matched and a one-line excerpt around it, so you don't have to open the tasks one by one:
+
+```bash
+lotar list --matches '"did not finish"'
+#   APP-7 - Push gives up after 10 minutes [Done] (High) | type: Bug | assignee: alice
+#     comment #4: … `git push` could not run: did not finish within 600s …
+```
+
+- An excerpt names its field: `subtitle`, `description`, `acceptance criteria`, `reference`, or `comment #4`, the number that [`lotar show APP-7 --comment 4`](./task.md#show) takes. Deleted comments are not searched.
+- Words (also those found by similar spelling), phrases, regular expressions and field terms such as `comment:` show their match. Exclusions show none, and neither does a match in the ID, title or tags.
+- An excerpt has at most 200 characters; `…` marks where the text goes on. Each task shows at most three, first those that cover every search term, then those from other fields and comments; a last line says how many more there are.
+- The listed tasks, their order and the pages stay the same, also with `--all-repos`.
+- A query without search text for those fields, such as `status:todo`, prints the normal list and a hint on stderr.
+- With `--format json` each task has a `matches` list of `{"field": "comment", "comment": 4, "excerpt": "…"}` (`comment` only for comments, `acceptance_criteria` with an underscore), empty without a match to show, and `matches_omitted` when there are more.
+
 ## Flags
 
 Flags set the same filters as the query and combine with it: list filters add up, and the query wins for single values.
@@ -154,7 +171,7 @@ Flags set the same filters as the query and combine with it: list filters add up
 | Deletion | Active tasks by default; `--deleted` for deleted tasks only, or `--include-deleted` for both (mutually exclusive) |
 | Sorting & size | `--sort-by due-date` (keys: priority, status, effort, due-date, created, modified, assignee, reporter, title, type, project, id, tags, sprints, releases, relevance, `field:<name>`), `--reverse`, `--page-size 100` (alias: `--limit`), plus `--offset` / `--page` |
 | Totals | `--sum effort`, `--sum <custom field>` (repeatable): totals over every matching task, not just the page |
-| Output | `--format text|json`, `--log-level info`, `--details`; `table`/`markdown`/`md` are text aliases |
+| Output | `--format text|json`, `--log-level info`, `--details`, `--matches` ([the text that matched](#show-the-matching-text)); `table`/`markdown`/`md` are text aliases |
 
 The former shortcuts are gone; write the filter instead: `--mine` is `mine:true`, `--unassigned` is `assignee:none`, `--high`/`--critical` are `priority:high`/`priority:critical`, `--overdue` is `due:overdue`, `--due-soon=N` is `due_within:N`, and `--where key=value` is `key=value` (or `field:name=value`).
 

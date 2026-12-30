@@ -13,7 +13,7 @@ use crate::services::task_query::{SortSpec, TaskQueryOptions, parse_sort_by};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::utils::project::{existing_project, find_project_here_or_nested};
-use crate::utils::text_search::{SearchQuery, Searchable};
+use crate::utils::text_search::{SearchQuery, Searchable, TextMatches};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
 
@@ -59,7 +59,7 @@ impl CommandHandler for SearchHandler {
         Self::warn_missing_ids(query.options.search.as_ref(), &rows, renderer, find);
         let mut hints = Self::hints(&args, renderer, |text, on_error| workspace_hints(text, rows.is_empty(), &query, resolver, on_error));
         hints.extend(Self::comment_hint(&args, &rows, query.options.search.as_ref(), &query.options.sort));
-        Self::print_page(&args, project, resolver, renderer, rows, hints, None)
+        Self::print_page(&args, project, resolver, renderer, Listing { rows, hints, search: query.options.search, warnings: None })
     }
 }
 
@@ -70,8 +70,21 @@ struct ListRow {
     task: TaskDTO,
 }
 
+/// What a listing found.
+struct Listing {
+    /// Every matching task, in order.
+    rows: Vec<ListRow>,
+    hints: Vec<String>,
+    /// The search text of the query.
+    search: Option<SearchQuery>,
+    /// Of a listing over every repo.
+    warnings: Option<Vec<String>>,
+}
+
 /// What a listing adds to its page of tasks.
 struct Extras {
+    /// With `--matches`: the search whose matches each task shows (DEV-2354).
+    matches_of: Option<SearchQuery>,
     sums: Vec<FieldSum>,
     /// Of a listing over every repo, a field of its JSON.
     warnings: Option<Vec<String>>,
@@ -129,7 +142,7 @@ impl SearchHandler {
         let sort = input.sort_by.as_deref().and_then(|key| parse_sort_by(key).ok()).unwrap_or_else(|| TaskQueryOptions::default().sort);
         hints.extend(Self::comment_hint(&args, &rows, search.as_ref(), &sort));
         let warnings = std::mem::take(&mut repos.warnings);
-        Self::print_page(&args, project, resolver, renderer, rows, hints, Some(warnings))
+        Self::print_page(&args, project, resolver, renderer, Listing { rows, hints, search, warnings: Some(warnings) })
     }
 
     /// Name the IDs of an `id:A,B` list that no task has (DEV-1627). `find`
@@ -174,10 +187,9 @@ impl SearchHandler {
         project: Option<&str>,
         resolver: &TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
-        rows: Vec<ListRow>,
-        hints: Vec<String>,
-        warnings: Option<Vec<String>>,
+        listing: Listing,
     ) -> LoTaRResult<()> {
+        let Listing { rows, hints, search, warnings } = listing;
         let total_matching = rows.len();
         // Totals over every matching task, not just this page (DEV-13).
         let tasks: Vec<&TaskDTO> = rows.iter().map(|row| &row.task).collect();
@@ -188,7 +200,13 @@ impl SearchHandler {
         let without_project = (total_matching == 0 && warnings.is_none() && holds_no_project(&resolver.path)).then(|| resolver.path.clone());
         let any_word =
             if total_matching == 0 && hints.is_empty() && without_project.is_none() { Self::any_word_command(args, project, resolver) } else { None };
-        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings, any_word, without_project });
+        let matches_of = args.matches.then(|| search.unwrap_or_default());
+        let no_matches = matches_of.as_ref().is_some_and(|search| !search.has_excerpts());
+        let extras = Extras { matches_of, sums, warnings, any_word, without_project };
+        Self::render_results(renderer, page, total_matching, offset, limit, args.details, &extras);
+        if no_matches {
+            renderer.emit_warning("--matches has no text to show: the query has no search words for a description, acceptance criteria, reference or comment.");
+        }
         for hint in hints {
             renderer.emit_warning(hint);
         }
@@ -469,6 +487,7 @@ impl SearchHandler {
             .into_iter()
             .map(|ListRow { repo, id, task }| {
                 let project = crate::storage::TaskId::parse(&id).ok().map(|parsed| parsed.project);
+                let matches = extras.matches_of.as_ref().map(|search| search.matches_in(&task.search_document(&id)));
 
                 crate::output::TaskDisplayInfo {
                     id,
@@ -490,6 +509,7 @@ impl SearchHandler {
                     archived: task.archived,
                     custom_fields: task.custom_fields,
                     child_progress: task.child_progress,
+                    matches,
                 }
             })
             .collect();
@@ -564,6 +584,16 @@ impl SearchHandler {
                         && !description.is_empty()
                     {
                         renderer.emit_raw_stdout(format_args!("    {}", description));
+                    }
+
+                    if let Some(TextMatches { matches, omitted }) = &task.matches {
+                        for found in matches {
+                            let number = found.comment.map(|number| format!(" #{number}")).unwrap_or_default();
+                            renderer.emit_raw_stdout(format_args!("    {}{number}: {}", found.field.replace('_', " "), found.excerpt));
+                        }
+                        if *omitted > 0 {
+                            renderer.emit_raw_stdout(format_args!("    … {omitted} more excerpt(s) not shown"));
+                        }
                     }
                 }
 

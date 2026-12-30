@@ -1146,6 +1146,11 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub details: bool,
 
+    /// Show where the search text matched under each task: field or comment number, and a one-line excerpt
+    #[arg(long)]
+    #[serde(default)]
+    pub matches: bool,
+
     /// Add totals of a field over every matching task: effort, a declared numeric custom field, or field:<name> for any other (repeatable)
     #[arg(long = "sum", value_name = "FIELD")]
     #[serde(default)]

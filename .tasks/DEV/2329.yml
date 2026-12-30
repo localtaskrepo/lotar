@@ -4,12 +4,13 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T16:33:00.337710+00:00
-modified: 2026-12-29T18:32:11.637361+00:00
+modified: 2026-12-30T05:08:33.979965+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2336
   - DEV-2337
+  - DEV-2350
 comments:
 - date: 2026-12-29T18:31:59.333558+00:00
   author: claude
@@ -120,4 +121,9 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-30T05:08:33.979965+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2350"]}'
 fix_provider: claude

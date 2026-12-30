@@ -1,0 +1,28 @@
+title: 'Check: do agents use lotar list --matches instead of grepping the ticket files?'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-30T05:27:30.382794+00:00
+due_date: 2027-01-12
+relationships:
+  depends_on:
+  - DEV-2354
+  related:
+  - DEV-2351
+description: |-
+  DEV-2354 added `lotar list --matches`, which prints where the search text matched, so agents need not grep the ticket files. This checks whether they stopped.
+
+  ## Check
+
+  - The release or build with `--matches` is installed (`lotar list -h` names it).
+  - Count, over 2 days of Claude sessions, those that grep `.tasks/**/*.yml` for a passage across several tickets. Before (2 days to 2026-12-29, sorted by hand): about 13.
+  - Count the sessions that ran `lotar list --matches`.
+
+  ## Done when
+
+  - [ ] A comment gives both counts. Clearly fewer greps than 13: done.
+  - [ ] Not fewer: the comment says what those greps wanted that `--matches` doesn't give, with a ticket for it if it is worth fixing.
+tags:
+- cli
+- waits

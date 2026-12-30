@@ -98,6 +98,9 @@ pub struct TaskDisplayInfo {
     /// Its children and how many are finished (DEV-1061); omitted without.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub child_progress: Option<crate::api_types::ChildProgressDTO>,
+    /// Where the search matched (`list --matches`); omitted without the flag.
+    #[serde(flatten)]
+    pub matches: Option<crate::utils::text_search::TextMatches>,
 }
 
 pub struct OutputRenderer {

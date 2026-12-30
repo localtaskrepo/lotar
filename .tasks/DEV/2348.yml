@@ -1,15 +1,15 @@
 title: An assignment whose agent job can't be queued leaves no note on the ticket
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T00:44:01.715270+00:00
-modified: 2026-12-30T01:33:21.331061+00:00
+modified: 2026-12-30T01:56:45.104974+00:00
 effort: 2.29pt
 relationships:
   related:
   - standards:STD-1650
+  - DEV-1523
 comments:
 - date: 2026-12-30T01:00:46.196040+00:00
   author: claude
@@ -65,9 +65,45 @@ comments:
       result: not_run
       reason: no smoke spec reaches this change; the merge runs the suite
   job: job-20261230T010138.204Z-3
+- date: 2026-12-30T01:52:04.972026+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2348` is in `main`.
+
+    - Rebase onto `main` changed nothing (`9da204c9af2c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `9da204c9af2c`: https://github.com/localtaskrepo/lotar/actions/runs/52655529086
+    - Fast-forwarded `main` to `9da204c9af2c`
+    - Amended the pending `.tasks` changes into the merged commit: `6acc478ca1c3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6acc478ca
+      what: DEV-2348 An assignment whose agent job can't be queued leaves no note on the ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52655529086'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52655529086'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52655529086'
+- date: 2026-12-30T01:56:36.011907+00:00
+  author: automation
+  text: DEV-2348 is on main (`@localtaskrepo/lotar` at `6acc478ca`, `step lotar` at `6acc478ca`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6acc478ca1c3157b08ab8102ec57603f38c89191
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32cc28be6bb2d822e19d872780b340e3f4fd2c5f7d9c961f6860883c68ba746
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65f65f47cdcc3f8f1b7286ab1d5f4b67965b18ff6b06d91dc6a98e87d750488a
+releases:
+- 34
 description: |-
   When an assignment can't queue its agent job, the ticket says nothing: only stderr and the event stream get the error. `tell_agent` rules do leave a note ("... told no agent on X yet. Could not start an agent job: ...").
 
@@ -86,6 +122,8 @@ description: |-
   - [x] A test that fails first covers it
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T00:44:17.906195+00:00
   actor: claude
@@ -160,5 +198,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-30T01:52:09.510964+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-30T01:56:33.810319+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T01:56:34.625419+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T01:56:36.861484+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T01:56:38.944751+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-30T01:56:41.428467+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T01:56:44.526047+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T01:56:45.104974+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

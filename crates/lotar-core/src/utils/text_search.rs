@@ -39,7 +39,11 @@
 //! tags, and references or comments. Within a field a whole word beats a
 //! prefix, an infix or a typo.
 
-use crate::types::{ReferenceEntry, TaskComment};
+mod excerpts;
+
+pub use excerpts::{TextMatch, TextMatches};
+
+use crate::types::{ReferenceEntry, TaskComment, live_comments};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
@@ -521,15 +525,20 @@ pub fn fold(text: &str) -> String {
     }
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        for lower in c.to_lowercase() {
-            match fold_accent(lower) {
-                Some(plain) => out.push_str(plain),
-                None if is_combining_mark(lower) && out.ends_with(|base: char| base.is_ascii_alphabetic()) => {}
-                None => out.push(lower),
-            }
-        }
+        push_folded(&mut out, c);
     }
     out
+}
+
+/// Add the next character of a text to its folded form.
+fn push_folded(out: &mut String, c: char) {
+    for lower in c.to_lowercase() {
+        match fold_accent(lower) {
+            Some(plain) => out.push_str(plain),
+            None if is_combining_mark(lower) && out.ends_with(|base: char| base.is_ascii_alphabetic()) => {}
+            None => out.push(lower),
+        }
+    }
 }
 
 /// Whether a character is an accent on the letter before it (the Unicode block
@@ -588,41 +597,44 @@ struct FoldedField<'a> {
     text: String,
     /// Original text for regular expressions.
     raw: &'a str,
+    /// Of a comment, its place among the ticket's comments, deleted ones
+    /// included, from 1: the number `lotar show --comment` takes.
+    comment: Option<usize>,
 }
 
 /// The task's texts that any of `terms` searches; folding the others would
 /// be most of the work for a `title:` word.
 fn folded_fields<'a>(doc: &SearchDocument<'a>, terms: &[&Term]) -> Vec<FoldedField<'a>> {
     let mut fields = Vec::with_capacity(4 + doc.tags.len() + doc.comments.len());
-    let mut push = |field: Field, text: &'a str| {
+    let mut push = |field: Field, text: &'a str, comment: Option<usize>| {
         if terms.iter().any(|term| term.searches(field)) && !text.trim().is_empty() {
-            fields.push(FoldedField { field, text: fold(text), raw: text });
+            fields.push(FoldedField { field, text: fold(text), raw: text, comment });
         }
     };
-    push(Field::Id, doc.id);
+    push(Field::Id, doc.id, None);
     for old in doc.moved_from {
-        push(Field::Id, old);
+        push(Field::Id, old, None);
     }
-    push(Field::Title, doc.title);
+    push(Field::Title, doc.title, None);
     for tag in doc.tags {
-        push(Field::Tag, tag);
+        push(Field::Tag, tag, None);
     }
     if let Some(subtitle) = doc.subtitle {
-        push(Field::Subtitle, subtitle);
+        push(Field::Subtitle, subtitle, None);
     }
     if let Some(description) = doc.description {
-        push(Field::Description, description);
+        push(Field::Description, description, None);
     }
     for criterion in doc.acceptance_criteria {
-        push(Field::AcceptanceCriteria, criterion);
+        push(Field::AcceptanceCriteria, criterion, None);
     }
     for reference in doc.references {
         for value in [&reference.link, &reference.code, &reference.file, &reference.attachment, &reference.jira, &reference.github].into_iter().flatten() {
-            push(Field::Reference, value);
+            push(Field::Reference, value, None);
         }
     }
-    for comment in doc.comments.iter().filter(|comment| !comment.is_deleted()) {
-        push(Field::Comment, &comment.text);
+    for (index, comment) in live_comments(doc.comments) {
+        push(Field::Comment, &comment.text, Some(index + 1));
     }
     fields
 }
@@ -688,7 +700,18 @@ fn is_word_char(c: char) -> bool {
 }
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| !is_word_char(c)).filter(|word| !word.is_empty())
+    word_indices(text).map(|(_, word)| word)
+}
+
+/// The words of a text and where each starts.
+fn word_indices(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut next = 0;
+    text.split_inclusive(|c: char| !is_word_char(c)).filter_map(move |piece| {
+        let start = next;
+        next += piece.len();
+        let word = piece.trim_end_matches(|c: char| !is_word_char(c));
+        (!word.is_empty()).then_some((start, word))
+    })
 }
 
 /// Allowed edits for a term: none below four characters (too many false

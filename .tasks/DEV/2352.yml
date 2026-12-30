@@ -1,0 +1,193 @@
+title: lotar edit --tag Bug --untag bug deletes the tag instead of changing its letter case
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T05:08:14.625242+00:00
+modified: 2026-12-30T05:38:46.997423+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2350
+  - DEV-2255
+  - DEV-1759
+  - DEV-1790
+  - DEV-2354
+  - DEV-2351
+  - DEV-2353
+comments:
+- date: 2026-12-30T05:27:46.929556+00:00
+  author: claude
+  text: |-
+    `lotar edit --tag Bug --untag bug` now turns `bug` into `Bug`; rules and the rule simulation do the same.
+
+    - **Which value wins:** an added tag stays when only another spelling of it is removed. The same spelling in both still removes the tag.
+    - **Unchanged:** `--untag bug` alone removes every spelling, `--tag Bug` alone keeps `bug`, and `--tag ui,api --untag ui,api` still splits the old tag.
+    - **New effect:** if the ticket has no `bug`, `--tag Bug --untag bug` now adds `Bug`; before, it added nothing.
+    - **Code:** `edit_tags` and `change_tags` in `task_edit.rs`; `apply_tag_actions` in `automation_service.rs` replaces `apply_tag_action`.
+    - **Tests:** new CLI, rule and unit tests failed before the fix and pass now. `docs/help/task.md` and `docs/help/automation.md` say which value wins.
+    - **3 tests fail in the sandbox, with and without this change:** `run_timeout_stops_nested_process_groups` (`ps` refused), `a_network_outage_pauses_fix_and_triage_jobs_until_a_try_reaches_the_provider`, `cancel_stops_commands_the_agent_started_in_their_own_session`. The merge runs them outside it.
+    - No overlap with `main`. No commit hash: the sandbox can't sign, so lotar commits the staged work when the job ends.
+    - Other threads weren't messaged (refused here); the running lotar ones are the spare passes DEV-2351 and DEV-2353.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: 'nextest: tag, automation, task_edit and related dev tests'
+      result: failed
+      reason: 481 of 484 passed; the 3 failures also fail without this change in the sandbox
+    - command: npm run test:changed
+      result: passed
+    next: Review the uncommitted-by-me diff lotar commits at job end
+- date: 2026-12-30T05:38:33.061561+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `d9b6235d8` against `6acc478ca`, related tickets, recent history and both help pages. No findings or follow-ups.
+    - `task_edit.rs` and `automation_service.rs` agree on the case change, including dry run, selection and rule simulation. Exact removal still wins. Legacy comma splitting and single-option edits are covered.
+    - Confirmed four pre-fix failures in the fix log. Targeted `cargo nextest` passed all 484 here, including the three earlier sandbox failures.
+    - `npm run lint` passed including `zizmor`. `npm run test:changed` passed all four link tests. Full suites stay with merge.
+  report:
+    commits:
+    - hash: d9b6235d8
+      what: reviewed tag spelling changes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (targeted)
+      result: passed
+      reason: 484/484
+    - command: npm run test:changed
+      result: passed
+      reason: 4/4
+    - command: full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge through the normal rules
+  job: job-20261230T052807.711Z-59
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3ef63b29132053434c433c21206ee0d27d53330a1feb72e6b9241b8b90734f4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ebe9da6c6ad10ebd6c9f39396f9ac8b5b1bdb19c8f3bfa612cb4b1c0b768ce9
+description: |-
+  Changing only a tag's letter case in one command removes the tag, and the command reports success. Found in spare pass DEV-2350.
+
+  **Reproduced** with `lotar` 0.18.0-next.99 in a scratch project:
+
+  ```bash
+  lotar add One --tag bug --tag keep
+  lotar task edit PX-1 --tag Bug --untag bug   # "updated successfully"; tags: keep
+  ```
+
+  - `--dry-run` on a ticket with only `bug` says `Tags: bug → (empty)`.
+  - An automation rule with `add: { tags: [Bug] }` and `remove: { tags: [bug] }` also clears the tag.
+  - `--tag Bug` alone keeps both `bug` and `Bug`; `--untag Bug` then removes both, as documented. So no single command changes the letter case.
+
+  **Cause**
+  - `edit_tags` in `crates/lotar-tasks/src/services/task_edit.rs` adds the tags first and then removes every spelling of the `--untag` values, the tag just added included.
+  - `apply_tag_action` in `crates/lotar-agent/src/services/automation_service.rs` does the same for rules, and skips adding `Bug` while `bug` is there.
+
+  ## Done when
+
+  The behaviour below is a proposal, not an owner decision.
+
+  - [x] `lotar edit <ID> --tag Bug --untag bug` on a ticket with `bug` leaves `Bug` and no `bug`; its other tags stay. The same with `--select` and in the `--dry-run` output.
+  - [x] A rule that adds `Bug` and removes `bug` gives the same result, and the rule simulation shows it.
+  - [x] The same spelling in both (`--tag bug --untag bug`) still removes the tag, as today.
+  - [x] `--untag bug` without `--tag` still removes every spelling, and `--tag Bug` alone still keeps `bug` (DEV-1759).
+  - [x] `--tag ui,api --untag ui,api` still turns a tag saved as `ui,api` into two tags (DEV-1790).
+  - [x] A test that fails before the fix covers the CLI and the rule; `docs/help/task.md` and `docs/help/automation.md` say which value wins.
+tags:
+- spare
+history:
+- at: 2026-12-30T05:08:17.666181+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1790"]}'
+- at: 2026-12-30T05:08:20.060200+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T05:08:31.531085+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T05:08:49.368794+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T05:08:50.135409+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T05:12:12.142618+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T05:12:16.292382+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3ef63b29132053434c433c21206ee0d27d53330a1feb72e6b9241b8b90734f4
+- at: 2026-12-30T05:27:42.008201+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2354"]}'
+- at: 2026-12-30T05:27:46.661721+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T05:27:47.479241+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2351","DEV-2353"]}'
+- at: 2026-12-30T05:28:06.590012+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T05:31:26.482102+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ebe9da6c6ad10ebd6c9f39396f9ac8b5b1bdb19c8f3bfa612cb4b1c0b768ce9
+- at: 2026-12-30T05:38:42.806415+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T05:38:46.997423+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

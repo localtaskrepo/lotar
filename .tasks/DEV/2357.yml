@@ -1,0 +1,143 @@
+title: 'File viewer: Shift-click inside a selected line range doesn''t shorten it'
+status: HelpNeeded
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@triage'
+created: 2026-12-30T05:18:20.496282+00:00
+modified: 2026-12-30T05:36:39.437153+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2353
+comments:
+- date: 2026-12-30T05:36:36.985183+00:00
+  author: claude
+  text: |-
+    Shift-click in the file viewer now shortens and flips a range. The code is done; the screenshots are missing.
+
+    - `view/components/FileViewer.vue` remembers the line last clicked without Shift and keeps it as the fixed end. A range from a link keeps its first line.
+    - The earlier click is forgotten when another file, or the same path in another project, opens. It is also ignored when the address shows a range that doesn't end on that line.
+    - Shift-click with no line selected selects that line, as before.
+    - New `view/__tests__/FileViewer.spec.ts`, 8 tests: 7 failed before the fix, all pass now. They cover the table, a range from a link, a plain click and both ways of forgetting.
+    - Not seen in a real browser: the tests run in jsdom with the real router.
+    - No styles or markup changed; only which lines are highlighted after a Shift-click.
+    - `npm run lint`: `zizmor` (workflow check) could not write its cache in the sandbox. No workflow file changed.
+    - No overlap with `main`. No commit hash: signing is refused here, so lotar commits the staged work when the job ends.
+    - Tag `ui` is not set: it would move the ticket out of the sandbox by itself, which is your choice below.
+  report:
+    checks:
+    - command: npm run test:ui -- view/__tests__/FileViewer.spec.ts
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: only zizmor (uv cache refused by the sandbox); all other steps passed
+    - command: npm run test:changed
+      result: failed
+      reason: 26 UI unit tests passed; perf.budgets smoke spec needs a browser, which the sandbox refuses
+    - command: ui-review screenshots
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: Take the ui-review screenshots of the file viewer on the normal instance, tag ui, then review
+- date: 2026-12-30T05:36:37.513272+00:00
+  author: claude
+  text: |-
+    The Shift-click fix is done, but the review wants before/after screenshots of the file viewer, and the sandbox can't start a browser (browserType.launch: browser has been closed). How should it go on?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - no-shots: Review it without screenshots
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: no-shots
+      label: Review it without screenshots
+    recommended: normal-instance
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A963279f6f3dcaf2228b8e629b58d27f7107d663b773142cc479d8ef0aa888880
+description: |-
+  In the web file viewer, Shift-click on a line number selects a range (`docs/help/serve.md`, File references). Once a range exists it can only grow: a Shift-click inside it changes nothing.
+
+  Reproduced with a temporary component test on `FileViewer.vue`, starting at `?file=a.txt:10`:
+
+  | Shift-click on | Address now | Expected |
+  | --- | --- | --- |
+  | 20 | `a.txt:10-20` | `a.txt:10-20` |
+  | 15 | `a.txt:10-20` | `a.txt:10-15` |
+  | 5 | `a.txt:5-20` | `a.txt:5-10` |
+  | 12 | `a.txt:5-20` | `a.txt:10-12` |
+
+  Cause: `selectLine` in `view/components/FileViewer.vue` takes the smallest start and the largest end of the old range and the clicked line. It doesn't remember which line was clicked first.
+
+  The component has no unit test, and `smoke/tests/ui.file-viewer.smoke.spec.ts` never clicks a line number. CI coverage of the file is 30 % of lines.
+
+  The expected column is an agent's proposal, following how text editors extend a selection.
+
+  ## Done when
+
+  - [x] Shift-click selects from the line last clicked without Shift to the clicked line, in either direction, so a range can shrink and flip as in the table.
+  - [x] For a range opened from a link (`?file=a.txt:10-20`), with no click yet, the first line of the range is the fixed end.
+  - [x] Shift-click on the fixed line itself leaves that one line selected. A plain click selects one line, as now.
+  - [x] Opening another file, or the same path in another project, forgets the earlier click.
+  - [x] A component test, failing first, covers the table, a range from a link and a plain click.
+tags:
+- spare
+history:
+- at: 2026-12-30T05:18:48.459314+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T05:20:02.513646+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T05:20:02.738773+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T05:29:29.592135+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T05:29:31.049936+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A963279f6f3dcaf2228b8e629b58d27f7107d663b773142cc479d8ef0aa888880
+- at: 2026-12-30T05:36:36.740432+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-30T05:36:37.965592+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-30T05:36:38.969170+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triage-start
+- at: 2026-12-30T05:36:39.437153+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, triage-start
+    new: spare
+fix_provider: claude

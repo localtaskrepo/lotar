@@ -1,0 +1,120 @@
+title: attachments.dir or sync.reports_dir set to a plain name such as uploads turns that folder into a project
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T05:18:15.592063+00:00
+modified: 2026-12-30T05:56:36.205987+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2353
+  - DEV-1969
+comments:
+- date: 2026-12-30T05:54:55.908407+00:00
+  author: claude
+  text: |-
+    A folder that `attachments.dir` or `sync.reports_dir` uses is no longer a project while it holds no `config.yml` and no tickets.
+
+    - **Lists:** it is gone from `GET /api/projects/list`, the MCP project list and the web pickers (they read that list), and `verify` no longer compares prefixes with it. Two repos served together may both have an `uploads` folder.
+    - **Refused, nothing written:** `add`, `task move` and `config init` (with `--dry-run` too), and REST and MCP. The error names the setting and where it is set.
+    - **Which settings count:** global, any project's, home config, environment and `--config`, also when another one overrides it here, since a teammate may lack the override.
+    - **Still a project:** a folder with a `config.yml` or tickets.
+    - **My choice:** with `attachments.dir: NEW/@attachments`, project NEW can still be started, because the files stay in its `@` folder. Until then NEW is not listed.
+    - **My choice:** a prefix made from a longer name avoids the folder (`Filesystem` gives `FILE2` when `FILE` holds uploads).
+    - **Not tested:** no test writes a real sync report into such a folder, only that its path resolves there. The code that writes reports is unchanged.
+    - Main logic: `crates/lotar-core/src/utils/store_folders.rs`; help: `docs/help/config-reference.md`.
+    - No overlap with main. No durable guidance finding.
+  report:
+    checks:
+    - command: 'nextest: dev2356 tests, store_folders and hub unit tests'
+      result: passed
+    - command: 'nextest: related tests (projects, config, move, findings, hub, attachments)'
+      result: failed
+      reason: 1746 of 1761 pass; the 15 failures also fail in this sandbox without the change
+    - command: npm run lint
+      result: not_run
+      reason: stops at zizmor, whose uv cache the sandbox refuses; frontend, js, clippy, fmt and gates pass on their own
+    - command: npm run test:changed
+      result: failed
+      reason: 11 of 90 pass; the other 79 all fail because no browser starts in the sandbox
+    next: 'Merge: its full run covers the browser, agent-job, hub and watcher tests that can''t run here'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf173ab097a01cf726ed46cbb72eb5ee7b88753170c93105b8992c95c04adad4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A027212d246feddefd3f019f658a2fab469fe66a3a3f0918c4f00358032ddecf1
+description: |-
+  `attachments.dir` and `sync.reports_dir` accept a relative folder under the tasks directory (`docs/help/config-reference.md`). Without a leading `@` or `.`, lotar then treats that folder as a project.
+
+  Reproduced on 0.18.0-next.99 in a scratch workspace with project ABC:
+
+  1. `lotar config set attachments.dir uploads --global`
+  2. `lotar task reference add upload ABC-1 note.txt`
+  3. `lotar serve`, `GET /api/projects/list`: returns `ABC` and `uploads`.
+  4. `lotar add "Into uploads" --project uploads`: creates `uploads-1`, with `1.yml` and `config.yml` between the attachments. `lotar task move ABC-1 --to uploads --dry-run` accepts it too.
+  5. With `attachments.dir: att-xyz` and a project XYZ, `lotar verify` warns "Project prefix 'XYZ' conflicts with existing prefix 'ATT-XYZ'", which blocks `verify --strict`.
+
+  For `sync.reports_dir: reports`, only `lotar config show --project reports` was tried: it is accepted as a project.
+
+  Where to look: `project_folders` in `crates/lotar-core/src/utils/project.rs`, `project_prefixes` in `crates/lotar-core/src/storage/transaction.rs`, and other callers of `list_visible_subdirs`. A project can set its own `attachments.dir`, so the global value alone isn't enough (step 5 used a project value).
+
+  The rule below is an agent's proposal, not an owner decision: leave the folder out only while it holds no project, so nobody's existing tickets disappear.
+
+  ## Done when
+
+  - [x] A top-level folder of the tasks directory that is, or contains, the configured `attachments.dir` or `sync.reports_dir` (global or of any project) is not a project while it holds neither a `config.yml` nor a ticket file. It is missing from `GET /api/projects/list`, the MCP project list and the web project pickers, and `lotar verify` doesn't compare prefixes with it.
+  - [x] A folder that does hold a `config.yml` or ticket files stays a project, also when a setting points at it or inside it (`DEV/@attachments`).
+  - [x] `lotar add --project uploads` and `lotar task move <ID> --to uploads` are refused with an error that names the setting using the folder, and write nothing. REST and MCP refuse the same.
+  - [x] Uploads, attachment links and sync reports in such a folder work as before; the defaults `@attachments` and `@reports` are unchanged.
+  - [x] A failing test comes first, for both settings and for a value set in a project.
+  - [x] `docs/help/config-reference.md` says what a plain folder name does.
+tags:
+- spare
+history:
+- at: 2026-12-30T05:18:28.529255+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T05:19:57.899130+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T05:19:58.363035+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T05:28:34.179439+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T05:28:35.733745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf173ab097a01cf726ed46cbb72eb5ee7b88753170c93105b8992c95c04adad4
+- at: 2026-12-30T05:54:55.644629+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T05:55:38.781021+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T05:56:36.205987+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A027212d246feddefd3f019f658a2fab469fe66a3a3f0918c4f00358032ddecf1
+fix_provider: claude

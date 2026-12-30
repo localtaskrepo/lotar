@@ -56,12 +56,13 @@ lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-
 ### list
 
 ```bash
-lotar task list [QUERY...] [--assignee|-a <VALUE>] [--status|-s <VALUE>...] [--priority|-P <VALUE>...] [--type|-t <VALUE>...] [--tag|-i <VALUE>...] [--sprint ID...] [--due BUCKET] [--due-within DAYS] [--recent 7d] [--needs FIELDS] [--has KINDS] [--effort-min VALUE] [--effort-max VALUE] [--sort-by|-S FIELD] [--reverse|-R] [--page-size|-L N] [--offset N | --page N] [--deleted | --include-deleted] [--details] [--sum FIELD...]
+lotar task list [QUERY...] [--assignee|-a <VALUE>] [--status|-s <VALUE>...] [--priority|-P <VALUE>...] [--type|-t <VALUE>...] [--tag|-i <VALUE>...] [--sprint ID...] [--due BUCKET] [--due-within DAYS] [--recent 7d] [--needs FIELDS] [--has KINDS] [--effort-min VALUE] [--effort-max VALUE] [--sort-by|-S FIELD] [--reverse|-R] [--page-size|-L N] [--offset N | --page N] [--deleted | --include-deleted] [--details] [--matches] [--sum FIELD...]
 ```
 
 - Same as `lotar list`: `QUERY` uses the web search syntax (`status:todo mine:true has:tag field:area=billing`), see `docs/help/list.md`; the query is the one REST and MCP run.
 - Sorting accepts `priority|status|effort|due-date|created|modified|assignee|reporter|title|type|project|id|tags|sprints|releases|relevance` or `field:<name>` and defaults to 20 results per page.
 - `--details` adds task descriptions to the text output.
+- `--matches` shows [where the search text matched](./list.md#show-the-matching-text) under each task.
 - Use `--page-size` (alias: `--limit`) with `--offset` or `--page` to paginate.
 - A task with children shows how many are finished after its effort: `| children: 2/3 done`. `parent:DEV-1` lists a task's children.
 

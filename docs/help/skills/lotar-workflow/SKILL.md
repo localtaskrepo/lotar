@@ -20,7 +20,8 @@ and report without task mutations. Do not turn small one-off answers into ticket
 2. Read the assigned task first, including relevant comments and dependencies.
    If none is assigned, search a small page for matching work before creating it:
    one call finds any of several words (`'/word|other/'`, with a backslash before
-   special characters such as `.`), while plain words must all match.
+   special characters such as `.`), while plain words must all match. `--matches`
+   prints the text that matched, with its comment number; don't grep the ticket files.
    Confirm the exact ID in search results; follow pagination when needed.
 3. Inspect project configuration when workflow values are unknown. Status, type,
    and priority names are configurable; never assume a review/blocked state exists.
@@ -43,7 +44,7 @@ Do not call both transports for each operation or repeatedly dump every schema.
 
 | Operation | MCP tool | CLI (include `--tasks-dir "$TASKS_DIR"`) |
 | --- | --- | --- |
-| Search | `task_list` with `project`, `search`, `limit` | `list -p "$PROJECT" "search words" --limit 10` (all of the words; any of them: the example above) |
+| Search | `task_list` with `project`, `search`, `limit` | `list -p "$PROJECT" "search words" --limit 10` (all of the words; any of them: the example above); `--matches` adds the matching text |
 | Read | `task_get` with `id` | `show "$TASK_ID" --brief`; `show "$TASK_ID" --comment 3,5-7` or `--last <N>` |
 | Create | `task_create` | `add "Outcome" -p "$PROJECT" --description "Scope and acceptance criteria"` |
 | Create one that waits for another | `task_create` with `relationships.depends_on` | `add "Outcome" -p "$PROJECT" --status "$WAITING" --depends-on "$OTHER_ID"` |

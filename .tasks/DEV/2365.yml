@@ -1,0 +1,44 @@
+title: lotar push to Jira repeats the same 'issue type not found' warning for every ticket
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T05:55:31.466858+00:00
+modified: 2026-12-30T05:55:51.345013+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2363
+description: |-
+  When a ticket type has no counterpart in the Jira project, a push prints the same warning once for every ticket. Found in spare pass DEV-2363 on `0.18.0-next.99`, with a local stand-in for the Jira API.
+
+  ## Reproduced
+
+  30 tickets of type `Feature`, `type` mapped to `issuetype`, a Jira project with the types `Task` and `Bug`:
+
+  - `lotar push jira` prints `Jira issue type 'Feature' not found; falling back to 'Task'` 30 times. The warning doesn't name a ticket, so the 29 repeats say nothing new and bury other warnings.
+  - The next push, which has nothing to send (`Skipped: 30`), prints all 30 again.
+  - The report file in `.tasks/@reports/` holds the 30 lines too, and `--format json` returns the same list.
+
+  Failures are already limited to 5 lines (`append_failure_warnings` in `sync_service/mod.rs`); these warnings are not.
+
+  ## Cause
+
+  `resolve_jira_issue_type` in `crates/lotar-lib/src/services/sync_service/jira.rs` adds the warning on each call. `LookupCache` lives for the whole push and already keeps the type list and the found users, but not which types were reported. From reading the code, `lookup_jira_account_id` and `jira_user_value` in the same file look alike: a name without a match is searched and warned about again for every ticket. That part was not run.
+
+  ## Done when (proposal by the agent that found it)
+
+  - [ ] One push gives the issue type warning once per missing type: two missing types give two warnings.
+  - [ ] A person without a match, or with several, is looked up and warned about once per push and field. A failed lookup may be tried again.
+  - [ ] The printed text, `warnings` in `--format json`, REST and MCP, and the report file all hold the shorter list.
+  - [ ] What is sent, the counts and the exit code stay the same.
+  - [ ] Warnings that name a ticket or issue are still given for each one.
+  - [ ] A test in `provider_tests.rs` pushes several tickets with the same missing type and fails before the fix.
+tags:
+- sync
+history:
+- at: 2026-12-30T05:55:51.345013+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt

@@ -1,0 +1,122 @@
+title: 'lotar pull: the warning for an issue it can''t import doesn''t say which issue'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T05:48:04.361221+00:00
+modified: 2026-12-30T05:56:40.136803+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2361
+  - DEV-1984
+comments:
+- date: 2026-12-30T05:55:08.356521+00:00
+  author: claude
+  text: |-
+    A pull's warning now names the issue it can't import.
+
+    - New text: `Failed to create local task for GitHub issue o/r#3: Validation error: Title cannot be empty.`; for Jira `... for Jira issue ENG-7: ...`
+    - When the ticket may have been written after all, the warning names the issue too and keeps its recovery text.
+    - The report entry, counts, exit code and limit of 5 warnings are unchanged. CLI, JSON, REST and MCP all get the warning from `SyncService::run`; the tests check the JSON output and the service, not REST and MCP separately.
+    - Change: `crates/lotar-lib/src/services/sync_service/pull.rs`
+    - Tests: `a_pull_whose_ticket_the_project_refuses_fails_alone_and_is_tried_again` failed before the fix; `sync_pull_create_that_fails_while_writing_stays_indeterminate` now covers GitHub and Jira. All 216 sync tests pass.
+    - No overlap with `main` or a running thread. No hash: the sandbox can't sign, so lotar commits this when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/sync/)'
+      result: passed
+    - command: npm run lint:agent
+      result: not_run
+      reason: stopped at zizmor, the sandbox refuses uv's cache; every step before it and the gates after it (run separately) passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25851912ccfb551111cf735713daa1d8dcad2262ca34cca3404ed397a7af53d0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A490fa32e3e6d82dbeecb3a21d7fe179b73230d389b52f221949cc22e1206257d
+description: |-
+  When a pull can't turn a new issue into a ticket, the command line and the JSON output give the reason but not the issue. On a remote with hundreds of issues you can't tell which one to fix. Found in spare pass DEV-2361 on `0.18.0-next.99`.
+
+  ## Reproduced
+
+  `lotar pull gh` against a local stand-in for the GitHub API, where issue `o/r#3` has a blank title and `o/r#2` maps to a type the project doesn't have:
+
+  ```
+  Created: 3, Updated: 0, Skipped: 0, Failed: 2
+  ⚠️  Failed to create local task: Validation error: Type 'Zzz' is not enabled for this project. Valid types: Feature, Bug, Chore, Epic
+  ⚠️  Failed to create local task: Validation error: Title cannot be empty.
+  ❌ Sync pull finished with 2 failed item(s); see the warnings and the sync report
+  ```
+
+  - `--format json` has the same two texts in `warnings`, and only `entries_total` for the entries.
+  - Only the report file in `.tasks/@reports/` names the issue (`reference: o/r#3`). With `sync.write_reports: false` there is no such file.
+  - A push does name it: `Failed to update GitHub issue o/r#77: ...`. So does a pull that fails to update a ticket (by ticket ID).
+
+  ## Cause
+
+  `crates/lotar-lib/src/services/sync_service/pull.rs`, the `Err(CreateFailure { .. })` arm (about line 315): one `message` without `reference` goes to `failures` and to the report entry. `fail_task` in `push.rs` shows the wording a push uses.
+
+  ## Done when (proposal by the agent that found it)
+
+  - [x] The pull's warning names the issue as the push does, such as `Failed to create local task for GitHub issue o/r#3: ...`; for Jira with its key (`ENG-12`).
+  - [x] The same text is in `warnings` of `--format json`, REST and MCP, which share it.
+  - [x] When the create may have been written (the `Indeterminate` case), the warning names the issue too and keeps its recovery text.
+  - [x] The report entry keeps its `reference` and `message` as now; no summary count, exit code or limit of 5 warnings changes.
+  - [x] A test fails before the fix: extend `a_pull_whose_ticket_the_project_refuses_fails_alone_and_is_tried_again` in `crates/lotar-lib/tests/dev300_cli_sync_followups_test.rs` to check that the response's `warnings` contain `acme/demo#1`.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-30T05:48:05.778943+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T05:48:14.451774+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T05:48:14.647766+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T05:48:28.861352+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T05:48:30.343225+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25851912ccfb551111cf735713daa1d8dcad2262ca34cca3404ed397a7af53d0
+- at: 2026-12-30T05:55:08.063951+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-30T05:55:42.381928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T05:56:40.136803+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A490fa32e3e6d82dbeecb3a21d7fe179b73230d389b52f221949cc22e1206257d
+fix_provider: claude

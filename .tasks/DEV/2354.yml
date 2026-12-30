@@ -1,0 +1,196 @@
+title: 'lotar list: an option that prints the text that matched, so agents stop grepping the ticket files'
+status: Merging
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T05:12:33.325527+00:00
+modified: 2026-12-30T05:36:19.115273+00:00
+effort: 3.77pt
+relationships:
+  blocks:
+  - DEV-2359
+  related:
+  - DEV-2351
+  - DEV-2291
+  - DEV-2355
+  - DEV-1692
+  - DEV-2352
+comments:
+- date: 2026-12-30T05:27:41.413524+00:00
+  author: claude
+  text: |-
+    `lotar list --matches` now prints where the search text matched under each ticket. Without it, nothing changes.
+
+    - **Example** on the real tickets: `lotar list --matches '"did not finish within 600s"'` shows for DEV-1692 `comment #4: … git push could not run: did not finish within 600s. …`. The number is the one `lotar show <ID> --comment <N>` takes.
+    - **Limits I chose:** 200 characters per excerpt and 3 excerpts per ticket. Those that cover every search word come first, then those from other fields and comments. A last line says how many more there are.
+    - **JSON:** each ticket gets `matches` (field, comment number, excerpt), and `matches_omitted` when there are more.
+    - **Also shown:** a match in the subtitle, because the list doesn't print subtitles.
+    - **Hint:** a query that searches only titles or IDs, or only excludes words, gets the same "no text to show" hint as one with only filters.
+    - **Code:** `crates/lotar-core/src/utils/text_search/excerpts.rs` finds the places with the search's own rules. REST, MCP and the web UI are untouched.
+    - **Overlap:** none with `main`; the running DEV-2352 is about other files.
+    - **No commit hash:** the sandbox can't sign, so lotar commits when this job ends.
+
+    The bundled `lotar-workflow` skill changed too:
+
+    - **Predicts:** fewer sessions grep the ticket files for a passage (about 13 in 2 days before).
+    - **Must not change:** which tickets a search finds, their order, and the output without `--matches`.
+    - **Check on:** 2027-01-12, in DEV-2359.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, but the sandbox refuses the uv cache that zizmor needs; no workflow changed
+    - command: 'cargo nextest run (dev2354, search, list, help, docs and skill tests: 179)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review the uncommitted work that lotar commits when this job ends
+- date: 2026-12-30T05:35:36.491857+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - No findings on `6429e35aa` against `6acc478ca`. Read the diff, related tickets, recent main history, help and bundled skill. The usage check is tracked in DEV-2359.
+    - Checked `text_search/excerpts.rs` and `handlers/task/search.rs` against search scoring, live comment numbering and paging. Tests cover deleted comments, typo matches, limits, filters, JSON and `--all-repos`.
+    - Worktree setup passed. All 180 targeted Rust tests and 4 doc link tests passed. Lint passed including `zizmor`. No UI changes or new tickets.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (two targeted filters)
+      result: passed
+      reason: 180 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests
+    - command: full suites
+      result: not_run
+      reason: reserved for merge
+    next: Proceed to merge
+  job: job-20261230T052755.712Z-58
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9e6a96d645e108e02e3a0a9589dcc3006850c07f29ec78ddd2340ce0c3373423
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad663331e5c3d605068c8b66673dea36f529c9548a9a7d67f36cbd54e13f360b5
+description: |-
+  `lotar list '<words>'` finds tickets by their comments and descriptions but prints only titles. To see what a ticket says about the words, agents grep the ticket files, or open the tickets one by one. Found in the spare pass DEV-2351 (2026-12-29).
+
+  ## Evidence
+
+  - Claude sessions of 2 days (to 2026-12-29): about 13 grepped the ticket files for a passage across several tickets, in several repos. Sorted by hand from a command pattern, so approximate. Examples: `grep -hoE ".{0,200}did not finish within 600s.{0,250}" .tasks/DEV/*.yml`, `grep -h -A4 "Not done" .tasks/QIS/68{0,1,3,4}.yml`, `grep -hoE "Deployed gairola at .{0,140}" .tasks/G/*.yml`.
+  - A grep prints raw YAML with escaped line breaks, doesn't say which comment matched or who wrote it, and also finds text in deleted comments and the change history.
+  - Checked with 0.18.0-next.99: `lotar list '"did not finish within 600s"'` finds 15 tickets, 13 of them only through a comment. Neither the list nor `--details` shows the passage; `--details` adds the description only.
+
+  ## Proposal
+
+  An option on `lotar list`, for example `--matches`, that adds the matching text under each ticket:
+
+  ```text
+  DEV-1673 - lotar's merge gives up on git push after 10 minutes ... [Done]
+      comment #4: ... `git push` could not run: did not finish within 600s ...
+  ```
+
+  The option's name is open. Without it nothing changes.
+
+  ## Done when
+
+  - [x] With the option, each listed ticket shows where the search text matched (description, acceptance criteria, reference, or comment with the number `lotar show <ID> --comment <N>` takes) and a one-line excerpt around the match.
+  - [x] Words, phrases, `/patterns/` and field terms (`comment:`, `desc:`) all show their match. Excluded terms (`-word`) show none. A match in the title or tags, which the list prints already, needs no excerpt.
+  - [x] Excerpts have a fixed maximum length and a fixed number per ticket; when there are more, the line says how many are left out. Cutting never splits a character.
+  - [x] A query with only filters and no search text prints the normal list and one hint that there is no text to show.
+  - [x] Which tickets are listed, their order and paging are the same with and without the option. It works with `--all-repos`.
+  - [x] `--format json` with the option adds the matches to each ticket as structured data (field, comment number, excerpt). Without the option, text and JSON output stay as they are.
+  - [x] REST, MCP and the web UI are unchanged.
+  - [x] Tests cover each case above, with a match in a comment after a deleted one, and a match that similar spelling finds.
+  - [x] `docs/help/list.md` describes the option, and the bundled `lotar-workflow` skill names it where it explains searching.
+
+  ## Starting points
+
+  - `crates/lotar-core/src/utils/text_search.rs`: `SearchQuery` and `SearchDocument` decide what matches; the excerpt should come from the same matching.
+  - `crates/lotar-lib/src/cli/handlers/task/search.rs`: `render_results` prints the list and `--details`.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T05:12:36.530554+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-30T05:13:15.532783+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T05:13:16.238780+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T05:19:09.926133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T05:19:14.986610+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9e6a96d645e108e02e3a0a9589dcc3006850c07f29ec78ddd2340ce0c3373423
+- at: 2026-12-30T05:24:55.742600+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2355"]}'
+- at: 2026-12-30T05:27:31.433861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2359"]}'
+- at: 2026-12-30T05:27:32.945380+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-30T05:27:42.008608+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1692","DEV-2352"]}'
+- at: 2026-12-30T05:27:55.160012+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T05:31:17.923645+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad663331e5c3d605068c8b66673dea36f529c9548a9a7d67f36cbd54e13f360b5
+- at: 2026-12-30T05:36:07.423807+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-30T05:36:19.115273+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

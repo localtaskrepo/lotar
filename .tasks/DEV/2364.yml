@@ -1,0 +1,45 @@
+title: lotar push removes the indent of a description's first line, so a code block at the start becomes plain text and the next pull saves it that way
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T05:55:16.619844+00:00
+modified: 2026-12-30T05:55:37.519929+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2363
+description: |-
+  A ticket whose description starts with an indented code block loses the first line's indent when it is pushed, and the next pull writes the damaged text back into the ticket. Found in spare pass DEV-2363 on `0.18.0-next.99`, with local stand-ins for the GitHub and Jira APIs.
+
+  ## Reproduced
+
+  Description `"    code first\n    second\n\npara"`, `description` mapped to `body` (GitHub) or `description` (Jira):
+
+  - `lotar push gh` sends `"code first\n    second\n\npara"`: the code block is now a paragraph.
+  - `lotar push jira` sends a paragraph instead of a `codeBlock`.
+  - `lotar pull` then counts the ticket as updated and saves `code first` without its indent.
+  - The same block after a first paragraph is sent to Jira correctly as a `codeBlock`.
+
+  `docs/help/sync.md` says code blocks indented by 4 spaces are converted.
+
+  ## Cause
+
+  `FieldValue::to_string_value` in `crates/lotar-lib/src/services/sync_service/fields.rs` trims both ends of the text. The Jira `description` arm in `payloads.rs` uses it before `jira_text_to_adf`; the GitHub body and `JiraFieldKind::to_json` (paragraph text fields) take their text the same way. `text_values_match` trims too, so a push doesn't see an edit that only changes the first line's indent.
+
+  ## Done when (proposal by the agent that found it)
+
+  - [ ] A push to GitHub sends the description with the first line's indent; blank lines before the text and blank space after it may still be dropped.
+  - [ ] A push to Jira sends such a description, and a mapped paragraph text field, as a `codeBlock` with all its lines.
+  - [ ] A pull right after that push keeps the text a code block. For GitHub the ticket's description is unchanged; for Jira it may become a fenced block, as it does today for a later block.
+  - [ ] A push after an edit that only adds or removes the first line's indent of a description sends it. A push right after a pull still sends nothing.
+  - [ ] Titles, names, labels, statuses and other one-line values are trimmed as today.
+  - [ ] Tests in `provider_tests.rs` cover GitHub and Jira and fail before the fix.
+tags:
+- sync
+history:
+- at: 2026-12-30T05:55:37.519929+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt

@@ -4,10 +4,13 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T21:24:19.895338+00:00
+modified: 2026-12-30T05:24:55.742465+00:00
 due_date: 2027-01-19
 relationships:
   depends_on:
   - DEV-2338
+  related:
+  - DEV-2355
 description: |-
   Since DEV-2338, `lotar comment <ID> -F - --question "<q>" --option ...` saves the text as its own comment before the question. Agents got it refused in 13 sessions from 2026-12-18 to 2026-12-29.
 
@@ -19,3 +22,9 @@ description: |-
   - [ ] Any sessions with the second message, or with a background saved twice, are listed here with what the agent tried.
 tags:
 - waits
+history:
+- at: 2026-12-30T05:24:55.742465+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2355"]}'

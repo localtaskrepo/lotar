@@ -1,0 +1,169 @@
+title: 'Browser tests: start Playwright''s headless shell without access to WindowServer on a Mac'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-30T02:28:32.623993+00:00
+modified: 2026-12-30T03:06:39.414806+00:00
+effort: 3.77pt
+comments:
+- date: 2026-12-30T02:31:26.266853+00:00
+  author: claude
+  text: 'Owner, 2026-12-29 18:18 PST, in the thread [Mac reboot and Dyson start](https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/8e57c370-6b53-4327-bd23-518848381f72): "go ahead, test the block to gairola and measure it". This answered the proposal to add the block to gairola''s test browser, run its full tests while measuring the ports, "and do the same in lotar if the growth stops". It stopped: 840 ports lost without the block, 0 with it; gairola has it since `b076b16e`. (Recorded by the chief of staff, STAF-115.)'
+- date: 2026-12-30T02:34:47.751413+00:00
+  author: claude
+  text: |-
+    The block is written, but not yet tried with a real browser: this job's sandbox refuses to start one.
+
+    - New `scripts/headless-browser.mjs` (`headlessLaunchOptions`) and `scripts/no-windowserver.sh`: on a Mac the headless shell starts through `sandbox-exec` without WindowServer; on Linux as before.
+    - Used by all four launches: `smoke/helpers/ui.ts`, `scripts/screenshots.mjs`, `scripts/ticket-screenshot.mjs` and `scripts/tests/ticket-screenshot.test.mjs`. `headless: false` (a visible window) starts without the block, because it needs WindowServer.
+    - New test `smoke/tests/harness.browser.smoke.spec.ts`: loads a page in the smoke browser, then checks that its launch options hide the display. It only runs on a Mac, so the merge's Linux checks skip it.
+    - Side effect: browser specs can't run inside a macOS agent sandbox, also not with `LOTAR_SMOKE_CHROMIUM_ARGS`, because one sandbox can't start another. Noted in the `smoke-suite-debugging` skill and `smoke/README.md`.
+    - No overlap with main. Changes are staged, no commit hash yet: lotar commits them when the job ends.
+
+    Predicts: smoke runs on the Mac cost WindowServer no ports.
+    Must not change: browser starts on Linux (CI), and every existing smoke test.
+    Check on: the run outside the sandbox asked for below.
+  report:
+    checks:
+    - command: npm run lint (Rust, types, oxlint, ESLint, formatting, gates)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: uv cache refused by the sandbox; no workflow changed
+    - command: view/__tests__/docLinks.spec.ts
+      result: passed
+    - command: smoke/tests/harness.browser.smoke.spec.ts
+      result: not_run
+      reason: 'sandbox_apply: Operation not permitted'
+    - command: scripts/tests/ticket-screenshot.test.mjs
+      result: not_run
+      reason: 7 of 8 passed, the browser test hit the sandbox
+    - command: npm run test:changed
+      result: not_run
+      reason: it picks the browser specs, no browser starts in the sandbox
+    - command: WindowServer port count over a smoke run
+      result: not_run
+      reason: needs the Mac outside the sandbox
+    next: 'On the normal instance: run harness.browser and ticket-screenshot tests, the smoke suite, and the port count before and after it'
+- date: 2026-12-30T02:34:48.295901+00:00
+  author: claude
+  text: |-
+    Run DEV-2349's last checks outside the sandbox? They start the browser through sandbox-exec, which fails here: 'sandbox_apply: Operation not permitted'. To run: the smoke suite and the WindowServer port count. For the count, no other browser should be open.
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - skip: Merge without the Mac check
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: skip
+      label: Merge without the Mac check
+    recommended: normal-instance
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a42d892e15c1b6152c63481fe70f395b1de837fd05b7dc92c3666d3ed8c425
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dc91f696ac0a00f4611156e06febffb5c1bd11048c371f7c99bb1c3996485d5
+description: |-
+  macOS's WindowServer loses Mach ports to headless browsers and never gets them back. When they run out (305,834), macOS logs the user out and closes every app (2026-12-26 01:48 and 2026-12-28 17:23 PST).
+
+  Measured 2026-12-29 on gairola's whole script suite (1,293 tests, one shared browser, no other browser running): 840 ports lost normally, 0 with the block; all tests passed both ways, 138 s and 142 s. Each plain browser start costs about 1.2 ports; blocked, none. lotar starts a browser per session, not one per run.
+
+  The block: start `chrome-headless-shell` through `/usr/bin/sandbox-exec` with a profile that allows everything except mach-lookup of `com.apple.windowserver*`. It needs Playwright's default `--no-sandbox`, and a shell script with `exec`: Node closes the pipes Playwright controls the browser through. gairola has it in scripts/no-windowserver.sh and `testBrowserOptions` in scripts/chrome.ts, with a test. Apple calls sandbox-exec deprecated, but it works on macOS 27.2.1. On Linux (CI) start the browser as before.
+
+  Launches: smoke/helpers/ui.ts, scripts/screenshots.mjs, scripts/ticket-screenshot.mjs, scripts/tests/ticket-screenshot.test.mjs. The repo is public, so it needs its own copy.
+
+  Done when: a test shows the smoke tests' browser can't reach WindowServer on a Mac, the smoke suite passes, and its port count (`top -l 1 -pid $(pgrep -x WindowServer) -stats ports`, no other browser running) doesn't grow over a run.
+tags:
+- spare
+- triaged
+history:
+- at: 2026-12-30T02:28:39.555197+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-30T02:30:46.260238+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T02:30:46.957014+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T02:31:26.547288+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T02:31:35.367063+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a42d892e15c1b6152c63481fe70f395b1de837fd05b7dc92c3666d3ed8c425
+- at: 2026-12-30T02:34:49.208177+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-30T02:34:50.113167+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triage-start
+- at: 2026-12-30T02:34:50.504400+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, triage-start
+    new: spare
+- at: 2026-12-30T03:05:43.065771+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-30T03:05:43.332452+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triage-start
+- at: 2026-12-30T03:05:43.584077+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: spare, triage-start
+    new: spare
+- at: 2026-12-30T03:05:58.911157+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triaged
+- at: 2026-12-30T03:05:59.887957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dc91f696ac0a00f4611156e06febffb5c1bd11048c371f7c99bb1c3996485d5
+- at: 2026-12-30T03:06:39.414806+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

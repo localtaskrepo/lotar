@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-29T16:36:42.620020+00:00
-modified: 2026-12-29T18:47:10.784359+00:00
+modified: 2026-12-30T05:24:55.738951+00:00
 effort: 3.77pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-2223
   - DEV-2328
   - DEV-1523
+  - DEV-2351
+  - DEV-2355
 comments:
 - date: 2026-12-29T16:50:32.690016+00:00
   author: claude
@@ -295,4 +297,14 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-30T05:12:42.764046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2351"]}'
+- at: 2026-12-30T05:24:55.738951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2355"]}'
 fix_provider: claude

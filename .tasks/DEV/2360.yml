@@ -1,0 +1,301 @@
+title: 'Sprints page: a ticket dragged over a column header leaves a stuck marker, and dropping it there adds its ID to the Columns menu'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T05:36:43.849182+00:00
+modified: 2026-12-30T05:56:05.762637+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2358
+comments:
+- date: 2026-12-30T05:54:11.762683+00:00
+  author: claude
+  text: |-
+    Only a dragged column header now marks or moves a column. Tickets, links, text and files over a header no longer do.
+
+    - **Fix:** `view/composables/useColumnDragReorder.ts` ignores a drag that didn't start on one of its own headers. The column's drag type (`mime` option) had no use left, so I removed it.
+    - **Ticket on a sprint's header:** still added to that sprint, by the card's own drop handler. A sprint that can't hold it still refuses it.
+    - **Tasks page had the bug too:** a dropped link was saved as a column named `http://…/releases`. Fixed by the same change.
+    - **Checked in Chromium with real mouse drags, before and after:** ticket and link over a header, both drops, and a column reorder. Dragged text and files are covered by unit tests only.
+    - **Tests:** 9 failed before the fix; all pass now.
+    - **Overlap with main or running threads:** none.
+    - **Phone width:** the Tasks page shows a list without column headers there, so those shots only show it unchanged.
+    - **Guidance:** nothing to correct.
+
+    Screenshots, taken after the drag ended (before: dashed frame left on the header):
+
+    - [sprints-after-dark-1440](attachment:sprints-after-dark-1440.ad479426ea03ea31ee8e6fad3145ed3f.png)
+    - [sprints-after-dark-1920](attachment:sprints-after-dark-1920.9b93c36ae589593a96d14581117a980e.png)
+    - [sprints-after-dark-390](attachment:sprints-after-dark-390.fcee6f121402bc3c73350d8b8c2097fb.png)
+    - [sprints-after-light-1440](attachment:sprints-after-light-1440.b40fec76c3f317c819ef5bc4343d696f.png)
+    - [sprints-after-light-1920](attachment:sprints-after-light-1920.6117ee3f25e0ef47f0e73a5aee290ce5.png)
+    - [sprints-after-light-390](attachment:sprints-after-light-390.494fd12788ea67647acd192d9f9df97e.png)
+    - [sprints-before-dark-1440](attachment:sprints-before-dark-1440.10a7ccefc49b08e1237d05fc34404be2.png)
+    - [sprints-before-dark-1920](attachment:sprints-before-dark-1920.4dfd04508e37a0c4ebea2292349c53bd.png)
+    - [sprints-before-dark-390](attachment:sprints-before-dark-390.6d33f602f0acc1ecf0348079f98a766c.png)
+    - [sprints-before-light-1440](attachment:sprints-before-light-1440.921aebb84b69b74a26c403797578d4e8.png)
+    - [sprints-before-light-1920](attachment:sprints-before-light-1920.a1a9ab2877f766796638ae1ed4ea816f.png)
+    - [sprints-before-light-390](attachment:sprints-before-light-390.89818f026a649268f0ee9bdd99ea0388.png)
+    - [tasks-after-dark-1440](attachment:tasks-after-dark-1440.930f6fccaaa61725073b93dd74e4d708.png)
+    - [tasks-after-dark-1920](attachment:tasks-after-dark-1920.655b037fb2829a6e828b8c4e5c406dc9.png)
+    - [tasks-after-dark-390](attachment:tasks-after-dark-390.cbdddd366b420d7ee15d30cfe0a788b8.png)
+    - [tasks-after-light-1440](attachment:tasks-after-light-1440.df9cdc5d374e4f7e23b8aa28000beaf2.png)
+    - [tasks-after-light-1920](attachment:tasks-after-light-1920.36672acb185a9d13c6a861a43e5da280.png)
+    - [tasks-after-light-390](attachment:tasks-after-light-390.59e8bcc41442216331a55c58e4db1be5.png)
+    - [tasks-before-dark-1440](attachment:tasks-before-dark-1440.6e800e4cc6746b62b799dbe2f03722b0.png)
+    - [tasks-before-dark-1920](attachment:tasks-before-dark-1920.0ef0e46c3be26f366f9a69df07fc4f39.png)
+    - [tasks-before-dark-390](attachment:tasks-before-dark-390.d1cdd4eb7105bc522f1f1174458d487e.png)
+    - [tasks-before-light-1440](attachment:tasks-before-light-1440.bc8adcb007a010f072cb3e4298d7a4a5.png)
+    - [tasks-before-light-1920](attachment:tasks-before-light-1920.e67e6280e04edb25c2bca55751a76987.png)
+    - [tasks-before-light-390](attachment:tasks-before-light-390.a738b3bc395ca69cb857753a7c5df6ec.png)
+  report:
+    commits:
+    - hash: d613d8406
+      what: the fix and its tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 14 UI unit specs, 27 smoke specs
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261230T053729.374Z-70
+- date: 2026-12-30T05:55:54.493428+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261230T055509.180Z-94
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A403eb305e7597cc5cfd06b1544954430c119c43796200926c740cb50bc483502
+- attachment: sprints-after-dark-1440.ad479426ea03ea31ee8e6fad3145ed3f.png
+- attachment: sprints-after-dark-1920.9b93c36ae589593a96d14581117a980e.png
+- attachment: sprints-after-dark-390.fcee6f121402bc3c73350d8b8c2097fb.png
+- attachment: sprints-after-light-1440.b40fec76c3f317c819ef5bc4343d696f.png
+- attachment: sprints-after-light-1920.6117ee3f25e0ef47f0e73a5aee290ce5.png
+- attachment: sprints-after-light-390.494fd12788ea67647acd192d9f9df97e.png
+- attachment: sprints-before-dark-1440.10a7ccefc49b08e1237d05fc34404be2.png
+- attachment: sprints-before-dark-1920.4dfd04508e37a0c4ebea2292349c53bd.png
+- attachment: sprints-before-dark-390.6d33f602f0acc1ecf0348079f98a766c.png
+- attachment: sprints-before-light-1440.921aebb84b69b74a26c403797578d4e8.png
+- attachment: sprints-before-light-1920.a1a9ab2877f766796638ae1ed4ea816f.png
+- attachment: sprints-before-light-390.89818f026a649268f0ee9bdd99ea0388.png
+- attachment: tasks-after-dark-1440.930f6fccaaa61725073b93dd74e4d708.png
+- attachment: tasks-after-dark-1920.655b037fb2829a6e828b8c4e5c406dc9.png
+- attachment: tasks-after-dark-390.cbdddd366b420d7ee15d30cfe0a788b8.png
+- attachment: tasks-after-light-1440.df9cdc5d374e4f7e23b8aa28000beaf2.png
+- attachment: tasks-after-light-1920.36672acb185a9d13c6a861a43e5da280.png
+- attachment: tasks-after-light-390.59e8bcc41442216331a55c58e4db1be5.png
+- attachment: tasks-before-dark-1440.6e800e4cc6746b62b799dbe2f03722b0.png
+- attachment: tasks-before-dark-1920.0ef0e46c3be26f366f9a69df07fc4f39.png
+- attachment: tasks-before-dark-390.d1cdd4eb7105bc522f1f1174458d487e.png
+- attachment: tasks-before-light-1440.bc8adcb007a010f072cb3e4298d7a4a5.png
+- attachment: tasks-before-light-1920.e67e6280e04edb25c2bca55751a76987.png
+- attachment: tasks-before-light-390.a738b3bc395ca69cb857753a7c5df6ec.png
+description: |-
+  On the Sprints page, a ticket row dragged over a table's column headers is treated as a column being moved.
+
+  Reproduced in Chromium with `0.18.0-next.99` (scratch project, one active sprint with one ticket):
+
+  - **Dragged across a header and released elsewhere:** the frame that marks a column's drop position stays on that header, in every sprint table and the backlog, after the drag has ended.
+  - **Dropped on a header:** the ticket's ID is saved as a column. `lotar.sprints.columnOrder` in the browser's storage becomes `["id","title","status","AAA-1","priority",...]`, and the Columns menu offers `AAA-1` as a column until the page is reloaded.
+
+  ## Cause
+
+  `view/composables/useColumnDragReorder.ts`:
+
+  - `onColDragOver` sets the marker for any drag, without checking that a column is being dragged. Only a column's own drop or drag end clears it; `onTaskDragEnd` in `view/composables/sprints/useSprintDragDrop.ts` doesn't.
+  - `onColDrop` falls back to `text/plain`, which a ticket row fills with its ID, and `moveColumn` inserts whatever it gets.
+
+  `view/components/TaskTable.vue` (Tasks page) uses the same composable. From the code, other dragged text, such as a link or a selection, takes the same path there; not tried.
+
+  ## Done when
+
+  - [x] Dragging a ticket row, link, text or file over a column header shows no column marker, on the Sprints and Tasks pages.
+  - [x] Dropping any of those on a header leaves the column order, its saved copy and the Columns menu unchanged.
+  - [x] A ticket dropped on a sprint table's header still does what a drop elsewhere on that sprint's card does (the event reaches the card's own drop handler), including the refusal for a sprint that can't hold it.
+  - [x] Dragging a column header still reorders columns, with the marker before or after the target.
+  - [x] Tests, failing first: `view/__tests__/useColumnDragReorder.spec.ts` for a foreign drag (over and drop), and `view/__tests__/SprintsList.columnDrag.spec.ts` for a ticket row dragged over and dropped on a header.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T05:36:46.848915+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T05:36:48.653458+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T05:37:28.089044+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T05:37:28.484324+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T05:42:49.264766+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T05:42:50.686099+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A403eb305e7597cc5cfd06b1544954430c119c43796200926c740cb50bc483502
+- at: 2026-12-30T05:53:51.442979+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.ad479426ea03ea31ee8e6fad3145ed3f.png
+- at: 2026-12-30T05:53:51.683612+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.9b93c36ae589593a96d14581117a980e.png
+- at: 2026-12-30T05:53:51.903944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.fcee6f121402bc3c73350d8b8c2097fb.png
+- at: 2026-12-30T05:53:52.092163+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.b40fec76c3f317c819ef5bc4343d696f.png
+- at: 2026-12-30T05:53:52.281998+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.6117ee3f25e0ef47f0e73a5aee290ce5.png
+- at: 2026-12-30T05:53:52.484299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.494fd12788ea67647acd192d9f9df97e.png
+- at: 2026-12-30T05:53:52.656422+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.10a7ccefc49b08e1237d05fc34404be2.png
+- at: 2026-12-30T05:53:52.867289+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.4dfd04508e37a0c4ebea2292349c53bd.png
+- at: 2026-12-30T05:53:53.059861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.6d33f602f0acc1ecf0348079f98a766c.png
+- at: 2026-12-30T05:53:53.278838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.921aebb84b69b74a26c403797578d4e8.png
+- at: 2026-12-30T05:53:53.469101+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.a1a9ab2877f766796638ae1ed4ea816f.png
+- at: 2026-12-30T05:53:53.655688+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.89818f026a649268f0ee9bdd99ea0388.png
+- at: 2026-12-30T05:53:53.844903+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.930f6fccaaa61725073b93dd74e4d708.png
+- at: 2026-12-30T05:53:54.026202+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.655b037fb2829a6e828b8c4e5c406dc9.png
+- at: 2026-12-30T05:53:54.213353+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.cbdddd366b420d7ee15d30cfe0a788b8.png
+- at: 2026-12-30T05:53:54.387756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.df9cdc5d374e4f7e23b8aa28000beaf2.png
+- at: 2026-12-30T05:53:54.564307+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.36672acb185a9d13c6a861a43e5da280.png
+- at: 2026-12-30T05:53:54.741766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.59e8bcc41442216331a55c58e4db1be5.png
+- at: 2026-12-30T05:53:54.933894+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.6e800e4cc6746b62b799dbe2f03722b0.png
+- at: 2026-12-30T05:53:55.122615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.0ef0e46c3be26f366f9a69df07fc4f39.png
+- at: 2026-12-30T05:53:55.303270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.d1cdd4eb7105bc522f1f1174458d487e.png
+- at: 2026-12-30T05:53:55.501529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.bc8adcb007a010f072cb3e4298d7a4a5.png
+- at: 2026-12-30T05:53:55.690409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.e67e6280e04edb25c2bca55751a76987.png
+- at: 2026-12-30T05:53:55.895771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.a738b3bc395ca69cb857753a7c5df6ec.png
+- at: 2026-12-30T05:54:10.839921+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-30T05:55:00.040211+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T05:56:05.762637+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude
