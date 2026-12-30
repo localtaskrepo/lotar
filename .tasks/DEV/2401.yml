@@ -1,0 +1,105 @@
+title: 'lotar scan of another repository by its absolute path saves its files from their own root: the ticket names a wrong or missing file'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T13:39:14.369632+00:00
+modified: 2026-12-30T13:40:43.741967+00:00
+relationships:
+  depends_on:
+  - DEV-2399
+  - DEV-2400
+  related:
+  - DEV-2399
+  - DEV-2396
+  - DEV-2400
+comments:
+- date: 2026-12-30T13:40:33.566669+00:00
+  author: claude
+  text: |-
+    **Waits for [DEV-2399](https://lotar.pyxzl.net/task/DEV-2399) (in review) and [DEV-2400](https://lotar.pyxzl.net/task/DEV-2400) (in progress): both change `ScanRoots`, which this fix changes too.** Nothing is changed or tested here yet.
+
+    - **DEV-2399** (`c92c0b528`, not on `main`) adds the tasks' folder as a place to count from. The second "Done when" point, a scan outside any repository, needs that code.
+    - **DEV-2400** removes `naming_only_has_tasks` and changes `for_project` and `places` in the same file, `crates/lotar-core/src/utils/paths.rs`.
+    - **Starting point after both are merged**, from reading the code (not tried):
+      - `ScanRoots::display` falls back to `repo_relative_display` for a file in none of the roots. For a file in another repository, use the path from the first root instead (`path_from`, as `distinct` does); without roots, from the tasks' folder.
+      - `distinct` returns early when the scan has one root and runs inside a repository, so the case in this ticket never reaches it.
+      - The REST scan uses the same `display`: test it too.
+      - Check that a file in no repository keeps its path as given, as DEV-2399 requires.
+      - `docs/help/scan.md`: the sentence about files outside these repositories, under "Which repository counts".
+    - **Next:** when both are done, rebase onto `main` and start with the failing test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accccd908e4beff8a70d75282c18e3232a163cdfb5dc533fe864b64f2e412d349
+description: |-
+  Found while testing DEV-2399, which left it as it was: it covers scans outside a repository, of the repositories below the tasks folder.
+
+  Reproduced 2026-12-30 with the DEV-2399 build: `w/.tasks` in no repository, and the repositories `w/api` (`a.ts` holds the comment of W-1) and `w/web` (another `a.ts`). From `w/web`:
+
+  - `lotar scan <w>/api --tasks-dir <w>/.tasks` adds `a.ts#1` to W-1, beside the right `api/a.ts#1`. From `w/web`, `a.ts` is `web/a.ts`, the wrong file.
+
+  Cause, from the code: the file is in none of the scan's roots, so `ScanRoots::display` in `crates/lotar-core/src/utils/paths.rs` falls back to `repo_relative_display`, the root of the file's own repository. A scan outside any repository should do the same for a repository that isn't below the tasks folder (not run).
+
+  Proposal, not an owner decision: name such a file by a path that leads to it from where references are looked up, such as `../api/a.ts`, as DEV-2396 does for name clashes.
+
+  ## Done when
+
+  - [ ] A failing test first: that scan saves a path that `--reanchor` finds again, and never one that names another file.
+  - [ ] The same for a scan outside any repository, of a repository that isn't below the tasks folder.
+  - [ ] Scans of files inside the current or the tasks' repository save the same references as before.
+  - [ ] `docs/help/scan.md` ("Which repository counts") says it.
+tags:
+- scan
+- spare
+- waits
+history:
+- at: 2026-12-30T13:39:15.913764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2396"]}'
+- at: 2026-12-30T13:39:53.311476+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-30T13:39:53.527240+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T13:40:07.332343+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T13:40:09.331287+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accccd908e4beff8a70d75282c18e3232a163cdfb5dc533fe864b64f2e412d349
+- at: 2026-12-30T13:40:34.360976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2400"]}'
+- at: 2026-12-30T13:40:35.586952+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2399","DEV-2400"]}'
+- at: 2026-12-30T13:40:36.316692+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, waits
+- at: 2026-12-30T13:40:43.741967+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

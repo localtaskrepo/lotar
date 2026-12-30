@@ -1,0 +1,32 @@
+title: Scan counts from the wrong folder when --tasks-dir contains a symlink followed by ..
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-30T13:42:00.115285+00:00
+modified: 2026-12-30T13:42:01.736582+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2399
+  related:
+  - DEV-2399
+description: |-
+  Found reviewing DEV-2399 at `c92c0b528`. A rare spelling of the same tasks directory gives a different reference.
+
+  - Outside git, create `w/.tasks`, `w/plain`, a repository `w/api` containing `a.ts` with a TODO, and a sibling symlink `link -> w/plain` beside `w`.
+  - From `w`, use `scan --tasks-dir ../link/../.tasks` with the absolute path of `w/api`. The OS opens `w/.tasks`, but `crates/lotar-core/src/utils/paths.rs:184` collapses `link/..` by name. It counts from the parent of `w`, giving `w/api/a.ts`. Verified the root and prefix in a scratch Rust probe using the branch functions, not the full CLI.
+  - Resolve the parent on disk when lexical simplification changes its identity, as `ScanRoots::relative` already does for files.
+
+  ## Done when
+
+  - [ ] A failing Unix regression first covers that spelling and the direct tasks path.
+  - [ ] Both scans save just `api/a.ts#1` and reanchor keeps it. Existing nested and non-git scan tests pass.
+tags:
+- scan
+history:
+- at: 2026-12-30T13:42:01.736582+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

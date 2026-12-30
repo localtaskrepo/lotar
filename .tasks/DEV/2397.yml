@@ -1,16 +1,71 @@
 title: lotar task edit --priority High with another field rewrites high as High and records a priority change
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-30T12:20:34.306205+00:00
-modified: 2026-12-30T12:20:54.122296+00:00
+modified: 2026-12-30T13:53:16.756515+00:00
 effort: 2.23pt
 relationships:
   depends_on:
   - DEV-2388
   related:
   - DEV-2388
+comments:
+- date: 2026-12-30T13:34:51.108234+00:00
+  author: claude
+  text: |-
+    **Editing a ticket no longer rewrites `high` as `High`: the history records only the field that really changed.**
+
+    - `apply_fields` in `crates/lotar-tasks/src/services/task_service.rs` now compares priority and type with `enum_token_eq`, as the status has since DEV-2388. Two lines of code.
+    - The new test in `crates/lotar-lib/tests/task_noop_update_test.rs` covers both fields. It failed first, which also confirms the type case the ticket had only read in the code. It also checks that a real change (`medium` to `High`, `feature` to `Bug`) is still recorded.
+    - Run with the built CLI in a scratch repository: `lotar task edit AAA-5 --priority High --type Feature --title x` saves only the title; the file keeps `high` and `feature`. `--dry-run` lists only the title too.
+    - Overlap with `main`: none, it merges cleanly. No other T3 thread was running in this project.
+    - No commit hash: this sandbox can't sign, so lotar commits the change when the job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: uvx zizmor (last part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses writes to ~/.cache/uv; no workflow file changed
+    - command: 'cargo nextest run: task_noop_update_test, dev2388/99/102/1922/54, task_edit, package lotar-tasks (329 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review, then merge
+- date: 2026-12-30T13:38:51.089197+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `69b73fbe6` against `main`, DEV-2388, recent file history and CLI help. No findings or follow-ups. One commit, clean worktree.
+    - Preview and save share `crates/lotar-tasks/src/services/task_service.rs:2005` and `:2012`. Both now use the same comparison as the no-op check.
+    - Reproduced both false changes with the installed CLI. On the branch, `task edit AAA-5 --priority High --type Feature --title x` previewed and recorded only the title, keeping `high` and `feature`. Changing to `Low` and `Bug` recorded both.
+    - The fix agent reported the new test in `crates/lotar-lib/tests/task_noop_update_test.rs:798` failed first. It passed here with 329 other targeted tests. Lint including `zizmor` passed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: includes zizmor
+    - command: cargo nextest run --cargo-profile dev (lotar-tasks, task_noop_update_test, dev2388/99/102/1922/54, task_edit)
+      result: passed
+      reason: 324 plus 6 tests
+    - command: Scratch CLI preview and save
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no affected UI or smoke specs
+    - command: Full suites
+      result: not_run
+      reason: merge CI
+    next: Merge through CI
+  job: job-20261230T133504.208Z-43
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0485f01708c488d8bfa46eec38f973ce95be5bc3e79846503ce9e7634e62b287
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a775ded83829d4976a417cc2badb24ac7a31c51b70b6d82fbc8b68071c49144
 description: |-
   Found in the review of DEV-2388, which made `status` keep the file's spelling. Priority and type still differ.
 
@@ -25,11 +80,13 @@ description: |-
   `apply_fields` in `crates/lotar-tasks/src/services/task_service.rs` compares `parsed.priority` and `parsed.task_type` with `!=`. The no-op check in the same file, and `status` since DEV-2388, use `enum_token_eq`. The type case is read in the code, not run.
 
   ## Done when
-  - [ ] An edit that names the current priority or type, spelled otherwise in the file, together with another field, records only the other field; the file keeps its spelling.
-  - [ ] A real priority or type change is recorded as today.
-  - [ ] A test that fails first covers both fields.
+  - [x] An edit that names the current priority or type, spelled otherwise in the file, together with another field, records only the other field; the file keeps its spelling.
+  - [x] A real priority or type change is recorded as today.
+  - [x] A test that fails first covers both fields.
 tags:
 - cli
+- spare
+- job-paused
 history:
 - at: 2026-12-30T12:20:39.810173+00:00
   actor: claude
@@ -41,3 +98,69 @@ history:
   changes:
   - field: effort
     new: 2.23pt
+- at: 2026-12-30T13:30:00.097593+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T13:30:00.344452+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T13:30:17.063378+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T13:30:18.525704+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0485f01708c488d8bfa46eec38f973ce95be5bc3e79846503ce9e7634e62b287
+- at: 2026-12-30T13:34:44.221652+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-30T13:35:03.730444+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T13:35:10.113761+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a775ded83829d4976a417cc2badb24ac7a31c51b70b6d82fbc8b68071c49144
+- at: 2026-12-30T13:39:00.000145+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-30T13:39:00.595397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-30T13:53:16.756515+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, job-paused
+fix_provider: claude

@@ -1,16 +1,84 @@
 title: REST reanchor can keep a dead reference because the server runs in another checkout
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-30T13:10:29.225131+00:00
-modified: 2026-12-30T13:10:37.249600+00:00
+modified: 2026-12-30T13:53:16.453251+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2396
+  blocks:
+  - DEV-2401
   related:
   - DEV-2396
+  - DEV-2399
+  - DEV-2401
+comments:
+- date: 2026-12-30T13:39:13.482125+00:00
+  author: claude
+  text: |-
+    **Overlap: [DEV-2399](https://lotar.pyxzl.net/task/DEV-2399) changes `ScanRoots` in `crates/lotar-core/src/utils/paths.rs` too, and goes to review now.**
+
+    - When the tasks are in no repository, a REST or CLI scan now names a file in a repository below them from the folder that holds `.tasks`: `api/a.ts#1`, no longer `a.ts#1`.
+    - The draft `dev2400_reanchor_server_checkout_test.rs` says such references count from the repository's root. That now holds only for a CLI scan run inside that repository, and for references saved earlier.
+    - `for_project` has a new field, `tasks_folder`; `named_elsewhere` uses `naming_only` first, then `tasks_folder`.
+- date: 2026-12-30T13:41:37.961507+00:00
+  author: claude
+  text: |-
+    **A REST scan with `reanchor` now removes a dead reference whatever the server's own checkout contains.**
+
+    - **Cause:** `ScanRoots::for_project` in `crates/lotar-core/src/utils/paths.rs` passed on the repository the server runs in, and the cleanup looked there before removing anything.
+    - **Fix:** that repository is dropped when the project's tasks are in a repository. The flag `naming_only_has_tasks` is gone, as nothing needs it now. CLI scans choose their repositories as before.
+    - **Kept:** with tasks in no repository, the server's repository still counts, because references can start there.
+    - **Tests:** `crates/lotar-lib/tests/dev2400_reanchor_server_checkout_test.rs`, 4 tests. 2 failed before the fix (comment still in the server's checkout; unreadable file there), 2 guard live references. All DEV-2396 tests pass.
+    - **Side effect:** a reference to a file in the server's own checkout, saved by a REST scan given that path, no longer survives a later full `reanchor`. Other repositories outside the project already behaved so (reproduced with the CLI); [DEV-2401](https://lotar.pyxzl.net/task/DEV-2401) covers it.
+    - **Overlap:** none with `main`. It conflicts with [DEV-2399](https://lotar.pyxzl.net/task/DEV-2399) (`c92c0b528`, in review) in `paths.rs`. Whoever lands second: keep DEV-2399's `tasks_folder` and its roots, leave out `naming_only_has_tasks`, and set `naming_only: None` in `for_project`. Then run both tickets' tests.
+    - **No commit hash:** the sandbox refuses signing; lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run (225 scan, anchor and paths tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm run lint
+      result: not_run
+      reason: all steps passed except zizmor, which the sandbox stopped (uv cache not writable); no workflow file changed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Review; merge conflict with DEV-2399 in for_project, see comment
+- date: 2026-12-30T13:44:40.955892+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `63053ed87` against `main` at `8cc76baab`, scan help, recent history and related tickets. No blocking findings or new follow-ups.
+    - `crates/lotar-core/src/utils/paths.rs:104-107` excludes the server checkout when tasks have a repository. Traced the REST route through `scan_anchor_service.rs:213-216`. CLI roots are unchanged.
+    - Confirmed both pre-fix failures in the fix log (matching comment and unreadable file). All 292 targeted tests passed, including DEV-2396 and the four new service tests.
+    - DEV-2401 tracks explicit paths outside the project. DEV-2399 at `c92c0b528` also edits `for_project`. Keep its tasks-folder handling and exclude the unrelated server root when resolving the overlap.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (scan, anchor, paths and related regressions)
+      result: passed
+      reason: 289 + 3
+    - command: npm run lint:agent
+      result: passed
+      reason: including zizmor
+    - command: npm run test:changed
+      result: passed
+      reason: no affected UI or smoke specs
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Merge with DEV-2399 overlap in mind and rerun both regression files after resolution
+  job: job-20261230T134214.268Z-48
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b68efcb47e08cb438f2611d81dfa0b6b702c2081362f82562866c56ec53941
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07c588449bc7d7cd78d856c45df50c4577ec3901e356ae2216341adc73f04df0
 description: |-
   Found by code review of DEV-2396 at `febd71bf5`. This affects cleanup of old anchors when the server runs in a different repository from the served project. The nested file gets the correct path.
 
@@ -19,12 +87,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing service or REST test first shows the server checkout affects pruning.
-  - [ ] A dead anchor in B is removed regardless of A's contents. Limit fallback checks to roots that can hold the project's anchors.
-  - [ ] The CLI mixed-root protections in DEV-2396 still pass.
+  - [x] A failing service or REST test first shows the server checkout affects pruning.
+  - [x] A dead anchor in B is removed regardless of A's contents. Limit fallback checks to roots that can hold the project's anchors.
+  - [x] The CLI mixed-root protections in DEV-2396 still pass.
 tags:
 - scan
 - backend
+- spare
+- job-paused
 history:
 - at: 2026-12-30T13:10:30.979385+00:00
   actor: claude
@@ -36,3 +106,94 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2396"]}'
+- at: 2026-12-30T13:35:13.814648+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan, backend
+    new: scan, backend, spare
+- at: 2026-12-30T13:35:14.016479+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T13:35:27.156677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T13:35:28.434986+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b68efcb47e08cb438f2611d81dfa0b6b702c2081362f82562866c56ec53941
+- at: 2026-12-30T13:38:37.683882+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2399"]}'
+- at: 2026-12-30T13:40:34.360476+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2401"]}'
+- at: 2026-12-30T13:40:35.586284+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2401"]}'
+- at: 2026-12-30T13:41:28.737637+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T13:41:29.146430+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T13:41:29.521306+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T13:42:13.724455+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T13:42:22.630376+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07c588449bc7d7cd78d856c45df50c4577ec3901e356ae2216341adc73f04df0
+- at: 2026-12-30T13:44:50.470145+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, backend, spare
+    new: scan, backend, spare, review-passed
+- at: 2026-12-30T13:44:50.768570+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, backend, spare, review-passed
+    new: scan, backend, spare
+- at: 2026-12-30T13:53:16.453251+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, backend, spare
+    new: scan, backend, spare, job-paused
+fix_provider: claude

@@ -792,6 +792,39 @@ fn other_project_me_assignment_under_review_is_a_byte_exact_noop() {
     assert_eq!(mtime(&task_path), modified);
 }
 
+/// DEV-2397: next to another field, the priority and type it has, spelled
+/// otherwise, are no change either.
+#[test]
+fn the_same_priority_and_type_in_another_spelling_stay_out_of_a_genuine_change() {
+    let (_tmp, tasks_dir) = workspace("");
+    let raw = RAW_TASK.replace("priority: Medium", "priority: medium").replace("type: Feature", "type: feature");
+    let task_path = seed_task(&tasks_dir, "1.yml", &raw);
+    let mut storage = Storage::new(&tasks_dir);
+    let mut update = |title: &str, priority: &str, task_type: &str| {
+        let patch = TaskUpdate {
+            title: Some(title.to_string()),
+            priority: Some(priority.to_string()),
+            task_type: Some(task_type.to_string()),
+            ..TaskUpdate::default()
+        };
+        let receipt = TaskService::update_with_receipt(&mut storage, "TEST-1", patch, TaskUpdateContext::default()).expect("update must succeed");
+        let recorded = receipt.dto.history.last().unwrap().changes.clone();
+        recorded.into_iter().map(|change| (change.field, change.old.unwrap(), change.new.unwrap())).collect::<Vec<_>>()
+    };
+    let change = |field: &str, old: &str, new: &str| (field.to_string(), old.to_string(), new.to_string());
+
+    assert_eq!(update("Renamed", "Medium", "Feature"), [change("title", "Original title", "Renamed")]);
+    let saved = std::fs::read_to_string(&task_path).unwrap();
+    assert!(saved.contains("\npriority: medium\n") && saved.contains("\ntype: feature\n"), "{saved}");
+
+    assert_eq!(
+        update("Again", "High", "Bug"),
+        [change("title", "Renamed", "Again"), change("priority", "medium", "High"), change("task_type", "feature", "Bug")]
+    );
+    let saved = std::fs::read_to_string(&task_path).unwrap();
+    assert!(saved.contains("\npriority: High\n") && saved.contains("\ntype: Bug\n"), "{saved}");
+}
+
 /// DEV-2388: the status it has, spelled otherwise, needs no reviewer.
 #[test]
 fn the_same_review_status_in_another_spelling_is_a_noop_for_anyone() {

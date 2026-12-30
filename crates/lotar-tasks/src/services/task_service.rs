@@ -1999,16 +1999,17 @@ impl TaskService {
                 t.assignee = Some(me);
             }
         }
+        // As with the status, another spelling changes nothing (DEV-2397).
         if let Some(v) = parsed.priority {
             let previous = t.priority.clone();
-            if previous != v {
+            if !crate::types::enum_token_eq(previous.as_str(), v.as_str()) {
                 record_change(&mut changes, "priority", Some(previous.to_string()), Some(v.to_string()));
                 t.priority = v;
             }
         }
         if let Some(v) = parsed.task_type {
             let previous = t.task_type.clone();
-            if previous != v {
+            if !crate::types::enum_token_eq(previous.as_str(), v.as_str()) {
                 record_change(&mut changes, "task_type", Some(previous.to_string()), Some(v.to_string()));
                 t.task_type = v;
             }

@@ -1,11 +1,10 @@
 title: 'lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T12:19:05.692560+00:00
-modified: 2026-12-30T13:11:27.646974+00:00
+modified: 2026-12-30T13:39:15.912802+00:00
 relationships:
   depends_on:
   - DEV-2392
@@ -16,6 +15,8 @@ relationships:
   - DEV-2392
   - DEV-2399
   - DEV-2400
+  - DEV-1523
+  - DEV-2401
 comments:
 - date: 2026-12-30T12:21:50.399747+00:00
   author: claude
@@ -174,11 +175,54 @@ comments:
       reason: merge only
     next: Merge DEV-2396. Track server checkout cleanup in DEV-2400.
   job: job-20261230T130847.534Z-39
+- date: 2026-12-30T13:29:50.592686+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2396` is in `main`.
+
+    - Rebased `agent/DEV-2396` onto `main` (`5850c22c860f`): `b5757aeb691a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `b5757aeb691a`: https://github.com/localtaskrepo/lotar/actions/runs/52757057997
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2396` onto `main` (`9e6de75607b7`): `0a9e43ecd29a`
+    - The CI run passed on `b5757aeb691a`, and the rebase onto `main` was clean: `0a9e43ecd29a` landed without a new run
+    - Fast-forwarded `main` to `0a9e43ecd29a`
+    - Amended the pending `.tasks` changes into the merged commit: `8cc76baabe7d`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 10b2483a2
+      what: 'DEV-2396 lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
+    - hash: 982da3ec1
+      what: 'DEV-2396 lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
+    - hash: 8cc76baab
+      what: 'DEV-2396 lotar scan of a submodule or nested repository saves references relative to the inner repository: they name a missing or a wrong file'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52757057997, on `b5757aeb691a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52757057997, on `b5757aeb691a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52757057997, on `b5757aeb691a` before a clean rebase'
+- date: 2026-12-30T13:30:48.009214+00:00
+  author: automation
+  text: DEV-2396 is on main (`@localtaskrepo/lotar` at `8cc76baab`, `step lotar` at `8cc76baab`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8cc76baabe7d73ab84ff4f537760acc7942703dd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1dd04be27caeaace97c7b9b103940a7e11e94e9596edf3daab3a15ed40387ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17ed2d00ddb923d5f3310894f5ba38a85dc4965087a6797106c43dc92166f16b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde79647a4a13eeeb7f652bf13ec6c3cf9e1271a5e1e831d92d736217f2cb658
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2cd0bf7d7c111b3fdb5810a95fe2c2b2dc67517dd9c027e3d346d959c33f7e52
+releases:
+- 34
 description: |-
   A scan of a git repository inside the workspace's repository (a submodule, or a nested clone) saves references relative to the inner repository. The ticket then names a missing file, or a file with the same name in the outer root.
 
@@ -202,8 +246,8 @@ description: |-
   - [x] A failing test first: that scan keeps the reference to a live comment.
 tags:
 - spare
-- review-returned
-- review-returned-twice
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T12:19:19.461694+00:00
   actor: claude
@@ -405,4 +449,53 @@ history:
   - field: tags
     old: spare, review-returned, review-returned-twice, review-passed
     new: spare, review-returned, review-returned-twice
+- at: 2026-12-30T13:29:51.912343+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, review-returned-twice
+    new: spare, live-pending
+- at: 2026-12-30T13:30:47.478910+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T13:30:47.693830+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T13:30:48.257418+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T13:30:48.763074+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-30T13:30:52.488192+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T13:31:20.524830+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T13:31:20.866689+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-30T13:39:15.912802+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2401"]}'
 fix_provider: claude
