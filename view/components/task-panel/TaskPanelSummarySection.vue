@@ -42,10 +42,11 @@
       <label class="task-panel__field">
         <span v-if="labelled" class="task-panel__field-label">Type</span>
         <UiSelect
-          v-model="form.task_type"
+          :model-value="listedSpelling(form.task_type, typeOptions)"
           aria-label="Type"
           required
           aria-required="true"
+          @update:model-value="form.task_type = $event"
           @change="emitFieldBlur('task_type')"
         >
           <option value="" disabled>Type</option>
@@ -56,7 +57,14 @@
     <div class="task-panel__row">
       <label class="task-panel__field">
         <span v-if="labelled" class="task-panel__field-label">Status</span>
-        <UiSelect v-model="form.status" aria-label="Status" required aria-required="true" @change="emitStatusChange">
+        <UiSelect
+          :model-value="listedSpelling(form.status, statusOptions)"
+          aria-label="Status"
+          required
+          aria-required="true"
+          @update:model-value="form.status = $event"
+          @change="emitStatusChange"
+        >
           <option value="" disabled>Status</option>
           <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
         </UiSelect>
@@ -64,10 +72,11 @@
       <label class="task-panel__field">
         <span v-if="labelled" class="task-panel__field-label">Priority</span>
         <UiSelect
-          v-model="form.priority"
+          :model-value="listedSpelling(form.priority, priorityOptions)"
           aria-label="Priority"
           required
           aria-required="true"
+          @update:model-value="form.priority = $event"
           @change="emitFieldBlur('priority')"
         >
           <option value="" disabled>Priority</option>
@@ -125,6 +134,12 @@ const emit = defineEmits<{
   (e: 'projectChange'): void
   (e: 'updateStatus', status: string): void
 }>()
+
+/** The option to show for a stored value in other letter case. The form keeps the stored one, so it is no edit. */
+function listedSpelling(value: string, options: string[]): string {
+  if (options.includes(value)) return value
+  return options.find((option) => option.toLowerCase() === value.toLowerCase()) ?? value
+}
 
 function emitFieldBlur(field: string) {
   emit('fieldBlur', field)

@@ -115,3 +115,52 @@ describe('UI task panel select names', () => {
         }
     });
 });
+
+// DEV-2386: no option equals a value stored in other letter case, so its
+// select was blank.
+describe('UI task panel values in other letter case', () => {
+    it('shows the configured option and writes the file only on a pick', async ({ expect }) => {
+        const stored = { title: 'Lower case', status: 'inprogress', priority: 'HIGH', type: 'bug' };
+        const workspace = await SmokeWorkspace.create({
+            name: 'panel-letter-case-',
+            seedFiles: {
+                '.tasks/config.yml': '{}\n',
+                '.tasks/PLC/config.yml': stringify({
+                    issue: {
+                        states: ['Todo', 'InProgress', 'Done'],
+                        priorities: ['Low', 'High'],
+                        types: ['Feature', 'Bug'],
+                    },
+                }),
+                '.tasks/PLC/1.yml': stringify({
+                    ...stored,
+                    created: '2026-01-01T00:00:00Z',
+                    modified: '2026-01-01T00:00:00Z',
+                }),
+            },
+        });
+        try {
+            const before = await workspace.readTaskYaml('PLC-1');
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/task/PLC-1`, async (page) => {
+                    const select = (name: string) =>
+                        page.getByRole('dialog').getByRole('combobox', { name, exact: true });
+                    await expect.poll(() => select('Status').inputValue()).toBe('InProgress');
+                    expect(await select('Type').inputValue()).toBe('Bug');
+                    expect(await select('Priority').inputValue()).toBe('High');
+                    expect(await workspace.readTaskYaml('PLC-1')).toBe(before);
+
+                    await select('Status').selectOption('Done');
+                    await expect
+                        .poll(async () => parse(await workspace.readTaskYaml('PLC-1')) as unknown)
+                        .toMatchObject({ ...stored, status: 'Done' });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});
