@@ -190,6 +190,16 @@ fn is_metadata_block(value: &str) -> bool {
     })
 }
 
+/// Split a code reference into its path and the anchor that names its lines:
+/// the part after the last `#`. A `#` before a folder separator belongs to the
+/// path, so `C#/Program.cs` has no anchor (DEV-2430).
+pub fn split_code_reference(code: &str) -> (&str, Option<&str>) {
+    match code.rsplit_once('#') {
+        Some((path, anchor)) if !anchor.contains(['/', '\\']) => (path, Some(anchor)),
+        _ => (code, None),
+    }
+}
+
 /// What [`refresh_code_reference`] did to a ticket's references.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct CodeReferenceRefresh {
@@ -207,13 +217,13 @@ pub fn refresh_code_reference(
     mentions: &crate::scanner::KeyMentions,
     history: &[crate::types::TaskChangeLogEntry],
 ) -> CodeReferenceRefresh {
-    let file = code_ref.rsplit_once('#').map(|(file, _)| file).unwrap_or(code_ref);
+    let (file, _) = split_code_reference(code_ref);
     let mut occupied: std::collections::HashSet<String> = references.iter().filter_map(|reference| reference.code.clone()).collect();
     let mut replacements = std::collections::HashMap::new();
     let mut refresh = CodeReferenceRefresh::default();
     for reference in references.iter_mut() {
         if let Some(code) = reference.code.as_ref()
-            && let Some((path, anchor)) = code.rsplit_once('#')
+            && let (path, Some(anchor)) = split_code_reference(code)
             && path == file
             && let Ok(old_line) = anchor.parse::<usize>()
             && code != code_ref
@@ -275,7 +285,7 @@ pub fn dedupe_code_references(references: &mut Vec<crate::types::ReferenceEntry>
 /// `reference_added` entry. Path-only and ranged references (`path#A-B`)
 /// therefore always count as user-attached.
 pub fn is_user_attached(history: &[crate::types::TaskChangeLogEntry], code_ref: &str) -> bool {
-    let Some((_, anchor)) = code_ref.rsplit_once('#') else {
+    let (_, Some(anchor)) = split_code_reference(code_ref) else {
         return true;
     };
     if anchor.parse::<usize>().is_err() {

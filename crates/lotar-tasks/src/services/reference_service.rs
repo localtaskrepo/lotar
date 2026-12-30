@@ -4,6 +4,7 @@ use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::types::{ReferenceEntry, TaskChange, TaskChangeLogEntry};
+use crate::utils::scan::split_code_reference;
 use crate::utils::time;
 use ignore::WalkBuilder;
 use std::fs;
@@ -170,13 +171,14 @@ impl ReferenceService {
         let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(code, "Missing code reference", Some("Code reference"))?;
 
-        let (raw_path, _, _) = Self::split_reference(trimmed);
-        if raw_path.trim().is_empty() {
+        let repo_root_canonical = canonical_root(repo_root);
+        let (raw_path, anchor) = Self::split_reference(&repo_root_canonical, trimmed);
+        if raw_path.is_empty() {
             return Err(LoTaRError::ValidationError("Reference path is empty".to_string()));
         }
         // Reading a saved reference is lenient; a new one must name exactly
         // the lines it saves.
-        let (start_line, end_line) = Self::parse_new_anchor(trimmed)?;
+        let (start_line, end_line) = anchor.map(Self::parse_new_anchor).transpose()?.unwrap_or_default();
         if let (Some(start), Some(end)) = (start_line, end_line)
             && end < start
         {
@@ -186,8 +188,7 @@ impl ReferenceService {
         // Store targets are rejected like `file` references: unresolvable
         // paths fall through to the snippet reader, which reports the
         // missing file; existing store blobs fail closed here.
-        let repo_root_canonical = canonical_root(repo_root);
-        if let Ok(resolved) = Self::resolve_path(&repo_root_canonical, &raw_path) {
+        if let Ok(resolved) = Self::resolve_path(&repo_root_canonical, raw_path) {
             Self::ensure_outside_attachments_store(&storage.root_path, &resolved).map_err(LoTaRError::ValidationError)?;
         }
 
@@ -216,7 +217,10 @@ impl ReferenceService {
 
         // Match the stored form whether it was saved as `#2-3` or `#L2-L3`.
         let mut candidates = vec![trimmed.to_string()];
-        if let Some((path_part, anchor_part)) = trimmed.split_once('#') {
+        // Other text after the `#` is part of a file name, such as `v#2.md`.
+        if let (path_part, Some(anchor_part)) = split_code_reference(trimmed)
+            && anchor_part.chars().all(|ch| ch.is_ascii_digit() || matches!(ch, 'L' | '-'))
+        {
             let numbers = Self::extract_numbers(anchor_part);
             if let Some(start) = numbers.first().copied() {
                 let path = path_part.trim();
@@ -428,9 +432,9 @@ impl ReferenceService {
         context_before: usize,
         context_after: usize,
     ) -> Result<ReferenceSnippetDTO, String> {
-        let (raw_path, _start, _end) = Self::split_reference(code);
-        let repo_root_canonical = repo_root.canonicalize().unwrap_or_else(|_| repo_root.to_path_buf());
-        if let Ok(resolved) = Self::resolve_path(&repo_root_canonical, &raw_path)
+        let repo_root_canonical = canonical_root(repo_root);
+        let (raw_path, _) = Self::split_reference(&repo_root_canonical, code);
+        if let Ok(resolved) = Self::resolve_path(&repo_root_canonical, raw_path)
             && Self::path_inside_managed_stores(tasks_root, &resolved)?
         {
             return Err("Reference target is inside the managed attachments store; use attachment download routes for stored blobs instead of code references"
@@ -440,13 +444,16 @@ impl ReferenceService {
     }
 
     pub fn snippet_for_code(repo_root: &Path, code: &str, context_before: usize, context_after: usize) -> Result<ReferenceSnippetDTO, String> {
-        let (raw_path, start_line, end_line) = Self::split_reference(code);
+        let repo_root_canonical = canonical_root(repo_root);
+        let (raw_path, anchor) = Self::split_reference(&repo_root_canonical, code);
         if raw_path.is_empty() {
             return Err("Reference path is empty".into());
         }
 
-        let repo_root_canonical = repo_root.canonicalize().unwrap_or_else(|_| repo_root.to_path_buf());
-        let resolved = Self::resolve_path(&repo_root_canonical, &raw_path)?;
+        let numbers = anchor.map(Self::extract_numbers).unwrap_or_default();
+        let (start_line, end_line) = (numbers.first().copied(), numbers.get(1).copied());
+
+        let resolved = Self::resolve_path(&repo_root_canonical, raw_path)?;
         let contents = fs::read_to_string(&resolved).map_err(|e| format!("Failed to read reference target {}: {}", resolved.display(), e))?;
 
         let lines: Vec<&str> = contents.lines().collect();
@@ -494,28 +501,19 @@ impl ReferenceService {
         })
     }
 
-    fn split_reference(code: &str) -> (String, Option<usize>, Option<usize>) {
+    /// Path and anchor of a code reference. A repository file named exactly
+    /// as written, such as `notes#1`, wins over a line of `notes`.
+    fn split_reference<'a>(repo_root: &Path, code: &'a str) -> (&'a str, Option<&'a str>) {
         let trimmed = code.trim();
-        if trimmed.is_empty() {
-            return (String::new(), None, None);
-        }
-
-        if let Some((path_part, anchor_part)) = trimmed.split_once('#') {
-            let numbers = Self::extract_numbers(anchor_part);
-            let start_line = numbers.first().copied();
-            let end_line = numbers.get(1).copied();
-            (path_part.trim().to_string(), start_line, end_line)
-        } else {
-            (trimmed.to_string(), None, None)
+        match split_code_reference(trimmed) {
+            (path, Some(anchor)) if Self::resolve_path(repo_root, trimmed).is_err() => (path.trim(), Some(anchor)),
+            _ => (trimmed, None),
         }
     }
 
     /// Lines of a reference being added: `N`, `N-M`, `LN` or `LN-LM` after
-    /// the `#`, or none without a `#`. Anything else is refused.
-    fn parse_new_anchor(code: &str) -> LoTaRResult<(Option<usize>, Option<usize>)> {
-        let Some((_, anchor)) = code.split_once('#') else {
-            return Ok((None, None));
-        };
+    /// the `#`. Anything else is refused.
+    fn parse_new_anchor(anchor: &str) -> LoTaRResult<(Option<usize>, Option<usize>)> {
         let anchor = anchor.trim();
         let (unmarked, marker) = match anchor.strip_prefix('L') {
             Some(rest) => (rest, "L"),

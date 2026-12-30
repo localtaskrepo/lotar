@@ -32,7 +32,7 @@ use crate::storage::task::Task;
 use crate::storage::{TaskFilter, TaskId, moves};
 use crate::types::ReferenceEntry;
 use crate::utils::paths::{ScanRoots, without_dots};
-use crate::utils::scan::{CodeReferenceRefresh, dedupe_code_references, is_user_attached, refresh_code_reference};
+use crate::utils::scan::{CodeReferenceRefresh, dedupe_code_references, is_user_attached, refresh_code_reference, split_code_reference};
 use crate::utils::time;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -320,7 +320,7 @@ fn is_under_any(path: &Path, roots: &[PathBuf]) -> bool {
 }
 
 pub(crate) fn parse_code_ref(code: &str) -> (String, Option<usize>) {
-    let Some((path, anchor)) = code.split_once('#') else {
+    let (path, Some(anchor)) = split_code_reference(code) else {
         return (code.to_string(), None);
     };
     let digits: String = anchor.chars().skip_while(|ch| !ch.is_ascii_digit()).take_while(|ch| ch.is_ascii_digit()).collect();

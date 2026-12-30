@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T15:55:47.162358+00:00
-modified: 2026-12-30T16:11:37.719393+00:00
+modified: 2026-12-30T16:48:58.518423+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -68,9 +68,16 @@ comments:
       result: not_run
       reason: no view, script or workflow file changed
   job: job-20261230T160355.585Z-9
+- date: 2026-12-30T16:48:57.060404+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2430` onto `main` conflicts in `docs/help/task.md`; lotar aborted the rebase, `agent/DEV-2430` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A851de9138c10b766ac82b0a6f5222c0b7096082b0dba800825ecc9f1339e0d99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d353f84f7dc11227dce2fbfe9f0aae22c3c834120680498e3d9f169934d289d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe182a7aa5524303a879e7ac4793a03c4878f7ecd2e6d234a02b044ba553388
 description: |-
   Code references break for any file whose path contains `#`, such as `C#/Program.cs` or `src#2/a.js`. `lotar scan` saves them correctly, but the other code cuts the path at the first `#`. Found in spare pass DEV-2429, reproduced with `lotar 0.18.0-next.106`.
 
@@ -167,4 +174,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-30T16:48:58.518423+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe182a7aa5524303a879e7ac4793a03c4878f7ecd2e6d234a02b044ba553388
 fix_provider: claude

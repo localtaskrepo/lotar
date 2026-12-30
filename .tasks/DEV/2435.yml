@@ -1,17 +1,133 @@
 title: 'Web filter bar: a second exclusion of the same field (-status:done, then -status:todo) replaces the first'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T16:14:09.990620+00:00
-modified: 2026-12-30T16:14:54.360186+00:00
+modified: 2026-12-30T17:02:58.908677+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2433
+comments:
+- date: 2026-12-30T16:54:52.486717+00:00
+  author: claude
+  text: |-
+    A second exclusion in the web filter bar now adds to the first: `-status:done`, then `-status:todo`, leaves out both.
+
+    - **Fix:** `applyGrammarFilters` in `view/composables/filter-bar/useFilterFields.ts` merges exclusion keys as lists; `-mine` keeps one value. The parser in `view/composables/useFilterGrammar.ts` uses the same rule (`exclusionsAddUp`).
+    - **Suggestions:** picking an exclusion goes the same way as Enter and adds too.
+    - **Also fixed:** `tag:x`, then `tag:x,y` kept `x` twice; repeated values in a list now stay once, for included filters too.
+    - **`-status=x`:** also adds, as it does within one entry; a minus filter has never had a replace form in the parser.
+    - **Tests:** 10 new cases in `view/__tests__/FilterBar.spec.ts`; 8 failed before the fix (`-mine` and the `-tag:x,y` case passed already).
+    - **Seen in the browser** (demo workspace, both entries typed): before, only the chip `Not Status Todo` and 20 tasks; after, both chips and 5 tasks.
+    - **Overlap:** none on main, and no running thread works on these files.
+
+    ![before](attachment:tasks-before-light-1440.6c4cf7d0293a6723448524bfed5a4d21.png)
+    ![after](attachment:tasks-after-light-1440.a3fb2232936b707ec42585a890251658.png)
+
+    Screenshots cover the task list and the board. Sprints, Calendar, Dependencies and Insights use the same bar and were not shot.
+
+    - `board` after: [dark 1440](attachment:board-after-dark-1440.1b7ced2bc5c823e31e848a699608cdee.png), [dark 1920](attachment:board-after-dark-1920.cac6891a70c0bba6321247f82cac4d98.png), [dark 390](attachment:board-after-dark-390.2f54528a60d4c507617c2f7cb4ded292.png), [light 1440](attachment:board-after-light-1440.d690f9a1c9762971b8d962ec996c6537.png), [light 1920](attachment:board-after-light-1920.66719e1618e05527fab5765a70332955.png), [light 390](attachment:board-after-light-390.d53ab7c6ae2604113e3f8a9cd5d65c85.png)
+    - `board` before: [dark 1440](attachment:board-before-dark-1440.805c08f6d6cb3e9c1c20d8a3d3093d84.png), [dark 1920](attachment:board-before-dark-1920.695e5b9f89269048914698db680a2c4d.png), [dark 390](attachment:board-before-dark-390.147927ba8c3cf747bf21a5449433fdc1.png), [light 1440](attachment:board-before-light-1440.046bf97f30cd86c6c17582b513c9dd7b.png), [light 1920](attachment:board-before-light-1920.272736cbe0f40623799cb5f8cbc3e764.png), [light 390](attachment:board-before-light-390.d70e16767316b6523cb236b6cc17eb55.png)
+    - `tasks` after: [dark 1440](attachment:tasks-after-dark-1440.91a0655e63bfb8477e11ffd9c5c31eb5.png), [dark 1920](attachment:tasks-after-dark-1920.c41b2ee59c2043f6d16b64b08bb5b502.png), [dark 390](attachment:tasks-after-dark-390.8ba5252364b48f18b2957d8fdc9cf15c.png), [light 1440](attachment:tasks-after-light-1440.a3fb2232936b707ec42585a890251658.png), [light 1920](attachment:tasks-after-light-1920.e9779dd0a0753865b0ecf7f47e3d5265.png), [light 390](attachment:tasks-after-light-390.5d0ab05e26c12f4c0a42471df88197c5.png)
+    - `tasks` before: [dark 1440](attachment:tasks-before-dark-1440.dfaf526cd43c82f67cb1751060fee22f.png), [dark 1920](attachment:tasks-before-dark-1920.3e75f6f9ba00869db2890e60bca2d9c4.png), [dark 390](attachment:tasks-before-dark-390.7a128c1379121b66f97f565eef44ae3a.png), [light 1440](attachment:tasks-before-light-1440.6c4cf7d0293a6723448524bfed5a4d21.png), [light 1920](attachment:tasks-before-light-1920.e75d3e581e43fb01af56227c3f0398b0.png), [light 390](attachment:tasks-before-light-390.437e555ec77bdadc8df8416484612217.png)
+    - `viewport-board` after: [dark 390](attachment:viewport-board-after-dark-390.2f54528a60d4c507617c2f7cb4ded292.png), [light 390](attachment:viewport-board-after-light-390.d53ab7c6ae2604113e3f8a9cd5d65c85.png)
+    - `viewport-board` before: [dark 390](attachment:viewport-board-before-dark-390.147927ba8c3cf747bf21a5449433fdc1.png), [light 390](attachment:viewport-board-before-light-390.d70e16767316b6523cb236b6cc17eb55.png)
+    - `viewport-tasks` after: [dark 390](attachment:viewport-tasks-after-dark-390.a0ace0b5402a952cae10d14cec4e6495.png), [light 390](attachment:viewport-tasks-after-light-390.1df5eea4c0127c9d3e14d0387fc2ca7a.png)
+    - `viewport-tasks` before: [dark 390](attachment:viewport-tasks-before-dark-390.2746e304359d2b2620d6b9ce31f5a31a.png), [light 390](attachment:viewport-tasks-before-light-390.96cf89fa4a4ff49e9afbacd84c790528.png)
+
+    On the board at 390 px the `viewport-` shots are identical to the full-page ones.
+  report:
+    commits:
+    - hash: 25b237c3a
+      what: exclusions add up over entries, with tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 152 UI unit specs picked by test:changed (2297 tests)
+      result: passed
+    - command: npm run build:smoke, perf.budgets and 4 filter/search smoke specs
+      result: passed
+    - command: npm run test:changed as one command
+      result: not_run
+      reason: its two halves ran side by side instead
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261230T161455.750Z-16
+- date: 2026-12-30T16:57:22.272605+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261230T165515.611Z-1
+- date: 2026-12-30T17:02:46.787893+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `25b237c3a` (3 files), the ticket, `docs/help/list.md` and the recent commits on main to the two composables. Main has nothing the branch lacks.
+    - **Done when:** all six points hold. The parser and the filter bar share one rule, `exclusionsAddUp`.
+    - **Test failed before the fix:** with main's composables, 8 of the new cases in `view/__tests__/FilterBar.spec.ts` fail, as the fix comment says.
+    - **Seen in the real app** (demo workspace): `-status:done`, then `-status:todo` leaves 5 tasks with both chips, the same as in one entry. Two tags and two assignees add up, `-mine:true` twice stays one value, `status=todo` still replaces.
+    - **Single-value filters:** `-recent`, `-due`, `-due_within`, `-effort_min`, `-parent` and `-project` now add up too. The server accepted each list without an error; `-recent` gave the same result as in one entry.
+    - **Screenshots:** the attached set is complete. My own of the task list and board (light and dark; 1920, 1440, 390) match it, with no sideways scroll. Sprints, Calendar and Insights at 1440 show both chips too; Dependencies was not opened.
+    - **Findings:** none, no tickets filed.
+  report:
+    checks:
+    - command: FilterBar and filter unit specs (376 tests)
+      result: passed
+    - command: TasksList, Boards and Sprint unit specs (294 tests)
+      result: passed
+    - command: vue-tsc (view), oxlint, eslint, prettier on the changed files
+      result: passed
+    - command: 4 filter/search smoke specs
+      result: passed
+    - command: clippy and lint:gates
+      result: not_run
+      reason: no Rust change, fix agent ran them
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: merge
+  job: job-20261230T165729.046Z-3
 references:
 - code: view/composables/filter-bar/useFilterFields.ts#73-139
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A653bb98c9a49c9136ba3f07f9db39bbe9045594c7037d8a37a99ac37ed6e21f2
+- attachment: board-after-dark-1440.1b7ced2bc5c823e31e848a699608cdee.png
+- attachment: board-after-dark-1920.cac6891a70c0bba6321247f82cac4d98.png
+- attachment: board-after-dark-390.2f54528a60d4c507617c2f7cb4ded292.png
+- attachment: board-after-light-1440.d690f9a1c9762971b8d962ec996c6537.png
+- attachment: board-after-light-1920.66719e1618e05527fab5765a70332955.png
+- attachment: board-after-light-390.d53ab7c6ae2604113e3f8a9cd5d65c85.png
+- attachment: board-before-dark-1440.805c08f6d6cb3e9c1c20d8a3d3093d84.png
+- attachment: board-before-dark-1920.695e5b9f89269048914698db680a2c4d.png
+- attachment: board-before-dark-390.147927ba8c3cf747bf21a5449433fdc1.png
+- attachment: board-before-light-1440.046bf97f30cd86c6c17582b513c9dd7b.png
+- attachment: board-before-light-1920.272736cbe0f40623799cb5f8cbc3e764.png
+- attachment: board-before-light-390.d70e16767316b6523cb236b6cc17eb55.png
+- attachment: tasks-after-dark-1440.91a0655e63bfb8477e11ffd9c5c31eb5.png
+- attachment: tasks-after-dark-1920.c41b2ee59c2043f6d16b64b08bb5b502.png
+- attachment: tasks-after-dark-390.8ba5252364b48f18b2957d8fdc9cf15c.png
+- attachment: tasks-after-light-1440.a3fb2232936b707ec42585a890251658.png
+- attachment: tasks-after-light-1920.e9779dd0a0753865b0ecf7f47e3d5265.png
+- attachment: tasks-after-light-390.5d0ab05e26c12f4c0a42471df88197c5.png
+- attachment: tasks-before-dark-1440.dfaf526cd43c82f67cb1751060fee22f.png
+- attachment: tasks-before-dark-1920.3e75f6f9ba00869db2890e60bca2d9c4.png
+- attachment: tasks-before-dark-390.7a128c1379121b66f97f565eef44ae3a.png
+- attachment: tasks-before-light-1440.6c4cf7d0293a6723448524bfed5a4d21.png
+- attachment: tasks-before-light-1920.e75d3e581e43fb01af56227c3f0398b0.png
+- attachment: tasks-before-light-390.437e555ec77bdadc8df8416484612217.png
+- attachment: viewport-board-after-dark-390.2f54528a60d4c507617c2f7cb4ded292.png
+- attachment: viewport-board-after-light-390.d53ab7c6ae2604113e3f8a9cd5d65c85.png
+- attachment: viewport-board-before-dark-390.147927ba8c3cf747bf21a5449433fdc1.png
+- attachment: viewport-board-before-light-390.d70e16767316b6523cb236b6cc17eb55.png
+- attachment: viewport-tasks-after-dark-390.a0ace0b5402a952cae10d14cec4e6495.png
+- attachment: viewport-tasks-after-light-390.1df5eea4c0127c9d3e14d0387fc2ca7a.png
+- attachment: viewport-tasks-before-dark-390.2746e304359d2b2620d6b9ce31f5a31a.png
+- attachment: viewport-tasks-before-light-390.96cf89fa4a4ff49e9afbacd84c790528.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A253e0a0f6a527f423c08d7c162d45771bbffdd5f842eff8ef865b7782a7e1812
 description: |-
   In the web filter bar, a second exclusion of the same field replaces the first one. Someone who leaves out `done` tickets and then also leaves out `todo` tickets gets the `done` tickets back, without a message. Found by the spare pass DEV-2433 on 2026-12-30.
 
@@ -44,12 +160,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Two entries that exclude the same field give the same filter as both in one entry, for status, priority, type, tag, sprint, assignee and a custom field.
-  - [ ] The same value entered twice stays in the filter once.
-  - [ ] A yes/no exclusion (`-mine:true`) entered twice keeps one value, not a list.
-  - [ ] Included filters behave as before: `status:a` then `status:b` adds, `status=b` replaces.
-  - [ ] Picking an exclusion from the suggestions adds in the same way as pressing Enter.
-  - [ ] A test in `view/__tests__/FilterBar.spec.ts` covers the two-entry case and failed before the fix.
+  - [x] Two entries that exclude the same field give the same filter as both in one entry, for status, priority, type, tag, sprint, assignee and a custom field.
+  - [x] The same value entered twice stays in the filter once.
+  - [x] A yes/no exclusion (`-mine:true`) entered twice keeps one value, not a list.
+  - [x] Included filters behave as before: `status:a` then `status:b` adds, `status=b` replaces.
+  - [x] Picking an exclusion from the suggestions adds in the same way as pressing Enter.
+  - [x] A test in `view/__tests__/FilterBar.spec.ts` covers the two-entry case and failed before the fix.
 tags:
 - ui
 - web-ui
@@ -83,3 +199,218 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T16:48:47.170957+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T16:48:50.497024+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A653bb98c9a49c9136ba3f07f9db39bbe9045594c7037d8a37a99ac37ed6e21f2
+- at: 2026-12-30T16:54:29.389605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.1b7ced2bc5c823e31e848a699608cdee.png
+- at: 2026-12-30T16:54:29.584971+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.cac6891a70c0bba6321247f82cac4d98.png
+- at: 2026-12-30T16:54:29.788936+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.2f54528a60d4c507617c2f7cb4ded292.png
+- at: 2026-12-30T16:54:29.967641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.d690f9a1c9762971b8d962ec996c6537.png
+- at: 2026-12-30T16:54:30.147607+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.66719e1618e05527fab5765a70332955.png
+- at: 2026-12-30T16:54:30.343751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.d53ab7c6ae2604113e3f8a9cd5d65c85.png
+- at: 2026-12-30T16:54:31.337736+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.805c08f6d6cb3e9c1c20d8a3d3093d84.png
+- at: 2026-12-30T16:54:31.513859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.695e5b9f89269048914698db680a2c4d.png
+- at: 2026-12-30T16:54:31.697284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.147927ba8c3cf747bf21a5449433fdc1.png
+- at: 2026-12-30T16:54:31.880733+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.046bf97f30cd86c6c17582b513c9dd7b.png
+- at: 2026-12-30T16:54:32.078249+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.272736cbe0f40623799cb5f8cbc3e764.png
+- at: 2026-12-30T16:54:32.273586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.d70e16767316b6523cb236b6cc17eb55.png
+- at: 2026-12-30T16:54:32.464850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.91a0655e63bfb8477e11ffd9c5c31eb5.png
+- at: 2026-12-30T16:54:32.665500+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.c41b2ee59c2043f6d16b64b08bb5b502.png
+- at: 2026-12-30T16:54:32.883785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.8ba5252364b48f18b2957d8fdc9cf15c.png
+- at: 2026-12-30T16:54:33.065350+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.a3fb2232936b707ec42585a890251658.png
+- at: 2026-12-30T16:54:33.281894+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.e9779dd0a0753865b0ecf7f47e3d5265.png
+- at: 2026-12-30T16:54:33.527565+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.5d0ab05e26c12f4c0a42471df88197c5.png
+- at: 2026-12-30T16:54:33.735548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.dfaf526cd43c82f67cb1751060fee22f.png
+- at: 2026-12-30T16:54:34.050918+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.3e75f6f9ba00869db2890e60bca2d9c4.png
+- at: 2026-12-30T16:54:34.323296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.7a128c1379121b66f97f565eef44ae3a.png
+- at: 2026-12-30T16:54:34.593570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.6c4cf7d0293a6723448524bfed5a4d21.png
+- at: 2026-12-30T16:54:34.839374+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.e75d3e581e43fb01af56227c3f0398b0.png
+- at: 2026-12-30T16:54:35.098092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.437e555ec77bdadc8df8416484612217.png
+- at: 2026-12-30T16:54:35.373169+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-after-dark-390.2f54528a60d4c507617c2f7cb4ded292.png
+- at: 2026-12-30T16:54:35.572863+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-after-light-390.d53ab7c6ae2604113e3f8a9cd5d65c85.png
+- at: 2026-12-30T16:54:35.823806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-before-dark-390.147927ba8c3cf747bf21a5449433fdc1.png
+- at: 2026-12-30T16:54:36.079817+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-before-light-390.d70e16767316b6523cb236b6cc17eb55.png
+- at: 2026-12-30T16:54:36.314789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-after-dark-390.a0ace0b5402a952cae10d14cec4e6495.png
+- at: 2026-12-30T16:54:36.568969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-after-light-390.1df5eea4c0127c9d3e14d0387fc2ca7a.png
+- at: 2026-12-30T16:54:36.778698+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-before-dark-390.2746e304359d2b2620d6b9ce31f5a31a.png
+- at: 2026-12-30T16:54:36.980235+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-before-light-390.96cf89fa4a4ff49e9afbacd84c790528.png
+- at: 2026-12-30T16:54:51.815958+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T16:55:09.790962+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T16:57:26.361797+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T17:00:14.533063+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A253e0a0f6a527f423c08d7c162d45771bbffdd5f842eff8ef865b7782a7e1812
+- at: 2026-12-30T17:02:57.755953+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, web-ui, spare
+    new: ui, web-ui, spare, review-passed
+- at: 2026-12-30T17:02:58.908677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, web-ui, spare, review-passed
+    new: ui, web-ui, spare
+fix_provider: claude

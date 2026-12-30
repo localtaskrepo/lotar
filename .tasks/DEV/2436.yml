@@ -1,0 +1,47 @@
+title: 'The build without default features doesn''t compile: lotar-agent-t3 and lotar-agent miss cfg for machine'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T17:04:44.690443+00:00
+modified: 2026-12-30T17:05:36.859053+00:00
+relationships:
+  related:
+  - DEV-2425
+  - DEV-2312
+description: |-
+  **Found** (DEV-2425, 2026-12-30, in its worktree; neither file is changed there):
+
+  - `cargo check --no-default-features --features parallel`, the build `Cargo.toml` documents, fails: `E0063 missing field antigravity_usage in initializer of AgentJobState`, `crates/lotar-agent-t3/src/resumed.rs:570`.
+  - `cargo clippy -p lotar-agent --lib --no-default-features -- -D warnings` fails: `E0432 unresolved import crate::services::memory_gate`, `crates/lotar-agent/src/services/agent_job_service/merge/load.rs:7` (since DEV-2312; the module exists only with the feature `machine`).
+
+  `npm run lint` runs clippy with `--all-features` only, so it doesn't see either.
+
+  **Check:** run both commands. More errors may show once these are fixed.
+
+  **Done when**
+  - [ ] Both commands pass.
+  - [ ] A check that already runs (lint or CI) builds these feature sets, or the ticket says why not.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cargo-check:no-default-features
+history:
+- at: 2026-12-30T17:04:45.980080+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2312"]}'
+- at: 2026-12-30T17:05:34.788272+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T17:05:36.859053+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

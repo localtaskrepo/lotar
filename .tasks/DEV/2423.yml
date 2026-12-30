@@ -1,15 +1,16 @@
 title: lotar add tags every ticket with the repository's own name when the repo lies in a folder named apps, packages, services, libs or examples
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T15:30:14.444720+00:00
-modified: 2026-12-30T15:43:08.234414+00:00
+modified: 2026-12-30T16:52:33.194503+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2420
+  - DEV-2416
+  - DEV-1523
 comments:
 - date: 2026-12-30T15:40:27.758087+00:00
   author: claude
@@ -60,9 +61,49 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261230T154046.233Z-26
+- date: 2026-12-30T16:48:32.672331+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2423` is in `main`.
+
+    - Rebased `agent/DEV-2423` onto `main` (`adc111d340b7`): `efe7bec0686e`
+    - Waited 31 s after CI for the merge of DEV-2416 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 28 min on `efe7bec0686e`: https://github.com/localtaskrepo/lotar/actions/runs/52790291771
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2423` onto `main` (`2982235c7a16`): `52d7ca24c564`
+    - The CI run passed on `efe7bec0686e`, and the rebase onto `main` was clean: `52d7ca24c564` landed without a new run
+    - Fast-forwarded `main` to `52d7ca24c564`
+    - Amended the pending `.tasks` changes into the merged commit: `47e016af64ba`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 47e016af6
+      what: DEV-2423 lotar add tags every ticket with the repository's own name when the repo lies in a folder named apps, packages, services, libs or examples
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52790291771, on `efe7bec0686e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52790291771, on `efe7bec0686e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52790291771, on `efe7bec0686e` before a clean rebase'
+- date: 2026-12-30T16:51:56.994798+00:00
+  author: automation
+  text: DEV-2423 is on main (`@localtaskrepo/lotar` at `47e016af6`, `step lotar` at `47e016af6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 47e016af64ba033104f9e2fa0e6181ab976b67dd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8e85912ea22413ac2f4db910bf6a91577cabf0b423ec35dba288fda3058ef42
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1a6c5ed51348a26755f4d260158cfc5e59d980ba7fab56ef122a2910402083
+releases:
+- 34
 description: |-
   `lotar add` guesses a tag from folders such as `packages/<name>` or `apps/<name>`. It looks at the whole path from the disk's root, not only at the part inside the repository. A repository that itself lies in a folder named `apps`, `packages`, `services`, `libs` or `examples` therefore gets its own name as a tag on every ticket, and in a monorepo that name can replace the right one. `lotar add` doesn't print the tag, so it is easy to miss. Found in DEV-2420 with `0.18.0-next.105`; the code on main is the same.
 
@@ -97,6 +138,8 @@ description: |-
 tags:
 - cli
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T15:30:48.692222+00:00
   actor: claude
@@ -161,5 +204,54 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-30T16:48:34.786318+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2416"]}'
+- at: 2026-12-30T16:48:40.826337+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-30T16:51:53.096521+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T16:51:54.322362+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T16:52:03.792920+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T16:52:07.942022+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-30T16:52:12.713455+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T16:52:28.421490+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T16:52:33.194503+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

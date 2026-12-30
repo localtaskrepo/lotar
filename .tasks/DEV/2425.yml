@@ -5,10 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T16:47:02.559732+00:00
+modified: 2026-12-30T17:05:39.986628+00:00
 relationships:
   related:
   - DEV-2421
+  - DEV-1108
+  - DEV-2436
 comments:
 - date: 2026-12-30T16:03:18.549043+00:00
   author: claude
@@ -42,6 +44,76 @@ comments:
       result: failed
       reason: 51 passed; 25 smoke tests stopped by the sandbox (no browser, /tmp refused)
     next: Review; run test(dev2425) and test(/^dev584_/) outside the sandbox
+- date: 2026-12-30T16:55:11.551545+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    `fix_provider` is right now, but a job that moves to its thread's provider can leave that provider's slot taken after it ends.
+
+    **Blocking**
+    - **Slot not given back:** `crates/lotar-agent/src/services/agent_job_service/run.rs:144`. `take_threads_provider` takes the new slot after `slot.started` was set (line 183). At the job's end, `RunningJobSlot` (`process.rs:571`) gives back only slots taken before `started`, so this one stays in `provider-slots.json`.
+      - **Effect:** in `lotar serve` or the queue worker, which live on, Codex can have one slot fewer for up to 30 minutes from when it was taken. It clears earlier if another slot check ran during the job.
+      - **Proof:** in a scratch copy I made `dev2425_a_continued_job_counts_for_the_threads_provider` read the ledger after the second job: `TEST-1` on `codex` was still there. After the first, ordinary job it was not.
+      - **Fix:** set `slot.started = jiff::Timestamp::now()` in the `ThreadsProvider::Taken` branch (about line 379), as line 597 does for DEV-1108. With that the check passed. Keep the ledger check in the test.
+
+    **Fix in the same round**
+    - **Help contradicts itself once merged:** DEV-2421, now on `main`, says in `docs/help/agent.md` (line 287 after the merge) that a new thread starts "in three cases" and "Otherwise the job stays in the old thread". This branch adds a fourth case, the thread's provider being full (line 529). Rebase and name it there too.
+
+    **Holds**
+    - Both "Done when" points work apart from the slot: `fix_provider`, usage limits and retries follow the thread's provider.
+    - All three new tests fail with `main`'s `run.rs` and pass with the fix. They passed here as committed, as did the `dev584` and `dev626` tests the fix agent's sandbox blocked.
+    - Merges cleanly with `main`; the `dev2425` and `dev2421` tests pass on the merged code.
+    - No stray files. No new tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev2425) | test(dev2421) | test(/^dev584_/)'
+      result: passed
+    - command: cargo nextest, dev503, dev510, dev1368, dev626 and agent_job_service tests
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (all seven parts, run separately)
+      result: passed
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Fix agent: give the slot back when the job ends, with a test; correct agent.md line 287 after rebasing onto main'
+  job: job-20261230T160418.449Z-12
+- date: 2026-12-30T17:04:57.099783+00:00
+  author: claude
+  text: |-
+    Both review findings are fixed: a job that moves to its thread's provider gives that provider's slot back when it ends.
+
+    - **Slot not given back:** `run_job` in `run.rs` now renews `slot.started` when the job takes the thread's provider, as the review proposed. `dev2425_a_continued_job_counts_for_the_threads_provider` also reads `provider-slots.json` after the job. It failed before the fix (`TEST-1` still on `codex`) and passes now.
+    - **Lint exception removed:** the `expect(unused_mut)` on `slot` is gone, because every build now changes it.
+    - **Help text:** `docs/help/agent.md` now names four cases that start a new thread, the fourth being that the thread's provider has no free slot.
+    - **Expected merge conflict:** I couldn't rebase, because the sandbox refuses signing. So this branch carries DEV-2421's line in its corrected form, and `git merge-tree` reports one conflict, in `docs/help/agent.md`. **Keep this branch's line** ("in four cases"); it is main's line plus the fourth case. The other files merge cleanly.
+    - **Found on the way:** the build without default features doesn't compile, on `main` either. Filed as DEV-2436.
+    - **Not amended:** the fixes are staged on top of `0a89f565c`, uncommitted, for lotar to commit when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev2425)'
+      result: passed
+      reason: 3 of 3, with harnessmux's home temporarily on a short path (the sandbox refuses /tmp/harnessmux-*)
+    - command: dev503, dev510, dev1368 tests, same temporary path
+      result: failed
+      reason: 133 of 134 passed; a_skipped_session_is_kept_and_the_handoff_names_its_event_log failed, as it did here before this ticket's change
+    - command: npm run lint (frontend, js, fmt:js, backend, fmt, gates)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow file changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed; 25 smoke tests stopped by the sandbox (no browser, EPERM)
+    - command: dev584 and dev626 tests
+      result: not_run
+      reason: the sandbox refuses /tmp sockets and ps
+    - command: build without the machine feature
+      result: failed
+      reason: errors in files this branch doesn't touch, DEV-2436
+    next: Review; at the merge, keep this branch's line in the docs/help/agent.md conflict
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
@@ -58,6 +130,7 @@ description: |-
 tags:
 - health
 - spare
+- review-returned
 custom_fields:
   finding: agent:continue-fix-provider
 history:
@@ -107,4 +180,44 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
+- at: 2026-12-30T16:55:13.667604+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1108"]}'
+- at: 2026-12-30T16:55:17.405812+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2026-12-30T16:55:50.112032+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2026-12-30T16:58:02.197074+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T17:04:45.372903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2436"]}'
+- at: 2026-12-30T17:05:39.986628+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

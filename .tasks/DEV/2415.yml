@@ -1,11 +1,11 @@
 title: lotar agent cancel says 'Job not found' for an ended job, and cancel and logs exit 0 for a job that doesn't exist
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T14:55:12.940081+00:00
-modified: 2026-12-30T16:40:42.932336+00:00
+modified: 2026-12-30T17:07:01.109611+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -41,9 +41,107 @@ comments:
       result: not_run
       reason: 51 tests passed, 26 failed because the sandbox stops the browser from starting or refuses /tmp
     next: Merge; its suite runs the agent and browser tests this sandbox can't
+- date: 2026-12-30T16:48:19.615498+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The fix itself works, but one of its new tests fails most of the time, so the merge's test run would likely fail.
+
+    **Blocking**
+    - `crates/lotar-lib/tests/dev2415_cancel_ended_jobs_test.rs:175`, test `rest_refuses_an_ended_job_the_server_still_holds`: it failed 29 of 40 runs, alone and one at a time, and once in a run with other tests. The merge runs tests with `--retries 0`.
+    - **Cause:** the test waits only for `AgentJobService::job_settled(&quick)`. That is also true before the job's worker has started (`worker_running` is still false, `api.rs:1015`). The cancel then hits a job that is still queued, and REST correctly answers 200 `cancelled`.
+    - **Fix:** wait until the job has also ended, for example `job_settled(&quick)` and `get_job(&quick)` has a `finished_at`, as `agent_automation_integration_test.rs:653` does. The `wall-clock` group would not help: it fails alone too.
+    - **Proof:** `cargo nextest run --cargo-profile dev --no-fail-fast --retries 0 -j1 --stress-count 40 -E 'test(=dev2415_cancel_ended_jobs_test::rest_refuses_an_ended_job_the_server_still_holds)'` must pass 40 of 40.
+
+    **Checked, no other findings**
+    - Read the diff against every "Done when" point, the help pages, OpenAPI, the TypeScript types, the hub route and the UI's cancel button. No conflict with main.
+    - Ran the new build in a scratch project: unknown IDs fail with exit 1 in text and JSON, an ended job says how it ended with exit 0, a running job is cancelled. The installed older lotar gives the wrong answers from the ticket there.
+    - The error for a job whose process died takes nothing away: such a job couldn't be cancelled before either.
+    - The agent and browser tests the fix agent's sandbox blocked ran here and pass. Four of the other new tests passed 12 of 12 repeats.
+  report:
+    checks:
+    - command: npm run lint (its parts, side by side)
+      result: passed
+    - command: 'cargo nextest: 722 tests around agent jobs, hub, MCP and docs'
+      result: failed
+      reason: only rest_refuses_an_ended_job_the_server_still_holds
+    - command: 'npm run test:changed (its picks: all UI unit tests, the 10 smoke specs)'
+      result: passed
+    - command: full Rust suite
+      result: not_run
+      reason: the merge runs it
+    next: Fix the wait in the new test, then run it repeatedly with --stress-count 40 and --retries 0
+  job: job-20261230T164037.540Z-9
+- date: 2026-12-30T16:53:51.767931+00:00
+  author: claude
+  text: |-
+    The flaky test is fixed: it now passes 40 of 40 runs with the review's command.
+
+    - **Finding:** `rest_refuses_an_ended_job_the_server_still_holds` cancelled a job that hadn't started yet. It now waits until the job is settled and has a `finished_at`, as the review proposed.
+    - **Same wait, second place:** the cancelled job later in that test had the same gap, so it uses the same wait.
+    - **Only the test changed:** `crates/lotar-lib/tests/dev2415_cancel_ended_jobs_test.rs`. The fix itself is as reviewed. No conflict with main.
+    - **Smoke:** no browser starts in this sandbox. The last review ran those 10 specs on the same product code and they passed.
+    - **Commit:** the change is not committed yet, because signing is refused here. lotar commits it when this job ends, as a second commit on top of `567a4a31b`, not amended.
+  report:
+    checks:
+    - command: stress run of the fixed test, 40 times, -j1 --retries 0
+      result: passed
+    - command: stress run of all 7 tests in dev2415_cancel_ended_jobs_test, 10 times in parallel
+      result: passed
+    - command: cargo nextest dev1171_relationships_agent_through_instance_test
+      result: passed
+    - command: npm run lint, all parts except zizmor
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache folder; no workflow file changed
+    - command: npm run test:changed, UI unit tests
+      result: passed
+    - command: npm run test:changed, smoke
+      result: failed
+      reason: 51 passed, 26 failed because the sandbox refuses the browser (25) and a folder in /tmp (1)
+    - command: full Rust suite
+      result: not_run
+      reason: the merge runs it
+    next: Review the changed wait in the test
+- date: 2026-12-30T17:06:46.701841+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The flaky test from the last review is fixed, and I found nothing else.
+
+    - **Flaky test:** `rest_refuses_an_ended_job_the_server_still_holds` now waits until the job has really ended. It passed 40 of 40 runs with the last review's command (29 of 40 failed before). `770a7f1c0` changes only this test.
+    - **"Done when":** I read the whole diff (`567a4a31b`, `770a7f1c0`) against every point, plus the help pages, OpenAPI and TypeScript types. All points are met.
+    - **Tried in a scratch project, without a server:** an unknown ID fails with `Job 'nope' not found` and exit 1 for `cancel` and `logs`, in text and JSON. An ended job answers `already ended: completed`, exit 0. A running job is cancelled. With a server, the tests cover it.
+    - **Main:** merges without conflict. Main has not changed the touched code files since, only three of the docs.
+    - **Smoke:** the 10 browser specs that the fix agent's sandbox blocked pass here.
+    - **Tickets filed:** none.
+  report:
+    checks:
+    - command: stress run of the fixed test, 40 times, -j1 --retries 0
+      result: passed
+    - command: stress run of all 7 dev2415 tests, 10 times
+      result: passed
+    - command: 'cargo nextest: 308 tests around cancel, agent CLI, MCP, OpenAPI and docs'
+      result: passed
+    - command: 'cargo nextest: 335 tests in dev503, dev605 and agent_automation_integration'
+      result: passed
+    - command: npm run lint, its parts side by side
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full Rust suite
+      result: not_run
+      reason: the merge runs it
+    next: Merge
+  job: job-20261230T165451.148Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa840a3c949c72a2453146121d112393d693587b97830a16e91f2d51042e959b3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae40bb36ced0c932fc9c1f96683b34c9202420abd685531c23aeab2fa0117368
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d5677556b276a2cea6f2d804ccf932480f06aff22bc5260c02c136373e00dfa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83e1aa4753bd370ccaf07e34c1dd507eb9a8c7d3839ec13413ed2f177dabac40
 description: |-
   `lotar agent cancel` and `lotar agent logs` treat a job they can't act on as a success, and `cancel` says an ended job doesn't exist.
 
@@ -70,6 +168,7 @@ description: |-
 tags:
 - agent
 - spare
+- review-returned
 history:
 - at: 2026-12-30T14:55:29.483104+00:00
   actor: claude
@@ -152,4 +251,62 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae40bb36ced0c932fc9c1f96683b34c9202420abd685531c23aeab2fa0117368
+- at: 2026-12-30T16:48:20.033471+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-blocked
+- at: 2026-12-30T16:48:29.596612+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, spare, review-blocked
+    new: agent, spare, review-returned
+- at: 2026-12-30T16:48:54.087325+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-30T16:48:57.312415+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d5677556b276a2cea6f2d804ccf932480f06aff22bc5260c02c136373e00dfa
+- at: 2026-12-30T16:54:09.826815+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T16:55:10.916501+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83e1aa4753bd370ccaf07e34c1dd507eb9a8c7d3839ec13413ed2f177dabac40
+- at: 2026-12-30T17:06:55.861759+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, review-returned
+    new: agent, spare, review-returned, review-passed
+- at: 2026-12-30T17:07:01.109611+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-returned, review-passed
+    new: agent, spare, review-returned
 fix_provider: claude

@@ -1,17 +1,17 @@
 title: 'Functions only tests call: 4 in the web UI and 6 in Rust look like app code, and lint doesn''t report them'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T15:41:23.797417+00:00
-modified: 2026-12-30T16:46:45.862753+00:00
+modified: 2026-12-30T16:54:08.582849+00:00
 effort: 1.69pt
 relationships:
   related:
   - DEV-2424
   - DEV-2419
   - DEV-2411
+  - DEV-1523
 comments:
 - date: 2026-12-30T15:51:18.106962+00:00
   author: claude
@@ -97,9 +97,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52789661878, on `af2a5bfa906c` before a clean rebase'
+- date: 2026-12-30T16:54:00.868188+00:00
+  author: automation
+  text: DEV-2428 is on main (`@localtaskrepo/lotar` at `184fdda94`, `step lotar` at `47e016af6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 184fdda94b83c3489abed7bd5e6cd21a6352af62
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34be6c5c1f3328d47fe51a85af3a0dd90411fe61d7974d8fbb15b9a4ec9338f5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e862d329c5f1bfd78945aa50b6ab39adf187c1e49f3960aaf0128abb2cb6845
+releases:
+- 34
 description: |-
   Some functions are kept alive only by their own tests: the app never calls them. Their tests pass without checking anything a user can reach, and readers take the functions for the real path. For example, DEV-2419 names `isImageAttachment` as what decides whether the web UI shows a picture, but no page or component calls it.
 
@@ -130,7 +142,8 @@ description: |-
   - [x] `npm run lint` and the tests for the changed files pass
 tags:
 - spare
-- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T15:41:24.680866+00:00
   actor: claude
@@ -232,4 +245,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-30T16:53:58.876491+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T16:53:59.579704+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T16:54:01.869060+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T16:54:03.212813+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-30T16:54:05.171942+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T16:54:08.182085+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T16:54:08.582849+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

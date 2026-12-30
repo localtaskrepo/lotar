@@ -1,17 +1,49 @@
 title: Removing an attachment without a file extension (README) leaves its file in the store, and the same content is stored twice
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T15:35:30.912357+00:00
-modified: 2026-12-30T16:40:35.871546+00:00
+modified: 2026-12-30T17:06:19.861644+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2419
   related:
   - DEV-2419
+comments:
+- date: 2026-12-30T17:03:48.124889+00:00
+  author: claude
+  text: |-
+    Removing `README` now deletes its file, and the same content is stored only once.
+
+    - **Cause:** upload, removal and lookup by hash each read the hash from the name in their own way, and all three missed `name.<hash>`. They now share one function, `stored_hash` in `attachment_service.rs`.
+    - **Also broken, fixed here:** `/api/attachments/h/<hash>/README` answered 404, because the lookup in `attachment_previews.rs` had the same gap. Names that share a `README.<hash>` file need that lookup to open.
+    - **Previews:** an image that shares a file stored without an extension keeps its small preview; the type is read from the content.
+    - **Older stores with two copies:** the one with an extension is reused and served; removing the last name deletes both. `name-<hash>.ext` works as before.
+    - **Tests:** three new ones in `dev216_attachments_test.rs` and one extended; all check the files on disk.
+    - **Overlap with `main`:** none, merges cleanly. The work is uncommitted (the sandbox can't sign), so there is no hash yet.
+  report:
+    checks:
+    - command: cargo nextest run dev216_attachments_test
+      result: passed
+      reason: 4 tests failed before the fix
+    - command: cargo nextest run (attachment, preview and storage tests, 189)
+      result: failed
+      reason: 188 passed; hosted::tests::a_taken_over_job_whose_host_work_cant_be_attached_goes_back needs ssh to dyson, which the sandbox refuses
+    - command: npm run lint, all parts but lint:workflows
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, zizmor can't write uv's cache in the sandbox; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review; lotar commits the worktree when this job ends
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af27581467b62cc62388ec620c2e4bc3758de5cf22b480f567dd5e2efc1904a96
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2ed6ece71292b40a1e2d3692014aa0c830c9d15308afd9aec090c18c58bebb7
 description: |-
   Removing an attachment whose name has no extension takes it off the ticket but leaves the file in the store. Found reviewing DEV-2419; the cause is older than that branch.
 
@@ -26,10 +58,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, and checks the files on disk
-  - [ ] Removing the last reference to `name.<hash>` deletes the file and answers `"deleted":true`; while any name still refers to the content, it stays
-  - [ ] The same content uploaded under another name reuses a stored `name.<hash>` instead of storing a second copy
-  - [ ] Names with an extension, and the older `name-<hash>.ext` form, behave as today
+  - [x] A failing test comes first, and checks the files on disk
+  - [x] Removing the last reference to `name.<hash>` deletes the file and answers `"deleted":true`; while any name still refers to the content, it stays
+  - [x] The same content uploaded under another name reuses a stored `name.<hash>` instead of storing a second copy
+  - [x] Names with an extension, and the older `name-<hash>.ext` form, behave as today
+
+  - [x] A name that shares a stored `name.<hash>` opens (`/api/attachments/get`, `/api/attachments/h/<hash>/<name>`), and an image among them keeps its downscaled preview
+  - [x] When a store holds both `name.<hash>` and a copy with an extension (older versions), the copy with the extension is the one reused and served, and removing the last name deletes both
 tags:
 - attachments
 - spare
@@ -55,3 +90,39 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T16:57:24.813144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T16:57:30.735527+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af27581467b62cc62388ec620c2e4bc3758de5cf22b480f567dd5e2efc1904a96
+- at: 2026-12-30T16:58:36.266708+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -0 lines
+- at: 2026-12-30T17:03:47.814511+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T17:04:07.800811+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T17:06:19.861644+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2ed6ece71292b40a1e2d3692014aa0c830c9d15308afd9aec090c18c58bebb7
+fix_provider: claude
