@@ -679,6 +679,39 @@ describe('FilterBar unified search and panel cleanup (DEV-98)', () => {
         expect(lastValue(wrapper).status).toBe('Done,Todo')
     })
 
+    it.each([
+        ['-status:Done', '-status:Todo', '-status', 'Done,Todo'],
+        ['-priority:Low', '-priority:High', '-priority', 'Low,High'],
+        ['-type:Bug', '-type:Epic', '-type', 'Bug,Epic'],
+        ['-tag:x', '-tag:y', '-tags', 'x,y'],
+        ['-sprint:1', '-sprint:2', '-sprints', '1,2'],
+        ['-assignee:ann', '-assignee:bob', '-assignee', 'ann,bob'],
+        ['-field:area=a', '-field:area=b', '-field:area', 'a,b'],
+        ['-tag:x', '-tag:x,y', '-tags', 'x,y'],
+        ['-mine:true', '-mine:true', '-mine', 'true'],
+    ])('adds a second exclusion entry to the first: %s, then %s (DEV-2435)', async (first, second, key, expected) => {
+        const wrapper = render()
+        await submitSearch(wrapper, first)
+        await submitSearch(wrapper, second)
+        expect(lastValue(wrapper)[key]).toBe(expected)
+        await submitSearch(wrapper, second)
+        expect(lastValue(wrapper)[key]).toBe(expected)
+
+        const single = render()
+        await submitSearch(single, `${first} ${second}`)
+        expect(lastValue(single)[key]).toBe(expected)
+    })
+
+    it('adds an exclusion picked from the suggestions to the applied ones (DEV-2435)', async () => {
+        const wrapper = render({ statuses: ['Todo', 'Done'] })
+        await submitSearch(wrapper, '-status:Done')
+        await wrapper.get('[data-testid="filter-search"]').setValue('-status:to')
+        const suggestion = wrapper.findAll('.filter-bar__suggestion').find((item) => item.text().includes('Todo'))!
+        await suggestion.trigger('mousedown')
+        await suggestion.trigger('click')
+        expect(lastValue(wrapper)['-status']).toBe('Done,Todo')
+    })
+
     it('retains committed filters and results while a custom draft is incomplete or invalid', async () => {
         const wrapper = render({ value: { q: 'roadmap', status: 'Todo', 'field:iteration': 'beta' } })
         await flushPromises()

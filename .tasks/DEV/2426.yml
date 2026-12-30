@@ -1,11 +1,11 @@
 title: Removing an attachment without a file extension (README) leaves its file in the store, and the same content is stored twice
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T15:35:30.912357+00:00
-modified: 2026-12-30T17:06:19.861644+00:00
+modified: 2026-12-30T17:11:23.136177+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -41,6 +41,33 @@ comments:
       result: passed
       reason: no UI or smoke spec reaches the change
     next: Review; lotar commits the worktree when this job ends
+- date: 2026-12-30T17:11:15.305136+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Removing `README` now deletes its file, and the same content is stored once. No findings, no tickets filed.
+
+    - **Reviewed:** `1c13fe12f`, the only commit; three files, all in scope. Every "Done when" point is met.
+    - **Tests come first:** with the old services code, exactly the four tests the fix agent named fail; with the fix they pass. They check the files on disk.
+    - **Real binary:** in a scratch folder, `lotar task reference add upload` of `README` and then `notes.txt` with the same content left one file, `README.<hash>`. Removal has no such run; the tests cover it through the API handler.
+    - **Other code that uses these names:** read the two attachment routes, the file info, the copy when a ticket moves and the check for remaining references. They all work with a shared `name.<hash>`.
+    - **Lint:** the `zizmor` part the fix agent couldn't run passes here.
+    - **Not rerun:** the agent-job test that needs `ssh` to `dyson`; the change doesn't touch agent code.
+    - **Overlap with `main`:** `main` moved to `af1f248d6` during the review; the branch still merges cleanly and none of the new commits touch the attachment code. The checks ran on the branch, not on the merged result.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(attachment) or test(reference)'
+      result: passed
+      reason: 184 tests
+    - command: npm run lint
+      result: passed
+      reason: all parts, including zizmor
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Merge
+  job: job-20261230T170604.035Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af27581467b62cc62388ec620c2e4bc3758de5cf22b480f567dd5e2efc1904a96
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2ed6ece71292b40a1e2d3692014aa0c830c9d15308afd9aec090c18c58bebb7
@@ -125,4 +152,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2ed6ece71292b40a1e2d3692014aa0c830c9d15308afd9aec090c18c58bebb7
+- at: 2026-12-30T17:11:22.141731+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: attachments, spare
+    new: attachments, spare, review-passed
+- at: 2026-12-30T17:11:23.136177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: attachments, spare, review-passed
+    new: attachments, spare
 fix_provider: claude

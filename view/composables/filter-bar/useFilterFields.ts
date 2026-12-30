@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { listFromCsv } from '../useFilterBuilder'
-import { GRAMMAR_KEYS } from '../useFilterGrammar'
+import { exclusionsAddUp, GRAMMAR_KEYS } from '../useFilterGrammar'
 
 // Keys that have dedicated UI controls and must not fall through to the
 // custom-field map. Derived from the grammar so aliases stay in one place.
@@ -26,11 +26,7 @@ export function normalizeDeletionValue(value: unknown): 'active' | 'deleted' | '
 }
 
 function mergeIntoCsv(csv: string, value: string): string {
-    const trimmed = value.trim()
-    if (!trimmed) return csv
-    const next = new Set(listFromCsv(csv))
-    next.add(trimmed)
-    return Array.from(next).join(',')
+    return Array.from(new Set([...listFromCsv(csv), ...listFromCsv(value)])).join(',')
 }
 
 export function removeCsvValue(csv: string, value: string): string {
@@ -132,7 +128,11 @@ export function useFilterFields() {
                     extras[key] = csvValue(key, extras[key] ?? '', value)
                     break
                 default:
-                    extras[key] = value
+                    // Exclusions (`-status:done`) add up over entries as they do within one.
+                    extras[key] =
+                        key.startsWith('-') && exclusionsAddUp(key.slice(1))
+                            ? csvValue(key, extras[key] ?? '', value)
+                            : value
             }
         }
         if (JSON.stringify(extras) !== JSON.stringify(customFilters.value)) customFilters.value = extras

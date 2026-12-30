@@ -1,17 +1,79 @@
 title: 'The build without default features doesn''t compile: lotar-agent-t3 and lotar-agent miss cfg for machine'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T17:04:44.690443+00:00
-modified: 2026-12-30T17:08:45.211689+00:00
+modified: 2026-12-30T17:25:46.964998+00:00
 relationships:
   related:
   - DEV-2425
   - DEV-2312
+comments:
+- date: 2026-12-30T17:15:01.056451+00:00
+  author: claude
+  text: |-
+    Both builds without default features compile again, and lint and CI now check them.
+
+    - `lotar-agent-t3` (`resumed.rs`): `AgentJobState` always has the field `antigravity_usage` now. Before, the field came and went with the feature `machine`, which can be on in `lotar-agent` and off in `lotar-agent-t3` in the same build.
+    - `lotar-agent` (`merge/load.rs`): without `machine` a merge check reads no load, so it never waits for the load to fall. With `machine` nothing changes.
+    - New `npm run lint:backend:features` runs Clippy on both feature sets, and on `lotar-agent-t3` alone. It is part of `npm run lint` and `lint:agent`; CI's Clippy step now runs `npm run lint:backend`. It took 34 s here the first time, under 1 s when nothing changed.
+    - `docs/developers/testing.md` describes it.
+    - No overlap with `main`: it merges cleanly. The work is staged, not committed (this sandbox can't sign); lotar commits it when the job ends.
+  report:
+    checks:
+    - command: cargo check --no-default-features --features parallel
+      result: passed
+    - command: cargo clippy -p lotar-agent --lib --no-default-features -- -D warnings
+      result: passed
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint (frontend, js, fmt, gates, actionlint)
+      result: passed
+    - command: zizmor (in lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's folders
+    - command: cargo nextest, lotar-agent and lotar-agent-t3 lib tests for merge, usage limits, orphans, resumed
+      result: failed
+      reason: 70 of 74 passed; the sandbox stops the other 4 (ssh to dyson, writing /tmp)
+    - command: npm run test:changed
+      result: not_run
+      reason: its smoke specs need a browser and fake agents, which the sandbox refuses
+    next: Review, then merge; the merge runs the full suites and zizmor
+- date: 2026-12-30T17:25:40.319119+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Both builds without default features compile, and lint and CI now check them. No findings, no tickets filed.
+
+    - **Read:** commit `6a12d483b`, the ticket, CI's Rust job, the features in the `Cargo.toml` files, and every use of `antigravity_usage` and `PeakLoad::now`.
+    - **Fails before, passes after:** on the commit before the fix, the new check's second Clippy command stops with the ticket's `E0432` in `merge/load.rs:7`. On this branch it passes. I didn't reproduce the `E0063` one there.
+    - **With `machine` on, nothing changes:** the load is read as before, and the usage field keeps its type.
+    - **CI:** the Clippy step now runs `npm run lint:backend`; that job installs Node and the npm packages before it.
+    - **Tests:** 184 of 184 Rust tests passed, including the merge, orphan and resumed groups where the fix agent's sandbox stopped 4. `test:changed` passed 76 smoke tests in 9 files. `zizmor` passed too.
+    - **Merge:** no conflicts with `main`, which is 2 commits ahead.
+    - **Missing in the fix comment:** the lines Predicts / Must not change / Check on, which a change to checks should have. The old all-features Clippy command is still there unchanged.
+  report:
+    checks:
+    - command: cargo check --no-default-features --features parallel
+      result: passed
+    - command: cargo clippy -p lotar-agent --lib --no-default-features -- -D warnings
+      result: passed
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint, its other parts one by one (frontend, js, fmt, workflows with zizmor, gates)
+      result: passed
+    - command: cargo nextest, lotar-agent and lotar-agent-t3 lib tests for merge, usage, orphan, resumed, pause
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge
+  job: job-20261230T171514.689Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22daf8ac8dc2e4b8f3a0ce82135f59f43a03be397fdbc444aa684694195e83d8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af108cefd26d3f19e0ba380beeca02eb3263a56c4c5796c2baeafc801ca128fbc
 description: |-
   **Found** (DEV-2425, 2026-12-30, in its worktree; neither file is changed there):
 
@@ -23,8 +85,8 @@ description: |-
   **Check:** run both commands. More errors may show once these are fixed.
 
   **Done when**
-  - [ ] Both commands pass.
-  - [ ] A check that already runs (lint or CI) builds these feature sets, or the ticket says why not.
+  - [x] Both commands pass.
+  - [x] A check that already runs (lint or CI) builds these feature sets, or the ticket says why not.
 tags:
 - health
 - spare
@@ -58,3 +120,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22daf8ac8dc2e4b8f3a0ce82135f59f43a03be397fdbc444aa684694195e83d8
+- at: 2026-12-30T17:15:00.797919+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-30T17:15:14.048119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T17:18:57.089357+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af108cefd26d3f19e0ba380beeca02eb3263a56c4c5796c2baeafc801ca128fbc
+- at: 2026-12-30T17:25:46.649894+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-30T17:25:46.964998+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

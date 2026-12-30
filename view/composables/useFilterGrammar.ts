@@ -82,6 +82,11 @@ export const GRAMMAR_KEYS: GrammarKeyMeta[] = [
 /** Keys that take yes or no. */
 const FLAG_KEYS = new Set(GRAMMAR_KEYS.filter((meta) => meta.values === 'flag').map((meta) => meta.key))
 
+/** Whether repeated exclusions of a key add up (`-status:done -status:todo`); a yes/no key keeps one value. */
+export function exclusionsAddUp(key: string): boolean {
+    return !FLAG_KEYS.has(key)
+}
+
 const ALIAS_INDEX: Record<string, GrammarKeyMeta> = (() => {
     const index: Record<string, GrammarKeyMeta> = Object.create(null) as Record<string, GrammarKeyMeta>
     for (const meta of GRAMMAR_KEYS) {
@@ -552,7 +557,7 @@ function parseToken(
             }
             const negated = `-${key}`
             const previous = filters[negated]
-            filters[negated] = previous && !FLAG_KEYS.has(key) ? `${previous},${value}` : value
+            filters[negated] = previous && exclusionsAddUp(key) ? `${previous},${value}` : value
             return
         }
     }

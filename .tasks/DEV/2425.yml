@@ -1,11 +1,11 @@
 title: A continued T3 job that stays in another provider's thread records the provider it named as fix_provider
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T17:08:00.361983+00:00
+modified: 2026-12-30T17:19:45.098967+00:00
 relationships:
   related:
   - DEV-2421
@@ -114,6 +114,31 @@ comments:
       result: failed
       reason: errors in files this branch doesn't touch, DEV-2436
     next: Review; at the merge, keep this branch's line in the docs/help/agent.md conflict
+- date: 2026-12-30T17:18:27.087879+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The fix does what the ticket asks, but its new slot check fails about one run in nine, and the merge runs it without retries. Read at `c559fe749`.
+
+    **Blocking**
+    - **Test fails at random:** `dev2425_a_continued_job_counts_for_the_threads_provider`, `crates/lotar-lib/tests/dev503_harness_jobs_test.rs:3265` ("the job's end gives its slot back"). It failed in 12 of 104 runs on this Mac, which was busy with other work. `TEST-1` on `codex` was still in `provider-slots.json`.
+      - **Cause:** `RunningJobSlot::drop` in `crates/lotar-agent/src/services/agent_job_service/process.rs` sets `worker_running = false` (line 565) before it calls `provider_gate::release` (line 571). `lotar agent run --wait` ends once `worker_running` is false (`job_settled`), so the process can exit before the slot is given back.
+      - **Effect outside the test:** small. The next slot check drops the slot of a process that has ended. `lotar serve` and the queue worker live on and do give it back.
+      - **Fix:** move the `release` call above the `JOB_REGISTRY.lock()` block that clears `worker_running`. In a scratch copy with only that change, the slot check failed in none of 168 runs. One of those runs failed in another way; its log was overwritten, so I don't know why. The next 96 runs, with logs kept, all passed. I ran only this one test with the change, so rerun the `dev503` tests and the queue and slot tests after it.
+      - The `wall-clock` test group is not enough: the order is wrong, not the load.
+
+    **Holds**
+    - Both findings of the last review are fixed: `slot.started` is renewed in `run.rs:380`, and the help names the fourth case.
+    - Both "Done when" points are met: `fix_provider`, the slot, usage limits and the retry all go to the thread's provider.
+    - The merge conflict is only in `docs/help/agent.md`, as the fix comment says: keep this branch's line ("in four cases").
+
+    **Checks I ran**
+    - `dev503` and `provider_gate` tests: 130 of 131 passed; the failure is the one above.
+    - `dev584` (19) and `dev626` (26), which the fix agent didn't run: all passed.
+    - `npm run lint`: ran to its end, no findings in the output I read.
+    - Not run: `npm run test:changed`, the full suites.
+  job: job-20261230T170545.944Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
@@ -132,6 +157,7 @@ tags:
 - health
 - spare
 - review-returned
+- review-returned-twice
 custom_fields:
   finding: agent:continue-fix-provider
 history:
@@ -226,4 +252,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb6c89c88b8a073849c867df08439c358a881d3b01c5139615ff286ad09e8a95
+- at: 2026-12-30T17:18:27.362326+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-blocked
+- at: 2026-12-30T17:18:35.058738+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-returned, review-blocked
+    new: health, spare, review-returned, review-returned-twice
+- at: 2026-12-30T17:19:45.098967+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
 fix_provider: claude
