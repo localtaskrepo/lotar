@@ -302,11 +302,12 @@ impl ReleaseService {
     /// (DEV-1038); deleted and archived tickets are skipped.
     fn fire_released(tasks_root: &Path, record: &ReleaseRecord) {
         let mut storage = Storage::new(tasks_root);
+        let [release_id, release_version, release_label, release_released_at] = crate::hooks::RELEASE_VARIABLES;
         let vars = [
-            ("release.id", record.id.to_string()),
-            ("release.version", record.release.version.clone()),
-            ("release.label", record.release.label.clone().unwrap_or_default()),
-            ("release.released_at", record.release.released_at.clone().unwrap_or_default()),
+            (release_id, record.id.to_string()),
+            (release_version, record.release.version.clone()),
+            (release_label, record.release.label.clone().unwrap_or_default()),
+            (release_released_at, record.release.released_at.clone().unwrap_or_default()),
         ];
         for (_, task) in Self::tasks_in(&storage, record.id) {
             if !task.archived && task.deleted_at.is_none() {

@@ -1,17 +1,18 @@
 title: 'Config page: searching settings for ''type aliases'' finds nothing, though the three alias lists are there'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T06:42:22.767166+00:00
-modified: 2026-12-30T08:11:25.084425+00:00
+modified: 2026-12-30T08:31:02.426185+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2370
   related:
   - DEV-2370
+  - DEV-1523
+  - DEV-2384
 comments:
 - date: 2026-12-30T06:46:36.724550+00:00
   author: claude
@@ -89,6 +90,47 @@ comments:
       reason: full suites run at merge
     next: Merge a0ee897cb
   job: job-20261230T080725.627Z-9
+- date: 2026-12-30T08:29:26.413605+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2372` is in `main`.
+
+    - Rebased `agent/DEV-2372` onto `main` (`bd3e67433d6f`): `0fe5eab93222`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `0fe5eab93222`: https://github.com/localtaskrepo/lotar/actions/runs/52709453040
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2372` onto `main` (`246407b3bd11`): `27d7f72ee68e`
+    - The CI run passed on `0fe5eab93222`, and the rebase onto `main` was clean: `27d7f72ee68e` landed without a new run
+    - Fast-forwarded `main` to `27d7f72ee68e`
+    - Amended the pending `.tasks` changes into the merged commit: `186224d900eb`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2384.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 186224d90
+      what: 'DEV-2372 Config page: searching settings for ''type aliases'' finds nothing, though the three alias lists are there'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52709453040, on `0fe5eab93222` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52709453040, on `0fe5eab93222` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52709453040, on `0fe5eab93222` before a clean rebase'
+- date: 2026-12-30T08:30:56.393116+00:00
+  author: automation
+  text: DEV-2372 is on main (`@localtaskrepo/lotar` at `186224d90`, `step lotar` at `186224d90`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 186224d900eba9af19f88da848094e822646f6e6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab728339be9d022c42d03208b903dab67bc4200627a8a5cb554d5203439d32be2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674e362a8a8148c2a3ded2da5ad520cb7afabc396d9804d078e8cc6777ea496c
@@ -111,6 +153,8 @@ references:
 - attachment: config-alias-search-picked-new-light-1920.8dba0d326f1b37db1eeeb828b6521d84.png
 - attachment: config-alias-search-picked-new-light-390.d4d9a2851a1d7cbfdb6216af38b38a28.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551cbe8dd89f86e8a8d2bf64e2150be8bcabcc0c9455d62a643ab6b040313137
+releases:
+- 34
 description: |-
   Searching the Config page for `type aliases` answers "No settings match.", in global and project scope, though **Type aliases** is on the page in the "Branch aliases" group. Seen in Chromium on `6ebe3c53e` (DEV-2370), and the same before it.
 
@@ -351,4 +395,48 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-30T08:29:27.936115+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-30T08:30:56.111033+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T08:30:56.674655+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T08:30:57.180516+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-30T08:30:58.374600+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T08:31:00.123578+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T08:31:00.362705+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-30T08:31:02.426185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2384"]}'
 fix_provider: claude

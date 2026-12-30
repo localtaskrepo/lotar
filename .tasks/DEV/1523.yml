@@ -1,11 +1,11 @@
 title: Release v0.18.0
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-21T08:33:06.308156+00:00
-modified: 2026-12-30T08:26:15.002742+00:00
+modified: 2026-12-30T08:37:51.331137+00:00
 due_date: 2026-12-28
 relationships:
   blocks:
@@ -630,6 +630,7 @@ relationships:
   - DEV-2376
   - DEV-2379
   - DEV-2377
+  - DEV-2372
 comments:
 - date: 2026-12-29T16:14:51.058142+00:00
   author: claude
@@ -665,6 +666,13 @@ comments:
     - key: wait
       label: Leave v0.18.0 for later
     recommended: normal-instance
+- date: 2026-12-30T08:37:51.000029+00:00
+  author: mallox
+  text: 'Answer: normal-instance (Run it on the normal instance)'
+  answer:
+    to: 2026-12-29T16:52:19.022524+00:00
+    choice:
+    - normal-instance
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A706dd128e0ada589a4fb70118861c696c2f1d9335c01cb3da3e84359a9a95ae2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d9b2bff83cd83ad0735739fe94ebc3ca364b48b91ba0f514a75b50bc8e9ef6
@@ -3880,4 +3888,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2377"]}'
+- at: 2026-12-30T08:30:56.670717+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2372"]}'
+- at: 2026-12-30T08:37:51.331137+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+  - field: assignee
+    old: mallox
+    new: '@fix'
 fix_provider: claude

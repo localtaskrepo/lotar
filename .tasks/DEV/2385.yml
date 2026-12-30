@@ -1,0 +1,41 @@
+title: Releases shows the previous project's backlog when switching projects during a backlog outage
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-30T08:34:24.896451+00:00
+modified: 2026-12-30T08:34:31.277526+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2384
+  related:
+  - DEV-2384
+description: |-
+  In Chromium on 3d84b5aea, load /releases?project=SPL with SPL-5 in the backlog. Fail only /api/releases/backlog with 503 and navigate in the same page to ?project=ABC. The heading and release rows switch to ABC. Despite the refresh warning the backlog still says "1 ticket" and offers SPL-5 for selection.
+
+  This predates DEV-2384. In view/pages/ReleasesList.vue:551-559 the project watcher resets the offset and selection but keeps the old rows. At 752-761 a failure keeps the previous total and loaded flag. Invalidate backlog data belonging to another project.
+
+  ## Done when
+  - [ ] After a failed project switch, no previous-project backlog rows, count or actions are shown. Retry loads the selected project's backlog.
+  - [ ] Same-project failed refresh still preserves valid selections. A regression test covers both cases.
+tags:
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T08:34:26.427253+00:00
+  actor: codex
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T08:34:27.116889+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T08:34:31.277526+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2384"]}'

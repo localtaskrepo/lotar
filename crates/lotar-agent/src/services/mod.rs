@@ -17,6 +17,7 @@ mod automation_condition_names;
 pub mod automation_matching;
 pub mod automation_service;
 pub mod automation_validation;
+mod automation_variable_names;
 #[cfg(feature = "machine")]
 pub mod budget_planner;
 pub mod check_gate;

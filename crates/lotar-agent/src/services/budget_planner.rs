@@ -872,14 +872,15 @@ fn plan_provider(
             .map(|(_, candidate)| candidate)
             .or_else(|| in_flight.first().copied());
         if let Some(target) = target {
+            let [plan_provider, plan_drift, plan_projected, plan_used, plan_end, plan_reset, plan_waiting] = crate::automation::template::PLAN_VARIABLES;
             let vars = [
-                ("plan.provider", name.to_string()),
-                ("plan.drift", kind.to_string()),
-                ("plan.projected", format!("{projected:.1}")),
-                ("plan.used", format!("{used:.1}")),
-                ("plan.end", format!("{end:.1}")),
-                ("plan.reset", reset.to_string()),
-                ("plan.waiting", still_waiting.to_string()),
+                (plan_provider, name.to_string()),
+                (plan_drift, kind.to_string()),
+                (plan_projected, format!("{projected:.1}")),
+                (plan_used, format!("{used:.1}")),
+                (plan_end, format!("{end:.1}")),
+                (plan_reset, reset.to_string()),
+                (plan_waiting, still_waiting.to_string()),
             ];
             let mut storage = Storage::new(&target.folder);
             if let Err(err) = crate::services::automation_service::AutomationService::apply_task_event(

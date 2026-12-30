@@ -15,24 +15,17 @@ use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_S
 use crate::utils::effort::parse_effort;
 use crate::utils::fields::is_reserved_field;
 use crate::utils::text_search::typo_distance;
-use std::cell::OnceCell;
+use std::cell::{LazyCell, OnceCell};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Add a warning for each unknown condition name and unreadable effort of the
-/// rules in `file`, the file of `project` (else the repository's, whose rules
-/// run for every project).
-pub(crate) fn warn_conditions_that_never_match(
-    tasks_dir: &Path,
-    project: Option<&str>,
+/// rules in `file`.
+pub(crate) fn warn_conditions_that_never_match<'a>(
+    scope: &LazyCell<Scope<'a>, impl FnOnce() -> Scope<'a>>,
     file: &AutomationFile,
-    config: &ResolvedConfig,
     result: &mut ValidationResult,
 ) {
-    if file.automation.rules().iter().all(|rule| rule.when.is_none()) {
-        return;
-    }
-    let scope = Scope::new(tasks_dir, project, config);
     for (index, rule) in file.automation.rules().iter().enumerate() {
         let mut problems = BTreeSet::new();
         if let Some(group) = rule.when.as_ref() {
@@ -46,7 +39,7 @@ pub(crate) fn warn_conditions_that_never_match(
 }
 
 /// The custom fields the rules of a scope can name.
-struct Scope<'a> {
+pub(crate) struct Scope<'a> {
     project: Option<&'a str>,
     /// The task folders whose tickets the rules run for.
     folders: Vec<PathBuf>,
@@ -60,7 +53,8 @@ struct Scope<'a> {
 }
 
 impl<'a> Scope<'a> {
-    fn new(tasks_dir: &Path, project: Option<&'a str>, config: &ResolvedConfig) -> Self {
+    /// The scope of `project`'s rules, else of the repository's, which run for every project.
+    pub(crate) fn new(tasks_dir: &Path, project: Option<&'a str>, config: &ResolvedConfig) -> Self {
         let own = [FINDING_FIELD, FINDING_SEEN_FIELD, FINDING_BUNDLE_FIELD].map(str::to_string);
         let mut scope = Self { project, folders: vec![tasks_dir.to_path_buf()], declared: BTreeSet::from(own), open: false, used: OnceCell::new() };
         scope.declare(config);
@@ -166,7 +160,17 @@ impl<'a> Scope<'a> {
         Some(format!("'{name}' is {what}, so the condition never matches{hint}"))
     }
 
-    fn is_declared(&self, name: &str) -> bool {
+    /// Whether a ticket of the scope can have the custom field `name`.
+    pub(crate) fn allows(&self, name: &str) -> bool {
+        self.open || self.is_declared(name)
+    }
+
+    /// The declared custom field `name` most likely means, if any is close.
+    pub(crate) fn closest_declared(&self, name: &str) -> Option<&str> {
+        closest(name, self.declared.iter().map(String::as_str))
+    }
+
+    pub(crate) fn is_declared(&self, name: &str) -> bool {
         self.declared.iter().any(|declared| declared.eq_ignore_ascii_case(name))
     }
 
@@ -209,8 +213,10 @@ fn closest_field(name: &str) -> Option<&'static str> {
 }
 
 fn closest<'n>(name: &str, names: impl Iterator<Item = &'n str>) -> Option<&'n str> {
-    names
-        .filter_map(|candidate| typo_distance(name, candidate).map(|distance| (distance, candidate)))
-        .min_by_key(|(distance, _)| *distance)
-        .map(|(_, name)| name)
+    nearest(name, names).map(|(_, name)| name)
+}
+
+/// The one of `names` that `name` is likely a typo of, with the mistakes between them.
+pub(crate) fn nearest<'n>(name: &str, names: impl Iterator<Item = &'n str>) -> Option<(usize, &'n str)> {
+    names.filter_map(|candidate| typo_distance(name, candidate).map(|distance| (distance, candidate))).min_by_key(|(distance, _)| *distance)
 }

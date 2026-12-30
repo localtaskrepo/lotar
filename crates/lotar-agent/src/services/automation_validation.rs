@@ -36,38 +36,10 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         if let Some(group) = rule.when.as_ref() {
             validate_condition_group(group, config, &mut result);
         }
-        // Legacy catch-all
-        validate_action(rule.on.start.as_ref(), (&name, "start"), config, &mut result);
-        // Ticket events
-        validate_action(rule.on.created.as_ref(), (&name, "created"), config, &mut result);
-        validate_action(rule.on.updated.as_ref(), (&name, "updated"), config, &mut result);
-        validate_action(rule.on.assigned.as_ref(), (&name, "assigned"), config, &mut result);
-        validate_action(rule.on.commented.as_ref(), (&name, "commented"), config, &mut result);
-        validate_action(rule.on.sprint_changed.as_ref(), (&name, "sprint_changed"), config, &mut result);
-        validate_action(rule.on.release_changed.as_ref(), (&name, "release_changed"), config, &mut result);
-        validate_action(rule.on.archived.as_ref(), (&name, "archived"), config, &mut result);
-        validate_action(rule.on.unarchived.as_ref(), (&name, "unarchived"), config, &mut result);
-        validate_action(rule.on.deleted.as_ref(), (&name, "deleted"), config, &mut result);
-        validate_action(rule.on.restored.as_ref(), (&name, "restored"), config, &mut result);
-        validate_action(rule.on.moved.as_ref(), (&name, "moved"), config, &mut result);
-        validate_action(rule.on.sprint_started.as_ref(), (&name, "sprint_started"), config, &mut result);
-        validate_action(rule.on.sprint_closed.as_ref(), (&name, "sprint_closed"), config, &mut result);
-        validate_action(rule.on.released.as_ref(), (&name, "released"), config, &mut result);
-        // Job events
-        validate_action(rule.on.job_started.as_ref(), (&name, "job_started"), config, &mut result);
-        validate_action(rule.on.job_completed.as_ref(), (&name, "job_completed"), config, &mut result);
-        validate_action(rule.on.job_failed.as_ref(), (&name, "job_failed"), config, &mut result);
-        validate_action(rule.on.job_cancelled.as_ref(), (&name, "job_cancelled"), config, &mut result);
-        validate_action(rule.on.job_paused.as_ref(), (&name, "job_paused"), config, &mut result);
-        // Started on purpose (DEV-241)
-        validate_action(rule.on.manual.as_ref(), (&name, "manual"), config, &mut result);
-        validate_action(rule.on.unblocked.as_ref(), (&name, "unblocked"), config, &mut result);
-        validate_action(rule.on.plan_drift.as_ref(), (&name, "plan_drift"), config, &mut result);
-        validate_action(rule.on.queue_stall.as_ref(), (&name, "queue_stall"), config, &mut result);
-        validate_action(rule.on.queue_moving.as_ref(), (&name, "queue_moving"), config, &mut result);
-        validate_action(rule.on.agent_anomaly.as_ref(), (&name, "agent_anomaly"), config, &mut result);
+        for (event, action) in rule.on.by_event() {
+            validate_action(action, (&name, event), config, &mut result);
+        }
         // Before an update is saved (DEV-955): `refuse` there and only there.
-        validate_action(rule.on.updating.as_ref(), (&name, "updating"), config, &mut result);
         let updating = rule.on.updating.as_ref();
         if updating.is_none() && has_actor_condition(rule) {
             result.add_error(ValidationError::warning(
@@ -215,10 +187,7 @@ fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, c
     }
 }
 
-fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str), config: &ResolvedConfig, result: &mut ValidationResult) {
-    let Some(action) = action else {
-        return;
-    };
+fn validate_action(action: &AutomationAction, (rule, event): (&str, &str), config: &ResolvedConfig, result: &mut ValidationResult) {
     if let Some(set) = action.set.as_ref() {
         let plan = SetPlan::parse(set, config, str::to_string);
         for (field, value) in plan.rejected {

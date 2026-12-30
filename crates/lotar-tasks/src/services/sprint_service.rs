@@ -481,11 +481,12 @@ impl SprintService {
         if events.is_empty() {
             return;
         }
+        let [sprint_id, sprint_label, sprint_started_at, sprint_closed_at] = crate::hooks::SPRINT_VARIABLES;
         let vars = [
-            ("sprint.id", after.id.to_string()),
-            ("sprint.label", after.sprint.plan.as_ref().and_then(|plan| plan.label.clone()).unwrap_or_default()),
-            ("sprint.started_at", stamp(&after.sprint, false).unwrap_or_default()),
-            ("sprint.closed_at", stamp(&after.sprint, true).unwrap_or_default()),
+            (sprint_id, after.id.to_string()),
+            (sprint_label, after.sprint.plan.as_ref().and_then(|plan| plan.label.clone()).unwrap_or_default()),
+            (sprint_started_at, stamp(&after.sprint, false).unwrap_or_default()),
+            (sprint_closed_at, stamp(&after.sprint, true).unwrap_or_default()),
         ];
         let tickets: Vec<String> = Self::load_tasks_for_record(storage, after).into_iter().filter(|(_, task)| !task.archived).map(|(id, _)| id).collect();
         for event in events {

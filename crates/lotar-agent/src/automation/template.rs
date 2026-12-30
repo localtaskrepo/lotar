@@ -1,6 +1,111 @@
 use crate::api_types::TaskDTO;
+use crate::hooks::{RELEASE_VARIABLES, SPRINT_VARIABLES};
 use crate::services::automation_service::AutomationJobContext;
 use std::collections::{BTreeMap, HashMap};
+
+/// The variables of a ticket, under `ticket.` and `previous.`. The tests
+/// compare these tables with what a [`TemplateContext`] provides, and events
+/// with values of their own take the names from here (DEV-2382).
+const TASK_VARIABLES: [&str; 14] = [
+    "id",
+    "title",
+    "status",
+    "priority",
+    "type",
+    "assignee",
+    "reporter",
+    "description",
+    "due_date",
+    "effort",
+    "tags",
+    "open_questions",
+    "relationships.parent",
+    "relationships.duplicate_of",
+];
+/// The lists of a ticket with the fields of their items.
+const TASK_LISTS: [(&str, &[&str]); 11] = [
+    ("tags", &[]),
+    ("acceptance_criteria", &[]),
+    ("sprints", &[]),
+    ("releases", &[]),
+    ("relationships.depends_on", &[]),
+    ("relationships.blocks", &[]),
+    ("relationships.related", &[]),
+    ("relationships.children", &[]),
+    ("relationships.fixes", &[]),
+    ("comments", &["text", "date", "author"]),
+    ("references", &["code", "link", "file", "attachment", "jira", "github"]),
+];
+const COMMENT_VARIABLES: [&str; 6] = ["comment.text", "comment.author", "comment.choice", "comment.note", "comment.review", "comment.commit"];
+const AGENT_VARIABLES: [&str; 11] = [
+    "agent.job_id",
+    "agent.runner",
+    "agent.profile",
+    "agent.worktree_path",
+    "agent.worktree_branch",
+    "agent.provider",
+    "agent.usage",
+    "agent.cost_usd",
+    "agent.input_tokens",
+    "agent.output_tokens",
+    "agent.turns",
+];
+const UNBLOCKED_VARIABLES: [&str; 2] = ["unblocked.by", "unblocked.ids"];
+const UNBLOCKED_LIST: (&str, &[&str]) = ("unblocked.by", &["id", "title", "status"]);
+pub(crate) const PLAN_VARIABLES: [&str; 7] = ["plan.provider", "plan.drift", "plan.projected", "plan.used", "plan.end", "plan.reset", "plan.waiting"];
+pub(crate) const STALL_VARIABLES: [&str; 5] = ["stall.since", "stall.minutes", "stall.running", "stall.queued", "stall.waits"];
+pub(crate) const ANOMALY_VARIABLES: [&str; 5] = ["anomaly.kind", "anomaly.subject", "anomaly.count", "anomaly.usual", "anomaly.text"];
+/// The prefixes a ticket's variables stand under.
+pub(crate) const TASK_PREFIXES: [&str; 2] = ["ticket", "previous"];
+
+/// Every plain variable an event can give a rule.
+pub(crate) fn variable_names() -> impl Iterator<Item = String> {
+    let events: [&[&str]; 8] = [
+        &COMMENT_VARIABLES,
+        &AGENT_VARIABLES,
+        &UNBLOCKED_VARIABLES,
+        &SPRINT_VARIABLES,
+        &RELEASE_VARIABLES,
+        &PLAN_VARIABLES,
+        &STALL_VARIABLES,
+        &ANOMALY_VARIABLES,
+    ];
+    let of_task = TASK_PREFIXES.into_iter().flat_map(|prefix| TASK_VARIABLES.map(|name| format!("{prefix}.{name}")));
+    of_task.chain(events.into_iter().flatten().map(ToString::to_string))
+}
+
+/// Every list an event can give a rule, with the fields of its items.
+pub(crate) fn list_names() -> impl Iterator<Item = (String, &'static [&'static str])> {
+    let of_task = TASK_PREFIXES.into_iter().flat_map(|prefix| TASK_LISTS.map(|(name, fields)| (format!("{prefix}.{name}"), fields)));
+    of_task.chain([(UNBLOCKED_LIST.0.to_string(), UNBLOCKED_LIST.1)])
+}
+
+/// A list variable as written, such as `ticket.comments[-1].text`.
+pub(crate) struct ListKey<'a> {
+    pub(crate) list: &'a str,
+    pub(crate) selector: &'a str,
+    pub(crate) field: Option<&'a str>,
+}
+
+/// What a [`ListKey`]'s selector picks.
+pub(crate) enum Selection {
+    All,
+    Item(i64),
+}
+
+impl<'a> ListKey<'a> {
+    pub(crate) fn parse(key: &'a str) -> Option<Self> {
+        let (list, rest) = key.split_once('[')?;
+        let (selector, rest) = rest.split_once(']')?;
+        let field = if rest.is_empty() { None } else { Some(rest.strip_prefix('.')?) };
+        Some(Self { list, selector: selector.trim(), field })
+    }
+
+    /// `None` for a selector that is neither `*` nor a number.
+    pub(crate) fn selection(&self) -> Option<Selection> {
+        if self.selector == "*" { Some(Selection::All) } else { self.selector.parse().ok().map(Selection::Item) }
+    }
+}
 
 /// Context for expanding `${{...}}` template variables in automation config strings.
 ///
@@ -167,25 +272,16 @@ impl TemplateContext {
         if let Some((prefix, name)) = key.split_once(".field:") {
             return crate::utils::custom_fields::find_value(self.custom_fields.get(prefix)?, name).cloned();
         }
-        let open = key.find('[')?;
-        let close = open + key[open..].find(']')?;
-        let list = self.lists.get(&key[..open])?;
-        let selector = key[open + 1..close].trim();
-        let rest = &key[close + 1..];
-        let field = match rest.strip_prefix('.') {
-            Some(field) => Some(field),
-            None if rest.is_empty() => None,
-            None => return None,
-        };
-        let read = |item: &ListItem| match field {
+        let key = ListKey::parse(key)?;
+        let list = self.lists.get(key.list)?;
+        let read = |item: &ListItem| match key.field {
             None => Some(item.value.clone()),
             Some(name) => item.fields.get(name).cloned(),
         };
-        if selector == "*" {
-            let values: Vec<String> = list.iter().filter_map(read).collect();
-            return Some(values.join(", "));
-        }
-        let index: i64 = selector.parse().ok()?;
+        let index = match key.selection()? {
+            Selection::All => return Some(list.iter().filter_map(read).collect::<Vec<_>>().join(", ")),
+            Selection::Item(index) => index,
+        };
         let position = if index < 0 { list.len().checked_sub(index.unsigned_abs() as usize)? } else { index as usize };
         list.get(position).and_then(read)
     }
@@ -297,6 +393,10 @@ impl TemplateContext {
     /// to expand. Quoting values instead could not work: a value spliced
     /// into a quoted or nested script is parsed again as code.
     pub fn expand_for_shell(&self, input: &str) -> ShellExpansion {
+        Self::expand_shell_with(input, |key| self.lookup(key))
+    }
+
+    fn expand_shell_with(input: &str, mut lookup: impl FnMut(&str) -> Option<String>) -> ShellExpansion {
         #[derive(Clone, Copy, PartialEq)]
         enum Quote {
             None,
@@ -314,7 +414,7 @@ impl TemplateContext {
             {
                 let key = rest[3..3 + end].trim().to_string();
                 rest = &rest[3 + end + 2..];
-                let Some(value) = self.lookup(&key) else {
+                let Some(value) = lookup(&key) else {
                     continue; // Unknown key → empty string
                 };
                 let index = match keys.iter().position(|k| *k == key) {
@@ -408,13 +508,33 @@ impl TemplateContext {
     }
 }
 
+/// The variables [`TemplateContext::expand`] looks up in `input`.
+pub(crate) fn variables_in(input: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    replace_placeholders(input, |key, _| {
+        keys.push(key.to_string());
+        None
+    });
+    keys
+}
+
+/// The variables [`TemplateContext::expand_for_shell`] looks up in `script`.
+pub(crate) fn variables_in_shell(script: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    TemplateContext::expand_shell_with(script, |key| {
+        keys.push(key.to_string());
+        None
+    });
+    keys
+}
+
 fn is_ticket_key(key: &str) -> bool {
     key.starts_with("ticket.")
 }
 
 /// Replace each `${{key}}` in `input` with what `value` returns for the
 /// trimmed key and the whole placeholder; `None` drops the placeholder.
-fn replace_placeholders(input: &str, value: impl Fn(&str, &str) -> Option<String>) -> String {
+fn replace_placeholders(input: &str, mut value: impl FnMut(&str, &str) -> Option<String>) -> String {
     let mut result = String::with_capacity(input.len());
     let mut rest = input;
     while let Some(start) = rest.find("${{") {
@@ -456,7 +576,7 @@ fn custom_field_to_string(value: &crate::types::CustomFieldValue) -> String {
 
 /// Template keys provided by the triggering event rather than the task.
 fn is_event_only_key(key: &str) -> bool {
-    ["previous.", "comment.", "agent.", "unblocked.", "sprint.", "release.", "plan.", "anomaly."].iter().any(|prefix| key.starts_with(prefix))
+    ["previous.", "comment.", "agent.", "unblocked.", "sprint.", "release.", "plan.", "stall.", "anomaly."].iter().any(|prefix| key.starts_with(prefix))
 }
 
 #[cfg(test)]
@@ -540,6 +660,67 @@ mod tests {
         let ctx = TemplateContext::new().with_job(Some(&job));
         assert_eq!(ctx.expand("${{agent.cost_usd}} / ${{agent.input_tokens}} / ${{agent.output_tokens}} / ${{agent.turns}}"), "0.0123 / 1200 / 300 / 3");
         assert_eq!(ctx.expand("${{agent.usage}}"), "1,200 tokens in, 300 out · $0.0123 · 3 turns");
+    }
+
+    /// DEV-2382: the names rule files are checked against are the ones the expansion knows.
+    #[test]
+    fn the_name_tables_match_what_the_expansion_provides() {
+        use std::collections::BTreeSet;
+        let mut task = serde_json::to_value(task_with_lists()).unwrap();
+        for field in ["assignee", "reporter", "description", "due_date", "effort"] {
+            task[field] = "x".into();
+        }
+        task["relationships"]["duplicate_of"] = "WEB-9".into();
+        let reference = ["code", "link", "file", "attachment", "jira", "github"].map(|name| (name.to_string(), serde_json::Value::from("x")));
+        task["references"] = vec![serde_json::Value::Object(reference.into_iter().collect())].into();
+        let task: TaskDTO = serde_json::from_value(task).unwrap();
+        let job = AutomationJobContext {
+            job_id: "job-1".to_string(),
+            runner: "claude".to_string(),
+            agent: Some("fix".to_string()),
+            worktree_path: Some("/w".to_string()),
+            worktree_branch: Some("b".to_string()),
+            usage: Some(crate::api_types::AgentJobUsage {
+                input_tokens: Some(1),
+                output_tokens: Some(1),
+                cost_usd: Some(1.0),
+                turns: Some(1),
+                ..Default::default()
+            }),
+            assignee_at_start: Some("x".to_string()),
+            error: Some("x".to_string()),
+            provider: Some("claude".to_string()),
+            pause: Some("disk".to_string()),
+        };
+        let comment: crate::types::TaskComment = serde_json::from_value(serde_json::json!({
+            "date": "2026-10-01", "author": "ann", "text": "x",
+            "answer": { "to": "1", "choice": ["a"], "note": "n" },
+            "review": { "verdict": "pass", "commit": "abc" }
+        }))
+        .unwrap();
+        let prerequisite = Prerequisite { id: "WEB-1".to_string(), title: "One".to_string(), status: "Done".to_string() };
+        let ctx =
+            TemplateContext::from_task(&task).with_previous(Some(&task)).with_job(Some(&job)).with_comment(Some(&comment)).with_unblocked(&[prerequisite]);
+
+        // The events with values of their own take their names from the tables.
+        let own = |name: &String| ["sprint.", "release.", "plan.", "stall.", "anomaly."].iter().any(|prefix| name.starts_with(prefix));
+        let known: BTreeSet<String> = variable_names().filter(|name| !own(name)).collect();
+        assert_eq!(known, ctx.vars.keys().cloned().collect());
+
+        let known: BTreeMap<String, BTreeSet<&str>> = list_names().map(|(name, fields)| (name, fields.iter().copied().collect())).collect();
+        let provided = ctx.lists.iter().map(|(name, items)| (name.clone(), items.iter().flat_map(|item| item.fields.keys().copied()).collect()));
+        assert_eq!(known, provided.collect());
+    }
+
+    #[test]
+    fn a_preview_keeps_every_event_value_unexpanded() {
+        let ctx = TemplateContext::from_task(&task_with_lists());
+        for name in variable_names().filter(|name| !name.starts_with("ticket.")) {
+            let mut unresolved = Vec::new();
+            let text = format!("${{{{{name}}}}}");
+            assert_eq!(ctx.expand_preview(&text, &mut unresolved), text);
+            assert_eq!(unresolved, [name]);
+        }
     }
 
     #[test]

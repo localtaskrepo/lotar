@@ -329,12 +329,13 @@ fn fire(event: AutomationEvent, target: &Target, look: &Look, since_ms: Option<i
         .collect::<Vec<_>>()
         .join(", ");
     let minutes = since_ms.map(|since| (look.at_ms - since) / 60_000).unwrap_or_default();
+    let [stall_since, stall_minutes, stall_running, stall_queued, stall_waits] = crate::automation::template::STALL_VARIABLES;
     let vars = [
-        ("stall.since", since_ms.map(timestamp).unwrap_or_default()),
-        ("stall.minutes", minutes.to_string()),
-        ("stall.running", look.running.to_string()),
-        ("stall.queued", look.queued.to_string()),
-        ("stall.waits", waits),
+        (stall_since, since_ms.map(timestamp).unwrap_or_default()),
+        (stall_minutes, minutes.to_string()),
+        (stall_running, look.running.to_string()),
+        (stall_queued, look.queued.to_string()),
+        (stall_waits, waits),
     ];
     if let Err(err) = AutomationService::apply_task_event(&mut storage, event, &task, None, &vars) {
         eprintln!("[lotar][warn] The {event} rules on {} failed: {err}", target.ticket);

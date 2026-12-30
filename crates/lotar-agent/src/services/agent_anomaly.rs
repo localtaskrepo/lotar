@@ -128,12 +128,13 @@ pub fn check_job_start(tasks_dir: &Path, ticket_id: &str, profile: Option<&str>)
     };
     for odd in fresh {
         let subject = odd.profile.clone().or_else(|| odd.ticket_id.clone()).unwrap_or_default();
+        let [anomaly_kind, anomaly_subject, anomaly_count, anomaly_usual, anomaly_text] = crate::automation::template::ANOMALY_VARIABLES;
         let vars = [
-            ("anomaly.kind", odd.kind.clone()),
-            ("anomaly.subject", subject),
-            ("anomaly.count", odd.count.to_string()),
-            ("anomaly.usual", odd.usual.map(|usual| format!("{usual:.1}")).unwrap_or_default()),
-            ("anomaly.text", odd.text.clone()),
+            (anomaly_kind, odd.kind.clone()),
+            (anomaly_subject, subject),
+            (anomaly_count, odd.count.to_string()),
+            (anomaly_usual, odd.usual.map(|usual| format!("{usual:.1}")).unwrap_or_default()),
+            (anomaly_text, odd.text.clone()),
         ];
         if let Err(err) = AutomationService::apply_task_event(&mut storage, AutomationEvent::AgentAnomaly, &task, None, &vars) {
             eprintln!("[lotar][warn] The agent_anomaly rules on {ticket_id} failed: {err}");

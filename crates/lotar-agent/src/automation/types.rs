@@ -247,37 +247,42 @@ impl AutomationRuleActions {
 
     /// The rule's actions in the order its events are listed above.
     pub fn actions(&self) -> impl Iterator<Item = &AutomationAction> {
+        self.by_event().map(|(_, action)| action)
+    }
+
+    /// Every action with the name of its event.
+    pub fn by_event(&self) -> impl Iterator<Item = (&'static str, &AutomationAction)> {
         [
-            &self.start,
-            &self.created,
-            &self.updated,
-            &self.assigned,
-            &self.commented,
-            &self.sprint_changed,
-            &self.release_changed,
-            &self.archived,
-            &self.unarchived,
-            &self.deleted,
-            &self.restored,
-            &self.moved,
-            &self.sprint_started,
-            &self.sprint_closed,
-            &self.released,
-            &self.job_started,
-            &self.job_completed,
-            &self.job_failed,
-            &self.job_cancelled,
-            &self.job_paused,
-            &self.manual,
-            &self.unblocked,
-            &self.plan_drift,
-            &self.queue_stall,
-            &self.queue_moving,
-            &self.agent_anomaly,
-            &self.updating,
+            ("start", &self.start),
+            ("created", &self.created),
+            ("updated", &self.updated),
+            ("assigned", &self.assigned),
+            ("commented", &self.commented),
+            ("sprint_changed", &self.sprint_changed),
+            ("release_changed", &self.release_changed),
+            ("archived", &self.archived),
+            ("unarchived", &self.unarchived),
+            ("deleted", &self.deleted),
+            ("restored", &self.restored),
+            ("moved", &self.moved),
+            ("sprint_started", &self.sprint_started),
+            ("sprint_closed", &self.sprint_closed),
+            ("released", &self.released),
+            ("job_started", &self.job_started),
+            ("job_completed", &self.job_completed),
+            ("job_failed", &self.job_failed),
+            ("job_cancelled", &self.job_cancelled),
+            ("job_paused", &self.job_paused),
+            ("manual", &self.manual),
+            ("unblocked", &self.unblocked),
+            ("plan_drift", &self.plan_drift),
+            ("queue_stall", &self.queue_stall),
+            ("queue_moving", &self.queue_moving),
+            ("agent_anomaly", &self.agent_anomaly),
+            ("updating", &self.updating),
         ]
         .into_iter()
-        .flatten()
+        .filter_map(|(event, action)| Some((event, action.as_ref()?)))
     }
 }
 

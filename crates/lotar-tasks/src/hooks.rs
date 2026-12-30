@@ -114,6 +114,12 @@ pub enum TaskEvent {
     Released,
 }
 
+/// The template variables of the sprint events. The code that fires an event
+/// and the check of rule files (DEV-2382) both take the names from here.
+pub const SPRINT_VARIABLES: [&str; 4] = ["sprint.id", "sprint.label", "sprint.started_at", "sprint.closed_at"];
+/// The template variables of `released`.
+pub const RELEASE_VARIABLES: [&str; 4] = ["release.id", "release.version", "release.label", "release.released_at"];
+
 thread_local! {
     static TASK_EVENTS_PAUSED: Cell<bool> = const { Cell::new(false) };
 }

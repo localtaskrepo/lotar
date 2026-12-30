@@ -2021,7 +2021,9 @@ fn resolve_action_for_event_with_fallback(on: &crate::automation::types::Automat
 /// Check the automation file of a scope, `config` being the scope's.
 fn validate_file(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, config: &ResolvedConfig) -> ValidationResult {
     let mut result = validate_rules(file, config);
-    crate::services::automation_condition_names::warn_conditions_that_never_match(tasks_dir, project, file, config, &mut result);
+    let scope = std::cell::LazyCell::new(|| crate::services::automation_condition_names::Scope::new(tasks_dir, project, config));
+    crate::services::automation_condition_names::warn_conditions_that_never_match(&scope, file, &mut result);
+    crate::services::automation_variable_names::warn_unknown_variables(&scope, file, config, &mut result);
     result
 }
 
@@ -4466,7 +4468,7 @@ fn apply_sprint_action(storage: &mut Storage, task_id: &str, sprint_ref: &str, a
 
 /// A comment action's text and question with their `${{...}}` templates
 /// filled in: the text and each option's label (DEV-852).
-fn expand_comment(comment: &AutomationComment, mut expand: impl FnMut(&str) -> String) -> (String, Option<crate::types::CommentQuestion>) {
+pub(crate) fn expand_comment(comment: &AutomationComment, mut expand: impl FnMut(&str) -> String) -> (String, Option<crate::types::CommentQuestion>) {
     let text = expand(comment.text());
     let question = comment.question().cloned().map(|mut question| {
         for option in &mut question.options {

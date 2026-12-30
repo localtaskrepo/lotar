@@ -1,17 +1,23 @@
 title: Releases page shows zero tickets when loading a release fails
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-30T08:05:21.268396+00:00
-modified: 2026-12-30T08:28:27.549528+00:00
+modified: 2026-12-30T08:34:57.253657+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - local:LOCA-1694
+  blocks:
+  - DEV-2385
   related:
   - DEV-2377
   - DEV-2376
+  - DEV-2372
+  - DEV-2379
+  - DEV-2385
 comments:
 - date: 2026-12-30T08:16:43.646151+00:00
   author: claude
@@ -186,6 +192,68 @@ comments:
     - `lotar agent logs job-20261230T082318.450Z-16` shows a refused connection to port 3773, then runner exit 1.
     - The reviewer continued and passed `3d84b5aea` in comment 8. The workflow resumes when the prerequisite closes.
   job: job-20261230T082658.154Z-15
+- date: 2026-12-30T08:31:02.124335+00:00
+  author: claude
+  text: |-
+    Ready to merge: the T3 runner problem is over (LOCA-1694), and there was nothing left to change
+
+    - **Review:** comment 8 passed `3d84b5aea`, which is still this branch's only commit. I changed no code, so that review still applies.
+    - **Comment 6** asked whether to review again after the runner failed. That review did finish, one minute later.
+    - **Main has moved** by DEV-2372, DEV-2376, DEV-2377 and DEV-2379. DEV-2377 changed `view/utils/breakdown.ts`, which the Releases page uses for its hover breakdown. I tried this branch with main's version of that file and the ones it changed with it, then put the branch's own files back.
+    - **Done when:** all three points are met.
+  report:
+    commits:
+    - hash: 3d84b5aea
+      what: unchanged, the commit the review passed
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflicts
+    - command: ReleasesList and breakdown unit specs with main's versions of the shared files
+      result: passed
+      reason: 41 tests
+    - command: vue-tsc with main's versions of the shared files
+      result: passed
+    - command: lint and test:changed
+      result: not_run
+      reason: not repeated, they passed on this same commit
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge 3d84b5aea
+  job: job-20261230T083016.902Z-21
+- date: 2026-12-30T08:31:17.324079+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261230T083112.788Z-23
+- date: 2026-12-30T08:34:46.464727+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `3d84b5aea` against `main`, recent file history, related tickets, help and prior findings. Setup and test merge passed. Six regression cases failed with main’s `ReleasesList.vue`, including false empty and hidden selection.
+    - Chromium showed `Count unknown` and Retry restored 3 open and 1 done. Cached rows carried a warning. The empty release stayed empty.
+    - Previous blocker resolved. With backlog 503 and `SPL-1` gone, only `SPL-2` and `SPL-5` stayed selected. The unit test also checks the Bulk Add payload.
+    - Inspected 48 attachments and 24 fresh shots in both themes at 390, 1440 and 1920. At 390 Retry was on the card with no sideways overflow.
+    - Filed pre-existing project-switch issue as DEV-2385. With only the backlog down, `view/pages/ReleasesList.vue:551-559,752-761` keeps the previous project’s backlog. It should invalidate those rows on project change.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 35 unit and 23 smoke
+    - command: Combined tree ReleasesList and breakdown specs plus vue-tsc
+      result: passed
+      reason: 41 tests
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    - command: Lighthouse
+      result: not_run
+      reason: used Chromium role locators
+    next: Merge 3d84b5aea. DEV-2385 follows separately.
+  job: job-20261230T083119.042Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738
 - attachment: releases-backlog-failed-after-dark-1440.5f6f31208824ece34bd99551050deb65.png
@@ -239,6 +307,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89c3d686bf6df276da88ce969f4f6d71663b8ddf6e043acf6c6f1bdc83eaf0b8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accd7765b661609a86dee293b7e509c94f490009b5516ab8c972431993c769df6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35bd086a1c26a6f0f6fe9b2bd352a627b621278e3678e3f80ce436440430c7d2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4f8c4b39a01adf5a12014556093325e43a16923ecffac22baf5dd3ebfcc83aa
 description: |-
   On a cold /releases?project=SPL in Chromium, a release with four open tickets showed “0 open · 0 done” and “No Spelling tickets in this release” when only /api/releases/get returned 503, 429 or disconnected. The release list and backlog loaded normally.
 
@@ -252,7 +321,6 @@ tags:
 - ui
 - spare
 - review-returned
-- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -412,4 +480,74 @@ history:
     new: Blocked
   - field: assignee
     old: '@triage'
+- at: 2026-12-30T08:28:28.895753+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, review-returned, triaged
+    new: ui, spare, review-returned
+- at: 2026-12-30T08:30:14.937675+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-30T08:30:15.508144+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T08:31:02.427052+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2372","DEV-2379"]}'
+- at: 2026-12-30T08:31:12.317020+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T08:31:18.475489+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T08:31:24.039221+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4f8c4b39a01adf5a12014556093325e43a16923ecffac22baf5dd3ebfcc83aa
+- at: 2026-12-30T08:34:25.438431+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2385"]}'
+- at: 2026-12-30T08:34:31.276803+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2385"]}'
+- at: 2026-12-30T08:34:56.947778+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, review-passed
+- at: 2026-12-30T08:34:57.253657+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-returned, review-passed
+    new: ui, spare, review-returned
 fix_provider: claude
