@@ -68,7 +68,7 @@ interface SearchResult {
 }
 
 const MAX_RESULTS = 12
-const SETTINGS = '.cfg-toggle, .field, .config-group'
+const SETTINGS = '.cfg-toggle, .field, .config-group, .alias-section'
 const listId = `config-search-${useId()}`
 const inputRef = ref<HTMLInputElement | null>(null)
 const query = ref('')
@@ -121,6 +121,9 @@ function collect(): Omit<SearchResult, 'rank'>[] {
     } else if (element.classList.contains('config-group')) {
       label = ownText(element.querySelector('.config-group__titles h3'))
       detail = ownText(element.querySelector('.config-group__description'))
+    } else if (element.classList.contains('alias-section')) {
+      label = ownText(element.querySelector('.alias-title h4'))
+      detail = ''
     } else {
       label = ownText(fieldLabel(element))
       detail = ownText(element.querySelector(':scope > .field-hint'))

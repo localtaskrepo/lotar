@@ -1,13 +1,14 @@
 title: Releases page shows zero tickets when loading a release fails
-status: InProgress
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
 created: 2026-12-30T08:05:21.268396+00:00
-modified: 2026-12-30T08:20:10.544874+00:00
+modified: 2026-12-30T08:28:27.549528+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - local:LOCA-1694
   related:
   - DEV-2377
   - DEV-2376
@@ -93,6 +94,98 @@ comments:
       reason: inspected accessibility tree
     next: Prune selections after partial refresh and add a regression test.
   job: job-20261230T081728.156Z-12
+- date: 2026-12-30T08:23:03.810351+00:00
+  author: claude
+  text: |-
+    The review's finding is fixed: a ticket that left its release is no longer selected after a refresh where only the backlog fails
+
+    - **Finding confirmed:** the review read `08e087a54`, this branch's HEAD at the time. The selection was only cleaned up when the backlog loaded.
+    - **Fix:** `refreshAll` in `view/pages/ReleasesList.vue` now cleans up the selection after every refresh, failed or not. Bulk Add can't send a ticket that left the page that way.
+    - **Valid selections stay:** tickets still shown, including the backlog rows loaded earlier, remain selected.
+    - **Unit test, failed first** ("3 selected" instead of "2 selected"): it also checks that bulk Add sends only the remaining tickets.
+    - **Smoke test, failed first** ("2 selected" instead of "1 selected"): in Chromium, the ticket is removed from its release while `/api/releases/backlog` returns 503.
+    - **Screenshots:** not retaken. Only which tickets stay selected changed, not the look of the page.
+  report:
+    commits:
+    - hash: 3d84b5aea
+      what: a failed backlog refresh also drops selected tickets that left their release
+    checks:
+    - command: npm run lint parts, run in parallel
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 35 unit and 23 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+  job: job-20261230T082003.230Z-13
+- date: 2026-12-30T08:23:16.480316+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261230T082313.358Z-15
+- date: 2026-12-30T08:25:45.128118+00:00
+  author: automation
+  text: |-
+    The review job job-20261230T082318.450Z-16 failed (lotar agent logs job-20261230T082318.450Z-16), so the work on branch agent/DEV-2384 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-30T08:26:00.111692+00:00
+  author: automation
+  text: 'The queued @triage job waits: T3 Code still runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accd7765b661609a86dee293b7e509c94f490009b5516ab8c972431993c769df6 of the job job-20261230T082318.450Z-16. The job starts once the thread ends.'
+- date: 2026-12-30T08:26:35.386552+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Rechecked `3d84b5aea`, the diff against `main`, recent file history, related tickets, help and the failing tests before both fixes. No findings.
+    - Previous blocker resolved in `view/pages/ReleasesList.vue`. With backlog 503 and `SPL-2` gone, Chromium sent only `SPL-3` and `SPL-5` to Bulk Add.
+    - A failed release showed `Count unknown`. Retry restored four open tickets. A failed refresh marked cached rows as possibly out of date. The empty release stayed empty.
+    - Reviewed 48 attachments and 24 fresh light/dark shots at 390, 1440 and 1920 px. At 390, Retry was on the card and the page had no sideways overflow.
+    - Setup, lint and changed tests passed. Automation queued triage during the interruption. This completes the review requested in comment 6.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: both unit specs and 23 smoke tests
+    - command: Chromium retry and partial refresh
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    - command: Lighthouse
+      result: not_run
+      reason: used role locators
+    next: Triage can use this completed review of 3d84b5aea for merge routing.
+- date: 2026-12-30T08:28:06.468556+00:00
+  author: triage
+  text: |-
+    Waiting on LOCA-1694 to verify T3 runner recovery. No owner action needed.
+
+    - `lotar agent logs job-20261230T082318.450Z-16` shows a refused connection to port 3773, then runner exit 1.
+    - The reviewer continued and passed `3d84b5aea` in comment 8. The workflow resumes when the prerequisite closes.
+  job: job-20261230T082658.154Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8020f035acce5bfdcaa662797435ba0a58722b79869511cb5e5d7d8a5b1ab738
 - attachment: releases-backlog-failed-after-dark-1440.5f6f31208824ece34bd99551050deb65.png
@@ -144,6 +237,8 @@ references:
 - attachment: viewport-releases-refresh-failed-before-dark-390.fd39d5d9062a4fd81c6210317362f259.png
 - attachment: viewport-releases-refresh-failed-before-light-390.ec0b2ac1d4c347f396d74935b91a12b1.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89c3d686bf6df276da88ce969f4f6d71663b8ddf6e043acf6c6f1bdc83eaf0b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accd7765b661609a86dee293b7e509c94f490009b5516ab8c972431993c769df6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35bd086a1c26a6f0f6fe9b2bd352a627b621278e3678e3f80ce436440430c7d2
 description: |-
   On a cold /releases?project=SPL in Chromium, a release with four open tickets showed “0 open · 0 done” and “No Spelling tickets in this release” when only /api/releases/get returned 503, 429 or disconnected. The release list and backlog loaded normally.
 
@@ -157,6 +252,7 @@ tags:
 - ui
 - spare
 - review-returned
+- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -248,4 +344,72 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-30T08:23:12.896455+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T08:23:17.815653+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T08:23:23.578222+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accd7765b661609a86dee293b7e509c94f490009b5516ab8c972431993c769df6
+- at: 2026-12-30T08:25:44.078018+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+- at: 2026-12-30T08:25:47.472004+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, triage-start
+- at: 2026-12-30T08:25:48.313309+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, spare, review-returned, triage-start
+    new: ui, spare, review-returned
+- at: 2026-12-30T08:27:01.862892+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, triaged
+- at: 2026-12-30T08:27:02.466866+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35bd086a1c26a6f0f6fe9b2bd352a627b621278e3678e3f80ce436440430c7d2
+- at: 2026-12-30T08:28:05.680078+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["local:LOCA-1694"]}'
+- at: 2026-12-30T08:28:27.549528+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
 fix_provider: claude

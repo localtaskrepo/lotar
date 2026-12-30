@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: mallox
 created: 2026-12-30T07:48:53.476377+00:00
-modified: 2026-12-30T07:53:05.352708+00:00
+modified: 2026-12-30T08:27:13.137652+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -59,6 +59,7 @@ comments:
     recommended: normal-instance
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6ebfbc955e61177e313b0449532165b6203234630419d6d093c5368776d4c85
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A396c915b68a60003e581ea689216964668aafef080e4c09883c321d36879b9eb
 description: |-
   Found while fixing DEV-2377 (seen in its `tasks-after-*` screenshots): in the Tasks list a ticket stored as `inprogress` shows the open circle, one stored as `InProgress` the half-filled one. lotar treats both as the same status.
 
@@ -73,6 +74,7 @@ tags:
 - health
 - spare
 - ui
+- triaged
 custom_fields:
   finding: ui-status-mark:letter-case
   provider: claudeAgent
@@ -144,4 +146,40 @@ history:
   - field: tags
     old: health, spare, ui, triage-start
     new: health, spare, ui
+- at: 2026-12-30T08:26:16.436885+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-30T08:26:16.684830+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, triage-start
+- at: 2026-12-30T08:26:17.023864+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: health, spare, ui, triage-start
+    new: health, spare, ui
+- at: 2026-12-30T08:26:26.565599+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, triaged
+- at: 2026-12-30T08:26:27.187778+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A396c915b68a60003e581ea689216964668aafef080e4c09883c321d36879b9eb
+- at: 2026-12-30T08:27:13.137652+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude

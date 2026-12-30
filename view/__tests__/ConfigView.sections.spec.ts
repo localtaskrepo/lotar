@@ -242,11 +242,56 @@ describe('ConfigView sections (DEV-19)', () => {
     it.each([
         ['global', '/config'],
         ['project', '/config?project=APP'],
+    ])('finds each branch alias list in %s scope and opens it (DEV-2372)', async (_scope, path) => {
+        ;(api.inspectConfig as any).mockImplementation(async (project?: string) => {
+            const source = project ? 'project' : 'global'
+            return {
+                ...inspect(project ? { project_name: 'App' } : null),
+                sources: {
+                    branch_type_aliases: source,
+                    branch_status_aliases: source,
+                    branch_priority_aliases: source,
+                },
+            }
+        })
+        const { wrapper, router } = await mountAt(path)
+        const search = wrapper.get('[data-testid="config-search"]')
+        for (const name of ['Type aliases', 'Status aliases', 'Priority aliases']) {
+            await router.replace(path)
+            await flushPromises()
+            const list = wrapper.get(`.alias-section[aria-label="${name}"]`)
+            // The badge is on the page, so its absence from the result means something.
+            expect(list.find('.alias-title .provenance').exists()).toBe(true)
+
+            await search.setValue(name.toLowerCase())
+            const first = wrapper.findAll('.config-search__result')[0]!
+            expect(first.get('.config-search__label').text()).toBe(name)
+            expect(first.get('.config-search__section').text()).toBe('Git & scanning')
+            const scrolledTo: Element[] = []
+            list.element.scrollIntoView = function (this: Element) {
+                scrolledTo.push(this)
+            }
+            await search.trigger('keydown', { key: 'Enter' })
+            await flushPromises()
+            expect(visibleSection(wrapper)).toEqual(['git'])
+            expect(scrolledTo).toEqual([list.element])
+        }
+        wrapper.unmount()
+    })
+
+    it.each([
+        ['global', '/config'],
+        ['project', '/config?project=APP'],
     ])('leaves no setting out of the search in %s scope (DEV-2370)', async (_scope, path) => {
         const { wrapper } = await mountAt(path)
         const entries: { element: HTMLElement | null }[] = (wrapper.findComponent(ConfigSearch).vm as any).collect()
         const found = new Set(entries.map((entry) => entry.element))
         const isFound = (element: Element) => found.has(element as HTMLElement)
+
+        // Each alias list needs a result of its own, not only its group's.
+        const aliasLists = wrapper.findAll('.alias-section').map((list) => list.element)
+        expect(aliasLists).toHaveLength(3)
+        expect(aliasLists.filter((list) => !isFound(list)).map((list) => list.getAttribute('aria-label'))).toEqual([])
 
         const sections = wrapper.findAll('section.config-section')
         const linked = wrapper.findAll('[data-section-link]').map((link) => link.attributes('data-section-link'))
