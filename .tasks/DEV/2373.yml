@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T06:46:09.309756+00:00
-modified: 2026-12-30T07:12:43.197073+00:00
+modified: 2026-12-30T07:35:14.623935+00:00
 relationships:
   related:
   - DEV-2371
   - DEV-2374
+  - DEV-2368
 comments:
 - date: 2026-12-30T07:00:02.797842+00:00
   author: claude
@@ -74,6 +75,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2373` onto `main` conflicts in `view/__tests__/automationRules.roundtrip.spec.ts`, `view/utils/automationRules.ts`; lotar aborted the rebase, `agent/DEV-2373` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-30T07:35:07.755394+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed.
+
+    - **Conflict:** DEV-2368 landed first and changed the same check of `changes` conditions. Both fixes are kept: an operator under `from` or `to` gives DEV-2368's reason, an empty value gives this ticket's reason.
+    - **Adjusted while merging:** one test expects DEV-2368's wording for `from: { exists: false }`. The sentence about operators that this branch added to `docs/help/automation.md` is gone, because DEV-2368 already documents it.
+    - **Checks:** the full CI run passed on the rebased commit; the temporary branch `merge/DEV-2373` is deleted.
+    - **Ticket files:** open changes under `.tasks` (also other tickets', with two screenshots) went into the commit.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Left over:** values with a comma are DEV-2374, already in its own merge.
+  report:
+    commits:
+    - hash: 5075dbf43
+      what: rules with an empty condition value are YAML-only, so a save can't drop the condition
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52701111985, on 1b890544c; main''s commit adds only .tasks files'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52701111985, on 1b890544c; main''s commit adds only .tasks files'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52701111985, on 1b890544c; main''s commit adds only .tasks files'
+  job: job-20261230T070918.627Z-157
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d89390c0fe9f028319951a66212e3f58249c1418041fc07e2472f40da54a807
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cd072939537f1fdd7a9f104b4c80fa12df5c4b49448e083da11d714ef5dab69
@@ -93,6 +120,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: ui:automation-empty-condition
 history:
@@ -165,4 +193,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A271d9b59ef35908bb0e2b77a98c3208af756372c31c498502ab26c2426f7f9ca
+- at: 2026-12-30T07:35:08.218800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2368"]}'
+- at: 2026-12-30T07:35:14.623935+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

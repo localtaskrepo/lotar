@@ -553,6 +553,16 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
         })
     }
 
+    // The editor joins one flat list with a single and/or. An `any` with one entry is an `and`.
+    if (depth === 0 && Array.isArray(record.any) && record.any.length > 1) {
+        if (record.any.some((entry) => countConditions(entry) !== 1)) {
+            reasons.push('ANY entries with several conditions are currently YAML-only.')
+        }
+        if (countConditions(record) > 0 || (Array.isArray(record.all) && record.all.length > 0)) {
+            reasons.push('ANY groups beside other conditions are currently YAML-only.')
+        }
+    }
+
     return reasons
 }
 
@@ -710,24 +720,28 @@ function createRuleDraftFromRule(rule: AutomationRecord): AutomationRuleDraft {
 function extractWhen(value: unknown): Pick<AutomationRuleDraft, 'matchMode' | 'conditions' | 'changeConditions'> {
     const conditions: AutomationConditionDraft[] = []
     const changeConditions: AutomationChangeDraft[] = []
-    let matchMode: 'all' | 'any' = 'all'
 
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        return { matchMode, conditions, changeConditions }
+    if (!isRecord(value)) {
+        return { matchMode: 'all', conditions, changeConditions }
     }
 
-    const record = value as AutomationRecord
-    if (Array.isArray(record.any)) {
-        matchMode = 'any'
-        record.any.forEach((entry) => extractLeafConditions(entry, conditions, changeConditions))
-    } else if (Array.isArray(record.all)) {
-        matchMode = 'all'
-        record.all.forEach((entry) => extractLeafConditions(entry, conditions, changeConditions))
-    } else {
-        extractLeafConditions(record, conditions, changeConditions)
+    const all: unknown[] = Array.isArray(value.all) ? value.all : []
+    const any: unknown[] = Array.isArray(value.any) ? value.any : []
+    for (const entry of [value, ...all, ...any]) {
+        extractLeafConditions(entry, conditions, changeConditions)
     }
 
-    return { matchMode, conditions, changeConditions }
+    // The only entry of an `any` is an `and` when it, or what is beside it, has more conditions.
+    const isAny = any.length > 1 || (any.length === 1 && conditions.length + changeConditions.length <= 1)
+    return { matchMode: isAny ? 'any' : 'all', conditions, changeConditions }
+}
+
+/** How many editor rows a condition group gives, without those in its `all` and `any`. */
+function countConditions(value: unknown): number {
+    const conditions: AutomationConditionDraft[] = []
+    const changeConditions: AutomationChangeDraft[] = []
+    extractLeafConditions(value, conditions, changeConditions)
+    return conditions.length + changeConditions.length
 }
 
 function extractLeafConditions(

@@ -9,7 +9,12 @@ import {
     getEditableRuleState,
     parseAutomationYamlDocument,
 } from '../utils/automationRules'
-import { describeActionSteps, describeAutomationRule, templateVariables } from '../utils/automationText'
+import {
+    describeActionSteps,
+    describeAutomationRule,
+    describeConditions,
+    templateVariables,
+} from '../utils/automationText'
 
 function roundTrip(rule: AutomationRecord) {
     const state = getEditableRuleState(rule)
@@ -171,7 +176,86 @@ describe('automation rule form round trips', () => {
     })
 })
 
+describe('nested and mixed all/any conditions (DEV-2371)', () => {
+    const withWhen = (when: AutomationRecord): AutomationRecord => ({ when, on: { updated: { comment: 'Hit' } } })
+    const several = 'ANY entries with several conditions are currently YAML-only.'
+    const beside = 'ANY groups beside other conditions are currently YAML-only.'
+
+    it.each<[string, AutomationRecord, string]>([
+        ['two fields in one entry', { any: [{ status: 'Done', type: 'Bug' }, { priority: 'High' }] }, several],
+        [
+            'two fields in one changes',
+            { any: [{ changes: { status: { to: 'Done' }, type: { to: 'Bug' } } }, { priority: 'High' }] },
+            several,
+        ],
+        [
+            'two custom fields in one entry',
+            { any: [{ custom_fields: { team: 'core', area: 'ui' } }, { priority: 'High' }] },
+            several,
+        ],
+        ['an all beside it', { all: [{ status: 'Done' }], any: [{ type: 'Bug' }, { type: 'Chore' }] }, beside],
+        ['a field beside it', { status: 'Done', any: [{ type: 'Bug' }, { type: 'Chore' }] }, beside],
+    ])('shows an any with %s as yaml-only', (_name, when, reason) => {
+        expect(getEditableRuleState(withWhen(when)).unsupportedReasons).toEqual([reason])
+    })
+
+    it.each<[string, AutomationRecord, AutomationRecord]>([
+        [
+            'fields beside all',
+            { type: 'Bug', all: [{ status: 'Done' }] },
+            { all: [{ type: 'Bug' }, { status: 'Done' }] },
+        ],
+        [
+            'several fields in one all entry',
+            { all: [{ status: 'Done', type: 'Bug' }, { priority: 'High' }] },
+            { all: [{ status: 'Done' }, { type: 'Bug' }, { priority: 'High' }] },
+        ],
+        [
+            'several fields in the only any entry',
+            { any: [{ status: 'Done', type: 'Bug' }] },
+            { all: [{ status: 'Done' }, { type: 'Bug' }] },
+        ],
+        [
+            'a field beside an any with one entry',
+            { type: 'Bug', any: [{ status: 'Done' }] },
+            { all: [{ type: 'Bug' }, { status: 'Done' }] },
+        ],
+    ])('keeps every condition of %s', (_name, when, saved) => {
+        const { state, rebuilt } = roundTrip(withWhen(when))
+        expect(state.unsupportedReasons).toEqual([])
+        expect(rebuilt.when).toEqual(saved)
+    })
+
+    it('keeps an any with one condition an any, so a second one joins with or', () => {
+        expect(getEditableRuleState(withWhen({ any: [{ status: 'Done' }] })).draft.matchMode).toBe('any')
+    })
+
+    it('tells and from or in the summary', () => {
+        expect(describeConditions({ any: [{ status: 'Done', type: 'Bug' }, { priority: 'High' }] })).toEqual({
+            join: 'any',
+            items: ['(status is Done and type is Bug)', 'priority is High'],
+        })
+        expect(describeConditions({ all: [{ status: 'Done' }], any: [{ type: 'Bug' }, { type: 'Chore' }] })).toEqual({
+            join: 'all',
+            items: ['status is Done', '(type is Bug or type is Chore)'],
+        })
+        expect(describeConditions({ any: [{ status: 'Done', type: 'Bug' }] })).toEqual({
+            join: 'all',
+            items: ['status is Done', 'type is Bug'],
+        })
+    })
+})
+
 describe('version conditions (DEV-373)', () => {
+    it('describes a version range in words (DEV-2371)', () => {
+        expect(describeConditions({ release: { version: '>=0.15' } }).items).toEqual([
+            'release has a version in >=0.15',
+        ])
+        expect(describeConditions({ custom_fields: { fixed_in: { version: '^1.0' } } }).items).toEqual([
+            'fixed_in has a version in ^1.0',
+        ])
+    })
+
     it('round trips a version range on a custom field and at the top level', () => {
         for (const when of [
             { affects: { version: '>=0.13 <0.14' } },

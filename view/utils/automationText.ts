@@ -125,6 +125,7 @@ export function describeCondition(field: string, condition: unknown): string {
                 : `${name} within the next ${displayText(map.within)}`,
         )
     }
+    if (map.version != null) parts.push(`${name} has a version in ${displayText(map.version)}`)
     return parts.join(' and ') || `${name} (condition)`
 }
 
@@ -154,14 +155,26 @@ function describeChangeValue(condition: unknown): string {
 export function describeConditions(when: unknown): { join: 'all' | 'any'; items: string[] } {
     if (!when || typeof when !== 'object' || Array.isArray(when)) return { join: 'all', items: [] }
     const record = when as AutomationRecord
-    const join: 'all' | 'any' = Array.isArray(record.any) ? 'any' : 'all'
-    const items: string[] = []
-    const walk = (value: unknown) => {
-        if (!value || typeof value !== 'object' || Array.isArray(value)) return
+    /** The alternatives of an `any`, one with several conditions in brackets. */
+    const alternatives = (entries: unknown[]): string[] =>
+        entries
+            .map(describe)
+            .filter((items) => items.length > 0)
+            .map((items) => (items.length > 1 ? `(${items.join(' and ')})` : items.join('')))
+    /** What must all hold for a group; an `any` with a choice is one item. */
+    const describe = (value: unknown): string[] => {
+        const items: string[] = []
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return items
         const entry = value as AutomationRecord
         for (const [key, inner] of Object.entries(entry)) {
-            if (key === 'all' || key === 'any') {
-                if (Array.isArray(inner)) inner.forEach(walk)
+            if (key === 'all') {
+                if (Array.isArray(inner)) items.push(...inner.flatMap(describe))
+                continue
+            }
+            if (key === 'any') {
+                if (!Array.isArray(inner)) continue
+                if (inner.length === 1) items.push(...describe(inner[0]))
+                else if (inner.length) items.push(`(${alternatives(inner).join(' or ')})`)
                 continue
             }
             if (key === 'not') {
@@ -197,9 +210,10 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
             }
             items.push(describeCondition(key, inner))
         }
+        return items
     }
-    walk(record)
-    return { join, items }
+    const only = Object.keys(record).length === 1 && Array.isArray(record.any) ? record.any : []
+    return only.length > 1 ? { join: 'any', items: alternatives(only) } : { join: 'all', items: describe(record) }
 }
 
 /** One action (`on.<hook>`) as readable steps. */

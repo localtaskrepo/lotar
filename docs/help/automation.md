@@ -215,6 +215,8 @@ when:
         - tags: { any: [urgent, customer] }
 ```
 
+The web UI's rule editor joins one list of conditions with either "all" or "any". It shows a rule with an `any` beside other conditions, or with several conditions in one entry of an `any`, but edits it only in YAML.
+
 ```yaml
 when:
   changes:
