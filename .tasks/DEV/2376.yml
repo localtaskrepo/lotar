@@ -1,0 +1,404 @@
+title: Calendar opened with ?month= shows the current month until projects and sprints load, and Next then loses the month and sprints=1
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-30T07:40:55.509401+00:00
+modified: 2026-12-30T07:53:19.426388+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2375
+  - DEV-1783
+comments:
+- date: 2026-12-30T07:46:24.527182+00:00
+  author: claude
+  text: |-
+    **The calendar opens on the month and sprint schedule in its address at once, before projects and sprints have loaded.**
+
+    - `view/pages/Calendar.vue`: both now come from the address when the page is set up, not after the reads answer. Next, Previous and Sprint schedule used while loading start from there.
+    - Seen in Chromium with `/api/projects` and `/api/sprints` held open, on `?month=2026-03&sprints=1`: before, December 2026, and Next gave `?month=2027-01`. Now March 2026, and Next gives `?month=2026-04&sprints=1`.
+    - Small flaw fixed along the way: a month that doesn't exist (`2031-13`, `2031-00`) opened a neighbouring year; it now opens the current month, like any unreadable one.
+    - Tests: `view/__tests__/Calendar.spec.ts`, with the reads held open. 6 failed before the fix.
+    - No overlap: `main` has no newer commits.
+
+    **Screenshots** (`calendar-loading`: reads held open; `calendar`: loaded). The loaded page is unchanged, so each `calendar` and `viewport-calendar` before/after pair is the same image, as intended.
+
+    - [calendar-after-dark-1440](attachment:calendar-after-dark-1440.16b212c3328ec55ff87fc391df2a8652.png)
+    - [calendar-after-dark-1920](attachment:calendar-after-dark-1920.0383a8cf81e4a86b5b3cb6acca4ac95d.png)
+    - [calendar-after-dark-390](attachment:calendar-after-dark-390.ad0d53e2f21a2f76679d244118b230ba.png)
+    - [calendar-after-light-1440](attachment:calendar-after-light-1440.37bd9f757e130d95ff1b06d7ed7c3591.png)
+    - [calendar-after-light-1920](attachment:calendar-after-light-1920.6ca3d45c76f64cef6dd82cb25815ecf6.png)
+    - [calendar-after-light-390](attachment:calendar-after-light-390.d04a5c777bc5b1af81b20006257174dc.png)
+    - [calendar-before-dark-1440](attachment:calendar-before-dark-1440.16b212c3328ec55ff87fc391df2a8652.png)
+    - [calendar-before-dark-1920](attachment:calendar-before-dark-1920.0383a8cf81e4a86b5b3cb6acca4ac95d.png)
+    - [calendar-before-dark-390](attachment:calendar-before-dark-390.ad0d53e2f21a2f76679d244118b230ba.png)
+    - [calendar-before-light-1440](attachment:calendar-before-light-1440.37bd9f757e130d95ff1b06d7ed7c3591.png)
+    - [calendar-before-light-1920](attachment:calendar-before-light-1920.6ca3d45c76f64cef6dd82cb25815ecf6.png)
+    - [calendar-before-light-390](attachment:calendar-before-light-390.d04a5c777bc5b1af81b20006257174dc.png)
+    - [calendar-loading-after-dark-1440](attachment:calendar-loading-after-dark-1440.a423c11b8c430efa77eab1f2b38850ff.png)
+    - [calendar-loading-after-dark-1920](attachment:calendar-loading-after-dark-1920.fa0c735272de93e6d6aabad650bb4f59.png)
+    - [calendar-loading-after-dark-390](attachment:calendar-loading-after-dark-390.eff86cda4cee31d05d91aad4a594142c.png)
+    - [calendar-loading-after-light-1440](attachment:calendar-loading-after-light-1440.988f53326785401a342e10bc6588b623.png)
+    - [calendar-loading-after-light-1920](attachment:calendar-loading-after-light-1920.a4c5c7d5f06b7a496c7e130496df5103.png)
+    - [calendar-loading-after-light-390](attachment:calendar-loading-after-light-390.c3c61b1ac22a639ef70175b5f092f436.png)
+    - [calendar-loading-before-dark-1440](attachment:calendar-loading-before-dark-1440.bc2f9ea754fe54b888f3fdaaa824e802.png)
+    - [calendar-loading-before-dark-1920](attachment:calendar-loading-before-dark-1920.71d1cc04b1892c80c20e6420232796d2.png)
+    - [calendar-loading-before-dark-390](attachment:calendar-loading-before-dark-390.93dd25e38666eb3437c7cae653b93b59.png)
+    - [calendar-loading-before-light-1440](attachment:calendar-loading-before-light-1440.d372bb4434630bb18b70244f84466d64.png)
+    - [calendar-loading-before-light-1920](attachment:calendar-loading-before-light-1920.7870c255f841c1b2471207365a418f98.png)
+    - [calendar-loading-before-light-390](attachment:calendar-loading-before-light-390.9529c0ef3c4a316e4720b521d491f072.png)
+    - [viewport-calendar-after-dark-390](attachment:viewport-calendar-after-dark-390.1bbc0b0e4374c5d4ad70d11139a1d02d.png)
+    - [viewport-calendar-after-light-390](attachment:viewport-calendar-after-light-390.f82c75cad2cb13d973c4562ac0b770f9.png)
+    - [viewport-calendar-before-dark-390](attachment:viewport-calendar-before-dark-390.1bbc0b0e4374c5d4ad70d11139a1d02d.png)
+    - [viewport-calendar-before-light-390](attachment:viewport-calendar-before-light-390.f82c75cad2cb13d973c4562ac0b770f9.png)
+    - [viewport-calendar-loading-after-dark-390](attachment:viewport-calendar-loading-after-dark-390.4641097cff75a67ac56f63ce4a6a8a8e.png)
+    - [viewport-calendar-loading-after-light-390](attachment:viewport-calendar-loading-after-light-390.582f8c50dc684176773790afaa889a43.png)
+    - [viewport-calendar-loading-before-dark-390](attachment:viewport-calendar-loading-before-dark-390.6b1a234ac727275c9449899fc83feee1.png)
+    - [viewport-calendar-loading-before-light-390](attachment:viewport-calendar-loading-before-light-390.ad0552ba590398ba1c380674030e8372.png)
+  report:
+    commits:
+    - hash: 07abb9efa
+      what: calendar reads month and sprints from the address at setup
+    checks:
+    - command: npm run lint:agent (its parts, run in parallel)
+      result: passed
+    - command: npm run test:changed (28 unit, 31 smoke)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261230T074128.368Z-174
+- date: 2026-12-30T07:46:40.148098+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261230T074636.837Z-177
+- date: 2026-12-30T07:49:25.461658+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `07abb9efa` against `052bd202a`, related tickets and recent history. Only `view/pages/Calendar.vue` and `view/__tests__/Calendar.spec.ts` changed. Held-read tests cover first render, clicks and missing or invalid months. The fix agent recorded six failures before the fix.
+    - Chromium with both list requests held showed March 2026 and Sprint schedule on. Next and Previous kept `sprints=1` in April and February. Switching it off kept March. All three choices survived the responses and automatic project selection.
+    - Inspected 32 ticket shots and 16 fresh shots at 390, 1440 and 1920 px in both themes. No visual regression. At 390 px the arrows flank the month and Sprint schedule is in the header. Scroll width was 390 px.
+    - Setup, lint and changed tests passed, including all 31 smoke tests. No findings or follow-ups.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Chromium delayed reads and responsive screenshots
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    - command: Lighthouse
+      result: not_run
+      reason: unpinned tool sandbox excludes browser access
+    next: Merge 07abb9efa
+  job: job-20261230T074641.952Z-178
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A986bd9bb0af07d2767dd7392b193de0d46b8d14592d4b51255123c7d8310da5b
+- attachment: calendar-after-dark-1440.16b212c3328ec55ff87fc391df2a8652.png
+- attachment: calendar-after-dark-1920.0383a8cf81e4a86b5b3cb6acca4ac95d.png
+- attachment: calendar-after-dark-390.ad0d53e2f21a2f76679d244118b230ba.png
+- attachment: calendar-after-light-1440.37bd9f757e130d95ff1b06d7ed7c3591.png
+- attachment: calendar-after-light-1920.6ca3d45c76f64cef6dd82cb25815ecf6.png
+- attachment: calendar-after-light-390.d04a5c777bc5b1af81b20006257174dc.png
+- attachment: calendar-before-dark-1440.16b212c3328ec55ff87fc391df2a8652.png
+- attachment: calendar-before-dark-1920.0383a8cf81e4a86b5b3cb6acca4ac95d.png
+- attachment: calendar-before-dark-390.ad0d53e2f21a2f76679d244118b230ba.png
+- attachment: calendar-before-light-1440.37bd9f757e130d95ff1b06d7ed7c3591.png
+- attachment: calendar-before-light-1920.6ca3d45c76f64cef6dd82cb25815ecf6.png
+- attachment: calendar-before-light-390.d04a5c777bc5b1af81b20006257174dc.png
+- attachment: calendar-loading-after-dark-1440.a423c11b8c430efa77eab1f2b38850ff.png
+- attachment: calendar-loading-after-dark-1920.fa0c735272de93e6d6aabad650bb4f59.png
+- attachment: calendar-loading-after-dark-390.eff86cda4cee31d05d91aad4a594142c.png
+- attachment: calendar-loading-after-light-1440.988f53326785401a342e10bc6588b623.png
+- attachment: calendar-loading-after-light-1920.a4c5c7d5f06b7a496c7e130496df5103.png
+- attachment: calendar-loading-after-light-390.c3c61b1ac22a639ef70175b5f092f436.png
+- attachment: calendar-loading-before-dark-1440.bc2f9ea754fe54b888f3fdaaa824e802.png
+- attachment: calendar-loading-before-dark-1920.71d1cc04b1892c80c20e6420232796d2.png
+- attachment: calendar-loading-before-dark-390.93dd25e38666eb3437c7cae653b93b59.png
+- attachment: calendar-loading-before-light-1440.d372bb4434630bb18b70244f84466d64.png
+- attachment: calendar-loading-before-light-1920.7870c255f841c1b2471207365a418f98.png
+- attachment: calendar-loading-before-light-390.9529c0ef3c4a316e4720b521d491f072.png
+- attachment: viewport-calendar-after-dark-390.1bbc0b0e4374c5d4ad70d11139a1d02d.png
+- attachment: viewport-calendar-after-light-390.f82c75cad2cb13d973c4562ac0b770f9.png
+- attachment: viewport-calendar-before-dark-390.1bbc0b0e4374c5d4ad70d11139a1d02d.png
+- attachment: viewport-calendar-before-light-390.f82c75cad2cb13d973c4562ac0b770f9.png
+- attachment: viewport-calendar-loading-after-dark-390.4641097cff75a67ac56f63ce4a6a8a8e.png
+- attachment: viewport-calendar-loading-after-light-390.582f8c50dc684176773790afaa889a43.png
+- attachment: viewport-calendar-loading-before-dark-390.6b1a234ac727275c9449899fc83feee1.png
+- attachment: viewport-calendar-loading-before-light-390.ad0552ba590398ba1c380674030e8372.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af78871faa8f7927b4561a721a3b284687006ea5cf45db2006e2136ee7a4a6035
+description: |-
+  Opening `/calendar?month=2026-03&sprints=1` (a reload, a bookmark, a shared link) shows the **current** month without the sprint schedule until the project and sprint reads have answered. A click on Next, Previous or Sprint schedule meanwhile starts from that wrong month and writes it into the address, so the month asked for and `sprints=1` are lost.
+
+  ## Reproduce
+  Seen on 2026-12-29 in headless Chromium against a scratch server (0.18.0-next.99), with the answers of `/api/projects` and `/api/sprints` delayed by 1.5 s:
+  - Opened `/calendar?month=2026-03&sprints=1`: the heading said December 2026, and March 2026 only after the answers came.
+  - Same, with a click on Next month while loading: January 2027, address `/calendar?month=2027-01`, `sprints=1` gone. Expected April 2026 with `sprints=1`.
+
+  Without the added delay the wrong month was also seen once, for a moment.
+
+  ## Cause
+  `view/pages/Calendar.vue`: `cursor` starts as `new Date()` and `showSprints` as `false`. `onMounted` sets both from the address only after `await Promise.all([refreshProjects(), refreshSprints('recent')])`. The route watcher below it (DEV-1783) already sets them before its awaits; the first load doesn't.
+
+  ## Done when
+  - The first render of `/calendar?month=2026-03&sprints=1` shows March 2026 with Sprint schedule on, before projects and sprints have answered.
+  - Next, Previous and Sprint schedule used while loading start from the month in the address and keep `sprints=1`.
+  - An address without a month, or with an unreadable one, still opens the current month.
+  - A test that fails first covers it, with the project and sprint reads held open (`view/__tests__/Calendar*.ts`, next to the DEV-1783 tests).
+tags:
+- ui
+- spare
+- job-paused
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T07:40:56.390231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1783"]}'
+- at: 2026-12-30T07:40:56.716241+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T07:40:57.521415+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T07:41:27.816483+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T07:41:28.018289+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T07:41:43.724994+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T07:41:45.192986+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A986bd9bb0af07d2767dd7392b193de0d46b8d14592d4b51255123c7d8310da5b
+- at: 2026-12-30T07:46:10.112564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.16b212c3328ec55ff87fc391df2a8652.png
+- at: 2026-12-30T07:46:10.302052+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.0383a8cf81e4a86b5b3cb6acca4ac95d.png
+- at: 2026-12-30T07:46:10.485199+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.ad0d53e2f21a2f76679d244118b230ba.png
+- at: 2026-12-30T07:46:10.691411+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.37bd9f757e130d95ff1b06d7ed7c3591.png
+- at: 2026-12-30T07:46:10.871662+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.6ca3d45c76f64cef6dd82cb25815ecf6.png
+- at: 2026-12-30T07:46:11.040182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.d04a5c777bc5b1af81b20006257174dc.png
+- at: 2026-12-30T07:46:11.239129+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.16b212c3328ec55ff87fc391df2a8652.png
+- at: 2026-12-30T07:46:11.487632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.0383a8cf81e4a86b5b3cb6acca4ac95d.png
+- at: 2026-12-30T07:46:11.690265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.ad0d53e2f21a2f76679d244118b230ba.png
+- at: 2026-12-30T07:46:11.872258+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.37bd9f757e130d95ff1b06d7ed7c3591.png
+- at: 2026-12-30T07:46:12.042276+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.6ca3d45c76f64cef6dd82cb25815ecf6.png
+- at: 2026-12-30T07:46:12.224421+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.d04a5c777bc5b1af81b20006257174dc.png
+- at: 2026-12-30T07:46:12.403288+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-after-dark-1440.a423c11b8c430efa77eab1f2b38850ff.png
+- at: 2026-12-30T07:46:12.577147+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-after-dark-1920.fa0c735272de93e6d6aabad650bb4f59.png
+- at: 2026-12-30T07:46:12.758503+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-after-dark-390.eff86cda4cee31d05d91aad4a594142c.png
+- at: 2026-12-30T07:46:12.930676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-after-light-1440.988f53326785401a342e10bc6588b623.png
+- at: 2026-12-30T07:46:13.118124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-after-light-1920.a4c5c7d5f06b7a496c7e130496df5103.png
+- at: 2026-12-30T07:46:13.401468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-after-light-390.c3c61b1ac22a639ef70175b5f092f436.png
+- at: 2026-12-30T07:46:13.580999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-before-dark-1440.bc2f9ea754fe54b888f3fdaaa824e802.png
+- at: 2026-12-30T07:46:13.828077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-before-dark-1920.71d1cc04b1892c80c20e6420232796d2.png
+- at: 2026-12-30T07:46:13.997552+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-before-dark-390.93dd25e38666eb3437c7cae653b93b59.png
+- at: 2026-12-30T07:46:14.187633+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-before-light-1440.d372bb4434630bb18b70244f84466d64.png
+- at: 2026-12-30T07:46:14.376778+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-before-light-1920.7870c255f841c1b2471207365a418f98.png
+- at: 2026-12-30T07:46:14.569202+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-loading-before-light-390.9529c0ef3c4a316e4720b521d491f072.png
+- at: 2026-12-30T07:46:14.748730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-after-dark-390.1bbc0b0e4374c5d4ad70d11139a1d02d.png
+- at: 2026-12-30T07:46:14.932247+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-after-light-390.f82c75cad2cb13d973c4562ac0b770f9.png
+- at: 2026-12-30T07:46:15.094896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-before-dark-390.1bbc0b0e4374c5d4ad70d11139a1d02d.png
+- at: 2026-12-30T07:46:15.288326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-before-light-390.f82c75cad2cb13d973c4562ac0b770f9.png
+- at: 2026-12-30T07:46:15.529924+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-loading-after-dark-390.4641097cff75a67ac56f63ce4a6a8a8e.png
+- at: 2026-12-30T07:46:15.711231+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-loading-after-light-390.582f8c50dc684176773790afaa889a43.png
+- at: 2026-12-30T07:46:15.886187+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-loading-before-dark-390.6b1a234ac727275c9449899fc83feee1.png
+- at: 2026-12-30T07:46:16.050327+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-calendar-loading-before-light-390.ad0552ba590398ba1c380674030e8372.png
+- at: 2026-12-30T07:46:36.360276+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T07:46:41.414197+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T07:46:49.504891+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af78871faa8f7927b4561a721a3b284687006ea5cf45db2006e2136ee7a4a6035
+- at: 2026-12-30T07:49:35.554362+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-30T07:49:35.881691+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-30T07:53:19.426388+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, job-paused
+fix_provider: claude

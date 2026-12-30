@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T06:59:52.283926+00:00
-modified: 2026-12-30T07:14:43.926413+00:00
+modified: 2026-12-30T07:53:18.073767+00:00
 relationships:
   related:
   - DEV-2373
   - DEV-2371
   - DEV-2368
+  - DEV-2369
 comments:
 - date: 2026-12-30T07:07:53.151960+00:00
   author: claude
@@ -148,6 +149,7 @@ tags:
 - health
 - spare
 - review-returned
+- job-paused
 custom_fields:
   finding: ui:automation-condition-comma
 history:
@@ -255,4 +257,15 @@ history:
   - field: tags
     old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
+- at: 2026-12-30T07:37:41.896212+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2369"]}'
+- at: 2026-12-30T07:53:18.073767+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, job-paused
 fix_provider: claude

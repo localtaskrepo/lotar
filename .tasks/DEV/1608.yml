@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-23T01:02:20.461821+00:00
-modified: 2026-12-23T11:57:44.228609+00:00
+modified: 2026-12-30T07:52:39.679555+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-1606
   - DEV-1609
+  - DEV-2377
 comments:
 - date: 2026-12-23T10:07:32.744258+00:00
   author: claude
@@ -268,4 +269,9 @@ history:
   - field: tags
     old: spare, small-diff, live-closing
     new: spare, small-diff
+- at: 2026-12-30T07:52:39.679555+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2377"]}'
 fix_provider: claude

@@ -1,0 +1,137 @@
+title: 'lotar release show and backlog, sprint backlog, calendar and velocity: columns don''t line up'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T07:46:42.079143+00:00
+modified: 2026-12-30T07:53:40.461843+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2378
+comments:
+- date: 2026-12-30T07:52:44.762609+00:00
+  author: claude
+  text: |-
+    **The columns of all five commands line up now.**
+
+    - **Release lists:** a status, type or priority now fills the column width it is given (`crates/lotar-core/src/types.rs`), so titles in `release show` and `release backlog` start at one column. A longer status prints in full, followed by one space.
+    - **Sprint tables:** `sprint backlog`, `calendar` and `velocity` print the header with the same format as the rows. `ID` in `calendar` and `velocity` is now right-aligned, like its numbers.
+    - **Separator:** the one in `sprint backlog` grew from 80 to 91 characters; it was shorter than its header.
+    - **JSON unchanged:** `--format json` of the five commands is byte-identical between the installed build and this one, in a scratch project.
+    - **Tests:** `crates/lotar-lib/tests/dev2379_text_columns_test.rs`, one per command plus one for the three types. They failed without the fix. (`release show` was then still in one test with `release backlog`, which failed first; I split them afterwards.)
+    - **One failing test, not from this change:** `web_api_integration_test::sprint_changes_announce_the_sprint_and_its_tasks` gets no live events here, and fails the same way with the fix taken out. Probably the sandbox; the merge runs it outside.
+    - **Overlap with main:** none. No running thread works on these files.
+    - **Commit:** left uncommitted, because this sandbox can't sign; lotar commits when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run (sprint, release, types and dev2379 tests)
+      result: failed
+      reason: 351 of 352 passed; the one failure also fails without this change
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9014f91aadbd23a1e39e0840cb4bfb195e890a536cc0e8a24c0acf4afb01d83
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1eecbec53efb4cbb4054393728c00a361eccfa5bcf4eddeca260da7a42b97083
+description: |-
+  Text output of five commands doesn't line up. Seen in a scratch project with the installed build (0.18.0-next.99); the line numbers are from `052bd202a`.
+
+  `lotar release show 1.0.0` and `lotar release backlog`: the status column has no width, so titles start at different places.
+
+  ```
+    ABC-1      Done First
+    ABC-4      InProgress A much longer title ...
+  ```
+
+  Cause: `release.rs` (`crates/lotar-lib/src/cli/handlers/release.rs:142` and `:272`) formats with `{:<12}`, but `Display` for `TaskStatus`, `TaskType` and `Priority` (`crates/lotar-core/src/types.rs:79`, `:169`, `:257`) uses `write!(f, "{}", self.0)`, which ignores the width.
+
+  `lotar sprint backlog`, `lotar sprint calendar` and `lotar sprint velocity`: the header is a fixed string that doesn't match the widths of the rows.
+
+  ```
+  ID          Title                          Status      Assignee        Priority    Due
+  ABC-3      Third                          Todo         -              Medium     2026-12-31
+  ```
+
+  Header column against value column, computed from the header strings and the row widths:
+
+  - `sprint backlog` (`crates/lotar-lib/src/cli/handlers/sprint/assignment/backlog.rs:96`): `Title`, `Status` and `Priority` start one character too far right, `Due` two. `Assignee` fits.
+  - `sprint calendar` (`sprint/reporting/calendar.rs:48`): `Status` one too far right, `Relative` one too far left.
+  - `sprint velocity` (`sprint/reporting/velocity.rs:60`): `Closed` and `Relative` one too far right. The number columns fit.
+
+  Proposal (claude's, not the owner's): pad through `f.pad(&self.0)` in the three `Display` impls, and print each header with the same format string and widths as its rows.
+
+  Out of scope: wide characters (Japanese, emoji) in titles, and `lotar sprint list`, which lines up.
+
+  ## Done when
+
+  - [x] `lotar release show <release>` and `lotar release backlog`: with one ticket in `Todo` and one in `InProgress`, both titles start at the same column. A status longer than the column is printed in full, followed by one space.
+  - [x] `lotar sprint backlog`, `lotar sprint calendar` and `lotar sprint velocity`: each left-aligned header starts at the column its values start at; each right-aligned header ends at the column its values end at.
+  - [x] The separator line is at least as long as the header line.
+  - [x] `{}` of a status, type and priority prints the same text as before, and `--format json` of the five commands is unchanged.
+  - [x] A test per command compares the columns of header and rows (or of two rows for the release commands), and fails before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-30T07:46:43.360670+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T07:46:55.207951+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T07:47:13.037810+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-30T07:47:13.290266+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T07:47:26.606515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T07:47:28.182759+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9014f91aadbd23a1e39e0840cb4bfb195e890a536cc0e8a24c0acf4afb01d83
+- at: 2026-12-30T07:52:44.459006+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-30T07:52:59.065977+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T07:53:40.461843+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1eecbec53efb4cbb4054393728c00a361eccfa5bcf4eddeca260da7a42b97083
+fix_provider: claude

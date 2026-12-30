@@ -307,8 +307,6 @@ describe('values with a comma (DEV-2374)', () => {
         [{ when: { title: ['a, b', 'c'] }, on: hit }, comma('Condition for title')],
         [{ when: { all: [{ title: { none: ['a,b'] } }, { status: 'Done' }] }, on: hit }, comma('Condition for title')],
         [{ when: { custom_fields: { team: { in: ['a, b'] } } }, on: hit }, comma('Custom field condition for team')],
-        [{ when: { changes: { title: { to: 'a, b' } } }, on: hit }, comma('Change condition for title.to')],
-        [{ when: { changes: { title: { from: ['a, b', 'c'] } } }, on: hit }, comma('Change condition for title.from')],
         [{ on: { updated: { run: { command: 'notify', args: ['--text', 'a, b'] } } } }, comma('Task updated run.args')],
         [{ on: { updated: { set: { tags: ['a, b', 'c'] } } } }, comma('Task updated set.tags')],
         [{ on: { updated: { add: { tags: 'a, b' } } } }, comma('Task updated add.tags')],
@@ -322,6 +320,8 @@ describe('values with a comma (DEV-2374)', () => {
         { title: { matches: '^a{1,2}$' } },
         { status: { in: ['Todo', 'Done'] } },
         { changes: { status: { from: ['Todo', 'Done'] } } },
+        { changes: { title: { to: 'a, b' } } },
+        { changes: { title: { from: ['a, b', 'c'] } } },
     ])('keeps %j, which the form can show', (when) => {
         const { state, rebuilt } = roundTrip({ when, on: hit })
         expect(state.unsupportedReasons).toEqual([])

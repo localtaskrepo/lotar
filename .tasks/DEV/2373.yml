@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-30T06:46:09.309756+00:00
-modified: 2026-12-30T07:35:53.526426+00:00
+modified: 2026-12-30T07:37:41.895806+00:00
 relationships:
   related:
   - DEV-2371
   - DEV-2374
   - DEV-2368
   - DEV-1523
+  - DEV-2369
 comments:
 - date: 2026-12-30T07:00:02.797842+00:00
   author: claude
@@ -254,4 +255,9 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-30T07:37:41.895806+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2369"]}'
 fix_provider: claude

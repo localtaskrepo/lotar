@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-29, round 9): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-30T07:35:58.301286+00:00
-modified: 2026-12-30T07:36:14.429911+00:00
+modified: 2026-12-30T07:41:19.870696+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2376
+  - DEV-2377
+comments:
+- date: 2026-12-30T07:41:08.231187+00:00
+  author: claude
+  text: |-
+    **Two small web bugs found and filed; no security alerts on GitHub. Nothing to commit: this pass changes no code.**
+
+    Both were seen in a headless browser on a scratch server:
+    - [DEV-2376](https://lotar.pyxzl.net/task/DEV-2376): a Calendar link with a month shows the current month until projects and sprints load. Clicking Next meanwhile loses the month and the sprint schedule.
+    - [DEV-2377](https://lotar.pyxzl.net/task/DEV-2377): the child count's hover card lists `InProgress` and `inprogress` as two statuses.
+
+    Left as they are, no ticket:
+    - `npm audit`: `minimatch` (GHSA-p9q2-3w37-w9wr), known since round 3; `npm audit fix` has a fix in range.
+    - `scripts/repos.ts`: worktree `DEV-1471` can be removed, branch `agent/DEV-2234` can be deleted, `.tasks/DEV/automation.yml` is 4 commits behind the standard copy. It also listed 1 unpushed commit on `main`, while a merge was running.
+
+    Also checked:
+    - GitHub: no Dependabot, code scanning or secret alerts. No failed run seen on `main`, some were still running.
+    - 13 web addresses at phone width: no sideways overflow, no console errors.
+
+    Not covered: newer dependency versions, test coverage, sync, agent jobs. The skills `security`, `major-upgrades`, `doc-drift` and `deslop` were not run.
+
+    Filed: DEV-2376, DEV-2377
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: passed
+      reason: 4 housekeeping findings, below
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 1 moderate, minimatch, dev tools only
+    - command: cargo deny check
+      result: passed
+    - command: knip
+      result: failed
+      reason: 8 unused exported types, same number as earlier rounds
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the two tickets wait for the planner
+  job: job-20261230T073559.999Z-173
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af94270e5807464ae08f7596efa164ba1fb617007ddf2ad2aefc6d6c4b3da0363
 description: |-
@@ -57,3 +107,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af94270e5807464ae08f7596efa164ba1fb617007ddf2ad2aefc6d6c4b3da0363
+- at: 2026-12-30T07:40:55.942245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2376"]}'
+- at: 2026-12-30T07:40:57.421311+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2377"]}'
+- at: 2026-12-30T07:41:19.870696+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

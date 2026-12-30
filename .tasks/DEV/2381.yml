@@ -1,0 +1,147 @@
+title: 'Tasks list and task panel: a status saved as inprogress gets the open mark, InProgress the in-progress one'
+status: HelpNeeded
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@triage'
+created: 2026-12-30T07:48:53.476377+00:00
+modified: 2026-12-30T07:53:05.352708+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2377
+  - DEV-1118
+comments:
+- date: 2026-12-30T07:53:02.731156+00:00
+  author: claude
+  text: |-
+    **Fix written: a status saved as `inprogress` now gets the same mark as `InProgress`, in the Tasks list and the task panel. Screenshots are still missing.**
+
+    - **Change:** new `projectStatusKind` in `view/composables/useCompletionPolicy.ts` looks up the project's configured spelling, ignoring letter case, before choosing the mark. `TaskTable.vue`, `TaskPanel.vue` and the panel badge's colour use it.
+    - **Unchanged:** the text shown and the ticket files. `Inactive` and `inactive` still get the open mark (DEV-1118).
+    - **Not covered:** a status the project doesn't list still gets its mark from its own spelling.
+    - **Tests:** one each in `TaskTable.spec.ts` and `TaskPanel.statusBadge.spec.ts`; both failed before the fix.
+    - **Overlap:** no conflict with `main` or with `agent/DEV-2377` (`41d2722e0`). That branch has its own private lookup of the configured spelling, `configuredStatus` in `view/utils/breakdown.ts`; once both are merged, the two can become one.
+    - **Commit:** none yet, the sandbox can't sign. The work is staged in the worktree and lotar commits it when this job ends.
+    - **Blocked:** Playwright's `chromium.launch()` fails in the sandbox with `Target page, context or browser has been closed` (`icudtl.dat not found in bundle`).
+  report:
+    checks:
+    - command: npx vitest run (TaskTable, TaskPanel.statusBadge; both new tests failed before the fix)
+      result: passed
+    - command: UI unit specs picked by npm run test:changed (149 files, 2233 tests)
+      result: passed
+    - command: npm run lint without zizmor (frontend, js, format, clippy, fmt, actionlint, knip, jscpd, machete, vulture)
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: sandbox refuses ~/.cache/uv; no workflow changed
+    - command: smoke/tests/perf.budgets.smoke.spec.ts
+      result: not_run
+      reason: no browser starts in the sandbox
+    - command: ui-review screenshots
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: 'In an instance with a browser: run perf.budgets smoke, attach the before/after screenshots of the Tasks list and the task panel'
+- date: 2026-12-30T07:53:03.666095+00:00
+  author: claude
+  text: |-
+    The fix is ready, but the sandbox can't start a browser for the required screenshots and one smoke test (chromium.launch: 'browser has been closed'). Run the rest on the normal instance?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - stop: Leave it for now
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: stop
+      label: Leave it for now
+    recommended: normal-instance
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6ebfbc955e61177e313b0449532165b6203234630419d6d093c5368776d4c85
+description: |-
+  Found while fixing DEV-2377 (seen in its `tasks-after-*` screenshots): in the Tasks list a ticket stored as `inprogress` shows the open circle, one stored as `InProgress` the half-filled one. lotar treats both as the same status.
+
+  Cause: `statusKind` in `view/utils/statusKind.ts` splits the name into words at capital letters, so `inprogress` is one word that doesn't start with `progress`. `TaskTable.vue` and `TaskPanel.vue` pass the stored spelling.
+
+  **Done when**
+
+  - A status that differs from a configured one only in letter case gets the same mark, in the list and the panel.
+  - `Inactive` still doesn't look in progress (DEV-1118).
+  - A test that fails first covers it.
+tags:
+- health
+- spare
+- ui
+custom_fields:
+  finding: ui-status-mark:letter-case
+  provider: claudeAgent
+history:
+- at: 2026-12-30T07:48:56.885818+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1118"]}'
+- at: 2026-12-30T07:48:57.810137+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T07:49:22.401869+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-30T07:49:22.725593+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T07:49:54.939460+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T07:49:56.406379+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6ebfbc955e61177e313b0449532165b6203234630419d6d093c5368776d4c85
+- at: 2026-12-30T07:53:01.861851+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, ui
+- at: 2026-12-30T07:53:02.412416+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T07:53:04.072636+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-30T07:53:04.939773+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, triage-start
+- at: 2026-12-30T07:53:05.352708+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, spare, ui, triage-start
+    new: health, spare, ui
+fix_provider: claude

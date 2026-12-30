@@ -1,17 +1,18 @@
 title: 'Rule dialog: saving a rule with nested or mixed any/all conditions drops some or turns and into or'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T06:32:36.040506+00:00
-modified: 2026-12-30T07:37:02.419314+00:00
+modified: 2026-12-30T07:40:51.256130+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2368
   - DEV-2373
   - DEV-2374
+  - DEV-2369
+  - DEV-1523
 comments:
 - date: 2026-12-30T06:46:23.936722+00:00
   author: claude
@@ -100,9 +101,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52698697041, on `f651a16668cb` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-30T07:40:47.017831+00:00
+  author: automation
+  text: DEV-2371 is on main (`@localtaskrepo/lotar` at `237271166`, `step lotar` at `052bd202a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2372711660211f49edce45354c34eea8e438486a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affbc2008cc98e15246e8d18a02e046cebbe1b99f2f564a5019b1e7f040fdfa61
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53965aa54fad3f106266a94fe3480427f23899152cbb36d2702a04940e564620
+releases:
+- 34
 description: |-
   Saving a rule in the web rule editor can change what its conditions mean, without a warning. Found while doing DEV-2368; checked with a roundtrip through `getEditableRuleState` and `buildAutomationRuleFromDraft` (`view/utils/automationRules.ts`), which reported no unsupported reason for any of these:
 
@@ -121,9 +134,9 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: rule-editor:mixed-conditions
+  provider: claudeAgent
 history:
 - at: 2026-12-30T06:32:55.006998+00:00
   actor: claude
@@ -205,4 +218,47 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-30T07:37:41.895446+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2369"]}'
+- at: 2026-12-30T07:40:46.535708+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T07:40:46.730476+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T07:40:47.243481+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T07:40:47.667203+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-30T07:40:49.105199+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T07:40:50.930698+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T07:40:51.256130+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-30T05:12:33.325527+00:00
-modified: 2026-12-30T06:01:40.839244+00:00
+modified: 2026-12-30T07:46:55.620847+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1692
   - DEV-2352
   - DEV-1523
+  - DEV-2378
 comments:
 - date: 2026-12-30T05:27:41.413524+00:00
   author: claude
@@ -275,4 +276,9 @@ history:
   - field: tags
     old: cli, spare, live-closing
     new: cli, spare
+- at: 2026-12-30T07:46:55.620847+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2378"]}'
 fix_provider: claude

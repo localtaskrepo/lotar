@@ -1,0 +1,116 @@
+title: 'Automation: a misspelled ${{...}} variable passes config validate and becomes empty text; in set.description it deletes the ticket''s description'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T07:51:57.558361+00:00
+modified: 2026-12-30T07:53:38.531466+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2380
+  - DEV-1884
+  - DEV-1586
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A897e72d4690c02f0de77aea48a1a93e4c6c47439673d13a0cd09805c9e3cb0b8
+description: |-
+  A misspelled `${{...}}` variable in an automation rule becomes empty text. `lotar config validate` calls the rules valid, and nothing warns when the rule runs. In a comment or a `run` the value is just missing; in `set: { description: ... }` it **deletes the ticket's description**, because an empty value clears the field. DEV-1884 closed the same gap for field names in `when:`, DEV-1586 for events and actions; variables are still open. Found in the spare pass DEV-2380 (2026-12-29, lotar 0.18.0-next.99).
+
+  ## Reproduce
+
+  In a scratch project (own `--tasks-dir`, `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset), `.tasks/automation.yml`:
+
+  ```yaml
+  automation:
+    rules:
+      - name: notify
+        when: { status: Done }
+        on:
+          updated:
+            run: "echo id=${{ticket.idd}} title=${{ticket.titel}} >> out.txt"
+            set: { description: "${{ticket.descripton}}" }
+      - name: jobend
+        when: { assignee: "@agent" }
+        on:
+          job_failed: { comment: "Failed: ${{job.error}}" }
+  ```
+
+  ```sh
+  lotar config validate                      # rules are valid, no warning
+  lotar trust
+  lotar task edit ABC-1 -D "keep this text"
+  lotar status ABC-1 Done                    # 'notify' changed ABC-1: description → +0 -1 lines
+  cat out.txt                                # id= title=
+  ```
+
+  `${{job.error}}` looks right, because `job: { error: ... }` is a condition, but no such variable exists.
+
+  ## Cause
+
+  - `TemplateContext::expand` and `expand_for_shell` (`crates/lotar-agent/src/automation/template.rs`) turn an unknown key into empty text, the same as a known key without a value (a ticket without an assignee).
+  - `validate_action` (`crates/lotar-agent/src/services/automation_validation.rs`) doesn't look at the variables.
+
+  Two lines of `docs/help/automation.md` are out of date as well:
+
+  - The table under "Template variables" lists only `text` and `author` for `comment.*`. `choice`, `note`, `review` and `commit` work too (`with_comment` in `template.rs`) and are described only further up the page.
+  - "Cooldown" starts with "Actions that resolve to the same event can trigger further automation". "Rule and job-end gotchas" on the same page says a rule's own change fires no other rule, except `unblocked`.
+
+  ## Done when
+
+  Proposed in the spare pass, modelled on DEV-1884:
+
+  - [ ] `lotar config validate`, `lotar verify` and saving rules (REST, web) warn about a `${{...}}` name that no event provides, with the rule, the event, the name and the closest valid name where there is one (`ticket.titel` → `ticket.title`).
+  - [ ] This covers every action value that takes variables: `comment` (text, question text, option labels), `note`, `run` (both forms), `set`, `refuse`, `tell_agent` and the `agent` settings.
+  - [ ] It is a warning. Rules keep running as before, and an unknown name still becomes empty text: existing files must not lose rules on an upgrade.
+  - [ ] No warning for any variable the help page documents, with its list selectors (`ticket.tags[*]`, `ticket.comments[-1].text`, `ticket.relationships.parent`).
+  - [ ] `ticket.field:<name>` and `previous.field:<name>` warn only when no project the rule applies to declares that custom field, in any letter case, and none of them allows any custom field.
+  - [ ] The valid names come from one place that the expansion uses as well, or a test fails when the two differ.
+  - [ ] This repo's own `.tasks/DEV/automation.yml` gets no new warning, or the names it reports are real mistakes and are listed in the hand-off.
+  - [ ] `docs/help/automation.md` says it under "Validation", its variables table lists the four missing `comment.*` names, and the first sentence of "Cooldown" agrees with the gotchas section.
+  - [ ] Tests fail on the old code first.
+
+  Not part of this ticket: a known variable on an event that doesn't provide it (`${{comment.text}}` on `created`), and a new `job.error` variable.
+tags:
+- spare
+- job-paused
+history:
+- at: 2026-12-30T07:51:59.605213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1586"]}'
+- at: 2026-12-30T07:52:03.070921+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T07:52:42.242106+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T07:52:43.586898+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T07:53:15.515591+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T07:53:19.814479+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-30T07:53:38.531466+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A897e72d4690c02f0de77aea48a1a93e4c6c47439673d13a0cd09805c9e3cb0b8
+fix_provider: claude

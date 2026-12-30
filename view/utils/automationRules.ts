@@ -579,13 +579,6 @@ function collectCommaConditionReasons(when: AutomationRecord): string[] {
     }
     checkLists(Object.fromEntries(Object.entries(when).filter(([key]) => !SUPPORTED_WHEN_KEYS.has(key))), 'Condition')
     checkLists(asRecord(when.custom_fields), 'Custom field condition')
-    for (const [key, change] of Object.entries(asRecord(when.changes))) {
-        for (const side of ['from', 'to'] as const) {
-            // A change row has no operator: a comma in it always makes a list.
-            const value = asRecord(change)[side]
-            if (hasCommaEntry([value].flat())) labels.push(`Change condition for ${key}.${side}`)
-        }
-    }
     return labels.map(commaReason)
 }
 
