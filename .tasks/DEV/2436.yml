@@ -1,15 +1,17 @@
 title: 'The build without default features doesn''t compile: lotar-agent-t3 and lotar-agent miss cfg for machine'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T17:04:44.690443+00:00
-modified: 2026-12-30T17:05:36.859053+00:00
+modified: 2026-12-30T17:08:45.211689+00:00
 relationships:
   related:
   - DEV-2425
   - DEV-2312
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22daf8ac8dc2e4b8f3a0ce82135f59f43a03be397fdbc444aa684694195e83d8
 description: |-
   **Found** (DEV-2425, 2026-12-30, in its worktree; neither file is changed there):
 
@@ -45,3 +47,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T17:08:37.392344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T17:08:45.211689+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22daf8ac8dc2e4b8f3a0ce82135f59f43a03be397fdbc444aa684694195e83d8

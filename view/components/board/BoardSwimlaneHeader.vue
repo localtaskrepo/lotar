@@ -110,6 +110,9 @@ const rows = computed(() => countRows(props.statuses, props.count))
   width: 22px;
   height: 22px;
   border-radius: 50%;
+  /* Two emoji are wider than the badge: one line, cut at the circle. */
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 700;
   /* Member hues are fixed mid-tones (utils/member.ts), so white text stays legible in every theme. */

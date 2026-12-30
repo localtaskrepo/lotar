@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T17:05:39.986628+00:00
+modified: 2026-12-30T17:08:00.361983+00:00
 relationships:
   related:
   - DEV-2421
@@ -117,6 +117,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb6c89c88b8a073849c867df08439c358a881d3b01c5139615ff286ad09e8a95
 description: |-
   **Found** (DEV-2421, 2026-12-30, run against the fake T3 Code server of `dev503_harness_jobs_test.rs`): a `t3` job on `codex`, then a `session: continue` job of the same profile (no `usage_fallback`) with `--provider claudeAgent`. The second job sends its turn to the Codex thread (1 launch on `codex`, 1 send), but the ticket gets `fix_provider: claude`. So `avoid_author` can give the review to Codex, which wrote the fix.
 
@@ -220,4 +221,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-30T17:08:00.361983+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb6c89c88b8a073849c867df08439c358a881d3b01c5139615ff286ad09e8a95
 fix_provider: claude

@@ -9,6 +9,19 @@ export function formatMember(value: string | null | undefined): string {
     return value
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+/** The first `count` visible characters, upper-cased; one stays one, also where upper-casing adds letters (ß → S). */
+function leadingCharacters(text: string, count: number): string {
+    return Array.from(graphemes.segment(text), ({ segment }) => segment)
+        .slice(0, count)
+        .map((character) => {
+            const upper = character.toUpperCase()
+            return graphemes.segment(upper).containing(0)?.segment ?? upper
+        })
+        .join('')
+}
+
 /**
  * Extract 1–2 character initials from a member name for badge display.
  */
@@ -20,8 +33,9 @@ export function memberInitials(value: string | null | undefined): string {
     // For emails, use local part
     const local = clean.includes('@') ? (clean.split('@')[0] ?? clean) : clean
     const parts = local.split(/[\s._-]+/).filter(Boolean)
-    if (parts.length >= 2) return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase()
-    return local.slice(0, 2).toUpperCase()
+    if (parts.length >= 2)
+        return leadingCharacters(parts[0] ?? '', 1) + leadingCharacters(parts[parts.length - 1] ?? '', 1)
+    return leadingCharacters(local, 2)
 }
 
 /**

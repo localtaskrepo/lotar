@@ -55,6 +55,28 @@ describe('memberInitials', () => {
     it('strips @ prefix for directives', () => {
         expect(memberInitials('@copilot')).toBe('CO')
     })
+
+    it.each([
+        ['🦊 Fox', '🦊F'],
+        ['Fox 🦊', 'F🦊'],
+        ['a🦊', 'A🦊'],
+        ['𝒜da Lee', '𝒜L'],
+        ['👩‍💻 Dev', '👩‍💻D'],
+        ['👩‍💻', '👩‍💻'],
+        ['@🦊fox', '🦊F'],
+        ['🦊.fox@example.com', '🦊F'],
+        ['a🦊@example.com', 'A🦊'],
+    ])('keeps the characters of %s whole', (name, initials) => {
+        expect(memberInitials(name)).toBe(initials)
+    })
+
+    it.each([
+        ['ß x', 'SX'],
+        ['ßa', 'SA'],
+        ['aß', 'AS'],
+    ])('stays at two characters when upper-casing %s adds one', (name, initials) => {
+        expect(memberInitials(name)).toBe(initials)
+    })
 })
 
 describe('memberColor', () => {

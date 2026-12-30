@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T15:17:49.026563+00:00
-modified: 2026-12-30T16:09:54.029130+00:00
+modified: 2026-12-30T17:08:36.413727+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -16,6 +16,7 @@ relationships:
   - DEV-2411
   - DEV-2410
   - DEV-2434
+  - DEV-2430
 comments:
 - date: 2026-12-30T16:02:17.691584+00:00
   author: claude
@@ -69,6 +70,38 @@ comments:
       reason: no UI or smoke spec reaches the change
     next: Merge
   job: job-20261230T160310.792Z-2
+- date: 2026-12-30T17:08:30.066687+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2422` is in `main`.
+
+    - Rebased `agent/DEV-2422` onto `main` (`231bcea1f661`): `54905b6430ab`
+    - Waited 13 min after CI for the merge of DEV-2430 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `54905b6430ab`: https://github.com/localtaskrepo/lotar/actions/runs/52793008142
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2422` onto `main` (`7fd7e4113c91`): `fd6c09272f97`
+    - The CI run passed on `54905b6430ab`, and the rebase onto `main` was clean: `fd6c09272f97` landed without a new run
+    - Fast-forwarded `main` to `fd6c09272f97`
+    - Amended the pending `.tasks` changes into the merged commit: `717009e56085`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2425.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '717009e56'
+      what: DEV-2422 lotar pull stores a custom list item twice when Jira has the label in two letter cases
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52793008142, on `54905b6430ab` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52793008142, on `54905b6430ab` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52793008142, on `54905b6430ab` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29a7174003aad0ca2c041a90594bc8e4451476d6f808bf077ac30db7485ddc61
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52f028d9da1479c9ff340b21594aa48dace3f39e772505c8c3dea23ad567ff54
@@ -97,6 +130,7 @@ description: |-
 tags:
 - sync
 - spare
+- live-pending
 history:
 - at: 2026-12-30T15:17:50.297521+00:00
   actor: claude
@@ -177,4 +211,15 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-30T17:08:32.380383+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2430"]}'
+- at: 2026-12-30T17:08:36.413727+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
 fix_provider: claude

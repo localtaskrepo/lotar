@@ -288,6 +288,9 @@ function priorityClass(value: string | undefined): string {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
+  /* Two emoji are wider than the badge: one line, cut at the circle. */
+  overflow: hidden;
+  white-space: nowrap;
   font-weight: 700;
   /* Member hues are fixed mid-tones (utils/member.ts), so white text stays legible in every theme. */
   color: #fff;
