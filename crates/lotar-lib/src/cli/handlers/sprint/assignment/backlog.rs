@@ -92,23 +92,15 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
             renderer.emit_json(&payload);
         }
         _ => {
-            renderer.emit_raw_stdout("ID          Title                          Status      Assignee        Priority    Due");
-            renderer.emit_raw_stdout("--------------------------------------------------------------------------------");
+            renderer.emit_raw_stdout(table_row(["ID", "Title", "Status", "Assignee", "Priority", "Due"]));
+            renderer.emit_raw_stdout("-".repeat(91));
             for entry in &entries {
                 let title = truncate(&entry.title, 30);
                 let status = truncate(&entry.status, 12);
                 let assignee = truncate(entry.assignee.as_deref().unwrap_or("-"), 14);
                 let priority = truncate(&entry.priority, 10);
                 let due = truncate(entry.due_date.as_deref().unwrap_or("-"), 16);
-                renderer.emit_raw_stdout(format_args!(
-                    "{:<10} {:<30} {:<12} {:<14} {:<10} {}",
-                    truncate(&entry.id, 10),
-                    title,
-                    status,
-                    assignee,
-                    priority,
-                    due
-                ));
+                renderer.emit_raw_stdout(table_row([&truncate(&entry.id, 10), &title, &status, &assignee, &priority, &due]));
             }
             if truncated {
                 renderer.emit_info("Results truncated; raise --limit to see more backlog tasks.");
@@ -118,6 +110,11 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
     }
 
     Ok(())
+}
+
+/// The header and the rows share one format, so their columns line up.
+fn table_row([id, title, status, assignee, priority, due]: [&str; 6]) -> String {
+    format!("{id:<10} {title:<30} {status:<12} {assignee:<14} {priority:<10} {due}")
 }
 
 #[derive(Debug, Serialize)]

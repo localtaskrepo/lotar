@@ -1,11 +1,11 @@
 title: 'Config page: searching settings for ''type aliases'' finds nothing, though the three alias lists are there'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T06:42:22.767166+00:00
-modified: 2026-12-30T08:07:35.747987+00:00
+modified: 2026-12-30T08:11:25.084425+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -61,6 +61,34 @@ comments:
   author: automation
   text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
   job: job-20261230T080713.804Z-8
+- date: 2026-12-30T08:11:05.059366+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `a0ee897cb` against `1d2cd48bb`, DEV-2370 and both files’ history. `view/components/ConfigSearch.vue` adds only the three list titles. Ranking and the 12-result limit stay unchanged. Broad queries can show aliases in place of lower matches.
+    - With main’s component in scratch, exactly four cases in `view/__tests__/ConfigView.sections.spec.ts` failed, including both “leaves no setting out” cases. All passed on the branch.
+    - Read all 18 attachments and my own Chromium shots at 390, 1440 and 1920 px in both themes. All three names appear under “Git & scanning” without badges. Enter in global scope and clicks in project scope scrolled to and focused the right list.
+    - At 390 px I used the visible Search settings box directly. No sideways scrolling. The accessibility snapshot showed the named option. The network-idle wait timed out, so I checked the loaded controls and data directly.
+    - No blocking or minor findings. No tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 52 unit and 61 smoke tests
+    - command: Chromium alias selection
+      result: passed
+      reason: 36 selections
+    - command: Lighthouse
+      result: not_run
+      reason: unpinned and the program sandbox cannot access the browser
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    next: Merge a0ee897cb
+  job: job-20261230T080725.627Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab728339be9d022c42d03208b903dab67bc4200627a8a5cb554d5203439d32be2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674e362a8a8148c2a3ded2da5ad520cb7afabc396d9804d078e8cc6777ea496c
@@ -305,4 +333,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551cbe8dd89f86e8a8d2bf64e2150be8bcabcc0c9455d62a643ab6b040313137
+- at: 2026-12-30T08:11:23.942620+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-30T08:11:25.084425+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

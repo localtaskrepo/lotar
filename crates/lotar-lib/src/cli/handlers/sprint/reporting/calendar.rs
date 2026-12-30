@@ -38,6 +38,11 @@ pub(crate) fn handle_calendar(calendar_args: &SprintCalendarArgs, tasks_root: &P
     Ok(())
 }
 
+/// The header and the rows share one format, so their columns line up.
+fn table_row([id, label, status, window, relative]: [&str; 5]) -> String {
+    format!("{id:>4} {label:<20} {status:<10} {window:<30} {relative}")
+}
+
 fn render_calendar_text(renderer: &OutputRenderer, context: &SprintCalendarContext, include_complete: bool) {
     if context.entries.is_empty() {
         renderer.emit_info("No sprints match the calendar filters.");
@@ -45,21 +50,20 @@ fn render_calendar_text(renderer: &OutputRenderer, context: &SprintCalendarConte
     }
 
     renderer.emit_success("Sprint calendar:");
-    renderer.emit_raw_stdout("ID   Label                 Status    Window                        Relative");
+    renderer.emit_raw_stdout(table_row(["ID", "Label", "Status", "Window", "Relative"]));
     renderer.emit_raw_stdout("--------------------------------------------------------------------------------");
 
     for entry in &context.entries {
         let label = entry.summary.label.clone().unwrap_or_else(|| format!("Sprint {}", entry.id));
         let status_display = if entry.summary.has_warnings { format!("{}*", entry.summary.status) } else { entry.summary.status.clone() };
         let window = format_calendar_window(entry.start, entry.end, entry.duration);
-        renderer.emit_raw_stdout(format_args!(
-            "#{:>3} {:<20} {:<10} {:<30} {}",
-            entry.id,
-            truncate(&label, 20),
-            truncate(&status_display, 10),
-            truncate(&window, 30),
-            entry.relative
-        ));
+        renderer.emit_raw_stdout(table_row([
+            &format!("#{:>3}", entry.id),
+            &truncate(&label, 20),
+            &truncate(&status_display, 10),
+            &truncate(&window, 30),
+            &entry.relative,
+        ]));
     }
 
     if context.payload.truncated {

@@ -43,6 +43,11 @@ pub(crate) fn handle_velocity(velocity_args: &SprintVelocityArgs, tasks_root: &P
     Ok(())
 }
 
+/// The header and the rows share one format, so their columns line up.
+fn table_row([id, label, closed, committed, completed, done, capacity, relative]: [&str; 8]) -> String {
+    format!("{id:>4} {label:<20} {closed:<11} {committed:>10} {completed:>10} {done:>7} {capacity:>9} {relative}")
+}
+
 fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputation, had_records: bool) {
     if computation.entries.is_empty() && !had_records {
         renderer.emit_success("No sprints found.");
@@ -57,7 +62,7 @@ fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputa
         computation.total_matching,
         if computation.total_matching == 1 { "" } else { "s" }
     ));
-    renderer.emit_raw_stdout("ID   Label                 Closed      Committed  Completed  % Done  Capacity  Relative");
+    renderer.emit_raw_stdout(table_row(["ID", "Label", "Closed", "Committed", "Completed", "% Done", "Capacity", "Relative"]));
     renderer.emit_raw_stdout("-------------------------------------------------------------------------------------------");
 
     for entry in &computation.entries {
@@ -67,17 +72,16 @@ fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputa
         let completed_display = format_velocity_value(computation.metric, entry.completed);
         let percentage_display = format_percentage(entry.completion_ratio);
         let capacity_display = entry.capacity.map(|cap| format_velocity_value(computation.metric, cap)).unwrap_or_else(|| "-".to_string());
-        renderer.emit_raw_stdout(format_args!(
-            "#{:>3} {:<20} {:<11} {:>10} {:>10} {:>7} {:>9} {}",
-            entry.sprint_id,
-            truncate(&label, 20),
-            closed_display,
-            committed_display,
-            completed_display,
-            percentage_display,
-            capacity_display,
-            entry.relative
-        ));
+        renderer.emit_raw_stdout(table_row([
+            &format!("#{:>3}", entry.sprint_id),
+            &truncate(&label, 20),
+            &closed_display,
+            &committed_display,
+            &completed_display,
+            &percentage_display,
+            &capacity_display,
+            &entry.relative,
+        ]));
     }
 
     if let Some(avg_velocity) = computation.average_velocity {

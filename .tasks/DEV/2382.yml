@@ -1,19 +1,53 @@
 title: 'Automation: a misspelled ${{...}} variable passes config validate and becomes empty text; in set.description it deletes the ticket''s description'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T07:51:57.558361+00:00
-modified: 2026-12-30T07:53:38.531466+00:00
+modified: 2026-12-30T08:10:29.006416+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2380
   - DEV-1884
   - DEV-1586
+comments:
+- date: 2026-12-30T08:09:55.248805+00:00
+  author: claude
+  text: |-
+    A misspelled `${{...}}` name in a rule now gives a warning with the rule, event, name and closest valid name. Rules run as before.
+
+    - **Example:** `Rule 'notify' (updated): '${{ticket.titel}}' is no variable any event provides, so it becomes empty text; did you mean '${{ticket.title}}'?`
+    - **Check:** `crates/lotar-agent/src/services/automation_variable_names.rs`, run by `config validate`, `verify` and saving rules. It finds names with the same parsing the expansion uses.
+    - **Names:** the sprint, release, plan, stall and anomaly events take theirs from shared constants. For ticket, comment, agent and unblocked names a test in `template.rs` fails when table and expansion differ. Another test reads the help page's tables.
+    - **This repo's rules:** no unknown variable in `.tasks/DEV/automation.yml`.
+    - **Reported too:** `${{ticket.project}}` and `${{lotar.bin}}` in a rule; only agent instructions have them.
+    - **Also fixed:** `automation simulate` turned `${{stall.*}}` into empty text; it now leaves it unexpanded, like the other event values.
+    - **Docs:** `docs/help/automation.md` (variables table, simulation, Cooldown, Validation).
+    - **5 tests to watch in the merge run:** `run_timeout_stops_nested_process_groups`, `a_silent_agent_fails_its_job_as_stalled`, `a_stalled_job_ends_its_hung_agent_and_a_continue_job_gets_a_turn`, `cancel_stops_commands_the_agent_started_in_their_own_session`, `sprint_changes_announce_the_sprint_and_its_tasks`.
+    - No conflict with main. No durable guidance finding.
+  report:
+    checks:
+    - command: new dev2382 tests on the old code
+      result: failed
+      reason: as expected, all 6 fail there
+    - command: 'cargo nextest: automation, sprint, release, stall, plan, anomaly, verify, validate tests'
+      result: failed
+      reason: 732 of 737 pass; the other 5 fail the same way on the old code in this sandbox
+    - command: npm run test:changed
+      result: passed
+    - command: 'npm run lint: types, oxlint, eslint, clippy, formatting, actionlint, gates'
+      result: passed
+    - command: 'npm run lint: zizmor'
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: lotar config validate --project DEV with the new build
+      result: passed
+    next: review
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A897e72d4690c02f0de77aea48a1a93e4c6c47439673d13a0cd09805c9e3cb0b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c4ffb81c68e5f4324b0eff135cf7ac349243b0fb4fcc1f5ac349c2617cd1160
 description: |-
   A misspelled `${{...}}` variable in an automation rule becomes empty text. `lotar config validate` calls the rules valid, and nothing warns when the rule runs. In a comment or a `run` the value is just missing; in `set: { description: ... }` it **deletes the ticket's description**, because an empty value clears the field. DEV-1884 closed the same gap for field names in `when:`, DEV-1586 for events and actions; variables are still open. Found in the spare pass DEV-2380 (2026-12-29, lotar 0.18.0-next.99).
 
@@ -60,15 +94,15 @@ description: |-
 
   Proposed in the spare pass, modelled on DEV-1884:
 
-  - [ ] `lotar config validate`, `lotar verify` and saving rules (REST, web) warn about a `${{...}}` name that no event provides, with the rule, the event, the name and the closest valid name where there is one (`ticket.titel` → `ticket.title`).
-  - [ ] This covers every action value that takes variables: `comment` (text, question text, option labels), `note`, `run` (both forms), `set`, `refuse`, `tell_agent` and the `agent` settings.
-  - [ ] It is a warning. Rules keep running as before, and an unknown name still becomes empty text: existing files must not lose rules on an upgrade.
-  - [ ] No warning for any variable the help page documents, with its list selectors (`ticket.tags[*]`, `ticket.comments[-1].text`, `ticket.relationships.parent`).
-  - [ ] `ticket.field:<name>` and `previous.field:<name>` warn only when no project the rule applies to declares that custom field, in any letter case, and none of them allows any custom field.
-  - [ ] The valid names come from one place that the expansion uses as well, or a test fails when the two differ.
-  - [ ] This repo's own `.tasks/DEV/automation.yml` gets no new warning, or the names it reports are real mistakes and are listed in the hand-off.
-  - [ ] `docs/help/automation.md` says it under "Validation", its variables table lists the four missing `comment.*` names, and the first sentence of "Cooldown" agrees with the gotchas section.
-  - [ ] Tests fail on the old code first.
+  - [x] `lotar config validate`, `lotar verify` and saving rules (REST, web) warn about a `${{...}}` name that no event provides, with the rule, the event, the name and the closest valid name where there is one (`ticket.titel` → `ticket.title`).
+  - [x] This covers every action value that takes variables: `comment` (text, question text, option labels), `note`, `run` (both forms), `set`, `refuse`, `tell_agent` and the `agent` settings.
+  - [x] It is a warning. Rules keep running as before, and an unknown name still becomes empty text: existing files must not lose rules on an upgrade.
+  - [x] No warning for any variable the help page documents, with its list selectors (`ticket.tags[*]`, `ticket.comments[-1].text`, `ticket.relationships.parent`).
+  - [x] `ticket.field:<name>` and `previous.field:<name>` warn only when no project the rule applies to declares that custom field, in any letter case, and none of them allows any custom field.
+  - [x] The valid names come from one place that the expansion uses as well, or a test fails when the two differ.
+  - [x] This repo's own `.tasks/DEV/automation.yml` gets no new warning, or the names it reports are real mistakes and are listed in the hand-off.
+  - [x] `docs/help/automation.md` says it under "Validation", its variables table lists the four missing `comment.*` names, and the first sentence of "Cooldown" agrees with the gotchas section.
+  - [x] Tests fail on the old code first.
 
   Not part of this ticket: a known variable on an event that doesn't provide it (`${{comment.text}}` on `created`), and a new `job.error` variable.
 tags:
@@ -113,4 +147,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A897e72d4690c02f0de77aea48a1a93e4c6c47439673d13a0cd09805c9e3cb0b8
+- at: 2026-12-30T08:09:54.938653+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-30T08:10:17.242784+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T08:10:29.006416+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c4ffb81c68e5f4324b0eff135cf7ac349243b0fb4fcc1f5ac349c2617cd1160
 fix_provider: claude
