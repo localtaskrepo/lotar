@@ -119,6 +119,80 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
         }
     });
 
+    it('names a release whose tickets fail to load and retries it, with a project selected (DEV-2384)', async ({
+        expect,
+    }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            const task = await workspace.addTask('Ticket of the failing release', { args: ['--project', 'WEB'] });
+            const waiting = await workspace.addTask('Backlog ticket', { args: ['--project', 'WEB'] });
+            await workspace.runLotar(['release', 'create', '1.0.0']);
+            await workspace.runLotar(['release', 'create', '2.0.0']);
+            await workspace.runLotar(['release', 'add', '1.0.0', task.id]);
+            const server = await startLotarServer(workspace);
+
+            try {
+                await withPage(server.url, async (page) => {
+                    const group = (version: string) =>
+                        page
+                            .getByTestId('release-group')
+                            .filter({ has: page.getByRole('heading', { name: version, exact: true }) });
+                    const list = (await (await fetch(`${server.url}/api/releases/list`)).json()) as Envelope<{
+                        releases: Array<{ id: number; version: string }>;
+                    }>;
+                    const failing = list.data.releases.find((release) => release.version === '1.0.0')!.id;
+                    const isFailing = (url: URL) =>
+                        url.pathname === '/api/releases/get' &&
+                        [...url.searchParams.values()].includes(String(failing));
+
+                    for (const failure of [503, 429, 'offline'] as const) {
+                        await page.route(isFailing, (route) =>
+                            failure === 'offline'
+                                ? route.abort('connectionrefused')
+                                : route.fulfill({ status: failure, body: '' }),
+                        );
+                        await page.goto(`${server.url}/releases?project=WEB`);
+                        const error = group('1.0.0').getByRole('alert');
+                        await error.waitFor({ timeout: 15_000 });
+                        expect(await error.innerText()).toContain('Could not load the tickets of 1.0.0');
+                        expect(await group('1.0.0').getByTestId('release-counts').innerText()).toBe('Count unknown');
+                        expect(await group('1.0.0').innerText()).not.toContain('tickets in this release');
+                        expect(await group('2.0.0').innerText()).toContain('tickets in this release');
+                        await page
+                            .locator(`[data-release-id="backlog"] tr[data-task-id="${waiting.id}"]`)
+                            .waitFor({ timeout: 10_000 });
+
+                        await page.unroute(isFailing);
+                        await page.getByRole('button', { name: 'Retry loading 1.0.0' }).click();
+                        await group('1.0.0').locator(`tr[data-task-id="${task.id}"]`).waitFor({ timeout: 10_000 });
+                        expect(await group('1.0.0').getByTestId('release-counts').innerText()).toBe('1 open · 0 done');
+                        expect(await error.count()).toBe(0);
+                    }
+
+                    // With only the backlog failing, a selected ticket that left its release is no longer selected.
+                    await page.check(`[data-release-id="${failing}"] input[aria-label="Select ${task.id}"]`);
+                    await page.check(`[data-release-id="backlog"] input[aria-label="Select ${waiting.id}"]`);
+                    const selected = page.locator('.releases-bulk__count');
+                    expect(await selected.innerText()).toBe('2 selected');
+                    await page.route(
+                        (url) => url.pathname === '/api/releases/backlog',
+                        (route) => route.fulfill({ status: 503, body: '' }),
+                    );
+                    await workspace.runLotar(['release', 'remove', '1.0.0', task.id]);
+                    await group('1.0.0')
+                        .locator(`tr[data-task-id="${task.id}"]`)
+                        .waitFor({ state: 'detached', timeout: 15_000 });
+                    await expect.poll(() => selected.innerText(), { timeout: 5_000 }).toBe('1 selected');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('offers Add to release in the row menu once a release appears (DEV-464)', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
 

@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-30T08:05:21.268396+00:00
-modified: 2026-12-30T08:34:57.253657+00:00
+modified: 2026-12-30T08:53:22.899094+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -321,6 +321,7 @@ tags:
 - ui
 - spare
 - review-returned
+- job-paused
 custom_fields:
   provider: claudeAgent
 history:
@@ -550,4 +551,10 @@ history:
   - field: tags
     old: ui, spare, review-returned, review-passed
     new: ui, spare, review-returned
+- at: 2026-12-30T08:53:22.899094+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, review-returned
+    new: ui, spare, review-returned, job-paused
 fix_provider: claude

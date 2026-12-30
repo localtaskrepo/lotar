@@ -537,6 +537,164 @@ describe('ReleasesList', () => {
         expect(vi.mocked(api.releaseBacklog).mock.lastCall?.[0]).not.toHaveProperty('project')
     })
 
+    describe('when the tickets of a release fail to load (DEV-2384)', () => {
+        const failing = new Set<number>()
+        beforeEach(() => {
+            failing.clear()
+            vi.mocked(api.releaseGet).mockImplementation(async (id) => {
+                if (failing.has(Number(id))) throw new Error('Service Unavailable')
+                return {
+                    status: 'ok',
+                    release: RELEASES.find((entry) => entry.id === id)!,
+                    tasks: TASKS[Number(id)] ?? [],
+                    history: [],
+                }
+            })
+        })
+        const countsIn = (wrapper: Awaited<ReturnType<typeof mountPage>>, id: number) =>
+            groupOf(wrapper, id).get('[data-testid="release-counts"]').text()
+        const errorIn = (wrapper: Awaited<ReturnType<typeof mountPage>>, id: number) =>
+            groupOf(wrapper, id).find('[data-testid="release-tasks-error"]')
+
+        it('names the release, shows no counts, and restores them on retry, with a project selected', async () => {
+            router.route.query = { project: 'B' }
+            failing.add(1)
+            const wrapper = await mountPage()
+
+            const autumn = groupOf(wrapper, 1)
+            expect(autumn.text()).not.toContain('No Beta tickets')
+            expect(countsIn(wrapper, 1)).toBe('Count unknown')
+            expect(autumn.find('[role="progressbar"]').exists()).toBe(false)
+            expect(errorIn(wrapper, 1).attributes('role')).toBe('alert')
+            expect(errorIn(wrapper, 1).text()).toContain(
+                'Could not load the tickets of 0.10.0 (Autumn): Service Unavailable',
+            )
+            // The others and the backlog are unaffected; an empty release still says so.
+            expect(errorIn(wrapper, 2).exists()).toBe(false)
+            expect(countsIn(wrapper, 2)).toBe('0 open · 0 done')
+            expect(groupOf(wrapper, 2).text()).toContain('No Beta tickets in this release.')
+            expect(rowsOf(wrapper, 'backlog')).toEqual(['A-9'])
+
+            const retry = () => wrapper.get('button[aria-label="Retry loading 0.10.0 (Autumn)"]')
+            await retry().trigger('click')
+            await flushPromises()
+            expect(errorIn(wrapper, 1).exists()).toBe(true)
+            expect(retry().attributes('disabled')).toBeUndefined()
+
+            failing.clear()
+            vi.mocked(api.releaseGet).mockClear()
+            await retry().trigger('click')
+            await flushPromises()
+            expect(vi.mocked(api.releaseGet).mock.calls).toEqual([[1]])
+            expect(errorIn(wrapper, 1).exists()).toBe(false)
+            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
+            expect(rowsOf(wrapper, 1)).toEqual(['B-1', 'B-2'])
+            await groupOf(wrapper, 1).get('[data-testid="release-counts"] .ui-hover').trigger('mouseenter')
+            await flushPromises()
+            const parts = [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
+            expect(parts).toEqual(['Todo1', 'Done1', 'Total2'])
+        })
+
+        it('keeps earlier tickets marked as maybe out of date, without counting them, after a failed refresh', async () => {
+            router.route.query = { project: 'B' }
+            const wrapper = await mountPage()
+            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
+            failing.add(1)
+            await wrapper.get('.reload').trigger('click')
+            await flushPromises()
+            expect(rowsOf(wrapper, 1)).toEqual(['B-1', 'B-2'])
+            expect(errorIn(wrapper, 1).text()).toContain('may be out of date')
+            expect(countsIn(wrapper, 1)).toBe('Count unknown')
+        })
+
+        it('keeps the counts of the release list without a project, and no breakdown', async () => {
+            failing.add(1)
+            const wrapper = await mountPage()
+            expect(countsIn(wrapper, 1)).toBe('3 open · 1 done')
+            expect(groupOf(wrapper, 1).find('.ui-hover').exists()).toBe(false)
+            expect(groupOf(wrapper, 1).text()).not.toContain('No tickets in this release')
+        })
+
+        it('shows the error on a collapsed release and during a search it cannot answer', async () => {
+            failing.add(3)
+            const wrapper = await mountPage()
+            expect(groupOf(wrapper, 3).get('.collapse-btn').attributes('aria-expanded')).toBe('false')
+            expect(errorIn(wrapper, 3).element.closest('.group-body')).toBeNull()
+            await wrapper.get('[data-testid="release-search"]').setValue('A-1')
+            expect(titlesOf(wrapper)).toEqual(['0.9.0'])
+            expect(errorIn(wrapper, 3).exists()).toBe(true)
+        })
+
+        it('forgets the tickets of a deleted release, so a change of one of them does not reload the page', async () => {
+            vi.useFakeTimers()
+            try {
+                const wrapper = await mountPage()
+                vi.mocked(api.releaseList).mockResolvedValue({
+                    status: 'ok',
+                    total: 2,
+                    releases: RELEASES.filter((entry) => entry.id !== 1),
+                })
+                await wrapper.get('.reload').trigger('click')
+                await flushPromises()
+                const lists = vi.mocked(api.releaseList).mock.calls.length
+                vi.mocked(api.releaseBacklog).mockResolvedValue({
+                    status: 'ok',
+                    total: 1,
+                    count: 0,
+                    limit: 50,
+                    offset: 0,
+                    tasks: [],
+                    named: [task('B-1', [], true), task('A-9')],
+                    positions: { 'A-9': 0 },
+                })
+                events.handlers.get('task_updated')?.({ data: JSON.stringify({ id: 'B-1' }) })
+                await vi.advanceTimersByTimeAsync(1100)
+                await flushPromises()
+                expect(api.releaseBacklog).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ ids: expect.stringContaining('B-1') }),
+                )
+                expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists)
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it('shows the loaded releases when only the backlog fails', async () => {
+            router.route.query = { project: 'B' }
+            vi.mocked(api.releaseBacklog).mockRejectedValue(new Error('Too Many Requests'))
+            const wrapper = await mountPage()
+            expect(wrapper.get('.releases-error').text()).toContain('Too Many Requests')
+            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
+            const backlog = groupOf(wrapper, 'backlog')
+            expect(backlog.text()).not.toContain('Every open ticket is in a release')
+            expect(backlog.get('[data-testid="release-backlog-count"]').text()).toBe('Count unknown')
+        })
+
+        it('drops a selected ticket that left its release when the backlog fails, and keeps the others', async () => {
+            const wrapper = await mountPage()
+            for (const id of ['A-2', 'A-3']) {
+                await groupOf(wrapper, 1).get(`input[aria-label="Select ${id}"]`).setValue(true)
+            }
+            await groupOf(wrapper, 'backlog').get('input[aria-label="Select A-9"]').setValue(true)
+            vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
+                status: 'ok',
+                release: RELEASES.find((entry) => entry.id === id)!,
+                tasks: (TASKS[Number(id)] ?? []).filter((entry) => entry.id !== 'A-2'),
+                history: [],
+            }))
+            vi.mocked(api.releaseBacklog).mockRejectedValue(new Error('Service Unavailable'))
+            await wrapper.get('.reload').trigger('click')
+            await flushPromises()
+            expect(wrapper.get('.releases-bulk__count').text()).toBe('2 selected')
+
+            vi.mocked(api.releaseAdd).mockResolvedValue(assignment('add', 2, ['A-3', 'A-9']))
+            await wrapper.get('[data-testid="release-bulk-target"]').setValue('2')
+            await wrapper.get('[data-testid="release-bulk-add"]').trigger('click')
+            await flushPromises()
+            expect(api.releaseAdd).toHaveBeenCalledWith({ release: 2, tasks: ['A-3', 'A-9'] })
+        })
+    })
+
     it('searches releases by version, label and notes, and tickets by ID and title (DEV-1320)', async () => {
         const wrapper = await mountPage()
         const search = wrapper.get('[data-testid="release-search"]')

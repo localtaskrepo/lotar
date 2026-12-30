@@ -1,15 +1,17 @@
 title: 'Task panel: the Status field is blank when the saved status differs from the configured one in letter case'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-30T08:44:44.710778+00:00
-modified: 2026-12-30T08:45:09.374826+00:00
+modified: 2026-12-30T08:50:59.632054+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2381
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab43921100c7989749d4396961de6721578529ac67b8dc57e30d195a7ea88dc6a
 description: |-
   Seen in the `panel-*` screenshots of DEV-2381, before and after its fix: a ticket stored as `inprogress` in a project that configures `InProgress` shows its badge, but the panel's Status field is empty.
 
@@ -50,3 +52,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-30T08:50:57.426452+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T08:50:59.632054+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab43921100c7989749d4396961de6721578529ac67b8dc57e30d195a7ea88dc6a

@@ -1,11 +1,11 @@
 title: 'Browser tests: start Playwright''s headless shell without access to WindowServer on a Mac'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T02:28:32.623993+00:00
-modified: 2026-12-30T08:38:46.495463+00:00
+modified: 2026-12-30T08:51:39.249018+00:00
 effort: 3.77pt
 comments:
 - date: 2026-12-30T02:31:26.266853+00:00
@@ -69,10 +69,48 @@ comments:
     to: 2026-12-30T02:34:48.295901+00:00
     choice:
     - normal-instance
+- date: 2026-12-30T08:50:25.536180+00:00
+  author: claude
+  text: |-
+    The block works on the Mac: a full smoke run lost no WindowServer ports, and all 537 tests passed.
+
+    - **Ports:** 15,020 before the smoke run, 15,021 after it (164 s). They moved between 15,020 and 15,030 in the samples I read.
+    - **Limits of the count:** Ardia was open, and another headless browser ran for part of the time. The count also drifts by about 100 with other apps, but fell back each time.
+    - **Block proven:** `harness.browser.smoke.spec.ts` passes: the smoke browser loads a page, and a program started the same way sees no display.
+    - **Also fixed:** `scripts/screenshots.mjs` timed out on its first page, also without this change. It waited for the live-events worker script (`eventStreams-*.js`), which Playwright never reports as finished. It now ignores that file, and 32 images rendered.
+    - **Overlap with main:** none in the changed files; it merges cleanly.
+
+    Predicts: smoke runs on the Mac cost WindowServer no ports; agents who see `sandbox_apply: Operation not permitted` run the browser specs outside their sandbox.
+    Must not change: browser starts on Linux (CI) and with `headless: false`, and every existing smoke test.
+    Check on: the Mac result was seen in this job; the merge's CI run shows Linux.
+  report:
+    commits:
+    - hash: ea76db4fe
+      what: headless browsers start without WindowServer on a Mac; screenshots.mjs no longer hangs
+    checks:
+    - command: npx vitest run --config smoke/vitest.config.ts (full smoke suite, on the Mac)
+      result: passed
+    - command: node --test scripts/tests/ticket-screenshot.test.mjs
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: view/__tests__/docLinks.spec.ts
+      result: passed
+    - command: node scripts/screenshots.mjs (all pages and themes)
+      result: passed
+    - command: screenshots.mjs hero, terminal and social preview
+      result: not_run
+      reason: skipped, they use the same browser launch or none
+    - command: npm run test:changed
+      result: not_run
+      reason: the full smoke suite and docLinks cover every spec it lists
+    next: Review, then merge
+  job: job-20261230T083820.210Z-35
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a42d892e15c1b6152c63481fe70f395b1de837fd05b7dc92c3666d3ed8c425
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5dc91f696ac0a00f4611156e06febffb5c1bd11048c371f7c99bb1c3996485d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f90b8f5ac9bbbd5d480500bd4843a2027337f328ea688e065564523873b0f1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a1f11958a0ce292b74c8a9940b1c4b7dd7fa6308dc38930e2d32ab2c4745269
 description: |-
   macOS's WindowServer loses Mach ports to headless browsers and never gets them back. When they run out (305,834), macOS logs the user out and closes every app (2026-12-26 01:48 and 2026-12-28 17:23 PST).
 
@@ -83,6 +121,14 @@ description: |-
   Launches: smoke/helpers/ui.ts, scripts/screenshots.mjs, scripts/ticket-screenshot.mjs, scripts/tests/ticket-screenshot.test.mjs. The repo is public, so it needs its own copy.
 
   Done when: a test shows the smoke tests' browser can't reach WindowServer on a Mac, the smoke suite passes, and its port count (`top -l 1 -pid $(pgrep -x WindowServer) -stats ports`, no other browser running) doesn't grow over a run.
+
+  ## Done when
+
+  - [x] A test shows the smoke browser cannot reach WindowServer on a Mac (`smoke/tests/harness.browser.smoke.spec.ts`)
+  - [x] All four launches use the block on a Mac; on Linux, and with `headless: false`, the browser starts as before
+  - [x] If the headless shell is missing, the launch fails with an error; it never falls back to an unblocked browser
+  - [x] The smoke suite passes on the Mac
+  - [x] The WindowServer port count does not grow over a smoke run
 tags:
 - spare
 custom_fields:
@@ -197,4 +243,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f90b8f5ac9bbbd5d480500bd4843a2027337f328ea688e065564523873b0f1
+- at: 2026-12-30T08:50:25.355492+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-30T08:50:40.962709+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T08:51:39.249018+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a1f11958a0ce292b74c8a9940b1c4b7dd7fa6308dc38930e2d32ab2c4745269
 fix_provider: claude

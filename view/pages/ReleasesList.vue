@@ -182,6 +182,7 @@
                 <template v-else>{{ countsText(release) }}</template>
               </span>
               <div
+                v-if="countsKnown(release.id)"
                 class="release-progress"
                 role="progressbar"
                 :aria-label="`${release.display_name} progress`"
@@ -238,10 +239,34 @@
               </UiButton>
             </div>
           </header>
+          <div
+            v-if="releaseErrors[release.id]"
+            class="release-tasks-error"
+            role="alert"
+            data-testid="release-tasks-error"
+          >
+            <span>
+              Could not load the tickets of {{ release.display_name }}: {{ releaseErrors[release.id] }}
+              <span v-if="visibleTasks(release.id).length" class="release-tasks-error__stale"
+                >The tickets listed may be out of date.</span
+              >
+            </span>
+            <UiButton
+              variant="ghost"
+              type="button"
+              :aria-label="`Retry loading ${release.display_name}`"
+              :disabled="busy"
+              @click="retryRelease(release.id)"
+            >
+              Retry
+            </UiButton>
+          </div>
           <div v-show="isExpanded(release.id)" class="group-body">
             <p v-if="tasksLoading && !releaseTasks[release.id]" class="muted empty-placeholder">Loading tickets…</p>
             <p v-else-if="!visibleTasks(release.id).length" class="muted empty-placeholder">
-              {{ project ? `No ${projectName(project)} tickets in this release.` : 'No tickets in this release.' }}
+              <template v-if="ticketsKnown(release.id)">
+                {{ project ? `No ${projectName(project)} tickets in this release.` : 'No tickets in this release.' }}
+              </template>
               Drag tickets here from the backlog or another release.
             </p>
             <ReleaseTaskTable
@@ -287,12 +312,13 @@
                 <span class="muted">Open tickets in no release. Drop a ticket here to take it out of a release.</span>
               </div>
             </div>
-            <span class="group-count" data-testid="release-backlog-count"
-              >{{ backlogTotal }} ticket{{ backlogTotal === 1 ? '' : 's' }}</span
-            >
+            <span class="group-count" data-testid="release-backlog-count">{{
+              backlogLoaded ? `${backlogTotal} ticket${backlogTotal === 1 ? '' : 's'}` : 'Count unknown'
+            }}</span>
           </header>
           <div v-show="isExpanded('backlog')" class="group-body">
-            <p v-if="!backlog.length" class="muted empty-placeholder">Every open ticket is in a release.</p>
+            <p v-if="!backlogLoaded" class="muted empty-placeholder">Tickets not loaded.</p>
+            <p v-else-if="!backlog.length" class="muted empty-placeholder">Every open ticket is in a release.</p>
             <ReleaseTaskTable
               v-else
               :tasks="backlog"
@@ -481,8 +507,12 @@ const initialized = ref(false)
 const busy = ref(false)
 const tasksLoading = ref(false)
 const loadError = ref('')
+/** The tickets of each release that has loaded; after a failed reload, the ones loaded before. */
 const releaseTasks = ref<Record<number, TaskDTO[]>>({})
+/** Why the last load of a release's tickets failed; empty when it succeeded. */
+const releaseErrors = ref<Record<number, string>>({})
 const backlog = ref<TaskDTO[]>([])
+const backlogLoaded = ref(false)
 const backlogTotal = ref(0)
 const backlogOffset = ref(0)
 const pageSize = ref(readTasksPageSizePreference())
@@ -604,6 +634,11 @@ function taskMatches(task: TaskDTO): boolean {
   return task.id.toLowerCase().includes(searchText.value) || task.title.toLowerCase().includes(searchText.value)
 }
 
+/** Whether the tickets held for a release are its current ones: they loaded, and no reload failed since. */
+function ticketsKnown(id: number): boolean {
+  return Boolean(releaseTasks.value[id]) && !releaseErrors.value[id]
+}
+
 /** A release that matches the search shows all its tickets, else only the matching ones. */
 function visibleTasks(id: number): TaskDTO[] {
   const tasks = shownTasks(id)
@@ -617,11 +652,13 @@ function stateMatches(release: ReleaseListItem): boolean {
   return true
 }
 
+/** A search can't tell whether a release that failed to load holds a match, so that release stays. */
+function searchFinds(id: number): boolean {
+  return !searchText.value || releaseMatches(id) || visibleTasks(id).length > 0 || Boolean(releaseErrors.value[id])
+}
+
 const visibleReleases = computed(() =>
-  orderedReleases.value.filter(
-    (release) =>
-      stateMatches(release) && (!searchText.value || releaseMatches(release.id) || visibleTasks(release.id).length > 0),
-  ),
+  orderedReleases.value.filter((release) => stateMatches(release) && searchFinds(release.id)),
 )
 
 /** Counts over the shown tickets when a project is picked, else the release's own. */
@@ -632,8 +669,18 @@ function countsOf(release: ReleaseListItem): { open: number; done: number; total
   return { open: tasks.length - done, done, total: tasks.length }
 }
 
-const countsText = (release: ReleaseListItem) => `${countsOf(release).open} open · ${countsOf(release).done} done`
-const statusRowsOf = (release: ReleaseListItem) => taskStatusRows(shownTasks(release.id))
+/** The release list carries the counts over all projects; those of one project need the release's tickets. */
+const countsKnown = (id: number) => !project.value || ticketsKnown(id)
+
+function countsText(release: ReleaseListItem): string {
+  if (!countsKnown(release.id))
+    return releaseErrors.value[release.id] || !tasksLoading.value ? 'Count unknown' : 'Loading…'
+  const { open, done } = countsOf(release)
+  return `${open} open · ${done} done`
+}
+
+const statusRowsOf = (release: ReleaseListItem) =>
+  ticketsKnown(release.id) ? taskStatusRows(shownTasks(release.id)) : null
 
 function progressPercent(release: ReleaseListItem): number {
   const { done, total } = countsOf(release)
@@ -642,20 +689,42 @@ function progressPercent(release: ReleaseListItem): number {
 
 let loadGeneration = 0
 
-async function loadReleaseTasks(ids: number[]) {
-  const results = await Promise.all(
-    ids.map(async (id) => {
-      try {
-        const response = await api.releaseGet(id)
-        return [id, Array.isArray(response.tasks) ? response.tasks : []] as const
-      } catch {
-        return [id, null] as const
-      }
-    }),
-  )
-  const next: Record<number, TaskDTO[]> = {}
-  for (const [id, tasks] of results) next[id] = tasks ?? releaseTasks.value[id] ?? []
-  return next
+type ReleaseLoad = { id: number; tasks: TaskDTO[] } | { id: number; error: string }
+
+async function loadReleaseTasks(id: number): Promise<ReleaseLoad> {
+  try {
+    const response = await api.releaseGet(id)
+    return { id, tasks: Array.isArray(response.tasks) ? response.tasks : [] }
+  } catch (error: unknown) {
+    return { id, error: errorMessage(error) || 'Request failed' }
+  }
+}
+
+/** Shows what loaded; a release that failed keeps the tickets it had, next to its error. A deleted one goes. */
+function applyReleaseLoads(loads: ReleaseLoad[]) {
+  const listed = new Set(releases.value.map((release) => String(release.id)))
+  const stillListed = <T,>(byRelease: Record<number, T>): Record<number, T> =>
+    Object.fromEntries(Object.entries(byRelease).filter(([id]) => listed.has(id)))
+  const tasks = stillListed(releaseTasks.value)
+  const errors = stillListed(releaseErrors.value)
+  for (const load of loads) {
+    errors[load.id] = 'error' in load ? load.error : ''
+    if ('tasks' in load) tasks[load.id] = load.tasks
+  }
+  releaseTasks.value = tasks
+  releaseErrors.value = errors
+}
+
+/** Loads the tickets of one release again. `busy` holds back live patches of the rows meanwhile. */
+async function retryRelease(id: number) {
+  if (busy.value) return
+  const generation = ++loadGeneration
+  busy.value = true
+  const load = await loadReleaseTasks(id)
+  if (generation !== loadGeneration) return
+  applyReleaseLoads([load])
+  pruneSelection()
+  busy.value = false
 }
 
 async function loadBacklog() {
@@ -672,23 +741,28 @@ async function refreshAll() {
   tasksLoading.value = true
   try {
     await refreshReleases(true)
-    const [tasks, backlogPage] = await Promise.all([
-      loadReleaseTasks(releases.value.map((release) => release.id)),
-      loadBacklog(),
+    const backlogLoad = loadBacklog()
+    const [loads] = await Promise.all([
+      Promise.all(releases.value.map((release) => loadReleaseTasks(release.id))),
+      // Its failure is reported below, once the releases that loaded show.
+      backlogLoad.catch(() => null),
     ])
     if (generation !== loadGeneration) return
-    releaseTasks.value = tasks
+    applyReleaseLoads(loads)
+    const backlogPage = await backlogLoad
     backlog.value = Array.isArray(backlogPage.tasks) ? backlogPage.tasks : []
     backlogTotal.value = backlogPage.total
+    backlogLoaded.value = true
     if (backlogOffset.value > 0 && backlogOffset.value >= backlogPage.total) {
       backlogOffset.value = Math.max(0, Math.floor((backlogPage.total - 1) / pageSize.value) * pageSize.value)
     }
     loadError.value = ''
-    pruneSelection()
   } catch (error: unknown) {
     if (generation === loadGeneration) loadError.value = errorMessage(error) || 'Failed to load releases'
   } finally {
     if (generation === loadGeneration) {
+      // Also after a failure: what did load may have taken a selected ticket off the page.
+      pruneSelection()
       busy.value = false
       tasksLoading.value = false
       initialized.value = true
@@ -1292,6 +1366,27 @@ onUnmounted(() => {
   gap: var(--space-2, 0.5rem);
   padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
   border-left: 4px solid var(--color-danger);
+}
+
+.release-tasks-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+  margin-top: 12px;
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border-left: 4px solid var(--color-danger);
+}
+
+.release-tasks-error > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.release-tasks-error__stale {
+  display: block;
 }
 
 .releases-stack {
