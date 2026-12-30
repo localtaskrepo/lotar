@@ -1,0 +1,121 @@
+title: 'Spare pass (2026-12-29, round 27): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-30T15:56:12.043749+00:00
+modified: 2026-12-30T16:01:37.599014+00:00
+effort: 1.69pt
+relationships:
+  related:
+  - DEV-2432
+  - DEV-123
+comments:
+- date: 2026-12-30T16:01:18.956129+00:00
+  author: claude
+  text: |-
+    One sync bug found and filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2432** (Medium): `lotar push` handles redirects wrongly. If the Jira address redirects (such as `http://` to `https://`), a push can report `Updated: 1` although nothing changed. If a GitHub repository was renamed, creating one issue fails and then blocks every later push of the project. Reproduced with local mock servers, not against the real services. How it should behave is my proposal.
+    - **How I looked:** I read the sync code (push, pull, Jira text conversion), which earlier rounds had left out, and ran `sync check` and `push` against the mocks.
+    - **CI on main:** no failed run among the last 25; 4 were still running.
+    - **Known housekeeping, left alone:** worktree `DEV-1471` and branch `agent/DEV-2234` are merged and can go; `.tasks/DEV/automation.yml` is 7 commits behind the standard copy.
+    - **Dependencies for the monthly pass:** `jsdom`, `knip`, `vue-router`, `vue-tsc`, `minimatch`, and `mermaid` 13 (major). TypeScript 7 waits in DEV-123.
+    - **Not covered:** the web UI in a browser, real Jira or GitHub, agent jobs, newer Rust crate versions.
+
+    Filed: DEV-2432
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 3 known housekeeping findings
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: GitHub Dependabot and code scanning alerts
+      result: passed
+      reason: 0 open
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 1 known moderate advisory (minimatch), for the monthly pass
+    - command: npm run lint:gates:js
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: the checks were run directly
+    next: None here; DEV-2432 waits for the planner
+  job: job-20261230T155615.401Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab23dfb0a9faba9cd4e8ae6b7b9e1816a4e5315f4616394182e50c2367758ed13
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-29:repo:@localtaskrepo_lotar:27
+  provider: claudeAgent
+history:
+- at: 2026-12-30T15:56:13.184626+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T15:56:14.360966+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-30T15:56:14.710386+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-30T15:56:14.837182+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:56:37.550377+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:56:39.930327+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab23dfb0a9faba9cd4e8ae6b7b9e1816a4e5315f4616394182e50c2367758ed13
+- at: 2026-12-30T16:01:08.885988+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2432"]}'
+- at: 2026-12-30T16:01:21.555132+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-30T16:01:37.599014+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

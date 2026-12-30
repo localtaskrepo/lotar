@@ -2552,6 +2552,56 @@ mod jira_field_kinds {
         assert_eq!(setup.pull(&api), (json!({"notes": remote}), Vec::new()));
     }
 
+    /// A lower-case `t` is the same moment, but another text.
+    #[test]
+    fn a_moment_that_differs_only_in_case_keeps_the_local_spelling() {
+        let (local, remote) = ("2026-12-26t11:00:00.000+0100", "2026-12-26T11:00:00.000+0100");
+        let (setup, api) = notes_in("customfield_10", &json!(local), remote);
+        setup.assert_push_has_nothing_to_send(&api);
+        assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
+        assert_eq!(setup.pull(&api).0, json!({"notes": local}));
+
+        let (setup, api) = notes_in("customfield_4", &json!(local), remote);
+        assert_eq!(setup.pull(&api).0, json!({"notes": remote}), "a text field takes Jira's text");
+    }
+
+    #[test]
+    fn a_rate_limit_on_the_field_list_stops_the_pull_before_it_saves() {
+        let local = "2026-12-26T10:00:00Z";
+        let (setup, _) = notes_in("customfield_10", &json!(local), "");
+        let mut storage = Storage::new(&setup.resolver.path);
+        let custom = CustomFields::from_iter([("notes".to_string(), serde_yaml_ng::to_value("old").unwrap())]);
+        let create = TaskCreate { title: "T".into(), project: Some("TEST".into()), custom_fields: Some(custom), ..Default::default() };
+        let later = TaskService::create(&mut storage, create).unwrap().id;
+        attach_sync_reference(&mut storage, &later, "jira", "ENG-8").unwrap();
+
+        let limited = json!({"key": "ENG-7", "fields": {"customfield_10": "2026-12-26T11:00:00.000+0100"}});
+        let api = MockApi::start(move |request| {
+            if request.path.starts_with("/rest/api/3/field") {
+                (429, json!({"message": "slow down"}))
+            } else if request.path.starts_with("/rest/api/3/search") {
+                ok(json!({"issues": [limited.clone(), {"key": "ENG-8", "fields": {"customfield_10": "new"}}]}))
+            } else {
+                ok(limited.clone())
+            }
+        });
+        for task_id in [Some(setup.id.as_str()), None] {
+            for dry_run in [true, false] {
+                let mut recorder = recorder(SyncDirection::Pull, dry_run);
+                let mut journal = SyncJournal::open(&setup.resolver.path, dry_run).unwrap();
+                let target = SyncTarget { resolver: &setup.resolver, remote: &setup.remote, task_id, dry_run };
+                let sinks = SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal };
+                let err = perform_pull(target, "TEST", None, &api.client(SyncProvider::Jira), sinks).unwrap_err();
+                assert!(err.to_string().contains("rate limit"), "{task_id:?} {dry_run}: {err}");
+                assert!(recorder.entries.is_empty(), "{task_id:?} {dry_run}");
+                for (id, notes) in [(&setup.id, local), (&later, "old")] {
+                    let task = TaskService::get(&Storage::new(&setup.resolver.path), id, None).unwrap();
+                    assert_eq!(serde_json::to_value(&task.custom_fields).unwrap(), json!({"notes": notes}), "{task_id:?} {dry_run}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn an_empty_jira_field_clears_the_local_value_only_with_clear() {
         let empty = json!({"customfield_1": null, "customfield_2": [], "customfield_3": null, "components": [], "customfield_4": null, "customfield_6": []});

@@ -33,7 +33,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
     let config = crate::config::resolution::config_for_project(&resolver.path, Some(project)).ok();
 
     // Lists the site's fields at most once per pull. When that fails, the kind
-    // is unknown and the pull takes Jira's text.
+    // is unknown and the pull takes Jira's text, but a rate limit stops it.
     let mut lookup = LookupCache::default();
     let mut is_datetime = |field: &str| jira_field_kind(client, field, &mut lookup) == Ok(JiraFieldKind::DateTime);
 
@@ -75,6 +75,9 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
         };
 
         let update = build_task_update_from_issue(remote.provider, remote, &issue, Some(&existing), config.as_ref(), &mut is_datetime, warnings);
+        if let Some(limit) = client.rate_limit() {
+            return Err(limit);
+        }
         if task_update_is_empty(&update) {
             recorder.record(
                 SyncEntryStatus::Skipped,
@@ -240,6 +243,9 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 continue;
             }
             let update = build_task_update_from_issue(remote.provider, remote, &issue, existing.as_ref(), config.as_ref(), &mut is_datetime, warnings);
+            if let Some(limit) = client.rate_limit() {
+                return Err(limit);
+            }
             if task_update_is_empty(&update) {
                 recorder.record(
                     SyncEntryStatus::Skipped,

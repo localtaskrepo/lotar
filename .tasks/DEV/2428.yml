@@ -1,18 +1,78 @@
 title: 'Functions only tests call: 4 in the web UI and 6 in Rust look like app code, and lint doesn''t report them'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T15:41:23.797417+00:00
-modified: 2026-12-30T15:43:35.348995+00:00
+modified: 2026-12-30T15:55:54.797340+00:00
 effort: 1.69pt
 relationships:
   related:
   - DEV-2424
   - DEV-2419
+  - DEV-2411
+comments:
+- date: 2026-12-30T15:51:18.106962+00:00
+  author: claude
+  text: |-
+    All ten test-only functions are gone, and `npm run lint` now fails when an export of the web UI is used only by tests.
+
+    - **Web UI:** the four functions are removed. Their tests now check what the app calls: `statusEnteredAt`, `attachmentKind`, `buildLogLeaves` and `parseFilterQuery`. Cases already covered there were not repeated.
+    - **Rust:** the six are removed. Comment edits, scan insertions and prefix checks are now tested through `update_comment_with_receipt`, `suggest_source_insertion`, `check_prefix_conflicts_for_existing` and `validate_global_config`.
+    - **Also removed, because nothing could reach them any more:** `Scanner::matched_comment_range`, `PropertyChange`, the "Project prefix already exists" error in `conflicts.rs`, and the empty-prefix warning in `validate_prefix`. Creating a project still refuses a taken prefix in its own code (`utils/project.rs`), which I didn't touch.
+    - **New lint step:** `knip --production --include exports` in `lint:gates:js`, so CI runs it too. Deliberate test helpers are marked `/** @internal For tests … */`. I added a test-only export to try it: the step failed and named it. Described in `docs/developers/testing.md`.
+    - **Limit:** this covers only the web UI. Nothing in lint finds Rust functions that only tests call.
+    - **No change for users:** only code the app never ran was removed.
+    - **Overlap with main:** none in these files (DEV-2411 landed meanwhile), and the merge is clean.
+    - The last box stays open because zizmor could not run here. The changes are staged; lotar commits them when this job ends.
+  report:
+    checks:
+    - command: clippy, vue-tsc, oxlint, eslint, prettier, cargo fmt, knip, jscpd, machete, vulture, actionlint
+      result: passed
+    - command: npm run lint:workflows (zizmor)
+      result: not_run
+      reason: the sandbox refuses uv's cache in ~/.cache/uv; no workflow file changed
+    - command: cargo nextest, 7 changed or related test files and the scanner unit tests (179)
+      result: passed
+    - command: UI unit specs picked by npm run test:changed (159 files, 2354 tests)
+      result: passed
+    - command: smoke specs picked by npm run test:changed
+      result: not_run
+      reason: no browser in the sandbox
+    next: Review, then merge
+- date: 2026-12-30T15:55:40.509475+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    All ten functions are gone, nothing refers to them any more, and I found no problems.
+
+    - **Read:** the ticket, its related tickets, the full diff of `9a4a81067`, and the callers of the changed code.
+    - **Nothing changes for users:** the removed "already exists" error and empty-prefix warning could not be reached: the only callers of the prefix check pass existing projects, and an empty default project is skipped before `validate_prefix`. Creating a project still refuses a taken prefix in `utils/project.rs`.
+    - **Tests:** comment edits, prefix conflicts, scan insertions and filter keys are now tested through the functions the app calls. Other cases that were dropped are covered by existing tests, such as `dev138_verify_test.rs` for prefixes.
+    - **The new lint step works:** run on main's code with the new `knip.json`, it fails and names all four web functions. On this branch merged with current main it passes.
+    - **Last open box:** zizmor, which the fix agent couldn't run, passes here, and so do all other `npm run lint` steps. I ticked the box.
+    - **Tickets filed:** none.
+  report:
+    commits:
+    - hash: 9a4a81067
+      what: reviewed, no changes made
+    checks:
+    - command: npm run lint, all steps run one by one, zizmor included
+      result: passed
+    - command: vitest, the 5 changed spec files (265)
+      result: passed
+    - command: cargo nextest, 5 changed test files, scanner unit tests and dev138_verify_test (177)
+      result: passed
+    - command: smoke specs
+      result: not_run
+      reason: no page, component or style changes; the merge runs them
+    next: Merge
+  job: job-20261230T155221.661Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34be6c5c1f3328d47fe51a85af3a0dd90411fe61d7974d8fbb15b9a4ec9338f5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e862d329c5f1bfd78945aa50b6ab39adf187c1e49f3960aaf0128abb2cb6845
 description: |-
   Some functions are kept alive only by their own tests: the app never calls them. Their tests pass without checking anything a user can reach, and readers take the functions for the real path. For example, DEV-2419 names `isImageAttachment` as what decides whether the web UI shows a picture, but no page or component calls it.
 
@@ -36,11 +96,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Each function above is removed, or the ticket says why it stays
-  - [ ] Tests that cover behavior users can reach (comment edits, prefix conflicts, scan insertions, filter keys) are moved to the function the app calls, not deleted; tests of removed behavior go with it
-  - [ ] Doc comments that point to a removed function are corrected
-  - [ ] A knip production check for exports runs in `npm run lint` with the deliberate test helpers allowed, or the ticket says why it isn't worth it
-  - [ ] `npm run lint` and the tests for the changed files pass
+  - [x] Each function above is removed, or the ticket says why it stays
+  - [x] Tests that cover behavior users can reach (comment edits, prefix conflicts, scan insertions, filter keys) are moved to the function the app calls, not deleted; tests of removed behavior go with it
+  - [x] Doc comments that point to a removed function are corrected
+  - [x] A knip production check for exports runs in `npm run lint` with the deliberate test helpers allowed, or the ticket says why it isn't worth it
+  - [x] `npm run lint` and the tests for the changed files pass
 tags:
 - spare
 history:
@@ -76,3 +136,66 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34be6c5c1f3328d47fe51a85af3a0dd90411fe61d7974d8fbb15b9a4ec9338f5
+- at: 2026-12-30T15:51:16.426020+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:16.863828+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:17.327552+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:17.782033+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:18.705495+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2411"]}'
+- at: 2026-12-30T15:52:19.718490+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T15:52:40.582182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e862d329c5f1bfd78945aa50b6ab39adf187c1e49f3960aaf0128abb2cb6845
+- at: 2026-12-30T15:55:44.617789+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:55:54.502513+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T15:55:54.797340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

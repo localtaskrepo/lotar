@@ -1,0 +1,122 @@
+title: 'lotar scan --reanchor removes the reference of a live TODO when the path contains # (C#/Program.cs), and reference add code and the preview fail there'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T15:55:47.162358+00:00
+modified: 2026-12-30T16:04:39.493196+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2429
+  - DEV-2401
+comments:
+- date: 2026-12-30T16:03:19.689434+00:00
+  author: claude
+  text: |-
+    **`lotar scan --reanchor` now keeps the reference of a live TODO in `C#/Program.cs`, and adding, removing and previewing such references work.**
+
+    - **One rule, one function:** `split_code_reference` in `crates/lotar-core/src/utils/scan.rs`, used by scan, reanchor, `reference add/remove code` and the preview. Only the part after the last `#` names lines, and only without a folder separator in it.
+    - **A file named exactly as typed wins**, when adding and in the preview: `notes#1` or `C#.md` means that file; its line 2 is `notes#1#2`.
+    - **`remove code` is stricter:** `v#2.md` removes only that file's reference, not line 2 of `v`. Text after the `#` other than digits, `L` and `-` now matches only as typed.
+    - **Wrong anchors** (`#abc`, `#0`, past the end) are refused with the same messages, and the ticket stays unchanged.
+    - **Tests:** `crates/lotar-lib/tests/dev2430_hash_in_path_test.rs`, 6 tests, all failing before the fix. 344 related Rust tests pass.
+    - **Left as they are:** the two other `split_once('#')` calls read GitHub references (`repo#12`).
+    - **Docs:** `docs/help/task.md`, section `reference`.
+    - **Overlap:** none. Merges cleanly with `main` and with `agent/DEV-2401` (not merged yet).
+    - No commit hash: the sandbox can't sign, so lotar commits after this job.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2430|reference|scan|anchor|dev61_|dev82_|relocation|mentions/)'
+      result: passed
+    - command: npm run lint (frontend, js, prettier, clippy, rustfmt, gates)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox blocks uv's cache (Operation not permitted); no workflow file changed
+    - command: npm run test:changed
+      result: passed
+    next: Review the uncommitted change in worktree DEV-2430; lotar commits it when this job ends
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A851de9138c10b766ac82b0a6f5222c0b7096082b0dba800825ecc9f1339e0d99
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d353f84f7dc11227dce2fbfe9f0aae22c3c834120680498e3d9f169934d289d
+description: |-
+  Code references break for any file whose path contains `#`, such as `C#/Program.cs` or `src#2/a.js`. `lotar scan` saves them correctly, but the other code cuts the path at the first `#`. Found in spare pass DEV-2429, reproduced with `lotar 0.18.0-next.106`.
+
+  ## Reproduce
+
+  In a scratch git repo (`env -u LOTAR_TASKS_DIR -u LOTAR_WORKSPACE_ROOT`), with `// TODO: fix the parser` on line 2 of `C#/Program.cs`:
+
+  - `lotar scan` creates `ABC-1` with `code: C#/Program.cs#2`: right.
+  - Add a line above the TODO, then `lotar scan --reanchor`: it says `Moved reference of ABC-1: C#/Program.cs#2 → C#/Program.cs#3`, then `Removed dead anchor C#/Program.cs#3 from ABC-1`. The TODO is still there, the ticket has lost its reference. The next plain `lotar scan` adds it again.
+  - `lotar task reference add code ABC-4 'C#/Program.cs'` (also with `#2`): `Invalid line anchor '#/Program.cs'`. `reference add file` takes the same path.
+  - `GET /api/references/snippet?code=C%23/Program.cs%233`: `Reference target not found: …/C`, so the preview fails.
+
+  ## Cause (from reading the code)
+
+  - `split_once('#')`: `parse_code_ref` in `crates/lotar-lib/src/services/scan_anchor_service.rs`; `detach_code_reference`, `split_reference` and `parse_new_anchor` in `crates/lotar-tasks/src/services/reference_service.rs`.
+  - `crates/lotar-core/src/utils/scan.rs` already uses `rsplit_once('#')`.
+
+  ## Proposal
+
+  One shared function splits a code reference into path and lines, used in all these places. The part after the last `#` is an anchor unless it contains `/` (then the whole text is the path). A path that exists as written wins when adding a reference, so a file named `notes#1` can be attached. DEV-2401 (merging) changes scan paths too: build on it.
+
+  ## Done when
+
+  - [x] A failing test first: `scan --reanchor` keeps the reference of a live TODO in `C#/Program.cs`, also after its line moved; it still removes the anchor when the TODO is gone.
+  - [x] `lotar task reference add code` accepts `C#/Program.cs`, `C#/Program.cs#2` and `C#/Program.cs#L2-L3`; `remove code` finds them in both spellings (`#2-3` and `#L2-L3`).
+  - [x] The snippet preview (REST) returns the right lines for `C#/Program.cs#3`.
+  - [x] A wrong anchor on a normal file (`f.txt#abc`, `f.txt#0`, a line past the end) is still refused with today's message, and the ticket stays unchanged.
+  - [x] No other `split_once('#')` on a code reference is left; existing references read as before.
+  - [x] `docs/help/task.md` says how a `#` in a path is read.
+tags:
+- spare
+history:
+- at: 2026-12-30T15:55:48.755159+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T15:56:09.196048+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-30T15:56:09.737687+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:56:37.013434+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:56:40.189251+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A851de9138c10b766ac82b0a6f5222c0b7096082b0dba800825ecc9f1339e0d99
+- at: 2026-12-30T16:03:19.329626+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T16:03:39.940622+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T16:04:39.493196+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d353f84f7dc11227dce2fbfe9f0aae22c3c834120680498e3d9f169934d289d
+fix_provider: claude

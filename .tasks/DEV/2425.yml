@@ -1,14 +1,47 @@
 title: A continued T3 job that stays in another provider's thread records the provider it named as fix_provider
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T15:41:06.971871+00:00
+modified: 2026-12-30T16:04:17.025726+00:00
 relationships:
   related:
   - DEV-2421
+comments:
+- date: 2026-12-30T16:03:18.549043+00:00
+  author: claude
+  text: |-
+    A job that stays in another provider's T3 thread now counts as that provider's job, and the ticket's `fix_provider` says so.
+
+    - **Second box:** the provider slot, usage limits and provider health also counted for the wrong provider. A Codex limit in the thread was reported as `claudeAgent hit its usage limit`. All follow the thread's provider now.
+    - **New behaviour, full provider:** when the thread's provider has no free slot, the job starts a new thread on the provider it named, with a handoff. A retry after a usage limit still stays in its thread.
+    - **Retries:** they keep the thread's provider and model. So a later retry that has to start a new thread also runs there, not on the one `--provider` named.
+    - **Not covered:** a session without a saved thread, for which harnessmux finds one while opening it, still counts for the job's own provider.
+    - **Changed:** `run.rs` (`take_threads_provider`), three tests in `dev503_harness_jobs_test.rs` (each fails without the fix), `docs/help/agent.md`.
+    - **Overlap:** merges cleanly with `main` and with DEV-2421, which is still merging. The two DEV-2421 tests passed with this change.
+    - The work is uncommitted; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: npm run lint (clippy, frontend, js, fmt, fmt:js, gates)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox refuses uv's cache in ~/.cache/uv; no workflow file changed
+    - command: cargo nextest -E 'test(dev2425)' as written
+      result: not_run
+      reason: sandbox refuses /tmp/harnessmux-*; all 3 passed with harnessmux's home temporarily on a short path
+    - command: dev503, dev510, dev1368 tests, same temporary path
+      result: failed
+      reason: 133 of 134 passed; a_skipped_session_is_kept_and_the_handoff_names_its_event_log fails the same without this change
+    - command: dev584 tests
+      result: not_run
+      reason: 13 can't run in the sandbox, with or without this change
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed; 25 smoke tests stopped by the sandbox (no browser, /tmp refused)
+    next: Review; run test(dev2425) and test(/^dev584_/) outside the sandbox
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 description: |-
@@ -19,8 +52,8 @@ description: |-
   **Check:** add a test beside `dev2421_a_continued_job_without_a_usage_fallback_stays_on_the_threads_provider` with a `codex` profile and a second job on `claudeAgent`; read `fix_provider` in the ticket.
 
   **Done when**
-  - [ ] A job that continues a thread records the provider that thread runs on as `fix_provider`, with a test.
-  - [ ] Checked whether its usage limits and provider slot count for that provider too, and fixed if not.
+  - [x] A job that continues a thread records the provider that thread runs on as `fix_provider`, with a test.
+  - [x] Checked whether its usage limits and provider slot count for that provider too, and fixed if not.
 tags:
 - health
 - spare
@@ -49,3 +82,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
+- at: 2026-12-30T16:03:17.836699+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T16:03:18.251537+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T16:04:17.025726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

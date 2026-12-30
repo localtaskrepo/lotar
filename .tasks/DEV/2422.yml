@@ -1,16 +1,77 @@
 title: lotar pull stores a custom list item twice when Jira has the label in two letter cases
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-30T15:17:49.026563+00:00
-modified: 2026-12-30T15:17:57.029064+00:00
+modified: 2026-12-30T16:09:54.029130+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2411
+  blocks:
+  - DEV-2434
   related:
   - DEV-2411
+  - DEV-2410
+  - DEV-2434
+comments:
+- date: 2026-12-30T16:02:17.691584+00:00
+  author: claude
+  text: |-
+    A pull now stores a custom list item once when Jira has the label in two letter cases: `[7, über]` with the labels `Über`, `über`, `Neu` becomes `[über, Neu]`.
+
+    - **Fix:** `with_local_spelling` in `crates/lotar-lib/src/services/sync_service/mapping.rs` skips an item that is already in the result.
+    - **Task holds both `über` and `Über`:** it keeps both, once each.
+    - **Task holds neither:** two labels such as `Neu` and `neu` are both stored, as before.
+    - **Test:** `a_pull_stores_a_custom_list_item_once_when_labels_differ_only_in_case` in `provider_tests.rs`; it failed first with `[über, über, Neu]`. The setup it shares with the test next to it is now the function `with_team`.
+    - **Overlap:** none on `main`. DEV-2410 changes the same two files; `git merge-tree` with `agent/DEV-2410` shows no conflict.
+    - **Commit:** left uncommitted (the sandbox can't sign); lotar commits it when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(sync_service)'
+      result: passed
+    - command: cargo nextest run -E 'binary(integration) & test(sync)'
+      result: passed
+    - command: npm run lint (all parts except zizmor)
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review
+- date: 2026-12-30T16:09:47.638257+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The fix in `6cc95bef3` does what the ticket asks: `[7, über]` with the labels `Über`, `über`, `Neu` becomes `[über, Neu]`.
+
+    - **Done when:** all three points hold. A task with both `über` and `Über` keeps both, once each.
+    - **Test failed first:** confirmed. With `mapping.rs` from `main`, the new test fails with `[über, über, Neu]`; with the fix it passes.
+    - **Reran:** 192 sync unit tests, 41 sync integration tests, and the full lint. `zizmor`, which the fix agent couldn't run, passes too.
+    - **Read:** the diff (two files, nothing stray), DEV-2411, DEV-2410, and `docs/help/sync.md`, which still fits.
+    - **Overlap:** `git merge-tree` with `agent/DEV-2410` shows no conflict.
+    - **Minor, filed as DEV-2434:** a first pull into an empty field still stores an item twice when `values` translates both labels to it (`[be, be, x]`). `main` does the same. It starts after this merge.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(sync_service)'
+      result: passed
+    - command: cargo nextest run -E 'binary(integration) & test(sync)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Merge
+  job: job-20261230T160310.792Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29a7174003aad0ca2c041a90594bc8e4451476d6f808bf077ac30db7485ddc61
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52f028d9da1479c9ff340b21594aa48dace3f39e772505c8c3dea23ad567ff54
 description: |-
   Since DEV-2411 a pull gives each pulled name the task's own spelling. When Jira has two labels that differ only in case (Jira labels are case-sensitive), both become the task's one item, and a custom list field then stores it twice. Found in the review of DEV-2411 with a temporary test against the mock Jira API, on `ccc3bbeed` merged with main `729fea0e5`.
 
@@ -30,11 +91,12 @@ description: |-
 
   How it should behave is the filing agent's proposal, not an owner decision.
 
-  - [ ] A failing test comes first, in `provider_tests.rs` (`names_with_other_letters`).
-  - [ ] The pull above stores `[über, Neu]`.
-  - [ ] A task that itself holds `über` and `Über` keeps both, once each.
+  - [x] A failing test comes first, in `provider_tests.rs` (`names_with_other_letters`).
+  - [x] The pull above stores `[über, Neu]`.
+  - [x] A task that itself holds `über` and `Über` keeps both, once each.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-30T15:17:50.297521+00:00
   actor: claude
@@ -46,3 +108,73 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2411"]}'
+- at: 2026-12-30T15:52:22.682046+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T15:52:23.169095+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T15:56:19.509650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T15:56:21.296271+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29a7174003aad0ca2c041a90594bc8e4451476d6f808bf077ac30db7485ddc61
+- at: 2026-12-30T16:02:17.240793+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-30T16:02:18.452508+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2410"]}'
+- at: 2026-12-30T16:03:05.692648+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T16:03:25.718880+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52f028d9da1479c9ff340b21594aa48dace3f39e772505c8c3dea23ad567ff54
+- at: 2026-12-30T16:09:41.385809+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2434"],"related":["DEV-2434"]}'
+- at: 2026-12-30T16:09:53.659334+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-30T16:09:54.029130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

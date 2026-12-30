@@ -73,7 +73,7 @@ pub(super) fn map_issue_to_local_fields(
             if raw.is_some()
                 && existing_value.as_ref().is_some_and(|existing| {
                     let sent = map_local_value(&detail, existing.clone());
-                    !field_values_match(existing, &value) && same_moment(&sent, &value)
+                    *existing != value && same_moment(&sent, &value)
                 })
                 && is_datetime(&remote_field)
             {

@@ -1,0 +1,72 @@
+title: lotar push counts a ticket as updated when the server redirects the write, and a renamed GitHub repository blocks every later push
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T16:01:07.910373+00:00
+modified: 2026-12-30T16:03:26.372921+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2431
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b37581bf9b53dffd133a59c5759805d138d5492a88815ad70f4b0339cea0c4b
+description: |-
+  Sync doesn't handle a redirect (HTTP 3xx) as an answer to a write. Reproduced with `0.18.0-next.106` against local mock servers, not against GitHub or Jira themselves.
+
+  **1. Counted as updated, nothing changed** (Jira remote whose `base_url` answers with a 301, such as `http://` sent on to `https://`)
+  - The HTTP library (`ureq`) repeats a redirected `PUT` or `POST` as a `GET`, without the sign-in header. When that `GET` succeeds, lotar takes it as the write's success.
+  - `lotar push j --task ABC-1` prints `Updated: 1, Failed: 0` and exits 0. The mock saw only `PUT -> 301`, `GET -> 200` and `POST transitions -> 301`, `GET -> 200`: neither title nor status changed.
+  - A Jira site that needs a sign-in to read probably fails here with 401 or 404 instead, as the header is gone.
+
+  **2. One new ticket blocks all pushes** (GitHub repository that was renamed, config still has the old name; mock answers reads with 301 and writes with 307)
+  - `lotar sync check gh` says OK.
+  - Updating a linked issue fails with only `Remote API request failed: redirect failed`.
+  - Creating an issue fails the same way and leaves an entry in `.tasks/.sync-pending.json`, though no issue was created. Every later push of the project then stops with `Indeterminate sync creation` until someone edits that file.
+  - Checked on GitHub: a read of a renamed repository answers 301 to `/repositories/<id>`. Not checked: the 307 for writes (GitHub's docs name 301, 302 and 307, and say to repeat the request at the new address).
+
+  **Where**: `crates/lotar-lib/src/services/sync_service/client.rs`: `SyncClient::new` (redirect settings), `send_request` (only `code >= 400` is an error), `RequestError::refused` (no 3xx). `docs/help/sync.md`, "When a create was interrupted", lists the refused statuses.
+
+  ## Done when
+
+  The behaviour below is a proposal.
+
+  - [ ] A redirect to the same scheme, host and port (301, 302, 307, 308) is repeated with the same method, body and sign-in header, for reads and writes, a limited number of times. So a renamed GitHub repository, also a private one, can be pushed and pulled under its old name.
+  - [ ] A redirect to anywhere else is not followed, for reads and writes, and the sign-in header is never sent there. The error names the new address and the setting to change (`base_url` or `api_url`). The task counts as failed and the command exits 1.
+  - [ ] A create that ends in a redirect lotar doesn't follow counts as refused: no entry stays in `.sync-pending.json`, and the next push tries again.
+  - [ ] `lotar sync check` fails with the same message for a redirect elsewhere, and warns with the new name when GitHub's answer has another `full_name` than the configured `repo` (upper and lower case don't count).
+  - [ ] No push reports a task as created or updated unless the write itself got a 2xx answer.
+  - [ ] Tests that fail first, against the mock server the sync tests use: Jira update and status change with a 301 elsewhere, GitHub update and create with a 307 on the same host, GitHub create with a 307 elsewhere (no pending entry), a redirect loop, and `sync check` for both.
+  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say how redirects are handled.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-30T16:01:11.526659+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-30T16:01:57.853958+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T16:01:58.327086+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T16:03:22.634604+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T16:03:26.372921+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b37581bf9b53dffd133a59c5759805d138d5492a88815ad70f4b0339cea0c4b

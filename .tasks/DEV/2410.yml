@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-30T14:24:13.616313+00:00
-modified: 2026-12-30T15:16:49.132846+00:00
+modified: 2026-12-30T16:02:18.451494+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2409
   - DEV-2408
   - DEV-2411
+  - DEV-2422
 comments:
 - date: 2026-12-30T14:29:26.382854+00:00
   author: claude
@@ -137,10 +138,32 @@ comments:
       reason: mock server only
     next: Merge
   job: job-20261230T145817.930Z-4
+- date: 2026-12-30T15:50:10.491959+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2410` onto `main` conflicts in `crates/lotar-lib/src/services/sync_service/mapping.rs`; lotar aborted the rebase, `agent/DEV-2410` is unchanged.
+
+    - Rebased `agent/DEV-2410` onto `main` (`9ec95e4772f3`): `cb526f7fe72d`
+    - Waited 5 min after CI for the merge of DEV-2411 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `cb526f7fe72d`: https://github.com/localtaskrepo/lotar/actions/runs/52780764501
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780764501'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780764501'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780764501'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a6b011dd5c9531f6334d1a6d3ed6b08c0cedb60f2c7a51bfbd804e25d6e200c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4028f7247058fcad03a417d2c7450e845e339e880d135ae23505676d4569b361
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951a1c53a89aae8df68596ac6e9a1076b8d953a72f74f568169499f5aec56cd9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa85aea7f9849b509c79f4416f94429ca554bc7493fc1678b7f751d3d59266e12
 description: |-
   A mapped Jira date-and-time field is compared as text. When the ticket writes a moment with another UTC offset than Jira returns, every `lotar push` sends the field again and counts the ticket as updated, although nothing changed. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API; not tried on a real Jira site.
 
@@ -280,4 +303,14 @@ history:
   - field: tags
     old: sync, spare, review-returned, review-passed
     new: sync, spare, review-returned
+- at: 2026-12-30T15:50:18.599024+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa85aea7f9849b509c79f4416f94429ca554bc7493fc1678b7f751d3d59266e12
+- at: 2026-12-30T16:02:18.451494+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2422"]}'
 fix_provider: claude

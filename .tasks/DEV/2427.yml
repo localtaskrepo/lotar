@@ -1,17 +1,130 @@
 title: Avatar badges show a broken character for member names with an emoji (🦊 Fox)
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T15:41:21.326891+00:00
-modified: 2026-12-30T15:42:22.687587+00:00
+modified: 2026-12-30T15:56:10.511495+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2424
+  - DEV-2411
+comments:
+- date: 2026-12-30T15:51:33.481462+00:00
+  author: claude
+  text: |-
+    Avatar badges now show whole characters: `🦊 Fox` gives `🦊F`, not `�F`.
+
+    - **Initials** (`view/utils/member.ts`): taken with the browser's `Intl.Segmenter`, so an emoji of several code points (`👩‍💻`) stays whole. Never more than two characters: `ß x` gives `SX`. `alice` and `john.doe` still give `AL` and `JD`.
+    - **Badge style** (found in the browser): two emoji (`@🦊🐙`) wrapped onto two lines and spilled out of the swimlane badge. All three badge styles (card, swimlane header, dependency card) now stay on one line and cut at the circle.
+    - **Types**: `view/tsconfig.json` gets the `ES2022.Intl` types. No new package.
+    - **Browsers**: `Intl.Segmenter` has no fallback here, so the board needs Firefox 125 (April 2024) or newer.
+    - **Test first**: 12 new cases in `view/__tests__/member.spec.ts` failed before the fix and pass now.
+    - **Seen in Chromium** with emoji names: board, board grouped by assignee, dependencies. At 390 px the grouping was set through the filter button. No sideways scrolling.
+    - **Overlap**: none. Main moved by DEV-2411 (`7c8f90541`), which touches none of these files; a trial merge is clean.
+    - **Guidance**: no durable finding.
+
+    Screenshots (before / after):
+
+    - board, light: 1920 px [before](attachment:board-before-light-1920.521487390eb41435c2a2875d2ef06b7a.png) / [after](attachment:board-after-light-1920.4479c1e8da0d1f2d29f3b4f662c5a589.png), 1440 px [before](attachment:board-before-light-1440.e60dc4d3dd79cb0fedd02287d9ba0829.png) / [after](attachment:board-after-light-1440.ed70df2b4d511529f11c9f6d04997a80.png), 390 px [before](attachment:board-before-light-390.4248a74660733a5170bb7feaaa6d3e79.png) / [after](attachment:board-after-light-390.a202e071c0ca2a19a9e84b5f66c43a57.png)
+    - board, dark: 1920 px [before](attachment:board-before-dark-1920.36aa2fa80986580e70d4b11535a42a00.png) / [after](attachment:board-after-dark-1920.cdc0368880ed4fdad35fbc945ca6bb4c.png), 1440 px [before](attachment:board-before-dark-1440.43c8a980a46ffa7a921bd54fb9edc136.png) / [after](attachment:board-after-dark-1440.72af79c0f43db79d8914fd1b5f09438d.png), 390 px [before](attachment:board-before-dark-390.0e45e3707eae52dd11de914ca9544ccc.png) / [after](attachment:board-after-dark-390.6a6efcd46bf87957420d1922ef972fa7.png)
+    - board-swimlanes, light: 1920 px [before](attachment:board-swimlanes-before-light-1920.aab741aced62fb10bb282ce4ef1b430f.png) / [after](attachment:board-swimlanes-after-light-1920.61a6505a94fd9335784ad8251b43c7da.png), 1440 px [before](attachment:board-swimlanes-before-light-1440.eb4e469db2f9d1bbc0641ceb99d89ee3.png) / [after](attachment:board-swimlanes-after-light-1440.f3183a3f3394a741b212729483fe0e3a.png), 390 px [before](attachment:board-swimlanes-before-light-390.f4a860fe597dea32bf222c4a0d1f4e42.png) / [after](attachment:board-swimlanes-after-light-390.387d1fba37d4c40e376f643159dc3383.png)
+    - board-swimlanes, dark: 1920 px [before](attachment:board-swimlanes-before-dark-1920.d204bde6699151faad530c3abd331589.png) / [after](attachment:board-swimlanes-after-dark-1920.5ad18cbbe81a2f21c43d8a86c1940eb8.png), 1440 px [before](attachment:board-swimlanes-before-dark-1440.da298e62b501e2f08e8e46c20526eb02.png) / [after](attachment:board-swimlanes-after-dark-1440.3aa9c91b636b733cba05a3e4fa2208b5.png), 390 px [before](attachment:board-swimlanes-before-dark-390.80d1e27db2f3422b91af423526ae59db.png) / [after](attachment:board-swimlanes-after-dark-390.07b94ea010c7f95f681a26ea31ba8096.png)
+    - dependencies, light: 1920 px [before](attachment:dependencies-before-light-1920.dd5732d40714bc1b8a3ac98775cd9015.png) / [after](attachment:dependencies-after-light-1920.83de415ea94682baf63a65782081d0cd.png), 1440 px [before](attachment:dependencies-before-light-1440.d12fd48e894e2f770c2c66e44a3f5a5e.png) / [after](attachment:dependencies-after-light-1440.e683a5e71ade974110ee438096f76ec8.png), 390 px [before](attachment:dependencies-before-light-390.f2a5a7da85502885e4a9c0b9d2382d20.png) / [after](attachment:dependencies-after-light-390.f60e64d6ac9a4cac39b169574c13d16b.png)
+    - dependencies, dark: 1920 px [before](attachment:dependencies-before-dark-1920.7e38c7d86e6418c9388aa40ab9d4b9d9.png) / [after](attachment:dependencies-after-dark-1920.28c4001edef46e723077b4f845097899.png), 1440 px [before](attachment:dependencies-before-dark-1440.d83461b0ee258ce36acfc685e6593c63.png) / [after](attachment:dependencies-after-dark-1440.247b2adfb0df53a72017a9ff675ed1e5.png), 390 px [before](attachment:dependencies-before-dark-390.07e3d54023ddbaca70aa039a195acfa5.png) / [after](attachment:dependencies-after-dark-390.75372eefec02c605e5096cefc69977b8.png)
+  report:
+    commits:
+    - hash: d5d8b9f2b
+      what: whole characters in avatar badges
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed (85 UI specs, 38 smoke specs)
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261230T154201.333Z-28
+- date: 2026-12-30T15:52:18.378712+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261230T155150.879Z-35
+- date: 2026-12-30T15:55:59.558814+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Emoji names show whole characters in all three badges, and nothing in `d5d8b9f2b` blocks the merge.
+
+    - **Done when**: all five points hold. With main's `member.ts`, the 12 new test cases fail; with the fix they pass.
+    - **Seen in Chromium**: I ran the app with 12 names, among them `🦊 Fox`, `𝒜da Lee`, `ß x`, `👩‍💻 Dev`, `@🦊🐙` and a family emoji with a flag. Board, board by assignee and dependencies, light and dark, at 1920, 1440 and 390 px: no broken character, every badge on one line, no sideways scrolling, no page errors.
+    - **Plain names**: `alice` gives `AL`, `john.doe` gives `JD`, as before.
+    - **Two emoji** are wider than the badge and are cut at its edge. The full name stands next to it.
+    - **Fix agent's screenshots**: all 36 are there and match what I saw.
+    - **Browser support**: `Intl.Segmenter` has no fallback, so the board needs Firefox 125 or newer, as the fix comment says. I found no supported-browser list in the repo that this breaks. Not tested in Firefox or Safari.
+    - **Merge**: a trial merge with `main` is clean. No stray files.
+    - **Tickets filed**: none.
+  report:
+    checks:
+    - command: npm run test:ui:agent (210 files)
+      result: passed
+    - command: 'smoke: ui.board* and ui.hub-dependencies (12 files)'
+      result: passed
+    - command: lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: Rust and workflow lint
+      result: not_run
+      reason: no such files changed
+    - command: npm run test:changed
+      result: not_run
+      reason: ran the full UI unit suite and the board and dependencies smoke specs instead
+    - command: full smoke and Rust suites
+      result: not_run
+      reason: the merge runs them
+    next: merge
+  job: job-20261230T155223.025Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ccc7678456afee0fa3ec8e33885d7808efbe407a98a77656ff012af436f7057
+- attachment: board-after-dark-1440.72af79c0f43db79d8914fd1b5f09438d.png
+- attachment: board-after-dark-1920.cdc0368880ed4fdad35fbc945ca6bb4c.png
+- attachment: board-after-dark-390.6a6efcd46bf87957420d1922ef972fa7.png
+- attachment: board-after-light-1440.ed70df2b4d511529f11c9f6d04997a80.png
+- attachment: board-after-light-1920.4479c1e8da0d1f2d29f3b4f662c5a589.png
+- attachment: board-after-light-390.a202e071c0ca2a19a9e84b5f66c43a57.png
+- attachment: board-before-dark-1440.43c8a980a46ffa7a921bd54fb9edc136.png
+- attachment: board-before-dark-1920.36aa2fa80986580e70d4b11535a42a00.png
+- attachment: board-before-dark-390.0e45e3707eae52dd11de914ca9544ccc.png
+- attachment: board-before-light-1440.e60dc4d3dd79cb0fedd02287d9ba0829.png
+- attachment: board-before-light-1920.521487390eb41435c2a2875d2ef06b7a.png
+- attachment: board-before-light-390.4248a74660733a5170bb7feaaa6d3e79.png
+- attachment: board-swimlanes-after-dark-1440.3aa9c91b636b733cba05a3e4fa2208b5.png
+- attachment: board-swimlanes-after-dark-1920.5ad18cbbe81a2f21c43d8a86c1940eb8.png
+- attachment: board-swimlanes-after-dark-390.07b94ea010c7f95f681a26ea31ba8096.png
+- attachment: board-swimlanes-after-light-1440.f3183a3f3394a741b212729483fe0e3a.png
+- attachment: board-swimlanes-after-light-1920.61a6505a94fd9335784ad8251b43c7da.png
+- attachment: board-swimlanes-after-light-390.387d1fba37d4c40e376f643159dc3383.png
+- attachment: board-swimlanes-before-dark-1440.da298e62b501e2f08e8e46c20526eb02.png
+- attachment: board-swimlanes-before-dark-1920.d204bde6699151faad530c3abd331589.png
+- attachment: board-swimlanes-before-dark-390.80d1e27db2f3422b91af423526ae59db.png
+- attachment: board-swimlanes-before-light-1440.eb4e469db2f9d1bbc0641ceb99d89ee3.png
+- attachment: board-swimlanes-before-light-1920.aab741aced62fb10bb282ce4ef1b430f.png
+- attachment: board-swimlanes-before-light-390.f4a860fe597dea32bf222c4a0d1f4e42.png
+- attachment: dependencies-after-dark-1440.247b2adfb0df53a72017a9ff675ed1e5.png
+- attachment: dependencies-after-dark-1920.28c4001edef46e723077b4f845097899.png
+- attachment: dependencies-after-dark-390.75372eefec02c605e5096cefc69977b8.png
+- attachment: dependencies-after-light-1440.e683a5e71ade974110ee438096f76ec8.png
+- attachment: dependencies-after-light-1920.83de415ea94682baf63a65782081d0cd.png
+- attachment: dependencies-after-light-390.f60e64d6ac9a4cac39b169574c13d16b.png
+- attachment: dependencies-before-dark-1440.d83461b0ee258ce36acfc685e6593c63.png
+- attachment: dependencies-before-dark-1920.7e38c7d86e6418c9388aa40ab9d4b9d9.png
+- attachment: dependencies-before-dark-390.07e3d54023ddbaca70aa039a195acfa5.png
+- attachment: dependencies-before-light-1440.d12fd48e894e2f770c2c66e44a3f5a5e.png
+- attachment: dependencies-before-light-1920.dd5732d40714bc1b8a3ac98775cd9015.png
+- attachment: dependencies-before-light-390.f2a5a7da85502885e4a9c0b9d2382d20.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12b7e61c92ea21085c7a21ca4d04ca31df39b5cc6524e52540c82895b4c290f6
 description: |-
   The board's avatar badges show a member's initials. For a name with an emoji or another character outside the basic Unicode range (above U+FFFF), the badge gets half a character, which browsers draw as a replacement box (`�`). Agent and bot members are the likely ones to have such names.
 
@@ -27,11 +140,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test in `view/__tests__/member.spec.ts` comes first and covers the five names above, plus an emoji made of several code points (such as `👩‍💻 Dev`)
-  - [ ] Initials take whole visible characters, for one-word names, names of several words, `@` names and e-mail addresses
-  - [ ] A badge never shows more than two characters, also for `ß`
-  - [ ] Results for plain names (`alice` → `AL`, `john.doe` → `JD`) stay as they are
-  - [ ] The card badge and the swimlane header badge are checked in a browser with an emoji name
+  - [x] A failing test in `view/__tests__/member.spec.ts` comes first and covers the five names above, plus an emoji made of several code points (such as `👩‍💻 Dev`)
+  - [x] Initials take whole visible characters, for one-word names, names of several words, `@` names and e-mail addresses
+  - [x] A badge never shows more than two characters, also for `ß`
+  - [x] Results for plain names (`alice` → `AL`, `john.doe` → `JD`) stay as they are
+  - [x] The card badge and the swimlane header badge are checked in a browser with an emoji name
 tags:
 - ui
 - spare
@@ -70,3 +183,252 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4ccc7678456afee0fa3ec8e33885d7808efbe407a98a77656ff012af436f7057
+- at: 2026-12-30T15:51:01.718292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.72af79c0f43db79d8914fd1b5f09438d.png
+- at: 2026-12-30T15:51:01.971325+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.cdc0368880ed4fdad35fbc945ca6bb4c.png
+- at: 2026-12-30T15:51:02.238453+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.6a6efcd46bf87957420d1922ef972fa7.png
+- at: 2026-12-30T15:51:02.496860+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.ed70df2b4d511529f11c9f6d04997a80.png
+- at: 2026-12-30T15:51:02.746419+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.4479c1e8da0d1f2d29f3b4f662c5a589.png
+- at: 2026-12-30T15:51:02.991035+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.a202e071c0ca2a19a9e84b5f66c43a57.png
+- at: 2026-12-30T15:51:03.234600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.43c8a980a46ffa7a921bd54fb9edc136.png
+- at: 2026-12-30T15:51:03.482018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.36aa2fa80986580e70d4b11535a42a00.png
+- at: 2026-12-30T15:51:03.721107+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.0e45e3707eae52dd11de914ca9544ccc.png
+- at: 2026-12-30T15:51:03.929962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.e60dc4d3dd79cb0fedd02287d9ba0829.png
+- at: 2026-12-30T15:51:04.172596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.521487390eb41435c2a2875d2ef06b7a.png
+- at: 2026-12-30T15:51:04.383360+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.4248a74660733a5170bb7feaaa6d3e79.png
+- at: 2026-12-30T15:51:04.619473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1440.3aa9c91b636b733cba05a3e4fa2208b5.png
+- at: 2026-12-30T15:51:04.847582+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-1920.5ad18cbbe81a2f21c43d8a86c1940eb8.png
+- at: 2026-12-30T15:51:05.040655+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-dark-390.07b94ea010c7f95f681a26ea31ba8096.png
+- at: 2026-12-30T15:51:05.245517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1440.f3183a3f3394a741b212729483fe0e3a.png
+- at: 2026-12-30T15:51:05.439778+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-1920.61a6505a94fd9335784ad8251b43c7da.png
+- at: 2026-12-30T15:51:05.640942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-after-light-390.387d1fba37d4c40e376f643159dc3383.png
+- at: 2026-12-30T15:51:05.837475+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1440.da298e62b501e2f08e8e46c20526eb02.png
+- at: 2026-12-30T15:51:06.078455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-1920.d204bde6699151faad530c3abd331589.png
+- at: 2026-12-30T15:51:06.286731+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-dark-390.80d1e27db2f3422b91af423526ae59db.png
+- at: 2026-12-30T15:51:06.516880+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1440.eb4e469db2f9d1bbc0641ceb99d89ee3.png
+- at: 2026-12-30T15:51:06.720248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-1920.aab741aced62fb10bb282ce4ef1b430f.png
+- at: 2026-12-30T15:51:06.970124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-swimlanes-before-light-390.f4a860fe597dea32bf222c4a0d1f4e42.png
+- at: 2026-12-30T15:51:07.184910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.247b2adfb0df53a72017a9ff675ed1e5.png
+- at: 2026-12-30T15:51:07.386214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.28c4001edef46e723077b4f845097899.png
+- at: 2026-12-30T15:51:07.602369+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.75372eefec02c605e5096cefc69977b8.png
+- at: 2026-12-30T15:51:07.807316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.e683a5e71ade974110ee438096f76ec8.png
+- at: 2026-12-30T15:51:08.019158+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.83de415ea94682baf63a65782081d0cd.png
+- at: 2026-12-30T15:51:08.236979+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.f60e64d6ac9a4cac39b169574c13d16b.png
+- at: 2026-12-30T15:51:08.441643+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.d83461b0ee258ce36acfc685e6593c63.png
+- at: 2026-12-30T15:51:08.628764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.7e38c7d86e6418c9388aa40ab9d4b9d9.png
+- at: 2026-12-30T15:51:08.833284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.07e3d54023ddbaca70aa039a195acfa5.png
+- at: 2026-12-30T15:51:09.036876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.d12fd48e894e2f770c2c66e44a3f5a5e.png
+- at: 2026-12-30T15:51:09.242966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.dd5732d40714bc1b8a3ac98775cd9015.png
+- at: 2026-12-30T15:51:09.458092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.f2a5a7da85502885e4a9c0b9d2382d20.png
+- at: 2026-12-30T15:51:21.393426+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:24.301423+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:26.984472+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:30.226194+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:31.973169+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T15:51:35.578461+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2411"]}'
+- at: 2026-12-30T15:51:48.869003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T15:52:21.670500+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T15:52:40.126875+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12b7e61c92ea21085c7a21ca4d04ca31df39b5cc6524e52540c82895b4c290f6
+- at: 2026-12-30T15:56:09.909479+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-30T15:56:10.511495+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

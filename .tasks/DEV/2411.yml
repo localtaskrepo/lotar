@@ -1,11 +1,10 @@
 title: 'Sync treats Überprüfung and überprüfung as different: the status fails on push and pull, and a Jira person isn''t found'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-30T14:24:22.847714+00:00
-modified: 2026-12-30T15:27:54.009908+00:00
+modified: 2026-12-30T15:52:23.000521+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -15,6 +14,9 @@ relationships:
   - DEV-2408
   - DEV-2410
   - DEV-2422
+  - DEV-2428
+  - DEV-2427
+  - DEV-1523
 comments:
 - date: 2026-12-30T14:29:26.305637+00:00
   author: claude
@@ -137,11 +139,51 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2411` onto `main` conflicts in `docs/help/sync.md`; lotar aborted the rebase, `agent/DEV-2411` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-30T15:49:55.507417+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed.
+
+    - **Conflict:** only `docs/help/sync.md`. Both sides are kept: DEV-2408's paragraph on numbers and nested lists, and this branch's sentence "A pull follows the same rule…".
+    - **Checks:** the full CI run passed on the rebased commit `f258a2598`: https://github.com/localtaskrepo/lotar/actions/runs/52780855936. `main` hadn't moved since.
+    - **Ticket files:** the pending changes in `.tasks` went into the last commit, so it is `7c8f90541` on `main`; the code is the same as in the CI run.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Left over:** DEV-2422 already covers the review's minor finding.
+  report:
+    commits:
+    - hash: fafbc69f6
+      what: compare names without case for all letters in sync
+    - hash: 7c8f90541
+      what: a pull that finds only another letter case skips the task
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780855936'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780855936'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52780855936'
+    next: None here; DEV-2422 (duplicate item in a custom list) can start
+  job: job-20261230T151805.752Z-12
+- date: 2026-12-30T15:52:11.278582+00:00
+  author: automation
+  text: DEV-2411 is on main (`@localtaskrepo/lotar` at `7c8f90541`, `step lotar` at `7c8f90541`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7c8f905419be3160c6fc64319ab629edf1a2fc80
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cfd7fcfc627e3e6d14575f1029f7f407390051c390807d201625036a9d5470e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a164deb962a78057523e4a5d9c4153f1bad54d42bbbd3b0a91c78d98d4fd7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85eb59bd28ec2432999d4b82a211f0214ebed71908f05570542308a95e9d8086
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65092630893a7d5b35406d8859527520126827fed5b5042c7e9e2eea9e59ad4f
+releases:
+- 34
 description: |-
   Sync ignores upper and lower case only for the letters A to Z. A Jira status or person that differs from the mapping or ticket in the case of a letter such as `Ü` or `Å` isn't recognized. `docs/help/sync.md` says statuses, people, labels and other names compare without case. Found in the spare pass DEV-2409 (2026-12-30) with the installed lotar, in a scratch project against a local mock of the Jira API.
 
@@ -171,7 +213,8 @@ description: |-
 tags:
 - sync
 - spare
-- review-returned
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T14:24:41.361527+00:00
   actor: claude
@@ -292,4 +335,58 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65092630893a7d5b35406d8859527520126827fed5b5042c7e9e2eea9e59ad4f
+- at: 2026-12-30T15:50:05.379988+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare, review-returned
+    new: sync, spare, live-pending
+- at: 2026-12-30T15:51:18.704725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2428"]}'
+- at: 2026-12-30T15:51:35.577985+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2427"]}'
+- at: 2026-12-30T15:52:09.063923+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-30T15:52:10.274006+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T15:52:12.684532+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-30T15:52:14.502734+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-30T15:52:17.177253+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-30T15:52:22.485856+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-30T15:52:23.000521+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
 fix_provider: claude

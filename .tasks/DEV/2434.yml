@@ -1,0 +1,44 @@
+title: First lotar pull into an empty custom list field stores an item twice when two labels in different case translate to it
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-30T16:09:40.743604+00:00
+modified: 2026-12-30T16:09:42.718811+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2422
+  related:
+  - DEV-2422
+description: |-
+  A first pull into an empty custom list field still stores an item twice when two Jira labels that differ only in case translate to one item through `values`. DEV-2422 fixes this only for a field that already holds a value. Found in the review of DEV-2422 with a temporary test against the mock Jira API, on `6cc95bef3`; `main` (`7c8f90541`) does the same.
+
+  ## How to see it
+
+  - Mapping `team: {field: labels, values: {be: Backend}}` on a Jira remote; the ticket has no `team`.
+  - The issue has the labels `Backend`, `backend` and `x`.
+  - After `lotar pull` the ticket holds `[be, be, x]`. Expected: `[be, x]`.
+
+  With `team: [old]` on the ticket, DEV-2422 already gives `[be, x]`. `tags` are not affected.
+
+  ## Cause
+
+  `map_remote_value_for_pull` in `crates/lotar-lib/src/services/sync_service/mapping.rs` translates each label on its own. The check for items already in the result is in `with_local_spelling`, which runs only when the task has a value.
+
+  ## Done when
+
+  How it should behave is the filing agent's proposal, not an owner decision.
+
+  - [ ] A failing test comes first, in `provider_tests.rs` (`names_with_other_letters`).
+  - [ ] The pull above stores `[be, x]`.
+  - [ ] Without `values`, the labels `Neu` and `neu` pulled into an empty field are both stored, as now.
+  - [ ] The results DEV-2422 tests stay the same.
+tags:
+- sync
+history:
+- at: 2026-12-30T16:09:42.718811+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
