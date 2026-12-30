@@ -569,6 +569,7 @@ impl JobQuery {
         }
         if let Some(text) = &self.text {
             let tickets = tickets_matching(roots, text);
+            AgentJobService::read_texts(&mut jobs);
             jobs.retain(|job| {
                 tickets.contains(&job.ticket_id)
                     || [Some(&job.ticket_id), job.agent.as_ref(), Some(&job.runner), job.summary.as_ref(), job.last_message.as_ref()]
@@ -608,6 +609,7 @@ impl JobQuery {
                 if self.failed_first { format!("{}|{}|{}", self.rank(job), job.created_at, job.id) } else { format!("{}|{}", job.created_at, job.id) }
             });
         }
+        AgentJobService::read_texts(&mut jobs);
         AgentJobListResponse {
             jobs,
             queue_stats: None,
@@ -812,8 +814,9 @@ fn job_tickets(
         });
         // A number stored twice is ambiguous, as for any task read.
         let Some([file]) = files.get(&parsed.number).map(Vec::as_slice) else { continue };
-        if let Some(task) = crate::storage::search::StorageSearch::load_task_file(file).filter(|task| task.deleted_at.is_none()) {
-            tickets.insert(id.to_string(), crate::api_types::AgentJobTicket { title: task.title, status: task.status.to_string(), assignee: task.assignee });
+        if let Some(task) = crate::storage::search::StorageSearch::row_of_file(file).filter(|task| task.deleted_at.is_none()) {
+            let ticket = crate::api_types::AgentJobTicket { title: task.title.clone(), status: task.status.to_string(), assignee: task.assignee.clone() };
+            tickets.insert(id.to_string(), ticket);
         }
     }
     tickets

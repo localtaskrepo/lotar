@@ -14,6 +14,7 @@ use crate::storage::TaskFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
+use crate::storage::search::LocatedSharedTask;
 use crate::storage::task::Task;
 use crate::types::status_key;
 use crate::utils::fuzzy_match::member_key;
@@ -434,8 +435,16 @@ fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActi
         states: BTreeMap::new(),
     };
     let filter = TaskFilter { archived: ArchiveFilter::All, ..TaskFilter::default() };
-    for (id, task) in storage.search(&filter) {
-        activity.update(id, &task, since);
+    for LocatedSharedTask { id, task: row, archived, .. } in storage.search_shared_located(&filter) {
+        // Whole tasks only for those the feed lists or whose questions are recent (DEV-2441).
+        let status = row.status.as_str();
+        let listed = !archived && (activity.held_status(&id, status).is_some() || activity.is_waiting_state(&id, status));
+        if (listed || row.latest.is_some_and(|at| at > since))
+            && let Some(mut task) = row.load()
+        {
+            task.archived = archived;
+            activity.update(id, &task, since);
+        }
     }
     activity
 }

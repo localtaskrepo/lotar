@@ -74,7 +74,12 @@ impl SearchQuery {
     /// those that show every term come first, then those in other texts.
     pub fn matches_in(&self, doc: &SearchDocument<'_>) -> TextMatches {
         let terms: Vec<&Term> = self.terms.iter().filter(|term| !term.negated).collect();
-        let fields = folded_fields(doc, &terms);
+        doc.with_texts(&terms, |doc| Self::places_in(doc, &terms))
+    }
+
+    /// [`Self::matches_in`] for the terms that are not excluded.
+    fn places_in(doc: &SearchDocument<'_>, terms: &[&Term]) -> TextMatches {
+        let fields = folded_fields(doc, terms);
         // The search tolerates typos in a word only when no task contains it,
         // so a found task without the word matched by one.
         let with_typos: Vec<bool> = terms.iter().map(|term| !term.matchers.iter().any(|matcher| exact_score(matcher, term, &fields).is_some())).collect();
@@ -231,6 +236,7 @@ impl Line {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::task_row::References;
     use crate::types::TaskComment;
 
     /// The matches of a query in a ticket with this description, title "Alpha".
@@ -243,8 +249,9 @@ mod tests {
             tags: &[],
             acceptance_criteria: &[],
             comments: &[],
-            references: &[],
+            references: References::Whole(&[]),
             moved_from: &[],
+            file: None,
         };
         let query = SearchQuery::parse(query);
         assert!(query.score(&doc).is_some(), "the ticket is found");
@@ -325,8 +332,9 @@ mod tests {
             tags: &[],
             acceptance_criteria: &[],
             comments: &comments,
-            references: &[],
+            references: References::Whole(&[]),
             moved_from: &[],
+            file: None,
         };
         let found = SearchQuery::parse("needle").matches_in(&doc);
         let shown: Vec<_> = found.matches.iter().map(|found| (found.field, found.comment)).collect();

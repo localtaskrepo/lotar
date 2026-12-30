@@ -20,6 +20,7 @@ use crate::services::task_service::{CommentContext, TaskService, TaskUpdateConte
 use crate::storage::TaskId;
 use crate::storage::manager::Storage;
 use crate::storage::task_index::TaskSummary;
+use crate::storage::task_row::TaskRow;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -68,7 +69,7 @@ fn child_status(storage: &Storage, raw: &str, listed: &Listing, configs: &mut Co
         _ => {
             let task = storage.get(&id, &parsed.project)?;
             let root = storage.resolve_task_location(&id).map(|location| location.root.clone()).unwrap_or_else(|_| storage.root_path.clone());
-            (TaskSummary::of(&task), root)
+            (TaskSummary::of(&TaskRow::of(&task, root.as_path().into())), root)
         }
     };
     if summary.deleted_at.is_some() || summary.moved_to.is_some() {

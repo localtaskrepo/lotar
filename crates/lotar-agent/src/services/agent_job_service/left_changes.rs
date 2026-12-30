@@ -144,6 +144,7 @@ mod tests {
             .unwrap(),
             events: Vec::new(),
             status: Some(serde_json::from_value(serde_json::json!({"status": status, "at": "2026-12-22T03:10:00Z", "session_id": "s1"})).unwrap()),
+            texts_at: None,
         };
         assert!(goes_on_from(&last("paused"), Some("fix"), None), "the paused job's retry");
         assert!(!goes_on_from(&last("paused"), Some("review"), None), "another profile's job");

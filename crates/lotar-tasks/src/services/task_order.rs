@@ -81,7 +81,7 @@ fn eligible_backlog_ids(storage: &Storage) -> LoTaRResult<Vec<String>> {
         }
     }
     let membership = TaskService::load_sprint_lookup(storage);
-    Ok(storage.search(&TaskFilter::default()).into_iter().filter(|(id, _)| !membership.contains_key(id)).map(|(id, _)| id).collect())
+    Ok(storage.search_shared(&TaskFilter::default()).into_iter().filter(|(id, _)| !membership.contains_key(id)).map(|(id, _)| id).collect())
 }
 
 pub fn get_order(storage: &Storage, sprint_id: Option<u32>) -> LoTaRResult<TaskOrderResponse> {

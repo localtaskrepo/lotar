@@ -240,7 +240,7 @@ impl FollowedJob {
             transcript: None,
             question: question.map(Box::new),
         };
-        let mut job = saved_job_dto(&SavedJob { header: header.clone(), events: vec![last], status: self.status.clone() }, true);
+        let mut job = saved_job_dto(&SavedJob { header: header.clone(), events: vec![last], status: self.status.clone(), texts_at: None }, true);
         job.started_at = self.started_at.clone();
         ApiEvent { kind: event.kind.clone(), data: job_event_payload(&job, event) }
     }

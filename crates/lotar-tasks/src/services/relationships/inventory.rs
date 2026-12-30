@@ -260,9 +260,16 @@ impl Inventory {
         Ok(id)
     }
 
-    /// A copy of an active task to edit; callers check it with `active_local` first.
-    pub(super) fn active_task(&self, id: &str) -> LoTaRResult<Task> {
-        self.unique(id).and_then(|record| record.task.as_deref().cloned()).ok_or_else(|| invalid(format!("Relationship task '{id}' is {}", self.state(id))))
+    /// The links of an active task to edit; callers check it with `active_local` first.
+    pub(super) fn active_task(&self, id: &str) -> LoTaRResult<Edit> {
+        let task = self.unique(id).and_then(|record| record.task.as_ref()).ok_or_else(|| invalid(format!("Relationship task '{id}' is {}", self.state(id))))?;
+        Ok(Edit { relationships: task.relationships.clone(), history: None })
+    }
+
+    /// The file of `record` and the digest of the content its row is from.
+    pub(super) fn source(&self, record: &Record) -> LoTaRResult<TaskSource> {
+        let (digest, _) = self.parsed.get(&record.path).ok_or_else(|| invalid(format!("Relationship snapshot holds no parse of {}", record.path.display())))?;
+        Ok((record.path.clone(), *digest))
     }
 
     pub(super) fn assertions(&self) -> BTreeMap<Edge, Vec<RelationshipProvenance>> {

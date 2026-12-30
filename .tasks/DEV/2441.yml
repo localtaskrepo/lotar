@@ -1,17 +1,122 @@
 title: 'lotar serve memory grows with every ticket and job: about 24 KB per ticket and 4 KB per job stay in memory'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T21:53:49.049866+00:00
-modified: 2026-12-30T21:54:08.776295+00:00
+modified: 2026-12-30T23:22:31.147733+00:00
 effort: 2.21pt
 relationships:
+  blocks:
+  - DEV-2443
   related:
   - DEV-1423
+  - DEV-2443
+comments:
+- date: 2026-12-30T23:05:11.684589+00:00
+  author: claude
+  text: |-
+    **The server's live memory falls from 256 MB to 62 MB on a copy of the workspace, and 1,000 more closed tickets add 1.85 MB.**
+
+    - **Tickets:** memory keeps a lean row (`TaskRow`) without description, comments and history. Those are read from the file for the one ticket that needs them. Custom fields, links and rare fields are stored compactly.
+    - **Search:** it still reads the files for text words, but parses only those that can contain a match. No cache re-parses YAML on each list.
+    - **Jobs:** a small summary of every ended job stays in memory; its long texts stay in the log and are read for the jobs shown. So memory still grows a little per job, unlike "older summaries stay on disk".
+    - **Suggestions** while typing use the rows too.
+
+    **Times, new (before):**
+    - ticket search 0.36 s (0.29–0.40)
+    - job search 0.38 s (0.17): slower, it now reads texts from the logs
+    - typo search 0.8–1.2 s (0.7); the 1.2 s was with two servers and a test running at once
+    - first job list after a start about 7.5 s while it reads all logs, not compared with before
+
+    **Tests:** new ones cover the row's fields, the search filter and job texts staying in the log.
+
+    **Overlap with main** (`b905efcaf`, DEV-1423): no conflict.
+  report:
+    checks:
+    - command: heap -s on a copy of 15 folders (13,693 tickets, ~14,800 job logs), under 200 MB
+      result: passed
+      reason: 62 MB live, was 256 MB
+    - command: 1,000 more closed tickets add under 2 MB
+      result: passed
+      reason: 1.85 MB
+    - command: npm run lint
+      result: passed
+      reason: every part run, except zizmor
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox blocks the uv cache; no workflow file changed
+    - command: cargo nextest lotar-core, lotar-tasks, lotar-agent-t3
+      result: passed
+      reason: 586 of 588; the 2 git timeout tests need ps, refused here
+    - command: cargo nextest lotar-agent, targeted
+      result: passed
+      reason: 257 of 261; 4 refused by the sandbox (hosted x2, a_t3_reviews_own_comment, a_resumed_t3_or_amp_session)
+    - command: cargo nextest lotar-lib, targeted
+      result: passed
+      reason: 1,890 of 1,893; dev800 and dev2001 are refused here, watcher_reports_config_edits also fails on unchanged code here
+    - command: Agent-job, T3 session and file-watcher tests (dev503, dev626, dev510, dev584, dev1753, sse_streams_job_log_lines and others)
+      result: not_run
+      reason: they can't work in the sandbox; the merge runs them
+    - command: npm run test:changed
+      result: failed
+      reason: 55 passed, 33 failed; 32 can't start a browser here, 1 can't write to /tmp
+    - command: footprint under 400 MB after 24 h on the standards listener
+      result: not_run
+      reason: needs the deployed build
+    next: After deployment, read footprint of the standards listener once it has run 24 h; close when it is under 400 MB
+- date: 2026-12-30T23:22:21.532692+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **The server holds far less memory, and the pages and edits I tested still work. No blocking findings.**
+
+    - **Read:** the whole diff (`f75d7f553`, 46 files), mainly the ticket rows, text search, job texts and link edits.
+    - **Memory, measured again:** on a copy of 2,446 tickets without job logs, 10 MB live, was 67 MB (`heap -s`, installed `0.18.0-next.111` against the branch build). I did not repeat the 15-folder copy or the 1,000-ticket check.
+    - **Edits under load:** scans of all tickets don't push tickets out of the small cache that link edits rely on.
+    - **Main:** the branch merges with `b905efcaf` without conflict, and the merged code compiles with its tests.
+
+    **Minor, filed as DEV-2443 (Low):** the release pages and Insights now parse every ticket file on each request. On the same copy:
+    - release list 0.33 s, was 0.27 s
+    - one release 0.42 s, was 0.37 s
+    - Insights 0.19 s, was 0.11 s
+
+    **Differs from the ticket:** a small summary of each ended job stays in memory, so memory still grows a little per job. The fix comment says so too.
+
+    The 24-hour reading needs the deployed build; the tag `continues` keeps the ticket open for it.
+  report:
+    checks:
+    - command: cargo nextest lotar-core, lotar-tasks, lotar-agent-t3
+      result: passed
+      reason: 588 of 588
+    - command: cargo nextest lotar-agent, targeted
+      result: passed
+      reason: 382 of 382
+    - command: cargo nextest lotar-lib, targeted, with agent-job and T3 session tests
+      result: passed
+      reason: 1,217 of 1,217, after a first run failed on a stale lotar binary from my build command
+    - command: watcher_reports_config_edits
+      result: passed
+    - command: npm run lint, with zizmor
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 88 of 88
+    - command: cargo check --workspace --tests on the merge with main
+      result: passed
+    - command: heap -s on a copy of 15 folders, and 1,000 more closed tickets
+      result: not_run
+      reason: measured on one folder instead
+    - command: footprint under 400 MB after 24 h
+      result: not_run
+      reason: needs the deployed build
+    next: Merge; read footprint of the standards listener after it has run 24 h
+  job: job-20261230T230532.300Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4464e1ad304f256b7f93e3ba97eb31c12d79d67356fcd436119f66eb7068c25
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2380e3efa6d2ef9f67cb513e5e9f4a6ee6039addb19177edffc7555883d7eb08
 description: |-
   **Found** (DEV-1423, 2026-12-30): the standards server (11 repos, 9,997 tickets, 13,714 job logs) holds 355 MB of live data 5 minutes after a start (`heap -s`, PID `24286`, `0.18.0-next.110`). It is not allocator waste any more (`MallocSpaceEfficient=1` is set, 12% fragmentation), so it grows with the backlog: DEV alone gained about 1,000 tickets in 13 days.
 
@@ -32,6 +137,7 @@ description: |-
 tags:
 - health
 - backend
+- continues
 custom_fields:
   finding: memory:serve-ticket-cache
 history:
@@ -66,3 +172,52 @@ history:
   changes:
   - field: description
     new: +16 -0 lines
+- at: 2026-12-30T23:05:12.455093+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend
+    new: health, backend, continues
+- at: 2026-12-30T23:05:31.817608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T23:05:40.525729+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2380e3efa6d2ef9f67cb513e5e9f4a6ee6039addb19177edffc7555883d7eb08
+- at: 2026-12-30T23:22:09.883076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2443"]}'
+- at: 2026-12-30T23:22:21.205622+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2443"]}'
+- at: 2026-12-30T23:22:30.832562+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend, continues
+    new: health, backend, continues, review-passed
+- at: 2026-12-30T23:22:31.147733+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, backend, continues, review-passed
+    new: health, backend, continues
+fix_provider: claude

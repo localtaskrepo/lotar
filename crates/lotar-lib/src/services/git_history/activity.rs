@@ -436,10 +436,10 @@ impl GitHistory {
                     None => continue,
                 };
 
-                let task = match crate::storage::search::StorageSearch::load_task_file(&file_path) {
-                    // A move's stub only repeats the moved ticket's own entry.
-                    Some(task) if task.moved_to.is_none() => task,
-                    _ => continue,
+                // A move's stub only repeats the moved ticket's own entry. The row says when nothing happened since.
+                let row = crate::storage::search::StorageSearch::row_of_file(&file_path);
+                let Some(task) = row.filter(|row| row.moved_to.is_none() && row.latest.is_some_and(|at| at >= since)).and_then(|row| row.load()) else {
+                    continue;
                 };
 
                 let mut entries: Vec<TaskChangeLogEntry> = activity_entries(&task)

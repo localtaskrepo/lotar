@@ -131,7 +131,7 @@ impl FindingService {
         let done = crate::services::completion::effective_done_statuses(config);
         let filter = TaskFilter { project: Some(project.to_string()), ..Default::default() };
         storage
-            .search(&filter)
+            .search_shared(&filter)
             .into_iter()
             .filter(|(_, task)| {
                 crate::utils::custom_fields::extract_value_strings(&task.custom_fields, FINDING_BUNDLE_FIELD)
@@ -223,7 +223,7 @@ impl FindingService {
     pub fn prior(storage: &Storage, project: &str, key: &str, config: &ResolvedConfig) -> Prior {
         let filter = TaskFilter { project: Some(project.to_string()), archived: ArchiveFilter::All, ..Default::default() };
         let newest = storage
-            .search(&filter)
+            .search_shared(&filter)
             .into_iter()
             .filter(|(_, task)| {
                 crate::utils::custom_fields::extract_value_strings(&task.custom_fields, FINDING_FIELD)
@@ -249,7 +249,7 @@ impl FindingService {
         if words.is_empty() {
             return Vec::new();
         }
-        let same_check = |task: &crate::storage::task::Task| {
+        let same_check = |task: &crate::storage::task_row::TaskRow| {
             let Some(check) = finding.map(check_prefix) else {
                 return true;
             };
@@ -259,11 +259,11 @@ impl FindingService {
         let done = crate::services::completion::effective_done_statuses(config);
         let filter = TaskFilter { project: Some(project.to_string()), ..Default::default() };
         let mut similar: Vec<(String, String)> = storage
-            .search(&filter)
+            .search_shared(&filter)
             .into_iter()
             .filter(|(_, task)| !config.is_wont_do_state(task.status.as_str()) && !done.contains(&status_key(task.status.as_str())))
             .filter(|(_, task)| same_check(task) && similar_words(&words, &title_words(&task.title)))
-            .map(|(id, task)| (id, task.title))
+            .map(|(id, task)| (id, task.title.clone()))
             .collect();
         similar.sort_by_key(|(id, _)| TaskId::parse(id).map(|id| id.number).unwrap_or(0));
         similar

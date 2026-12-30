@@ -79,7 +79,7 @@ pub(super) fn read_only(inventory: &Inventory, id: &str) -> bool {
 
 /// Write `e` to the tasks that list it: added when `focus` names the task
 /// being edited, removed when it is `None`.
-pub(super) fn apply_edge(inventory: &Inventory, root: &Path, tasks: &mut BTreeMap<String, Task>, e: &Edge, focus: Option<&str>) -> LoTaRResult<()> {
+pub(super) fn apply_edge(inventory: &Inventory, root: &Path, tasks: &mut Edits, e: &Edge, focus: Option<&str>) -> LoTaRResult<()> {
     let add = focus.is_some();
     let mut sides = mirrors(e);
     if let Some(focus) = focus
@@ -199,7 +199,7 @@ pub(crate) fn stage_task_change(
         apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(id))?;
     }
     tasks.remove(id);
-    stage_tasks(txn, storage, &inventory, tasks)
+    stage_tasks(txn, storage, &inventory, tasks, external.map_or(Resolver::Direct, ExternalSnapshot::resolver))
 }
 
 /// Check a new task's links the way creating it does, without writing:
@@ -226,14 +226,9 @@ fn plan_task_change(
     // commits; include only its identity in the candidate graph.
     if !inventory.records.contains_key(id) {
         let parsed = TaskId::parse(id).map_err(|e| invalid(e.to_string()))?;
-        inventory.records.insert(
-            id.into(),
-            vec![Record {
-                root: canonical_root(&storage.root_path),
-                path: storage.root_path.join(&parsed.project).join(format!("{}.yml", parsed.number)),
-                task: Some(Arc::default()),
-            }],
-        );
+        let path = storage.root_path.join(&parsed.project).join(format!("{}.yml", parsed.number));
+        let task = Some(Arc::new(TaskRow::of(&Task::default(), Arc::from(path.as_path()))));
+        inventory.records.insert(id.into(), vec![Record { root: canonical_root(&storage.root_path), path, task }]);
     }
     let before: BTreeSet<_> = inventory.assertions().keys().cloned().collect();
     let old: BTreeSet<_> = assertions(id, previous, &inventory).into_iter().map(|a| a.0).collect();
@@ -304,6 +299,7 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
             .map_err(|reason| invalid(format!("Cross-repo task '{reference}' is unresolved: {reason}")))?;
     }
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    cache.read_ahead(storage, [request.source.as_str()]);
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
         let txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
@@ -375,21 +371,36 @@ fn cross_repo_remove(rel: &mut TaskRelationships, field: &str, same: &dyn Fn(&St
     list.len() != before
 }
 
-pub(super) fn stage_tasks(txn: &mut MultiFileTransaction, storage: &Storage, inventory: &Inventory, tasks: BTreeMap<String, Task>) -> LoTaRResult<Vec<String>> {
+pub(super) fn stage_tasks(
+    txn: &mut MultiFileTransaction,
+    storage: &Storage,
+    inventory: &Inventory,
+    tasks: Edits,
+    texts: Resolver<'_>,
+) -> LoTaRResult<Vec<String>> {
     txn.ensure_no_unexpected_projects()?;
     let mut changed = Vec::new();
-    for (id, mut task) in tasks {
+    let mut staged = Vec::new();
+    for (id, edit) in tasks {
         let record = inventory.unique(&id).ok_or_else(|| invalid(format!("Ambiguous task '{id}'")))?;
         let previous = record.task.as_ref().ok_or_else(|| invalid(format!("Relationship task '{id}' is unreadable")))?;
-        let relationships_changed = previous.relationships != task.relationships;
-        if !relationships_changed && previous.history == task.history {
+        let relationships_changed = previous.relationships != edit.relationships;
+        if !relationships_changed && edit.history.is_none() {
             continue;
         }
         let parsed = TaskId::parse(&id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?;
         txn.ensure_covers(std::slice::from_ref(&parsed.project))?;
         // Reciprocal links write both tasks; an archived one stays read-only.
         crate::storage::operations::ensure_writable(&record.root.join(&parsed.project), &record.path, &id)?;
+        staged.push((id, parsed, record, previous, edit, relationships_changed));
+    }
+    let sources = staged.iter().map(|(_, _, record, ..)| inventory.source(record)).collect::<LoTaRResult<Vec<_>>>()?;
+    for ((id, parsed, record, previous, edit, relationships_changed), mut task) in staged.into_iter().zip(texts.whole(&sources)?) {
+        if let Some(history) = edit.history {
+            task.history = history;
+        }
         if relationships_changed {
+            task.relationships = edit.relationships;
             task.modified = time::now_rfc3339();
             if let Some(change) = crate::services::relationship_history::change(&previous.relationships, &task.relationships) {
                 task.history.push(TaskChangeLogEntry {
@@ -419,7 +430,7 @@ pub(crate) fn emit_counterparts(storage: &Storage, ids: &[String]) {
     let sprint_lookup = crate::services::task_service::TaskService::load_sprint_lookup(storage);
     for id in ids {
         if let Some(record) = inventory.unique(id)
-            && let Some(mut task) = record.task.as_deref().cloned()
+            && let Some(mut task) = record.task.as_ref().and_then(|row| row.load())
             && let Ok(TaskId { project, .. }) = TaskId::parse(id)
         {
             let config = crate::services::task_service::TaskService::resolve_config_for_project(&record.root, &project);
@@ -438,9 +449,9 @@ fn commit_edit(
     external: ExternalSnapshot,
     storage: &Storage,
     inventory: &Inventory,
-    tasks: BTreeMap<String, Task>,
+    tasks: Edits,
 ) -> LoTaRResult<RelationshipMutationResponse> {
-    let changed_tasks = stage_tasks(&mut txn, storage, inventory, tasks)?;
+    let changed_tasks = stage_tasks(&mut txn, storage, inventory, tasks, external.resolver())?;
     let changed = !changed_tasks.is_empty();
     let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
     let revision = external.scan(storage)?.inventory.revision;
@@ -468,6 +479,7 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
         return mutate_cross_repo(storage, request, &reference);
     }
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    cache.read_ahead(storage, [request.source.as_str(), request.target.as_str()]);
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
         let txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
@@ -591,6 +603,7 @@ pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRRe
         return Err(invalid("No links to add"));
     }
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    cache.read_ahead(storage, std::iter::once(request.source.as_str()).chain(wanted.iter().map(|(link, _)| link.target.as_str())));
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
         let txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
@@ -654,7 +667,7 @@ pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRRe
 /// Add a link to a task in another repo to `task`, the edited `source`:
 /// whether it is new, or why it is refused.
 fn add_cross_repo(
-    task: &mut Task,
+    task: &mut Edit,
     source: &str,
     link: &RelationshipLink,
     edges: &BTreeSet<Edge>,
@@ -689,7 +702,7 @@ fn add_cross_repo(
 /// Why the new parent or duplicate link `e` is refused: its task has
 /// another one, stored or added before it in the same request (`tasks`
 /// holds a new parent in another repo).
-fn occupied(e: &Edge, edges: &BTreeSet<Edge>, before: &BTreeSet<Edge>, inventory: &Inventory, tasks: &BTreeMap<String, Task>) -> Option<String> {
+fn occupied(e: &Edge, edges: &BTreeSet<Edge>, before: &BTreeSet<Edge>, inventory: &Inventory, tasks: &Edits) -> Option<String> {
     let id = holder(e).0;
     if let Some(other) = edges.iter().find(|other| same_slot(other, e)) {
         let reason = if before.contains(other) { has_already } else { taken_in_call };

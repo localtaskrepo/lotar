@@ -18,6 +18,15 @@ pub(crate) struct RelationshipCache {
     /// Task files a write reads whole under the locks ([`Self::task`]),
     /// parsed into the shared parse cache once they are released.
     pub(super) files: RefCell<BTreeSet<PathBuf>>,
+    /// The whole of the tasks this change writes: the inventory holds rows
+    /// without their texts (DEV-2441). `None` for a file that did not load.
+    whole: RefCell<BTreeMap<PathBuf, Option<(blake3::Hash, Task)>>>,
+    /// The compacted history of the tasks a repair looks at, `None` within
+    /// for one that needs no change.
+    compacted: RefCell<BTreeMap<PathBuf, Option<(blake3::Hash, CompactedHistory)>>>,
+    /// Files a write under the locks needed in `whole` and `compacted`.
+    unread: RefCell<BTreeSet<PathBuf>>,
+    uncompacted: RefCell<BTreeSet<PathBuf>>,
     /// The ID each reference means today, from its tasks root's move stubs,
     /// with the files that lookup read.
     pub(super) moves: RefCell<BTreeMap<(PathBuf, String), (String, MoveTrace)>>,
@@ -31,6 +40,36 @@ pub(crate) struct RelationshipCache {
 }
 
 use crate::storage::moves::MoveTrace;
+use crate::utils::cores::on_every_core;
+
+/// A task file and the digest of the content its row was parsed from.
+pub(super) type TaskSource = (PathBuf, blake3::Hash);
+
+type CompactedHistory = Option<Vec<TaskChangeLogEntry>>;
+
+fn read_whole(path: &Path) -> Option<(blake3::Hash, Task)> {
+    #[cfg(test)]
+    slow_step();
+    crate::storage::search::StorageSearch::load_with_digest(path)
+}
+
+/// What `known` holds for each of `sources`; every file it lacks, or holds
+/// with other content, is noted in `missing` and the write tries again.
+fn known_or_missing<T: Clone>(
+    known: &RefCell<BTreeMap<PathBuf, Option<(blake3::Hash, T)>>>,
+    missing: &RefCell<BTreeSet<PathBuf>>,
+    sources: &[TaskSource],
+) -> LoTaRResult<Vec<T>> {
+    let known = known.borrow();
+    let mut found = Vec::with_capacity(sources.len());
+    for (path, digest) in sources {
+        match known.get(path) {
+            Some(Some((read, value))) if read == digest => found.push(value.clone()),
+            _ => _ = missing.borrow_mut().insert(path.clone()),
+        }
+    }
+    if found.len() == sources.len() { Ok(found) } else { Err(incomplete()) }
+}
 
 impl RelationshipCache {
     /// Every task file parsed, and the other repos' tickets `references` name
@@ -53,7 +92,35 @@ impl RelationshipCache {
     /// The cache for a task write that sets `relationships`: none needed
     /// when it sets none.
     pub(crate) fn for_change(storage: &Storage, relationships: &TaskRelationships) -> Rc<Self> {
-        if relationships.is_empty() { Rc::default() } else { Self::warm(storage, relationships) }
+        if relationships.is_empty() {
+            return Rc::default();
+        }
+        let cache = Self::warm(storage, relationships);
+        cache.read_changed(storage, &TaskRelationships::default(), relationships);
+        cache
+    }
+
+    /// Read the whole tasks `ids` before the locks: a write that changes only
+    /// these needs one attempt.
+    pub(super) fn read_ahead<'a>(&self, storage: &Storage, ids: impl IntoIterator<Item = &'a str>) {
+        for raw in ids {
+            let id = crate::storage::moves::current_id(&storage.root_path, raw);
+            // The path as an inventory names it: under the canonical root.
+            if let Ok(path) = storage.resolve_task_location(&id).map_err(drop).and_then(|location| location.file.canonicalize().map_err(drop)) {
+                self.unread.borrow_mut().insert(path);
+            }
+        }
+        self.fill();
+    }
+
+    /// [`Self::read_ahead`] for the tasks a change from `before` to `after`
+    /// links or unlinks: the other side of each link is written too.
+    pub(crate) fn read_changed(&self, storage: &Storage, before: &TaskRelationships, after: &TaskRelationships) {
+        let refs = |rel: &TaskRelationships| -> BTreeSet<(&'static str, String)> {
+            field_values(rel).into_iter().flat_map(|(field, values)| values.into_iter().map(move |raw| (field, raw.clone()))).collect()
+        };
+        let (before, after) = (refs(before), refs(after));
+        self.read_ahead(storage, before.symmetric_difference(&after).map(|(_, raw)| raw.as_str()));
     }
 
     /// Parse the task files, resolve the tickets and follow the moves the
@@ -65,10 +132,20 @@ impl RelationshipCache {
         let unresolved = std::mem::take(&mut *self.unresolved.borrow_mut());
         let files = std::mem::take(&mut *self.files.borrow_mut());
         let unmoved = std::mem::take(&mut *self.unmoved.borrow_mut());
-        let changed = !unparsed.is_empty() || !files.is_empty() || self.stale.take();
-        if !changed && unresolved.is_empty() && unmoved.is_empty() {
+        let unread: Vec<PathBuf> = std::mem::take(&mut *self.unread.borrow_mut()).into_iter().collect();
+        let uncompacted: Vec<PathBuf> = std::mem::take(&mut *self.uncompacted.borrow_mut()).into_iter().collect();
+        let mut whole = self.whole.borrow_mut();
+        let mut compacted = self.compacted.borrow_mut();
+        // One read before changed since; the first read of each is finite.
+        let read_again = unread.iter().any(|path| whole.contains_key(path)) || uncompacted.iter().any(|path| compacted.contains_key(path));
+        let changed = !unparsed.is_empty() || !files.is_empty() || self.stale.take() || read_again;
+        if !changed && unresolved.is_empty() && unmoved.is_empty() && unread.is_empty() && uncompacted.is_empty() {
             return None;
         }
+        let read = on_every_core(&unread, |path| read_whole(path));
+        whole.extend(unread.into_iter().zip(read));
+        let read = on_every_core(&uncompacted, |path| read_whole(path).map(|(digest, task)| (digest, compacted_history(&task.history))));
+        compacted.extend(uncompacted.into_iter().zip(read));
         for file in files {
             #[cfg(test)]
             slow_step();
@@ -194,8 +271,9 @@ pub(super) fn incomplete() -> LoTaRError {
     invalid("Relationship snapshot unavailable: task files or tickets in other repos kept changing while the locks were taken; retry after the writers finish")
 }
 
-/// How other repos' tickets are looked up: directly, or, under the storage
-/// locks, from what a [`RelationshipCache`] resolved before them.
+/// How other repos' tickets and the texts of tasks are looked up: directly,
+/// or, under the storage locks, from what a [`RelationshipCache`] read before
+/// them.
 #[derive(Clone, Copy)]
 pub(super) enum Resolver<'a> {
     Direct,
@@ -209,31 +287,42 @@ impl Resolver<'_> {
             Self::Cached(cache) => cache.resolve(root, reference),
         }
     }
+
+    /// The whole task of each of `sources`, in order.
+    pub(super) fn whole(self, sources: &[TaskSource]) -> LoTaRResult<Vec<Task>> {
+        match self {
+            Self::Direct => sources.iter().map(|source| read_source(source).ok_or_else(incomplete)).collect(),
+            Self::Cached(cache) => known_or_missing(&cache.whole, &cache.unread, sources),
+        }
+    }
+
+    /// The history of each of `sources` compacted, `None` where that changes
+    /// nothing. Only that is kept of each task: a repair looks at them all.
+    pub(super) fn compacted(self, sources: &[TaskSource]) -> LoTaRResult<Vec<CompactedHistory>> {
+        match self {
+            Self::Direct => on_every_core(sources, |source| read_source(source).map(|task| compacted_history(&task.history)))
+                .into_iter()
+                .map(|history| history.ok_or_else(incomplete))
+                .collect(),
+            Self::Cached(cache) => known_or_missing(&cache.compacted, &cache.uncompacted, sources),
+        }
+    }
 }
 
-/// The task in `bytes`, read from `path`, from the process's parse cache:
+fn read_source((path, digest): &TaskSource) -> Option<Task> {
+    read_whole(path).filter(|(read, _)| read == digest).map(|(_, task)| task)
+}
+
+/// The row of the task in `bytes`, read from `path`, from the process's cache:
 /// a server's graph requests share one parse of each file instead of each
 /// parsing every file again (DEV-1387).
-fn parse_task(path: &Path, bytes: &[u8]) -> Option<Arc<Task>> {
+fn parse_task(path: &Path, bytes: &[u8]) -> Option<Arc<TaskRow>> {
     #[cfg(test)]
     slow_step();
     crate::storage::search::StorageSearch::shared_task(path, bytes)
 }
 
-/// [`parse_task`] for each, on every core once there are many: parsed one
-/// after another, the first dependency check of a manual automation run took
-/// 0.4 s of its 1.4 s on 1100 tickets (DEV-1119).
-pub(super) fn parse_tasks(unparsed: &[(&Path, &[u8])]) -> Vec<Option<Arc<Task>>> {
-    const PER_THREAD: usize = 64;
-    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get).min(unparsed.len().div_ceil(PER_THREAD));
-    if threads <= 1 {
-        return unparsed.iter().map(|(path, bytes)| parse_task(path, bytes)).collect();
-    }
-    std::thread::scope(|scope| {
-        let workers: Vec<_> = unparsed
-            .chunks(unparsed.len().div_ceil(threads))
-            .map(|chunk| scope.spawn(move || chunk.iter().map(|(path, bytes)| parse_task(path, bytes)).collect::<Vec<_>>()))
-            .collect();
-        workers.into_iter().flat_map(|worker| worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
-    })
+/// [`parse_task`] for each.
+pub(super) fn parse_tasks(unparsed: &[(&Path, &[u8])]) -> Vec<Option<Arc<TaskRow>>> {
+    on_every_core(unparsed, |(path, bytes)| parse_task(path, bytes))
 }

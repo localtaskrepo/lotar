@@ -93,6 +93,7 @@ pub(crate) fn handle_agent_list_jobs(req: JsonRpcRequest) -> JsonRpcResponse {
         return text_result(req.id, &json!({"jobs": jobs, "queue_stats": AgentJobService::queue_stats()}));
     };
     let mut jobs = AgentJobService::list_jobs_in(&resolver.path);
+    AgentJobService::read_texts(&mut jobs);
     let queued: Vec<_> = AgentJobService::queued_jobs_in(&resolver.path).into_iter().filter(|queued| !jobs.iter().any(|job| job.id == queued.id)).collect();
     jobs.extend(queued);
     jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at));

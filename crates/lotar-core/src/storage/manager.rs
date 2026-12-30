@@ -122,9 +122,9 @@ impl Storage {
         StorageSearch::search(&self.root_path, filter)
     }
 
-    /// [`Self::search`], sharing each cached [`Task`] by [`std::sync::Arc`]
-    /// instead of deep-cloning it (DEV-1391).
-    pub fn search_shared(&self, filter: &TaskFilter) -> Vec<(String, std::sync::Arc<Task>)> {
+    /// The row of each match, shared with the cache: for callers that need
+    /// neither description, comments nor history (DEV-1391, DEV-2441).
+    pub fn search_shared(&self, filter: &TaskFilter) -> Vec<(String, std::sync::Arc<crate::storage::task_row::TaskRow>)> {
         StorageSearch::search_shared(&self.root_path, filter)
     }
 
@@ -133,8 +133,7 @@ impl Storage {
         StorageSearch::search_located(&self.root_path, filter)
     }
 
-    /// [`Self::search_located`], sharing each cached [`Task`] by
-    /// [`std::sync::Arc`] instead of deep-cloning it (DEV-1391).
+    /// [`Self::search_shared`] plus where each match was read from.
     pub fn search_shared_located(&self, filter: &TaskFilter) -> Vec<crate::storage::search::LocatedSharedTask> {
         StorageSearch::search_shared_located(&self.root_path, filter)
     }

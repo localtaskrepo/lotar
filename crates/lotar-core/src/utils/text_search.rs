@@ -43,7 +43,8 @@ mod excerpts;
 
 pub use excerpts::{TextMatch, TextMatches};
 
-use crate::types::{ReferenceEntry, TaskComment, live_comments};
+use crate::storage::task_row::References;
+use crate::types::{TaskComment, live_comments};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
@@ -118,6 +119,11 @@ impl Term {
     fn searches(&self, field: Field) -> bool {
         self.scope.is_none_or(|scope| scope.contains(&field))
     }
+
+    /// Whether it searches what a task's row leaves in its file.
+    fn searches_texts(&self) -> bool {
+        self.searches(Field::Description) || self.searches(Field::Comment)
+    }
 }
 
 /// A parsed free-text query.
@@ -140,9 +146,47 @@ pub struct SearchDocument<'a> {
     pub tags: &'a [String],
     pub acceptance_criteria: &'a [String],
     pub comments: &'a [TaskComment],
-    pub references: &'a [ReferenceEntry],
+    pub references: References<'a>,
     /// Earlier IDs of a moved task (DEV-183): searching an old ID finds it.
     pub moved_from: &'a [String],
+    /// The task's file when `description` and `comments` are not in memory
+    /// (DEV-2441): read while the task is scored, and only when a term
+    /// searches them.
+    pub file: Option<&'a std::path::Path>,
+}
+
+impl SearchDocument<'_> {
+    /// `work` on the document with every text that `terms` search.
+    fn with_texts<R>(&self, terms: &[&Term], work: impl FnOnce(&SearchDocument<'_>) -> R) -> R {
+        self.with_texts_if(terms, |_| true, work)
+    }
+
+    /// [`Self::with_texts`], but without the description and comments when
+    /// `wanted` says no to the content of the task's file.
+    fn with_texts_if<R>(&self, terms: &[&Term], wanted: impl FnOnce(&str) -> bool, work: impl FnOnce(&SearchDocument<'_>) -> R) -> R {
+        let missing = self.file.filter(|_| terms.iter().any(|term| term.searches_texts()));
+        match missing.and_then(|file| crate::storage::search::StorageSearch::load_once_if(file, wanted)) {
+            Some(task) => work(&SearchDocument { description: task.description.as_deref(), comments: &task.comments, file: None, ..*self }),
+            None => work(self),
+        }
+    }
+}
+
+/// Whether any of `terms` can match, without typos, in the description or a
+/// comment of the task file with this `content`; false only when none can, so
+/// a search parses the few files that hold its words. YAML may write a text
+/// other than it is: a backslash escapes, `'` is doubled between single
+/// quotes, and a long text wraps, but only at spaces.
+fn may_match_texts(terms: &[&Term], content: &str) -> bool {
+    if content.contains('\\') {
+        return true;
+    }
+    let folded = fold(content);
+    let has = |word: &str| word.contains('\'') || folded.contains(word);
+    terms.iter().filter(|term| term.searches_texts()).flat_map(|term| &term.matchers).any(|matcher| match matcher {
+        Matcher::Word(text) | Matcher::Phrase(text) => text.split_whitespace().all(has),
+        Matcher::Regex(_) | Matcher::Exact(_) => true,
+    })
 }
 
 /// Tasks that can be searched: stored tasks (CLI, storage filter) and API
@@ -161,8 +205,26 @@ impl Searchable for crate::storage::task::Task {
             tags: &self.tags,
             acceptance_criteria: &self.acceptance_criteria,
             comments: &self.comments,
-            references: &self.references,
+            references: References::Whole(&self.references),
             moved_from: &self.moved_from,
+            file: None,
+        }
+    }
+}
+
+impl Searchable for crate::storage::task_row::TaskRow {
+    fn search_document<'a>(&'a self, id: &'a str) -> SearchDocument<'a> {
+        SearchDocument {
+            id,
+            title: &self.title,
+            subtitle: self.subtitle.as_deref(),
+            description: None,
+            tags: &self.tags,
+            acceptance_criteria: &self.acceptance_criteria,
+            comments: &[],
+            references: References::Row(&self.references),
+            moved_from: &self.moved_from,
+            file: Some(&self.path),
         }
     }
 }
@@ -177,8 +239,9 @@ impl Searchable for crate::api_types::TaskDTO {
             tags: &self.tags,
             acceptance_criteria: &self.acceptance_criteria,
             comments: &self.comments,
-            references: &self.references,
+            references: References::Whole(&self.references),
             moved_from: &self.moved_from,
+            file: None,
         }
     }
 }
@@ -301,8 +364,10 @@ impl SearchQuery {
     pub fn count_only_in_comments(&self, found: &[SearchDocument<'_>]) -> usize {
         let tolerant = self.tolerant_words(&map_docs(found, |doc| self.exact_points(doc)));
         let without_comments = map_docs(found, |doc| {
-            let doc = SearchDocument { comments: &[], ..*doc };
-            self.total(&doc, &self.exact_points(&doc)?, &tolerant)
+            doc.with_texts(&self.terms.iter().collect::<Vec<_>>(), |doc| {
+                let doc = SearchDocument { comments: &[], ..*doc };
+                self.total(&doc, &self.exact_points(&doc)?, &tolerant)
+            })
         });
         without_comments.iter().filter(|score| score.is_none()).count()
     }
@@ -343,9 +408,15 @@ impl SearchQuery {
     /// What each matcher of each term earns without typos, or `None` for a
     /// task with an excluded term.
     fn exact_points(&self, doc: &SearchDocument<'_>) -> Option<Vec<Vec<Option<u32>>>> {
-        let fields = folded_fields(doc, &self.terms.iter().collect::<Vec<_>>());
-        let points: Vec<Vec<Option<u32>>> =
-            self.terms.iter().map(|term| term.matchers.iter().map(|matcher| exact_score(matcher, term, &fields)).collect()).collect();
+        let terms: Vec<_> = self.terms.iter().collect();
+        let points: Vec<Vec<Option<u32>>> = doc.with_texts_if(
+            &terms,
+            |content| may_match_texts(&terms, content),
+            |doc| {
+                let fields = folded_fields(doc, &terms);
+                terms.iter().map(|term| term.matchers.iter().map(|matcher| exact_score(matcher, term, &fields)).collect()).collect()
+            },
+        );
         let excluded = self.terms.iter().zip(&points).any(|(term, points)| term.negated && points.iter().any(Option::is_some));
         (!excluded).then_some(points)
     }
@@ -373,11 +444,15 @@ impl SearchQuery {
             }
         }
         if !with_typos.is_empty() {
-            let fields = folded_fields(doc, &with_typos.iter().map(|(term, _)| *term).collect::<Vec<_>>());
-            for (term, tolerant) in with_typos {
-                let words = term.matchers.iter().zip(tolerant).filter(|(_, tolerant)| **tolerant);
-                total += words.filter_map(|(matcher, _)| typo_score(matcher, term, &fields)).max()?;
-            }
+            let terms: Vec<_> = with_typos.iter().map(|(term, _)| *term).collect();
+            total += doc.with_texts(&terms, |doc| {
+                let fields = folded_fields(doc, &terms);
+                let best = |(term, tolerant): &(&Term, &Vec<bool>)| {
+                    let words = term.matchers.iter().zip(*tolerant).filter(|(_, tolerant)| **tolerant);
+                    words.filter_map(|(matcher, _)| typo_score(matcher, term, &fields)).max()
+                };
+                with_typos.iter().map(best).sum::<Option<u32>>()
+            })?;
         }
         if !self.whole.is_empty() {
             if self.is_exact_id(doc) {
@@ -628,10 +703,8 @@ fn folded_fields<'a>(doc: &SearchDocument<'a>, terms: &[&Term]) -> Vec<FoldedFie
     for criterion in doc.acceptance_criteria {
         push(Field::AcceptanceCriteria, criterion, None);
     }
-    for reference in doc.references {
-        for value in [&reference.link, &reference.code, &reference.file, &reference.attachment, &reference.jira, &reference.github].into_iter().flatten() {
-            push(Field::Reference, value, None);
-        }
+    for (_, value) in doc.references.values() {
+        push(Field::Reference, value, None);
     }
     for (index, comment) in live_comments(doc.comments) {
         push(Field::Comment, &comment.text, Some(index + 1));
@@ -796,7 +869,18 @@ mod tests {
     use super::*;
 
     fn doc<'a>(id: &'a str, title: &'a str, description: Option<&'a str>, tags: &'a [String]) -> SearchDocument<'a> {
-        SearchDocument { id, title, subtitle: None, description, tags, acceptance_criteria: &[], comments: &[], references: &[], moved_from: &[] }
+        SearchDocument {
+            id,
+            title,
+            subtitle: None,
+            description,
+            tags,
+            acceptance_criteria: &[],
+            comments: &[],
+            references: References::Whole(&[]),
+            moved_from: &[],
+            file: None,
+        }
     }
 
     fn matches(query: &str, document: &SearchDocument<'_>) -> bool {
@@ -810,6 +894,75 @@ mod tests {
         assert!(matches("redirect login", &task));
         assert!(matches("loop oauth auth", &task));
         assert!(!matches("redirect logout", &task));
+    }
+
+    /// A row leaves the description and comments in its file, and a search
+    /// parses only the files whose content may match (DEV-2441).
+    #[test]
+    fn a_row_scores_as_its_whole_task_however_yaml_writes_the_texts() {
+        let texts = [
+            "Plain login text",
+            "It doesn't start: 'quoted' and \"double\"",
+            "Tab\tand bell\u{7} before login",
+            "Zu\u{308}rich, Ågård und Straße",
+            "first line\nsecond line of the login page\n\n- item",
+            "# looks like a comment",
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let tasks: Vec<_> = texts
+            .iter()
+            .enumerate()
+            .flat_map(|(n, text)| {
+                let commented = TaskComment::new("2026-01-01T00:00:00Z".to_string(), None, (*text).to_string());
+                [
+                    crate::storage::task::Task { title: format!("Task {n}"), description: Some((*text).to_string()), ..Default::default() },
+                    crate::storage::task::Task { title: format!("Task {n}"), comments: vec![commented], ..Default::default() },
+                ]
+            })
+            .collect();
+        let rows: Vec<_> = tasks
+            .iter()
+            .enumerate()
+            .map(|(n, task)| {
+                let path = dir.path().join(format!("{n}.yml"));
+                std::fs::write(&path, serde_yaml_ng::to_string(task).unwrap()).unwrap();
+                crate::storage::search::StorageSearch::row_of_file(&path).unwrap()
+            })
+            .collect();
+        let queries = [
+            "login",
+            "-login",
+            "doesn't",
+            "\"doesn't start\"",
+            "\"line of the login\"",
+            "\"line second\"",
+            "/log.n/",
+            "desc:login",
+            "comment:login",
+            "title:login",
+            "bell",
+            "zurich",
+            "agard strasse",
+            "logni",
+            "absent",
+        ];
+        for query in queries {
+            let search = SearchQuery::parse(query);
+            let whole = search.scores(&tasks.iter().map(|task| task.search_document("TEST-1")).collect::<Vec<_>>());
+            let from_rows = search.scores(&rows.iter().map(|row| row.search_document("TEST-1")).collect::<Vec<_>>());
+            assert_eq!(from_rows, whole, "{query}");
+        }
+    }
+
+    #[test]
+    fn only_files_that_may_match_are_parsed() {
+        let may_match = |query: &str, content: &str| may_match_texts(&SearchQuery::parse(query).terms.iter().collect::<Vec<_>>(), content);
+        assert!(may_match("Login", "description: the login page"));
+        assert!(!may_match("login", "description: the start page"));
+        assert!(!may_match("\"login page\"", "description: the start page"));
+        assert!(!may_match("title:start", "description: the start page"), "a title is in the row");
+        assert!(may_match("login", "description: \"lo\\x67in\""));
+        assert!(may_match("doesn't", "description: 'it doesn\'\'t'"));
     }
 
     #[test]
@@ -962,7 +1115,7 @@ mod tests {
     fn searches_comments_criteria_and_references() {
         let comments = vec![TaskComment::new("2026-01-01".into(), None, "Reproduced on Safari".into())];
         let criteria = vec!["Works offline".to_string()];
-        let references = vec![ReferenceEntry { code: Some("web/src/sync/queue.ts#20-33".into()), ..Default::default() }];
+        let references = vec![crate::types::ReferenceEntry { code: Some("web/src/sync/queue.ts#20-33".into()), ..Default::default() }];
         let task = SearchDocument {
             id: "WEB-1",
             title: "Sync",
@@ -971,8 +1124,9 @@ mod tests {
             tags: &[],
             acceptance_criteria: &criteria,
             comments: &comments,
-            references: &references,
+            references: References::Whole(&references),
             moved_from: &[],
+            file: None,
         };
         assert!(matches("safari", &task));
         assert!(matches("offline", &task));
@@ -1032,8 +1186,9 @@ mod tests {
             tags: &tags,
             acceptance_criteria: &[],
             comments: &comments,
-            references: &[],
+            references: References::Whole(&[]),
             moved_from: &[],
+            file: None,
         };
         assert!(matches("title:login", &task));
         assert!(!matches("title:oauth", &task));

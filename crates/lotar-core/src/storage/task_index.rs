@@ -17,6 +17,7 @@
 
 use crate::storage::layout::TaskFile;
 use crate::storage::task::Task;
+use crate::storage::task_row::TaskRow;
 use crate::types::{Priority, TaskStatus, TaskType};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
@@ -64,51 +65,32 @@ pub struct TaskSummary {
 }
 
 impl TaskSummary {
-    pub fn of(task: &Task) -> Self {
+    pub fn of(row: &TaskRow) -> Self {
+        use crate::utils::time::Rfc3339;
         Self {
-            title: task.title.clone(),
-            status: task.status.clone(),
-            priority: task.priority.clone(),
-            task_type: task.task_type.clone(),
-            tags: task.tags.clone(),
-            deleted_at: task.deleted_at.clone(),
-            moved_to: task.moved_to.clone(),
-            parent: task.relationships.parent.clone(),
-            children: task.relationships.children.clone(),
-            latest: latest_activity(task),
+            title: row.title.clone(),
+            status: row.status.clone(),
+            priority: row.priority.clone(),
+            task_type: row.task_type.clone(),
+            tags: row.tags.clone(),
+            deleted_at: row.deleted_at.clone(),
+            moved_to: row.moved_to.clone(),
+            parent: row.relationships.parent.clone(),
+            children: row.relationships.children.clone(),
+            latest: row.latest.map(|at| at.to_rfc3339()),
         }
-    }
-
-    /// A task holding only the summarized fields, for filters that read no
-    /// others.
-    pub fn as_task(&self) -> Task {
-        let mut task = Task {
-            title: self.title.clone(),
-            status: self.status.clone(),
-            priority: self.priority.clone(),
-            task_type: self.task_type.clone(),
-            tags: self.tags.clone(),
-            deleted_at: self.deleted_at.clone(),
-            moved_to: self.moved_to.clone(),
-            ..Task::default()
-        };
-        task.relationships.parent = self.parent.clone();
-        task.relationships.children = self.children.clone();
-        task
     }
 }
 
 /// The newest parseable time among the task's created, modified, history
 /// and comment times.
-fn latest_activity(task: &Task) -> Option<String> {
-    use crate::utils::time::Rfc3339;
+pub(crate) fn latest_activity(task: &Task) -> Option<jiff::Timestamp> {
     [task.created.as_str(), task.modified.as_str()]
         .into_iter()
         .chain(task.history.iter().map(|entry| entry.at.as_str()))
         .chain(task.comments.iter().map(|comment| comment.date.as_str()))
         .filter_map(|raw| crate::utils::time::parse_rfc3339(raw).ok())
         .max()
-        .map(|at| at.to_rfc3339())
 }
 
 /// What identifies a file's content without reading it. The in-memory
@@ -332,7 +314,7 @@ pub(crate) fn keyed_summaries(project_dir: &Path, files: &[TaskFile]) -> KeyedSu
     let misses: Vec<usize> = found.iter().enumerate().filter(|(_, (_, _, hit))| hit.is_none()).map(|(at, _)| at).collect();
     let parse = |&at: &usize| {
         let file: &TaskFile = &files[at];
-        crate::storage::search::StorageSearch::load_task_file_shared_keyed(&file.path, found[at].1, read_at).map(|task| TaskSummary::of(&task))
+        crate::storage::search::StorageSearch::load_row(&file.path, found[at].1, read_at).map(|task| TaskSummary::of(&task))
     };
     #[cfg(feature = "parallel")]
     let parsed: Vec<Option<TaskSummary>> = if misses.len() > 1 { misses.par_iter().map(parse).collect() } else { misses.iter().map(parse).collect() };

@@ -41,6 +41,7 @@ pub(super) fn queued_job(id: String, req: AgentJobCreateRequest, profile: AgentP
         usage: None,
         question: None,
         host: None,
+        texts_at: None,
     }
 }
 
@@ -114,6 +115,7 @@ impl AgentJobRecord {
             usage: self.usage.clone(),
             question: self.question.clone(),
             host: job_host(&self.id),
+            texts_at: None,
         }
     }
 
@@ -325,9 +327,9 @@ pub(super) fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob
         finished_at: status.map(|status| status.at.clone()),
         exit_code: status.and_then(|status| status.exit_code),
         // Takeover and stall notes stay in the log only, as on the in-memory job and the live card (DEV-1022).
-        last_message: last_message_entry(&saved.events).and_then(|entry| entry.message.clone()),
+        last_message: last_message_entry(&saved.events).filter(|_| saved.texts_at.is_none()).and_then(|entry| entry.message.clone()),
         last_message_at: last_message_entry(&saved.events).map(|entry| entry.at.clone()),
-        summary: status.and_then(|status| status.summary.clone()),
+        summary: status.filter(|_| saved.texts_at.is_none()).and_then(|status| status.summary.clone()),
         session_id: status.and_then(|status| status.session_id.clone()),
         worktree_path: status.and_then(|status| status.worktree_path.clone()).or_else(|| header.worktree_path.clone()),
         worktree_branch: status.and_then(|status| status.worktree_branch.clone()).or_else(|| header.worktree_branch.clone()),
@@ -336,6 +338,7 @@ pub(super) fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob
         usage: status.and_then(|status| status.usage.clone()),
         question: logged_question(saved, running),
         host: header.host.clone(),
+        texts_at: saved.texts_at.clone(),
     }
 }
 

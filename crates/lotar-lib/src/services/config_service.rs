@@ -436,7 +436,7 @@ fn insert_offered_custom_fields(
         Vec::new()
     } else {
         let storage = crate::storage::manager::Storage::open_read_only(&resolver.path);
-        storage.search(&crate::storage::TaskFilter { project: project.map(str::to_string), ..Default::default() })
+        storage.search_shared(&crate::storage::TaskFilter { project: project.map(str::to_string), ..Default::default() })
     };
     let offered = offered_custom_fields(resolved, tasks.iter().map(|(_, task)| &task.custom_fields));
     map.insert("custom_fields_offered".to_string(), serde_json::json!(offered));
@@ -446,7 +446,10 @@ fn insert_offered_custom_fields(
 /// ones the tasks use, most used first. Names that differ only in case are one
 /// field, as the server matches them; the declared spelling wins, else the
 /// most used one.
-fn offered_custom_fields<'a>(resolved: &crate::config::types::ResolvedConfig, tasks: impl Iterator<Item = &'a crate::types::CustomFields>) -> Vec<String> {
+fn offered_custom_fields<'a, F: IntoIterator<Item = (&'a String, &'a crate::types::CustomFieldValue)>>(
+    resolved: &crate::config::types::ResolvedConfig,
+    tasks: impl Iterator<Item = F>,
+) -> Vec<String> {
     let declared: Vec<String> = match resolved.ui_custom_fields_from {
         CustomFieldsFrom::Scanned => Vec::new(),
         CustomFieldsFrom::Config | CustomFieldsFrom::Both => resolved.custom_fields.get_suggestions(),

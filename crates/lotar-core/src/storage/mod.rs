@@ -23,6 +23,7 @@ pub mod search;
 pub mod sprint;
 pub mod task;
 pub mod task_index;
+pub mod task_row;
 pub mod transaction;
 pub mod write_log;
 

@@ -47,12 +47,13 @@ impl TaskTimelineService {
         }));
         // Jobs from before a move name the task's old ID (DEV-183).
         let moves = crate::storage::moves::MoveResolver::new(tasks_dir);
-        entries.extend(
-            AgentJobService::list_jobs_in(tasks_dir).into_iter().filter(|job| job.ticket_id == task.id || moves.same(&job.ticket_id, &task.id)).map(|job| {
-                let thread = threads.then(|| AgentJobService::full_thread_in(tasks_dir, &job.id));
-                TaskTimelineEntry::Job { at: job.created_at.clone(), job: Box::new(job), thread }
-            }),
-        );
+        let mut jobs = AgentJobService::list_jobs_in(tasks_dir);
+        jobs.retain(|job| job.ticket_id == task.id || moves.same(&job.ticket_id, &task.id));
+        AgentJobService::read_texts(&mut jobs);
+        entries.extend(jobs.into_iter().map(|job| {
+            let thread = threads.then(|| AgentJobService::full_thread_in(tasks_dir, &job.id));
+            TaskTimelineEntry::Job { at: job.created_at.clone(), job: Box::new(job), thread }
+        }));
         entries.sort_by_key(|entry| sort_key(entry.at()));
         Ok(TaskTimeline { task_id: task.id, entries })
     }

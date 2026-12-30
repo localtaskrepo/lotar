@@ -179,7 +179,7 @@ impl<'a> Scope<'a> {
         let used = self.used.get_or_init(|| {
             let filter = TaskFilter { project: self.project.map(str::to_string), archived: ArchiveFilter::All, ..TaskFilter::default() };
             let tasks = self.folders.iter().filter_map(|folder| Storage::try_open(folder)).flat_map(|storage| storage.search_shared(&filter));
-            tasks.flat_map(|(_, task)| task.custom_fields.keys().map(|key| key.to_ascii_lowercase()).collect::<Vec<_>>()).collect()
+            tasks.flat_map(|(_, task)| task.custom_fields.into_iter().map(|(name, _)| name.to_ascii_lowercase()).collect::<Vec<_>>()).collect()
         });
         used.contains(&name.to_ascii_lowercase())
     }

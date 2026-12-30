@@ -282,6 +282,10 @@ pub struct AgentJob {
     /// The agent host the job runs or ran on (DEV-901); none: this machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
+    /// Where the log holds `summary` and `last_message`, which are none until read
+    /// ([`crate::services::agent_job_service::AgentJobService::read_texts`]).
+    #[serde(skip)]
+    pub texts_at: Option<std::sync::Arc<crate::services::agent_log_service::TextsAt>>,
 }
 
 /// The T3 Code thread of a `t3` job and its state as T3 Code reports it now (DEV-849). This is

@@ -595,6 +595,7 @@ impl AgentJobService {
             usage: None,
             question: None,
             host: None,
+            texts_at: None,
         }))
     }
 
@@ -625,7 +626,7 @@ impl AgentJobService {
     }
 
     /// [`Self::list_jobs`], plus the jobs only the job logs hold (DEV-518): jobs of an earlier server run or of
-    /// another process. A job this process holds wins over its log.
+    /// another process. A job this process holds wins over its log. Show their texts only after [`Self::read_texts`].
     pub fn list_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
         Self::add_logged_jobs(tasks_dir, Self::list_jobs())
     }
@@ -644,7 +645,18 @@ impl AgentJobService {
             .collect()
     }
 
-    /// Job snapshot restricted to a single tasks folder, for the serve hub.
+    /// Fill in the summary and last message of the listed jobs whose list left them in the log (DEV-2441).
+    pub fn read_texts(jobs: &mut [AgentJob]) {
+        let texts = crate::utils::cores::on_every_core(jobs, |job| job.texts_at.as_ref().map(|texts| texts.read()));
+        for (job, texts) in jobs.iter_mut().zip(texts) {
+            if let Some(texts) = texts {
+                (job.summary, job.last_message) = texts;
+                job.texts_at = None;
+            }
+        }
+    }
+
+    /// [`Self::list_jobs_in`] restricted to a single tasks folder, for the serve hub.
     pub fn folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
         Self::add_logged_jobs(tasks_dir, Self::own_folder_jobs(tasks_dir))
     }

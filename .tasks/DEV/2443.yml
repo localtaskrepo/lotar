@@ -1,0 +1,42 @@
+title: Release pages and Insights parse every ticket file on each request
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-30T23:22:09.520174+00:00
+modified: 2026-12-30T23:22:21.205830+00:00
+effort: 1.69pt
+relationships:
+  depends_on:
+  - DEV-2441
+  related:
+  - DEV-2441
+description: |-
+  **Found** (review of DEV-2441, `f75d7f553`): the release pages and Insights read and parse every ticket file on each request, because whole tickets are no longer kept in memory.
+
+  - `tasks_in_releases` in `crates/lotar-tasks/src/services/release_service.rs` lists all tickets whole, archived ones too, then keeps those with a release.
+  - `/api/insights` in `crates/lotar-lib/src/routes/insights.rs` loads whole tickets.
+
+  **Measured** on a copy of 2,446 tickets, five requests each, before and after DEV-2441:
+  - `/api/releases/list`: about 0.27 s, now 0.33 s
+  - `/api/releases/get`: about 0.37 s, now 0.42 s
+  - `/api/insights`: about 0.11 s, now 0.19 s
+
+  The time and CPU grow with the number of tickets.
+
+  **Fix:** pick and count release tickets from `TaskRow`, which holds `releases`, and read whole files only for the tickets a release page shows. For Insights, read only the files whose row can matter in the period.
+
+  **Done when:** `/api/releases/list` reads no unchanged ticket file (`task_file_read_count` in a test), and the three requests are no slower than before DEV-2441 on the same copy.
+tags:
+- backend
+history:
+- at: 2026-12-30T23:22:10.826116+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-30T23:22:21.205830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2441"]}'

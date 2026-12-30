@@ -741,7 +741,7 @@ impl AutomationService {
             );
         }
         let mut dependents: Vec<String> = current.relationships.blocks.clone();
-        for (id, task, _) in storage.search_located(&crate::storage::TaskFilter::default()) {
+        for (id, task) in storage.search_shared(&crate::storage::TaskFilter::default()) {
             if task.deleted_at.is_none()
                 && task.moved_to.is_none()
                 && task.relationships.depends_on.iter().any(|dep| crate::storage::identity::aliases_match(dep, &current.id))
@@ -771,12 +771,10 @@ impl AutomationService {
                     })
             };
             let dependents: Vec<String> = other
-                .search_located(&crate::storage::TaskFilter::default())
+                .search_shared(&crate::storage::TaskFilter::default())
                 .into_iter()
-                .filter(|(_, task, _)| {
-                    task.deleted_at.is_none() && task.moved_to.is_none() && task.relationships.depends_on.iter().any(|dep| names_current(dep))
-                })
-                .map(|(id, ..)| id)
+                .filter(|(_, task)| task.deleted_at.is_none() && task.moved_to.is_none() && task.relationships.depends_on.iter().any(|dep| names_current(dep)))
+                .map(|(id, _)| id)
                 .collect();
             for id in dependents {
                 Self::unblock_dependent(&mut other, &id, None);
@@ -5452,7 +5450,7 @@ impl Drop for LeastBusyMemo {
 fn active_counts_by_assignee(storage: &Storage) -> HashMap<String, usize> {
     let mut done_sets: HashMap<(std::path::PathBuf, String), HashSet<String>> = HashMap::new();
     let mut counts: HashMap<String, usize> = HashMap::new();
-    for (id, task, root) in storage.search_located(&crate::storage::TaskFilter::default()) {
+    for crate::storage::search::LocatedSharedTask { id, task, root, .. } in storage.search_shared_located(&crate::storage::TaskFilter::default()) {
         if task.moved_to.is_some() {
             continue;
         }

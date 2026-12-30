@@ -11,6 +11,7 @@ use crate::storage::manager::Storage;
 use crate::storage::operations::StorageOperations;
 use crate::storage::sprint::SprintTaskEntry;
 use crate::storage::task::Task;
+use crate::storage::task_row::TaskRow;
 use crate::storage::transaction::MultiFileTransaction;
 use crate::types::{Priority, TaskChange, TaskChangeLogEntry, TaskStatus, TaskType};
 use crate::utils::identity::{resolve_current_user_for_project, resolve_me_alias_for_project};
@@ -65,18 +66,25 @@ pub(crate) struct TaskDefaults {
 
 impl TaskDefaults {
     /// Compute effective defaults and `@`-member normalization overrides for
-    /// `task` against `config` without cloning `task`.
-    pub(crate) fn compute(task: &Task, config: &ResolvedConfig) -> Self {
-        let status = if task.status.is_empty() { config.effective_default_status() } else { None };
-        let priority = if task.priority.is_empty() { config.effective_default_priority() } else { None };
-        let task_type = if task.task_type.is_empty() { config.effective_default_task_type() } else { None };
+    /// a task's fields against `config` without cloning them.
+    pub(crate) fn compute(
+        status: &TaskStatus,
+        priority: &Priority,
+        task_type: &TaskType,
+        assignee: Option<&str>,
+        reporter: Option<&str>,
+        config: &ResolvedConfig,
+    ) -> Self {
+        let status = if status.is_empty() { config.effective_default_status() } else { None };
+        let priority = if priority.is_empty() { config.effective_default_priority() } else { None };
+        let task_type = if task_type.is_empty() { config.effective_default_task_type() } else { None };
         // Normalize legacy @-prefixed member values for display consistency.
         let is_agent = |name: &str| config.is_agent(name);
-        let assignee = task.assignee.as_deref().and_then(|a| {
+        let assignee = assignee.and_then(|a| {
             let normalized = crate::utils::member::normalize_member_value(a, is_agent);
             (normalized != a).then_some(normalized)
         });
-        let reporter = task.reporter.as_deref().and_then(|r| {
+        let reporter = reporter.and_then(|r| {
             let normalized = crate::utils::member::normalize_member_value(r, is_agent);
             (normalized != r).then_some(normalized)
         });
@@ -102,11 +110,11 @@ impl TaskDefaults {
     }
 }
 
-/// Shared read-only view of a [`Task`] for listing, filtering, sorting, CSV
+/// Shared read-only view of a [`TaskRow`] for listing, filtering, sorting, CSV
 /// export, and relationship graph projection without deep-cloning the cached
 /// task (DEV-1391, DEV-1394).
 ///
-/// `T` is typically [`Arc<Task>`] (for [`ListedTask`]) or `&Task` (for
+/// `T` is typically [`Arc<TaskRow>`] (for [`ListedTask`]) or `&TaskRow` (for
 /// borrowed graph views). `E` carries caller-specific metadata (such as
 /// [`ListedTaskMeta`], or `()` for graph projections).
 #[derive(Clone)]
@@ -131,13 +139,13 @@ pub struct ListedTaskMeta {
 /// A task ready for listing, filtering, sorting, or CSV export without
 /// deep-cloning the cached [`Task`] (DEV-1391).
 ///
-/// Holds the parse cache's [`Arc<Task>`] plus only the small fields that
+/// Holds the parse cache's [`Arc<TaskRow>`] plus only the small fields that
 /// config defaults, member normalization, sprints, or completion state add.
-pub type ListedTask = TaskView<Arc<Task>, ListedTaskMeta>;
+pub type ListedTask = TaskView<Arc<TaskRow>, ListedTaskMeta>;
 
-impl<T: std::ops::Deref<Target = Task>, E> TaskView<T, E> {
+impl<T: std::ops::Deref<Target = TaskRow>, E> TaskView<T, E> {
     pub(crate) fn new(task: T, archived: bool, sprints: Vec<u32>, config: &ResolvedConfig, now: Timestamp, extra: E) -> Self {
-        let defaults = TaskDefaults::compute(&task, config);
+        let defaults = TaskDefaults::compute(&task.status, &task.priority, &task.task_type, task.assignee.as_deref(), task.reporter.as_deref(), config);
         let effective_status = defaults.status.as_ref().unwrap_or(&task.status);
         let task_state = crate::services::completion::compute_task_state(effective_status, &task.task_type, task.due_date.as_deref(), config, now);
         Self { task, archived, defaults, task_state, sprints, extra }
@@ -180,17 +188,17 @@ impl<T: std::ops::Deref<Target = Task>, E> TaskView<T, E> {
     }
 }
 
-impl<'a> TaskView<&'a Task> {
-    pub(crate) fn borrowed(task: &'a Task, sprint_orders: Option<&BTreeMap<u32, u32>>, config: &ResolvedConfig, now: Timestamp) -> Self {
+impl<'a> TaskView<&'a TaskRow> {
+    pub(crate) fn borrowed(task: &'a TaskRow, sprint_orders: Option<&BTreeMap<u32, u32>>, config: &ResolvedConfig, now: Timestamp) -> Self {
         let sprints = sprint_orders.map(|orders| orders.keys().copied().collect()).unwrap_or_default();
-        Self::new(task, task.archived, sprints, config, now, ())
+        Self::new(task, false, sprints, config, now, ())
     }
 }
 
 impl ListedTask {
     pub(crate) fn from_shared(
         id: &str,
-        task: Arc<Task>,
+        task: Arc<TaskRow>,
         archived: bool,
         sprint_lookup: Option<&HashMap<String, BTreeMap<u32, u32>>>,
         config: &ResolvedConfig,
@@ -211,35 +219,42 @@ impl ListedTask {
         &self.extra.storage_root
     }
 
-    /// The full [`TaskDTO`], without `child_progress`: see [`TaskService::full_tasks`].
-    fn into_dto(self) -> TaskDTO {
-        let mut task = Arc::unwrap_or_clone(self.task);
+    /// The full [`TaskDTO`], read from the task's file, without
+    /// `child_progress`: see [`TaskService::full_tasks`]. `None` when the file
+    /// is gone since the list.
+    fn dto(&self) -> Option<TaskDTO> {
+        let mut task = self.task.load()?;
         task.archived = self.archived;
-        self.defaults.apply_to(&mut task);
-        TaskService::dto_with(self.extra.id, self.extra.url, task, self.task_state, self.extra.sprint_order)
+        self.defaults.clone().apply_to(&mut task);
+        Some(TaskService::dto_with(self.extra.id.clone(), self.extra.url.clone(), task, self.task_state.clone(), self.extra.sprint_order.clone()))
     }
 
-    /// Build a [`crate::api_types::TaskListRow`] directly from the shared task,
-    /// skipping description and comments (and history unless `with_history`).
+    /// Build a [`crate::api_types::TaskListRow`] directly from the shared row.
+    /// The task's file is read only for `with_history`, or when a configured
+    /// default stands in for a missing status.
     pub fn into_list_row(self, with_history: bool) -> crate::api_types::TaskListRow {
+        let full = (with_history || self.defaults.status.is_some()).then(|| self.task.load().unwrap_or_default());
+        let status_since = match (&self.defaults.status, &full) {
+            (Some(status), Some(full)) => crate::api_types::TaskListRow::status_since_of(status.as_str(), &full.created, &full.history),
+            _ => self.task.status_since.clone(),
+        };
         let status = self.defaults.status.unwrap_or_else(|| self.task.status.clone());
         let priority = self.defaults.priority.unwrap_or_else(|| self.task.priority.clone());
         let task_type = self.defaults.task_type.unwrap_or_else(|| self.task.task_type.clone());
         let assignee = self.defaults.assignee.or_else(|| self.task.assignee.clone());
         let reporter = self.defaults.reporter.or_else(|| self.task.reporter.clone());
         let modified = if self.task.modified.is_empty() { self.task.created.clone() } else { self.task.modified.clone() };
-        let open_question = crate::api_types::TaskListRow::open_question_of(&self.task.comments).cloned();
-        let status_since = crate::api_types::TaskListRow::status_since_of(status.as_str(), &self.task.created, &self.task.history);
-        let comment_activity = with_history.then(|| {
-            self.task.comments.iter().map(|comment| crate::api_types::CommentActivity { date: comment.date.clone(), author: comment.author.clone() }).collect()
+        let full = full.filter(|_| with_history);
+        let comment_activity = full.as_ref().map(|full| {
+            full.comments.iter().map(|comment| crate::api_types::CommentActivity { date: comment.date.clone(), author: comment.author.clone() }).collect()
         });
         crate::api_types::TaskListRow {
             comment_activity,
-            comment_count: crate::types::live_comments(&self.task.comments).count(),
-            history_count: self.task.history.len(),
-            open_question,
+            comment_count: self.task.comment_count as usize,
+            history_count: self.task.history_count as usize,
+            open_question: self.task.open_question.as_deref().cloned(),
             status_since,
-            history: with_history.then(|| self.task.history.clone()),
+            history: full.map(|full| full.history),
             id: self.extra.id,
             url: self.extra.url,
             title: self.task.title.clone(),
@@ -259,24 +274,24 @@ impl ListedTask {
             subtitle: self.task.subtitle.clone(),
             tags: self.task.tags.clone(),
             relationships: self.task.relationships.clone(),
-            references: self.task.references.clone(),
+            references: self.task.references.to_vec(),
             acceptance_criteria: self.task.acceptance_criteria.clone(),
             sprints: self.sprints,
             sprint_order: self.extra.sprint_order,
             releases: self.task.releases.clone(),
-            custom_fields: self.task.custom_fields.clone(),
+            custom_fields: self.task.custom_fields.to_map(),
             child_progress: None,
         }
     }
 }
 
-impl<T: std::ops::Deref<Target = Task>, E> crate::utils::text_search::Searchable for TaskView<T, E> {
+impl<T: std::ops::Deref<Target = TaskRow>, E> crate::utils::text_search::Searchable for TaskView<T, E> {
     fn search_document<'a>(&'a self, id: &'a str) -> crate::utils::text_search::SearchDocument<'a> {
         self.task.search_document(id)
     }
 }
 
-impl<T: std::ops::Deref<Target = Task>, E> crate::utils::custom_fields::TaskFilterSource for TaskView<T, E> {
+impl<T: std::ops::Deref<Target = TaskRow>, E> crate::utils::custom_fields::TaskFilterSource for TaskView<T, E> {
     fn reserved_field_values(&self, field: &str) -> Option<Vec<String>> {
         match field {
             "assignee" => Some(vec![self.assignee().unwrap_or_default().to_string()]),
@@ -289,8 +304,8 @@ impl<T: std::ops::Deref<Target = Task>, E> crate::utils::custom_fields::TaskFilt
         }
     }
 
-    fn custom_fields(&self) -> &crate::types::CustomFields {
-        &self.task.custom_fields
+    fn custom_field(&self, name: &str) -> Option<&crate::types::CustomFieldValue> {
+        crate::utils::custom_fields::find_value(&self.task.custom_fields, name)
     }
 }
 
@@ -1482,17 +1497,19 @@ impl TaskService {
         } else {
             std::rc::Rc::default()
         };
-        // The moves the delta looks up on the task as it is now, so the
-        // update needs no second attempt for them.
-        if let Some(delta) = &relationship_delta
+        // The moves the delta looks up on the task as it is now, and the tasks
+        // it links or unlinks, so the update needs no second attempt for them.
+        if (relationship_delta.is_some() || patch.relationships.is_some())
             && let Ok((current, _)) = Self::follow_moves(storage, id, None)
             && let Ok(parsed) = TaskId::parse(&current)
             && let Some(task) = storage.get(&current, &parsed.project)
         {
             let root = storage.root_path.clone();
-            let mut relationships = patch.relationships.clone().unwrap_or(task.relationships);
-            delta(&mut relationships, &|raw| cache.current_id(&root, raw));
-            cache.prepare();
+            let mut relationships = patch.relationships.clone().unwrap_or_else(|| task.relationships.clone());
+            if let Some(delta) = &relationship_delta {
+                delta(&mut relationships, &|raw| cache.current_id(&root, raw));
+            }
+            cache.read_changed(storage, &task.relationships, &relationships);
         }
         if patch.sprints.is_some()
             && let Ok((current, _)) = Self::follow_moves(storage, id, None)
@@ -2527,7 +2544,7 @@ impl TaskService {
         }
 
         let incoming = crate::storage::TaskFilter { deletion: DeletionFilter::All, archived: crate::storage::layout::ArchiveFilter::All, ..Default::default() };
-        for (id, other) in storage.search(&incoming) {
+        for (id, other) in storage.search_shared(&incoming) {
             let mut fields: Vec<&str> = Vec::new();
             let rel = &other.relationships;
             if rel.depends_on.iter().any(|v| entry_matches_task(current, v, canonical)) {
@@ -2724,12 +2741,12 @@ impl TaskService {
 
     /// Lookup suggestions are always relevance-ranked; ordinary task lists
     /// only when `sort_by=relevance` is requested.
-    pub fn suggest(storage: &Storage, query: &str, project: Option<String>, limit: usize) -> Vec<(String, TaskDTO)> {
+    pub fn suggest(storage: &Storage, query: &str, project: Option<String>, limit: usize) -> Vec<(String, ListedTask)> {
         let filter = TaskListFilter { project, ..Default::default() };
-        Self::rank_suggestions(Self::list(storage, &filter), query, limit)
+        Self::rank_suggestions(Self::list_shared(storage, &filter), query, limit)
     }
 
-    pub fn rank_suggestions(tasks: impl IntoIterator<Item = (String, TaskDTO)>, query: &str, limit: usize) -> Vec<(String, TaskDTO)> {
+    pub fn rank_suggestions(tasks: impl IntoIterator<Item = (String, ListedTask)>, query: &str, limit: usize) -> Vec<(String, ListedTask)> {
         use crate::utils::text_search::Searchable;
         let query = query.trim();
         let full_id = TaskId::parse(query).ok();
@@ -2739,19 +2756,19 @@ impl TaskService {
         // Do not prefilter by substring: padded aliases must reach the ranker.
         // ID matches rank first; text matches follow, best score first, with
         // the same rules as list search (all words, phrases, typos).
-        let tasks: Vec<(String, TaskDTO)> = tasks.into_iter().collect();
-        let scores = search.scores(&tasks.iter().map(|(id, task)| task.search_document(id)).collect::<Vec<_>>());
+        let tasks: Vec<(String, ListedTask)> = tasks.into_iter().collect();
+        let scores = search.scores(&tasks.iter().map(|(id, task)| task.task.search_document(id)).collect::<Vec<_>>());
         let mut ranked = tasks
             .into_iter()
             .zip(scores)
             .filter_map(|((id, task), score)| {
                 let parsed = TaskId::parse(&id).ok()?;
                 // An old ID of a moved task counts as an exact match (DEV-183).
-                let was = full_id.as_ref().is_some_and(|wanted| task.moved_from.iter().any(|old| TaskId::parse(old).is_ok_and(|old| &old == wanted)));
+                let was = full_id.as_ref().is_some_and(|wanted| task.task.moved_from.iter().any(|old| TaskId::parse(old).is_ok_and(|old| &old == wanted)));
                 let folded_id = id.to_lowercase();
                 let (rank, score) = if query.is_empty() || full_id.as_ref() == Some(&parsed) || was {
                     (0, 0)
-                } else if number == Some(parsed.number) || folded_id == folded || task.moved_from.iter().any(|old| old.to_lowercase() == folded) {
+                } else if number == Some(parsed.number) || folded_id == folded || task.task.moved_from.iter().any(|old| old.to_lowercase() == folded) {
                     // A whole ID in another case ranks after the ID as written:
                     // `abc-1` and `ABC-1` can both exist.
                     (1, 0)
@@ -2891,16 +2908,19 @@ impl TaskService {
     /// Listed tasks, of one or several folders, as full [`TaskDTO`]s with
     /// their epic progress, in the same order: what [`Self::list`] answers.
     pub fn full_tasks(listed: Vec<(String, ListedTask)>) -> Vec<(String, TaskDTO)> {
+        // Each task is a file to parse (DEV-2441); one gone since the list is left out.
+        let loaded = crate::utils::cores::on_every_core(&listed, |(_, task)| task.dto());
         let mut roots: Vec<Arc<PathBuf>> = Vec::new();
         let mut folders = Vec::with_capacity(listed.len());
         let mut tasks = Vec::with_capacity(listed.len());
-        for (id, task) in listed {
+        for ((id, task), dto) in listed.into_iter().zip(loaded) {
+            let Some(dto) = dto else { continue };
             let folder = roots.iter().position(|root| root == task.storage_root()).unwrap_or_else(|| {
                 roots.push(Arc::clone(task.storage_root()));
                 roots.len() - 1
             });
             folders.push(folder);
-            tasks.push((id, task.into_dto()));
+            tasks.push((id, dto));
         }
         for (index, root) in roots.iter().enumerate() {
             let here = tasks.iter_mut().zip(&folders).filter(|(_, folder)| **folder == index).map(|((_, dto), _)| dto);
@@ -3271,7 +3291,7 @@ impl TaskService {
     }
 
     pub(crate) fn ensure_task_defaults(task: &mut Task, config: &ResolvedConfig, apply_default_tags: bool) {
-        TaskDefaults::compute(task, config).apply_to(task);
+        TaskDefaults::compute(&task.status, &task.priority, &task.task_type, task.assignee.as_deref(), task.reporter.as_deref(), config).apply_to(task);
         // An explicit tags patch (including a clear) must not resurrect
         // configured default tags; only implicit emptiness does.
         if apply_default_tags && task.tags.is_empty() && !config.default_tags.is_empty() {
@@ -3376,6 +3396,7 @@ mod task_view_defaults_tests {
     use crate::config::types::ResolvedConfig;
     use crate::services::task_query::{TaskQueryView, TaskSortFields};
     use crate::storage::task::Task;
+    use crate::storage::task_row::TaskRow;
     use crate::types::{Priority, TaskStatus, TaskType};
     use crate::utils::custom_fields::TaskFilterSource;
     use jiff::Timestamp;
@@ -3402,8 +3423,9 @@ mod task_view_defaults_tests {
         TaskService::ensure_task_defaults(&mut mutated, &config, false);
 
         let now = Timestamp::now();
-        let listed = ListedTask::from_shared("DEV-1", Arc::new(raw.clone()), false, None, &config, now, Arc::new(PathBuf::new()));
-        let graph = TaskView::borrowed(&raw, None, &config, now);
+        let row = Arc::new(TaskRow::of(&raw, PathBuf::from("DEV/1.yml").into()));
+        let listed = ListedTask::from_shared("DEV-1", Arc::clone(&row), false, None, &config, now, Arc::new(PathBuf::new()));
+        let graph = TaskView::borrowed(&row, None, &config, now);
 
         assert_eq!(mutated.status.as_str(), "Todo");
         assert_eq!(mutated.priority.as_str(), "High");

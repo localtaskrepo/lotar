@@ -1,13 +1,14 @@
 use crate::utils::time;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::Arc;
 
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::sprint_service::SprintRecord;
 use crate::services::task_service::TaskService;
 use crate::storage::filter::{DeletionFilter, TaskFilter};
 use crate::storage::manager::Storage;
-use crate::storage::task::Task;
+use crate::storage::task_row::TaskRow;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SprintMissingReference {
@@ -109,7 +110,7 @@ pub fn detect_missing_sprints(storage: &Storage, records: &[SprintRecord]) -> Mi
     // locked for) exactly like active ones. Archived tasks stay out of every
     // scan here: they are read-only, so a cleanup that tried to edit one
     // would fail as a whole (DEV-1874).
-    let tasks = storage.search(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
+    let tasks = storage.search_shared(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
     build_missing_report(&tasks, &existing_ids)
 }
 
@@ -123,7 +124,7 @@ pub fn cleanup_missing_sprint_refs(storage: &mut Storage, records: &mut Vec<Spri
     // are only written back after a successful commit.
     let mut locked_projects: BTreeSet<String> = {
         let mut projects: BTreeSet<String> = BTreeSet::new();
-        for (task_id, task) in storage.search(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() }) {
+        for (task_id, task) in storage.search_shared(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() }) {
             if TaskService::normalize_sprint_ids(&task.sprints).is_empty() {
                 continue;
             }
@@ -140,7 +141,7 @@ pub fn cleanup_missing_sprint_refs(storage: &mut Storage, records: &mut Vec<Spri
         let candidate_projects: Vec<String> = locked_projects.iter().cloned().collect();
         let txn = crate::storage::transaction::MultiFileTransaction::begin(&storage.root_path, &candidate_projects)?;
         let fresh_records = crate::services::sprint_service::SprintService::list(storage)?;
-        let tasks_snapshot = storage.search(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
+        let tasks_snapshot = storage.search_shared(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
 
         // Authoritative coverage check under the locks: every project that
         // still holds sprint references must be locked, otherwise abort this
@@ -177,7 +178,7 @@ fn cleanup_under_transaction(
     target: Option<u32>,
     mut txn: crate::storage::transaction::MultiFileTransaction,
     fresh_records: Vec<SprintRecord>,
-    tasks_snapshot: Vec<(String, Task)>,
+    tasks_snapshot: Vec<(String, Arc<TaskRow>)>,
 ) -> LoTaRResult<SprintCleanupOutcome> {
     let existing_ids: HashSet<u32> = fresh_records.iter().map(|record| record.id).collect();
     let report = build_missing_report(&tasks_snapshot, &existing_ids);
@@ -192,12 +193,12 @@ fn cleanup_under_transaction(
     let mut working_records = fresh_records;
     let root = storage.root_path.clone();
     let moves = crate::storage::moves::MoveResolver::new(&root);
-    for (task_id, mut task) in snapshot {
-        if task.sprints.is_empty() {
+    for (task_id, row) in snapshot {
+        if row.sprints.is_empty() {
             continue;
         }
 
-        let normalized = TaskService::normalize_sprint_ids(&task.sprints);
+        let normalized = TaskService::normalize_sprint_ids(&row.sprints);
         if normalized.is_empty() {
             continue;
         }
@@ -230,6 +231,7 @@ fn cleanup_under_transaction(
             removed_references += 1;
         }
 
+        let mut task = row.load().ok_or_else(|| LoTaRError::TaskNotFound(task_id.clone()))?;
         task.sprints = desired.into_iter().collect();
         task.modified = time::now_rfc3339();
         let project_prefix = crate::storage::operations::StorageOperations::get_project_for_task(&task_id).unwrap_or_default();
@@ -245,7 +247,7 @@ fn cleanup_under_transaction(
     // Only a committed outcome updates the caller's snapshot (review L4).
     *records = working_records;
 
-    let refreshed_tasks = storage.search(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
+    let refreshed_tasks = storage.search_shared(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
     let remaining_report = build_missing_report(&refreshed_tasks, &existing_ids);
 
     let removed_by_sprint_vec = removed_by_sprint.into_iter().map(|(sprint_id, count)| SprintMissingReference { sprint_id, count }).collect();
@@ -261,7 +263,7 @@ fn cleanup_under_transaction(
     })
 }
 
-fn build_missing_report(tasks: &[(String, Task)], existing_ids: &HashSet<u32>) -> MissingSprintReport {
+fn build_missing_report(tasks: &[(String, Arc<TaskRow>)], existing_ids: &HashSet<u32>) -> MissingSprintReport {
     let scanned_tasks = tasks.len();
     let mut reference_counts: BTreeMap<u32, usize> = BTreeMap::new();
     let mut tasks_with_missing = 0usize;

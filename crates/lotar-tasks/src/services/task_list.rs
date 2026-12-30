@@ -823,7 +823,7 @@ fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: 
         return false;
     }
     for (name, allowed) in &filter.custom_fields {
-        let Some(values) = crate::utils::custom_fields::extract_value_strings(task.custom_fields(), name) else {
+        let Some(values) = task.custom_field(name).map(crate::types::custom_value_items) else {
             return false;
         };
         if values.is_empty() || !crate::utils::fuzzy_match::fuzzy_set_match(&values, allowed) {
@@ -866,8 +866,7 @@ pub fn apply_field_filters<T: task_query::TaskQueryView>(tasks: &mut Vec<(String
         filters.iter().all(|(key, allowed)| {
             if let Some(ranges) = ranges.get(key) {
                 let name = key.strip_prefix("field:").unwrap_or(key);
-                let versions =
-                    crate::utils::custom_fields::find_value(task.custom_fields(), name).map(crate::utils::version::value_versions).unwrap_or_default();
+                let versions = task.custom_field(name).map(crate::utils::version::value_versions).unwrap_or_default();
                 return versions.iter().any(|version| ranges.iter().any(|range| range.matches(version)));
             }
             let values: Vec<String> = crate::utils::custom_fields::resolve_task_filter_values(id, task, key, config)

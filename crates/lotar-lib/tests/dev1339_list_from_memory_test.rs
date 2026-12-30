@@ -35,9 +35,9 @@ fn age_fixtures() {
 fn list(tasks: &std::path::Path) -> (usize, Vec<(String, String)>) {
     let storage = Storage::open_read_only(tasks);
     let before = task_file_read_count();
-    let listed = TaskService::list(&storage, &TaskListFilter::default());
+    let listed = TaskService::list_shared(&storage, &TaskListFilter::default());
     let reads = task_file_read_count() - before;
-    (reads, listed.into_iter().map(|(id, task)| (id, task.status.as_str().to_string())).collect())
+    (reads, listed.into_iter().map(|(id, task)| (id, task.status().as_str().to_string())).collect())
 }
 
 #[test]

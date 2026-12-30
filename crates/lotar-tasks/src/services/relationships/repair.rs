@@ -69,7 +69,7 @@ impl RepairAction {
     }
 }
 
-fn repair_plan(storage: &Storage, inventory: &Inventory, project: Option<&str>) -> LoTaRResult<BTreeMap<String, Task>> {
+fn repair_plan(storage: &Storage, inventory: &Inventory, project: Option<&str>) -> LoTaRResult<Edits> {
     let assertions = inventory.assertions();
     let one_sided_projects = one_sided_projects(inventory);
     let edges: BTreeSet<_> = assertions.keys().cloned().collect();
@@ -111,11 +111,12 @@ pub(super) fn selected_repair_plan(
     inventory: &Inventory,
     request: &RelationshipRepairRequest,
     resolver: Option<Resolver<'_>>,
-) -> LoTaRResult<BTreeMap<String, Task>> {
+    texts: Resolver<'_>,
+) -> LoTaRResult<Edits> {
     if request.issue_ids.is_empty() {
         let project = request.project.as_deref();
         let mut tasks = repair_plan(storage, inventory, project)?;
-        compact_history(inventory, project, &mut tasks);
+        compact_history(inventory, project, &mut tasks, texts)?;
         return Ok(tasks);
     }
     let (issues, actions) = inspect_actions(inventory, resolver, &in_project(request.project.as_deref()))?;
@@ -145,7 +146,9 @@ pub(super) fn selected_repair_plan(
     Ok(tasks)
 }
 
-fn compact_history(inventory: &Inventory, project: Option<&str>, tasks: &mut BTreeMap<String, Task>) {
+fn compact_history(inventory: &Inventory, project: Option<&str>, tasks: &mut Edits, texts: Resolver<'_>) -> LoTaRResult<()> {
+    let mut ids = Vec::new();
+    let mut sources = Vec::new();
     for (id, records) in &inventory.records {
         let [record] = records.as_slice() else {
             continue;
@@ -164,16 +167,23 @@ fn compact_history(inventory: &Inventory, project: Option<&str>, tasks: &mut BTr
         {
             continue;
         }
-        if let Some(history) = compacted_history(&previous.history) {
-            tasks.entry(id.clone()).or_insert_with(|| Task::clone(previous)).history = history;
+        if previous.history_count > 0 {
+            ids.push(id);
+            sources.push(inventory.source(record)?);
         }
     }
+    for (id, history) in ids.into_iter().zip(texts.compacted(&sources)?) {
+        if history.is_some() {
+            edited_task(tasks, inventory, id)?.history = history;
+        }
+    }
+    Ok(())
 }
 
 /// `history` with legacy relationship snapshots compacted and the
 /// `comment_added` markers dropped (DEV-1035: the comment carries its own time
 /// and author); `None` when nothing changes.
-fn compacted_history(history: &[TaskChangeLogEntry]) -> Option<Vec<TaskChangeLogEntry>> {
+pub(super) fn compacted_history(history: &[TaskChangeLogEntry]) -> Option<Vec<TaskChangeLogEntry>> {
     let mut changed = false;
     let compacted = history
         .iter()
@@ -193,8 +203,8 @@ fn compacted_history(history: &[TaskChangeLogEntry]) -> Option<Vec<TaskChangeLog
     changed.then_some(compacted)
 }
 
-/// The edited copy of `id` in `tasks`, taken from the inventory on first use.
-pub(super) fn edited_task<'a>(tasks: &'a mut BTreeMap<String, Task>, inventory: &Inventory, id: &str) -> LoTaRResult<&'a mut Task> {
+/// The edit of `id` in `tasks`, taken from the inventory on first use.
+pub(super) fn edited_task<'a>(tasks: &'a mut Edits, inventory: &Inventory, id: &str) -> LoTaRResult<&'a mut Edit> {
     Ok(match tasks.entry(id.to_string()) {
         std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
         std::collections::btree_map::Entry::Vacant(entry) => entry.insert(inventory.active_task(id)?),
@@ -203,7 +213,7 @@ pub(super) fn edited_task<'a>(tasks: &'a mut BTreeMap<String, Task>, inventory: 
 
 /// Keeps only tasks whose relationships differ from the stored copy; a task the
 /// inventory no longer resolves stays, so staging reports it.
-fn retain_changed(tasks: &mut BTreeMap<String, Task>, inventory: &Inventory) {
+fn retain_changed(tasks: &mut Edits, inventory: &Inventory) {
     tasks.retain(|id, task| inventory.unique(id).and_then(|record| record.task.as_ref()).is_none_or(|previous| previous.relationships != task.relationships));
 }
 
@@ -218,7 +228,7 @@ pub fn repair(storage: &Storage, request: &RelationshipRepairRequest) -> LoTaRRe
     validate_scope(storage, request.project.as_deref())?;
     if !request.apply {
         let inventory = snapshot_inventory(storage, request.project.as_deref())?;
-        let tasks = selected_repair_plan(storage, &inventory, request, Some(Resolver::Direct))?;
+        let tasks = selected_repair_plan(storage, &inventory, request, Some(Resolver::Direct), Resolver::Direct)?;
         return Ok(RelationshipRepairResponse {
             applied: false,
             changed_tasks: tasks.into_keys().collect(),
@@ -228,6 +238,15 @@ pub fn repair(storage: &Storage, request: &RelationshipRepairRequest) -> LoTaRRe
     }
     let expected = request.revision.as_deref().ok_or_else(|| invalid("Repair application requires the preview revision"))?;
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    // Planned once without the locks, for the texts the plan and its writes read.
+    let plan = |cache: &RelationshipCache| selected_repair_plan(storage, &Inventory::load(storage)?, request, None, Resolver::Cached(cache));
+    let planned = plan(&cache).or_else(|_| {
+        cache.prepare();
+        plan(&cache)
+    });
+    if let Ok(tasks) = planned {
+        cache.read_ahead(storage, tasks.keys().map(String::as_str));
+    }
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
         let mut txn = MultiFileTransaction::begin_all(&storage.root_path, &[])?;
@@ -238,8 +257,8 @@ pub fn repair(storage: &Storage, request: &RelationshipRepairRequest) -> LoTaRRe
         }
         // Other repos' tickets are not looked up under the locks: their
         // issues are never safe to repair (DEV-815).
-        let tasks = selected_repair_plan(storage, &inventory, request, None)?;
-        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let tasks = selected_repair_plan(storage, &inventory, request, None, external.resolver())?;
+        let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks, external.resolver())?;
         let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
         let scan = external.scan(storage)?;
         drop(locks);

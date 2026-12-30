@@ -285,7 +285,7 @@ impl FolderSource {
         folders: &'a Folders,
         query: crate::services::task_list::TaskQuery,
         now: Timestamp,
-    ) -> Vec<(String, crate::services::task_service::TaskView<&'a Task>)> {
+    ) -> Vec<(String, crate::services::task_service::TaskView<&'a TaskRow>)> {
         let inventory = &folders.inventories[index];
         let storage = &self.storage;
         let crate::services::task_list::TaskQuery { filter, field_filters: unknown, options, config, exclude, releases, parents, agent, waiting } = query;
@@ -311,7 +311,7 @@ impl FolderSource {
             let sprints = self.sprints.get(root).and_then(|lookup| lookup.get(id));
             if folders.home(id) != index
                 || filter.project.as_ref().is_some_and(|p| *p != project)
-                || !crate::storage::search::StorageSearch::task_matches_filter(task, &storage_filter)
+                || !crate::storage::search::StorageSearch::task_matches_filter(task.as_ref(), &storage_filter)
                 || (!filter.sprints.is_empty() && !sprints.is_some_and(|orders| orders.keys().any(|s| filter.sprints.contains(s))))
                 || releases.as_ref().is_some_and(|releases| !releases.matches(&task.releases))
             {
@@ -362,7 +362,7 @@ fn typed_task(text: &str, folders: &Folders, sources: &[FolderSource]) -> Option
     (candidates.next().is_none() && folders.unique(only).is_some()).then(|| only.clone())
 }
 
-fn graph_task_summary(view: &crate::services::task_service::TaskView<&Task>, id: &str) -> RelationshipTaskSummary {
+fn graph_task_summary(view: &crate::services::task_service::TaskView<&TaskRow>, id: &str) -> RelationshipTaskSummary {
     RelationshipTaskSummary {
         id: id.to_string(),
         title: view.task.title.clone(),
@@ -378,7 +378,7 @@ fn graph_task_summary(view: &crate::services::task_service::TaskView<&Task>, id:
         due_date: view.task.due_date.clone(),
         created: view.task.created.clone(),
         modified: view.modified().to_string(),
-        custom_fields: view.task.custom_fields.clone(),
+        custom_fields: view.task.custom_fields.to_map(),
     }
 }
 

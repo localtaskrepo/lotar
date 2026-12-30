@@ -266,13 +266,13 @@ pub(super) fn register(api_server: &mut ApiServer) {
             let hub = hub.as_ref();
             let tasks = hub.roots().flat_map(|root| {
                 let storage = crate::storage::manager::Storage::open_read_only(root);
-                TaskService::list(&storage, &crate::api_types::TaskListFilter::default()).into_iter().filter(move |(id, _)| hub.owns_task(root, id))
+                TaskService::list_shared(&storage, &crate::api_types::TaskListFilter::default()).into_iter().filter(move |(id, _)| hub.owns_task(root, id))
             });
             TaskService::rank_suggestions(tasks, &q, limit)
         } else {
             TaskService::suggest(&storage, &q, project, limit)
         };
-        let list = tasks.into_iter().map(|(id, t)| json!({"id": id, "title": t.title})).collect::<Vec<_>>();
+        let list = tasks.into_iter().map(|(id, t)| json!({"id": id, "title": t.title()})).collect::<Vec<_>>();
         ok_json(200, json!({"data": list}))
     });
 

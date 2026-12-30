@@ -13,7 +13,7 @@ fn a_logged_job_reports_the_question_its_last_event_asks() {
             .expect("header");
     let asks = vec![event("agent_job_started", ""), event("agent_job_question", "Run ls? (Allow, Reject)")];
     let job = |events: Vec<JobLogEntry>, status: Option<JobStatusLine>, running: bool| {
-        saved_job_dto(&SavedJob { header: header.clone(), events, status }, running).question
+        saved_job_dto(&SavedJob { header: header.clone(), events, status, texts_at: None }, running).question
     };
 
     let question = job(asks.clone(), None, true).expect("the job asks");
@@ -46,7 +46,7 @@ fn a_logged_question_keeps_its_request_and_options_while_it_is_open() {
             line["question"] = question.clone();
         }
         events.push(serde_json::from_value(line).expect("event"));
-        let saved = SavedJob { header: header.clone(), events: events.clone(), status: None };
+        let saved = SavedJob { header: header.clone(), events: events.clone(), status: None, texts_at: None };
         let shown = saved_job_dto(&saved, true).question.map(|question| serde_json::to_value(question).expect("question"));
         assert_eq!(shown, open.then(|| question.clone()), "{kind}");
         assert!(saved_job_dto(&saved, false).question.is_none(), "a job no live process holds asks nothing");

@@ -1,6 +1,7 @@
 pub mod binary_watch;
 pub mod codeowners;
 pub mod config;
+pub mod cores;
 pub mod custom_fields;
 pub mod effort;
 pub mod fields;

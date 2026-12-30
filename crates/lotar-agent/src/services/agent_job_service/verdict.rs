@@ -361,6 +361,7 @@ mod tests {
                 .unwrap(),
                 events: Vec::new(),
                 status: Some(serde_json::from_value(serde_json::json!({"status": status, "at": at, "agent_session": thread})).unwrap()),
+                texts_at: None,
             })
         };
         let paused = |at, thread| job(at, "paused", thread, "review");

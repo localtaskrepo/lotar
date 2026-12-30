@@ -211,11 +211,17 @@ fn dev151_selected_alias_and_duplicate_actions_are_order_independent() {
     reversed.push(ids[0].clone());
     let inventory = snapshot_locks(&f.storage).unwrap().load(&f.storage).unwrap();
     for issue_ids in [ids, reversed] {
-        let plan =
-            selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest { issue_ids, ..Default::default() }, Some(Resolver::Direct)).unwrap();
+        let plan = selected_repair_plan(
+            &f.storage,
+            &inventory,
+            &RelationshipRepairRequest { issue_ids, ..Default::default() },
+            Some(Resolver::Direct),
+            Resolver::Direct,
+        )
+        .unwrap();
         assert_eq!(plan["AA-1"].relationships.fixes, ["AA-2", "AA-03"]);
     }
-    let batch = selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest::default(), Some(Resolver::Direct)).unwrap();
+    let batch = selected_repair_plan(&f.storage, &inventory, &RelationshipRepairRequest::default(), Some(Resolver::Direct), Resolver::Direct).unwrap();
     assert_eq!(batch["AA-1"].relationships.fixes, ["AA-2", "AA-3"]);
 }
 
@@ -731,7 +737,7 @@ impl Fixture {
     }
 
     fn task(&self, id: &str) -> Task {
-        Inventory::load(&self.storage).unwrap().unique(id).unwrap().task.as_deref().cloned().unwrap()
+        Inventory::load(&self.storage).unwrap().unique(id).unwrap().task.as_ref().unwrap().load().unwrap()
     }
 
     fn bytes(&self, id: &str) -> Vec<u8> {

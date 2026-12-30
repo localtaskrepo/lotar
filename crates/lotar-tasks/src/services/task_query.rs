@@ -22,6 +22,8 @@
 //!   `now - N days` (inclusive lower bound).
 
 use crate::api_types::TaskDTO;
+use crate::storage::task_row::References;
+use crate::types::ReferenceKind;
 use crate::utils::text_search::{SearchQuery, Searchable, fold};
 use crate::utils::time;
 use crate::utils::time::{parse_stored_datetime_to_utc, parse_stored_due};
@@ -508,7 +510,7 @@ impl TaskSortFields for TaskDTO {
     }
 }
 
-impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskSortFields for crate::services::task_service::TaskView<T, E> {
+impl<T: std::ops::Deref<Target = crate::storage::task_row::TaskRow>, E> TaskSortFields for crate::services::task_service::TaskView<T, E> {
     fn title_str(&self) -> &str {
         self.title()
     }
@@ -571,8 +573,9 @@ pub trait TaskQueryView: TaskSortFields + Searchable + crate::utils::custom_fiel
     fn status_ref(&self) -> &crate::types::TaskStatus;
     fn priority_ref(&self) -> &crate::types::Priority;
     fn task_type_ref(&self) -> &crate::types::TaskType;
-    fn references(&self) -> &[crate::types::ReferenceEntry];
-    fn comments(&self) -> &[crate::types::TaskComment];
+    fn references(&self) -> References<'_>;
+    /// Whether a question comment waits for an answer.
+    fn has_open_question(&self) -> bool;
     fn sprint_ids(&self) -> &[u32];
     fn parent_ref(&self) -> Option<&str>;
 }
@@ -605,11 +608,11 @@ impl TaskQueryView for TaskDTO {
     fn task_type_ref(&self) -> &crate::types::TaskType {
         &self.task_type
     }
-    fn references(&self) -> &[crate::types::ReferenceEntry] {
-        &self.references
+    fn references(&self) -> References<'_> {
+        References::Whole(&self.references)
     }
-    fn comments(&self) -> &[crate::types::TaskComment] {
-        &self.comments
+    fn has_open_question(&self) -> bool {
+        !crate::types::open_questions(&self.comments).is_empty()
     }
     fn sprint_ids(&self) -> &[u32] {
         &self.sprints
@@ -619,7 +622,7 @@ impl TaskQueryView for TaskDTO {
     }
 }
 
-impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskQueryView for crate::services::task_service::TaskView<T, E> {
+impl<T: std::ops::Deref<Target = crate::storage::task_row::TaskRow>, E> TaskQueryView for crate::services::task_service::TaskView<T, E> {
     fn is_done(&self) -> bool {
         self.task_state.is_done
     }
@@ -647,11 +650,11 @@ impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskQueryView f
     fn task_type_ref(&self) -> &crate::types::TaskType {
         self.task_type()
     }
-    fn references(&self) -> &[crate::types::ReferenceEntry] {
-        &self.task.references
+    fn references(&self) -> References<'_> {
+        References::Row(&self.task.references)
     }
-    fn comments(&self) -> &[crate::types::TaskComment] {
-        &self.task.comments
+    fn has_open_question(&self) -> bool {
+        self.task.open_question.is_some()
     }
     fn sprint_ids(&self) -> &[u32] {
         &self.sprints
@@ -749,10 +752,10 @@ pub fn is_image_name(name: &str) -> bool {
 fn task_matches_has<T: TaskQueryView>(task: &T, has: &BTreeSet<HasFlag>) -> bool {
     has.iter().all(|flag| match flag {
         HasFlag::Tag => !task.tags().is_empty(),
-        HasFlag::Attachment => task.references().iter().any(|r| r.attachment.is_some()),
-        HasFlag::Image => task.references().iter().any(|r| r.attachment.as_deref().is_some_and(is_image_name)),
-        HasFlag::Link => task.references().iter().any(|r| r.link.is_some()),
-        HasFlag::Question => !crate::types::open_questions(task.comments()).is_empty(),
+        HasFlag::Attachment => task.references().values().any(|(kind, _)| kind == ReferenceKind::Attachment),
+        HasFlag::Image => task.references().values().any(|(kind, name)| kind == ReferenceKind::Attachment && is_image_name(name)),
+        HasFlag::Link => task.references().values().any(|(kind, _)| kind == ReferenceKind::Link),
+        HasFlag::Question => task.has_open_question(),
         HasFlag::Sprint => !task.sprint_ids().is_empty(),
         // Checked against each project's configuration by the task list.
         HasFlag::Waiting => true,

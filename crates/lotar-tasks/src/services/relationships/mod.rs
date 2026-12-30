@@ -12,6 +12,7 @@ use crate::errors::{LoTaRError, LoTaRResult};
 use crate::storage::TaskId;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
+use crate::storage::task_row::TaskRow;
 use crate::storage::transaction::MultiFileTransaction;
 use crate::types::{TaskChangeLogEntry, TaskRelationships};
 use crate::utils::time;
@@ -82,13 +83,22 @@ fn begin_related<'a>(root: &Path, project: &str, ids: &(impl Iterator<Item = &'a
 struct Record {
     root: PathBuf,
     path: PathBuf,
-    task: Option<Arc<Task>>,
+    task: Option<Arc<TaskRow>>,
 }
+
+/// What a relationship change writes to one task.
+struct Edit {
+    relationships: TaskRelationships,
+    /// The task's history compacted, when a repair changes it.
+    history: Option<Vec<TaskChangeLogEntry>>,
+}
+
+type Edits = BTreeMap<String, Edit>;
 
 /// Parsed task files by path and content hash. A scan under the storage
 /// locks reuses what was parsed without them and only reads and hashes the
 /// files, so writers wait milliseconds rather than seconds (DEV-815).
-type Parsed = std::collections::HashMap<PathBuf, (blake3::Hash, Option<Arc<Task>>)>;
+type Parsed = std::collections::HashMap<PathBuf, (blake3::Hash, Option<Arc<TaskRow>>)>;
 
 /// An other repo's ticket (`repo:ID`) as resolved from a tasks root: found,
 /// or why not.

@@ -17,11 +17,12 @@ use crate::services::jsonl;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// The rare parts are boxed, as every ended job keeps a few entries in memory (DEV-2441).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobLogEntry {
     pub kind: String,
@@ -513,14 +514,15 @@ impl AgentLogService {
     /// [`SavedJob::for_list`]), read again once the file changed (see [`LogStamp`]). A log that couldn't be read
     /// in full is read again on the next list. A list re-read every log in full on every request, slow on a busy
     /// machine with many logs. The jobs are the cache's own, not copies: the server asks every 30 s, and copies of
-    /// 11,000 jobs each time left hundreds of megabytes of freed memory behind (DEV-1423).
+    /// 11,000 jobs each time left hundreds of megabytes of freed memory behind (DEV-1423). An ended job's texts stay
+    /// in its log (see [`SavedJob::texts_at`]).
     pub fn load_job_summaries(workspace_root: &Path, logs_dir: &str) -> Vec<Arc<SavedJob>> {
         Self::summaries_read_with(workspace_root, logs_dir, read_log)
     }
 
     /// [`Self::load_job_summaries`] with `read` reading each log, so a test can fail a read without changing the
     /// log's metadata (DEV-1043).
-    fn summaries_read_with(workspace_root: &Path, logs_dir: &str, read: impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<Arc<SavedJob>> {
+    fn summaries_read_with(workspace_root: &Path, logs_dir: &str, read: impl Fn(&Path) -> ReadLog) -> Vec<Arc<SavedJob>> {
         let dir = resolve_logs_dir(workspace_root, logs_dir);
         let Ok(meta) = fs::metadata(&dir) else {
             return Vec::new();
@@ -607,7 +609,7 @@ fn mark_folder_changed(log: &Path) {
 #[derive(Default)]
 struct LogFolder {
     /// Each log's summary with the size and time it was read at.
-    logs: HashMap<PathBuf, (LogStamp, Option<Arc<SavedJob>>)>,
+    logs: HashMap<Arc<Path>, (LogStamp, Option<Arc<SavedJob>>)>,
     /// The folder at the last look at every log, and when that was; `None`: the next list looks at them all.
     looked: Option<(LogStamp, Instant)>,
     /// The logs that ended [`SETTLES_AFTER`] ago or earlier.
@@ -618,7 +620,7 @@ struct LogFolder {
 
 impl LogFolder {
     /// The folder's jobs, newest first; `meta` is the folder's, read before its entries.
-    fn list(&mut self, dir: &Path, meta: &fs::Metadata, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<Arc<SavedJob>> {
+    fn list(&mut self, dir: &Path, meta: &fs::Metadata, read: &impl Fn(&Path) -> ReadLog) -> Vec<Arc<SavedJob>> {
         let stamp = LogStamp::of(meta);
         let unchanged = self.looked.as_ref().is_some_and(|(seen, at)| *seen == stamp && at.elapsed() < FULL_LOOK_EVERY);
         let paths: Vec<PathBuf> = if unchanged {
@@ -631,15 +633,15 @@ impl LogFolder {
             self.settled.clear();
             self.open.clear();
             let paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)).collect();
-            let present: std::collections::HashSet<&PathBuf> = paths.iter().collect();
-            self.logs.retain(|path, _| present.contains(path));
+            let present: std::collections::HashSet<&Path> = paths.iter().map(PathBuf::as_path).collect();
+            self.logs.retain(|path, _| present.contains(&**path));
             paths
         };
         let mut open_jobs = Vec::new();
         for path in paths {
             let Some((job, age)) = self.summary(&path, read) else { continue };
             match job {
-                Some(job) if job.status.is_some() && age >= SETTLES_AFTER && self.logs.contains_key(&path) => self.settled.push(job),
+                Some(job) if job.status.is_some() && age >= SETTLES_AFTER && self.logs.contains_key(path.as_path()) => self.settled.push(job),
                 job => {
                     self.open.push(path);
                     open_jobs.extend(job);
@@ -657,7 +659,7 @@ impl LogFolder {
 
     /// The log's list summary, from the cache unless the file changed, and how long ago the log was written;
     /// `None`: there is no such log.
-    fn summary(&mut self, path: &Path, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Option<(Option<Arc<SavedJob>>, Duration)> {
+    fn summary(&mut self, path: &Path, read: &impl Fn(&Path) -> ReadLog) -> Option<(Option<Arc<SavedJob>>, Duration)> {
         #[cfg(any(test, feature = "test-support"))]
         SUMMARY_LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let meta = fs::metadata(path).ok()?;
@@ -669,13 +671,20 @@ impl LogFolder {
         }
         #[cfg(any(test, feature = "test-support"))]
         SUMMARY_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let (job, whole) = read(path);
-        let job = job.map(|job| Arc::new(job.for_list()));
-        if whole {
-            self.logs.insert(path.to_path_buf(), (stamp, job.clone()));
-        } else {
+        let ReadLog { job, whole, summary_at, message_at } = read(path);
+        if !whole {
             self.logs.remove(path);
+            return Some((job.map(|job| Arc::new(job.for_list())), age));
         }
+        let log: Arc<Path> = path.into();
+        let job = job.map(|job| {
+            Arc::new(if job.status.is_some() {
+                job.without_texts(TextsAt { log: log.clone(), summary: summary_at, message: message_at })
+            } else {
+                job.for_list()
+            })
+        });
+        self.logs.insert(log, (stamp, job.clone()));
         Some((job, age))
     }
 }
@@ -699,6 +708,63 @@ pub struct SavedJob {
     pub events: Vec<JobLogEntry>,
     /// The last status line: a job writes one as it ends.
     pub status: Option<JobStatusLine>,
+    /// Where the log holds the summary and last message, for the list summary of an ended job: it has them empty, as
+    /// the texts of every job that ever ran added up to most of the memory the jobs took (DEV-2441).
+    pub texts_at: Option<Arc<TextsAt>>,
+}
+
+/// Where a job's log holds the texts a job list shows.
+#[derive(Debug)]
+pub struct TextsAt {
+    log: Arc<Path>,
+    /// The last status line, when it has a summary.
+    summary: Option<LineAt>,
+    /// The event whose message is the job's last message.
+    message: Option<LineAt>,
+}
+
+/// A line's first byte in its log, and its length.
+#[derive(Debug, Clone, Copy)]
+struct LineAt {
+    start: u64,
+    len: usize,
+}
+
+impl LineAt {
+    fn read(self, log: &mut File) -> Option<JobLogLine> {
+        let mut line = vec![0; self.len];
+        log.seek(SeekFrom::Start(self.start)).ok()?;
+        log.read_exact(&mut line).ok()?;
+        serde_json::from_slice(&line).ok()
+    }
+}
+
+impl TextsAt {
+    /// The job's summary and last message; none when its log is gone.
+    pub fn read(&self) -> (Option<String>, Option<String>) {
+        self.read_lines().unwrap_or_else(|| {
+            // The log was rewritten since, as for a new header, so its lines moved.
+            let Some(job) = read_saved_job(&self.log) else { return (None, None) };
+            let message = job.events.into_iter().rev().find(JobLogEntry::shows_as_last_message).and_then(|entry| entry.message);
+            (job.status.and_then(|status| status.summary), message)
+        })
+    }
+
+    /// `None` when a line isn't where it was.
+    fn read_lines(&self) -> Option<(Option<String>, Option<String>)> {
+        let mut log = File::open(&self.log).ok()?;
+        let summary = match self.summary.map(|line| line.read(&mut log)) {
+            Some(Some(JobLogLine::Status(status))) => status.summary,
+            Some(_) => return None,
+            None => None,
+        };
+        let message = match self.message.map(|line| line.read(&mut log)) {
+            Some(Some(JobLogLine::Event(entry))) => entry.message,
+            Some(_) => return None,
+            None => None,
+        };
+        Some((summary, message))
+    }
 }
 
 /// What tells a log changed: its size and modification time, and on Unix the file itself and its change time,
@@ -771,34 +837,88 @@ impl SavedJob {
         events.shrink_to_fit();
         SavedJob { events, ..self }
     }
+
+    /// An ended job with what a job list reads of it but its texts, which stay in the log at `texts`: the events
+    /// without their content, the message of the last one shown empty.
+    fn without_texts(self, texts: TextsAt) -> SavedJob {
+        let mut job = self.for_list();
+        let shown = job.events.iter().rposition(JobLogEntry::shows_as_last_message);
+        let mut index = 0;
+        job.events.retain_mut(|entry| {
+            let is_shown = Some(index) == shown;
+            index += 1;
+            let JobLogEntry { kind, at, sequence, .. } = entry;
+            *entry = JobLogEntry {
+                kind: std::mem::take(kind),
+                at: std::mem::take(at),
+                sequence: *sequence,
+                message: is_shown.then(String::new),
+                tool: None,
+                plan: None,
+                transcript: None,
+                question: None,
+            };
+            is_shown || matches!(entry.kind.as_str(), "agent_job_started" | "agent_job_stalled" | "agent_job_orphaned")
+        });
+        job.events.shrink_to_fit();
+        if let Some(status) = &mut job.status {
+            status.summary = status.summary.is_some().then(String::new);
+        }
+        job.texts_at = Some(Arc::new(texts));
+        job
+    }
 }
 
 fn read_saved_job(path: &Path) -> Option<SavedJob> {
-    read_log(path).0
+    read_log(path).job
 }
 
-/// The job a log holds, and whether the log could be read to its end.
-fn read_log(path: &Path) -> (Option<SavedJob>, bool) {
+/// The job a log holds.
+#[derive(Default)]
+struct ReadLog {
+    job: Option<SavedJob>,
+    /// Whether the log could be read to its end.
+    whole: bool,
+    /// The lines of [`TextsAt`].
+    summary_at: Option<LineAt>,
+    message_at: Option<LineAt>,
+}
+
+fn read_log(path: &Path) -> ReadLog {
+    let mut log = ReadLog::default();
     let Ok(file) = File::open(path) else {
-        return (None, false);
+        return log;
     };
     let mut header = None;
     let mut events = Vec::new();
     let mut status = None;
-    let mut whole = true;
-    for line in jsonl::lines(BufReader::new(file)) {
+    log.whole = true;
+    let mut next = 0;
+    for line in BufReader::new(file).split(b'\n') {
         let Ok(line) = line else {
-            whole = false;
+            log.whole = false;
             break;
         };
-        match serde_json::from_str::<JobLogLine>(&line) {
+        let at = LineAt { start: next, len: line.len() };
+        next += line.len() as u64 + 1;
+        // A line cut inside a character isn't valid JSON either.
+        match serde_json::from_slice::<JobLogLine>(&line) {
             Ok(JobLogLine::Header(found)) if header.is_none() => header = Some(found),
-            Ok(JobLogLine::Event(entry)) => events.push(entry),
-            Ok(JobLogLine::Status(found)) => status = Some(found),
+            Ok(JobLogLine::Event(entry)) => {
+                if entry.shows_as_last_message() {
+                    log.message_at = Some(at);
+                }
+                events.push(entry);
+            }
+            Ok(JobLogLine::Status(found)) => {
+                log.summary_at = found.summary.is_some().then_some(at);
+                status = Some(found);
+            }
             _ => {}
         }
     }
-    (header.map(|header| SavedJob { header, events, status }), whole)
+    log.job = header.map(|header| SavedJob { header, events, status, texts_at: None });
+    log
 }
 
 /// Resolve the logs directory path. Supports both relative and absolute paths.
@@ -1214,7 +1334,7 @@ mod tests {
 
         let jobs = AgentLogService::load_job_summaries(root, "logs");
         assert_eq!(jobs.len(), 1, "a removed log leaves the list");
-        assert_eq!(jobs[0].events.last().and_then(|event| event.message.as_deref()), Some("Third"), "a changed log is read again");
+        assert_eq!(shown_message(&jobs[0]).as_deref(), Some("Third"), "a changed log is read again");
         assert_eq!(jobs[0].status.as_ref().map(|status| status.status.as_str()), Some("completed"));
     }
 
@@ -1228,7 +1348,44 @@ mod tests {
 
     fn listed_message(root: &Path) -> Option<String> {
         let jobs = AgentLogService::load_job_summaries(root, "logs");
-        jobs.into_iter().find(|job| job.header.job_id == "job-a")?.events.last()?.message.clone()
+        shown_message(jobs.iter().find(|job| job.header.job_id == "job-a")?)
+    }
+
+    /// The last message a job list shows, from the log for an ended job.
+    fn shown_message(job: &SavedJob) -> Option<String> {
+        match &job.texts_at {
+            Some(texts) => texts.read().1,
+            None => job.events.last()?.message.clone(),
+        }
+    }
+
+    /// DEV-2441: the texts of every job that ever ran stayed in memory.
+    #[test]
+    fn an_ended_jobs_texts_stay_in_its_log() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let at = "2026-01-01T00:00:01Z";
+        AgentLogService::init_log(root, Some("logs"), header("job-1", "T-1")).unwrap();
+        cut_line(root, "job-1");
+        for (kind, message) in [("agent_job_started", None), ("agent_job_message", Some("Z\u{fc}rich")), ("agent_job_stalled", Some("No sign"))] {
+            AgentLogService::append_event(root, Some("logs"), "job-1", entry(kind, at, message)).unwrap();
+        }
+        AgentLogService::write_status(root, Some("logs"), "job-1", "completed", at, Some(0), Some("All done".to_string())).unwrap();
+        AgentLogService::append_event(root, Some("logs"), "job-1", entry("agent_job_orphaned", at, Some("Taken over"))).unwrap();
+
+        let listed = AgentLogService::load_job_summary(root, "logs", "job-1").unwrap();
+        let held: Vec<_> = listed.events.iter().map(|event| (event.kind.as_str(), event.message.as_deref())).collect();
+        assert_eq!(held, [("agent_job_started", None), ("agent_job_message", Some("")), ("agent_job_orphaned", None)]);
+        assert_eq!(listed.status.as_ref().unwrap().summary.as_deref(), Some(""));
+        let texts = listed.texts_at.as_ref().unwrap();
+        let expected = (Some("All done".to_string()), Some("Z\u{fc}rich".to_string()));
+        assert_eq!(texts.read_lines().unwrap(), expected);
+
+        AgentLogService::update_header(root, Some("logs"), "job-1", |header| header.host = Some("dyson".to_string())).unwrap();
+        assert!(texts.read_lines().is_none(), "the lines moved");
+        assert_eq!(texts.read(), expected);
+        fs::remove_file(root.join("logs/job-1.jsonl")).unwrap();
+        assert_eq!(texts.read(), (None, None));
     }
 
     /// DEV-1423: the server lists the jobs every 30 s, so a list shares them instead of copying them all.
@@ -1308,7 +1465,7 @@ mod tests {
         let looks = || SUMMARY_LOOKS.load(std::sync::atomic::Ordering::Relaxed);
         let before = looks();
         let jobs = AgentLogService::load_job_summaries(root, "logs");
-        let last = |job: &SavedJob| job.events.last().and_then(|event| event.message.clone()).unwrap_or_default();
+        let last = |job: &SavedJob| shown_message(job).unwrap_or_default();
         let mut jobs: Vec<_> = jobs.iter().map(|job| (job.header.job_id.clone(), last(job))).collect();
         jobs.sort();
         (jobs, looks() - before)
@@ -1370,7 +1527,7 @@ mod tests {
         fs::create_dir_all(&logs).unwrap();
         fs::write(logs.join("job-a.jsonl"), log_with_message("hello")).unwrap();
 
-        let failed = AgentLogService::summaries_read_with(root, "logs", |_| (None, false));
+        let failed = AgentLogService::summaries_read_with(root, "logs", |_| ReadLog::default());
         assert!(failed.is_empty());
 
         assert_eq!(listed_message(root).as_deref(), Some("hello"));
@@ -1412,8 +1569,8 @@ mod tests {
         assert_eq!(AgentLogService::load_run_inputs(root, "logs", "job-1").unwrap(), Some(inputs));
         assert_eq!(AgentLogService::load_status(root, "logs", "job-1").unwrap().unwrap().status, "completed");
         assert_eq!(AgentLogService::load_header(root, "logs", "job-1").unwrap().unwrap().host.as_deref(), Some("dyson"));
-        let (saved, whole) = read_log(&resolve_log_path(root, "logs", "job-1").unwrap());
-        let saved = saved.unwrap();
+        let ReadLog { job, whole, .. } = read_log(&resolve_log_path(root, "logs", "job-1").unwrap());
+        let saved = job.unwrap();
         assert_eq!((saved.events.len(), saved.status.unwrap().status.as_str(), whole), (1, "completed", true));
     }
 
@@ -1425,7 +1582,7 @@ mod tests {
         let root = dir.path();
         let path = resolve_log_path(root, "logs", "job-1").unwrap();
         fs::create_dir_all(&path).unwrap();
-        assert!(!read_log(&path).1);
+        assert!(!read_log(&path).whole);
         assert!(AgentLogService::load_events(root, "logs", "job-1").is_err());
         assert!(AgentLogService::load_status(root, "logs", "job-1").is_err());
         assert!(AgentLogService::load_run_inputs(root, "logs", "job-1").is_err());

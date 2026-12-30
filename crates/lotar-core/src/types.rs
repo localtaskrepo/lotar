@@ -723,6 +723,33 @@ pub struct ReferenceEntry {
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
+/// Which field of a [`ReferenceEntry`] a value is from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReferenceKind {
+    Link,
+    Code,
+    File,
+    Attachment,
+    Jira,
+    Github,
+}
+
+impl ReferenceEntry {
+    /// What the entry refers to, by kind.
+    pub fn values(&self) -> impl Iterator<Item = (ReferenceKind, &str)> {
+        [
+            (ReferenceKind::Link, &self.link),
+            (ReferenceKind::Code, &self.code),
+            (ReferenceKind::File, &self.file),
+            (ReferenceKind::Attachment, &self.attachment),
+            (ReferenceKind::Jira, &self.jira),
+            (ReferenceKind::Github, &self.github),
+        ]
+        .into_iter()
+        .filter_map(|(kind, value)| Some((kind, value.as_deref()?)))
+    }
+}
+
 // Custom fields hold any YAML value.
 // Sorted, so task files list fields in the same order on every write (DEV-266).
 pub type CustomFields = std::collections::BTreeMap<String, serde_yaml_ng::Value>;

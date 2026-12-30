@@ -86,6 +86,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
     let tracked_projects = tracked_projects(&storage.root_path, &parsed.project, &mentioned);
 
     let cache = RelationshipCache::warm(storage, &TaskRelationships::default());
+    cache.read_ahead(storage, std::iter::once(id).chain(mentioned.iter().map(String::as_str)));
     with_cache(&cache, |cache| {
         let external = external_locks(storage, cache)?;
         let mut txn = begin_related(&storage.root_path, &parsed.project, &std::iter::once(id).chain(mentioned.iter().map(String::as_str)))?;
@@ -137,7 +138,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         for e in &additions {
             apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(source.as_str()))?;
         }
-        let changed = stage_tasks(&mut txn, storage, &inventory, tasks)?;
+        let changed = stage_tasks(&mut txn, storage, &inventory, tasks, external.resolver())?;
         let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;
         drop(locks);
         drop(external);

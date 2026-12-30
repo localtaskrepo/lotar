@@ -1,6 +1,5 @@
 use crate::config::types::ResolvedConfig;
 use crate::types::{CustomFieldValue, CustomFields, custom_value_items};
-use std::collections::BTreeMap;
 
 /// The custom field that holds a ticket's finding key.
 pub const FINDING_FIELD: &str = "finding";
@@ -17,7 +16,8 @@ pub trait TaskFilterSource {
     /// Values for a reserved field ("assignee", "reporter", "type", "status",
     /// "priority", "tags"); `None` when the field is not recognized.
     fn reserved_field_values(&self, field: &str) -> Option<Vec<String>>;
-    fn custom_fields(&self) -> &CustomFields;
+    /// A custom field's value, by name ignoring case ([`find_value`]).
+    fn custom_field(&self, name: &str) -> Option<&CustomFieldValue>;
 }
 
 impl TaskFilterSource for crate::api_types::TaskDTO {
@@ -32,8 +32,8 @@ impl TaskFilterSource for crate::api_types::TaskDTO {
             _ => None,
         }
     }
-    fn custom_fields(&self) -> &CustomFields {
-        &self.custom_fields
+    fn custom_field(&self, name: &str) -> Option<&CustomFieldValue> {
+        find_value(&self.custom_fields, name)
     }
 }
 
@@ -51,7 +51,7 @@ pub fn resolve_task_filter_values<T: TaskFilterSource>(id: &str, task: &T, key: 
         return task.reserved_field_values(canonical);
     }
 
-    resolve_filter_name(raw, config).and_then(|name| extract_value_strings(task.custom_fields(), &name))
+    resolve_filter_name(raw, config).and_then(|name| task.custom_field(&name).map(custom_value_items))
 }
 
 /// Determine whether a `--where` key targets a custom field and return the
@@ -94,13 +94,8 @@ pub fn declared_name(raw_key: &str, config: &ResolvedConfig) -> Option<String> {
 
 /// The strings a task's custom field holds, one per list item, for the
 /// field with the provided name (case-insensitive lookup).
-pub fn extract_value_strings(fields: &CustomFields, name: &str) -> Option<Vec<String>> {
-    if let Some(value) = fields.get(name) {
-        return Some(custom_value_items(value));
-    }
-
-    let target = name.to_ascii_lowercase();
-    fields.iter().find(|(key, _)| key.to_ascii_lowercase() == target).map(|(_, value)| custom_value_items(value))
+pub fn extract_value_strings<'a>(fields: impl IntoIterator<Item = (&'a String, &'a CustomFieldValue)>, name: &str) -> Option<Vec<String>> {
+    find_value(fields, name).map(custom_value_items)
 }
 
 /// The number a custom field value holds, for totals and sorting: `10` and
@@ -111,8 +106,17 @@ pub fn finite_number(value: &str) -> Option<f64> {
 
 /// The entry for a custom field, by name ignoring case; the exact spelling
 /// wins.
-pub fn find_value<'a, V>(fields: &'a BTreeMap<String, V>, name: &str) -> Option<&'a V> {
-    fields.get(name).or_else(|| fields.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value))
+pub fn find_value<'a, V>(fields: impl IntoIterator<Item = (&'a String, &'a V)>, name: &str) -> Option<&'a V> {
+    let mut other_case = None;
+    for (key, value) in fields {
+        if key == name {
+            return Some(value);
+        }
+        if other_case.is_none() && key.eq_ignore_ascii_case(name) {
+            other_case = Some(value);
+        }
+    }
+    other_case
 }
 
 /// Set a task's custom field, under the spelling the task already has for it.
