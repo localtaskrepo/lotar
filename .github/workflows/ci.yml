@@ -314,7 +314,7 @@ jobs:
 
         
     - name: Run clippy
-      run: cargo clippy --all-targets --all-features -- -D warnings
+      run: npm run lint:backend
 
     # Dead dependencies and duplication (npm run lint:gates, DEV-1287): the
     # baselines are Cargo.toml's cargo-machete ignored lists and .jscpd.json.

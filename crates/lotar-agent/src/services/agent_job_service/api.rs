@@ -513,7 +513,6 @@ impl AgentJobService {
                     carried_outcome,
                     after_limit,
                     scope: scope.clone(),
-                    #[cfg(feature = "machine")]
                     antigravity_usage: None,
                     handed_back: false,
                     queue_entry,

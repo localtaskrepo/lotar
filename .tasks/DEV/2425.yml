@@ -1,11 +1,11 @@
 title: A continued T3 job that stays in another provider's thread records the provider it named as fix_provider
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T15:34:04.562086+00:00
-modified: 2026-12-30T17:39:21.973509+00:00
+modified: 2026-12-30T17:49:19.138824+00:00
 relationships:
   related:
   - DEV-2421
@@ -167,6 +167,44 @@ comments:
       result: failed
       reason: 55 passed; 25 smoke tests stopped by the sandbox (no browser, EPERM)
     next: Review; run the agent_job_service, agent_queue_service, dev584 and dev626 tests outside the sandbox; at the merge, keep this branch's line in docs/help/agent.md
+- date: 2026-12-30T17:49:12.147155+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    A job that stays in another provider's thread now counts for that provider everywhere, and the random test failure is gone. Read at `c76c76839`.
+
+    - **Last finding fixed:** in `process.rs`, `RunningJobSlot::drop` gives the provider slot back before it clears `worker_running`. The slot test passed 100 of 100 runs; before the fix it failed in 12 of 104.
+    - **The reorder is safe:** a slot taken later by the ticket's next job is still kept, and the queue is still looked at after both steps.
+    - **"Done when":** both points are met. `fix_provider`, the slot, usage limits and retries follow the thread's provider, each with a test.
+    - **The 62 tests the fix agent's sandbox blocked:** all pass here.
+    - **Merge conflict:** only one line in `docs/help/agent.md`. Keep this branch's line ("in four cases"): it is main's line plus the fourth case.
+    - **With DEV-2436, which is also merging:** its code changes apply cleanly on top, and both builds without default features compile.
+    - No stray files, no new tickets.
+  report:
+    checks:
+    - command: 'cargo nextest: dev2425, dev2421, dev503, dev510, dev584, dev592, dev626, dev1368, provider_gate, agent_job_service, agent_queue_service'
+      result: passed
+      reason: 674 of 674
+    - command: slot test 100 times (nextest --stress-count 100)
+      result: passed
+      reason: 100 of 100
+    - command: npm run lint
+      result: passed
+      reason: including lint:workflows
+    - command: npm run test:changed
+      result: passed
+      reason: smoke part 76 of 76
+    - command: dev2425 and dev2421 tests on the branch merged with main 0156c8d67
+      result: passed
+      reason: 5 of 5
+    - command: both builds without default features, merged with main and DEV-2436
+      result: passed
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge; in the docs/help/agent.md conflict keep this branch's line (in four cases)
+  job: job-20261230T173914.790Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2351b1bf6b7f1616eabfa051d377da5a3f4fe18cf620d6593ce06d869086c9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59a05d6db83ae69f0b4bc2a7ab4e810a9853644479c4b5a72d658039d8749f08
@@ -316,4 +354,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad9a858881c8d46f1683692e6e0f507578f8c1e4724586a934d0d074c4d06b7
+- at: 2026-12-30T17:49:18.843344+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned, review-returned-twice
+    new: health, spare, review-returned, review-returned-twice, review-passed
+- at: 2026-12-30T17:49:19.138824+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-returned-twice, review-passed
+    new: health, spare, review-returned, review-returned-twice
 fix_provider: claude

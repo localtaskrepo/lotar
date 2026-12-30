@@ -483,7 +483,6 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                     runner: job.runner.clone(),
                     function: job_function(job.request.as_ref(), &profile),
                 },
-                #[cfg(feature = "machine")]
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,

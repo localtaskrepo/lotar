@@ -4,7 +4,6 @@
 
 use super::rerun::{Again, Failures, WaitFor, wait_limit};
 use super::*;
-use crate::services::memory_gate;
 use crate::services::text::duration_text;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Instant;
@@ -27,8 +26,15 @@ pub(super) struct PeakLoad {
 }
 
 impl PeakLoad {
+    #[cfg(feature = "machine")]
     fn now(tasks_dir: &Path) -> Option<Self> {
-        memory_gate::machine_load(tasks_dir).map(|load| Self { load: load.one_minute, cores: load.cores })
+        crate::services::memory_gate::machine_load(tasks_dir).map(|load| Self { load: load.one_minute, cores: load.cores })
+    }
+
+    /// Only feature `machine` reads the load.
+    #[cfg(not(feature = "machine"))]
+    fn now(_tasks_dir: &Path) -> Option<Self> {
+        None
     }
 
     fn limit(self) -> f64 {

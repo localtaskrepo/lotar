@@ -621,7 +621,6 @@ fn adopt(
                     runner: profile.runner.clone(),
                     function,
                 },
-                #[cfg(feature = "machine")]
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
