@@ -93,9 +93,8 @@ automation:
     # that need those run on claudeAgent through the field provider, which the start rules below pass on. Over 8 days gh,
     # opgate, ssh or docker ran in 89% of spare-pass jobs and all of ci-red, advisory and sec, but in 5% of the bug
     # fixes; a browser in 77% of the ui ones. A ticket from an outside issue always runs sandboxed. Whole repos opt out
-    # with a profile named sandboxed in their .tasks/config.yml. lotar fills ${{ticket.field:provider}} from the ticket
-    # as it was before the event, so a start in the event that marks the ticket names claudeAgent itself: the rules
-    # "... on the host". They follow the general ones, as an assignment by hand takes the first rule of its profile.
+    # with a profile named sandboxed in their .tasks/config.yml. lotar fills ${{ticket.field:provider}} once all rules of
+    # the event ran (DEV-2307), so a start in the event that marks the ticket gets the mark too.
     - name: "Sandbox: tickets that need the host run on the normal instance"
       when: &needs-host
         all:
@@ -104,7 +103,14 @@ automation:
           - not: *outside
           - any:
               - current: { tags: { any: [ui, live-pending] } }
-              - current: { title: { matches: '^Release v' } }
+              # Also a title with text after the version, as curator's releases have: their push and gh need the host.
+              # "Proposal: release v…" is the same work once he approved it (CUR-198, STD-1668).
+              - current: { title: { matches: '^(Release|Proposal: [Rr]elease) v\d' } }
+              # A follow-up "Check <ID>: …" or "Check on <ID>: …" reads logs, home folders or GitHub (STD-1477, STD-1487,
+              # STD-1514, STAF-197); a ticket that only makes screenshots needs a browser (FND-527). No match on looser
+              # words: they would take ordinary fixes out of the sandbox too (STD-1668).
+              - current: { title: { matches: '^Check (on )?[A-Z]+-\d+\b' } }
+              - current: { title: { matches: '(?i)\b(attach|take|retake)\b.*\bscreenshots\b' } }
               - current: { custom_fields: { finding: { matches: '^(spare-pass|sec|major|release|ci|ci-[a-z-]+|advisory|alerts|live|live-[a-z-]+|site|push-wait|brew)(:|$)' } } }
       on:
         created: &on-host
@@ -151,16 +157,13 @@ automation:
     - name: "Health: start the fix agent"
       when:
         all:
-          - &health-filed
-            all:
-              - tags: { any: [health] }
-              - not: { tags: { any: [light] } }
-              - not: { status: Blocked }
-              - any: &health-now
-                  - priority: { matches: '^(High|Critical)$' }
-                  - tags: { any: [urgent, spare] }
-                  - tags: { matches: '^goal:' }
-          - not: *needs-host
+          - tags: { any: [health] }
+          - not: { tags: { any: [light] } }
+          - not: { status: Blocked }
+          - any: &health-now
+              - priority: { matches: '^(High|Critical)$' }
+              - tags: { any: [urgent, spare] }
+              - tags: { matches: '^goal:' }
       on:
         created:
           set:
@@ -175,6 +178,10 @@ automation:
               Fix the repo problem in ticket ${{ticket.id}} ("${{ticket.title}}").
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              Read little per call (trial, STD-1633): all output stays in your context, and a full context is compacted
+              and read again. Search first (rg -n), then print only the lines you need, about 150 a call over all files in
+              it, not whole files over 300 lines; send long test or build output to a file and print its errors. Still
+              read every caller and the whole of each function you change.
               If this ticket only asks for a check and its date or event has not arrived, comment what it waits for,
               then: a date, lotar task edit ${{ticket.id}} --tag waits --due <date> and lotar status ${{ticket.id}}
               Blocked; something the owner does, with no date, ask him whether it happened (one question, as below),
@@ -267,44 +274,18 @@ automation:
                  for it with lotar add --status Blocked --tag waits --due <date> --depends-on ${{ticket.id}}, related
                  (as STD-363): once this ticket is done and the date has come, "Prerequisites done" or the live check
                  starts it.
-    - name: "Health: start the fix agent on the host"
-      when:
-        all:
-          - *health-filed
-          - *needs-host
-      on:
-        created:
-          set:
-            assignee: "@fix"
-          agent: &fix-on-host
-            model: "${{ticket.field:model}}"
-            provider: claudeAgent
-            prompt: *fix-prompt
     - name: "Health: start the light fix agent"
       when:
         all:
-          - &light-health-filed
-            all:
-              - tags: { any: [health] }
-              - tags: { any: [light] }
-              - not: { status: Blocked }
-              - any: *health-now
-          - not: *needs-host
+          - tags: { any: [health] }
+          - tags: { any: [light] }
+          - not: { status: Blocked }
+          - any: *health-now
       on:
         created:
           set:
             assignee: "@fix-light"
           agent: *fix
-    - name: "Health: start the light fix agent on the host"
-      when:
-        all:
-          - *light-health-filed
-          - *needs-host
-      on:
-        created:
-          set:
-            assignee: "@fix-light"
-          agent: *fix-on-host
     # An agent's ticket nobody took: @fix works it. The filer assigns itself, the
     # owner (a question) or @fix-light (mechanical) instead when that fits; proposals, owner and recurring tickets wait.
     # A Change ticket (local's change records) belongs to the agent making that change. A ticket filed Blocked waits:
@@ -312,28 +293,25 @@ automation:
     - name: "Agent tickets: start the fix agent"
       when:
         all:
-          - &agent-filed
-            all:
-              - any:
-                  - reporter: claude
-                  - reporter: codex
-                  - reporter: antigravity
-              - not: { assignee: "@any" }
-              # Tag flaky: the repo's flaky list (skill lotar-workflow), fixed in one batch (owner 2026-11-22, STD-299).
-              # Tag live-pending: filed for live.ts --request, which queues it; a fix job took HARN-63 out of the queue (STD-733).
-              - not: { tags: { any: [health, proposal, owner, recurring, flaky, live-pending] } }
-              - not: { type: Change }
-              - not: { type: Research }
-              - not: { status: Blocked }
-              # The start gate, as for health tickets above: Critical, tag urgent (live breakage, or what the owner asked
-              # for now) and the cycle's goals start at once. An agent's High ticket waits for the planner, which starts it
-              # first among the waiting ones while Claude's budget has room (STD-1146: 46 agent-filed High follow-ups in
-              # 6 hours burned 1.8%/h against a 0.70%/h target); review findings, follow-ups and ideas wait for a cycle.
-              - any:
-                  - priority: { matches: '^Critical$' }
-                  - tags: { any: [urgent] }
-                  - tags: { matches: '^goal:' }
-          - not: *needs-host
+          - any:
+              - reporter: claude
+              - reporter: codex
+              - reporter: antigravity
+          - not: { assignee: "@any" }
+          # Tag flaky: the repo's flaky list (skill lotar-workflow), fixed in one batch (owner 2026-11-22, STD-299).
+          # Tag live-pending: filed for live.ts --request, which queues it; a fix job took HARN-63 out of the queue (STD-733).
+          - not: { tags: { any: [health, proposal, owner, recurring, flaky, live-pending] } }
+          - not: { type: Change }
+          - not: { type: Research }
+          - not: { status: Blocked }
+          # The start gate, as for health tickets above: Critical, tag urgent (live breakage, or what the owner asked
+          # for now) and the cycle's goals start at once. An agent's High ticket waits for the planner, which starts it
+          # first among the waiting ones while Claude's budget has room (STD-1146: 46 agent-filed High follow-ups in
+          # 6 hours burned 1.8%/h against a 0.70%/h target); review findings, follow-ups and ideas wait for a cycle.
+          - any:
+              - priority: { matches: '^Critical$' }
+              - tags: { any: [urgent] }
+              - tags: { matches: '^goal:' }
       on:
         created:
           set:
@@ -350,6 +328,10 @@ automation:
               commits (git log <main>..HEAD): build on them.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              Read little per call (trial, STD-1633): all output stays in your context, and a full context is compacted
+              and read again. Search first (rg -n), then print only the lines you need, about 150 a call over all files in
+              it, not whole files over 300 lines; send long test or build output to a file and print its errors. Still
+              read every caller and the whole of each function you change.
               If this ticket only asks for a check and its date or event has not arrived, comment what it waits for,
               then: a date, lotar task edit ${{ticket.id}} --tag waits --due <date> and lotar status ${{ticket.id}}
               Blocked; something the owner does, with no date, ask him whether it happened (one question, as below),
@@ -435,19 +417,6 @@ automation:
                  for it with lotar add --status Blocked --tag waits --due <date> --depends-on ${{ticket.id}}, related
                  (as STD-363): once this ticket is done and the date has come, "Prerequisites done" or the live check
                  starts it.
-    - name: "Agent tickets: start the fix agent on the host"
-      when:
-        all:
-          - *agent-filed
-          - *needs-host
-      on:
-        created:
-          set:
-            assignee: "@fix"
-          agent: &work-on-host
-            model: "${{ticket.field:model}}"
-            provider: claudeAgent
-            prompt: *work-prompt
     # The start gate opens for a waiting ticket (STD-873): an agent's goes Critical or gets tag urgent (High waits for the
     # planner, STD-1146; a health ticket's High still opens it), or
     # it joins the cycle (tag goal:<root ID>; scripts/cycle.ts --start tags the picked goals' waiting tickets, also the
@@ -458,89 +427,50 @@ automation:
     - name: "Gate: start the waiting agent ticket"
       when:
         all:
-          - &agent-gate
-            all:
-              - current: { status: Todo }
-              - not: { current: { assignee: "@any" } }
-              - not: { current: { tags: { any: [health, proposal, owner, recurring, flaky, live-pending] } } }
-              - not: { current: { type: [Change, Research, Epic] } }
-              - any:
-                  - tags: { matches: '^goal:' }
-                  - tags: { any: [spare] }
-                  - all:
-                      - any:
-                          - priority: { matches: '^Critical$' }
-                          - tags: { any: [urgent] }
-                      - current: { any: [{ reporter: claude }, { reporter: codex }, { reporter: antigravity }] }
-          - not: *needs-host
+          - current: { status: Todo }
+          - not: { current: { assignee: "@any" } }
+          - not: { current: { tags: { any: [health, proposal, owner, recurring, flaky, live-pending] } } }
+          - not: { current: { type: [Change, Research, Epic] } }
+          - any:
+              - tags: { matches: '^goal:' }
+              - tags: { any: [spare] }
+              - all:
+                  - any:
+                      - priority: { matches: '^Critical$' }
+                      - tags: { any: [urgent] }
+                  - current: { any: [{ reporter: claude }, { reporter: codex }, { reporter: antigravity }] }
       on:
         updated:
           set:
             assignee: "@fix"
           agent: *work
-    - name: "Gate: start the waiting agent ticket on the host"
-      when:
-        all:
-          - *agent-gate
-          - *needs-host
-      on:
-        updated:
-          set:
-            assignee: "@fix"
-          agent: *work-on-host
     - name: "Gate: start the waiting health ticket"
       when:
         all:
-          - &health-gate
-            all:
-              - current: { status: Todo }
-              - not: { current: { assignee: "@any" } }
-              - current: { tags: { any: [health] } }
-              - not: { current: { tags: { any: [light, owner] } } }
-              - any: *health-now
-          - not: *needs-host
+          - current: { status: Todo }
+          - not: { current: { assignee: "@any" } }
+          - current: { tags: { any: [health] } }
+          - not: { current: { tags: { any: [light, owner] } } }
+          - any: *health-now
       on:
         updated:
           set:
             assignee: "@fix"
           agent: *fix
-    - name: "Gate: start the waiting health ticket on the host"
-      when:
-        all:
-          - *health-gate
-          - *needs-host
-      on:
-        updated:
-          set:
-            assignee: "@fix"
-          agent: *fix-on-host
     - name: "Gate: start the waiting light health ticket"
       when:
         all:
-          - &light-health-gate
-            all:
-              - current: { status: Todo }
-              - not: { current: { assignee: "@any" } }
-              - current: { tags: { any: [health] } }
-              - current: { tags: { any: [light] } }
-              - not: { current: { tags: { any: [owner] } } }
-              - any: *health-now
-          - not: *needs-host
+          - current: { status: Todo }
+          - not: { current: { assignee: "@any" } }
+          - current: { tags: { any: [health] } }
+          - current: { tags: { any: [light] } }
+          - not: { current: { tags: { any: [owner] } } }
+          - any: *health-now
       on:
         updated:
           set:
             assignee: "@fix-light"
           agent: *fix
-    - name: "Gate: start the waiting light health ticket on the host"
-      when:
-        all:
-          - *light-health-gate
-          - *needs-host
-      on:
-        updated:
-          set:
-            assignee: "@fix-light"
-          agent: *fix-on-host
     # The owner's click on the cycle ticket (finding cycle:<date>, filed by the finance review, skill finance) closes it:
     # cycle.ts --start tags the picked goals' waiting tickets goal:<root ID>, and the rules above start them.
     - name: "Cycle picked: start the goals' waiting tickets"
@@ -563,13 +493,10 @@ automation:
     - name: "Research: start the research agent"
       when:
         all:
-          - &research-filed
-            all:
-              - type: Research
-              - not: { assignee: "@any" }
-              - not: { tags: { any: [proposal, owner, recurring] } }
-              - not: { status: Blocked }
-          - not: *needs-host
+          - type: Research
+          - not: { assignee: "@any" }
+          - not: { tags: { any: [proposal, owner, recurring] } }
+          - not: { status: Blocked }
       on:
         created:
           set:
@@ -604,19 +531,6 @@ automation:
               His answer in this thread, also while your job still runs: comment his words on the ticket and file
               the work it starts as tickets of their own, related to ${{ticket.id}}, quoting him (their agent records
               his decision in docs/decisions); then lotar status ${{ticket.id}} Done and lotar assignee ${{ticket.id}} --clear.
-    - name: "Research: start the research agent on the host"
-      when:
-        all:
-          - *research-filed
-          - *needs-host
-      on:
-        created:
-          set:
-            assignee: "@research"
-          agent: &research-on-host
-            model: "${{ticket.field:model}}"
-            provider: claudeAgent
-            prompt: *research-prompt
     # His "build it" can hand the Research ticket itself to a fix agent (an inbox answer, a triage). Its code then needs
     # the code review: as Research every later step (review, stall restart, answered in the thread) took the source
     # check, which allows only docs/research and blocked GLIT-149's code unreviewed (STD-932). Most projects have type
@@ -796,7 +710,9 @@ automation:
                  sheet or panel (macOS, iOS) at its smallest and default size, and the largest if it resizes (iOS:
                  the smallest and largest supported device) (ticket attachments): read them. Then start the app in this worktree as the repo's AGENTS.md says, take your own after
                  screenshots into a scratch folder outside the repo and read them. Missing screenshots, or a visible
-                 problem in either set, is blocking. An app that won't start here: say why in the outcome.
+                 problem in either set, is blocking: on a ticket without tag ui, lotar task edit ${{ticket.id}} --tag ui
+                 before step 5's review-blocked, so the rework starts where a browser runs (STD-1668: G-530).
+                 An app that won't start here: say why in the outcome.
               5. Blocking: the merge would put a bug, a decision the owner didn't make or unfinished work on main.
                  A split to a follow-up ticket (step 3) is not his decision and not unfinished work.
                  Comment the findings, each with file and line, what is wrong and what would fix it, then
@@ -1179,7 +1095,7 @@ automation:
                  next steps), other than that delivery and with no open ticket yet, becomes a ticket of its own
                  (lotar add, then lotar task relationships add <new> ${{ticket.id}} --kind related); name it in the
                  comment. Why: G-117 closed with Publish app open and nothing tracked it (STD-931).
-                 Leave status and assignee for that rule. Research goes to mallox; Release v goes to @fix.
+                 Leave status and assignee for that rule. Research goes to mallox; a "Release vX.Y.Z" ticket to @fix.
     # Docs-only work merges after a diff check instead of a review agent (owner 2026-12-07, STD-707, amends STD-133:
     # "4 Lighter review for small changes", docs/decisions/2026-12-07-docs-only-review.md). The fix agent tags docs-only
     # when its diff changes only docs Markdown, ticket files and AGENTS.md (scripts/docs-only.ts says which). A rework
@@ -1440,6 +1356,10 @@ automation:
               them. Your worktree's branch holds the earlier commits (git log <main>..HEAD): build on them.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
+              Read little per call (trial, STD-1633): all output stays in your context, and a full context is compacted
+              and read again. Search first (rg -n), then print only the lines you need, about 150 a call over all files in
+              it, not whole files over 300 lines; send long test or build output to a file and print its errors. Still
+              read every caller and the whole of each function you change.
               1. First check the review read your branch's HEAD (git log -1 --format=%h): its comment names the commit
                  or quotes the code it read. It read an older commit (INBOX-260, STD-156): change nothing, comment
                  "Review read <its commit>, not HEAD <hash>: review again", take back this round's tag so it doesn't
@@ -1837,7 +1757,7 @@ automation:
                  split it. File the other parts as tickets in this repo, each with its own "## Done when" (skill
                  lotar-workflow), related to ${{ticket.id}} and depending on it (lotar task relationships add
                  --kind depends-on <new ID> ${{ticket.id}}); narrow this ticket's Done when to the first part (lotar
-                 task edit ${{ticket.id}} -D ...) and do that part. A release ticket (title "Release v..."):
+                 task edit ${{ticket.id}} -D ...) and do that part. A release ticket (title only "Release vX.Y.Z"):
                  neither 4 nor 5, finish the release as the prompt of rule "Release merged: finish the release" in that
                  file says (STD-371).
               5. Do the work as steps 1 to 6 of rule "Agent tickets: start the fix agent" in that file say (a health
@@ -1926,7 +1846,7 @@ automation:
         all:
           - assignee: "@merge"
           - not: { type: Research }
-          - not: { title: { matches: '^Release v' } }
+          - not: { title: { matches: '^Release v\d+\.\d+\.\d+$' } }
       on:
         job_started: &merging-status
           set:
@@ -1935,12 +1855,21 @@ automation:
           set:
             # Blocked would run LoTaR's waiting_run while the merge check lock is held.
             status: Merging
-          add:
-            tags: [live-pending]
           remove: &done-tags
             tags: [merge-retried, fix-retried, review-blocked, review-passed, review-no-verdict, review-returned,
               review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed, retry-fix, retry-fable,
               job-paused, review-start-retried, shots-missing, shots-returned, stuck]
+    # Not when the merge agent set the unmerged ticket Blocked to wait for another one: tagged, STD-1627 was skipped by
+    # "Prerequisites done", and live.ts tried to deliver its branch. When git fails, work matches neither: tagged.
+    - name: "Merged: queue the live step"
+      when:
+        all:
+          - *ordinary-merge
+          - not: { all: [{ job: { status: Blocked } }, { work: { landed: false } }] }
+      on:
+        job_completed:
+          add:
+            tags: [live-pending]
     # G-467's merge was running when the trial began. End rules precede the recorded hand-back to @fix;
     # updated marks the ticket after the job has already queued (STD-1613).
     - name: "Sandbox: mark a merge before hand-back"
@@ -2056,13 +1985,14 @@ automation:
     # Done here would fire unblocked and start the tickets waiting for a release that isn't checked live yet (lotar
     # DEV-725 went Done untagged, STD-371). So the merged ticket goes to @fix, which finishes the release in a fresh session and
     # sets Done itself (step 7). Tag fix-retried: a crashed release job goes to @fix-fable, whose prompt finishes the
-    # release, not to a retry with the work prompt (STD-1181).
+    # release, not to a retry with the work prompt (STD-1181). Only the bare title "Release vX.Y.Z" is a release: a fix
+    # titled "Release v0.7.0 waits hours for ..." ends as any merge (harnessmux HARN-386, STD-1665).
     - name: "Release merged: finish the release"
       when:
         all:
           - assignee: "@merge"
           - not: { type: Research }
-          - title: { matches: '^Release v' }
+          - title: { matches: '^Release v\d+\.\d+\.\d+$' }
       on:
         job_started: *merging-status
         job_completed:
@@ -2593,17 +2523,15 @@ automation:
               Change no files.
     # The job his answer or comment starts goes before every waiting job on this Mac, as those that waited on the unlock
     # (repos.ts startFirst): after "I'm at the Mac now" STD-609 waited 5.5 hours, until the screen was locked (STD-1614).
-    # After the rules above, which queue it: an entry is moved, not a later one. No waiting job (it runs, he keeps the
-    # ticket, or the server holds it in memory) has nothing to move. Not the triage's answers for him.
+    # queue, not a run of lotar agent queue move: lotar queues the job only after all rules of the event ran (STD-1638).
+    # No waiting job (it runs, he keeps the ticket, or the server holds it in memory) has nothing to move. Not the
+    # triage's answers for him.
     - name: "Owner: the job his comment starts goes first"
       when:
         comment: { author: mallox }
       on:
         commented:
-          run:
-            command: lotar
-            args: [agent, queue, move, "${{ticket.id}}", --first, --machine]
-            ignore_failure: true
+          queue: machine
     # What asks the owner is HelpNeeded on mallox, his board query status:HelpNeeded assignee:mallox (owner 2026-12-14,
     # STD-989, docs/decisions/2026-12-14-owner-inbox-on-the-source.md: "the HelpNeeded Status filter works fine for
     # me"). It gets its triage on the ticket itself, in either order of the two changes: repos.ts --triage starts
@@ -3039,7 +2967,8 @@ automation:
     # STD-113 recovery"; docs/decisions/2026-11-15-stall-recovery.md). repos.ts --live --report picks the step and runs
     # one of these, or the "Answered in the thread" rules above for a review. tell_agent keeps the assignee and starts
     # it as the next turn of its own thread, with the rule's prompt: assigning a profile by hand is what DEV-576 forbids.
-    # Always pass --select.
+    # Always pass --select. agent passes the ticket's provider and model on, as the start rules do: without it FND-517,
+    # marked claudeAgent, restarted in the sandbox (STD-1670).
     - name: "Stalled: restart the fix agent"
       when:
         all:
@@ -3052,6 +2981,9 @@ automation:
           - not: { tags: { any: [health] } }
       on:
         manual:
+          agent: &ticket-instance
+            model: "${{ticket.field:model}}"
+            provider: "${{ticket.field:provider}}"
           tell_agent:
             message: *work-prompt
     - name: "Stalled: restart the health fix agent"
@@ -3066,6 +2998,7 @@ automation:
           - tags: { any: [health] }
       on:
         manual:
+          agent: *ticket-instance
           tell_agent:
             message: *fix-prompt
     # An answered "Retry with @research" sets only the assignee; when that starts no job, repos.ts sets the ticket
@@ -3077,6 +3010,7 @@ automation:
           - assignee: "@research"
       on:
         manual:
+          agent: *ticket-instance
           tell_agent:
             message: *research-prompt
     # An assigned fix ticket (InProgress) that waited for prerequisites: lotar 0.16.5 replays unblocked for completed
@@ -3095,6 +3029,7 @@ automation:
       on:
         manual:
           remove: *waits
+          agent: *ticket-instance
           tell_agent:
             # The message of "Prerequisites done" without their IDs: agents also run this rule by hand to restart any
             # stalled fix agent, most without prerequisites, and the list came out empty (STD-17, 2026-12-15).
