@@ -1,11 +1,11 @@
 title: 'GET /api/jobs?limit=50 takes 1.2-3.0 s at load 46: every request looks at every job log'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-30T18:54:32.858712+00:00
-modified: 2026-12-30T18:55:03.365315+00:00
+modified: 2026-12-30T20:18:42.891072+00:00
 relationships:
   blocks:
   - DEV-1620
@@ -22,6 +22,88 @@ comments:
 
     - The rule "Health: start the fix agent" assigned `@fix`, then lotar reported `Could not start an agent job: IO error: Operation not permitted (os error 1)`.
     - The ticket is ready to start as it is (`Todo`, `@fix`).
+- date: 2026-12-30T19:55:57.894837+00:00
+  author: claude
+  text: 'Stalled since 2026-12-30T18:55Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-30T20:11:26.604386+00:00
+  author: claude
+  text: |-
+    **The job history now answers in about 55 ms instead of 145 ms on a test hub with 12,000 logs** (load 31-36, 15 folders). Whether the standards server stays under 300 ms is still DEV-1620's check.
+
+    - **Where the time went** (`sample` on `lotar serve`): about two thirds was `load_job_summaries`, which checked every log file (`stat`) and looked its path up in the cache. The rest: building, filtering and sorting 12,000 jobs, and the queue overviews.
+    - **Fix** (`crates/lotar-agent/src/services/agent_log_service.rs`): a list checks every log only when its folder changed. In between it checks only logs without an end or written in the last minute.
+    - **Changes still show:** new, replaced and deleted logs change the folder. When lotar adds a line to an ended log, it marks the folder changed, so other processes see it too.
+    - **One limit:** a line added to a job that ended over a minute ago by another program, or by an older lotar still running, can take up to 5 minutes to show. `docs/help/agent.md` says so.
+    - **Times, two rounds each, median of 10:**
+      - `limit=50`: 134 and 152 ms before, 57 and 51 ms after
+      - `limit=1`: 144 and 144 ms before, 47 and 60 ms after
+      - `active=true&limit=50`: 17 ms before, 14-16 ms after
+    - **Same answer:** jobs, counts and names match the old build; only the live check-lock text differed.
+    - **Tests:** a new one covers unchanged, new, changed, replaced and deleted logs. On a running server, a log a shell script made, ended and deleted showed each time in the next list.
+    - **Not changed:** every request still builds all 12,000 jobs to count them. That is the next thing to speed up if DEV-1620 still misses its goal.
+    - No overlap with main. Not committed: this sandbox can't sign, so lotar commits when the job ends.
+  report:
+    checks:
+    - command: cargo clippy (all targets, all features) and lint:backend:features
+      result: passed
+    - command: lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates
+      result: passed
+    - command: lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache folder; no workflow changed
+    - command: nextest, job/log/usage/hub tests (534)
+      result: failed
+      reason: 489 passed, 45 failed; 44 on sandbox refusals (ssh to dyson, ps, /tmp, harnessmux state), 1 (a_queued_merge_joins_the_check_lock_line…) fails the same without this change
+    - command: npm run test:changed
+      result: passed
+      reason: it picks no UI or smoke spec for this change
+    next: Review, then merge; the merge runs the 45 tests outside the sandbox. The live check at load 40 stays in DEV-1620
+- date: 2026-12-30T20:12:16.879400+00:00
+  author: claude
+  text: 'Correction to the last comment: since the help page edit, `test:changed` picks one spec, the doc link check, and it passes.'
+  report:
+    checks:
+    - command: npm run test:changed (docLinks.spec.ts, 4 tests)
+      result: passed
+- date: 2026-12-30T20:18:29.330116+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The job list now skips ended logs that haven't changed, and I found no way for lotar's own changes to go missing from it.
+
+    - **Read:** `b68439647` (`agent_log_service.rs`, `docs/help/agent.md`), the callers of the job list, everything in lotar that writes job logs, DEV-1620 and DEV-1423.
+    - **Changes still show:** new, deleted and replaced logs change the folder's time. When lotar adds a line to an ended log, or starts a log over, it marks the folder, so other processes see it too. Logs without an end are checked on every request.
+    - **Memory (DEV-1423):** the list still shares the cached jobs and doesn't copy them.
+    - **The 5-minute limit is acceptable:** it only affects a line added to an ended log by another program or an older lotar. I found no such writer in lotar or in the standards scripts that mention these logs. The help page states the limit.
+    - **Test:** the new test expects 1 log checked instead of 4 on a repeated list, and covers new, changed, replaced and deleted logs. I read, but did not run, it against the old code, which checked every log each time.
+    - **The test the fix comment said fails without the change too** (`a_queued_merge_joins_the_check_lock_line…`) passes here, so it should not stop the merge.
+    - **Not rerun:** the timings (about 145 ms before, 55 ms after) and the full suites, which the merge runs.
+    - No findings, no tickets filed. Main has no newer commits than this branch's base.
+  report:
+    checks:
+    - command: nextest agent_log_service tests (19)
+      result: passed
+    - command: nextest dev1611, job log, follow, saved and usage history tests (87)
+      result: passed
+    - command: nextest a_queued_merge_joins_the_check_lock_line_only_when_no_merge_job_runs
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --all-features
+      result: passed
+    - command: npm run lint:gates
+      result: passed
+    - command: rustfmt and prettier on the changed files
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: before/after timing on a 12,000-log hub
+      result: not_run
+      reason: taken from the fix comment
+    next: Merge; the live check at load 40 stays in DEV-1620
+  job: job-20261230T201420.107Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4a6d83b0607a86b384e80212ff8cb133a5b00d8ba7f7d85a33102d51d1fbc4f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2abcb4ea15743d1d01de3490f5ece4d3c03af29a06cff637880297fe1f67a6
 description: |-
   The job history request on the standards server misses its 300 ms goal under load. Split from DEV-1620, where the owner's question was answered "speed-up: File a ticket to make the history faster" (by triage, 2026-12-30).
 
@@ -48,10 +130,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A comment names where the time goes, from a profile.
-  - [ ] A test shows a repeated history request no longer does the work the profile blames for every unchanged log.
-  - [ ] A new, changed or deleted log still shows in the next list, also when another process wrote it.
-  - [ ] Before and after times on a seeded hub with about 12,000 logs are in a comment.
+  - [x] A comment names where the time goes, from a profile.
+  - [x] A test shows a repeated history request no longer does the work the profile blames for every unchanged log.
+  - [x] A new, changed or deleted log still shows in the next list, also when another process wrote it.
+  - [x] Before and after times on a seeded hub with about 12,000 logs are in a comment.
 
   The live check on the standards server at load about 40 stays in DEV-1620.
 tags:
@@ -74,3 +156,67 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1620"]}'
+- at: 2026-12-30T19:55:56.423503+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T19:58:31.161646+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4a6d83b0607a86b384e80212ff8cb133a5b00d8ba7f7d85a33102d51d1fbc4f
+- at: 2026-12-30T20:11:25.173232+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T20:11:25.561179+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T20:11:25.927087+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T20:11:26.311044+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-30T20:12:35.594609+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T20:14:39.914369+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2abcb4ea15743d1d01de3490f5ece4d3c03af29a06cff637880297fe1f67a6
+- at: 2026-12-30T20:18:41.041212+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-30T20:18:42.891072+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

@@ -20,6 +20,7 @@ use std::fs::{self, File};
 use std::io::{BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobLogEntry {
@@ -257,9 +258,13 @@ impl AgentLogService {
 
         let header = JobLogLine::Header(header);
 
+        let replaces = path.exists();
         let mut file = File::create(&path)?;
         let line = serde_json::to_string(&header).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
         writeln!(file, "{}", line)?;
+        if replaces {
+            mark_folder_changed(&path);
+        }
         Ok(())
     }
 
@@ -301,7 +306,7 @@ impl AgentLogService {
         let entry = JobLogLine::Event(entry);
 
         let line = serde_json::to_string(&entry).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-        jsonl::append(&path, false, &line)?;
+        append_line(&path, &line)?;
         Ok(())
     }
 
@@ -351,7 +356,7 @@ impl AgentLogService {
         let status_line = JobLogLine::Status(status_line);
 
         let line = serde_json::to_string(&status_line).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-        jsonl::append(&path, false, &line)?;
+        append_line(&path, &line)?;
         // The job's line in the usage history, which outlives the log (DEV-1293); a failed write costs only
         // that line, not the job's end.
         if let Err(err) = crate::services::agent_usage_history::record_job_end(&path) {
@@ -386,7 +391,7 @@ impl AgentLogService {
             return Ok(());
         }
         let line = serde_json::to_string(&JobLogLine::RunInputs(Box::new(inputs))).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
-        jsonl::append(&path, false, &line)?;
+        append_line(&path, &line)?;
         Ok(())
     }
 
@@ -517,29 +522,20 @@ impl AgentLogService {
     /// log's metadata (DEV-1043).
     fn summaries_read_with(workspace_root: &Path, logs_dir: &str, read: impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<Arc<SavedJob>> {
         let dir = resolve_logs_dir(workspace_root, logs_dir);
-        let Ok(entries) = fs::read_dir(&dir) else {
+        let Ok(meta) = fs::metadata(&dir) else {
             return Vec::new();
         };
         let Ok(mut cache) = SUMMARY_CACHE.lock() else {
             return Self::load_jobs(workspace_root, logs_dir).into_iter().map(|job| Arc::new(job.for_list())).collect();
         };
-        let mut seen = std::collections::HashSet::new();
-        let mut jobs = Vec::new();
-        for path in entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)) {
-            let Some(job) = cached_summary(&mut cache, &path, &read) else { continue };
-            seen.insert(path);
-            jobs.extend(job);
-        }
-        cache.retain(|path, _| path.parent() != Some(dir.as_path()) || seen.contains(path));
-        jobs.sort_by(|a, b| b.header.created_at.cmp(&a.header.created_at));
-        jobs
+        cache.entry(dir.clone()).or_default().list(&dir, &meta, &read)
     }
 
     /// One job's log as [`Self::load_job_summaries`] lists it, without a look at the other logs (DEV-1611).
     pub fn load_job_summary(workspace_root: &Path, logs_dir: &str, job_id: &str) -> Option<Arc<SavedJob>> {
         let path = resolve_log_path(workspace_root, logs_dir, job_id).ok()?;
         match SUMMARY_CACHE.lock() {
-            Ok(mut cache) => cached_summary(&mut cache, &path, &read_log)?,
+            Ok(mut cache) => cache.entry(path.parent()?.to_path_buf()).or_default().summary(&path, &read_log)?.0,
             Err(_) => read_saved_job(&path).map(|job| Arc::new(job.for_list())),
         }
     }
@@ -568,25 +564,125 @@ impl AgentLogService {
     }
 }
 
-/// The log's list summary, from the cache unless the file changed; the outer `None`: there is no such log.
-fn cached_summary(cache: &mut SummaryCache, path: &Path, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Option<Option<Arc<SavedJob>>> {
-    let stamp = LogStamp::of(&fs::metadata(path).ok()?);
-    if let Some((cached, job)) = cache.get(path)
-        && *cached == stamp
-    {
-        return Some(job.clone());
-    }
-    #[cfg(any(test, feature = "test-support"))]
-    SUMMARY_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let (job, whole) = read(path);
-    let job = job.map(|job| Arc::new(job.for_list()));
-    if whole {
-        cache.insert(path.to_path_buf(), (stamp, job.clone()));
-    } else {
-        cache.remove(path);
-    }
-    Some(job)
+/// How long after its last write an ended log settles: job lists then look at it again only once its folder changed.
+const SETTLES_AFTER: Duration = Duration::from_secs(60);
+
+/// How long a folder's settled logs go without a look when the folder shows no change, for a change by something
+/// other than lotar.
+const FULL_LOOK_EVERY: Duration = Duration::from_secs(300);
+
+/// A folder changed less than this ago can change again within the same timestamp, so its next list looks at every log.
+const FOLDER_TIME_STEP: Duration = Duration::from_secs(2);
+
+/// How long ago `meta`'s file was written; zero when unknown or in the future, so it counts as just written.
+fn since_write(meta: &fs::Metadata) -> Duration {
+    meta.modified().ok().and_then(|at| at.elapsed().ok()).unwrap_or_default()
 }
+
+/// Appends `line` to a job log. A list doesn't look at settled logs (see [`LogFolder`]), so a line for one also
+/// marks its folder changed, for every process that lists it. Half of [`SETTLES_AFTER`] leaves room for a list
+/// that looks at the log between this check and the write.
+fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
+    let may_be_settled = fs::metadata(path).is_ok_and(|meta| since_write(&meta) >= SETTLES_AFTER / 2);
+    let settled = may_be_settled && read_saved_job(path).is_some_and(|job| job.status.is_some());
+    jsonl::append(path, false, line)?;
+    if settled {
+        mark_folder_changed(path);
+    }
+    Ok(())
+}
+
+/// Gives the log's folder a new modification time, as writing into a file doesn't: a file is made and removed.
+fn mark_folder_changed(log: &Path) {
+    let mark = log.with_extension(format!("changed-{}.tmp", std::process::id()));
+    if let Err(err) = File::create(&mark).and_then(|_| fs::remove_file(&mark)) {
+        eprintln!("lotar: could not mark {} changed; job lists show it within {} s: {err}", log.display(), FULL_LOOK_EVERY.as_secs());
+    }
+}
+
+/// One folder's logs as job lists show them. Looking at every log on each list was most of the time of
+/// `GET /api/jobs` on a hub with 12,000 logs (DEV-2440), so a list looks at them all only when the folder changed:
+/// a new, deleted or replaced log changes it, and lotar marks it when it adds to a settled log ([`append_line`]).
+/// Between those, only the logs that aren't settled are looked at.
+#[derive(Default)]
+struct LogFolder {
+    /// Each log's summary with the size and time it was read at.
+    logs: HashMap<PathBuf, (LogStamp, Option<Arc<SavedJob>>)>,
+    /// The folder at the last look at every log, and when that was; `None`: the next list looks at them all.
+    looked: Option<(LogStamp, Instant)>,
+    /// The logs that ended [`SETTLES_AFTER`] ago or earlier.
+    settled: Vec<Arc<SavedJob>>,
+    /// The other logs, also those that couldn't be read.
+    open: Vec<PathBuf>,
+}
+
+impl LogFolder {
+    /// The folder's jobs, newest first; `meta` is the folder's, read before its entries.
+    fn list(&mut self, dir: &Path, meta: &fs::Metadata, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Vec<Arc<SavedJob>> {
+        let stamp = LogStamp::of(meta);
+        let unchanged = self.looked.as_ref().is_some_and(|(seen, at)| *seen == stamp && at.elapsed() < FULL_LOOK_EVERY);
+        let paths: Vec<PathBuf> = if unchanged {
+            std::mem::take(&mut self.open)
+        } else {
+            let Ok(entries) = fs::read_dir(dir) else {
+                return Vec::new();
+            };
+            self.looked = (since_write(meta) >= FOLDER_TIME_STEP).then(|| (stamp, Instant::now()));
+            self.settled.clear();
+            self.open.clear();
+            let paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|entry| entry.path()).filter(|path| is_job_log(path)).collect();
+            let present: std::collections::HashSet<&PathBuf> = paths.iter().collect();
+            self.logs.retain(|path, _| present.contains(path));
+            paths
+        };
+        let mut open_jobs = Vec::new();
+        for path in paths {
+            let Some((job, age)) = self.summary(&path, read) else { continue };
+            match job {
+                Some(job) if job.status.is_some() && age >= SETTLES_AFTER && self.logs.contains_key(&path) => self.settled.push(job),
+                job => {
+                    self.open.push(path);
+                    open_jobs.extend(job);
+                }
+            }
+        }
+        let newest_first = |a: &Arc<SavedJob>, b: &Arc<SavedJob>| b.header.created_at.cmp(&a.header.created_at);
+        // Kept sorted, so sorting the whole list again is one pass over it.
+        self.settled.sort_by(newest_first);
+        let mut jobs = self.settled.clone();
+        jobs.extend(open_jobs);
+        jobs.sort_by(newest_first);
+        jobs
+    }
+
+    /// The log's list summary, from the cache unless the file changed, and how long ago the log was written;
+    /// `None`: there is no such log.
+    fn summary(&mut self, path: &Path, read: &impl Fn(&Path) -> (Option<SavedJob>, bool)) -> Option<(Option<Arc<SavedJob>>, Duration)> {
+        #[cfg(any(test, feature = "test-support"))]
+        SUMMARY_LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let meta = fs::metadata(path).ok()?;
+        let (stamp, age) = (LogStamp::of(&meta), since_write(&meta));
+        if let Some((cached, job)) = self.logs.get(path)
+            && *cached == stamp
+        {
+            return Some((job.clone(), age));
+        }
+        #[cfg(any(test, feature = "test-support"))]
+        SUMMARY_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (job, whole) = read(path);
+        let job = job.map(|job| Arc::new(job.for_list()));
+        if whole {
+            self.logs.insert(path.to_path_buf(), (stamp, job.clone()));
+        } else {
+            self.logs.remove(path);
+        }
+        Some((job, age))
+    }
+}
+
+/// How many logs job lists looked at for a change, for tests of which ones they look at (DEV-2440).
+#[cfg(any(test, feature = "test-support"))]
+pub static SUMMARY_LOOKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// How many logs were read for job lists, for tests of what reads them (DEV-1611).
 #[cfg(any(test, feature = "test-support"))]
@@ -628,10 +724,8 @@ impl LogStamp {
     }
 }
 
-type SummaryCache = std::collections::HashMap<PathBuf, (LogStamp, Option<Arc<SavedJob>>)>;
-
-/// [`AgentLogService::load_job_summaries`]'s logs by path, with the size and time they were read at.
-static SUMMARY_CACHE: std::sync::LazyLock<std::sync::Mutex<SummaryCache>> = std::sync::LazyLock::new(Default::default);
+/// [`AgentLogService::load_job_summaries`]'s logs by folder.
+static SUMMARY_CACHE: std::sync::LazyLock<std::sync::Mutex<HashMap<PathBuf, LogFolder>>> = std::sync::LazyLock::new(Default::default);
 
 /// Whether an event's message is the job's last message (DEV-1362): what
 /// the agent reports it does (progress, a reply, a tool's start or failure)
@@ -1190,6 +1284,73 @@ mod tests {
 
         fs::set_permissions(&log, readable).unwrap();
         assert_eq!(listed_message(root).as_deref(), Some("hello"));
+    }
+
+    /// Makes the folder and its logs look last written an hour ago.
+    #[cfg(unix)]
+    fn age_logs(logs: &Path) {
+        let paths = fs::read_dir(logs).unwrap().map(|entry| entry.unwrap().path());
+        for path in paths.chain([logs.to_path_buf()]) {
+            File::open(path).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+        }
+    }
+
+    /// The listed jobs, each with its last message, and how many logs the list looked at.
+    #[cfg(unix)]
+    fn listed(root: &Path) -> (Vec<(String, String)>, usize) {
+        let looks = || SUMMARY_LOOKS.load(std::sync::atomic::Ordering::Relaxed);
+        let before = looks();
+        let jobs = AgentLogService::load_job_summaries(root, "logs");
+        let last = |job: &SavedJob| job.events.last().and_then(|event| event.message.clone()).unwrap_or_default();
+        let mut jobs: Vec<_> = jobs.iter().map(|job| (job.header.job_id.clone(), last(job))).collect();
+        jobs.sort();
+        (jobs, looks() - before)
+    }
+
+    /// DEV-2440: a list looked at every log each time. The changes go to the files only, never to the list's cache,
+    /// as another process makes them.
+    #[cfg(unix)]
+    #[test]
+    fn job_summaries_leave_settled_logs_alone_until_something_changes() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let logs = root.join("logs");
+        let at = "2026-01-01T00:00:01Z";
+        let add = |id: &str| AgentLogService::init_log(root, Some("logs"), header(id, "T-1")).unwrap();
+        let say = |id: &str, text: &str| AgentLogService::append_event(root, Some("logs"), id, entry("agent_job_progress", at, Some(text))).unwrap();
+        let end = |id: &str| AgentLogService::write_status(root, Some("logs"), id, "completed", at, Some(0), None).unwrap();
+        let jobs = |expected: &[(&str, &str)]| expected.iter().map(|(id, text)| ((*id).to_string(), (*text).to_string())).collect::<Vec<_>>();
+        for id in ["job-a", "job-b", "job-c", "job-running"] {
+            add(id);
+            say(id, "one");
+        }
+        for id in ["job-a", "job-b", "job-c"] {
+            end(id);
+            // Most ended logs go on with notes after their status.
+            say(id, "note");
+        }
+        age_logs(&logs);
+        let all = jobs(&[("job-a", "note"), ("job-b", "note"), ("job-c", "note"), ("job-running", "one")]);
+        assert_eq!(listed(root), (all.clone(), 4));
+        assert_eq!(listed(root), (all, 1), "only the log without an end is looked at again");
+
+        say("job-running", "two");
+        assert_eq!(listed(root), (jobs(&[("job-a", "note"), ("job-b", "note"), ("job-c", "note"), ("job-running", "two")]), 1), "a running job's event");
+
+        say("job-a", "later note");
+        assert_eq!(listed(root).0[0], ("job-a".to_string(), "later note".to_string()), "a line added to a settled log");
+        age_logs(&logs);
+        listed(root);
+
+        AgentLogService::update_header(root, Some("logs"), "job-b", |header| header.job_id = "job-b2".to_string()).unwrap();
+        assert_eq!(listed(root).0[1].0, "job-b2", "a replaced log");
+        age_logs(&logs);
+        listed(root);
+
+        add("job-d");
+        fs::remove_file(logs.join("job-c.jsonl")).unwrap();
+        assert_eq!(listed(root).0, jobs(&[("job-a", "later note"), ("job-b2", "note"), ("job-d", ""), ("job-running", "two")]), "a new and a deleted log");
+        assert!(fs::read_dir(&logs).unwrap().all(|entry| !entry.unwrap().path().to_string_lossy().ends_with(".tmp")), "no mark is left behind");
     }
 
     /// A read that fails without changing the log, such as too many open files on a busy machine, isn't kept:
