@@ -130,6 +130,8 @@ Supported combinators:
 
 A field condition can also test the value with a regular expression, e.g. `title: { matches: '^\[ops\]' }`. Patterns use the same syntax as [search text](list.md#search-text); an invalid pattern is rejected when the rules are saved through LoTaR.
 
+The web UI's rule editor separates the entries of a list with commas. It shows a rule with a comma inside an entry (`title: { any: ["a, b", c] }`, a tag, a `run` argument) or inside a `from` or `to` of `changes`, but edits it only in YAML.
+
 ### Version conditions
 
 `version` tests a [version field](./config.md#version-fields) against a range, written as in [searches](./list.md#version-fields): `>=0.13 <0.14`, `0.13`, `^1.2`, `~0.13.2`. It matches when one of the field's versions is in the range. A declared custom field can stand at the top level or under `custom_fields`, in any letter case; both need the field to change in the update, unless the condition is under `current`:

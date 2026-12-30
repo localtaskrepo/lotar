@@ -534,6 +534,8 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
         }
     }
 
+    reasons.push(...collectCommaConditionReasons(record))
+
     for (const combinator of ['all', 'any'] as const) {
         if (!(combinator in record)) continue
         const entries = record[combinator]
@@ -566,6 +568,35 @@ function collectUnsupportedWhenReasons(when: unknown, depth = 0): string[] {
     return reasons
 }
 
+/** Conditions the editor would split at a comma: it shows a list as text with commas between the entries. */
+function collectCommaConditionReasons(when: AutomationRecord): string[] {
+    const labels: string[] = []
+    const checkLists = (fields: AutomationRecord, label: string) => {
+        for (const [key, value] of Object.entries(fields)) {
+            const lists = isRecord(value) ? Object.values(value) : [value]
+            if (lists.some(hasCommaEntry)) labels.push(`${label} for ${key}`)
+        }
+    }
+    checkLists(Object.fromEntries(Object.entries(when).filter(([key]) => !SUPPORTED_WHEN_KEYS.has(key))), 'Condition')
+    checkLists(asRecord(when.custom_fields), 'Custom field condition')
+    for (const [key, change] of Object.entries(asRecord(when.changes))) {
+        for (const side of ['from', 'to'] as const) {
+            // A change row has no operator: a comma in it always makes a list.
+            const value = asRecord(change)[side]
+            if (hasCommaEntry([value].flat())) labels.push(`Change condition for ${key}.${side}`)
+        }
+    }
+    return labels.map(commaReason)
+}
+
+function hasCommaEntry(value: unknown): boolean {
+    return Array.isArray(value) && value.some((entry) => typeof entry === 'string' && entry.includes(','))
+}
+
+function commaReason(label: string): string {
+    return `${label} has a comma inside a value, which is currently YAML-only.`
+}
+
 function collectUnsupportedActionReasons(action: unknown, event: AutomationEventKey): string[] {
     if (!action || typeof action !== 'object' || Array.isArray(action)) {
         return [`${EVENT_LABELS[event]} action is invalid.`]
@@ -584,6 +615,9 @@ function collectUnsupportedActionReasons(action: unknown, event: AutomationEvent
             if (!SUPPORTED_SET_FIELDS.has(key)) {
                 reasons.push(`${EVENT_LABELS[event]} set.${key} is not editable in the builder.`)
                 continue
+            }
+            if ((key === 'tags' || key === 'labels') && hasCommaEntry([value].flat())) {
+                reasons.push(commaReason(`${EVENT_LABELS[event]} set.${key}`))
             }
             if (key === 'custom_fields') {
                 if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -613,6 +647,8 @@ function collectUnsupportedActionReasons(action: unknown, event: AutomationEvent
             }
             if (!isScalarOrListValue(value)) {
                 reasons.push(`${EVENT_LABELS[event]} ${key}.${field} must be a scalar or list.`)
+            } else if (field !== 'sprint' && field !== 'release' && hasCommaEntry([value].flat())) {
+                reasons.push(commaReason(`${EVENT_LABELS[event]} ${key}.${field}`))
             }
         }
     }
@@ -649,6 +685,9 @@ function collectUnsupportedActionReasons(action: unknown, event: AutomationEvent
             if (!['command', 'args', 'env', 'cwd', 'ignore_failure', 'wait'].includes(key)) {
                 reasons.push(`${EVENT_LABELS[event]} run.${key} is not editable in the builder.`)
             }
+        }
+        if (hasCommaEntry(record.run.args)) {
+            reasons.push(commaReason(`${EVENT_LABELS[event]} run.args`))
         }
         if (isRecord(record.run.env)) {
             for (const value of Object.values(record.run.env)) {
