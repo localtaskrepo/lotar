@@ -3299,6 +3299,8 @@ fn dev2425_a_continued_job_counts_for_the_threads_provider() {
     let running = String::from_utf8(running.stdout).unwrap();
     assert!(running.contains("codex") && !running.contains("claude"), "{running}");
     assert_eq!(dev2425_fix_provider(&fixtures).as_deref(), Some("codex"));
+    let slots = std::fs::read_to_string(root.join("queue/agent-queue/provider-slots.json")).unwrap();
+    assert!(!slots.contains("TEST-1"), "the job's end gives its slot back: {slots}");
 }
 
 /// DEV-2425: the thread's provider has no free slot: the job runs on the provider it names, in a new thread.

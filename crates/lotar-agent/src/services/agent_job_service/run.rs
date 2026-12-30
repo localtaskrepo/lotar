@@ -181,7 +181,6 @@ pub(super) fn run_job(
 ) {
     update_job(&job_id, |state| state.worker_running = true);
     let _ends_here = EndsInOwnProcess { tasks_dir: &tasks_dir, ticket_id: &ticket_id };
-    #[cfg_attr(not(feature = "machine"), expect(unused_variables, unused_mut, reason = "only a job back from its host restarts its clock"))]
     let mut slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
     if should_stop_job(&job_id) {
         return;
@@ -377,6 +376,8 @@ pub(super) fn run_job(
         match take_threads_provider(&job_id, &ticket_id, &tasks_dir, &config, &mut profile, record, after_limit, setup.as_mut()) {
             ThreadsProvider::Own => {}
             ThreadsProvider::Taken(provider) => {
+                // The job's end gives back the slot just taken too.
+                slot.started = jiff::Timestamp::now();
                 let note = format!("It counts as a job on {provider}, which the thread runs on.");
                 session_reason = Some(session_reason.map_or(note.clone(), |reason| format!("{reason} {note}")));
             }
