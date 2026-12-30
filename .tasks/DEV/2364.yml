@@ -1,14 +1,72 @@
 title: lotar push removes the indent of a description's first line, so a code block at the start becomes plain text and the next pull saves it that way
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-30T05:55:16.619844+00:00
-modified: 2026-12-30T05:55:37.519929+00:00
+modified: 2026-12-30T06:24:49.968961+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2363
+comments:
+- date: 2026-12-30T06:12:02.820005+00:00
+  author: claude
+  text: |-
+    `lotar push` now keeps the indent of a description's first line, so a code block at the start stays one on GitHub and Jira.
+
+    - **Fix:** new `to_multiline_value` in `sync_service/fields.rs` drops only blank lines before the text and blank space after it. The GitHub body and the Jira description in `payloads.rs` use it.
+    - **Indent-only edits:** a push now sends them, for descriptions only. Titles, names, labels and statuses are trimmed as before.
+    - **After a pull:** GitHub text is unchanged; Jira text becomes a fenced block. A push right after sends nothing.
+    - **Differs from the ticket:** Jira paragraph text fields already kept the indent. Their new test passed before the fix too; it only guards them.
+    - **Tests:** three new ones in `provider_tests.rs`. The two for descriptions failed before the fix.
+    - **Existing tickets:** if a description still has its indent but GitHub or Jira holds the damaged text, the next push repairs it. A pull first still takes the damaged text.
+    - **Overlap with `main`:** none. No commit hash: LoTaR commits when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/sync/)'
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses the uv cache in ~/.cache/uv; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review
+- date: 2026-12-30T06:24:37.299356+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `9c7edf6a2` (3 files in `sync_service`), the push, pull and compare code around it, `docs/help/sync.md`, DEV-2363. `main` has no commits the branch lacks.
+    - **Done when:** all six points hold. `to_multiline_value` is used only for the GitHub body and the Jira description; titles, names, labels and statuses still go through the old trim.
+    - **Pull, then push:** a pull stores the text as it came, and both sides of the compare are normalized the same way, so nothing is sent.
+    - **Tests fail without the fix:** with `fields.rs` and `payloads.rs` from `main`, both new description tests fail (GitHub lost the indent; the indent-only edit was not sent). The paragraph field test passes there too, as the fix comment says.
+    - **Reran on the branch:** 219 sync tests, clippy, format and gates pass.
+    - **Help text:** still correct, no change needed.
+    - **Findings:** none, no tickets filed.
+  report:
+    commits:
+    - hash: 9c7edf6a2
+      what: keep the indent of a description's first line on push
+    checks:
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/sync/)'
+      result: passed
+    - command: npm run lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:workflows
+      result: not_run
+      reason: only Rust files changed
+    next: Merge
+  job: job-20261230T061231.354Z-110
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b1ba7a4fbdfd5b3ddc4e13a9f3f1bd439a12ef43d79521b3049d96dbb4088e2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab245a0c64352c723a339c4b156f6a6a85cc7580e54cbd061a34a645b7f0c3517
 description: |-
   A ticket whose description starts with an indented code block loses the first line's indent when it is pushed, and the next pull writes the damaged text back into the ticket. Found in spare pass DEV-2363 on `0.18.0-next.99`, with local stand-ins for the GitHub and Jira APIs.
 
@@ -29,17 +87,78 @@ description: |-
 
   ## Done when (proposal by the agent that found it)
 
-  - [ ] A push to GitHub sends the description with the first line's indent; blank lines before the text and blank space after it may still be dropped.
-  - [ ] A push to Jira sends such a description, and a mapped paragraph text field, as a `codeBlock` with all its lines.
-  - [ ] A pull right after that push keeps the text a code block. For GitHub the ticket's description is unchanged; for Jira it may become a fenced block, as it does today for a later block.
-  - [ ] A push after an edit that only adds or removes the first line's indent of a description sends it. A push right after a pull still sends nothing.
-  - [ ] Titles, names, labels, statuses and other one-line values are trimmed as today.
-  - [ ] Tests in `provider_tests.rs` cover GitHub and Jira and fail before the fix.
+  - [x] A push to GitHub sends the description with the first line's indent; blank lines before the text and blank space after it may still be dropped.
+  - [x] A push to Jira sends such a description, and a mapped paragraph text field, as a `codeBlock` with all its lines.
+  - [x] A pull right after that push keeps the text a code block. For GitHub the ticket's description is unchanged; for Jira it may become a fenced block, as it does today for a later block.
+  - [x] A push after an edit that only adds or removes the first line's indent of a description sends it. A push right after a pull still sends nothing.
+  - [x] Titles, names, labels, statuses and other one-line values are trimmed as today.
+  - [x] Tests in `provider_tests.rs` cover GitHub and Jira and fail before the fix.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-30T05:55:37.519929+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.21pt
+- at: 2026-12-30T06:05:00.401662+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T06:05:01.224825+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T06:06:00.998519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:06:08.356677+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b1ba7a4fbdfd5b3ddc4e13a9f3f1bd439a12ef43d79521b3049d96dbb4088e2
+- at: 2026-12-30T06:12:02.380055+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T06:12:29.517220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-30T06:21:11.168952+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab245a0c64352c723a339c4b156f6a6a85cc7580e54cbd061a34a645b7f0c3517
+- at: 2026-12-30T06:24:48.995699+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-30T06:24:49.968961+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

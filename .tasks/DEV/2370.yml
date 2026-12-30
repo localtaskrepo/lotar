@@ -1,0 +1,56 @@
+title: 'Config page: searching settings for ''tag colours'' finds nothing, though the setting is there'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:15:06.348451+00:00
+modified: 2026-12-30T06:17:37.209162+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2366
+description: |-
+  The search box on the Config page doesn't find the tag colour setting: `tag colours` and `colour` both answer "No settings match.", though the setting is on the page under **Tags & fields**.
+
+  Reproduced in Chromium with `0.18.0-next.99`, `/config?project=SHOP` in a scratch project.
+
+  ## Cause
+
+  `collect()` in `view/components/ConfigSearch.vue` reads a field's name only from a label directly inside the `.field` element (`:scope > .field-label, :scope > label`). In `view/components/ConfigTagColorsField.vue` the label sits one level deeper, in `.tag-colors__header`, so the field has no name and is skipped without a notice.
+
+  In project scope it is the only setting missing this way. The four groups on the Automation section also have no direct label, but the settings inside them are found on their own.
+
+  ## Done when
+
+  - [ ] Searching `tag colours` or `colour` on the Config page lists "Tag colours" under "Tags & fields", in global and project scope; picking it opens the section and scrolls to the setting.
+  - [ ] The badge that says where a value comes from stays out of the result's name.
+  - [ ] A test checks every section in both scopes: each setting on the page is either found by its own label or contains settings that are. It fails before the fix, so the next setting with a nested label is caught.
+  - [ ] Other search results stay as they are.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T06:15:10.500679+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:15:13.828807+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T06:17:36.401069+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T06:17:37.209162+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

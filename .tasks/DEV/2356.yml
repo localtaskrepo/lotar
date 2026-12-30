@@ -1,11 +1,11 @@
 title: attachments.dir or sync.reports_dir set to a plain name such as uploads turns that folder into a project
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-30T05:18:15.592063+00:00
-modified: 2026-12-30T05:56:36.205987+00:00
+modified: 2026-12-30T06:08:58.760206+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -40,6 +40,32 @@ comments:
       result: failed
       reason: 11 of 90 pass; the other 79 all fail because no browser starts in the sandbox
     next: 'Merge: its full run covers the browser, agent-job, hub and watcher tests that can''t run here'
+- date: 2026-12-30T06:08:40.861863+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    A folder used only by `attachments.dir` or `sync.reports_dir` is no longer a project, and every "Done when" point holds. No findings, no tickets filed.
+
+    - **Read:** the whole diff of `8b0d3bf91`, the remaining callers of `list_visible_subdirs`, and the related tickets DEV-2353 and DEV-1969. The callers left unchanged look only at folders with a config or tickets, or lose nothing by reading an extra folder.
+    - **Bug reproduced:** the installed `0.18.0-next.99` still creates `uploads-1` with a `config.yml` among the attachments. I did not run the new test file against main.
+    - **Tried on a live server with this branch:** `uploads` is missing from `GET /api/projects/list`; add and move answer with an error naming `attachments.dir (global config)`; no file was added to the folder.
+    - **Also tried:** `config set --project uploads` is refused and `verify` is clean. With `attachments.dir: ABC`, project ABC keeps working.
+    - **What the fix agent's sandbox blocked now ran:** all 90 tests of `npm run test:changed` pass, including the browser ones. 2,042 related Rust tests pass, and so does lint with the workflow check.
+    - **Still not tested:** writing a real sync report into such a folder. That code is unchanged and its path is tested.
+    - **The fix agent's two choices** (`NEW/@attachments` can still start project NEW; a generated prefix avoids the folder) fit the ticket and are easy to change later.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: dev2356, store_folders, hub'
+      result: passed
+    - command: 'nextest: related tests'
+      result: passed
+    - command: npm run lint, its parts one by one
+      result: passed
+    next: Merge
+  job: job-20261230T055546.947Z-96
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf173ab097a01cf726ed46cbb72eb5ee7b88753170c93105b8992c95c04adad4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A027212d246feddefd3f019f658a2fab469fe66a3a3f0918c4f00358032ddecf1
@@ -117,4 +143,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A027212d246feddefd3f019f658a2fab469fe66a3a3f0918c4f00358032ddecf1
+- at: 2026-12-30T06:08:53.660158+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-30T06:08:58.760206+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

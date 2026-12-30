@@ -1,0 +1,205 @@
+title: 'Sprints page on phones: the ''Automatic sorting is on'' tooltip runs off the right edge'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-30T06:11:44.479901+00:00
+modified: 2026-12-30T06:20:39.651318+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2360
+comments:
+- date: 2026-12-30T06:19:46.598289+00:00
+  author: claude
+  text: |-
+    The tooltip now stays fully inside a 390 px window, with its 8 px margin.
+
+    - **Cause, now measured:** the box was 326 px wide because padding and border came on top of the 300 px the code reserves. Its right edge was at 408 px in a 390 px window.
+    - **Fix:** `box-sizing: border-box` on `.task-order-tooltip` in `view/pages/SprintsList.vue`. The box is 300 px wide and ends at 382 px.
+    - **Desktop:** still starts 12 px right of the pointer. It is 26 px narrower there too, so the text wraps one word earlier, still on two lines.
+    - **Test:** a new case in `smoke/tests/ui.backlog-order.smoke.spec.ts` drags a sprint row and a backlog row at three positions at 390 px, and a sprint row at 1440 px. It failed before the fix.
+    - **Overlap:** none with main; merges cleanly with `agent/DEV-2360` too.
+    - **Guidance:** nothing to correct.
+
+    Screenshots, taken while dragging:
+
+    - [sprints-after-dark-1440](attachment:sprints-after-dark-1440.cb5d03f5602fc855fe80c9869d1e1a1e.png)
+    - [sprints-after-dark-1920](attachment:sprints-after-dark-1920.f1df4529a3fa5ad2357bc8a4bdc581e3.png)
+    - [sprints-after-dark-390](attachment:sprints-after-dark-390.ed813949358e1b3aaa5f4af1db039a64.png)
+    - [sprints-after-light-1440](attachment:sprints-after-light-1440.eaf102f3154b273998f99b8dff6a757e.png)
+    - [sprints-after-light-1920](attachment:sprints-after-light-1920.f134d4535b59e2c87706cda680947190.png)
+    - [sprints-after-light-390](attachment:sprints-after-light-390.690e5510ba0ab4237e923efdee894f01.png)
+    - [sprints-before-dark-1440](attachment:sprints-before-dark-1440.8c970d6c5e6dd6ee1d28c9d06640302d.png)
+    - [sprints-before-dark-1920](attachment:sprints-before-dark-1920.4f0757907d3100d53ba1f5455009f4b5.png)
+    - [sprints-before-dark-390](attachment:sprints-before-dark-390.3973437aacab92963e6acdf472f2e068.png)
+    - [sprints-before-light-1440](attachment:sprints-before-light-1440.c272479120d1cb15f5ebef43af7d035b.png)
+    - [sprints-before-light-1920](attachment:sprints-before-light-1920.f029d69edd18b2ddaa6847ffda677836.png)
+    - [sprints-before-light-390](attachment:sprints-before-light-390.a6f7b261dbc764312d84a107554eace3.png)
+  report:
+    commits:
+    - hash: 2e49a62a8
+      what: the fix and its test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 6 UI unit and 27 smoke spec files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261230T061251.403Z-111
+- date: 2026-12-30T06:20:30.835445+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261230T062016.173Z-121
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9bb41ef221067f03b18abd3f76ca0ca85aa8a6ee043a2429a7c074eb58cecde
+- attachment: sprints-after-dark-1440.cb5d03f5602fc855fe80c9869d1e1a1e.png
+- attachment: sprints-after-dark-1920.f1df4529a3fa5ad2357bc8a4bdc581e3.png
+- attachment: sprints-after-dark-390.ed813949358e1b3aaa5f4af1db039a64.png
+- attachment: sprints-after-light-1440.eaf102f3154b273998f99b8dff6a757e.png
+- attachment: sprints-after-light-1920.f134d4535b59e2c87706cda680947190.png
+- attachment: sprints-after-light-390.690e5510ba0ab4237e923efdee894f01.png
+- attachment: sprints-before-dark-1440.8c970d6c5e6dd6ee1d28c9d06640302d.png
+- attachment: sprints-before-dark-1920.4f0757907d3100d53ba1f5455009f4b5.png
+- attachment: sprints-before-dark-390.3973437aacab92963e6acdf472f2e068.png
+- attachment: sprints-before-light-1440.c272479120d1cb15f5ebef43af7d035b.png
+- attachment: sprints-before-light-1920.f029d69edd18b2ddaa6847ffda677836.png
+- attachment: sprints-before-light-390.a6f7b261dbc764312d84a107554eace3.png
+description: |-
+  On a 390 px wide window, the tooltip shown while dragging a row of an automatically sorted sprint or backlog is cut off at the right edge. Main has this too; found in the DEV-2360 review.
+
+  Seen in that ticket's screenshots `sprints-before-light-390` and `sprints-after-light-390`: the tooltip starts at about 82 px and its right border is outside the window.
+
+  ## Likely cause
+
+  `showReorderHint` in `view/composables/sprints/useReorderHint.ts` keeps 300 px plus an 8 px margin free on the right. `.task-order-tooltip` in `view/pages/SprintsList.vue` sets `padding: 9px 12px` and a border without `box-sizing: border-box`, so the box is about 326 px wide. From reading the code, not measured.
+
+  ## Done when
+
+  - [x] At 390 px the whole tooltip, border included, stays inside the window with its 8 px margin, wherever the row is dragged.
+  - [x] At 1440 px it still appears next to the pointer.
+  - [x] Before and after screenshots, light and dark.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T06:11:48.781059+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:11:53.261725+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T06:12:48.903559+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T06:12:49.744914+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T06:13:16.127194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:13:19.690678+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9bb41ef221067f03b18abd3f76ca0ca85aa8a6ee043a2429a7c074eb58cecde
+- at: 2026-12-30T06:19:43.289876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.cb5d03f5602fc855fe80c9869d1e1a1e.png
+- at: 2026-12-30T06:19:43.490755+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.f1df4529a3fa5ad2357bc8a4bdc581e3.png
+- at: 2026-12-30T06:19:43.671113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.ed813949358e1b3aaa5f4af1db039a64.png
+- at: 2026-12-30T06:19:43.869678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.eaf102f3154b273998f99b8dff6a757e.png
+- at: 2026-12-30T06:19:44.098319+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.f134d4535b59e2c87706cda680947190.png
+- at: 2026-12-30T06:19:44.292272+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.690e5510ba0ab4237e923efdee894f01.png
+- at: 2026-12-30T06:19:44.463619+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.8c970d6c5e6dd6ee1d28c9d06640302d.png
+- at: 2026-12-30T06:19:44.662064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.4f0757907d3100d53ba1f5455009f4b5.png
+- at: 2026-12-30T06:19:44.860183+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.3973437aacab92963e6acdf472f2e068.png
+- at: 2026-12-30T06:19:45.062741+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.c272479120d1cb15f5ebef43af7d035b.png
+- at: 2026-12-30T06:19:45.241107+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.f029d69edd18b2ddaa6847ffda677836.png
+- at: 2026-12-30T06:19:45.433941+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.a6f7b261dbc764312d84a107554eace3.png
+- at: 2026-12-30T06:19:45.887279+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-30T06:20:09.689062+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T06:20:39.651318+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

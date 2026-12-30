@@ -1,14 +1,42 @@
 title: lotar push to Jira repeats the same 'issue type not found' warning for every ticket
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-30T05:55:31.466858+00:00
-modified: 2026-12-30T05:55:51.345013+00:00
+modified: 2026-12-30T06:19:51.202400+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2363
+comments:
+- date: 2026-12-30T06:19:20.086079+00:00
+  author: claude
+  text: |-
+    A push to Jira now gives each warning that names no ticket once, instead of once per ticket.
+
+    - Changed: a missing issue type, a person without a match or with several, a failed person search and a failed load of the type list. All in `crates/lotar-lib/src/services/sync_service/` (`jira.rs`, helper `warn_once` in `mod.rs`).
+    - A person without a match, or with several, is searched once per push. A failed search is not kept: the next ticket tries again.
+    - Real run with the built binary against a stand-in Jira, 30 `Feature` tickets: one type warning and one person warning, one search instead of 30. The next push (`Skipped: 30`), `--format json` and the report files show the same short list. All 30 issues were created as `Task`, exit code 0.
+    - REST and MCP were not called separately: they return the same `warnings` list.
+    - Warnings are compared by their full text, so those that name a ticket or issue still come for each one. A type or name written in two letter cases gives two warnings.
+    - 3 new tests in `provider_tests.rs` (`repeated_warnings`) failed before the fix. `docs/help/sync.md` has one new sentence.
+    - No overlap with `main`. The sandbox can't sign, so the work is uncommitted; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox blocks uv's cache (zizmor); no workflow file changed
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: review
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A644d0d8b8ee91fc30fe85fbb8ffeb5d3f6cfe7426f57f601f50b9a6d962195b9
 description: |-
   When a ticket type has no counterpart in the Jira project, a push prints the same warning once for every ticket. Found in spare pass DEV-2363 on `0.18.0-next.99`, with a local stand-in for the Jira API.
 
@@ -28,17 +56,55 @@ description: |-
 
   ## Done when (proposal by the agent that found it)
 
-  - [ ] One push gives the issue type warning once per missing type: two missing types give two warnings.
-  - [ ] A person without a match, or with several, is looked up and warned about once per push and field. A failed lookup may be tried again.
-  - [ ] The printed text, `warnings` in `--format json`, REST and MCP, and the report file all hold the shorter list.
-  - [ ] What is sent, the counts and the exit code stay the same.
-  - [ ] Warnings that name a ticket or issue are still given for each one.
-  - [ ] A test in `provider_tests.rs` pushes several tickets with the same missing type and fails before the fix.
+  - [x] One push gives the issue type warning once per missing type: two missing types give two warnings.
+  - [x] A person without a match, or with several, is looked up and warned about once per push and field. A failed lookup may be tried again.
+  - [x] The printed text, `warnings` in `--format json`, REST and MCP, and the report file all hold the shorter list.
+  - [x] What is sent, the counts and the exit code stay the same.
+  - [x] Warnings that name a ticket or issue are still given for each one.
+  - [x] A test in `provider_tests.rs` pushes several tickets with the same missing type and fails before the fix.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-30T05:55:51.345013+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.21pt
+- at: 2026-12-30T06:05:06.831454+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-30T06:05:08.246879+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T06:12:57.782480+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:13:00.479918+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A644d0d8b8ee91fc30fe85fbb8ffeb5d3f6cfe7426f57f601f50b9a6d962195b9
+- at: 2026-12-30T06:19:19.840815+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-30T06:19:51.202400+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -255,7 +255,9 @@ fn a_pull_whose_ticket_the_project_refuses_fails_alone_and_is_tried_again() {
         for _ in 0..2 {
             let (ok, response, report) = pull(root);
             assert!(!ok && response["status"] == "partial", "a partial pull exits non-zero: {response}");
-            assert!(!response["warnings"].to_string().contains("Indeterminate"), "{response}");
+            let warnings = response["warnings"].to_string();
+            assert!(!warnings.contains("Indeterminate"), "{response}");
+            assert!(warnings.contains("Failed to create local task for GitHub issue acme/demo#1: "), "{response}");
             let failed = entries(&report, "failed");
             assert_eq!(failed.len(), 1, "{report}");
             assert_eq!(failed[0]["reference"], "acme/demo#1");

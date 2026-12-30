@@ -314,7 +314,9 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                 Ok(task) => task,
                 Err(CreateFailure { error, nothing_written }) => {
                     let message = format!("Failed to create local task: {error}");
-                    failures.push(if nothing_written { message.clone() } else { format!("{message}; {}", journal.indeterminate()) });
+                    let label = provider_display_name(remote.provider);
+                    let warning = format!("Failed to create local task for {label} issue {reference}: {error}");
+                    failures.push(if nothing_written { warning } else { format!("{warning}; {}", journal.indeterminate()) });
                     recorder.record(
                         SyncEntryStatus::Failed,
                         make_entry(SyncEntryStatus::Failed, None, Some(reference.clone()), issue_title.clone(), Some(message)),

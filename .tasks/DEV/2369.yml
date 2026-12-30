@@ -1,0 +1,83 @@
+title: Board grouped by priority shows high and High as two swimlanes, where lotar list and stats count them as one
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:14:58.000755+00:00
+modified: 2026-12-30T06:26:30.450497+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2366
+  - DEV-1930
+  - DEV-2158
+  - DEV-2184
+  - DEV-1924
+  - DEV-2193
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A265f3ccd54353ded0e02abfc5dc65ff0dcb0564cbe3a559eadf5b00722c322d0
+description: |-
+  On the board grouped by priority, a ticket saved as `high` gets its own swimlane next to `High`, so one priority shows as two groups with split counts.
+
+  Reproduced in Chromium with `0.18.0-next.99`: a scratch project with two tickets saved as `High` and one edited by hand to `high`. **Group by: Priority** shows the lanes `high` (1) and `High` (2). The status columns on the same page ignore letter case.
+
+  `lotar list` and `lotar stats` already treat such values as one (DEV-1930; people: DEV-2158; tags and custom fields: DEV-2184). DEV-1924 stops new tickets from being saved that way, so this affects older and hand-edited ones.
+
+  ## Cause
+
+  `groupKeysFor` in `view/composables/board/useBoardSwimlanes.ts` uses the stored text as the lane's key. `allGroupLabels` ignores letter case only to sort the lanes. From the code, type, assignee and custom field lanes do the same; not tried.
+
+  ## Done when
+
+  How it should behave is a proposal, following DEV-1930, DEV-2158 and DEV-2184.
+
+  - [ ] Grouped by priority or type, values that differ only in letter case share one swimlane, named as the project's configured list spells it. A value in no list keeps a stored spelling.
+  - [ ] Grouped by assignee or a custom field, values that differ only in letter case share one swimlane too, named in one of the stored spellings; the choice doesn't depend on the board's sort order.
+  - [ ] A ticket whose custom field lists both spellings shows once in that lane.
+  - [ ] Letters outside English count too (`Örs` and `örs`), as in DEV-2193.
+  - [ ] Lane counts, the hover breakdown and collapsing work on the merged lane, on the desktop and the compact board. Ticket files aren't rewritten.
+  - [ ] A failing test first, in the board's unit specs.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T06:15:02.284388+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1924","DEV-2193"]}'
+- at: 2026-12-30T06:15:04.171163+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:15:09.591368+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T06:17:25.630307+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T06:17:26.446099+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T06:26:19.392574+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:26:30.450497+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A265f3ccd54353ded0e02abfc5dc65ff0dcb0564cbe3a559eadf5b00722c322d0

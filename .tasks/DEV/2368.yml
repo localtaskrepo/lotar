@@ -1,0 +1,85 @@
+title: 'Rule dialog: saving a rule with changes: from: { exists: false } turns the condition into text, so the rule never fires again'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-30T06:14:55.213766+00:00
+modified: 2026-12-30T06:23:19.263173+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2366
+  - DEV-1895
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143
+description: |-
+  Opening an automation rule in the web rule dialog and pressing **Update rule**, then **Save rules**, can break the rule without a warning, even when nothing was edited.
+
+  Reproduced in Chromium with `0.18.0-next.99` (scratch project, global `automation.yml`), with a condition `docs/help/automation.md` ("Fields for `changes`") documents:
+
+  ```yaml
+  when:
+    changes:
+      assignee: { from: { exists: false }, to: bob }
+  ```
+
+  - **Before:** assigning an unassigned ticket to bob fires the rule.
+  - **In the dialog:** "changes from" shows the text `{"exists":false}`; the rule's summary in the list shows it too.
+  - **After saving:** the file holds `from: '{"exists":false}'`, a text no assignee equals. The rule no longer fires, and `lotar config validate` calls it valid.
+
+  Second fault in the same row: a rule with `changes: { tags: { to: urgent } }` shows an empty field menu. The menu offers only status, priority, type, assignee and reporter, while the help page also lists title, description, due date, effort, tags and custom fields.
+
+  ## Cause
+
+  `view/utils/automationRules.ts`: `collectUnsupportedWhenReasons` accepts any supported condition under `changes.<field>.from` and `.to`, but `extractLeafConditions` turns it into text with `stringifyConditionValue`, and `parseChangeConditionValue` writes that text back. The menu is `changeFields` in `view/components/automation/AutomationRuleConditions.vue`.
+
+  From the code, `in`, `contains` and the other operators under `from` and `to` take the same path; not tried.
+
+  ## Done when
+
+  How it should behave is a proposal.
+
+  - [ ] A rule whose `from` or `to` is a condition with an operator (`exists`, `in`, `contains`, ...) is never changed by opening, updating and saving it in the dialog. The simplest way is to treat it as YAML-only with a reason, as `not` and `current` are; a dialog that can edit it is fine too.
+  - [ ] Plain values and lists under `from` and `to` stay editable in the dialog.
+  - [ ] The rule's summary puts these conditions in words, such as "assignee changes from empty to bob", not as JSON.
+  - [ ] A `changes` row shows the field its rule names, also `tags`, `due_date` and a custom field, and saving keeps it. The menu offers the fields the help page lists.
+  - [ ] Tests, failing first, in `view/__tests__/automationRules.roundtrip.spec.ts` (the `exists: false` rule above) and for the field menu.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-30T06:14:56.912059+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:15:00.600561+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-30T06:17:08.443583+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-30T06:17:09.723731+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-30T06:23:08.767862+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:23:19.263173+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c609491abac028872292f35d8d0c752fc0cc928a4b45690d9cc82696830143

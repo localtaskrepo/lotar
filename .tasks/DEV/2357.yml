@@ -1,11 +1,11 @@
 title: 'File viewer: Shift-click inside a selected line range doesn''t shorten it'
-status: HelpNeeded
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: '@merge'
 created: 2026-12-30T05:18:20.496282+00:00
-modified: 2026-12-30T05:36:39.437153+00:00
+modified: 2026-12-30T06:25:56.129134+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -54,8 +54,111 @@ comments:
     - key: no-shots
       label: Review it without screenshots
     recommended: normal-instance
+- date: 2026-12-30T06:13:25.225687+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Answered by triage: this is a UI ticket, so it runs on the normal instance. Your sandbox decision leaves which jobs need the host to agents and puts `ui` there (`docs/decisions/2026-12-29-agent-sandbox-trial.md` in standards). Tagged `ui`, provider is now `claudeAgent`. Undo: remove the tag and field `provider`.
+    - Agent: the fix is committed as `d1eb10d5e`. Attach the ui-review before/after screenshots of the file viewer, then finish.
+  answer:
+    to: 2026-12-30T05:36:37.513272+00:00
+    choice:
+    - normal-instance
+    note: |-
+      Answered by triage: this is a UI ticket, so it runs on the normal instance. Your sandbox decision leaves which jobs need the host to agents and puts `ui` there (`docs/decisions/2026-12-29-agent-sandbox-trial.md` in standards). Tagged `ui`, provider is now `claudeAgent`. Undo: remove the tag and field `provider`.
+      - Agent: the fix is committed as `d1eb10d5e`. Attach the ui-review before/after screenshots of the file viewer, then finish.
+- date: 2026-12-30T06:20:09.889116+00:00
+  author: claude
+  text: |-
+    Shift-click in the file viewer now shortens and flips a range; seen in a real browser, screenshots attached.
+
+    - Chromium, real clicks from `?file=src/example.ts:10`, Shift-click on 20, 15, 5, 12. Before: `10-20`, `10-20`, `5-20`, `5-20`. After: `10-20`, `10-15`, `5-10`, `10-12`, as in the ticket's table. The same in light and dark at 1920, 1440 and 390 px.
+    - 390 px: no sideways scroll. No page errors.
+    - No code change in this job; the fix is the earlier commit `d1eb10d5e`. No overlap with `main` (`git merge-tree` is clean, the two new commits don't touch `view/`).
+    - Not run: Lighthouse and the `agent-browser` snapshot; the change adds no control or markup. The line numbers were clicked by their names ("Line 15").
+    - "shorten" shows the range after 20, then 15; "flip" after 5. The viewer is one screen high, so there are no separate `viewport-` shots.
+
+    - shorten, before: [light 1920](attachment:file-viewer-shorten-before-light-1920.9e84ff14638fca313b7427d8b3fe0d1a.png) [light 1440](attachment:file-viewer-shorten-before-light-1440.c889b680df7078d1dfd182243e35e0eb.png) [light 390](attachment:file-viewer-shorten-before-light-390.91ba40941b31bae4be86856703707cce.png) [dark 1920](attachment:file-viewer-shorten-before-dark-1920.91a3b59071d7ac903dae6888778e927b.png) [dark 1440](attachment:file-viewer-shorten-before-dark-1440.0c83b3072c238064fab4937d3fe42341.png) [dark 390](attachment:file-viewer-shorten-before-dark-390.0b99f333f2f7b013ea4ae7a450c35709.png)
+    - shorten, after: [light 1920](attachment:file-viewer-shorten-after-light-1920.50d509d6a15606be32de5dbca5c0eab8.png) [light 1440](attachment:file-viewer-shorten-after-light-1440.7132aed53b69502a2e481e699ddd8dc0.png) [light 390](attachment:file-viewer-shorten-after-light-390.f18c05c7ab6c4bd6dc61bdc85b97b3c7.png) [dark 1920](attachment:file-viewer-shorten-after-dark-1920.65c23c1a177172f31876503b61f46908.png) [dark 1440](attachment:file-viewer-shorten-after-dark-1440.49b966a98d4567934d8e86313f2abbbc.png) [dark 390](attachment:file-viewer-shorten-after-dark-390.7736b65aa93482f1b393c18da1f1374c.png)
+    - flip, before: [light 1920](attachment:file-viewer-flip-before-light-1920.cb4126bee343866a36a7891d250b7ea6.png) [light 1440](attachment:file-viewer-flip-before-light-1440.9b3b186f15563d7496ffbd3cb3cfa2d5.png) [light 390](attachment:file-viewer-flip-before-light-390.4f9f46f79410315ed2c545b260585e13.png) [dark 1920](attachment:file-viewer-flip-before-dark-1920.ab1381811edd77e875d79070b2efc6f2.png) [dark 1440](attachment:file-viewer-flip-before-dark-1440.0d3b97e9eefbdd0adf4b601b5aa53d50.png) [dark 390](attachment:file-viewer-flip-before-dark-390.d7339b3d91fd41a112e6fb7f84b15ae8.png)
+    - flip, after: [light 1920](attachment:file-viewer-flip-after-light-1920.0fc630692910e32eee0aa20ae97b3b3b.png) [light 1440](attachment:file-viewer-flip-after-light-1440.708dea5c7ac66ad7ddcee5ec4564e50c.png) [light 390](attachment:file-viewer-flip-after-light-390.5eaaf5644efca5073ddb264108ade6b4.png) [dark 1920](attachment:file-viewer-flip-after-dark-1920.90bc93f4cf0b642250df4c18c598775a.png) [dark 1440](attachment:file-viewer-flip-after-dark-1440.5d6a691b35517dc5d4cf4ca32dbe04cd.png) [dark 390](attachment:file-viewer-flip-after-dark-390.f04d107680c83538222e5d71487cf084.png)
+  report:
+    commits:
+    - hash: d1eb10d5e
+      what: Shift-click keeps the line clicked first as the fixed end, with component tests
+    checks:
+    - command: npm run lint (its seven parts run side by side)
+      result: passed
+    - command: npm run test:ui -- view/__tests__/FileViewer.spec.ts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: ui-review screenshots
+      result: passed
+    - command: Lighthouse agentic-browsing
+      result: not_run
+      reason: no control or markup changed
+    next: Review, then merge
+  job: job-20261230T061504.701Z-5
+- date: 2026-12-30T06:21:11.977618+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261230T062042.383Z-7
+- date: 2026-12-30T06:25:46.778704+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `d1eb10d5e` (`view/components/FileViewer.vue` and its new spec), `useFileViewer.ts`, `fileReferences.ts`, the help text, the ticket and DEV-2353. All five "Done when" points are met; nothing extra, no stray files.
+    - Failing first: the new spec on `main`'s component fails 7 of 8 tests with the reported bug; on the branch all 8 pass.
+    - Own run in Chromium, light and dark at 1920, 1440 and 390 px: from line 10, Shift-click on 20, 15, 5, 12, 10 gives `10-20`, `10-15`, `5-10`, `10-12`, `10`. A `10-20` link gives `10-15`, then `5-10`. A plain click on 18, then Shift-click on 14, gives `18`, then `14-18`.
+    - No page errors, no sideways scroll at 390 px, no stray text selection.
+    - Screenshots: all 24 attached ones and my 12 read; no visible problem.
+    - The help text (`docs/help/serve.md`: "Shift-click to select a range") still holds.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- view/__tests__/FileViewer.spec.ts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Lighthouse agentic-browsing
+      result: not_run
+      reason: no control or markup changed
+    next: Merge
+  job: job-20261230T062142.745Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A963279f6f3dcaf2228b8e629b58d27f7107d663b773142cc479d8ef0aa888880
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c1af50e137d11d7d2a451ce95dd47961d94e6fdfa1454371a34d4917a173bdd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf64b0abf1318e492fbad41f1f325f8f8ccaae3139910e55a775223a32187091
+- attachment: file-viewer-flip-after-dark-1440.5d6a691b35517dc5d4cf4ca32dbe04cd.png
+- attachment: file-viewer-flip-after-dark-1920.90bc93f4cf0b642250df4c18c598775a.png
+- attachment: file-viewer-flip-after-dark-390.f04d107680c83538222e5d71487cf084.png
+- attachment: file-viewer-flip-after-light-1440.708dea5c7ac66ad7ddcee5ec4564e50c.png
+- attachment: file-viewer-flip-after-light-1920.0fc630692910e32eee0aa20ae97b3b3b.png
+- attachment: file-viewer-flip-after-light-390.5eaaf5644efca5073ddb264108ade6b4.png
+- attachment: file-viewer-flip-before-dark-1440.0d3b97e9eefbdd0adf4b601b5aa53d50.png
+- attachment: file-viewer-flip-before-dark-1920.ab1381811edd77e875d79070b2efc6f2.png
+- attachment: file-viewer-flip-before-dark-390.d7339b3d91fd41a112e6fb7f84b15ae8.png
+- attachment: file-viewer-flip-before-light-1440.9b3b186f15563d7496ffbd3cb3cfa2d5.png
+- attachment: file-viewer-flip-before-light-1920.cb4126bee343866a36a7891d250b7ea6.png
+- attachment: file-viewer-flip-before-light-390.4f9f46f79410315ed2c545b260585e13.png
+- attachment: file-viewer-shorten-after-dark-1440.49b966a98d4567934d8e86313f2abbbc.png
+- attachment: file-viewer-shorten-after-dark-1920.65c23c1a177172f31876503b61f46908.png
+- attachment: file-viewer-shorten-after-dark-390.7736b65aa93482f1b393c18da1f1374c.png
+- attachment: file-viewer-shorten-after-light-1440.7132aed53b69502a2e481e699ddd8dc0.png
+- attachment: file-viewer-shorten-after-light-1920.50d509d6a15606be32de5dbca5c0eab8.png
+- attachment: file-viewer-shorten-after-light-390.f18c05c7ab6c4bd6dc61bdc85b97b3c7.png
+- attachment: file-viewer-shorten-before-dark-1440.0c83b3072c238064fab4937d3fe42341.png
+- attachment: file-viewer-shorten-before-dark-1920.91a3b59071d7ac903dae6888778e927b.png
+- attachment: file-viewer-shorten-before-dark-390.0b99f333f2f7b013ea4ae7a450c35709.png
+- attachment: file-viewer-shorten-before-light-1440.c889b680df7078d1dfd182243e35e0eb.png
+- attachment: file-viewer-shorten-before-light-1920.9e84ff14638fca313b7427d8b3fe0d1a.png
+- attachment: file-viewer-shorten-before-light-390.91ba40941b31bae4be86856703707cce.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac28558d32324da58e315a6e3d2654135e36c04a0882b145f8aa9339a6a63c851
 description: |-
   In the web file viewer, Shift-click on a line number selects a range (`docs/help/serve.md`, File references). Once a range exists it can only grow: a Shift-click inside it changes nothing.
 
@@ -83,6 +186,9 @@ description: |-
   - [x] A component test, failing first, covers the table, a range from a link and a plain click.
 tags:
 - spare
+- ui
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-30T05:18:48.459314+00:00
   actor: claude
@@ -140,4 +246,114 @@ history:
   - field: tags
     old: spare, triage-start
     new: spare
+- at: 2026-12-30T06:11:59.722329+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-30T06:12:00.534016+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triage-start
+- at: 2026-12-30T06:12:01.676313+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: spare, triage-start
+    new: spare
+- at: 2026-12-30T06:12:23.100034+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triaged
+- at: 2026-12-30T06:12:28.902926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c1af50e137d11d7d2a451ce95dd47961d94e6fdfa1454371a34d4917a173bdd
+- at: 2026-12-30T06:13:18.422100+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: spare, triaged
+    new: spare, triaged, ui
+- at: 2026-12-30T06:13:19.071713+00:00
+  actor: triage
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-30T06:14:38.612180+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-30T06:14:45.958874+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, triaged, ui
+    new: spare, ui
+- at: 2026-12-30T06:15:29.016331+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-30T06:15:32.100657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf64b0abf1318e492fbad41f1f325f8f8ccaae3139910e55a775223a32187091
+- at: 2026-12-30T06:19:59.437664+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:file-viewer-flip-after-dark-1440.5d6a691b35517dc5d4cf4ca32dbe04cd.png, attachment:file-viewer-flip-after-dark-1920.90bc93f4cf0b642250df4c18c598775a.png, attachment:file-viewer-flip-after-dark-390.f04d107680c83538222e5d71487cf084.png, attachment:file-viewer-flip-after-light-1440.708dea5c7ac66ad7ddcee5ec4564e50c.png, attachment:file-viewer-flip-after-light-1920.0fc630692910e32eee0aa20ae97b3b3b.png, attachment:file-viewer-flip-after-light-390.5eaaf5644efca5073ddb264108ade6b4.png, attachment:file-viewer-flip-before-dark-1440.0d3b97e9eefbdd0adf4b601b5aa53d50.png, attachment:file-viewer-flip-before-dark-1920.ab1381811edd77e875d79070b2efc6f2.png, attachment:file-viewer-flip-before-dark-390.d7339b3d91fd41a112e6fb7f84b15ae8.png, attachment:file-viewer-flip-before-light-1440.9b3b186f15563d7496ffbd3cb3cfa2d5.png, attachment:file-viewer-flip-before-light-1920.cb4126bee343866a36a7891d250b7ea6.png, attachment:file-viewer-flip-before-light-390.4f9f46f79410315ed2c545b260585e13.png, attachment:file-viewer-shorten-after-dark-1440.49b966a98d4567934d8e86313f2abbbc.png, attachment:file-viewer-shorten-after-dark-1920.65c23c1a177172f31876503b61f46908.png, attachment:file-viewer-shorten-after-dark-390.7736b65aa93482f1b393c18da1f1374c.png, attachment:file-viewer-shorten-after-light-1440.7132aed53b69502a2e481e699ddd8dc0.png, attachment:file-viewer-shorten-after-light-1920.50d509d6a15606be32de5dbca5c0eab8.png, attachment:file-viewer-shorten-after-light-390.f18c05c7ab6c4bd6dc61bdc85b97b3c7.png, attachment:file-viewer-shorten-before-dark-1440.0c83b3072c238064fab4937d3fe42341.png, attachment:file-viewer-shorten-before-dark-1920.91a3b59071d7ac903dae6888778e927b.png, attachment:file-viewer-shorten-before-dark-390.0b99f333f2f7b013ea4ae7a450c35709.png, attachment:file-viewer-shorten-before-light-1440.c889b680df7078d1dfd182243e35e0eb.png, attachment:file-viewer-shorten-before-light-1920.9e84ff14638fca313b7427d8b3fe0d1a.png, attachment:file-viewer-shorten-before-light-390.91ba40941b31bae4be86856703707cce.png
+- at: 2026-12-30T06:20:30.597483+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-30T06:21:17.841113+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-30T06:23:01.642260+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac28558d32324da58e315a6e3d2654135e36c04a0882b145f8aa9339a6a63c851
+- at: 2026-12-30T06:25:54.698840+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-30T06:25:56.129134+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
 fix_provider: claude
