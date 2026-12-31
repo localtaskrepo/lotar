@@ -1,6 +1,7 @@
 import { computed, nextTick, onUnmounted, ref, watch, type ComputedRef } from 'vue'
+import type { TaskSuggestion } from '../../api/types'
 import { itemAt } from '../../utils/lookup'
-import { parseTaskId } from '../../utils/text'
+import { parseTaskId, type TaskIdParts } from '../../utils/text'
 import {
     filterFragment,
     findGrammarKey,
@@ -35,9 +36,14 @@ function isCompletingGrammar(fragment: string): boolean {
     )
 }
 
+function isSameId(id: string, wanted: TaskIdParts): boolean {
+    const parsed = parseTaskId(id)
+    return parsed?.number === wanted.number && parsed.project.toLowerCase() === wanted.project.toLowerCase()
+}
+
 /** The search box: filter grammar, suggestions with keyboard navigation, and task lookup. */
 export function useFilterSearch(options: {
-    props: { taskSuggestions?: (query: string, project?: string) => Promise<Array<{ id: string; title: string }>> }
+    props: { taskSuggestions?: (query: string, project?: string) => Promise<TaskSuggestion[]> }
     fields: FilterFields
     suggestionSource: ComputedRef<FilterValueSource>
     /** Emit the filters now, not with the next batch of changes. */
@@ -62,6 +68,7 @@ export function useFilterSearch(options: {
     const suggestionNavigated = ref(false)
     const taskCandidates = ref<SearchSuggestion[]>([])
     let searchBlurTimer: number | undefined
+    let exactRequest = 0
 
     function appendCustomFilter(expr: string) {
         const trimmed = expr.trim()
@@ -240,6 +247,34 @@ export function useFilterSearch(options: {
         void nextTick(() => searchInput.value?.focus())
     }
 
+    /**
+     * Text such as `utf-8` has the shape of an ID. It is one when its project is listed, or when the lookup finds
+     * the ticket: a moved ticket keeps its old ID after its old project is gone.
+     */
+    async function openExactOrSearch(exact: TaskIdParts) {
+        const typed = `${exact.project}-${exact.number}`
+        const projects = suggestionSource.value.projects ?? []
+        if (projects.some(({ prefix }) => prefix.toLowerCase() === exact.project.toLowerCase())) {
+            selectTask(typed)
+            return
+        }
+        const request = ++exactRequest
+        const draft = searchDraft.value
+        suggestionsOpen.value = false
+        let found: string | undefined
+        try {
+            // Every project: the ticket may have moved to one outside the filter.
+            const matches = (await props.taskSuggestions?.(taskLookupText.value)) ?? []
+            found = matches.find((task) => [task.id, ...(task.moved_from ?? [])].some((id) => isSameId(id, exact)))?.id
+        } catch {
+            // Without the project list either, nothing rules the ID out.
+            if (!projects.length) found = typed
+        }
+        if (request !== exactRequest || searchDraft.value !== draft) return
+        if (found) selectTask(found)
+        else applySearchDraft()
+    }
+
     function onSearchKeydown(event: KeyboardEvent) {
         if (suggestionsOpen.value && suggestions.value.length) {
             if (event.key === 'ArrowDown') {
@@ -266,7 +301,7 @@ export function useFilterSearch(options: {
             event.preventDefault()
             const exact = taskLookupText.value && parseTaskId(taskLookupText.value)
             if (exact && !suggestionNavigated.value) {
-                selectTask(`${exact.project}-${exact.number}`)
+                void openExactOrSearch(exact)
                 return
             }
             const highlighted =
@@ -307,6 +342,7 @@ export function useFilterSearch(options: {
     }
 
     onUnmounted(() => {
+        exactRequest += 1
         if (searchBlurTimer !== undefined) window.clearTimeout(searchBlurTimer)
     })
 

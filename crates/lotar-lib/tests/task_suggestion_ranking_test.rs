@@ -21,6 +21,17 @@ fn fixture() -> tempfile::TempDir {
 }
 
 fn suggest(query: &str, project: Option<&str>, limit: usize) -> Vec<String> {
+    suggestions(query, project, limit)
+        .iter()
+        .map(|item| {
+            assert_eq!(item.as_object().unwrap().len(), if item.get("moved_from").is_some() { 3 } else { 2 });
+            assert!(item["title"].is_string());
+            item["id"].as_str().unwrap().to_owned()
+        })
+        .collect()
+}
+
+fn suggestions(query: &str, project: Option<&str>, limit: usize) -> Vec<Value> {
     let mut api = ApiServer::new();
     lotar::routes::initialize(&mut api);
     let mut params = HashMap::from([("q".into(), query.into()), ("limit".into(), limit.to_string())]);
@@ -31,16 +42,7 @@ fn suggest(query: &str, project: Option<&str>, limit: usize) -> Vec<String> {
         api.handle_request(&HttpRequest { method: "GET".into(), path: "/api/tasks/suggest".into(), query: params, headers: HashMap::new(), body: Vec::new() });
     assert_eq!(response.status, 200);
     let body: Value = serde_json::from_slice(&response.body).unwrap();
-    body["data"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|item| {
-            assert_eq!(item.as_object().unwrap().len(), 2);
-            assert!(item["title"].is_string());
-            item["id"].as_str().unwrap().to_owned()
-        })
-        .collect()
+    body["data"].as_array().unwrap().clone()
 }
 
 #[test]
@@ -163,6 +165,10 @@ fn suggestion_id_parts_rank_alike_in_any_case() {
     for query in ["DEV-21", "dev-21"] {
         assert_eq!(&suggest(query, None, 20)[..5], ["WEB-7", "DEV-210", "DEV-2100", "DEV-2101", "DEV-2103"], "{query}");
     }
+    // It names its old IDs, so a caller can tell it from a text match (DEV-2468).
+    let found = suggestions("DEV-21", None, 2);
+    assert_eq!(found[0]["moved_from"], serde_json::json!(["DEV-21"]));
+    assert!(found[1].get("moved_from").is_none());
     for query in ["DEV-210", "DEV-21", "DEV-2", "DEV", "EV", "WEB-", "EB-7"] {
         assert_eq!(suggest(&query.to_lowercase(), None, 20), suggest(query, None, 20), "{query}");
     }

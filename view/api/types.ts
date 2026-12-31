@@ -164,6 +164,14 @@ export interface TaskRuntimeState {
     configured_status?: string
 }
 
+/** One match of `/api/tasks/suggest`. */
+export interface TaskSuggestion {
+    id: string
+    title: string
+    /** Earlier IDs of a moved task, oldest first. */
+    moved_from?: string[]
+}
+
 /**
  * A task. `GET /api/tasks/get`, SSE payloads and mutation responses send all
  * of it; `GET /api/tasks/list` rows (DEV-692, `TaskListRow` in

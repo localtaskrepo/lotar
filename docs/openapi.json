@@ -9669,6 +9669,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "moved_from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Earlier IDs of a task moved to another project, oldest first. Omitted when empty."
           }
         },
         "required": [

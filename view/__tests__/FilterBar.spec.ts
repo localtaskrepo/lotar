@@ -1175,6 +1175,81 @@ describe('FilterBar unified search and panel cleanup (DEV-98)', () => {
         expect(wrapper.emitted('task-selected')).toEqual([['AS-12'], ['AS-13']])
     })
 
+    describe('Enter on text shaped like an ID', () => {
+        type Match = { id: string; title: string; moved_from?: string[] }
+        async function enter(text: string, taskSuggestions: () => Promise<Match[]>, value = {}) {
+            const wrapper = render({ value, taskSuggestions }, true)
+            const search = wrapper.get('[data-testid="filter-search"]')
+            await search.setValue(text)
+            await flushPromises()
+            await search.trigger('keydown', { key: 'Enter' })
+            await flushPromises()
+            return { wrapper, search }
+        }
+
+        it('searches when no such project or ticket exists', async () => {
+            const { wrapper } = await enter('utf-8', async () => [{ id: 'AS-1', title: 'Read files as utf-8' }])
+            expect(wrapper.emitted('task-selected')).toBeUndefined()
+            expect(lastValue(wrapper).q).toBe('utf-8')
+            expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+        })
+
+        it('searches when the lookup is offline and the listed projects rule an ID out', async () => {
+            const { wrapper } = await enter('utf-8', () => Promise.reject(new Error('offline')))
+            expect(wrapper.emitted('task-selected')).toBeUndefined()
+            expect(lastValue(wrapper).q).toBe('utf-8')
+        })
+
+        it('applies the filters typed with the text', async () => {
+            const { wrapper } = await enter('priority:High utf-8', async () => [])
+            expect(wrapper.emitted('task-selected')).toBeUndefined()
+            expect(lastValue(wrapper)).toMatchObject({ q: 'utf-8', priority: 'High' })
+        })
+
+        it.each([
+            ['as-1', 'as-1'],
+            ['AS-0012', 'AS-12'],
+        ])('opens %s of a listed project without a lookup', async (text, id) => {
+            const { wrapper } = await enter(text, () => Promise.reject(new Error('offline')))
+            expect(wrapper.emitted('task-selected')).toEqual([[id]])
+        })
+
+        it.each(['OLD-3', 'old-3', 'OLD-003'])('opens a moved ticket by %s, its old project gone', async (text) => {
+            const lookup = vi.fn(async () => [{ id: 'FA-7', title: 'Moved', moved_from: ['OLD-3'] }])
+            const { wrapper } = await enter(text, lookup, { project: 'AS' })
+            expect(wrapper.emitted('task-selected')).toEqual([['FA-7']])
+            // It may have moved to a project outside the filter.
+            expect(lookup).toHaveBeenLastCalledWith(text)
+        })
+
+        it('opens an exact ID when neither the projects nor the lookup answer', async () => {
+            projectState.projectsRef!.value = []
+            const { wrapper } = await enter('AS-12', () => Promise.reject(new Error('offline')))
+            expect(wrapper.emitted('task-selected')).toEqual([['AS-12']])
+        })
+
+        it('drops the answer once the text changed', async () => {
+            let answer: (matches: Match[]) => void = () => {}
+            const { wrapper, search } = await enter('OLD-3', () => new Promise((resolve) => (answer = resolve)))
+            const late = answer
+            await search.setValue('other')
+            late([{ id: 'FA-7', title: 'Moved', moved_from: ['OLD-3'] }])
+            await flushPromises()
+            expect(wrapper.emitted('task-selected')).toBeUndefined()
+            expect(lastValue(wrapper).q).toBe('other')
+        })
+
+        it('lets an arrow-key choice win', async () => {
+            const wrapper = render({ taskSuggestions: async () => [{ id: 'AS-1', title: 'utf-8' }] }, true)
+            const search = wrapper.get('[data-testid="filter-search"]')
+            await search.setValue('utf-8')
+            await flushPromises()
+            await search.trigger('keydown', { key: 'ArrowDown' })
+            await search.trigger('keydown', { key: 'Enter' })
+            expect(wrapper.emitted('task-selected')).toEqual([['AS-1']])
+        })
+    })
+
     it('keeps grammar completion authoritative when values load after an equivalent parent echo', async () => {
         const taskSuggestions = vi.fn(async () => [{ id: 'AS-12', title: 'Wrong candidate' }])
         const wrapper = render({ value: { project: 'AS', q: 'repair' }, types: [], taskSuggestions }, true)

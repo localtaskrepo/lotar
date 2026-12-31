@@ -129,6 +129,7 @@ import type {
     TaskValuesDTO,
     ServerCapabilities,
     TaskCommentUpdateRequest,
+    TaskSuggestion,
 } from './types'
 import { showToast } from '../components/toast'
 import { features } from '../features/registry'
@@ -460,7 +461,7 @@ export const api = {
     ): Promise<Array<{ commit: string; author: string; email: string; date: string; message: string }>> {
         return get('/api/tasks/history', { id, limit })
     },
-    suggestTasks(q: string, project?: string, limit = 20): Promise<Array<{ id: string; title: string }>> {
+    suggestTasks(q: string, project?: string, limit = 20): Promise<TaskSuggestion[]> {
         return get('/api/tasks/suggest', { q, project, limit })
     },
     taskValues(project?: string): Promise<TaskValuesDTO> {

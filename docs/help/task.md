@@ -423,6 +423,9 @@ review instead of choosing a cycle edge or parent automatically.
 The full page uses one shared search for text, structured filters, and task
 lookup by ID or title. Choose a task suggestion or press Enter on an exact ID to
 explore one task and its connections; ordinary text searches more broadly.
+An exact ID names a listed project (`SHOP-1`, also typed `shop-1` or `SHOP-001`)
+or an existing ticket, also by the ID it had before it moved. Other text of that
+shape, such as `utf-8`, is searched and opens no ticket.
 Typing an exact full ID or a unique numeric ID highlights its visible match
 without requiring a suggestion click, navigation, or dismissal of completions.
 Ambiguous numeric matches are not chosen arbitrarily. Shared task suggestions

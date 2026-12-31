@@ -3,13 +3,17 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-31T05:40:37.819558+00:00
-modified: 2026-12-31T05:41:17.655981+00:00
+modified: 2026-12-31T06:32:28.008302+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2471
+comments:
+- date: 2026-12-31T06:32:28.008302+00:00
+  author: automation
+  text: The fix agent's job job-20261231T063207.243Z-24 failed (lotar agent logs job-20261231T063207.243Z-24); @fix-retry retries it on branch .
 description: |-
   In the web UI, the Enter that confirms a word in a Japanese, Chinese or Korean input method also submits the field. The half-typed text is searched for or saved as a tag.
 
@@ -36,6 +40,7 @@ description: |-
 tags:
 - web
 - spare
+- fix-retried
 history:
 - at: 2026-12-31T05:40:47.237462+00:00
   actor: claude
@@ -53,3 +58,13 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T06:32:08.927300+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: web, spare
+    new: web, spare, fix-retried
+fix_provider: claude

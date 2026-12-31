@@ -95,7 +95,7 @@ Tasks
 - POST /api/tasks/comment/restore ({ id, index }) -> { data: TaskDTO }; clears `deleted_at`, with a history entry; an answer is refused (400) while another answer to its question exists
 - GET  /api/tasks/history?id=ID[&limit=N] -> { data: commits }; git commits that changed the task file, newest first; all of them without `limit`, and a `limit` that is not a number of 1 or more returns 400
 - GET  /api/tasks/timeline?id=ID[&project=PREFIX][&threads=true] -> { data: TaskTimeline }; changes, comments, commits of the task file or naming its ID and agent jobs, oldest first, each entry with a `kind` (`change`, `comment`, `commit`, `job`); `threads=true` adds each job's whole `thread`
-- GET  /api/tasks/suggest?q=TEXT[&project=PREFIX][&limit=N] -> { data: suggestions }; tasks whose ID or text match, best match first, for pickers; 20 without `limit`, which has no upper bound (100 returns up to 100), and a `limit` that is not a number of 1 or more returns 400
+- GET  /api/tasks/suggest?q=TEXT[&project=PREFIX][&limit=N] -> { data: [{ id, title, moved_from? }] }; `moved_from` lists the earlier IDs of a moved task; tasks whose ID or text match, best match first, for pickers; 20 without `limit`, which has no upper bound (100 returns up to 100), and a `limit` that is not a number of 1 or more returns 400
 - GET  /api/tasks/values[?project=PREFIX] -> { data: TaskValuesDTO }; the distinct people, tags and custom field values of the project's active tasks (all projects without `project`), for suggestions without loading whole tasks
 - GET  /api/tasks/export -> the filtered task list as a file; takes the same filters as `/api/tasks/list`
 - POST /api/tasks/references/link/add | /link/remove and /code/add | /code/remove -> add or remove a link or code reference

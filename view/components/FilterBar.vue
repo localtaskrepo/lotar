@@ -279,6 +279,7 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import type { TaskSuggestion } from '../api/types'
 import { useFilterChips } from '../composables/filter-bar/useFilterChips'
 import { useFilterFields } from '../composables/filter-bar/useFilterFields'
 import { useFilterPersistence } from '../composables/filter-bar/useFilterPersistence'
@@ -316,7 +317,7 @@ const props = withDefaults(
     showOrder?: boolean
     enableDueSoon?: boolean
     enableRecent?: boolean
-    taskSuggestions?: (query: string, project?: string) => Promise<Array<{ id: string; title: string }>>
+    taskSuggestions?: (query: string, project?: string) => Promise<TaskSuggestion[]>
   }>(),
   {
     showStatus: true,

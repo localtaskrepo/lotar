@@ -272,7 +272,16 @@ pub(super) fn register(api_server: &mut ApiServer) {
         } else {
             TaskService::suggest(&storage, &q, project, limit)
         };
-        let list = tasks.into_iter().map(|(id, t)| json!({"id": id, "title": t.title()})).collect::<Vec<_>>();
+        let list = tasks
+            .into_iter()
+            .map(|(id, t)| {
+                let mut item = json!({"id": id, "title": t.title()});
+                if !t.task.moved_from.is_empty() {
+                    item["moved_from"] = json!(t.task.moved_from);
+                }
+                item
+            })
+            .collect::<Vec<_>>();
         ok_json(200, json!({"data": list}))
     });
 

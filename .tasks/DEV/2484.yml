@@ -1,15 +1,21 @@
 title: 'lotar show --fields: print only a ticket''s status, assignee, tags and other fields, so agents stop grepping them out'
-status: Todo
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-31T06:17:38.352872+00:00
-modified: 2026-12-31T06:18:49.829278+00:00
+modified: 2026-12-31T06:33:52.241596+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-2479
+comments:
+- date: 2026-12-31T06:32:24.310171+00:00
+  author: automation
+  text: The fix agent's job job-20261231T061851.676Z-15 failed (lotar agent logs job-20261231T061851.676Z-15); @fix-retry retries it on branch .
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7edd8f0a4ee0ca01ab8e1a3b2d54f725c7aaa726363ab47826760ec16edb8e2a
 description: |-
   Agents often need only a ticket's state: after a change, or to see whether another ticket has moved. No `lotar show` option prints just that, so they print the whole ticket and filter it with `grep`. The filter depends on the text layout, also catches comment lines that contain "Status", and hides an error when stderr is dropped.
 
@@ -32,6 +38,7 @@ description: |-
   - [ ] `docs/help/task.md` and the option help describe it, next to the `lotar list 'id:…'` hint. Tests cover text, JSON, several IDs with one missing, and the refused combinations.
 tags:
 - spare
+- fix-retried
 history:
 - at: 2026-12-31T06:17:44.083320+00:00
   actor: claude
@@ -49,3 +56,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T06:32:17.239073+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: spare
+    new: spare, fix-retried
+- at: 2026-12-31T06:33:47.354128+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:33:52.241596+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7edd8f0a4ee0ca01ab8e1a3b2d54f725c7aaa726363ab47826760ec16edb8e2a
+fix_provider: claude

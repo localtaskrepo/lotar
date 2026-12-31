@@ -3,10 +3,14 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-31T06:18:57.610717+00:00
-modified: 2026-12-31T06:19:03.586522+00:00
+modified: 2026-12-31T06:33:01.373057+00:00
 effort: 1.68pt
+comments:
+- date: 2026-12-31T06:33:01.373057+00:00
+  author: automation
+  text: The fix agent's job job-20261231T061905.262Z-16 failed (lotar agent logs job-20261231T061905.262Z-16); @fix-retry retries it on branch .
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -18,6 +22,7 @@ description: |-
 tags:
 - spare-pass
 - spare
+- fix-retried
 custom_fields:
   finding: spare-pass:2026-12-29:lotar-friction:@localtaskrepo_lotar:8
   provider: claudeAgent
@@ -43,3 +48,13 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T06:32:57.757035+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: spare-pass, spare
+    new: spare-pass, spare, fix-retried
+fix_provider: claude

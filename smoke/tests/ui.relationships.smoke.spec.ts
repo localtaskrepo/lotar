@@ -1096,6 +1096,52 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
         }
     });
 
+    it('searches ID-shaped text on Enter and still opens tickets by their exact or old ID', async ({ expect }) => {
+        const { workspace, source } = await fixture();
+        try {
+            const text = await workspace.addTask('Read files as utf-8');
+            const moved = await workspace.addTask('Moved fixture');
+            const file = relative(workspace.root, workspace.getTaskFilePath(moved.id));
+            const yaml = parse(await workspace.readTaskYaml(moved.id));
+            await workspace.runLotar(['task', 'relationships', 'add', text.id, source.id, '--kind', 'depends-on']);
+            // Its old project is gone, so only the ticket itself knows the old ID.
+            await workspace.write(file, stringify({ ...yaml, moved_from: ['OLD-3'] }));
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/dependencies?project=REL`, async (page) => {
+                    const search = page.getByTestId('filter-search');
+                    const suggestions = page.locator('[role="listbox"]');
+                    const param = (name: string) => new URL(page.url()).searchParams.get(name);
+                    await search.fill('utf-8');
+                    await expect.poll(() => suggestions.getByRole('option').first().textContent()).toContain(text.id);
+                    await search.press('Enter');
+                    await expect.poll(() => suggestions.count()).toBe(0);
+                    await expect.poll(() => param('q')).toBe('utf-8');
+                    await expect
+                        .poll(() => page.locator(`.dependency-node[data-task-id="${text.id}"]`).count())
+                        .toBe(1);
+                    expect(param('root')).toBeNull();
+                    expect(await page.locator('[data-task-id="utf-8"]').count()).toBe(0);
+
+                    await search.fill('old-3');
+                    await search.press('Enter');
+                    await expect.poll(() => param('root')).toBe(moved.id);
+
+                    await search.fill(source.id.toLowerCase());
+                    await search.press('Enter');
+                    await expect.poll(() => param('root')).toBe(source.id.toLowerCase());
+                    await expect
+                        .poll(() => page.locator(`.dependency-selected[data-task-id="${source.id}"]`).count())
+                        .toBe(1);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('restores saved shared filters into Board and Calendar result requests on unscoped routes', async ({
         expect,
     }) => {

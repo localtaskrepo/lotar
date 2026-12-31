@@ -3,13 +3,17 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-31T05:40:42.032539+00:00
-modified: 2026-12-31T05:41:20.621509+00:00
+modified: 2026-12-31T06:33:07.440243+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2471
+comments:
+- date: 2026-12-31T06:33:07.440243+00:00
+  author: automation
+  text: The fix agent's job job-20261231T063303.998Z-26 failed (lotar agent logs job-20261231T063303.998Z-26); @fix-retry retries it on branch .
 description: |-
   The web sprint form accepts lengths the server and CLI refuse, reads only part of the text, and saves an end date the user didn't ask for, without a message.
 
@@ -38,6 +42,7 @@ description: |-
 tags:
 - web
 - spare
+- fix-retried
 history:
 - at: 2026-12-31T05:40:52.243555+00:00
   actor: claude
@@ -55,3 +60,13 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T06:33:05.645775+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: web, spare
+    new: web, spare, fix-retried
+fix_provider: claude
