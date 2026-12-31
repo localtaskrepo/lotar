@@ -485,7 +485,7 @@ import { useTaskPanelLifecycle } from '../composables/task-panel/useTaskPanelLif
 import { useTaskPanelSprintAssignment } from '../composables/task-panel/useTaskPanelSprintAssignment'
 import { useTaskPanelProjectConfig } from '../composables/task-panel/useTaskPanelProjectConfig'
 import { useTaskPanelSync } from '../composables/task-panel/useTaskPanelSync'
-import { extractUrlsFromText } from '../utils/taskAttachments'
+import { extractUrlsFromText } from '../utils/textLinks'
 import { isDeletedTask, projectPrefixOfTaskId } from '../utils/text'
 import { setTaskPanelCommands } from '../composables/useTaskPanelController'
 import { provideFileProject } from '../composables/useFileViewer'

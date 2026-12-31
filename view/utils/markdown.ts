@@ -59,6 +59,14 @@ const TARGET_END = 'lotarTargetEnd'
 type Compile = ReturnType<typeof compile>
 type HtmlExtension = NonNullable<Options['htmlExtensions']>[number]
 
+function parseMarkdown(source: string) {
+    return postprocess(
+        parse({ extensions: [gfm()] })
+            .document()
+            .write(preprocess()(source, undefined, true)),
+    )
+}
+
 /**
  * micromark's own steps, with `attachment:` targets resolved between parsing
  * and compiling. micromark blanks unknown URL schemes; the resolved
@@ -78,12 +86,7 @@ function markdownToHtml(source: string, resolve: RenderMarkdownOptions['resolveA
         },
     } as HtmlExtension
 
-    const events = postprocess(
-        parse({ extensions: [gfm()] })
-            .document()
-            .write(preprocess()(source, undefined, true)),
-    )
-    const withTargetEnds = events.flatMap((event) => {
+    const withTargetEnds = parseMarkdown(source).flatMap((event) => {
         const [kind, token, context] = event
         const endsTarget =
             kind === 'exit' &&
@@ -91,6 +94,47 @@ function markdownToHtml(source: string, resolve: RenderMarkdownOptions['resolveA
         return endsTarget ? [['exit', { ...token, type: TARGET_END }, context], event] : [event]
     }) as Parameters<Compile>[0]
     return compile({ htmlExtensions: [gfmHtml(), resolveTargets] })(withTargetEnds)
+}
+
+// Text that micromark splits at every possible mark; neighbours belong together.
+const TEXT_TOKENS = new Set<string>(['data', 'characterEscape', 'characterReference'])
+const WHOLE_TOKENS = new Set<string>([
+    'literalAutolinkHttp',
+    'autolinkProtocol',
+    'codeTextData',
+    'codeFlowValue',
+    'htmlTextData',
+    'htmlFlowData',
+])
+const LABEL_TOKENS = new Set<string>(['label', 'definitionLabel'])
+
+/**
+ * The pieces of a Markdown source that can hold an address, in order and
+ * without Markdown marks: prose, link targets, code and HTML. The text of a
+ * link is left out, since its target is the address.
+ */
+export function markdownAddressSources(source: string): string[] {
+    const pieces: string[] = []
+    let labelDepth = 0
+    let targetDepth = 0
+    let textEnd = -1
+    for (const [kind, token, context] of parseMarkdown(source)) {
+        const step = kind === 'enter' ? 1 : -1
+        if (LABEL_TOKENS.has(token.type)) labelDepth += step
+        // An image in a link's text has a target of its own.
+        if (token.type === 'resource') targetDepth += step
+        if (kind === 'exit' || labelDepth > targetDepth) continue
+
+        if (WHOLE_TOKENS.has(token.type)) {
+            pieces.push(context.sliceSerialize(token))
+        } else if (TEXT_TOKENS.has(token.type)) {
+            const text = context.sliceSerialize(token).slice(token.type === 'characterEscape' ? 1 : 0)
+            if (token.start.offset === textEnd) pieces[pieces.length - 1] += text
+            else pieces.push(text)
+            textEnd = token.end.offset
+        }
+    }
+    return pieces
 }
 
 export function renderMarkdownToHtml(source: string, options: RenderMarkdownOptions = {}): string {

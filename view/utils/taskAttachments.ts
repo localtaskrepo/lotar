@@ -105,6 +105,23 @@ export function linkDisplayName(rawUrl: string): string {
     }
 }
 
+/** Cut punctuation after an address; a closing bracket stays when its opening one is in the address. */
+function trimTrailingPunctuation(value: string): string {
+    const count = (character: string) => value.split(character).length - 1
+    const unopened: Record<string, number> = {
+        ')': count(')') - count('('),
+        ']': count(']') - count('['),
+    }
+    let end = value.length
+    for (; end > 0; end -= 1) {
+        const last = value.charAt(end - 1)
+        const extra = unopened[last]
+        if (extra === undefined ? !',.;!?'.includes(last) : extra <= 0) break
+        if (extra !== undefined) unopened[last] = extra - 1
+    }
+    return value.slice(0, end)
+}
+
 /** Accept only absolute http(s) URLs, trimming wrappers and trailing punctuation. */
 export function normalizeUrlCandidate(candidate: string): string | null {
     let value = (candidate || '').trim()
@@ -114,8 +131,7 @@ export function normalizeUrlCandidate(candidate: string): string | null {
         value = value.slice(1, -1).trim()
     }
 
-    // Strip common trailing punctuation after paste.
-    value = value.replace(/[),.;!?]+$/, '')
+    value = trimTrailingPunctuation(value)
 
     if (!/^https?:\/\//i.test(value)) return null
     try {
@@ -124,25 +140,6 @@ export function normalizeUrlCandidate(candidate: string): string | null {
         return null
     }
     return value
-}
-
-/** Unique normalized http(s) URLs mentioned in free text, in order. */
-export function extractUrlsFromText(text: string): string[] {
-    const raw = (text || '').trim()
-    if (!raw) return []
-
-    const matches = raw.match(/https?:\/\/[^\s<>"]+/gi) ?? []
-    const out: string[] = []
-    const seen = new Set<string>()
-    for (const match of matches) {
-        const normalized = normalizeUrlCandidate(match)
-        if (!normalized) continue
-        const key = normalized.trim()
-        if (seen.has(key)) continue
-        seen.add(key)
-        out.push(key)
-    }
-    return out
 }
 
 export function extractDroppedUrls(event: DragEvent): string[] {
