@@ -27,8 +27,8 @@ describe('OpenQuestion (DEV-1442)', () => {
         const withPicture = { ...question, text: `Which mark?\n\n![Mark A](attachment:${stored})` }
         const wrapper = mount(OpenQuestion, { props: { task: { id: 'A-1', open_question: withPicture } } })
         await wrapper.get('[data-testid="open-question-toggle"]').trigger('click')
-        expect(wrapper.find('img').attributes('src')).toContain(
-            '/api/attachments/h/0123456789abcdef0123456789abcdef/mark-a.png',
-        )
+        // The Markdown renderer loads on demand (DEV-2495).
+        const picture = await vi.waitFor(() => wrapper.get('img'))
+        expect(picture.attributes('src')).toContain('/api/attachments/h/0123456789abcdef0123456789abcdef/mark-a.png')
     })
 })

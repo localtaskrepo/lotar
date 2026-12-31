@@ -13,7 +13,7 @@
       <span class="open-question__summary">{{ summary }}</span>
     </UiButton>
     <div v-if="expanded" class="open-question__body">
-      <MarkdownContent :source="prompt" :attachment-task-id="task.id" class="open-question__prompt" />
+      <LazyMarkdownContent :source="prompt" :attachment-task-id="task.id" class="open-question__prompt" />
       <QuestionPrompt
         v-if="question.question"
         :spec="question.question"
@@ -35,7 +35,7 @@ import { errorMessage } from '../utils/errors'
 import { lastOpenQuestion, questionPrompt } from '../utils/questions'
 import { projectOf } from '../utils/text'
 import IconGlyph from './IconGlyph.vue'
-import MarkdownContent from './MarkdownContent.vue'
+import LazyMarkdownContent from './LazyMarkdownContent.vue'
 import QuestionPrompt from './QuestionPrompt.vue'
 import UiButton from './UiButton.vue'
 import { showToast } from './toast'

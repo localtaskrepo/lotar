@@ -64,7 +64,7 @@
           No preview for this file type. <a :href="downloadUrl" download>Download it</a> instead.
         </p>
         <div v-else-if="showRendered" class="file-viewer__markdown">
-          <MarkdownContent :source="content.text" :file-base="directory" />
+          <LazyMarkdownContent :source="content.text" :file-base="directory" />
         </div>
         <div v-else class="file-viewer__code" :style="{ '--file-viewer-gutter': `${String(lines.length).length}ch` }">
           <div
@@ -97,7 +97,7 @@ import { provideFileProject, useFileViewer } from '../composables/useFileViewer'
 import { fileDirectory, type FileLocation } from '../utils/fileReferences'
 import { highlightLines, languageForPath } from '../utils/highlight'
 import IconGlyph from './IconGlyph.vue'
-import MarkdownContent from './MarkdownContent.vue'
+import LazyMarkdownContent from './LazyMarkdownContent.vue'
 import UiButton from './UiButton.vue'
 import UiLoader from './UiLoader.vue'
 import UiModal from './UiModal.vue'

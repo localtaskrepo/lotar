@@ -1,11 +1,11 @@
 title: 'Nobody knows what used up the Mac''s 4000 processes on 2026-12-31 at 06:32 UTC: log the biggest process families when a start is refused'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-31T06:58:32.552540+00:00
-modified: 2026-12-31T09:06:28.841774+00:00
+modified: 2026-12-31T09:16:07.957040+00:00
 relationships:
   depends_on:
   - DEV-2486
@@ -25,6 +25,38 @@ comments:
     - **Plan:** in `start_patiently` (`crates/lotar-core/src/utils/spawn.rs`), when a start is first refused, count the user's processes by program with `sysinfo` and add the total and the top few to the warning. `sysinfo` is so far a dependency of `lotar-agent` only, so `lotar-core` gets it too. A test covers the counting and the text.
   report:
     next: 'When DEV-2486 is on main: add the process count and top programs to its warning in spawn.rs'
+- date: 2026-12-31T09:15:36.753872+00:00
+  author: claude
+  text: |-
+    **When a job's start is refused, the warning now says how many processes you have and which programs are most common.**
+
+    - **Example:** `No free process to start git: the user's process limit is reached (3988 of 4000 processes: 3307 bash, 210 node, …); trying again for up to 600s`. It names the top five programs.
+    - **How:** `crates/lotar-core/src/utils/process_limit.rs` reads the list with `sysinfo`, without starting a process. `sysinfo` was already used by `lotar-agent`; `lotar-core` now uses it too.
+    - **Tried at a real limit:** under `ulimit -S -u 1` the list was still read and the warning printed. The refused start itself was simulated.
+    - **Limits:** on macOS, processes that ended but were never cleaned up are missing from the count. A count well below the limit points to those. Only starts that wait for a free process (DEV-2486) print the warning, as before.
+    - **Source of 2026-12-31:** found earlier, see comment 1 and [STD-1693](https://standards.pyxzl.net/task/STD-1693).
+    - **Commit:** the sandbox can't sign, so the changes are staged on `agent/DEV-2491` and lotar commits them when this job ends. They merge cleanly with `main`.
+  report:
+    checks:
+    - command: cargo clippy (npm run lint:backend)
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox blocks uv's cache; no workflow file changed
+    - command: gate.ts pre-commit
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    - command: cargo nextest run -p lotar-core
+      result: failed
+      reason: 327 of 329 passed; the 2 git::timeout_tests need ps, which the sandbox refuses
+    - command: nextest dev2492_process_limit_test, agent_safety_test and 2 process limit tests of lotar-agent
+      result: failed
+      reason: 65 of 69 passed; 4 agent_safety_test::git_required orphan tests stop on Operation not permitted in the sandbox
+    next: 'Merge: its full suite runs the 6 tests the sandbox stopped'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
@@ -39,7 +71,7 @@ description: |-
 
   ## Done when
 
-  - [ ] When a start is refused, the warning names how many processes the user has and the most common programs (read without starting a process: `sysinfo` is a dependency already).
+  - [x] When a start is refused, the warning names how many processes the user has and the most common programs (read without starting a process: `sysinfo` is a dependency already).
   - [x] The next occurrence, or the logs of 2026-12-31, name the source, and a ticket in its repo covers it.
 tags:
 - health
@@ -102,4 +134,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
+- at: 2026-12-31T09:15:36.393099+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T09:16:07.957040+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

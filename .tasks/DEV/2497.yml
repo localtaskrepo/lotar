@@ -1,11 +1,11 @@
 title: 'Open question on a task row or board card: its one-line summary shows Markdown marks such as **bold**'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-31T08:53:16.346514+00:00
-modified: 2026-12-31T09:11:47.170695+00:00
+modified: 2026-12-31T09:12:01.076556+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -303,4 +303,13 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-31T09:12:01.076556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
 fix_provider: claude

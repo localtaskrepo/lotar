@@ -24,7 +24,8 @@ function readCargoVersion(): string {
 const CARGO_VERSION = readCargoVersion();
 
 // DEV-274: pages load on demand; DEV-992: so does the global task panel;
-// DEV-1084: so do markdown charts (Chart.js). The entry chunk (~506 kB) holds
+// DEV-1084: so do markdown charts (Chart.js); DEV-2495: and the Markdown
+// renderer (LazyMarkdownContent.vue). The entry chunk (~421 kB) holds
 // the default Tasks page and the app shell. Keep the warning close above it so
 // growth stays visible.
 const CHUNK_SIZE_WARNING_KB = 520;

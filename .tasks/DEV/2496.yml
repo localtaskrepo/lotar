@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T07:56:30.244696+00:00
-modified: 2026-12-31T07:57:16.674216+00:00
+modified: 2026-12-31T09:14:09.940404+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -30,6 +31,7 @@ description: |-
   - [ ] The repo's checks pass.
 tags:
 - agent-jobs
+- spare
 history:
 - at: 2026-12-31T07:57:12.477492+00:00
   actor: claude
@@ -41,3 +43,14 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-31T09:14:08.080487+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, spare
+- at: 2026-12-31T09:14:09.940404+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

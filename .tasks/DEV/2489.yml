@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T06:47:42.226300+00:00
-modified: 2026-12-31T08:31:16.721617+00:00
+modified: 2026-12-31T09:16:33.669599+00:00
 relationships:
   depends_on:
   - DEV-2467
@@ -65,6 +65,40 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T082501.655Z-24
+- date: 2026-12-31T09:16:31.091372+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2489` is in `main`.
+
+    - Rebased `agent/DEV-2489` onto `main` (`ce2dc001cdf9`): `cdb4ab507198`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 32 min on `cdb4ab507198`: https://github.com/localtaskrepo/lotar/actions/runs/52933110817
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2489` onto `main` (`8a526a83371f`): `9bec264a0e03`
+    - The CI run passed on `cdb4ab507198`, and the rebase onto `main` was clean: `9bec264a0e03` landed without a new run
+    - Fast-forwarded `main` to `9bec264a0e03`
+    - Amended the pending `.tasks` changes into the merged commit: `10c1bc3b5796`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2497.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[config-init:tags-spaces]`
+  report:
+    commits:
+    - hash: 10c1bc3b5
+      what: 'DEV-2489 config init --tags ''High, Low'' keeps the spaces and empty entries: the saved tag '' Low'' can''t be used'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933110817, on `cdb4ab507198` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933110817, on `cdb4ab507198` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933110817, on `cdb4ab507198` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A526f4c9d428e35018c70c7598e96959e5b4c8d5045f5c201290bda5022e9a32c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa76e46bb661c5d3a0fdcf6d7989d174d503c45da3d9af65627243899101d3401
@@ -89,6 +123,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: config-init:tags-spaces
 history:
@@ -156,4 +191,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-31T09:16:33.669599+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude
