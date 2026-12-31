@@ -152,6 +152,41 @@ fn worker_keeps_its_path_when_login_shell_output_stays_open() {
     assert!(path.ends_with(":/usr/bin:/bin") && !path.contains("/login-only"), "job PATH {path}");
 }
 
+/// Sets the soft limit on the user's processes and returns the one before.
+#[cfg(target_vendor = "apple")]
+fn set_process_limit(soft: libc::rlim_t) -> libc::rlim_t {
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: both calls only use the struct above, which outlives them.
+    unsafe {
+        assert_eq!(libc::getrlimit(libc::RLIMIT_NPROC, &raw mut limit), 0);
+        let before = std::mem::replace(&mut limit.rlim_cur, soft);
+        assert_eq!(libc::setrlimit(libc::RLIMIT_NPROC, &raw const limit), 0);
+        before
+    }
+}
+
+/// DEV-2486: at the user's process limit every git of the worktree setup
+/// failed with os error 35, and so did the job. macOS only: Linux counts
+/// threads too, so the job's own thread couldn't start.
+#[cfg(target_vendor = "apple")]
+#[test]
+fn a_job_waits_for_a_free_process_to_set_up_its_worktree() {
+    common::require_git();
+    let (fixture, ticket) = setup("touch \"$LOTAR_TASKS_DIR/../executed\"", true);
+    let before = set_process_limit(1);
+    let refused = Command::new("true").spawn().map(|_| ()).unwrap_err();
+    let job = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+    sleep(Duration::from_secs(2));
+    let waiting = AgentJobService::get_job(&job.id).unwrap();
+    set_process_limit(before);
+    wait_idle();
+    assert_eq!(refused.raw_os_error(), Some(libc::EAGAIN));
+    assert_ne!(waiting.status, "failed", "{:?}", waiting.last_message);
+    let job = AgentJobService::get_job(&job.id).unwrap();
+    assert_eq!(job.status, "completed", "{:?}", job.last_message);
+    assert!(fixture.get_temp_path().join("executed").exists());
+}
+
 #[test]
 fn enabled_worktree_without_repository_fails_closed() {
     let (fixture, ticket) = setup("touch \"$LOTAR_TASKS_DIR/../executed-in-main\"", false);

@@ -2610,14 +2610,11 @@ fn run_and_wait(
     not_started: impl FnOnce(std::io::Error) -> LoTaRError,
 ) -> LoTaRResult<(String, Option<std::process::ExitStatus>)> {
     use crate::services::process_runner::{Ended, ProcessRunner};
+    let running =
+        ProcessRunner::new(cmd).tail(ASYNC_STDERR_LOG_LIMIT).poll(std::time::Duration::from_millis(20)).drain_wait(timeout).spawn().map_err(not_started)?;
+    // From here: the start may have waited for a free process (DEV-2486).
     let deadline = Instant::now() + timeout;
-    let finished = ProcessRunner::new(cmd)
-        .tail(ASYNC_STDERR_LOG_LIMIT)
-        .poll(std::time::Duration::from_millis(20))
-        .drain_wait(timeout)
-        .spawn()
-        .map_err(not_started)?
-        .wait(|_| (Instant::now() >= deadline).then_some(()))?;
+    let finished = running.wait(|_| (Instant::now() >= deadline).then_some(()))?;
     let out = finished.stdout.snapshot();
     let err = finished.stderr.snapshot();
     for text in [&out, &err] {

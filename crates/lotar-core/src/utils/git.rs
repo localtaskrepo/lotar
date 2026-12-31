@@ -153,8 +153,7 @@ impl GitCommand {
     }
 
     fn output_for(&mut self, timeout: Duration) -> std::io::Result<Output> {
-        let deadline = Instant::now() + timeout;
-        self.output_until(timeout, || Instant::now() >= deadline)
+        self.output_until(timeout, expires_after(timeout))
     }
 
     fn output_until(&mut self, timeout: Duration, expired: impl FnMut() -> bool) -> std::io::Result<Output> {
@@ -272,8 +271,15 @@ pub fn common_dir(dir: &Path) -> Option<PathBuf> {
 /// covers the output as well: a command that exits while a process it started
 /// keeps stdout or stderr open has not finished.
 pub fn output_within(command: &mut Command, timeout: Duration) -> std::io::Result<Output> {
-    let deadline = Instant::now() + timeout;
-    output_until(command, timeout, || Instant::now() >= deadline, kill_process_group)
+    output_until(command, timeout, expires_after(timeout), kill_process_group)
+}
+
+/// Whether `timeout` has passed since the first call, which is made once the
+/// child runs: a wait for a free process to start it in doesn't count
+/// (DEV-2486).
+fn expires_after(timeout: Duration) -> impl FnMut() -> bool {
+    let mut deadline = None;
+    move || Instant::now() >= *deadline.get_or_insert_with(|| Instant::now() + timeout)
 }
 
 /// [`output_within`] with the clock passed in: `expired` answers whether

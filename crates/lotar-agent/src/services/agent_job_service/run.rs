@@ -164,6 +164,12 @@ fn take_threads_provider(
     ThreadsProvider::Taken(provider)
 }
 
+/// How long a job waits for a free process when the user's process limit is
+/// reached: its worktree setup, its merge steps and its end rules' commands
+/// failed within milliseconds, and each such job used up a step of a retry
+/// chain (DEV-2486).
+const PROCESS_WAIT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,
@@ -179,6 +185,8 @@ pub(super) fn run_job(
     mut user_prompt: String,
     config: ResolvedConfig,
 ) {
+    // First, so that it outlives the end rules the guards below may run.
+    let _patience = crate::utils::spawn::StartPatience::up_to(PROCESS_WAIT);
     update_job(&job_id, |state| state.worker_running = true);
     let _ends_here = EndsInOwnProcess { tasks_dir: &tasks_dir, ticket_id: &ticket_id };
     let mut slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };

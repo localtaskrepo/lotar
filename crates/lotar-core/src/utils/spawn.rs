@@ -8,15 +8,89 @@
 //! lock harnessmux starts the agents with (DEV-2324): a start that hangs holds
 //! the others up for 5 seconds at most, then they go on without the lock.
 //! Linux and Windows have no such gap and start without a lock.
+//!
+//! At the user's process limit the system refuses a start with `EAGAIN`
+//! ("Resource temporarily unavailable", os error 35 on macOS). A thread that
+//! holds a [`StartPatience`] waits for a free process instead (DEV-2486).
 
+use std::cell::Cell;
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
+use std::time::{Duration, Instant};
+
+/// How long a refused start waits before it is tried again.
+const START_RETRY: Duration = if cfg!(test) { Duration::from_millis(10) } else { Duration::from_secs(1) };
+
+#[derive(Clone, Copy)]
+struct Patience {
+    limit: Duration,
+    /// When the first of the starts refused since the last successful one was
+    /// refused: calls in a row share one `limit`.
+    refused_since: Option<Instant>,
+}
+
+thread_local! {
+    static PATIENCE: Cell<Option<Patience>> = const { Cell::new(None) };
+}
+
+/// While it lives, a process this thread can't start for want of a free
+/// process slot is tried again for up to the limit. Other threads fail at
+/// once, so a web request never hangs on it.
+#[must_use]
+pub struct StartPatience {
+    outer: Option<Patience>,
+    /// Belongs to the thread that made it.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl StartPatience {
+    pub fn up_to(limit: Duration) -> Self {
+        Self { outer: PATIENCE.replace(Some(Patience { limit, refused_since: None })), _thread: std::marker::PhantomData }
+    }
+}
+
+impl Drop for StartPatience {
+    fn drop(&mut self) {
+        PATIENCE.set(self.outer);
+    }
+}
+
+/// Runs `start` again while the system has no process to spare and this
+/// thread's [`StartPatience`] lasts.
+fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    loop {
+        let result = start();
+        let Some(patience) = PATIENCE.get() else { return result };
+        // `WouldBlock` is `EAGAIN`: no process was started.
+        if !result.as_ref().is_err_and(|err| err.kind() == std::io::ErrorKind::WouldBlock) {
+            PATIENCE.set(Some(Patience { refused_since: None, ..patience }));
+            return result;
+        }
+        let since = patience.refused_since.unwrap_or_else(|| {
+            eprintln!(
+                "[lotar][warn] No free process to start {}: the user's process limit is reached; trying again for up to {}s",
+                program.to_string_lossy(),
+                patience.limit.as_secs()
+            );
+            Instant::now()
+        });
+        PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience }));
+        if since.elapsed() >= patience.limit {
+            return result;
+        }
+        std::thread::sleep(START_RETRY);
+    }
+}
 
 /// [`Command::spawn`], safe beside starts on other threads.
 pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
-    #[cfg(target_vendor = "apple")]
-    let _turn = harnessmux::spawn::turn();
-    #[expect(clippy::disallowed_methods, reason = "the one place that starts processes")]
-    command.spawn()
+    let program = command.get_program().to_os_string();
+    start_patiently(&program, || {
+        // Taken for each try, so a wait doesn't hold up the other threads.
+        #[cfg(target_vendor = "apple")]
+        let _turn = harnessmux::spawn::turn();
+        #[expect(clippy::disallowed_methods, reason = "the one place that starts processes")]
+        command.spawn()
+    })
 }
 
 /// [`Command::output`] through [`spawn`]. Stdin is empty; stdout and stderr
@@ -108,6 +182,48 @@ mod tests {
     fn a_start_that_hangs_does_not_block_the_others() {
         let _hanging = harnessmux::spawn::turn();
         start_on_another_thread().recv_timeout(Duration::from_secs(30)).expect("the child starts without the turn");
+    }
+
+    /// A start the system refuses `refusals` times, and how often it was tried.
+    fn refused_start(refusals: u32) -> (std::io::Result<()>, u32) {
+        let mut tries = 0;
+        let result = super::start_patiently("git".as_ref(), || {
+            tries += 1;
+            if tries <= refusals { Err(std::io::Error::from_raw_os_error(libc::EAGAIN)) } else { Ok(()) }
+        });
+        (result, tries)
+    }
+
+    /// DEV-2486: jobs failed in their worktree setup while the user's process
+    /// limit was reached.
+    #[test]
+    fn a_patient_thread_waits_for_a_free_process() {
+        let (result, tries) = refused_start(1);
+        assert_eq!((result.unwrap_err().raw_os_error(), tries), (Some(libc::EAGAIN), 1), "without patience it fails at once");
+        let patience = super::StartPatience::up_to(Duration::from_secs(60));
+        let (result, tries) = refused_start(3);
+        assert!(result.is_ok());
+        assert_eq!(tries, 4);
+        drop(patience);
+        assert_eq!(refused_start(1).1, 1, "the patience ended with its guard");
+    }
+
+    #[test]
+    fn refused_starts_in_a_row_share_one_limit() {
+        let _patience = super::StartPatience::up_to(Duration::from_millis(50));
+        let (result, tries) = refused_start(u32::MAX);
+        assert!(result.is_err() && tries > 1, "{tries}");
+        assert_eq!(refused_start(u32::MAX).1, 1, "the limit is used up");
+        assert!(refused_start(0).0.is_ok());
+        assert!(refused_start(u32::MAX).1 > 1, "a start that worked renews it");
+    }
+
+    #[test]
+    fn a_missing_program_is_not_tried_again() {
+        let _patience = super::StartPatience::up_to(Duration::from_secs(60));
+        let started = std::time::Instant::now();
+        assert_eq!(spawn(&mut Command::new("lotar-no-such-program")).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+        assert!(started.elapsed() < Duration::from_secs(30));
     }
 
     #[test]

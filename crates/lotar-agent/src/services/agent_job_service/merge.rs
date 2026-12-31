@@ -594,7 +594,7 @@ impl Merge<'_> {
 
     fn land(&mut self) -> Result<(), Stop> {
         let root = self.repo_root.clone();
-        self.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).map_err(|_| hand_off("the main checkout is on no branch"))?;
+        self.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).map_err(|err| hand_off(no_main_branch(&err.to_string())))?;
         let branch = self.branch.clone();
         if rev_parse(&root, &format!("refs/heads/{branch}")).is_none() {
             return Err(hand_off(format!("`{branch}` doesn't exist")));
@@ -1970,6 +1970,13 @@ fn git(dir: &Path, args: &[&str]) -> AgentResult<String> {
     }
 }
 
+/// Why the main checkout's branch is unknown. `git symbolic-ref --quiet` says
+/// nothing on a detached HEAD; anything else is git's own failure, such as one
+/// that couldn't start (DEV-2486).
+fn no_main_branch(err: &str) -> String {
+    if err.is_empty() { "the main checkout is on no branch".to_string() } else { format!("the main checkout's branch can't be read: {err}") }
+}
+
 fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
 }
@@ -2969,5 +2976,21 @@ f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
             assert_eq!(ended.expect("not cancelled").expect_err("refused").to_string(), refusal);
             assert_eq!(tries, 1);
         }
+    }
+
+    /// DEV-2486: a git that couldn't start was handed off as a detached checkout.
+    #[test]
+    fn only_a_detached_checkout_is_on_no_branch() {
+        let dir = tempfile::tempdir().unwrap();
+        let symbolic_ref = || git(dir.path(), &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_err().to_string();
+        assert!(no_main_branch(&symbolic_ref()).starts_with("the main checkout's branch can't be read: "), "{}", symbolic_ref());
+        git(dir.path(), &["init", "-q", "-b", "main"]).unwrap();
+        git(
+            dir.path(),
+            &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "one"],
+        )
+        .unwrap();
+        git(dir.path(), &["checkout", "-q", "--detach"]).unwrap();
+        assert_eq!(no_main_branch(&symbolic_ref()), "the main checkout is on no branch");
     }
 }
