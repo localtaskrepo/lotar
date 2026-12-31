@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T05:11:38.664644+00:00
-modified: 2026-12-31T05:45:56.818263+00:00
+modified: 2026-12-31T06:35:06.330048+00:00
 relationships:
   depends_on:
   - DEV-2462
@@ -24,6 +24,7 @@ comments:
     - Checks not run: nothing changed in the worktree.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c2a2e41b1e7fc41b187cceea6381fae50faee4d5588eb8682c56aa5f4338e4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d952aa2077255d75a25075e538a9c434e47d2a3738b10fb0a45cfa902c2b3e2
 description: |-
   Found while working on DEV-2462, which refuses such values in `config set`, `--config` and `LOTAR_*`. `config init` has its own list flags, split at commas by the argument parser, so they don't pass that check.
 
@@ -105,4 +106,9 @@ history:
   - field: tags
     old: spare, waits
     new: spare
+- at: 2026-12-31T06:35:06.330048+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d952aa2077255d75a25075e538a9c434e47d2a3738b10fb0a45cfa902c2b3e2
 fix_provider: claude

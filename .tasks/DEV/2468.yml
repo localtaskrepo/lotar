@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:17:51.733187+00:00
-modified: 2026-12-31T06:05:35.985679+00:00
+modified: 2026-12-31T06:34:06.196474+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2466
   - DEV-2483
+  - DEV-2472
 comments:
 - date: 2026-12-31T05:34:06.887540+00:00
   author: claude
@@ -78,6 +79,37 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T055341.702Z-1
+- date: 2026-12-31T06:34:03.646680+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2468` is in `main`.
+
+    - Rebased `agent/DEV-2468` onto `main` (`5a096a5358e2`): `50eaf586074f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `50eaf586074f`: https://github.com/localtaskrepo/lotar/actions/runs/52914243623
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2468` onto `main` (`b1d389a16af4`): `518e9328f69a`
+    - The CI run passed on `50eaf586074f`, and the rebase onto `main` was clean: `518e9328f69a` landed without a new run
+    - Fast-forwarded `main` to `518e9328f69a`
+    - Amended the pending `.tasks` changes into the merged commit: `aa1b3118441f`
+    - `main` stays unpushed: DEV-2472 is still being worked on; its merge pushes these commits:
+    ```
+    aa1b31184 DEV-2468 Dependencies page: Enter on text shaped like an ID, such as utf-8, opens a missing ticket instead of searching
+    b1d389a16 DEV-2472 lotar task timeline can't show only the newest events, so agents cut it with tail in the middle of a comment
+    ```
+  report:
+    commits:
+    - hash: aa1b31184
+      what: 'DEV-2468 Dependencies page: Enter on text shaped like an ID, such as utf-8, opens a missing ticket instead of searching'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52914243623, on `50eaf586074f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52914243623, on `50eaf586074f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52914243623, on `50eaf586074f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90132775436fd8de09f42f2d49ce527808aaa3ea0f5a8097ad65c5a2a9045124
 - attachment: dependencies-after-dark-1440.4ad2b158ae19dd7958148ac68a116b84.png
@@ -117,6 +149,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -220,4 +253,15 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-31T06:34:04.428187+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2472"]}'
+- at: 2026-12-31T06:34:06.196474+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

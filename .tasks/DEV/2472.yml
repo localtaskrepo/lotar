@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix-retry'
 created: 2026-12-31T05:23:11.985366+00:00
-modified: 2026-12-31T06:33:39.665582+00:00
+modified: 2026-12-31T06:34:04.428882+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-2469
   - DEV-2475
+  - DEV-2468
 comments:
 - date: 2026-12-31T05:33:26.991569+00:00
   author: claude
@@ -230,4 +231,9 @@ history:
   - field: tags
     old: cli, spare, merge-retried
     new: cli, spare, merge-retried, fix-retried
+- at: 2026-12-31T06:34:04.428882+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2468"]}'
 fix_provider: claude

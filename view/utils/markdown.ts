@@ -119,16 +119,24 @@ export function markdownAddressSources(source: string): string[] {
     let targetDepth = 0
     let textEnd = -1
     for (const [kind, token, context] of parseMarkdown(source)) {
+        const type: string = token.type
         const step = kind === 'enter' ? 1 : -1
-        if (LABEL_TOKENS.has(token.type)) labelDepth += step
+        if (LABEL_TOKENS.has(type)) labelDepth += step
         // An image in a link's text has a target of its own.
-        if (token.type === 'resource') targetDepth += step
+        if (type === 'resource') targetDepth += step
         if (kind === 'exit' || labelDepth > targetDepth) continue
 
-        if (WHOLE_TOKENS.has(token.type)) {
-            pieces.push(context.sliceSerialize(token))
-        } else if (TEXT_TOKENS.has(token.type)) {
-            const text = context.sliceSerialize(token).slice(token.type === 'characterEscape' ? 1 : 0)
+        if (WHOLE_TOKENS.has(type)) {
+            const text = context.sliceSerialize(token)
+            pieces.push(text)
+            // GFM ends a plain address before a last `]` or `.)`, also one that closes a bracket of
+            // the address: with one still open, the text after it continues the address.
+            const hasOpenBracket = ['[]', '()'].some(
+                ([open = '', close = '']) => text.split(open).length > text.split(close).length,
+            )
+            if (type === 'literalAutolinkHttp' && hasOpenBracket) textEnd = token.end.offset
+        } else if (TEXT_TOKENS.has(type)) {
+            const text = context.sliceSerialize(token).slice(type === 'characterEscape' ? 1 : 0)
             if (token.start.offset === textEnd) pieces[pieces.length - 1] += text
             else pieces.push(text)
             textEnd = token.end.offset

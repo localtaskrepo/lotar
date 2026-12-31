@@ -101,6 +101,15 @@ describe('task attachment helpers (DEV-116)', () => {
         ['<https://x.test/a>, https://x.test/a. ftp://x.test/a', ['https://x.test/a']],
         ['[x](https://x.test/Käse)', ['https://x.test/Käse']],
         ['http://localhost:3000/a_b', ['http://localhost:3000/a_b']],
+        ['https://x.test/api?ids=[1,2]', ['https://x.test/api?ids=[1,2]']],
+        ['https://x.test/api?ids=[1,2], and', ['https://x.test/api?ids=[1,2]']],
+        ['(https://x.test/api?ids=[1,2]).', ['https://x.test/api?ids=[1,2]']],
+        ['tab\there https://x.test/api?ids=[1,2]', ['https://x.test/api?ids=[1,2]']],
+        ['**https://x.test/api?ids=[1,2]**', ['https://x.test/api?ids=[1,2]']],
+        ['https://x.test/?a[b][c_d]=1&e=[2] x', ['https://x.test/?a[b][c_d]=1&e=[2]']],
+        ['https://x.test/?a=[1,[2],3] x', ['https://x.test/?a=[1,[2],3]']],
+        ['(see https://x.test/Washington_(D.C.)).', ['https://x.test/Washington_(D.C.)']],
+        ['http://[::1]:3000/a', ['http://[::1]:3000/a']],
         ['no address', []],
     ])('finds the addresses in %j (DEV-2464)', (text, urls) => {
         expect(extractUrlsFromText(text)).toEqual(urls)

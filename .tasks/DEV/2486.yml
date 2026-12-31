@@ -1,0 +1,40 @@
+title: 'Agent jobs fail at start with ''Worktree setup failed: Resource temporarily unavailable (os error 35)'', and the failure rules'' commands fail the same way'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-31T06:35:19.712675+00:00
+modified: 2026-12-31T06:35:23.351509+00:00
+relationships:
+  related:
+  - DEV-2234
+description: |-
+  ## Found
+
+  2026-12-31 06:32 and 06:33 UTC, standards: two fix jobs of STD-1685 in a row failed before the agent started, `job-20261231T062828.654Z-22` and `job-20261231T063239.681Z-30`. Each log ends with:
+
+  - `[agent_job_failed] Worktree setup failed: IO error: Resource temporarily unavailable (os error 35)`
+  - about twelve lines `Automation rule '...' ran ... for 0 ms: IO error: Resource temporarily unavailable (os error 35)`: the failure rule's command did not start either
+  - `The end rules for STD-1685 failed: Validation error: ... (os error 35)`
+
+  A third job a little later got its worktree and ran. Error 35 on macOS is EAGAIN. Not checked which call returned it; a command that fails in 0 ms suggests the process could not be started (fork at the per-user process limit), maybe related to the load in DEV-2234. Each such failure uses up one step of the retry chain (fix, fix-retry, fix-fable, stuck) without any work done.
+
+  ## Check
+
+  `lotar agent logs job-20261231T063239.681Z-30` in `~/Development/standards` shows the lines above.
+
+  ## Done when
+
+  - [ ] The call that returned error 35 is named (worktree setup and the rule commands).
+  - [ ] A job whose setup hits EAGAIN waits and tries again instead of failing, or its failure does not count as a failed fix; a test covers it.
+  - [ ] The repo's checks pass.
+tags:
+- health
+custom_fields:
+  finding: infra:worktree:eagain
+history:
+- at: 2026-12-31T06:35:23.351509+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2234"]}'
