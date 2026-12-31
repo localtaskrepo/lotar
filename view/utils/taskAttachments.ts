@@ -105,12 +105,13 @@ export function linkDisplayName(rawUrl: string): string {
     }
 }
 
-/** Cut punctuation after an address; a closing bracket stays when its opening one is in the address. */
+/** Cut punctuation after an address; a closing bracket or `'` stays when its opening one is in the address. */
 function trimTrailingPunctuation(value: string): string {
     const count = (character: string) => value.split(character).length - 1
     const unopened: Record<string, number> = {
         ')': count(')') - count('('),
         ']': count(']') - count('['),
+        "'": count("'") % 2,
     }
     let end = value.length
     for (; end > 0; end -= 1) {

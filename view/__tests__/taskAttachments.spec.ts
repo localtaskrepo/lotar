@@ -117,6 +117,24 @@ describe('task attachment helpers (DEV-116)', () => {
         expect(urls.map(normalizeUrlCandidate)).toEqual(urls)
     })
 
+    it.each([
+        ["`curl 'https://x.test/a'`", ['https://x.test/a']],
+        ["`fetch('https://x.test/a')`", ['https://x.test/a']],
+        ["```\ncurl 'https://x.test/a'\n```", ['https://x.test/a']],
+        ["`fetch('https://x.test/a').then(show)`", ['https://x.test/a']],
+        ["`['https://x.test/a','https://y.test/b']`", ['https://x.test/a', 'https://y.test/b']],
+        ["`git commit -m 'see https://x.test/a'`", ['https://x.test/a']],
+        ["see 'https://x.test/a'", ['https://x.test/a']],
+        ["https://x.test/it's", ["https://x.test/it's"]],
+        ["`https://x.test/it's`", ["https://x.test/it's"]],
+        ["`curl 'https://x.test/it's'`", ["https://x.test/it's"]],
+        ["`https://x.test/Items('a')`", ["https://x.test/Items('a')"]],
+        ["`https://x.test/?q='a'`", ["https://x.test/?q='a'"]],
+    ])('leaves the quotes around an address out in %j (DEV-2474)', (text, urls) => {
+        expect(extractUrlsFromText(text)).toEqual(urls)
+        expect(urls.map(normalizeUrlCandidate)).toEqual(urls)
+    })
+
     it('keeps a closing bracket of a dropped address that has its opening one (DEV-2464)', () => {
         const drop = (address: string) =>
             extractDroppedUrls({

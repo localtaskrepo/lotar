@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:37:44.885255+00:00
-modified: 2026-12-31T07:17:21.821482+00:00
+modified: 2026-12-31T08:09:32.789694+00:00
 effort: 2.21pt
 relationships:
   depends_on:
   - DEV-2470
   related:
   - DEV-2470
+  - DEV-2481
+  - DEV-2484
 comments:
 - date: 2026-12-31T06:06:24.752697+00:00
   author: claude
@@ -125,6 +127,34 @@ comments:
       reason: no Rust changed; the merge runs the full suites
     next: Merge
   job: job-20261231T071449.452Z-14
+- date: 2026-12-31T08:09:27.626892+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2476` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6b00744caf1b`)
+    - Waited 24 min after CI for the merge of DEV-2484, then DEV-2481 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `6b00744caf1b`: https://github.com/localtaskrepo/lotar/actions/runs/52922642225
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2476` onto `main` (`f70bf89253d2`): `6ff4ab42226a`
+    - The CI run passed on `6b00744caf1b`, and the rebase onto `main` was clean: `6ff4ab42226a` landed without a new run
+    - Fast-forwarded `main` to `6ff4ab42226a`
+    - Amended the pending `.tasks` changes into the merged commit: `d0ee833a91a9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d0ee833a9
+      what: 'DEV-2476 Task panel: after one failed reload, edits are silently not saved'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922642225, on `6b00744caf1b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922642225, on `6b00744caf1b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922642225, on `6b00744caf1b` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b3e72778ac8ba555a2d51e782efff27c2f81a95b216a6622956e6e1cd4a9c33
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10d500381ccffb4e5be1726f88be0467f1796f166406a5dba0713e525b9d65df
@@ -178,6 +208,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -325,4 +356,15 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-31T08:09:28.352816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2481","DEV-2484"]}'
+- at: 2026-12-31T08:09:32.789694+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

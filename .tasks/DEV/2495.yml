@@ -1,16 +1,18 @@
 title: 'Web entry chunk is above the 520 kB size limit again: 544 kB'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T07:26:20.674780+00:00
-modified: 2026-12-31T07:26:48.855951+00:00
+modified: 2026-12-31T08:06:36.606080+00:00
 relationships:
   related:
   - DEV-1084
   - DEV-2474
   - DEV-992
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A723ef8051de26ea89bd2dcf167c33f10a39548d983610487c72f185538b61a4e
 description: |-
   Found while working on DEV-2474 (on its branch, based on `main` at `cea8eca9f`; that change adds only a few lines).
 
@@ -42,3 +44,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T08:06:29.433674+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T08:06:36.606080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A723ef8051de26ea89bd2dcf167c33f10a39548d983610487c72f185538b61a4e
