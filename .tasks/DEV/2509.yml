@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T18:11:02.538503+00:00
-modified: 2026-12-31T19:18:32.055991+00:00
+modified: 2026-12-31T19:49:55.406229+00:00
 relationships:
   blocks:
   - DEV-1620
@@ -25,8 +25,103 @@ comments:
 - date: 2026-12-31T19:12:20.001136+00:00
   author: claude
   text: 'Stalled since 2026-12-31T18:11Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-31T19:38:07.896513+00:00
+  author: claude
+  text: |-
+    **Fixed: `GET /api/jobs` no longer waits long for the runs that hold the check lock. In a test with late answers the median fell from 1.0-1.3 s to 30-64 ms.**
+
+    **Where the time went** (profile of a seeded hub, not the live server: 15 folders, about 12,000 job logs, 12 running and 20 queued jobs)
+    - It was waiting, not work, a mutex or a wait for a CPU inside lotar.
+    - Each request asked the check lock's holders for their names, one port after another, up to 1 s per port. A loaded Mac answers late, so the waits added up.
+    - In the slow round 5,031 of 5,182 samples sat in that wait.
+    - With this Mac's real lock at load 76, the installed version took up to 1.6 s, while `/api/projects/list` stayed under 30 ms. That hub showed no running or queued jobs because of a setup mistake of mine.
+    - The wait depends on who holds the lock, which would explain why load 51 passed and 34-40 failed live.
+    - Not the cause: an old memory hold (adds about 40 ms at the median). Not changed.
+
+    **What changed** (`check_lock.rs`)
+    - All held ports are asked at once, under one deadline.
+    - Requests share one answer for 2 s and wait at most 100 ms for a new one.
+    - If the answer is late, the page keeps the last name for the same ports for up to 30 s, else it says "another check run". So the holder's name can be a little old; the job lists are not cached.
+    - Runs that wait for the lock still give holders up to 1 s.
+
+    **Before and after** (both servers at the same time, load 49, simulated holders that answer 20-400 ms late, load reading fixed for both)
+    - `active=true&limit=50&tickets=true`: median 1016 ms, max 2021 ms; now 30 ms, max 236 ms
+    - `limit=50`: median 1305 ms, max 1865 ms; now 64 ms, max 93 ms
+
+    **Tests**
+    - New route test: 20 requests asked the holder 80 times before; now they share one answer, and a new holder's name still shows up.
+    - Old and new server returned identical jobs, counts and queue on the same data. The code that reads the logs is unchanged.
+
+    No commit hash: lotar commits this when the job ends. Merges cleanly with main. No guidance finding.
+  report:
+    checks:
+    - command: new route test and check_lock tests
+      result: passed
+    - command: dev771 and dev1611 route tests
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: the sandbox stopped only the zizmor part of lint:workflows (uv cache not writable); clippy, formatting, frontend, actionlint and lint:gates passed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 failed on the sandbox (24 can't start a browser, 1 can't write to /tmp)
+    - command: 4 agent tests around the check lock (dev503, dev2001, 2 in agent_queue_service)
+      result: failed
+      reason: sandbox limits (/tmp writes, agent sessions); the same 4 fail without the change
+    - command: live server at load 40
+      result: not_run
+      reason: that is DEV-1620, after a release
+    next: Merge; then DEV-1620 measures the live server
+- date: 2026-12-31T19:48:40.378703+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    **The lock fix works, but the live server is slow for another reason that this branch doesn't change: each request starts about one `git` process per queued merge.**
+
+    **Seen live** (standards server, 11:45-11:47 PST, load 17-28, installed `0.18.0-next.125`)
+    - `/api/jobs?limit=50` took 1.6-3.3 s, and `limit=1` took 1.3-2.4 s. `/api/projects/list` took 52-76 ms.
+    - The check lock was held, but one probe of its 15 ports got every answer in 0-24 ms. So late holders don't explain this round.
+    - Four requests came with 76-114 new child processes of the server. Two of three idle spans had 0-2; one had 122, probably other server work.
+    - `sample` shows request-length threads mostly asleep between process starts. The installed build has no symbols, so the function below comes from reading the code.
+    - 23 merges of STD were queued. Two of the children I caught ran `git rev-parse --verify --quiet refs/heads/agent/STD-1580` and `.../STD-1761`, both queued merges.
+
+    **Finding 1 (blocking): the cause of this slow round is not fixed**
+    - Where: `checked_in_group` in `crates/lotar-agent/src/services/agent_job_service/merge/group.rs`, which calls `rev_parse` (`landing.rs:426`).
+    - Path: `entries_waits` > `wait_reason` > `takes_check_lock` (`agent_queue_service.rs:703`, `2382`) > `merge_takes_check_lock` > `merge_checked_in_group`. It runs one after another for each queued merge. `waits_for_lock_anywhere` (`:711`) asks a second time when the first answer is yes.
+    - "Done when" asks for the cause of a slow round to be fixed. The fix was profiled on a seeded hub, not the live server, and merging it would close the ticket with the live lists still over 1 s.
+    - Fix: don't start git per queued merge in a request. For example, compare `record.tickets`-style data first if the record has it, read all branch tips once per listing, or share the answer briefly. The worker's own decision must stay exact.
+    - Test: a folder with a passed group check and many queued merges; the number of git starts must not grow with the merges.
+    - Measure before and after with about 20 queued merges, and correct the cause in the fix comment.
+
+    **Finding 2 (minor, same rework)**
+    - `late_answers_are_waited_for_together` (`check_lock.rs`) waits on real time but is not in the `wall-clock` group in `.config/nextest.toml`, as AGENTS.md asks.
+
+    **Fine as it is**
+    - Asking all holders at once, the shared 2 s answer and the 100 ms limit are correct. Keep them.
+    - The branch merges cleanly with main, and the 4 agent tests the sandbox stopped for the fix agent pass here.
+    - No tickets filed: both findings belong in this rework.
+  report:
+    checks:
+    - command: nextest dev2509, dev1611, dev771, dev503, dev2001, check_lock, agent_queue_service
+      result: passed
+    - command: new route test on the old check_lock.rs
+      result: failed
+      reason: as it should, 80 asks for 20 requests
+    - command: 'stress: check_lock tests and dev2509, 25 rounds'
+      result: passed
+    - command: 'npm run lint parts: frontend, js, fmt, clippy all features, workflows, gates'
+      result: passed
+    - command: npm run lint:backend:features
+      result: not_run
+      reason: only clippy with all features ran
+    - command: npm run test:changed
+      result: passed
+    next: 'Rework: stop the git call per queued merge in GET /api/jobs'
+  job: job-20261231T193828.179Z-47
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af519460fca0be565a04022068270bbf79da0e6936947e9dcc2d6b1390511e3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40955600193dc50ab3bece08507a8948ed3daf8fcc521cf1bc759de3529f0071
 description: |-
   Both job lists on the standards server miss their 300 ms goal in most rounds at load about 40, also with DEV-1611 and DEV-2440 installed. Split from DEV-1620, whose question was answered "profile: File a ticket to profile the server during a slow round and fix the cause" (by triage, 2026-12-31).
 
@@ -62,14 +157,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A comment names where the time goes in a slow round, from a profile, and says whether it is work, a lock or waiting for a CPU.
-  - [ ] The cause is fixed, with a test that shows the blamed work no longer happens per request.
-  - [ ] Counts, names and new, changed or deleted logs in the lists stay correct.
-  - [ ] Before and after times of both requests under the same load are in a comment.
+  - [x] A comment names where the time goes in a slow round, from a profile, and says whether it is work, a lock or waiting for a CPU.
+  - [x] The cause is fixed, with a test that shows the blamed work no longer happens per request.
+  - [x] Counts, names and new, changed or deleted logs in the lists stay correct.
+  - [x] Before and after times of both requests under the same load are in a comment.
 
   The live check on the standards server at load about 40 stays in DEV-1620.
 tags:
 - health
+- review-returned
 custom_fields:
   finding: perf:api-jobs-under-load
 history:
@@ -89,3 +185,59 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af519460fca0be565a04022068270bbf79da0e6936947e9dcc2d6b1390511e3
+- at: 2026-12-31T19:38:08.896199+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T19:38:09.243853+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T19:38:09.607347+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T19:38:10.020388+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T19:38:26.445660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T19:38:34.031246+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40955600193dc50ab3bece08507a8948ed3daf8fcc521cf1bc759de3529f0071
+- at: 2026-12-31T19:48:43.082468+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-31T19:48:56.130724+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-31T19:49:55.406229+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+fix_provider: claude

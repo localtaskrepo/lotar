@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T17:28:28.166912+00:00
-modified: 2026-12-31T18:56:36.151588+00:00
+modified: 2026-12-31T19:34:49.711183+00:00
 relationships:
   related:
   - DEV-2505
   - DEV-2508
+  - DEV-2507
 comments:
 - date: 2026-12-31T18:04:15.990988+00:00
   author: claude
@@ -66,9 +67,31 @@ comments:
 - date: 2026-12-31T18:56:36.151588+00:00
   author: claude
   text: 'Stalled since 2026-12-31T18:25Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-31T19:34:28.455047+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2506` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-2506` is unchanged.
+
+    - Rebased `agent/DEV-2506` onto `main` (`8498b3114a42`): `549444df59f3`
+    - Waited 8 min after CI for the merge of DEV-2507 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `549444df59f3`: https://github.com/localtaskrepo/lotar/actions/runs/53022666110
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53022666110'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53022666110'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53022666110'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A029c4068f66ca90039c8f1cbfb3d95417135f5989f305bd0f26ae79f3865b9df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66ef1c25b8b6ddb8046dc17a14391391214213a66bd0b04b973c9e833633947f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A481fed6880512edd4d3abe8e72e7a034aadd9f73d5d11eb62f2184139b081817
 description: |-
   Found while refactoring the queue listing (DEV-2505); confirmed with a throwaway unit test, not fixed there.
 
@@ -164,4 +187,14 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-31T19:34:37.433294+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2507"]}'
+- at: 2026-12-31T19:34:49.711183+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A481fed6880512edd4d3abe8e72e7a034aadd9f73d5d11eb62f2184139b081817
 fix_provider: claude
