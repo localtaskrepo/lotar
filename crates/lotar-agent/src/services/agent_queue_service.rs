@@ -716,11 +716,12 @@ impl AgentQueueEntry {
         self.starts_as_merge_job(tasks_dir) && AgentJobService::merge_takes_check_lock(tasks_dir, &self.ticket_id)
     }
 
-    /// Whether its merge waits for this machine's check lock also when an agent
-    /// host takes its agent: lotar's own merge runs checks here first
-    /// (DEV-1137). Else only a merge that runs on this machine waits for it.
+    /// Whether its merge, one that [takes the check lock](Self::takes_check_lock),
+    /// waits for this machine's also when an agent host takes its agent:
+    /// lotar's own merge runs checks here first (DEV-1137). Else only a merge
+    /// that runs on this machine waits for it.
     fn waits_for_lock_anywhere(&self, tasks_dir: &Path) -> bool {
-        self.takes_check_lock(tasks_dir) && AgentJobService::merge_checks_here_first(tasks_dir, &self.ticket_id)
+        AgentJobService::merge_checks_here_first(tasks_dir, &self.ticket_id)
     }
 
     pub fn request(&self) -> AgentJobCreateRequest {

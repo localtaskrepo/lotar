@@ -70,7 +70,7 @@ pub const GIT_RETRY_TIMEOUT: Duration = Duration::from_secs(60);
 /// The subcommands [`GitCommand::retry`] runs again: they change nothing a
 /// second run could trip over.
 const READ_SUBCOMMANDS: &[&str] =
-    &["check-ignore", "diff", "for-each-ref", "log", "ls-files", "merge-base", "rev-list", "rev-parse", "show-ref", "status", "symbolic-ref"];
+    &["check-ignore", "diff", "for-each-ref", "log", "ls-files", "ls-tree", "merge-base", "rev-list", "rev-parse", "show-ref", "status", "symbolic-ref"];
 
 /// The subcommands that get [`GIT_LONG_TIMEOUT`].
 const LONG_SUBCOMMANDS: &[&str] = &["add", "am", "cherry-pick", "clone", "commit", "fetch", "gc", "merge", "pull", "push", "rebase", "worktree"];
@@ -698,6 +698,56 @@ fn read_branch_at(git_entry: &Path) -> Option<String> {
     Some(branch.to_string())
 }
 
+/// The commit of `HEAD` or of a full branch name such as `refs/heads/main`,
+/// `None` when there is none. Read from git's own files: a git process for
+/// each branch takes seconds on a loaded machine (DEV-2509). Git answers
+/// where they can't, as in a repository with reftables.
+pub fn read_commit(repo_root: &Path, name: &str) -> Option<String> {
+    if let Ok(commit) = read_commit_at(&repo_root.join(".git"), name) {
+        return commit;
+    }
+    let output = git_command(repo_root).args(["rev-parse", "--verify", "--quiet", name]).output().ok()?;
+    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_string()).filter(|commit| !commit.is_empty())
+}
+
+/// `Err` when the files don't say.
+fn read_commit_at(git_entry: &Path, name: &str) -> Result<Option<String>, ()> {
+    let (git_dir, common_dir) = metadata_dirs(git_entry).ok_or(())?;
+    if common_dir.join("reftable").exists() {
+        return Err(());
+    }
+    let commit = |text: &str| (matches!(text.len(), 40 | 64) && text.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| text.to_string());
+    let head;
+    let name = if name == "HEAD" {
+        head = metadata_line(&git_dir.join("HEAD")).ok_or(())?;
+        match head.strip_prefix("ref: ") {
+            Some(name) => name,
+            None => return commit(&head).map(Some).ok_or(()),
+        }
+    } else {
+        name
+    };
+    if !name.starts_with("refs/heads/") || name.split('/').any(|part| matches!(part, "" | "." | "..")) {
+        return Err(());
+    }
+    // The loose file first, as git does: it is newer than the packed entry,
+    // and git deletes it only once that is written.
+    let loose = common_dir.join(name);
+    match fs::read_to_string(&loose) {
+        Ok(text) => return commit(text.trim_end()).map(Some).ok_or(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound || loose.is_dir() => {}
+        Err(_) => return Err(()),
+    }
+    match fs::read_to_string(common_dir.join("packed-refs")) {
+        Ok(packed) => packed
+            .lines()
+            .find_map(|line| line.split_once(' ').filter(|(_, packed)| *packed == name))
+            .map_or(Ok(None), |(id, _)| commit(id).map(Some).ok_or(())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
 /// Parse local remotes from the shared Git config, not the worktree admin directory.
 pub fn read_remotes(repo_root: &Path) -> Vec<String> {
     read_remotes_at(&repo_root.join(".git"))
@@ -824,6 +874,62 @@ fn metadata_directory(value: &str, base: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 #[path = "../../tests/common/dev73_git_metadata_cases.rs"]
 mod metadata_tests;
+
+#[cfg(test)]
+mod read_commit_tests {
+    use super::{git_command, read_commit, read_commit_at};
+    use std::path::Path;
+
+    fn git(root: &Path, args: &[&str]) -> String {
+        let identity = ["-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgSign=false"];
+        let output = git_command(root).args(identity).args(args).output().expect("git");
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    }
+
+    /// Each name as git resolves it, also in a linked worktree.
+    #[test]
+    fn commits_are_read_as_git_names_them() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (root, linked) = (dir.path().join("repo"), dir.path().join("linked"));
+        std::fs::create_dir(&root).expect("repo");
+        git(&root, &["init", "-q", "-b", "main"]);
+        assert_eq!(read_commit_at(&root.join(".git"), "HEAD"), Ok(None), "no commit yet");
+        git(&root, &["commit", "-q", "--allow-empty", "-m", "first"]);
+        git(&root, &["branch", "agent/T-1"]);
+        git(&root, &["branch", "agent/T-10"]);
+        git(&root, &["pack-refs", "--all"]);
+        git(&root, &["commit", "-q", "--allow-empty", "-m", "second"]);
+        git(&root, &["worktree", "add", "-q", "--detach", &linked.to_string_lossy(), "agent/T-1"]);
+        git(&root, &["branch", "-f", "agent/T-10", "main"]);
+        let (first, second) = (git(&root, &["rev-parse", "main~1"]), git(&root, &["rev-parse", "main"]));
+
+        let commits = [("HEAD", &second), ("refs/heads/main", &second), ("refs/heads/agent/T-1", &first), ("refs/heads/agent/T-10", &second)];
+        for (name, commit) in commits {
+            assert_eq!(read_commit_at(&root.join(".git"), name), Ok(Some(commit.clone())), "{name}");
+        }
+        assert_eq!(read_commit_at(&linked.join(".git"), "HEAD"), Ok(Some(first)), "its own, detached");
+        assert_eq!(read_commit_at(&linked.join(".git"), "refs/heads/main"), Ok(Some(second)));
+        for none in ["refs/heads/agent/T-2", "refs/heads/agent"] {
+            assert_eq!(read_commit_at(&root.join(".git"), none), Ok(None), "{none}");
+        }
+    }
+
+    #[test]
+    fn git_answers_what_its_files_do_not() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        git(dir.path(), &["init", "-q", "-b", "main"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "first"]);
+        let commit = Some(git(dir.path(), &["rev-parse", "HEAD"]));
+        // A branch that names another one.
+        git(dir.path(), &["symbolic-ref", "refs/heads/alias", "refs/heads/main"]);
+        assert_eq!(read_commit_at(&dir.path().join(".git"), "refs/heads/alias"), Err(()));
+        assert_eq!(read_commit(dir.path(), "refs/heads/alias"), commit);
+        std::fs::create_dir(dir.path().join(".git/reftable")).expect("reftable");
+        assert_eq!(read_commit_at(&dir.path().join(".git"), "HEAD"), Err(()));
+        assert_eq!(read_commit(dir.path(), "HEAD"), commit);
+    }
+}
 
 #[cfg(test)]
 mod commit_url_tests {

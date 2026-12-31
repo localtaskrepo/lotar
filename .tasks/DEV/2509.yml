@@ -1,11 +1,11 @@
 title: 'GET /api/jobs takes 0.4-4.5 s while the Mac''s load rises to 40: profile a slow round and fix the cause'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T18:11:02.538503+00:00
-modified: 2026-12-31T19:49:55.406229+00:00
+modified: 2026-12-31T20:16:06.979500+00:00
 relationships:
   blocks:
   - DEV-1620
@@ -119,9 +119,101 @@ comments:
       result: passed
     next: 'Rework: stop the git call per queued merge in GET /api/jobs'
   job: job-20261231T193828.179Z-47
+- date: 2026-12-31T20:05:35.036276+00:00
+  author: claude
+  text: |-
+    **Both findings are fixed: `GET /api/jobs` no longer starts git for each queued merge. With 23 queued merges the median fell from 913 ms to 19 ms.**
+
+    **The cause, corrected**
+    - My earlier comment named only the late check-lock holders. That is one cause, and its fix stays.
+    - The review's live round had a second one: git processes, started one after another for each queued merge that an earlier group run had checked. It is waiting for processes, not work in lotar.
+    - I reproduced it on a test repository, not on the live server: the old build started 46 git processes per request (`rev-parse` and `diff` for each merge).
+
+    **Finding 1: git per queued merge**
+    - `checked_in_group` (`merge/group.rs`) now reads branch commits and `HEAD` from git's own files (`read_commit` in `lotar-core/src/utils/git.rs`). It asks git only where the files don't say, such as reftables.
+    - "Same files as main" is remembered per commit, as a commit never changes. When main moves, git runs once, not once per merge.
+    - Nothing is guessed or cached by time, so the queue worker's decision stays exact. The worker uses the same code and starts fewer processes too.
+    - `waits_for_lock_anywhere` no longer asks the same question a second time.
+
+    **Before and after** (`limit=50`, both servers at the same time, load 57, 23 queued merges, no queue worker running)
+    - Before: median 913 ms, max 1240 ms, 920 git starts in 20 requests
+    - Now: median 19 ms, 90 % under 25 ms, 24 git starts in 40 requests, all for the first look
+    - That first request after a server start took 547 ms, as each group commit is read once.
+    - Both servers gave the same queue texts.
+
+    **Tests**
+    - New: 5 queued merges, git starts counted. None when nothing changed, at most one after main moved. It failed on the old code.
+    - New: commits read from files match git (packed, loose, linked worktree, missing), and a tasks folder below another folder.
+
+    **Finding 2**
+    - `late_answers_are_waited_for_together` is now in the `wall-clock` group.
+
+    The sandbox can't sign, so I didn't amend: the rework is staged on top of `dad8c4183` and lotar commits it when the job ends. Merges cleanly with main. No guidance finding.
+  report:
+    checks:
+    - command: 'npm run lint parts: frontend, js, fmt, clippy all features, lint:backend:features, actionlint, gates'
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox can't write the uv cache
+    - command: nextest dev2243, dev2509, dev771, dev1611, read_commit, merge::group, check_lock, agent_queue_service, metadata_tests
+      result: failed
+      reason: 205 of 211 passed; the other 6 need /tmp or an agent session, which the sandbox refuses, and fail the same way without the change
+    - command: 'stress: the new tests, 5 rounds'
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 stopped by the sandbox (24 can't start a browser, 1 can't write to /tmp)
+    - command: live server
+      result: not_run
+      reason: that is DEV-1620, after a release
+    next: Review again; after the merge and a release DEV-1620 measures the live server
+- date: 2026-12-31T20:15:20.003568+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **The rework at `e7aa47227` removes the cause seen on the live server: listing the live standards queue starts no git any more, where the installed version starts 40 each time.**
+
+    **Checked on live data** (standards queue, 27 waiting tickets, load about 25, read only)
+    - I called the MCP job list five times in one process with each build, both at the same time. It builds the queue with the same code as `/api/jobs`.
+    - Installed `0.18.0-next.126`: 40 git starts in every call (22 `rev-parse`, 18 `diff`), 0.80-1.34 s.
+    - This branch (a slower debug build): 4 git starts in the first call, then none. 1.05 s for the first, then 0.29-0.31 s.
+    - Both gave the same reason for waiting for all 27 tickets.
+    - The live server without this fix still took 2.2-2.3 s for `/api/jobs?limit=50` at 12:09 PST, load about 50; `/api/projects/list` took 42-89 ms.
+
+    **Read**
+    - Both commits, the callers of the changed code, and the newer queue changes on main. The branch merges cleanly with main.
+    - The merge decision stays exact: branch and `HEAD` are read fresh each time, and only the file comparison per commit is remembered, which can't change.
+    - `waits_for_lock_anywhere` no longer checks the lock itself; all its callers, also on main, check that first.
+    - Finding 2 of the last review is fixed: the timing test is in the `wall-clock` group.
+    - The 6 tests the fix agent's sandbox stopped pass here.
+
+    No new findings, no tickets filed.
+  report:
+    checks:
+    - command: nextest dev2243, dev2509, dev771, dev1611, read_commit, merge::group, check_lock, agent_queue_service, metadata_tests (211 tests)
+      result: passed
+    - command: nextest dev503, dev2001, dev797 (135 tests)
+      result: passed
+    - command: new git-count test on the code of dad8c4183
+      result: failed
+      reason: as it should, it lists rev-parse and diff
+    - command: 'stress: the new tests, 10 rounds'
+      result: passed
+    - command: npm run lint, all parts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: GET /api/jobs on the live server with this fix
+      result: not_run
+      reason: needs a release, DEV-1620
+    next: Merge; after a release DEV-1620 measures the live server
+  job: job-20261231T200624.717Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af519460fca0be565a04022068270bbf79da0e6936947e9dcc2d6b1390511e3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40955600193dc50ab3bece08507a8948ed3daf8fcc521cf1bc759de3529f0071
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3274de4f34679af7014585a2acfb650d6b0a4722185f49ff37034d74dcaf5e8
 description: |-
   Both job lists on the standards server miss their 300 ms goal in most rounds at load about 40, also with DEV-1611 and DEV-2440 installed. Split from DEV-1620, whose question was answered "profile: File a ticket to profile the server during a slow round and fix the cause" (by triage, 2026-12-31).
 
@@ -240,4 +332,36 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-31T20:06:08.028216+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T20:06:44.275243+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac3274de4f34679af7014585a2acfb650d6b0a4722185f49ff37034d74dcaf5e8
+- at: 2026-12-31T20:16:03.628771+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-31T20:16:06.979500+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned
 fix_provider: claude

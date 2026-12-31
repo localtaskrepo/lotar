@@ -4,13 +4,14 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-30T23:22:09.520174+00:00
-modified: 2026-12-30T23:22:21.205830+00:00
+modified: 2026-12-31T20:14:34.441942+00:00
 effort: 1.69pt
 relationships:
   depends_on:
   - DEV-2441
   related:
   - DEV-2441
+  - DEV-2512
 description: |-
   **Found** (review of DEV-2441, `f75d7f553`): the release pages and Insights read and parse every ticket file on each request, because whole tickets are no longer kept in memory.
 
@@ -40,3 +41,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2441"]}'
+- at: 2026-12-31T20:14:34.441942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2512"]}'

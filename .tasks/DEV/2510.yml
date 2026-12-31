@@ -1,11 +1,10 @@
 title: 'Dependabot alerts: open'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T18:24:44.042928+00:00
-modified: 2026-12-31T19:13:58.150812+00:00
+modified: 2026-12-31T20:06:35.693845+00:00
 effort: 1.69pt
 relationships:
   blocks:
@@ -13,6 +12,9 @@ relationships:
   related:
   - DEV-2437
   - DEV-2511
+  - DEV-2506
+  - DEV-2508
+  - DEV-1523
 comments:
 - date: 2026-12-31T19:09:23.585781+00:00
   author: claude
@@ -93,9 +95,53 @@ comments:
       reason: the merge runs them
     next: Merge and push; GitHub then closes alerts 80 and 81
   job: job-20261231T191022.627Z-28
+- date: 2026-12-31T20:03:16.909830+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2510` is in `main`.
+
+    - Rebase onto `main` changed nothing (`9c8099d7102e`)
+    - Waited 27 min after CI for the merge of DEV-2506, then DEV-2508 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `9c8099d7102e`: https://github.com/localtaskrepo/lotar/actions/runs/53023803959
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2510` onto `main` (`85c3bde5e379`): `8f76969497e0`
+    - The CI run passed on `9c8099d7102e`, and the rebase onto `main` was clean: `8f76969497e0` landed without a new run
+    - Fast-forwarded `main` to `8f76969497e0`
+    - The install `npm ci` in the main checkout passed
+    - Amended the pending `.tasks` changes into the merged commit: `2f174e058e6e`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[alerts:open]`
+  report:
+    commits:
+    - hash: 2f174e058
+      what: 'DEV-2510 Dependabot alerts: open'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53023803959, on `9c8099d7102e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53023803959, on `9c8099d7102e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53023803959, on `9c8099d7102e` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-31T20:05:57.554848+00:00
+  author: automation
+  text: DEV-2510 is on main (`@localtaskrepo/lotar` at `2f174e058`, `step lotar` at `2f174e058`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2f174e058e6e29ebed8a7c5fcc0d6ed07632c9e0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b2ed235d262e845d673413144e247d725b01d0481fca339ac7f8cb4a7db5971
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16817c8a98d9ec50ec375f31810c0a4630324ab62e80ecd40eadb43f2a9941e5
+releases:
+- 34
 description: |-
   2 open Dependabot alerts (skill security)
 
@@ -179,5 +225,49 @@ history:
     new: '@merge'
   - field: tags
     old: health, recurring-fix, review-passed
+    new: health, recurring-fix
+- at: 2026-12-31T20:03:17.201475+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2506","DEV-2508"]}'
+- at: 2026-12-31T20:03:19.097548+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, live-pending
+- at: 2026-12-31T20:05:56.152569+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T20:06:01.398496+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T20:06:14.787853+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, live-pending
+    new: health, recurring-fix, live-closing
+- at: 2026-12-31T20:06:21.530593+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T20:06:35.150819+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T20:06:35.693845+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, live-closing
     new: health, recurring-fix
 fix_provider: claude

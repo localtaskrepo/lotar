@@ -128,6 +128,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=utils::spawn::tests::a_start_that_hangs_does_not_block_the_others)
 + test(/^services::agent_job_service::merge::tests::(a_push_that_times_out|a_push_whose_hook|a_hooks_wait_for|cancelling_the_job_ends_the_push)/)
 + test(=services::agent_job_service::check_lock::tests::the_holder_answers_within_a_few_milliseconds)
++ test(=services::agent_job_service::check_lock::tests::late_answers_are_waited_for_together)
 + test(=services::agent_job_service::tests::terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children)
 + test(=dev1753_worker_priority_test::a_background_worker_hands_its_queue_to_the_servers_worker_after_an_upgrade)
 + test(=dev1753_worker_priority_test::a_worker_whose_login_session_ended_hands_its_queue_to_the_next_servers_worker)

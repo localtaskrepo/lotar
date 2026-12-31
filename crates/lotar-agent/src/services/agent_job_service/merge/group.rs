@@ -15,6 +15,9 @@ use crate::services::agent_job_service::{build_worktree_branch, git_stdout, merg
 use crate::services::task_service::TaskService;
 use crate::storage::identity::aliases_match;
 use crate::storage::manager::Storage;
+use crate::utils::git::read_commit;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 
 /// The most tickets of a group without `agent.merge.group_size`.
 const DEFAULT_GROUP_SIZE: usize = 8;
@@ -49,8 +52,8 @@ pub(in crate::services::agent_job_service) fn checked_in_group(tasks_dir: &Path,
     };
     let covered = merge_settings(tasks_dir, ticket_id).is_some_and(|settings| covers(&record, settings.checks.iter().map(|check| check.trim())));
     covered
-        && branch_of(tasks_dir, ticket_id).and_then(|branch| rev_parse(&root, &format!("refs/heads/{branch}"))).as_deref() == Some(record.tip.as_str())
-        && same_files(&root, tasks_dir, &record.onto, "HEAD")
+        && branch_of(tasks_dir, ticket_id).and_then(|branch| read_commit(&root, &format!("refs/heads/{branch}"))).as_deref() == Some(record.tip.as_str())
+        && read_commit(&root, "HEAD").is_some_and(|head| same_files(&root, tasks_dir, &record.onto, &head))
 }
 
 fn covers<'a>(record: &MergeGroupCheck, mut checks: impl Iterator<Item = &'a str>) -> bool {
@@ -64,10 +67,51 @@ fn branch_of(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
     Some(build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(ticket_id)))
 }
 
-/// Whether two commits hold the same files outside the tasks directory: a
-/// merge amends ticket changes into the commit it lands.
+/// Whether two commits, by their full hashes, hold the same files outside the
+/// tasks directory: a merge amends ticket changes into the commit it lands.
 fn same_files(root: &Path, tasks_dir: &Path, one: &str, other: &str) -> bool {
-    changed_files(root, tasks_dir, one, other).is_some_and(|files| files.is_empty())
+    one == other || files_id(root, tasks_dir, one).is_some_and(|files| files_id(root, tasks_dir, other) == Some(files))
+}
+
+/// What names the files of `commit` outside the tasks directory: a hash of
+/// its top folder's entries but the one that holds the tasks, then of that
+/// folder's, down to the tasks. A commit never changes, so git reads each
+/// once: every look at the queue asks for each waiting merge (DEV-2509).
+fn files_id(root: &Path, tasks_dir: &Path, commit: &str) -> Option<blake3::Hash> {
+    /// The repository, the tasks' path in it and the commit.
+    type Key = (PathBuf, String, String);
+    static READ: LazyLock<Mutex<HashMap<Key, blake3::Hash>>> = LazyLock::new(Default::default);
+    const KEPT: usize = 1024;
+    let tasks = landing::tasks_in_repo(tasks_dir).unwrap_or_default();
+    let key: Key = (root.to_path_buf(), tasks, commit.to_string());
+    if let Some(files) = READ.lock().ok()?.get(&key) {
+        return Some(*files);
+    }
+    let tasks = key.1.as_str();
+    let mut hasher = blake3::Hasher::new();
+    let mut folder = "";
+    loop {
+        let below = tasks.get(folder.len()..).unwrap_or_default();
+        let holds_tasks = &tasks[..folder.len() + below.find('/').unwrap_or(below.len())];
+        let mut args = vec!["ls-tree", "-z", "--full-tree", commit];
+        args.extend(Some(folder).filter(|folder| !folder.is_empty()));
+        for entry in git_stdout(root, &args).ok()?.split('\0') {
+            if entry.split_once('\t').is_some_and(|(_, path)| path != holds_tasks) {
+                hasher.update(entry.as_bytes()).update(b"\0");
+            }
+        }
+        if holds_tasks == tasks {
+            break;
+        }
+        folder = &tasks[..=holds_tasks.len()];
+    }
+    let files = hasher.finalize();
+    let mut read = READ.lock().ok()?;
+    if read.len() >= KEPT {
+        read.clear();
+    }
+    read.insert(key, files);
+    Some(files)
 }
 
 /// The files that differ between two commits, outside the tasks directory.
@@ -408,7 +452,7 @@ fn group_marker(worktree: &Path) -> Result<PathBuf, Stop> {
 
 #[cfg(test)]
 mod tests {
-    use super::leaving;
+    use super::{leaving, same_files};
 
     fn tickets(names: &str) -> Vec<String> {
         names.split_whitespace().map(str::to_string).collect()
@@ -436,5 +480,35 @@ mod tests {
     #[test]
     fn other_tickets_stay_with_the_half_that_is_left() {
         assert_eq!(leaving(&tickets("A B C D"), &[tickets("B C")]), tickets("C"));
+    }
+
+    /// DEV-2509: tasks below a folder of the repository; files beside them count.
+    #[test]
+    fn only_files_outside_the_tasks_tell_commits_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let tasks_dir = root.join("app/.tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let git = |args: &[&str]| {
+            let identity = ["-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgSign=false"];
+            let output = crate::utils::git::git_command(&root).args(identity).args(args).output().unwrap();
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_string()
+        };
+        git(&["init", "-q"]);
+        let commit = |file: &str, text: &str| {
+            std::fs::write(root.join(file), text).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", file]);
+            git(&["rev-parse", "HEAD"])
+        };
+        let first = commit("top.txt", "1");
+        let ticket = commit("app/.tasks/1.yml", "1");
+        assert!(same_files(&root, &tasks_dir, &first, &ticket), "the folder holds nothing but tickets");
+        let beside = commit("app/code.rs", "1");
+        assert!(!same_files(&root, &tasks_dir, &ticket, &beside));
+        assert!(same_files(&root, &tasks_dir, &beside, &commit("app/.tasks/1.yml", "2")));
+        assert!(!same_files(&root, &tasks_dir, &beside, &commit("top.txt", "2")));
+        assert!(!same_files(&root, &tasks_dir, &beside, &"0".repeat(40)), "a commit git doesn't have");
     }
 }

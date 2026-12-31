@@ -460,3 +460,48 @@ fn a_group_on_a_machine_that_stays_overloaded_is_not_halved() {
     assert!(repo.agent_ran());
     assert_eq!(agent_active_jobs::failed_merge_groups(&repo.fixtures.tasks_root), Vec::<agent_active_jobs::FailedMergeGroup>::new());
 }
+
+/// DEV-2509: the queue's listing asks for each queued merge whether its
+/// group's run still counts. On the live server that was a git process or
+/// more per merge and request, seconds on a loaded Mac.
+#[test]
+fn listing_queued_merges_starts_no_git_for_each() {
+    let files: Vec<(String, String)> = (1..=6).map(|at| (format!("{at}.txt"), format!("{at}\n"))).collect();
+    let files: Vec<(&str, &str)> = files.iter().map(|(file, content)| (file.as_str(), content.as_str())).collect();
+    let repo = Repo::new("GRP", "", &files);
+    repo.queue(&["GRP-2", "GRP-3", "GRP-4", "GRP-5", "GRP-6"]);
+    assert_eq!(repo.merge("GRP-1"), "completed");
+
+    let starts = repo.outside.path().join("git-starts");
+    let bin = repo.outside.path().join("bin");
+    fs::create_dir(&bin).expect("bin");
+    let path = std::env::var("PATH").expect("PATH");
+    let real = std::env::split_paths(&path).map(|dir| dir.join("git")).find(|git| git.is_file()).expect("git on PATH");
+    fs::write(bin.join("git"), format!("#!/bin/sh\necho \"$*\" >> \"{}\"\nexec \"{}\" \"$@\"\n", starts.display(), real.display())).expect("write git");
+    fs::set_permissions(bin.join("git"), fs::Permissions::from_mode(0o755)).expect("chmod");
+    let _path = crate::common::env_mutex::EnvVarGuard::set("PATH", &format!("{}:{path}", bin.display()));
+    let list = || {
+        fs::write(&starts, "").expect("reset");
+        assert_eq!(AgentQueueService::overview(&repo.fixtures.tasks_root).expect("overview").pending.len(), 5);
+        fs::read_to_string(&starts).expect("starts").lines().map(str::to_string).collect::<Vec<_>>()
+    };
+
+    list();
+    assert_eq!(list(), Vec::<String>::new(), "nothing changed since the last listing");
+    // With other work on main no group counts, so the listing asks for each.
+    commit(repo.root(), "main.txt", "main\n", "other work");
+    list();
+    commit(repo.root(), "main.txt", "more\n", "more work");
+    let after_main_moved = list();
+    assert!(after_main_moved.len() <= 1, "5 queued merges: {after_main_moved:?}");
+    assert_eq!(list(), Vec::<String>::new());
+    assert!(!repo.checked("GRP-2"));
+
+    // Main as the group had it, but for ticket files; then a branch moves.
+    git(repo.root(), &["reset", "-q", "--hard", "HEAD~2"]);
+    commit(repo.root(), ".tasks/note.txt", "note\n", "ticket files");
+    git(repo.root(), &["pack-refs", "--all"]);
+    assert_eq!((repo.checked("GRP-2"), repo.checked("GRP-3")), (true, false));
+    commit(&repo.worktree("GRP-2"), "more.txt", "more\n", "GRP-2 Add more");
+    assert!(!repo.checked("GRP-2"));
+}

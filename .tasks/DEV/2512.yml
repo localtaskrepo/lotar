@@ -1,0 +1,65 @@
+title: 'Releases page takes 45 s to load: it fetches every ticket of all releases in full'
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: claude
+created: 2026-12-31T20:14:33.011538+00:00
+modified: 2026-12-31T20:17:10.213578+00:00
+relationships:
+  related:
+  - DEV-2443
+comments:
+- date: 2026-12-31T20:17:10.213578+00:00
+  author: claude
+  text: 'Design for the general interface: one rows helper in the REST routes reads `include=` and `ids=` and answers completed `TaskListRow`s; `/api/tasks/list`, `/api/releases/get` and `/api/releases/backlog` all use it. Full tickets stay at `/api/tasks/get`. Release counts come from the in-memory rows, so `/api/releases/list` reads no ticket file (the release half of DEV-2443). The page then loads a release''s tickets only when it is opened, in pages. Work happens in the main checkout, uncommitted until the owner asks.'
+references:
+- attachment: mock-728.12f4fd363775bbcd6fbfe7ac6656d594.png
+- attachment: mock-390.e6fc0a10872d5cbfa9533b7368d72c47.png
+description: |-
+  The Releases page takes about 45 s to load on the standards hub and is 43,757 px tall. mallox asked for a review, refactor and redesign on 2026-12-31.
+
+  ## Cause
+
+  - The page sends one `/api/releases/get` per release (34), all at once. Each parses every ticket file and returns full comments and history: 28 MB together, 12.6 MB for 0.18.0.
+  - It draws 1,719 rows, 775 of them done tickets of the planned release, above the backlog.
+
+  ## Decisions (mallox, 2026-12-31)
+
+  - Layout "A: one page (Recommended)": planned release and backlog on one page, unfinished tickets first; done tickets and past releases fold away and load when opened. Mockup attached.
+  - Leaving descriptions, comments and history out of `/api/releases/get`: "Yes but courtesy of a more general interface for the API makes sense if there are other parts of the code that only want partial data in the same way".
+
+  ## Done when
+
+  - [ ] Release reads come from memory and return list rows (DEV-2443)
+  - [ ] Other endpoints that send whole tickets to views that need rows use the same interface
+  - [ ] The page loads only what it shows; tickets of a release load when it is opened, in pages
+  - [ ] Search finds tickets in releases that are not loaded
+  - [ ] `ReleasesList.vue` is split into smaller parts
+  - [ ] Drag and drop, bulk actions, live updates and error states still work
+  - [ ] Before and after load time, size and screenshots are on this ticket
+tags:
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T20:14:34.442184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2443"]}'
+- at: 2026-12-31T20:14:36.069506+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T20:17:00.820163+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-728.12f4fd363775bbcd6fbfe7ac6656d594.png
+- at: 2026-12-31T20:17:00.988549+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-390.e6fc0a10872d5cbfa9533b7368d72c47.png

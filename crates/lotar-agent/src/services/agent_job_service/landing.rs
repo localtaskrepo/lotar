@@ -65,7 +65,7 @@ pub(super) fn outside_tasks(tasks_dir: &std::path::Path) -> Option<String> {
 
 /// The tasks directory's path in its repository; another repository's is
 /// taken to be at the same place. `None` when it is no folder in one.
-fn tasks_in_repo(tasks_dir: &std::path::Path) -> Option<String> {
+pub(super) fn tasks_in_repo(tasks_dir: &std::path::Path) -> Option<String> {
     let tasks = crate::utils::git::repo_relative_path(&resolve_repo_root(tasks_dir)?, tasks_dir)?;
     let parts: Vec<_> = tasks.iter().map(|part| part.to_string_lossy()).collect();
     (!parts.is_empty()).then(|| parts.join("/"))
