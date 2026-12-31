@@ -1,20 +1,25 @@
 title: A job cancelled while it waits for a free process keeps its slot for up to 10 minutes
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix-fable'
+assignee: '@merge'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T10:12:43.369723+00:00
+modified: 2026-12-31T11:54:14.895150+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2486
+  blocks:
+  - DEV-2500
+  - DEV-2501
   related:
   - DEV-2486
   - DEV-2494
   - DEV-2491
   - DEV-2496
+  - DEV-2500
+  - DEV-2501
 comments:
 - date: 2026-12-31T09:17:55.980212+00:00
   author: claude
@@ -188,12 +193,193 @@ comments:
       reason: merge only
     next: Keep bridge cleanup cancellable, test that path and group the timed tests, then review again.
   job: job-20261231T100755.229Z-17
+- date: 2026-12-31T10:29:01.948386+00:00
+  author: claude
+  text: |-
+    Escalation: both findings of the review of `4bc3a8944` are fixed; the review had read HEAD.
+
+    **Rounds**
+    - 1 (`d2c0db1f8`): a failed rebase started a new 10-minute wait, and a command could start after the cancel. Both fixed.
+    - 2 (`66bb505e2`): a cancelled merge could still fast-forward main or rebase. Fixed, and every later start of a stopped job is refused.
+    - 3 (`4bc3a8944`): closing a host's bridge waited, and five timed tests ran in parallel. Fixed now.
+    - They converge: each round found something new, but fewer and smaller. Round 3 no longer touched the main goal on this machine.
+
+    **This round**
+    - **Bridge close** (`crates/lotar-core/src/utils/spawn.rs`): `stopped()` now also answers under `despite_stop`, so `Hosted::close` tries its `rm -f` once for a cancelled job. `finish_on_host` is unchanged but for its comment.
+    - **What this doesn't shorten:** a cancelled job on another host still waits up to 10 minutes to stop its thread there and bring its commits back, in that one wait. Else the commits stay on the host. `docs/help/agent.md` now says so.
+    - **Test:** `a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back` (`hosted/tests.rs`, macOS) runs `finish_on_host` with every start refused. It fails on the old code. Also `a_stop_is_still_seen_under_despite_stop` in `spawn.rs`.
+    - **Timed tests** (`.config/nextest.toml`): the five named tests and the new one are in `wall-clock`; `cargo nextest show-config test-groups` lists all six there.
+    - **Also:** the hosted tests' fixture drops the caller's `GIT_SSH_COMMAND`, which took the fake ssh's place in git: 28 of the 44 hosted tests now run in the sandbox. `set_process_limit` moved to `test_support.rs` for both test files.
+    - **Outside research:** none needed, no finding is about how a tool behaves.
+
+    **For the merge**
+    - Conflict with `main` in `crates/lotar-core/src/utils/spawn.rs` (DEV-2494, DEV-2491). Keep both: main's `pub fn start_patiently`, `PROCESS_WAIT` and its warning with `in_use()`; this branch's `stopped` check at the top, `PATIENCE.with_borrow(Clone::clone)` and both `stopped()` checks around the pause.
+    - DEV-2494's agent start goes through `start_patiently`, so a cancel ends that wait too. Not tested here.
+    - Not committed: the sandbox refuses signing, lotar commits it on top of `4bc3a8944` when this job ends. `small-diff` unchanged: 526 lines, the ticket doesn't have the tag.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-core -p lotar-agent (spawn, hosted, jobs, merge, git, worktree)
+      result: failed
+      reason: 185 of 208 passed; the 23 others need /tmp or ps, which the sandbox refuses
+    - command: new and cancel tests, 4 runs with --retries 0
+      result: passed
+    - command: new hosted test against the old spawn.rs
+      result: failed
+      reason: as it should, the close waited
+    - command: npm run lint, all steps but zizmor
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uvx its cache; actionlint passed, no workflow changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 need a browser, which the sandbox refuses; no UI change
+    - command: node ~/Development/standards/gate/gate.ts pre-commit
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Review
+- date: 2026-12-31T10:56:42.735202+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The code is right; the one blocker is the new hosted test, which always fails on this Mac.
+
+    - **Finding:** `a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back` puts its sockets in `tempfile::tempdir()` (`crates/lotar-agent/src/services/agent_job_service/hosted/tests.rs:235`). With the Mac's default `TMPDIR` that path is 107 characters, too long for a macOS socket: `could not listen on /var/folders/…/l: path must be shorter than SUN_LEN`.
+    - **Seen in:** both plain `cargo nextest` runs and `npm run test:rust:agent`. It passes only with `TMPDIR=/tmp`.
+    - **The merge won't catch it:** the test is macOS only and `.github/workflows/ci.yml` has no macOS job, so main would get a test that fails on every local full run.
+    - **Fix:** make the folder under `/tmp`, as `the_bridge_reaps_ended_mcp_servers_as_it_runs` does in the same file (line 889: `tempfile::Builder::new().prefix(…).tempdir_in("/tmp")`). If the agent sandbox refuses `/tmp`, rerun it outside the sandbox; don't shorten `TMPDIR` for the check.
+
+    **Holds**
+    - Both findings on `4bc3a8944` are fixed: `Hosted::close` now tries once for a cancelled job, and the six timed tests are in `wall-clock`.
+    - "Done when" is covered: cancel in this process, cancel from another process, and end rules that still wait. Those tests pass.
+    - The earlier merge fixes (rebase, fast-forward) and their tests pass.
+
+    **For the merge:** `spawn.rs` and `docs/help/agent.md` conflict with `main` (DEV-2494, DEV-2491). The fix comment names what to keep in `spawn.rs`. In `docs/help/agent.md`, also keep both sides.
+
+    **Minor, filed:** [DEV-2500](https://lotar.pyxzl.net/task/DEV-2500): a cancelled job on another host can wait 10 minutes twice. It starts after this ticket.
+
+    Read: all four commits through `096719d93`, the ticket and its comments, main's changes to the same files.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev --retries 0 -p lotar-core -p lotar-agent (spawn, agent_job_service, utils::git)
+      result: failed
+      reason: 392 of 393 passed, the new hosted test fails
+    - command: npm run test:rust:agent -- -E 'test(a_cancelled_host_job_closes_its_bridge)'
+      result: failed
+      reason: same SUN_LEN error
+    - command: the same test with TMPDIR=/tmp
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Give the new hosted test a short socket path, run it with the default TMPDIR and with npm run test:rust:agent, then review again.
+  job: job-20261231T102938.156Z-29
+- date: 2026-12-31T11:45:17.720226+00:00
+  author: claude
+  text: |-
+    Escalation, round 2: the one blocking finding is fixed with one line; the review had read HEAD `096719d93`.
+
+    **Rounds**
+    - 1 (`d2c0db1f8`): a failed rebase started a new 10-minute wait, and a command could start after the cancel. Both fixed.
+    - 2 (`66bb505e2`): a cancelled merge could still fast-forward main or rebase. Fixed.
+    - 3 (`4bc3a8944`): closing a host's bridge waited, and five timed tests ran in parallel. Fixed.
+    - 4 (`096719d93`): no code finding. The new hosted test's socket path was too long for macOS.
+    - They converge: fewer and smaller each round, and round 4 says the main goal and all earlier fixes hold.
+
+    **This round**
+    - **Fix:** the test now makes its socket folder with `tempfile::Builder::new().prefix("dev2493").tempdir_in("/tmp")`, as `the_bridge_reaps_ended_mcp_servers_as_it_runs` does (`crates/lotar-agent/src/services/agent_job_service/hosted/tests.rs:234`). The path is then about 20 characters instead of 107.
+    - **Why fixed, not filed:** it is one line in this branch's own test. A ticket would have put a test on main that fails on every Mac run.
+    - **Follow-up:** [DEV-2500](https://lotar.pyxzl.net/task/DEV-2500), filed by the last review (a cancelled host job can wait 10 minutes twice). Nothing else is open, so I tagged `follow-ups-filed`.
+    - **`small-diff`:** not set, and stays off: the diff against main is 526 added lines.
+
+    **Not checked as committed**
+    - My sandbox refuses `/tmp`, so the test could not run with the line as it is. It passed (4.3 s) with the folder under `/tmp/claude-501` for one run, which gives a longer path than `/tmp`; then I put `/tmp` back.
+    - The merge runs outside the sandbox: run this test there first.
+
+    **Sources** (macOS socket path limit)
+    - Rust std, `std/os/unix/net/addr.rs`: a path as long as `sun_path` or longer is refused with "path must be shorter than SUN_LEN" (https://doc.rust-lang.org/src/std/os/unix/net/addr.rs.html).
+    - Apple Developer Forums, thread 756756: the path is limited to about 104 bytes on macOS (https://developer.apple.com/forums/thread/756756).
+
+    **Commit:** none from me. Signing is refused in this sandbox, so the change is uncommitted in the worktree and lotar commits it when the job ends.
+
+    **For the merge:** `crates/lotar-core/src/utils/spawn.rs` and `docs/help/agent.md` still conflict with `main`, as the review said; this round touched neither.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev --retries 0 -p lotar-agent -E 'test(a_cancelled_host_job_closes_its_bridge)' with the folder as committed (/tmp)
+      result: not_run
+      reason: the agent sandbox refuses writes to /tmp; main's the_bridge_reaps_ended_mcp_servers_as_it_runs fails the same way here
+    - command: the same test, folder under /tmp/claude-501 for that one run (default TMPDIR)
+      result: passed
+    - command: rustfmt --edition 2024 --check hosted/tests.rs
+      result: passed
+    - command: npm run lint (frontend, js, prettier, clippy, fmt, actionlint, lint:gates)
+      result: passed
+    - command: zizmor in lint:workflows
+      result: not_run
+      reason: uvx can't write its cache in the sandbox; no workflow file changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 unit tests passed; 25 smoke tests didn't start (24 browser launch, 1 mkdtemp in /tmp, all sandbox refusals)
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Review again; at the merge run the hosted test outside the sandbox and resolve spawn.rs and docs/help/agent.md against main
+- date: 2026-12-31T11:52:46.760953+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The last blocker is fixed: the new hosted test now passes on this Mac as committed, with the default `TMPDIR`.
+
+    - **Read:** all five commits through `1a9277d74`, the ticket, its comments and related tickets, and main's changes to the same files.
+    - **Hosted test:** passes in plain `cargo nextest` and in `npm run test:rust:agent`, the two runs that failed last time. All 393 targeted Rust tests passed without retries.
+    - **"Done when" holds:** tests cover a cancel in this process, a cancel from another process, and end rules that still get their wait.
+    - **Earlier findings hold:** a cancelled merge neither rebases nor moves main, and closing a host's bridge tries once.
+
+    **For the merge**
+    - `crates/lotar-core/src/utils/spawn.rs` and `docs/help/agent.md` conflict with `main`. Keep both sides.
+    - In `spawn.rs`: main's `pub fn start_patiently`, `PROCESS_WAIT` and the `in_use()` text in the warning; this branch's `stopped` checks and `RefCell` patience.
+    - I checked the branch as it is, not merged with main.
+
+    **Minor, filed:** [DEV-2501](https://lotar.pyxzl.net/task/DEV-2501): a job taken over after a lotar restart still waits up to 10 minutes after a cancel (`finish_orphaned_job` in `orphans.rs`). From reading the code, not reproduced. It starts after this ticket. DEV-2500 was already filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev --retries 0 -p lotar-core -p lotar-agent (spawn, agent_job_service, utils::git), default TMPDIR
+      result: passed
+    - command: npm run test:rust:agent -- -E 'test(a_cancelled_host_job_closes_its_bridge)'
+      result: passed
+    - command: npm run lint (its steps run separately)
+      result: passed
+    - command: 'npm run test:changed (its picks run directly: 1 UI unit spec, 9 smoke specs)'
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: 'Merge: resolve spawn.rs and docs/help/agent.md against main, keeping both sides'
+  job: job-20261231T114625.449Z-35
+- date: 2026-12-31T11:54:11.596335+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2493` onto `main` conflicts in `crates/lotar-core/src/utils/spawn.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2493` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98e229aa67d7699fb14c1fda95a7bf5134e7921eb0a30696143f77f6ca855063
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62271d7803ad7bbc78a59b25f7556274093dcace002cb89b9dfbf60d8933ea3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d30970dbb92a62d5a7f9d83f8c956481296f8e059fd407cea76151b66f84e8f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd49c55c64b19ee5a80dff8897911bacf36b2905a4fe9f2f7e0a4d4a9956bdcd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bab7df60d19a43ffcc5261700cc995dbfad1bf89aa5200e8dbea6f40e450586
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A120c969b8b1e22a7a9191f427c7c84a06c181a7a83bd0c55eb09157f0e57a31e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53137e570033df13fc7266b1567b8f166917e6296b8d22b4b852870a4fde8776
 description: |-
   ## Found
 
@@ -212,6 +398,8 @@ tags:
 - review-returned
 - review-returned-twice
 - review-returned-thrice
+- review-escalated
+- follow-ups-filed
 history:
 - at: 2026-12-31T07:18:42.289206+00:00
   actor: claude
@@ -387,4 +575,102 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d30970dbb92a62d5a7f9d83f8c956481296f8e059fd407cea76151b66f84e8f
+- at: 2026-12-31T10:29:30.824243+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review'
+- at: 2026-12-31T10:29:52.798544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd49c55c64b19ee5a80dff8897911bacf36b2905a4fe9f2f7e0a4d4a9956bdcd
+- at: 2026-12-31T10:56:27.981886+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2500"]}'
+- at: 2026-12-31T10:56:41.831800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2500"]}'
+- at: 2026-12-31T10:56:45.269783+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-returned-thrice
+    new: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+- at: 2026-12-31T10:56:54.716665+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix-fable'
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+    new: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated
+- at: 2026-12-31T11:39:39.446863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T11:40:01.826151+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bab7df60d19a43ffcc5261700cc995dbfad1bf89aa5200e8dbea6f40e450586
+- at: 2026-12-31T11:45:17.452905+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated
+    new: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed
+- at: 2026-12-31T11:46:13.625567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review'
+- at: 2026-12-31T11:46:53.726557+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A120c969b8b1e22a7a9191f427c7c84a06c181a7a83bd0c55eb09157f0e57a31e
+- at: 2026-12-31T11:52:36.120024+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2501"],"related":["DEV-2501"]}'
+- at: 2026-12-31T11:52:56.455581+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed
+    new: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed, review-passed
+- at: 2026-12-31T11:52:59.440225+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed, review-passed
+    new: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed
+- at: 2026-12-31T11:54:14.895150+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53137e570033df13fc7266b1567b8f166917e6296b8d22b4b852870a4fde8776
 fix_provider: claude

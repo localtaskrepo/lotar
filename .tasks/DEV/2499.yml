@@ -1,16 +1,109 @@
 title: Long first lines with many underscores slow down open question summaries
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-31T09:57:33.358507+00:00
-modified: 2026-12-31T09:57:43.930178+00:00
+modified: 2026-12-31T11:40:20.302804+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2497
   related:
   - DEV-2497
+comments:
+- date: 2026-12-31T11:11:41.349395+00:00
+  author: claude
+  text: |-
+    Long question lines are now shortened without delay: time grows in step with the length, and the text shown is unchanged.
+
+    - `view/utils/text.ts`: each run of marks looks only at the characters next to it, and the search for its partner no longer repeats earlier searches. The visible text is built in one pass.
+    - Ticket's check, n = 1000, 2000, 4000: before `247, 606, 2453 ms`, now `0.3, 0.5, 1.0 ms`; n = 80000 takes `60 ms`.
+    - Lines full of marks without a partner had the same problem and are fixed too.
+    - Old and new code gave the same text for 1.5 million random lines.
+    - `view/__tests__/OpenQuestion.spec.ts`: two long-line tests with a 5 s limit (both failed on the old code) and one more emphasis example. The existing examples pass.
+    - No overlap with `main`.
+    - Screenshots: Tasks and Boards, before and after, look the same as intended. Tasks shots at 390 differ in the "Updated ... ago" text. The ticket panel doesn't use this function, so it has no shots.
+
+    - board-question-after: [dark 1440](attachment:board-question-after-dark-1440.9ddf7f4440f85628270077421ab8ef0a.png), [dark 1920](attachment:board-question-after-dark-1920.2eadbc041279bbd78efc0362bb8469fd.png), [dark 390](attachment:board-question-after-dark-390.100a69f071969f465c24ea1361a6e3c3.png), [light 1440](attachment:board-question-after-light-1440.848857cdcbb2e0426f8e8eaf9f531177.png), [light 1920](attachment:board-question-after-light-1920.493f965082d7e4298fc514b00a1f2232.png), [light 390](attachment:board-question-after-light-390.ffca048617d118bddf96856383d60f2c.png)
+    - board-question-before: [dark 1440](attachment:board-question-before-dark-1440.87029425f567d08bd9ebb1d947e73733.png), [dark 1920](attachment:board-question-before-dark-1920.2eadbc041279bbd78efc0362bb8469fd.png), [dark 390](attachment:board-question-before-dark-390.100a69f071969f465c24ea1361a6e3c3.png), [light 1440](attachment:board-question-before-light-1440.848857cdcbb2e0426f8e8eaf9f531177.png), [light 1920](attachment:board-question-before-light-1920.493f965082d7e4298fc514b00a1f2232.png), [light 390](attachment:board-question-before-light-390.ffca048617d118bddf96856383d60f2c.png)
+    - tasks-question-after: [dark 1440](attachment:tasks-question-after-dark-1440.34fd7df63a894309430a087e301e8ebd.png), [dark 1920](attachment:tasks-question-after-dark-1920.b45b3bc2d0335e61ac731f8489fa32e3.png), [dark 390](attachment:tasks-question-after-dark-390.1e1964e3c0bb812a0cc82c2cfa70014a.png), [light 1440](attachment:tasks-question-after-light-1440.f3bba98788df8a7878c5757245963fa3.png), [light 1920](attachment:tasks-question-after-light-1920.8d1d30da7b6de411c53fadee321ccdd2.png), [light 390](attachment:tasks-question-after-light-390.778c94bba9970c3c38f16433d5a98577.png)
+    - tasks-question-before: [dark 1440](attachment:tasks-question-before-dark-1440.f4a77df2cbd5e64fffc544ee4de6891b.png), [dark 1920](attachment:tasks-question-before-dark-1920.6d48ef5e6320fd3bf10bf363aeed53f9.png), [dark 390](attachment:tasks-question-before-dark-390.aa822452ccff02ef880782eeebdc6e40.png), [light 1440](attachment:tasks-question-before-light-1440.fc9bb9671058cc3c3be5121f6b03f182.png), [light 1920](attachment:tasks-question-before-light-1920.a5dddc4327b5e06bd77d8de60831c5c6.png), [light 390](attachment:tasks-question-before-light-390.1758dee8ae999b810eff3ae88f5bb61c.png)
+  report:
+    commits:
+    - hash: 4af69fbf5
+      what: linear emphasis pairing in plainMarkdownLine, with regression tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run side by side
+    - command: npm run test:changed
+      result: passed
+      reason: its picks run as two parallel parts, 168 UI specs (2583 tests) and perf.budgets smoke
+    - command: comparison of old and new code on random lines
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review 4af69fbf5, then merge
+  job: job-20261231T110119.348Z-7
+- date: 2026-12-31T11:34:48.817603+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261231T113422.273Z-27
+- date: 2026-12-31T11:39:53.437895+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Long question lines are now shortened quickly, and the text shown stays the same. No findings, no tickets filed.
+
+    - **Read:** commit `4af69fbf5` (`view/utils/text.ts`, `view/__tests__/OpenQuestion.spec.ts`), its only caller `OpenQuestion.vue`, and DEV-2497, which it builds on. Nothing outside the ticket's scope.
+    - **Speed:** the ticket's field list at n = 1000, 2000, 4000 took `62, 236, 935 ms` on `main` and takes `1.5, 1.0, 1.5 ms` here. I also tried 15 kinds of long line up to 40000 repeats; the slowest took `23 ms`, and none quadrupled when doubled.
+    - **Same text:** my own comparison of old and new code on 600000 random lines, with emoji and other non-ASCII characters, found no difference.
+    - **Regression tests:** all 21 tests in the file pass. On the old code their two long inputs take `28 s` and over `45 s` against a 5 s limit (timed in Node, not by running the new tests on the old code).
+    - **Screens:** I read all 24 linked shots. I also ran the app with a 4000-repeat field list and took Tasks and Boards in light and dark at 1920, 1440 and 390: summaries read correctly, no page errors, no sideways scroll at 390.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- OpenQuestion
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Merge 4af69fbf5
+  job: job-20261231T113633.223Z-30
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777512f93c3638f6d1186ca0e3afe5cead298f3cf81dc6ba0c142d2897470284
+- attachment: board-question-after-dark-1440.9ddf7f4440f85628270077421ab8ef0a.png
+- attachment: board-question-after-dark-1920.2eadbc041279bbd78efc0362bb8469fd.png
+- attachment: board-question-after-dark-390.100a69f071969f465c24ea1361a6e3c3.png
+- attachment: board-question-after-light-1440.848857cdcbb2e0426f8e8eaf9f531177.png
+- attachment: board-question-after-light-1920.493f965082d7e4298fc514b00a1f2232.png
+- attachment: board-question-after-light-390.ffca048617d118bddf96856383d60f2c.png
+- attachment: board-question-before-dark-1440.87029425f567d08bd9ebb1d947e73733.png
+- attachment: board-question-before-dark-1920.2eadbc041279bbd78efc0362bb8469fd.png
+- attachment: board-question-before-dark-390.100a69f071969f465c24ea1361a6e3c3.png
+- attachment: board-question-before-light-1440.848857cdcbb2e0426f8e8eaf9f531177.png
+- attachment: board-question-before-light-1920.493f965082d7e4298fc514b00a1f2232.png
+- attachment: board-question-before-light-390.ffca048617d118bddf96856383d60f2c.png
+- attachment: tasks-question-after-dark-1440.34fd7df63a894309430a087e301e8ebd.png
+- attachment: tasks-question-after-dark-1920.b45b3bc2d0335e61ac731f8489fa32e3.png
+- attachment: tasks-question-after-dark-390.1e1964e3c0bb812a0cc82c2cfa70014a.png
+- attachment: tasks-question-after-light-1440.f3bba98788df8a7878c5757245963fa3.png
+- attachment: tasks-question-after-light-1920.8d1d30da7b6de411c53fadee321ccdd2.png
+- attachment: tasks-question-after-light-390.778c94bba9970c3c38f16433d5a98577.png
+- attachment: tasks-question-before-dark-1440.f4a77df2cbd5e64fffc544ee4de6891b.png
+- attachment: tasks-question-before-dark-1920.6d48ef5e6320fd3bf10bf363aeed53f9.png
+- attachment: tasks-question-before-dark-390.aa822452ccff02ef880782eeebdc6e40.png
+- attachment: tasks-question-before-light-1440.fc9bb9671058cc3c3be5121f6b03f182.png
+- attachment: tasks-question-before-light-1920.a5dddc4327b5e06bd77d8de60831c5c6.png
+- attachment: tasks-question-before-light-390.1758dee8ae999b810eff3ae88f5bb61c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5664e7b7dd3475f67f523dede948fef85900716b56bccbc463f42c5c8968c9c
 description: |-
   Found reviewing DEV-2497 at `be3acfa44`. In `view/utils/text.ts:44-45`, each delimiter run copies and joins both sides of the line. Lines 72-81 also repeatedly scan earlier runs. Both views do this synchronously before shortening to 80 characters.
 
@@ -19,6 +112,7 @@ description: |-
 tags:
 - health
 - ui
+- spare
 custom_fields:
   finding: perf:open-question-summary
   provider: claudeAgent
@@ -38,3 +132,184 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2497"]}'
+- at: 2026-12-31T10:30:02.220895+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-31T10:30:02.546645+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T11:03:12.426501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T11:05:23.261680+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777512f93c3638f6d1186ca0e3afe5cead298f3cf81dc6ba0c142d2897470284
+- at: 2026-12-31T11:11:26.509514+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-1440.9ddf7f4440f85628270077421ab8ef0a.png
+- at: 2026-12-31T11:11:26.703569+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-1920.2eadbc041279bbd78efc0362bb8469fd.png
+- at: 2026-12-31T11:11:26.890034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-390.100a69f071969f465c24ea1361a6e3c3.png
+- at: 2026-12-31T11:11:27.073631+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-light-1440.848857cdcbb2e0426f8e8eaf9f531177.png
+- at: 2026-12-31T11:11:27.260185+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-light-1920.493f965082d7e4298fc514b00a1f2232.png
+- at: 2026-12-31T11:11:27.452944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-light-390.ffca048617d118bddf96856383d60f2c.png
+- at: 2026-12-31T11:11:27.648365+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-dark-1440.87029425f567d08bd9ebb1d947e73733.png
+- at: 2026-12-31T11:11:27.834392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-dark-1920.2eadbc041279bbd78efc0362bb8469fd.png
+- at: 2026-12-31T11:11:28.013552+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-dark-390.100a69f071969f465c24ea1361a6e3c3.png
+- at: 2026-12-31T11:11:28.194127+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-light-1440.848857cdcbb2e0426f8e8eaf9f531177.png
+- at: 2026-12-31T11:11:28.372005+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-light-1920.493f965082d7e4298fc514b00a1f2232.png
+- at: 2026-12-31T11:11:28.550641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-light-390.ffca048617d118bddf96856383d60f2c.png
+- at: 2026-12-31T11:11:28.742734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-dark-1440.34fd7df63a894309430a087e301e8ebd.png
+- at: 2026-12-31T11:11:28.924158+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-dark-1920.b45b3bc2d0335e61ac731f8489fa32e3.png
+- at: 2026-12-31T11:11:29.119843+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-dark-390.1e1964e3c0bb812a0cc82c2cfa70014a.png
+- at: 2026-12-31T11:11:29.315770+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-light-1440.f3bba98788df8a7878c5757245963fa3.png
+- at: 2026-12-31T11:11:29.518910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-light-1920.8d1d30da7b6de411c53fadee321ccdd2.png
+- at: 2026-12-31T11:11:29.726531+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-light-390.778c94bba9970c3c38f16433d5a98577.png
+- at: 2026-12-31T11:11:29.922513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-dark-1440.f4a77df2cbd5e64fffc544ee4de6891b.png
+- at: 2026-12-31T11:11:30.144938+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-dark-1920.6d48ef5e6320fd3bf10bf363aeed53f9.png
+- at: 2026-12-31T11:11:30.342895+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-dark-390.aa822452ccff02ef880782eeebdc6e40.png
+- at: 2026-12-31T11:11:30.536988+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-1440.fc9bb9671058cc3c3be5121f6b03f182.png
+- at: 2026-12-31T11:11:30.728335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-1920.a5dddc4327b5e06bd77d8de60831c5c6.png
+- at: 2026-12-31T11:11:30.907424+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-390.1758dee8ae999b810eff3ae88f5bb61c.png
+- at: 2026-12-31T11:13:41.063854+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-31T11:34:59.679335+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T11:37:25.645481+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5664e7b7dd3475f67f523dede948fef85900716b56bccbc463f42c5c8968c9c
+- at: 2026-12-31T11:40:12.968625+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-passed
+- at: 2026-12-31T11:40:20.302804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-passed
+    new: health, ui, spare
+fix_provider: claude

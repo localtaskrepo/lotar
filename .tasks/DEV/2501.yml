@@ -1,0 +1,34 @@
+title: A cancelled job taken over after a lotar restart still waits up to 10 minutes for a free process
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T11:52:34.364737+00:00
+modified: 2026-12-31T11:52:41.775586+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2493
+  related:
+  - DEV-2493
+description: |-
+  ## Found
+
+  Review of DEV-2493 (`1a9277d74`), from reading the code, not reproduced. It needs a lotar restart while a job runs, then the user's process limit reached, then a cancel.
+
+  - DEV-2493 makes a job's wait for a free process end at its cancel: `run_job` holds `StartPatience::up_to_unless(PROCESS_WAIT, … wait_cancelled …)`.
+  - `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service/orphans.rs`), which takes over a job whose lotar process exited, still holds plain `StartPatience::up_to(PROCESS_WAIT)`. Its git and ssh starts don't notice a cancel, so the job can keep its slot for up to 10 minutes.
+  - `spawn::stopped()` is also always false there, so cleanups such as `Hosted::close` wait too.
+
+  ## Done when
+
+  - [ ] A taken-over job cancelled while it waits for a free process stops within a few seconds and frees its slot, as in `run_job`; a test covers it.
+  - [ ] Its end rules still get their wait.
+tags:
+- agent
+history:
+- at: 2026-12-31T11:52:41.775586+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

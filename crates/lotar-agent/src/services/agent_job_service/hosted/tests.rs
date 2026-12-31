@@ -231,8 +231,9 @@ fn a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_c
     let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
     let (mut hosted, _) =
         Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false).expect("set up");
-    // Short paths: a socket's path holds about 100 characters.
-    let sockets = tempfile::tempdir().expect("sockets");
+    // Under /tmp: a socket's path holds about 100 characters, and the Mac's
+    // own temporary folder already takes most of them.
+    let sockets = tempfile::Builder::new().prefix("dev2493").tempdir_in("/tmp").expect("sockets");
     let (local, remote) = (sockets.path().join("l"), sockets.path().join("r"));
     let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
     hosted.bridge = Some(Bridge::open_at(&hosted.ssh, local.clone(), remote.to_string_lossy().into_owned(), server).expect("bridge"));

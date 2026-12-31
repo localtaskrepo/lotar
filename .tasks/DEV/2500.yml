@@ -1,0 +1,39 @@
+title: A cancelled job on another host can wait up to 20 minutes for a free process, not 10
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T10:56:26.923340+00:00
+modified: 2026-12-31T10:56:41.832819+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2493
+  related:
+  - DEV-2493
+description: |-
+  ## Found
+
+  Review of DEV-2493 (`096719d93`), from reading the code, not reproduced. It needs a process limit that stays reached for more than 10 minutes.
+
+  - `finish_on_host` (`crates/lotar-agent/src/services/agent_job_service/host_placement.rs:215`) takes `StartPatience::despite_stop()`: up to 10 minutes to stop the thread on the host and bring the commits back.
+  - `finalize_cancelled_job` (`finalize.rs:47`) then takes a second `despite_stop()`, which starts with `refused_since: None`: up to 10 more minutes to stop the same thread again and run the `job_cancelled` rules.
+  - `docs/help/agent.md` says these wait up to 10 minutes after a cancel.
+
+  ## Done when
+
+  - [ ] The waits of a cancelled job after its cancel share one 10-minute limit while no process gets free, or `docs/help/agent.md` says how long they can add up to.
+  - [ ] A test covers two `despite_stop` waits in a row.
+tags:
+- agent
+history:
+- at: 2026-12-31T10:56:30.829304+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T10:56:41.832819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2493"]}'

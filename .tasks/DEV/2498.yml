@@ -5,8 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T10:24:50.705861+00:00
+modified: 2026-12-31T12:10:29.796095+00:00
 relationships:
+  depends_on:
+  - harnessmux:HARN-389
+  - DEV-2494
   related:
   - DEV-2494
 comments:
@@ -79,10 +82,28 @@ comments:
 
       - Done criterion 1 requires `lotar add` in harnessmux. The job log confirms `.tasks/@sprints/.sprints.lock` was refused with `os error 1` before any write.
       - Owner decision STD-1667, `docs/decisions/2026-12-30-triage-normal-instance.md` in standards. Clear the provider override to return to the sandbox.
+- date: 2026-12-31T10:26:01.675595+00:00
+  author: claude
+  text: |-
+    Filed the harnessmux ticket, HARN-389. This ticket now waits for it and for DEV-2494.
+
+    - **Filed:** Bug, Low, tag `agent`, with the draft from comment 1. One change: the agent names the commit with the typed error on HARN-389 itself, since a sandboxed harnessmux job may not be able to write here.
+    - **Checked first:** none of harnessmux's four open tickets covers it, and `main` is still `ff3af5d`, the commit the draft was read from.
+    - **Linked:** HARN-389 is on this ticket and on DEV-2494.
+    - **Still open:** the second box. `no_free_process` isn't on `main` until DEV-2494 merges, and the typed error doesn't exist yet.
+    - No files changed, so there is no commit.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no files changed
+    next: 'When HARN-389 and DEV-2494 are done: move the harnessmux pin to the commit HARN-389 names and make no_free_process use the typed error'
+  job: job-20261231T102439.094Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aafa222900a14b5f7286cce705680ca68c63deff6116691e0894a22ef674ab98e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A178701d7d9c7edaab9d60d78ac2265c278de33738b7192289075fdbae94f06b5
 description: |-
   ## Found
 
@@ -97,7 +118,7 @@ description: |-
 
   ## Done when
 
-  - [ ] A HARN ticket asks for a wait at these two starts, and for a typed error when the system refuses a start (`EAGAIN`). It is linked here and on DEV-2494.
+  - [x] A HARN ticket asks for a wait at these two starts, and for a typed error when the system refuses a start (`EAGAIN`). It is linked here and on DEV-2494.
   - [ ] Once harnessmux has the typed error, `no_free_process` in `crates/lotar-agent/src/services/agent_runner.rs` uses it instead of the text.
 tags:
 - agent
@@ -212,4 +233,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aafa222900a14b5f7286cce705680ca68c63deff6116691e0894a22ef674ab98e
+- at: 2026-12-31T10:25:23.344234+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-389"]}'
+- at: 2026-12-31T10:25:28.091628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2494"]}'
+- at: 2026-12-31T10:25:52.734567+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: agent, spare
+    new: agent, spare, waits
+- at: 2026-12-31T10:26:11.327876+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-31T12:08:09.305839+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, spare, waits
+    new: agent, spare
+- at: 2026-12-31T12:10:29.796095+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A178701d7d9c7edaab9d60d78ac2265c278de33738b7192289075fdbae94f06b5
 fix_provider: claude
