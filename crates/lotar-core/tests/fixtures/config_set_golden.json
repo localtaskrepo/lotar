@@ -1800,6 +1800,7 @@
     "clear": "{\"custom_fields\":null}",
     "global": {
       "error: Parse Error: Custom field 'status' collides with built-in field 'status'. Choose a different name.": ["status"],
+      "error: Parse Error: custom_fields must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "{\"custom_fields\":[\"-1\"]}": ["-1"],
       "{\"custom_fields\":[\"-2\"]}": ["-2"],
       "{\"custom_fields\":[\"../escape\"]}": ["../escape"],
@@ -1825,14 +1826,11 @@
       "{\"custom_fields\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"custom_fields\":[\"unlimited\"]}": ["unlimited"],
       "{\"custom_fields\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"custom_fields\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"custom_fields\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"custom_fields\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"custom_fields\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"custom_fields\":[]}": ["","  "]
     },
     "project": {
       "error: Parse Error: Custom field 'status' collides with built-in field 'status'. Choose a different name.": ["status"],
+      "error: Parse Error: custom_fields must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "{\"custom_fields\":[\"-1\"]}": ["-1"],
       "{\"custom_fields\":[\"-2\"]}": ["-2"],
       "{\"custom_fields\":[\"../escape\"]}": ["../escape"],
@@ -1858,10 +1856,6 @@
       "{\"custom_fields\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"custom_fields\":[\"unlimited\"]}": ["unlimited"],
       "{\"custom_fields\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"custom_fields\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"custom_fields\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"custom_fields\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"custom_fields\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"custom_fields\":[]}": ["","  "]
     },
     "validate": {
@@ -2236,6 +2230,7 @@
   "default_tags": {
     "clear": "{\"default_tags\":null}",
     "global": {
+      "error: Parse Error: default_tags must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "unchanged": ["","  "],
       "{\"default_tags\":[\"-1\"]}": ["-1"],
       "{\"default_tags\":[\"-2\"]}": ["-2"],
@@ -2262,13 +2257,10 @@
       "{\"default_tags\":[\"true\"]}": ["true"],
       "{\"default_tags\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"default_tags\":[\"unlimited\"]}": ["unlimited"],
-      "{\"default_tags\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"default_tags\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"default_tags\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"default_tags\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"default_tags\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"default_tags\":[\"x\",\"y\"]}": ["x,,y","[x, y]"]
     },
     "project": {
+      "error: Parse Error: default_tags must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "unchanged": ["","  "],
       "{\"default_tags\":[\"-1\"]}": ["-1"],
       "{\"default_tags\":[\"-2\"]}": ["-2"],
@@ -2295,11 +2287,7 @@
       "{\"default_tags\":[\"true\"]}": ["true"],
       "{\"default_tags\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"default_tags\":[\"unlimited\"]}": ["unlimited"],
-      "{\"default_tags\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"default_tags\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"default_tags\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"default_tags\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"default_tags\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"default_tags\":[\"x\",\"y\"]}": ["x,,y","[x, y]"]
     },
     "validate": {
       "error: Parse Error: Value 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw' is too long (max 50 chars)": ["abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"],
@@ -2352,6 +2340,7 @@
     "clear": "{\"issue_blocked_states\":null}",
     "global": {
       "error: Parse Error: Duplicate blocked state 'done' in issue_blocked_states": ["Done, done"],
+      "error: Parse Error: issue_blocked_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_blocked_states\":[\"-1\"]}": ["-1"],
@@ -2378,14 +2367,11 @@
       "{\"issue_blocked_states\":[\"true\"]}": ["true"],
       "{\"issue_blocked_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_blocked_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_blocked_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_blocked_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_blocked_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_blocked_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_blocked_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_blocked_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate blocked state 'done' in issue_blocked_states": ["Done, done"],
+      "error: Parse Error: issue_blocked_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_blocked_states\":[\"-1\"]}": ["-1"],
@@ -2412,22 +2398,20 @@
       "{\"issue_blocked_states\":[\"true\"]}": ["true"],
       "{\"issue_blocked_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_blocked_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_blocked_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_blocked_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_blocked_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_blocked_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_blocked_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_blocked_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate blocked state 'done' in issue_blocked_states": ["Done, done"],
+      "error: Parse Error: issue_blocked_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_bug_types": {
     "clear": "{\"issue_bug_types\":null}",
     "global": {
       "error: Parse Error: Duplicate type 'done' in issue_bug_types": ["Done, done"],
+      "error: Parse Error: issue_bug_types must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task type entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_bug_types\":[\"-1\"]}": ["-1"],
@@ -2454,14 +2438,11 @@
       "{\"issue_bug_types\":[\"true\"]}": ["true"],
       "{\"issue_bug_types\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_bug_types\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_bug_types\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_bug_types\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_bug_types\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_bug_types\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_bug_types\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_bug_types\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate type 'done' in issue_bug_types": ["Done, done"],
+      "error: Parse Error: issue_bug_types must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task type entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_bug_types\":[\"-1\"]}": ["-1"],
@@ -2488,22 +2469,20 @@
       "{\"issue_bug_types\":[\"true\"]}": ["true"],
       "{\"issue_bug_types\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_bug_types\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_bug_types\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_bug_types\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_bug_types\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_bug_types\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_bug_types\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_bug_types\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate type 'done' in issue_bug_types": ["Done, done"],
+      "error: Parse Error: issue_bug_types must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task type entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_done_states": {
     "clear": "{\"issue_done_states\":null}",
     "global": {
       "error: Parse Error: Duplicate done state 'done' in issue_done_states": ["Done, done"],
+      "error: Parse Error: issue_done_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_done_states\":[\"-1\"]}": ["-1"],
@@ -2530,14 +2509,11 @@
       "{\"issue_done_states\":[\"true\"]}": ["true"],
       "{\"issue_done_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_done_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_done_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_done_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_done_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_done_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_done_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_done_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate done state 'done' in issue_done_states": ["Done, done"],
+      "error: Parse Error: issue_done_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_done_states\":[\"-1\"]}": ["-1"],
@@ -2564,22 +2540,20 @@
       "{\"issue_done_states\":[\"true\"]}": ["true"],
       "{\"issue_done_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_done_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_done_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_done_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_done_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_done_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_done_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_done_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate done state 'done' in issue_done_states": ["Done, done"],
+      "error: Parse Error: issue_done_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_merging_states": {
     "clear": "{\"issue_merging_states\":null}",
     "global": {
       "error: Parse Error: Duplicate merging state 'done' in issue_merging_states": ["Done, done"],
+      "error: Parse Error: issue_merging_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_merging_states\":[\"-1\"]}": ["-1"],
@@ -2606,14 +2580,11 @@
       "{\"issue_merging_states\":[\"true\"]}": ["true"],
       "{\"issue_merging_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_merging_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_merging_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_merging_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_merging_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_merging_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_merging_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_merging_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate merging state 'done' in issue_merging_states": ["Done, done"],
+      "error: Parse Error: issue_merging_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_merging_states\":[\"-1\"]}": ["-1"],
@@ -2640,21 +2611,19 @@
       "{\"issue_merging_states\":[\"true\"]}": ["true"],
       "{\"issue_merging_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_merging_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_merging_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_merging_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_merging_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_merging_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_merging_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_merging_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate merging state 'done' in issue_merging_states": ["Done, done"],
+      "error: Parse Error: issue_merging_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_priorities": {
     "clear": "{\"issue_priorities\":null}",
     "global": {
+      "error: Parse Error: issue_priorities must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: priority entries cannot be empty.": ["x,,y"],
       "{\"issue_priorities\":[\"-1\"]}": ["-1"],
       "{\"issue_priorities\":[\"-2\"]}": ["-2"],
@@ -2682,13 +2651,10 @@
       "{\"issue_priorities\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_priorities\":[\"unlimited\"]}": ["unlimited"],
       "{\"issue_priorities\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_priorities\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_priorities\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_priorities\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_priorities\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"issue_priorities\":[]}": ["","  "]
     },
     "project": {
+      "error: Parse Error: issue_priorities must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: priority entries cannot be empty.": ["x,,y"],
       "{\"issue_priorities\":[\"-1\"]}": ["-1"],
       "{\"issue_priorities\":[\"-2\"]}": ["-2"],
@@ -2716,21 +2682,19 @@
       "{\"issue_priorities\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_priorities\":[\"unlimited\"]}": ["unlimited"],
       "{\"issue_priorities\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_priorities\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_priorities\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_priorities\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_priorities\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"issue_priorities\":[]}": ["","  "]
     },
     "validate": {
+      "error: Parse Error: issue_priorities must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: priority entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","Done, done","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_review_states": {
     "clear": "{\"issue_review_states\":null}",
     "global": {
       "error: Parse Error: Duplicate review state 'done' in issue_review_states": ["Done, done"],
+      "error: Parse Error: issue_review_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_review_states\":[\"-1\"]}": ["-1"],
@@ -2757,14 +2721,11 @@
       "{\"issue_review_states\":[\"true\"]}": ["true"],
       "{\"issue_review_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_review_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_review_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_review_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_review_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_review_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_review_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_review_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate review state 'done' in issue_review_states": ["Done, done"],
+      "error: Parse Error: issue_review_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_review_states\":[\"-1\"]}": ["-1"],
@@ -2791,21 +2752,19 @@
       "{\"issue_review_states\":[\"true\"]}": ["true"],
       "{\"issue_review_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_review_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_review_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_review_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_review_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_review_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_review_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_review_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate review state 'done' in issue_review_states": ["Done, done"],
+      "error: Parse Error: issue_review_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_states": {
     "clear": "{\"issue_states\":null}",
     "global": {
+      "error: Parse Error: issue_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "{\"issue_states\":[\"-1\"]}": ["-1"],
       "{\"issue_states\":[\"-2\"]}": ["-2"],
@@ -2833,13 +2792,10 @@
       "{\"issue_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_states\":[\"unlimited\"]}": ["unlimited"],
       "{\"issue_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"issue_states\":[]}": ["","  "]
     },
     "project": {
+      "error: Parse Error: issue_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "{\"issue_states\":[\"-1\"]}": ["-1"],
       "{\"issue_states\":[\"-2\"]}": ["-2"],
@@ -2867,20 +2823,18 @@
       "{\"issue_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_states\":[\"unlimited\"]}": ["unlimited"],
       "{\"issue_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"issue_states\":[]}": ["","  "]
     },
     "validate": {
+      "error: Parse Error: issue_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","Done, done","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_types": {
     "clear": "{\"issue_types\":null}",
     "global": {
+      "error: Parse Error: issue_types must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task type entries cannot be empty.": ["x,,y"],
       "{\"issue_types\":[\"-1\"]}": ["-1"],
       "{\"issue_types\":[\"-2\"]}": ["-2"],
@@ -2908,13 +2862,10 @@
       "{\"issue_types\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_types\":[\"unlimited\"]}": ["unlimited"],
       "{\"issue_types\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_types\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_types\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_types\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_types\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"issue_types\":[]}": ["","  "]
     },
     "project": {
+      "error: Parse Error: issue_types must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task type entries cannot be empty.": ["x,,y"],
       "{\"issue_types\":[\"-1\"]}": ["-1"],
       "{\"issue_types\":[\"-2\"]}": ["-2"],
@@ -2942,21 +2893,19 @@
       "{\"issue_types\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_types\":[\"unlimited\"]}": ["unlimited"],
       "{\"issue_types\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_types\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_types\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_types\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_types\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"issue_types\":[]}": ["","  "]
     },
     "validate": {
+      "error: Parse Error: issue_types must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task type entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","Done, done","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_waiting_states": {
     "clear": "{\"issue_waiting_states\":null}",
     "global": {
       "error: Parse Error: Duplicate waiting state 'done' in issue_waiting_states": ["Done, done"],
+      "error: Parse Error: issue_waiting_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_waiting_states\":[\"-1\"]}": ["-1"],
@@ -2983,14 +2932,11 @@
       "{\"issue_waiting_states\":[\"true\"]}": ["true"],
       "{\"issue_waiting_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_waiting_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_waiting_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_waiting_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_waiting_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_waiting_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_waiting_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_waiting_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate waiting state 'done' in issue_waiting_states": ["Done, done"],
+      "error: Parse Error: issue_waiting_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_waiting_states\":[\"-1\"]}": ["-1"],
@@ -3017,22 +2963,20 @@
       "{\"issue_waiting_states\":[\"true\"]}": ["true"],
       "{\"issue_waiting_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_waiting_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_waiting_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_waiting_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_waiting_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_waiting_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_waiting_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_waiting_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate waiting state 'done' in issue_waiting_states": ["Done, done"],
+      "error: Parse Error: issue_waiting_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_wont_do_states": {
     "clear": "{\"issue_wont_do_states\":null}",
     "global": {
       "error: Parse Error: Duplicate wont_do state 'done' in issue_wont_do_states": ["Done, done"],
+      "error: Parse Error: issue_wont_do_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_wont_do_states\":[\"-1\"]}": ["-1"],
@@ -3059,14 +3003,11 @@
       "{\"issue_wont_do_states\":[\"true\"]}": ["true"],
       "{\"issue_wont_do_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_wont_do_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_wont_do_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_wont_do_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_wont_do_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_wont_do_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_wont_do_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_wont_do_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate wont_do state 'done' in issue_wont_do_states": ["Done, done"],
+      "error: Parse Error: issue_wont_do_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_wont_do_states\":[\"-1\"]}": ["-1"],
@@ -3093,22 +3034,20 @@
       "{\"issue_wont_do_states\":[\"true\"]}": ["true"],
       "{\"issue_wont_do_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_wont_do_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_wont_do_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_wont_do_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_wont_do_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_wont_do_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_wont_do_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_wont_do_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate wont_do state 'done' in issue_wont_do_states": ["Done, done"],
+      "error: Parse Error: issue_wont_do_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "issue_work_states": {
     "clear": "{\"issue_work_states\":null}",
     "global": {
       "error: Parse Error: Duplicate work state 'done' in issue_work_states": ["Done, done"],
+      "error: Parse Error: issue_work_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_work_states\":[\"-1\"]}": ["-1"],
@@ -3135,14 +3074,11 @@
       "{\"issue_work_states\":[\"true\"]}": ["true"],
       "{\"issue_work_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_work_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_work_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_work_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_work_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_work_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_work_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_work_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "project": {
       "error: Parse Error: Duplicate work state 'done' in issue_work_states": ["Done, done"],
+      "error: Parse Error: issue_work_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
       "unchanged": ["","  "],
       "{\"issue_work_states\":[\"-1\"]}": ["-1"],
@@ -3169,21 +3105,19 @@
       "{\"issue_work_states\":[\"true\"]}": ["true"],
       "{\"issue_work_states\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"issue_work_states\":[\"unlimited\"]}": ["unlimited"],
-      "{\"issue_work_states\":[\"x\",\"y\"]}": ["[x, y]"],
-      "{\"issue_work_states\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"issue_work_states\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"issue_work_states\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"issue_work_states\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"issue_work_states\":[\"x\",\"y\"]}": ["[x, y]"]
     },
     "validate": {
       "error: Parse Error: Duplicate work state 'done' in issue_work_states": ["Done, done"],
+      "error: Parse Error: issue_work_states must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "error: Parse Error: task status entries cannot be empty.": ["x,,y"],
-      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "ok": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","[x, y]","feat=Feature; bug:Bug","ui=#zzz","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "members": {
     "clear": "{\"members\":null}",
     "global": {
+      "error: Parse Error: members must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "unchanged": ["","  "],
       "{\"members\":[\"-1\"]}": ["-1"],
       "{\"members\":[\"-2\"]}": ["-2"],
@@ -3210,13 +3144,10 @@
       "{\"members\":[\"true\"]}": ["true"],
       "{\"members\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"members\":[\"unlimited\"]}": ["unlimited"],
-      "{\"members\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"members\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"members\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"members\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"members\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"members\":[\"x\",\"y\"]}": ["x,,y","[x, y]"]
     },
     "project": {
+      "error: Parse Error: members must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "unchanged": ["","  "],
       "{\"members\":[\"-1\"]}": ["-1"],
       "{\"members\":[\"-2\"]}": ["-2"],
@@ -3243,11 +3174,7 @@
       "{\"members\":[\"true\"]}": ["true"],
       "{\"members\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"members\":[\"unlimited\"]}": ["unlimited"],
-      "{\"members\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"members\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"members\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"members\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"members\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"members\":[\"x\",\"y\"]}": ["x,,y","[x, y]"]
     },
     "validate": {
       "error: Parse Error: Member 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw' is too long (max 100 chars)": ["abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"],
@@ -3724,6 +3651,7 @@
   "scan_signal_words": {
     "clear": "{\"scan_signal_words\":null}",
     "global": {
+      "error: Parse Error: scan_signal_words must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "{\"scan_signal_words\":[\"-1\"]}": ["-1"],
       "{\"scan_signal_words\":[\"-2\"]}": ["-2"],
       "{\"scan_signal_words\":[\"../escape\"]}": ["../escape"],
@@ -3750,13 +3678,10 @@
       "{\"scan_signal_words\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"scan_signal_words\":[\"unlimited\"]}": ["unlimited"],
       "{\"scan_signal_words\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"scan_signal_words\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"scan_signal_words\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"scan_signal_words\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"scan_signal_words\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"scan_signal_words\":[]}": ["","  "]
     },
     "project": {
+      "error: Parse Error: scan_signal_words must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "unchanged": ["","  "],
       "{\"scan_signal_words\":[\"-1\"]}": ["-1"],
       "{\"scan_signal_words\":[\"-2\"]}": ["-2"],
@@ -3783,11 +3708,7 @@
       "{\"scan_signal_words\":[\"true\"]}": ["true"],
       "{\"scan_signal_words\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"scan_signal_words\":[\"unlimited\"]}": ["unlimited"],
-      "{\"scan_signal_words\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"scan_signal_words\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"scan_signal_words\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"scan_signal_words\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"scan_signal_words\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"]
+      "{\"scan_signal_words\":[\"x\",\"y\"]}": ["x,,y","[x, y]"]
     },
     "validate": {
       "error: Parse Error: Value 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw' is too long (max 100 chars)": ["abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"],
@@ -4917,6 +4838,7 @@
   "tags": {
     "clear": "{\"tags\":null}",
     "global": {
+      "error: Parse Error: tags must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "{\"tags\":[\"-1\"]}": ["-1"],
       "{\"tags\":[\"-2\"]}": ["-2"],
       "{\"tags\":[\"../escape\"]}": ["../escape"],
@@ -4943,13 +4865,10 @@
       "{\"tags\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"tags\":[\"unlimited\"]}": ["unlimited"],
       "{\"tags\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"tags\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"tags\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"tags\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"tags\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"tags\":[]}": ["","  "]
     },
     "project": {
+      "error: Parse Error: tags must be a list such as [a, b] or a, b (invalid type: map, expected a sequence)": ["{ui: {color: red}}","{affects: {type: version}}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}"],
       "{\"tags\":[\"-1\"]}": ["-1"],
       "{\"tags\":[\"-2\"]}": ["-2"],
       "{\"tags\":[\"../escape\"]}": ["../escape"],
@@ -4976,10 +4895,6 @@
       "{\"tags\":[\"ui=#zzz\"]}": ["ui=#zzz"],
       "{\"tags\":[\"unlimited\"]}": ["unlimited"],
       "{\"tags\":[\"x\",\"y\"]}": ["x,,y","[x, y]"],
-      "{\"tags\":[\"{affects: {type: version}}\"]}": ["{affects: {type: version}}"],
-      "{\"tags\":[\"{gh: {provider: github\",\"repo: o/r}}\"]}": ["{gh: {provider: github, repo: o/r}}"],
-      "{\"tags\":[\"{lotar: ~/repo}\"]}": ["{lotar: ~/repo}"],
-      "{\"tags\":[\"{ui: {color: red}}\"]}": ["{ui: {color: red}}"],
       "{\"tags\":[]}": ["","  "]
     },
     "validate": {

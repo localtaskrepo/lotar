@@ -1,0 +1,38 @@
+title: 'lotar show --brief, --last and --comment: a third of the output agents read is attachment names; shorten them'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2026-12-31T05:39:09.694748+00:00
+modified: 2026-12-31T05:39:14.593062+00:00
+effort: 3.77pt
+relationships:
+  depends_on:
+  - DEV-2477
+  related:
+  - DEV-2473
+description: |-
+  A UI ticket carries a full screenshot set, often over 100 files, and `lotar show` prints each stored name with its 32-character hash: once under References, and again as a link in the comment that shows it. Agents pay for this in every read, and some filter it out with `grep -v attachment`, which also drops the text on those lines.
+
+  Evidence (spare pass DEV-2473, Claude sessions 2026-12-25 to 12-31):
+  - 357 `lotar show` calls in 309 sessions printed more than 2,000 characters of attachment names. Together that was about 1.49 of 4.52 million characters, a third of their output: 0.78 million as links in comments, 0.71 million as reference lines.
+  - `lotar show G-545 --brief`: 14.5 of 17.8 KB are attachment lines.
+  - `lotar show G-545 --comment 1`: 17.0 of 19.2 KB are lines with attachment links.
+  - 18 sessions filtered them out with `grep -v`.
+
+  Proposal: the short forms agents read (`--brief`, `--last`, `--comment`) name the attachments briefly and point to `lotar task reference list <ID>` for names and paths (the ticket this one depends on).
+
+  ## Done when
+  - [ ] `lotar show <ID> --brief`: more than 5 attachments are one line with their number and the command that lists them. Up to 5 print as today. Links, files and code references always print as today.
+  - [ ] `--brief`, `--last <N>` and `--comment <N>`: in a comment or description with more than 5 attachment links, each prints as its caption without the stored name (`[light 1920]`), and one closing line says how many were shortened and which command lists them. All other text stays word for word.
+  - [ ] That closing line also says the text is shortened, and how to get the exact text, so nobody saves the short form back with `lotar comment --edit` or `lotar task edit -D`.
+  - [ ] Attachment links inside code spans and code blocks stay as written.
+  - [ ] Plain `lotar show <ID>` and `--format json` print everything as today, also when combined with these options for JSON.
+  - [ ] `docs/help/task.md` and the option help describe it; tests cover 5 and 6 attachments, several tickets in one call, and links in code.
+  - [ ] The closing comment gives the size of `lotar show G-545 --brief` and `--comment 1` before and after.
+history:
+- at: 2026-12-31T05:39:14.593062+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt

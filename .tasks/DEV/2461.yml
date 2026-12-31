@@ -1,15 +1,15 @@
 title: A negative attachments.max_upload_mb such as -5 in config.yml or LOTAR_ATTACHMENTS_MAX_UPLOAD_MB turns the upload limit off without a warning
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T04:13:04.671863+00:00
-modified: 2026-12-31T05:09:10.881664+00:00
+modified: 2026-12-31T05:37:18.087606+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2460
+  - DEV-1523
 comments:
 - date: 2026-12-31T04:59:18.492716+00:00
   author: claude
@@ -67,9 +67,45 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T050008.313Z-2
+- date: 2026-12-31T05:35:21.391353+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2461` is in `main`.
+
+    - Rebased `agent/DEV-2461` onto `main` (`daf95d4a6078`): `2690be6b1fe3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `2690be6b1fe3`: https://github.com/localtaskrepo/lotar/actions/runs/52907434355
+    - Fast-forwarded `main` to `2690be6b1fe3`
+    - Amended the pending `.tasks` changes into the merged commit: `aecc936a40f2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: aecc936a4
+      what: DEV-2461 A negative attachments.max_upload_mb such as -5 in config.yml or LOTAR_ATTACHMENTS_MAX_UPLOAD_MB turns the upload limit off without a warning
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52907434355'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52907434355'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52907434355'
+- date: 2026-12-31T05:37:01.177241+00:00
+  author: automation
+  text: DEV-2461 is on main (`@localtaskrepo/lotar` at `aecc936a4`, `step lotar` at `aecc936a4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: aecc936a40f2900b13d322d4a5c1cf15dbf9c305
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f63e17bd2b1a337655c828b78d0172614559f7a96dd12b58a6397b2da67558c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aacf5735fb6b09278c6ebf8ddf0c3a3eb242385d4dc9e8ddc70f01baf9080cc57
+releases:
+- 34
 description: |-
   Only `-1` (unlimited), `0` (off) and positive numbers are allowed (`docs/help/environment.md`). Any other negative number is accepted in two places and means unlimited: a mistake removes the limit instead of being reported. Found in the spare pass DEV-2460, reproduced in a scratch project with lotar `0.18.0-next.113`.
 
@@ -94,6 +130,8 @@ description: |-
   - [x] Tests cover the variable, the config file and an upload over the limit, and failed before the fix.
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T04:13:33.644205+00:00
   actor: claude
@@ -158,5 +196,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-31T05:35:25.657244+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-31T05:36:57.782482+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T05:36:59.364818+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T05:37:04.624873+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T05:37:08.259828+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-31T05:37:12.925326+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T05:37:17.170871+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T05:37:18.087606+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

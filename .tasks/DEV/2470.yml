@@ -1,17 +1,66 @@
 title: 'Task panel: failed and no-op sprint changes on a saved ticket have no tests'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-31T05:18:13.256790+00:00
-modified: 2026-12-31T05:29:35.860993+00:00
+modified: 2026-12-31T05:39:48.885368+00:00
 effort: 1.68pt
 relationships:
   related:
   - DEV-2466
+  - DEV-2476
+comments:
+- date: 2026-12-31T05:39:36.178515+00:00
+  author: claude
+  text: |-
+    Sprint changes on a saved ticket now have tests, and one bug found on the way is fixed.
+
+    - **Tests:** `view/__tests__/TaskPanel.savedSprints.spec.ts`, 15 cases through the real buttons of the dialog and the chip: success with refresh, no-op, failed request and retry, failed sprint-list refresh, failed ticket reload.
+    - **Bug fixed:** "Task view may be out of date; refresh to confirm changes." could never appear, because `reloadTask` shows its own error and never throws. It now appears after that error. It stays away when the ticket is gone (404), the panel shows another ticket, or a newer reload is still running.
+    - **Tried by hand:** I broke each covered behaviour in `useTaskPanelSprintAssignment.ts` in turn; tests failed each time.
+    - **Wall clock:** `docLinks.spec.ts` is in `WALL_CLOCK_SPECS`.
+    - **Filed, not fixed here:** DEV-2476. After one failed reload, later edits in the panel are silently not saved (confirmed in a browser).
+    - **Overlap with main:** none.
+
+    **Screenshots** (invented data; the sprint removal and the 503 on the reload are simulated in the browser). Only the third message is new.
+
+    - Before, light: [1920](attachment:task-panel-before-light-1920.906c586f98f6f61a1e2494f7fedf5f32.png), [1440](attachment:task-panel-before-light-1440.4bce1fff52527b1fe6cf0eceb6fbef6a.png), [390](attachment:task-panel-before-light-390.9f813ec310382c6983262439c49614d3.png)
+    - After, light: [1920](attachment:task-panel-after-light-1920.7a47af278cb29cb0796197e5fee5285c.png), [1440](attachment:task-panel-after-light-1440.5ca6d86411e61f4e94a0f69911cb9171.png), [390](attachment:task-panel-after-light-390.cbe986f94a678c54f3bd79f5cb49ed75.png)
+    - Before, dark: [1920](attachment:task-panel-before-dark-1920.f8d9a025e5bb8fbd76dc7cf739742d1e.png), [1440](attachment:task-panel-before-dark-1440.f171bab6854bb876a4258edbf37efd2f.png), [390](attachment:task-panel-before-dark-390.4bfae6db99adc1c3d58087e9acaa145c.png)
+    - After, dark: [1920](attachment:task-panel-after-dark-1920.98018b697aa37b22eb4f57e5168ae1e4.png), [1440](attachment:task-panel-after-dark-1440.5dcb8ad6ced4a8c2c84b6f161e1de797.png), [390](attachment:task-panel-after-dark-390.060aedf145587661867ef4672b87444e.png)
+  report:
+    commits:
+    - hash: 428db12d5
+      what: saved-ticket sprint tests, stale-ticket message fix, docLinks in WALL_CLOCK_SPECS
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest run TaskPanel docLinks
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: ran before the last amend, which changed only the new spec
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261231T052101.583Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60ddd79dc28a9cfbd5d345391cc5e1ff733d1b568e9b9d885ea869cd08cd7bc5
+- attachment: task-panel-after-dark-1440.5dcb8ad6ced4a8c2c84b6f161e1de797.png
+- attachment: task-panel-after-dark-1920.98018b697aa37b22eb4f57e5168ae1e4.png
+- attachment: task-panel-after-dark-390.060aedf145587661867ef4672b87444e.png
+- attachment: task-panel-after-light-1440.5ca6d86411e61f4e94a0f69911cb9171.png
+- attachment: task-panel-after-light-1920.7a47af278cb29cb0796197e5fee5285c.png
+- attachment: task-panel-after-light-390.cbe986f94a678c54f3bd79f5cb49ed75.png
+- attachment: task-panel-before-dark-1440.f171bab6854bb876a4258edbf37efd2f.png
+- attachment: task-panel-before-dark-1920.f8d9a025e5bb8fbd76dc7cf739742d1e.png
+- attachment: task-panel-before-dark-390.4bfae6db99adc1c3d58087e9acaa145c.png
+- attachment: task-panel-before-light-1440.4bce1fff52527b1fe6cf0eceb6fbef6a.png
+- attachment: task-panel-before-light-1920.906c586f98f6f61a1e2494f7fedf5f32.png
+- attachment: task-panel-before-light-390.9f813ec310382c6983262439c49614d3.png
 description: |-
   **Gap.** Changing a ticket's sprint from the task panel is tested only when it works (`ui.sprints.smoke.spec.ts`, `ui.sprint-task-create.smoke.spec.ts`) or for a ticket that isn't created yet (`TaskPanel.createSprints.spec.ts`). No unit or smoke test covers what the panel does when the request fails, changes nothing, or the refresh afterwards fails.
 
@@ -20,11 +69,11 @@ description: |-
   **Also.** `view/__tests__/docLinks.spec.ts` ("lead to a file and heading that exist") timed out at 120 s once under heavy load with coverage on; alone it takes 1.8 s. AGENTS.md puts such tests in the serial `wall-clock` group (`WALL_CLOCK_SPECS` in `view/vitest.config.ts`).
 
   ## Done when
-  - [ ] Unit tests on a saved ticket cover, for both the dialog and the chip's remove button: success with the refresh, a no-op answer that sends no refresh, and a failed request that shows the error and lets the user try again.
-  - [ ] Unit tests cover a failed sprint-list refresh and a failed ticket reload after a successful change: the matching message is shown and the dialog closes.
-  - [ ] Each test fails when the behaviour it covers is broken (tried once by hand); a bug found on the way is fixed.
-  - [ ] `docLinks.spec.ts` is in `WALL_CLOCK_SPECS`.
-  - [ ] No behaviour changes otherwise.
+  - [x] Unit tests on a saved ticket cover, for both the dialog and the chip's remove button: success with the refresh, a no-op answer that sends no refresh, and a failed request that shows the error and lets the user try again.
+  - [x] Unit tests cover a failed sprint-list refresh and a failed ticket reload after a successful change: the matching message is shown and the dialog closes.
+  - [x] Each test fails when the behaviour it covers is broken (tried once by hand); a bug found on the way is fixed.
+  - [x] `docLinks.spec.ts` is in `WALL_CLOCK_SPECS`.
+  - [x] No behaviour changes otherwise.
 tags:
 - ui
 - spare
@@ -63,3 +112,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60ddd79dc28a9cfbd5d345391cc5e1ff733d1b568e9b9d885ea869cd08cd7bc5
+- at: 2026-12-31T05:37:45.912471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2476"]}'
+- at: 2026-12-31T05:37:47.119164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1440.5dcb8ad6ced4a8c2c84b6f161e1de797.png, attachment:task-panel-after-dark-1920.98018b697aa37b22eb4f57e5168ae1e4.png, attachment:task-panel-after-dark-390.060aedf145587661867ef4672b87444e.png, attachment:task-panel-after-light-1440.5ca6d86411e61f4e94a0f69911cb9171.png, attachment:task-panel-after-light-1920.7a47af278cb29cb0796197e5fee5285c.png, attachment:task-panel-after-light-390.cbe986f94a678c54f3bd79f5cb49ed75.png, attachment:task-panel-before-dark-1440.f171bab6854bb876a4258edbf37efd2f.png, attachment:task-panel-before-dark-1920.f8d9a025e5bb8fbd76dc7cf739742d1e.png, attachment:task-panel-before-dark-390.4bfae6db99adc1c3d58087e9acaa145c.png, attachment:task-panel-before-light-1440.4bce1fff52527b1fe6cf0eceb6fbef6a.png, attachment:task-panel-before-light-1920.906c586f98f6f61a1e2494f7fedf5f32.png, attachment:task-panel-before-light-390.9f813ec310382c6983262439c49614d3.png
+- at: 2026-12-31T05:37:47.452747+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-31T05:39:48.885368+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

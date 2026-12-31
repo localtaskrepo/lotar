@@ -1,0 +1,66 @@
+title: 'lotar task reference list: print a ticket''s references with file paths, so agents stop cutting attachment names out of lotar show'
+status: InProgress
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T05:39:02.319202+00:00
+modified: 2026-12-31T05:40:54.490925+00:00
+effort: 3.77pt
+relationships:
+  blocks:
+  - DEV-2478
+  related:
+  - DEV-2473
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acadc40fd184b78d62f183c8f91dbdd49f1e0de11028cf014be1f777918851e5f
+description: |-
+  Agents that need a ticket's attachments (to look at screenshots, count a set, or link them in a comment) cut the names out of `lotar show` with `grep -o`, then build the file path themselves. Nothing in the CLI lists them: `lotar task reference` has only `add` and `remove`.
+
+  Evidence (spare pass DEV-2473, Claude sessions 2026-12-25 to 12-31): 49 sessions cut names out of `lotar show` with `grep -o`, in lotar, gairola and quarter-inch-studio among others. Example: `lotar show DEV-2427 --comment 1 | grep -oE 'attachment:[^)]+' | sed 's/attachment://' | while read f; do cp "$D/$f" ...`.
+
+  Proposal: `lotar task reference list <ID>`, one reference per line.
+
+  ## Done when
+  - [ ] `lotar task reference list <ID>` prints every reference of the ticket, one per line with its kind (link, file, code, attachment, and the platform kinds such as github and jira), in the order `lotar show` has them.
+  - [ ] An attachment's line has its stored name and the absolute path of the file, taken from the store the ticket's project uses (`attachments.dir`); a file missing from the store is marked as missing, and the command still succeeds.
+  - [ ] An option limits the list to one or more kinds; an unknown kind is refused with the valid ones.
+  - [ ] `--format json` gives the same data: kind, value, and for attachments path and whether the file exists.
+  - [ ] A ticket without references says so and exits 0; an unknown ticket fails as `lotar show` does.
+  - [ ] It works on archived tickets (it only reads).
+  - [ ] `docs/help/task.md` describes it, and tests cover the cases above.
+tags:
+- spare
+history:
+- at: 2026-12-31T05:39:11.479218+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2478"]}'
+- at: 2026-12-31T05:39:11.747281+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-31T05:40:12.907352+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T05:40:13.859796+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:40:49.031734+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:40:54.490925+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acadc40fd184b78d62f183c8f91dbdd49f1e0de11028cf014be1f777918851e5f

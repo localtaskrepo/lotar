@@ -1,11 +1,11 @@
 title: 'Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses'
-status: Reviewing
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T05:05:32.990696+00:00
-modified: 2026-12-31T05:28:17.353230+00:00
+modified: 2026-12-31T05:40:47.105024+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -182,4 +182,10 @@ history:
   - field: tags
     old: spare, review-blocked
     new: spare, review-returned
+- at: 2026-12-31T05:40:47.105024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
 fix_provider: claude

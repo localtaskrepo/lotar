@@ -8,9 +8,9 @@
 //! becomes one.
 
 use crate::config::operations::{
-    parse_alias_map, parse_bool_flag, parse_custom_field_properties, parse_custom_fields_from, parse_done_states_value, parse_optional_bool_flag,
-    parse_optional_string, parse_repos, parse_review_reviewers, parse_serve_folders, parse_simple_csv, parse_status_list_value, parse_sync_remotes,
-    parse_tag_properties, parse_token_list, parse_type_list_value, validate_public_url,
+    parse_alias_map, parse_bool_flag, parse_custom_field_properties, parse_custom_fields_from, parse_done_states_value, parse_name_list,
+    parse_optional_bool_flag, parse_optional_string, parse_repos, parse_review_reviewers, parse_serve_folders, parse_simple_csv, parse_status_list_value,
+    parse_sync_remotes, parse_tag_properties, parse_token_list, parse_type_list_value, validate_public_url,
 };
 use crate::config::types::*;
 use crate::storage::safety::validate_project_prefix;
@@ -245,11 +245,17 @@ pub fn bool_flag(field: &str, value: &str) -> Result<bool, ConfigError> {
     parse_bool_flag(value, field)
 }
 
-pub fn csv(_field: &str, value: &str) -> Result<Vec<String>, ConfigError> {
+/// A list of names.
+pub fn csv(field: &str, value: &str) -> Result<Vec<String>, ConfigError> {
+    parse_name_list(value, field)
+}
+
+/// A list of paths, which may start with a bracket.
+pub fn csv_paths(_field: &str, value: &str) -> Result<Vec<String>, ConfigError> {
     Ok(parse_simple_csv(value))
 }
 
-/// A list; empty unsets it.
+/// A list of patterns, which may start with a bracket; empty unsets it.
 pub fn csv_optional(_field: &str, value: &str) -> Result<Option<Vec<String>>, ConfigError> {
     Ok(Some(parse_simple_csv(value)).filter(|entries| !entries.is_empty()))
 }
@@ -337,12 +343,12 @@ pub fn optional_status(_field: &str, value: &str) -> Result<Option<TaskStatus>, 
     value.parse::<TaskStatus>().map(Some).map_err(|err| ConfigError::ParseError(format!("Invalid status '{}': {}", value, err)))
 }
 
-pub fn statuses(_field: &str, value: &str) -> Result<ConfigurableField<TaskStatus>, ConfigError> {
-    Ok(ConfigurableField { values: parse_token_list(value, "task status")? })
+pub fn statuses(field: &str, value: &str) -> Result<ConfigurableField<TaskStatus>, ConfigError> {
+    Ok(ConfigurableField { values: parse_token_list(value, field, "task status")? })
 }
 
-pub fn types(_field: &str, value: &str) -> Result<ConfigurableField<TaskType>, ConfigError> {
-    Ok(ConfigurableField { values: parse_token_list(value, "task type")? })
+pub fn types(field: &str, value: &str) -> Result<ConfigurableField<TaskType>, ConfigError> {
+    Ok(ConfigurableField { values: parse_token_list(value, field, "task type")? })
 }
 
 /// `issue.bug_types` (DEV-1875): blank unsets the list, `[]` means none.
@@ -353,8 +359,8 @@ pub fn bug_types(field: &str, value: &str) -> Result<Option<ConfigurableField<Ta
     Ok(Some(ConfigurableField { values: parse_type_list_value(value, field)? }))
 }
 
-pub fn priorities(_field: &str, value: &str) -> Result<ConfigurableField<Priority>, ConfigError> {
-    Ok(ConfigurableField { values: parse_token_list(value, "priority")? })
+pub fn priorities(field: &str, value: &str) -> Result<ConfigurableField<Priority>, ConfigError> {
+    Ok(ConfigurableField { values: parse_token_list(value, field, "priority")? })
 }
 
 /// `issue.done_states`: blank unsets the list (the inferred policy applies).
@@ -377,13 +383,13 @@ pub fn status_list(field: &str, value: &str) -> Result<Option<ConfigurableField<
     Ok(Some(ConfigurableField { values: parse_status_list_value(value, field)? }))
 }
 
-pub fn string_list(_field: &str, value: &str) -> Result<StringConfigField, ConfigError> {
-    Ok(StringConfigField { values: parse_simple_csv(value) })
+pub fn string_list(field: &str, value: &str) -> Result<StringConfigField, ConfigError> {
+    Ok(StringConfigField { values: parse_name_list(value, field)? })
 }
 
 /// Custom field names, none of them a built-in field.
-pub fn custom_field_names(_field: &str, value: &str) -> Result<StringConfigField, ConfigError> {
-    let values = parse_simple_csv(value);
+pub fn custom_field_names(field: &str, value: &str) -> Result<StringConfigField, ConfigError> {
+    let values = parse_name_list(value, field)?;
     for name in &values {
         if let Some(canonical) = crate::utils::fields::is_reserved_field(name) {
             return Err(ConfigError::ParseError(format!("Custom field '{}' collides with built-in field '{}'. Choose a different name.", name, canonical)));

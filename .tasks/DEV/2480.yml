@@ -1,0 +1,42 @@
+title: 'Web UI: Enter that confirms a Japanese, Chinese or Korean word also submits the search box, tag editor and other fields'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T05:40:37.819558+00:00
+modified: 2026-12-31T05:40:47.237462+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2471
+description: |-
+  In the web UI, the Enter that confirms a word in a Japanese, Chinese or Korean input method also submits the field. The half-typed text is searched for or saved as a tag.
+
+  ## Found
+  - Reproduced with a throwaway vitest/jsdom spec that sends a `keydown` Enter with `isComposing: true`. Not tried in a real browser or with a real input method.
+    - Search box (`FilterBar`): with `にほん` typed, it emits `update:value` with `q: "にほん"`.
+    - Tag dialog (`TaskPanelTagEditor`): with `にほ` typed, it emits `update:tags` with `["にほ"]`.
+  - Causes: `view/composables/filter-bar/useFilterSearch.ts:265` and `handleKeydown` in `view/composables/useSuggestList.ts` don't check `event.isComposing`.
+  - Same missing check, seen in code only:
+    - `view/components/ConfigSearch.vue:227`
+    - `view/components/task-panel/TaskPanelRelationshipsTab.vue:341`
+    - `view/components/automation/AutomationTemplateField.vue:194` (Enter and Tab)
+    - `view/components/BoardColumnsDialog.vue:65`
+    - `view/components/filter-bar/FilterCustomFieldMenu.vue:20`
+  - Already right, to follow: `view/components/CommandPalette.vue:246`, `view/composables/useListKeyNavigation.ts:23`.
+  - Safari may send the confirming Enter after composition ends, with `isComposing` false and `keyCode` 229. Check this against browser docs before choosing the test.
+
+  ## Done when
+  - [ ] Failing tests come first: a composing Enter in the search box emits nothing, and in the tag dialog adds no tag.
+  - [ ] In every field listed above, Enter, Tab, Escape and arrow keys pressed during composition are left to the input method: nothing is submitted, picked, closed or prevented.
+  - [ ] After composition ends, the next Enter works as today in each field.
+  - [ ] The check lives in one shared helper, also used by the places that already have it.
+  - [ ] Other text fields in `view/` that act on Enter have been searched for and follow the same rule.
+tags:
+- web
+history:
+- at: 2026-12-31T05:40:47.237462+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt

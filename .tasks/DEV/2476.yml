@@ -1,0 +1,53 @@
+title: 'Task panel: after one failed reload, edits are silently not saved'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T05:37:44.885255+00:00
+modified: 2026-12-31T05:39:56.477946+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2470
+description: |-
+  **Problem.** When the open task panel reloads its ticket and that request fails once (server restart, lost connection), the panel keeps showing the form with its fields enabled, but no later edit is saved and no message says so. The typed text is lost when the panel closes.
+
+  **Evidence (DEV-2470).** In a browser on a scratch workspace: a sprint chip's removal succeeds, the `/api/tasks/get` reload after it answers 503 once, then the title is edited and blurred. No `/api/tasks/update` is sent and no message appears. With a reload that works, the same edit is saved.
+
+  **Cause.** `loadTask` in `view/composables/task-panel/useTaskPanelPersistence.ts` sets `ready` to false before the request and sets it to true only on success. `canEdit` and `onFieldBlur` return silently while `ready` is false. Every caller of `reloadTask` can meet it (sprint change, restore, sync, comments).
+
+  `useTaskPanelSprintAssignment.ts` reads `ready`, `loading` and `missing` to notice a failed reload (DEV-2470): adapt it when `ready` changes meaning.
+
+  ## Done when
+  - [ ] After a failed reload of a ticket that was already shown, an edit is saved as before the reload.
+  - [ ] A first load that fails, a missing ticket (404) and a switch to another ticket behave as today.
+  - [ ] The messages after a failed reload stay (`TaskPanel.savedSprints.spec.ts`).
+  - [ ] A unit test edits a field after a failed reload; it fails without the fix.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T05:37:46.552759+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T05:37:47.344271+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T05:39:55.896156+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-31T05:39:56.477946+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

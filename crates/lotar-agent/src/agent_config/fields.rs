@@ -108,7 +108,7 @@ fn max_parallel_jobs(field: &str, value: &str) -> Result<Option<usize>, ConfigEr
 /// `agent_worktree_cleanup_paths`: relative paths inside the worktree, as a
 /// YAML list or comma-separated.
 fn cleanup_paths(field: &str, value: &str) -> Result<Vec<String>, ConfigError> {
-    let paths = csv(field, value)?;
+    let paths = csv_paths(field, value)?;
     for path in &paths {
         validate_cleanup_path(path).map_err(ConfigError::ParseError)?;
     }

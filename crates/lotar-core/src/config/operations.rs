@@ -10,7 +10,7 @@ use std::path::Path;
 /// (case-insensitive), every entry a valid task status. An empty request is
 /// handled by the caller as "unset/inherit", never as an empty list.
 pub(crate) fn parse_done_states_value(value: &str) -> Result<Vec<TaskStatus>, ConfigError> {
-    let values = parse_token_list::<TaskStatus>(value, "task status")?;
+    let values = parse_token_list::<TaskStatus>(value, "issue_done_states", "task status")?;
     if values.is_empty() {
         return Err(ConfigError::ParseError(
             "issue_done_states must list at least one terminal status; leave it unset to use the inferred completion policy".to_string(),
@@ -28,7 +28,7 @@ pub(crate) fn parse_done_states_value(value: &str) -> Result<Vec<TaskStatus>, Co
 /// Parse an `issue.waiting_states` or `issue.blocked_states` list (DEV-1480,
 /// DEV-1482): duplicate-free (case-insensitive), every entry a valid task status.
 pub(crate) fn parse_status_list_value(value: &str, field: &str) -> Result<Vec<TaskStatus>, ConfigError> {
-    let values = parse_token_list::<TaskStatus>(value, "task status")?;
+    let values = parse_token_list::<TaskStatus>(value, field, "task status")?;
     let mut seen = std::collections::HashSet::new();
     for status in &values {
         if !seen.insert(status_key(status.as_str())) {
@@ -42,7 +42,7 @@ pub(crate) fn parse_status_list_value(value: &str, field: &str) -> Result<Vec<Ta
 /// Parse an `issue.bug_types` list (DEV-1875): duplicate-free
 /// (case-insensitive), every entry a valid task type.
 pub(crate) fn parse_type_list_value(value: &str, field: &str) -> Result<Vec<TaskType>, ConfigError> {
-    let values = parse_token_list::<TaskType>(value, "task type")?;
+    let values = parse_token_list::<TaskType>(value, field, "task type")?;
     for (index, task_type) in values.iter().enumerate() {
         if values[..index].iter().any(|earlier| earlier.eq_ignore_case(task_type.as_str())) {
             return Err(ConfigError::ParseError(format!("Duplicate type '{task_type}' in {field}")));
@@ -51,7 +51,16 @@ pub(crate) fn parse_type_list_value(value: &str, field: &str) -> Result<Vec<Task
     Ok(values)
 }
 
-pub(crate) fn parse_token_list<T>(value: &str, label: &str) -> Result<Vec<T>, ConfigError>
+/// Refuse a value that starts like a YAML/JSON list or map but isn't a readable
+/// list (DEV-2462): split at its commas, it would give names such as `[Todo`.
+fn refuse_unreadable_list(value: &str, field: &str, error: &serde_yaml_ng::Error) -> Result<(), ConfigError> {
+    if value.starts_with(['[', '{']) {
+        return Err(ConfigError::ParseError(format!("{field} must be a list such as [a, b] or a, b ({error})")));
+    }
+    Ok(())
+}
+
+pub(crate) fn parse_token_list<T>(value: &str, field: &str, label: &str) -> Result<Vec<T>, ConfigError>
 where
     T: std::str::FromStr + DeserializeOwned,
     T::Err: std::fmt::Display,
@@ -61,8 +70,9 @@ where
         return Ok(Vec::new());
     }
 
-    if let Ok(list) = serde_yaml_ng::from_str::<Vec<T>>(trimmed) {
-        return Ok(list);
+    match serde_yaml_ng::from_str::<Vec<T>>(trimmed) {
+        Ok(list) => return Ok(list),
+        Err(error) => refuse_unreadable_list(trimmed, field, &error)?,
     }
 
     value
@@ -164,7 +174,18 @@ pub(crate) fn parse_review_reviewers(value: &str) -> Result<Vec<String>, ConfigE
     crate::config::types::normalize_review_reviewers(&values)
 }
 
+/// A list of names, from a YAML/JSON list or comma-separated text.
+pub(crate) fn parse_name_list(value: &str, field: &str) -> Result<Vec<String>, ConfigError> {
+    let trimmed = value.trim();
+    if let Err(error) = serde_yaml_ng::from_str::<Vec<String>>(trimmed) {
+        refuse_unreadable_list(trimmed, field, &error)?;
+    }
+    Ok(parse_simple_csv(value))
+}
+
 /// A list setting's entries, from a YAML/JSON list or comma-separated text.
+/// Any other text is taken literally, also when it starts with a bracket, as
+/// a pattern or path may; names go through [`parse_name_list`].
 pub fn parse_simple_csv(value: &str) -> Vec<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {

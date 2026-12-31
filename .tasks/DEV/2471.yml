@@ -1,12 +1,51 @@
 title: 'Spare pass (2026-12-29, round 39): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T05:21:32.714574+00:00
-modified: 2026-12-31T05:34:51.157648+00:00
+modified: 2026-12-31T05:41:11.300024+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2480
+  - DEV-2481
+comments:
+- date: 2026-12-31T05:40:57.721682+00:00
+  author: claude
+  text: |-
+    Two small web UI bugs filed; no code changed, so nothing to commit.
+
+    - **DEV-2480**: Enter that confirms a Japanese, Chinese or Korean word also submits the search box and adds a tag. Five more fields lack the same check (read in code only).
+    - **DEV-2481**: the sprint form reads `1,5d` as 5 days and `-2w` as 2 weeks, and saves that end without a message. The CLI refuses both.
+    - Both were reproduced in jsdom with a throwaway spec (removed), not in a real browser.
+
+    **Nothing to file**
+    - GitHub: 0 open Dependabot and code scanning alerts. Latest 40 CI runs on main: no failure.
+    - `npm audit`: 2 moderate (`glob`, `js-beautify`), already known, for the monthly dependency pass. Small npm and cargo updates also wait for it.
+    - `npx knip` lists 8 unused exported types in `view/api/agentTypes.ts` and `view/api/types.ts`; too minor for a ticket.
+    - About 40 CLI filters and sorts, plus fields, relationships, archive, history and stats in a scratch project: no bug found.
+
+    **Not covered**
+    - API routes against `docs/openapi.json`: my comparison was inconclusive.
+    - Skills security, major-upgrades, doc-drift and deslop were not run as such. Test coverage, the UI in a browser, real Jira/GitHub sync and agent jobs were not checked.
+
+    Filed: DEV-2480, DEV-2481
+  report:
+    checks:
+    - command: node scripts/repos.ts lotar
+      result: passed
+      reason: one known finding, merged branch agent/DEV-1471 can be deleted; left alone
+    - command: cargo deny --offline check advisories bans licenses sources
+      result: passed
+    - command: npm run lint:gates:js
+      result: not_run
+      reason: ran, but its exit code was hidden by a pipe; no error in the last lines
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None; the planner picks up the two tickets
+  job: job-20261231T052142.036Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc2e4c946739dcdb4ab1742c8412b08ff8b9b1d653645f5bc4b2110b1639b7ef
 description: |-
@@ -57,3 +96,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc2e4c946739dcdb4ab1742c8412b08ff8b9b1d653645f5bc4b2110b1639b7ef
+- at: 2026-12-31T05:40:38.331826+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2480"]}'
+- at: 2026-12-31T05:40:46.757108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2481"]}'
+- at: 2026-12-31T05:41:11.300024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

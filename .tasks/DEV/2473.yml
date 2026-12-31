@@ -1,12 +1,45 @@
 title: 'Spare pass (2026-12-29, round 6): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T05:25:26.655470+00:00
-modified: 2026-12-31T05:25:40.331200+00:00
+modified: 2026-12-31T05:39:40.134923+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2477
+  - DEV-2478
+  - DEV-2330
+comments:
+- date: 2026-12-31T05:39:21.797242+00:00
+  author: claude
+  text: |-
+    Two small tickets filed, both about attachment names filling what agents read. No code changed, nothing to commit.
+
+    - **DEV-2477** (Feature, Low): nothing in the CLI lists a ticket's attachments, so agents cut the names out of `lotar show` with `grep -o` (49 Claude sessions in 6 days). Proposes `lotar task reference list <ID>` with file paths.
+    - **DEV-2478** (Feature, Low, after DEV-2477): 357 `lotar show` calls printed over 2,000 characters of attachment names each, a third of their output. `lotar show G-545 --brief` is 17.8 KB, 14.5 KB of it attachment lines. Proposes shortening them in `--brief`, `--last` and `--comment`.
+
+    **Looked at, not filed**
+    - **`lotar search`, `agent queue list`:** 5 and 10 sessions in 6 days; the error already names the right command for `search`, and DEV-2330 (Done) covers the queue.
+    - **`Operation not permitted` on foundera's lock files:** 5 sessions; earlier rounds put it down to the sandbox, fixed by STD-1613. I did not check the dates again.
+    - **`lotar show` cut with `head`, `tail` or `sed`:** very common, but for many different reasons; DEV-2478 removes one of them.
+
+    **Read:** the corrections file by headings and its lotar lines, the lotar and ticket lines of the communication file, the scorecard, `lotar` calls in Claude sessions of 6 days. Counts are from pattern matching, so approximate.
+    **Not read:** Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-2477, DEV-2478
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2477 waits as an unassigned Todo, DEV-2478 after it
+  job: job-20261231T052543.481Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16d7400d38933fdfbcbf79cac45135aa5d62cd5121327ab89bac4b52270a61dc
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -43,3 +76,38 @@ history:
   changes:
   - field: effort
     new: 1.68pt
+- at: 2026-12-31T05:36:31.138602+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:36:38.919714+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16d7400d38933fdfbcbf79cac45135aa5d62cd5121327ab89bac4b52270a61dc
+- at: 2026-12-31T05:39:05.958189+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2477"]}'
+- at: 2026-12-31T05:39:11.478801+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2478"]}'
+- at: 2026-12-31T05:39:23.876231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2330"]}'
+- at: 2026-12-31T05:39:40.134923+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

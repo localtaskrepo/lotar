@@ -1,0 +1,44 @@
+title: 'Web sprint form: a length such as 1,5d or -2w is read in part and saves a wrong end date without a message'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T05:40:42.032539+00:00
+modified: 2026-12-31T05:40:52.243555+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2471
+description: |-
+  The web sprint form accepts lengths the server and CLI refuse, reads only part of the text, and saves an end date the user didn't ask for, without a message.
+
+  ## Found
+  Reproduced with a throwaway vitest/jsdom spec on `useSprintForm`, start `2027-01-04T09:00`. Not tried in a browser.
+
+  | Length typed | End the form sets and sends |
+  | --- | --- |
+  | `1,5d` | 5 days later |
+  | `-2w` | 2 weeks later |
+  | `2w foo` | 2 weeks later |
+  | `3x 2d` | 2 days later |
+
+  - `lotar sprint create --length=<text>` refuses all four with a clear message.
+  - `abc` and `1mo` are right already: no end is set and the text is sent as `plan_length`, so the server can refuse it.
+  - Cause: `parseDurationParts` in `view/utils/sprintPlanning.ts` picks out every number and unit pair and ignores the rest. `lengthToSend` in `view/composables/useSprintForm.ts` then drops the text because an end is set, though its comment says text that is no length goes along.
+  - Keep: the form itself writes lengths such as `2w 1d 2h` from the dates, and `view/__tests__/sprintPlanning.spec.ts` expects `1d 6 hours`, `90 minutes` and `27d 6h` to parse. `1.5d` gives 36 hours today, which is what it says.
+
+  ## Done when
+  - [ ] Failing tests come first for the four rows above.
+  - [ ] A length counts only when the whole text is number and unit pairs. Otherwise the form sets no end from it, and saving sends the text so the server's message shows.
+  - [ ] An end the user typed is not changed or lost when the length text is no length.
+  - [ ] Creating and editing a sprint both behave this way.
+  - [ ] `2w`, `2W`, `10d`, `1.5d`, `2w 1d 2h`, `1d 6 hours`, `90 minutes` and `27d 6h` give the same end as today.
+  - [ ] `docs/help/sprints.md` says which lengths the web form takes, if that differs from the CLI.
+tags:
+- web
+history:
+- at: 2026-12-31T05:40:52.243555+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
