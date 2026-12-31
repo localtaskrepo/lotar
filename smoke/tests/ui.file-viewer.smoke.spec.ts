@@ -80,4 +80,46 @@ describe('UI file viewer (DEV-549)', () => {
             await workspace.dispose();
         }
     });
+
+    // DEV-2465: a heading in a link neither hides the file nor hides a file whose name holds a `#`.
+    it('opens the file of a link that names a heading', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            await workspace.initGit();
+            await workspace.bootstrap({
+                'docs/guide.md': '# Guide\n\nFirst [set it up](setup.md#install).\n',
+                'docs/setup.md': '# Setup\n\n## Install\n',
+                'docs/a#b.md': '# Sharp\n',
+            });
+            const task = await workspace.addTask('Read the guide', {
+                args: ['--description', 'See [the guide](docs/guide.md#start) and [sharp](docs/a#b.md).'],
+            });
+            await workspace.runLotar(['comment', task.id, 'Then [the setup](docs/setup.md#install).']);
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/?taskPanel=${task.id}`, async (page) => {
+                    const viewer = (path: string) => page.getByRole('dialog', { name: `File ${path}` });
+                    const file = () => new URL(page.url()).searchParams.get('file');
+
+                    await page.locator('a.file-ref', { hasText: 'the guide' }).click({ timeout: 15_000 });
+                    await viewer('docs/guide.md').locator('a.file-ref', { hasText: 'set it up' }).click();
+                    await viewer('docs/setup.md').getByRole('heading', { name: 'Setup' }).waitFor({ timeout: 15_000 });
+                    expect(file()).toBe('docs/setup.md');
+                    await page.keyboard.press('Escape');
+
+                    await page.locator('a.file-ref', { hasText: 'sharp' }).click();
+                    await viewer('docs/a#b.md').getByRole('heading', { name: 'Sharp' }).waitFor({ timeout: 15_000 });
+                    expect(file()).toBe('docs/a#b.md');
+                    await page.keyboard.press('Escape');
+
+                    await page.locator('a.file-ref', { hasText: 'the setup' }).click();
+                    await viewer('docs/setup.md').getByRole('heading', { name: 'Setup' }).waitFor({ timeout: 15_000 });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

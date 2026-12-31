@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-31T05:17:51.733187+00:00
-modified: 2026-12-31T05:34:17.559985+00:00
+modified: 2026-12-31T05:54:25.428364+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -41,6 +41,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261231T052028.564Z-15
+- date: 2026-12-31T05:53:19.537833+00:00
+  author: automation
+  text: 'Screenshot check passed: 16 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261231T053418.079Z-31
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90132775436fd8de09f42f2d49ce527808aaa3ea0f5a8097ad65c5a2a9045124
 - attachment: dependencies-after-dark-1440.4ad2b158ae19dd7958148ac68a116b84.png
@@ -59,6 +63,7 @@ references:
 - attachment: viewport-dependencies-after-light-390.20b85868ba9171e2afbdf0812b96da29.png
 - attachment: viewport-dependencies-before-dark-390.381b38a6873c21748f234a29b35e4a5f.png
 - attachment: viewport-dependencies-before-light-390.1e9d92a6da173ec1fa527d6bb656d112.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18c1ddfe19a1f3f2474c1516ff1134b6259467745a0304a0b03dac6a4b3386b1
 description: |-
   **Problem.** On the Dependencies page, typing ordinary text shaped like a ticket ID (`utf-8`, `sha-256`) and pressing Enter opens a ticket that doesn't exist, instead of searching. `docs/help/task.md` ("press Enter on an exact ID to explore one task ...; ordinary text searches more broadly") promises a search.
 
@@ -148,4 +153,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-31T05:53:22.793772+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T05:54:25.428364+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18c1ddfe19a1f3f2474c1516ff1134b6259467745a0304a0b03dac6a4b3386b1
 fix_provider: claude

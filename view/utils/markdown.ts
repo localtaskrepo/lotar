@@ -117,12 +117,31 @@ export function renderMarkdownToHtml(source: string, options: RenderMarkdownOpti
 // host, or the API (resolved attachments).
 const NON_FILE_HREF = /^(?:[a-z][a-z0-9+.-]*:|#|\?|\/\/|\/api\/)/i
 
-function safeDecodeURI(uri: string) {
+/** The file name an address spells: `%23` is a `#` in the name. */
+function decodeFileName(uri: string) {
     try {
-        return decodeURI(uri)
+        return decodeURIComponent(uri)
     } catch {
         return uri
     }
+}
+
+/**
+ * The file a markdown link names. A `#` can be part of the name or start a
+ * heading (`docs/a.md#usage`): the whole name wins when it is a file, else the
+ * part before the last `#`, which opens at the top.
+ */
+function linkedFile(
+    name: string,
+    resolve: NonNullable<RenderMarkdownOptions['fileReferences']>['resolve'],
+): FileLocation | null {
+    const location = parseFileLocation(name)
+    const heading = /#[^#/]*$/.exec(name)
+    // Both names are asked for at once, so they share one request.
+    const whole = resolve(location.path)
+    const file = heading && !location.line ? resolve(name.slice(0, heading.index)) : null
+    if (whole) return { ...location, path: whole }
+    return whole === null && file ? { path: file } : null
 }
 
 function fileLink(
@@ -152,7 +171,7 @@ function linkFileReferences(
     for (const image of root.querySelectorAll<HTMLImageElement>('img[src]')) {
         const src = image.getAttribute('src') ?? ''
         if (!src || NON_FILE_HREF.test(src)) continue
-        const path = refs.resolve(safeDecodeURI(src))
+        const path = refs.resolve(decodeFileName(src))
         // A name that names no file keeps its source; while the lookup is
         // pending, no source, so the browser does not ask the app URL for it.
         if (path === null) continue
@@ -164,10 +183,9 @@ function linkFileReferences(
     for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
         const href = anchor.getAttribute('href') ?? ''
         if (!href || NON_FILE_HREF.test(href)) continue
-        const location = parseFileLocation(safeDecodeURI(href))
-        const path = refs.resolve(location.path)
-        if (!path) continue
-        fileLink(location, path, refs, anchor)
+        const location = linkedFile(decodeFileName(href), refs.resolve)
+        if (!location) continue
+        fileLink(location, location.path, refs, anchor)
         changed = true
     }
 

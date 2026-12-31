@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-31T03:30:49.572077+00:00
-modified: 2026-12-31T05:21:11.277901+00:00
+modified: 2026-12-31T05:52:45.922560+00:00
 relationships:
   depends_on:
   - DEV-2454
@@ -56,6 +56,33 @@ comments:
     - command: npm run lint
       result: passed
   job: job-20261231T050818.175Z-6
+- date: 2026-12-31T05:52:44.483871+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2458` is in `main`.
+
+    - Rebased `agent/DEV-2458` onto `main` (`daf95d4a6078`): `b6f7d15e79db`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `b6f7d15e79db`: https://github.com/localtaskrepo/lotar/actions/runs/52909494934
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2458` onto `main` (`a98b63f73ea6`): `e0e3e90525c9`
+    - The CI run passed on `b6f7d15e79db`, and the rebase onto `main` was clean: `e0e3e90525c9` landed without a new run
+    - Fast-forwarded `main` to `e0e3e90525c9`
+    - Amended the pending `.tasks` changes into the merged commit: `ca2d4489bd77`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ca2d4489b
+      what: 'DEV-2458 Automation: a missing program copies the runner''s entire PATH into a ticket after lotar trust'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52909494934, on `b6f7d15e79db` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52909494934, on `b6f7d15e79db` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52909494934, on `b6f7d15e79db` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ad30a29a0a85bd2748ce654f23f481f26fd7b24aa9fa3d128991713eb3b23da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10519d15df3cd4cb599fb7ecd94fff0a5c30bc96935b4c70925459fd880d1ce4
@@ -71,6 +98,7 @@ description: |-
 tags:
 - automation
 - spare
+- live-pending
 history:
 - at: 2026-12-31T03:31:25.245772+00:00
   actor: codex
@@ -142,4 +170,10 @@ history:
   - field: tags
     old: automation, spare, review-passed
     new: automation, spare
+- at: 2026-12-31T05:52:45.922560+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare
+    new: automation, spare, live-pending
 fix_provider: claude

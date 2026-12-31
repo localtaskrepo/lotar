@@ -1,17 +1,47 @@
 title: 'lotar task reference list: print a ticket''s references with file paths, so agents stop cutting attachment names out of lotar show'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-31T05:39:02.319202+00:00
-modified: 2026-12-31T05:40:54.490925+00:00
+modified: 2026-12-31T05:56:16.061431+00:00
 effort: 3.77pt
 relationships:
   blocks:
   - DEV-2478
   related:
   - DEV-2473
+comments:
+- date: 2026-12-31T05:55:55.383181+00:00
+  author: claude
+  text: |-
+    `lotar task reference list <ID>` prints a ticket's references, attachments with the path of their file.
+
+    - One line each, in the order of `lotar show`: `link: <url>`, `attachment: <name>  <path>`; a file not in the store shows as `attachment: <name>  missing: <path>`.
+    - `--kind attachment` limits the list (repeat it, or `--kind link,code`); an unknown kind is refused with the valid ones.
+    - `--format json`: `task_id` and `references` with `kind`, `value`, and for attachments `path` and `exists`.
+    - It finds tickets as `lotar show` does: archived, soft-deleted and other repos' too. It only reads, so it doesn't create a missing store folder.
+    - Code: `crates/lotar-lib/src/cli/handlers/task/reference.rs`, `crates/lotar-lib/src/cli/args/task.rs`; tests: `crates/lotar-lib/tests/dev2477_reference_list_test.rs`; help: `docs/help/task.md`.
+    - **Three server tests fail here, also alone:** `hub_counts_the_tickets_waiting_for_you_in_every_served_folder`, `hub_serves_external_jobs_queues_and_live_changes`, `serve_streams_the_count_of_tickets_waiting_for_you`. The first waits for an event after another process changes a ticket file. In this sandbox the installed `lotar`, without this change, sends no such event either. The merge's full run should confirm them.
+    - No overlap or conflict with main. No commit hash: the sandbox can't sign, so lotar commits the staged work when the job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow file changed
+    - command: 'cargo nextest: dev2477_reference_list_test and the CLI, help and docs tests (219)'
+      result: passed
+    - command: 'cargo nextest: cli_serve_features_test'
+      result: failed
+      reason: 3 of 50, file-change events don't arrive in this sandbox
+    - command: npm run test:changed
+      result: passed
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acadc40fd184b78d62f183c8f91dbdd49f1e0de11028cf014be1f777918851e5f
 description: |-
@@ -22,13 +52,13 @@ description: |-
   Proposal: `lotar task reference list <ID>`, one reference per line.
 
   ## Done when
-  - [ ] `lotar task reference list <ID>` prints every reference of the ticket, one per line with its kind (link, file, code, attachment, and the platform kinds such as github and jira), in the order `lotar show` has them.
-  - [ ] An attachment's line has its stored name and the absolute path of the file, taken from the store the ticket's project uses (`attachments.dir`); a file missing from the store is marked as missing, and the command still succeeds.
-  - [ ] An option limits the list to one or more kinds; an unknown kind is refused with the valid ones.
-  - [ ] `--format json` gives the same data: kind, value, and for attachments path and whether the file exists.
-  - [ ] A ticket without references says so and exits 0; an unknown ticket fails as `lotar show` does.
-  - [ ] It works on archived tickets (it only reads).
-  - [ ] `docs/help/task.md` describes it, and tests cover the cases above.
+  - [x] `lotar task reference list <ID>` prints every reference of the ticket, one per line with its kind (link, file, code, attachment, and the platform kinds such as github and jira), in the order `lotar show` has them.
+  - [x] An attachment's line has its stored name and the absolute path of the file, taken from the store the ticket's project uses (`attachments.dir`); a file missing from the store is marked as missing, and the command still succeeds.
+  - [x] An option limits the list to one or more kinds; an unknown kind is refused with the valid ones.
+  - [x] `--format json` gives the same data: kind, value, and for attachments path and whether the file exists.
+  - [x] A ticket without references says so and exits 0; an unknown ticket fails as `lotar show` does.
+  - [x] It works on archived tickets (it only reads).
+  - [x] `docs/help/task.md` describes it, and tests cover the cases above.
 tags:
 - spare
 history:
@@ -64,3 +94,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acadc40fd184b78d62f183c8f91dbdd49f1e0de11028cf014be1f777918851e5f
+- at: 2026-12-31T05:55:55.107602+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-31T05:56:16.061431+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

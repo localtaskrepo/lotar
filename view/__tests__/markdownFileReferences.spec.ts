@@ -10,6 +10,10 @@ const repository = new Map([
     ['view/api/types.ts', 'view/api/types.ts'],
     ['src/x-12.rs', 'src/x-12.rs'],
     ['img/flow.png', 'docs/img/flow.png'],
+    ['docs/a.md', 'docs/a.md'],
+    ['docs/a', 'docs/a'],
+    ['docs/a#b.md', 'docs/a#b.md'],
+    ['C', 'C'],
 ])
 const asked: string[] = []
 const fileReferences = {
@@ -100,6 +104,37 @@ describe('file references in markdown', () => {
         )
         expect(links(host)).toEqual([])
         expect(asked).toEqual([])
+    })
+
+    it('links a markdown link that names a heading to the file (DEV-2465)', () => {
+        const target = (href: string) => {
+            const [link] = links(render(`[x](${href})`))
+            return link?.href ?? null
+        }
+        for (const href of ['docs/a.md#usage', 'docs/a.md#3-setup', 'docs/a.md#caf%C3%A9', 'docs/a.md#']) {
+            expect(target(href), href).toBe('?file=docs/a.md')
+        }
+        // A file whose name holds the `#` wins, in either spelling and with a heading of its own.
+        for (const href of ['docs/a#b.md', 'docs/a%23b.md', 'docs/a#b.md#usage']) {
+            expect(target(href), href).toBe('?file=docs/a#b.md')
+        }
+        expect(target('docs/a.md#L3')).toBe('?file=docs/a.md:3')
+        expect(target('docs/a.md#L3-L5')).toBe('?file=docs/a.md:3-5')
+        expect(target('docs/a.md#3')).toBe('?file=docs/a.md:3')
+        expect(target('docs/a.md:3')).toBe('?file=docs/a.md:3')
+        // `#` in a directory name starts no heading.
+        for (const href of ['docs/missing.md#usage', '#usage', 'C#/missing.md']) {
+            expect(target(href), href).toBeNull()
+            expect(render(`[x](${href})`).querySelector('a')?.getAttribute('href')).toBe(href)
+        }
+    })
+
+    it('waits for the lookup of the whole name before it drops a heading', () => {
+        const host = document.createElement('div')
+        host.innerHTML = renderMarkdownToHtml('[x](docs/a#b.md)', {
+            fileReferences: { ...fileReferences, resolve: (name) => (name === 'docs/a' ? name : undefined) },
+        })
+        expect(links(host)).toEqual([])
     })
 
     it('loads relative images from the repository', () => {
