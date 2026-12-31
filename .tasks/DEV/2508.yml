@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T18:04:13.158095+00:00
-modified: 2026-12-31T19:12:05.857437+00:00
+modified: 2026-12-31T20:00:39.809085+00:00
 relationships:
   related:
   - DEV-2506
@@ -61,6 +61,37 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261231T190821.046Z-26
+- date: 2026-12-31T20:00:37.817749+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2508` is in `main`.
+
+    - Rebased `agent/DEV-2508` onto `main` (`8498b3114a42`): `71f62e36d305`
+    - Waited 14 min after CI for the merge of DEV-2506 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `71f62e36d305`: https://github.com/localtaskrepo/lotar/actions/runs/53024681097
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2508` onto `main` (`df45b6734dfa`): `dea1e28241d5`
+    - The CI run passed on `71f62e36d305`, and the rebase onto `main` was clean: `dea1e28241d5` landed without a new run
+    - Fast-forwarded `main` to `dea1e28241d5`
+    - Amended the pending `.tasks` changes into the merged commit: `85c3bde5e379`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[queue-listing:fallback-held-though-host-takes]`
+  report:
+    commits:
+    - hash: 85c3bde5e
+      what: DEV-2508 Queue listing says a fallback entry waits for memory while its agent host takes it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53024681097, on `71f62e36d305` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53024681097, on `71f62e36d305` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53024681097, on `71f62e36d305` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ba1457d7824e7042c74f191ea0c5659072ae73ea6ecc4273cad043f9c520d66
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae52e0e2135001ecd6721c9e5b963c542fc93a7dff6d91e43d938878794ca3a44
@@ -80,6 +111,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: queue-listing:fallback-held-though-host-takes
 history:
@@ -142,4 +174,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-31T20:00:39.809085+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude
