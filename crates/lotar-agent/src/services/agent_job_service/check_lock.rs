@@ -46,11 +46,11 @@ use super::check_watch::{Limits, catch_signals, process_tree_pids, run_in, signa
 use crate::errors::AgentResult;
 use crate::services::check_gate::{CheckGate, CheckHold, ForJob, HolderLine};
 use crate::services::text::duration_text;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -114,6 +114,10 @@ pub(super) const CORES_ENV: &str = "LOTAR_CHECK_LOCK_CORES";
 const RETRY: Duration = Duration::from_millis(500);
 /// How long a waiting run waits for the holder's line.
 const HOLDER_TIMEOUT: Duration = Duration::from_secs(1);
+/// How long a page waits for the holders' lines (DEV-2509).
+const PAGE_TIMEOUT: Duration = Duration::from_millis(100);
+/// How long the pages share one answer of the holders (DEV-2509).
+const PAGE_ANSWER: Duration = Duration::from_secs(2);
 /// A queue entry no waiting run touched for this long belongs to a run that ended.
 const STALE: Duration = Duration::from_secs(30);
 /// How long a run waits for the lock before it gives up, as `scripts/check-lock.mjs`'s `MAX_WAIT_MS` (DEV-1192).
@@ -201,6 +205,11 @@ impl Ports {
     /// The port of each core.
     fn cores(self) -> impl Iterator<Item = u16> {
         (1..=self.budget).filter_map(move |core| u16::try_from(core).ok().and_then(|core| self.port.checked_add(core)))
+    }
+
+    /// The ports other runs hold, the base port first.
+    fn taken(self) -> Vec<u16> {
+        std::iter::once(self.port).chain(self.cores()).filter(|port| matches!(bind(*port), Ok(None))).collect()
     }
 
     /// The cores a run takes: `cores`, at least one and at most the budget,
@@ -367,11 +376,11 @@ fn taken_by(cores: Option<usize>, named: bool, own: Option<&str>) -> Option<Stri
 /// first run waiting in its line (DEV-1326); `None` while it is free.
 fn held() -> Option<(String, Option<String>)> {
     let ports = Ports::machine();
-    let free = |port: u16| !matches!(bind(port), Ok(None));
-    if free(ports.port) && ports.cores().all(free) {
+    let taken = ports.taken();
+    if taken.is_empty() {
         return None;
     }
-    let holder = holders(ports).unwrap_or_else(|| "another check run".to_string());
+    let holder = page_holders(&taken).unwrap_or_else(|| "another check run".to_string());
     Some((holder, first_in_line(&crate::services::state_dir::check_lock_line(ports.port), None)))
 }
 
@@ -379,9 +388,9 @@ fn held() -> Option<(String, Option<String>)> {
 /// (DEV-1192), so a program that listens on all addresses, which doesn't
 /// keep a run from binding 127.0.0.1 on macOS, doesn't hold it either.
 fn taken_on(ports: Ports, cores: usize, queue: &Path, named: bool, own: Option<&str>) -> Option<String> {
-    let free = |port: u16| !matches!(bind(port), Ok(None));
-    if !free(ports.port) || ports.cores().filter(|core| free(*core)).count() < cores {
-        let holder = named.then(|| holders(ports)).flatten().unwrap_or_else(|| "another check run".to_string());
+    let taken = ports.taken();
+    if taken.contains(&ports.port) || ports.cores().filter(|core| !taken.contains(core)).count() < cores {
+        let holder = named.then(|| page_holders(&taken)).flatten().unwrap_or_else(|| "another check run".to_string());
         return Some(format!("held by {holder}"));
     }
     first_in_line(queue, own).map(|first| format!("{first} waits for it first"))
@@ -644,19 +653,74 @@ fn address(port: u16) -> SocketAddr {
     SocketAddr::from(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
 }
 
-/// Who holds the lock: the line of a run that holds it all, else those of
+/// Who holds the lock: the line of a run that holds it all, or those of
 /// the runs that hold cores of it; `None` when none answers with a line.
 fn holders(ports: Ports) -> Option<String> {
-    if let Some(line) = holder_of(address(ports.port)) {
-        return Some(line);
-    }
+    let all: Vec<u16> = std::iter::once(ports.port).chain(ports.cores()).collect();
+    ask(&all, HOLDER_TIMEOUT).line
+}
+
+/// What the runs that hold some ports said.
+struct Answer {
+    line: Option<String>,
+    /// Whether each port answered with a line.
+    complete: bool,
+}
+
+/// Ask the holder of each port for its line, all at once: a busy machine
+/// delays every answer, and one deadline covers them (DEV-2509).
+fn ask(ports: &[u16], timeout: Duration) -> Answer {
+    let deadline = Instant::now() + timeout;
+    // What already arrived is read also after the deadline.
+    let left = || deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+    let asked: Vec<_> = ports.iter().map(|port| TcpStream::connect_timeout(&address(*port), left()).ok()).collect();
+    let mut answer = Answer { line: None, complete: true };
     let mut lines: Vec<String> = Vec::new();
-    for line in ports.cores().filter_map(|core| holder_of(address(core))) {
-        if !lines.contains(&line) {
-            lines.push(line);
+    for stream in asked {
+        let line = stream.and_then(|stream| {
+            stream.set_read_timeout(Some(left())).ok()?;
+            let mut line = String::new();
+            let _ = BufReader::new(stream.take(512)).read_line(&mut line);
+            Some(line.trim().to_string()).filter(|line| !line.is_empty())
+        });
+        match line {
+            Some(line) if !lines.contains(&line) => lines.push(line),
+            Some(_) => {}
+            None => answer.complete = false,
         }
     }
-    (!lines.is_empty()).then(|| lines.join(" and "))
+    answer.line = (!lines.is_empty()).then(|| lines.join(" and "));
+    answer
+}
+
+/// The holders of the `taken` ports as a page last heard them.
+struct Heard {
+    taken: Vec<u16>,
+    line: Option<String>,
+    heard_at: Instant,
+    asked_at: Instant,
+}
+
+/// [`holders`] for a page: requests share one answer for [`PAGE_ANSWER`]
+/// and wait [`PAGE_TIMEOUT`] at most, so a holder that a loaded machine
+/// makes answer late doesn't hold them up (DEV-2509). While an answer is
+/// late, the last line for the same ports stands, up to [`STALE`].
+fn page_holders(taken: &[u16]) -> Option<String> {
+    static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
+    // Requests that come in meanwhile wait for this one's answer.
+    let mut heard = HEARD.lock().unwrap_or_else(PoisonError::into_inner);
+    let last = heard.take().filter(|last| last.taken == taken);
+    let next = match last {
+        Some(last) if last.asked_at.elapsed() < PAGE_ANSWER => last,
+        last => {
+            let (answer, now) = (ask(taken, PAGE_TIMEOUT), Instant::now());
+            match last.filter(|last| !answer.complete && last.line.is_some() && last.heard_at.elapsed() < STALE) {
+                Some(last) => Heard { asked_at: now, ..last },
+                None => Heard { taken: taken.to_vec(), line: answer.line, heard_at: now, asked_at: now },
+            }
+        }
+    };
+    heard.insert(next).line.clone()
 }
 
 /// A waiting run's file in the queue, named by when it started waiting so
@@ -772,20 +836,6 @@ fn serve(listeners: Vec<TcpListener>, holder: String, waited: Option<Duration>) 
         })
         .collect();
     CheckLock { waited, holder, line, stop, servers, _listeners: Vec::new() }
-}
-
-/// The holder's line, `None` when no run holds the port or it sends none (an older smoke run).
-fn holder_of(addr: SocketAddr) -> Option<String> {
-    let line = TcpStream::connect_timeout(&addr, HOLDER_TIMEOUT)
-        .ok()
-        .and_then(|stream| {
-            stream.set_read_timeout(Some(HOLDER_TIMEOUT)).ok()?;
-            let mut line = String::new();
-            let _ = stream.take(512).read_to_string(&mut line);
-            Some(line.trim().to_string())
-        })
-        .unwrap_or_default();
-    (!line.is_empty()).then_some(line)
 }
 
 /// A free port for a one-core check lock in a test of another module: its
@@ -983,21 +1033,43 @@ mod tests {
         assert_eq!(told.as_deref(), Some("run ahead (pid 1)"));
     }
 
-    /// DEV-1337: the holder names itself at once. The Agents page and each
-    /// `GET /api/jobs` ask it, one port after another; at 50 ms between
-    /// looks a held lock added about 100 ms to every request, and 20
-    /// answers took 1.1 s. Waiting in `accept`, it answers within
-    /// milliseconds also under load.
+    /// DEV-1337: the holder names itself at once. The Agents page and
+    /// `GET /api/jobs` ask it; at 50 ms between looks a held lock added
+    /// about 100 ms to a request, and 20 answers took 1.1 s. Waiting in
+    /// `accept`, it answers within milliseconds.
     #[test]
     fn the_holder_answers_within_a_few_milliseconds() {
         let (port, queue) = (free_ports(2), queue());
         let Acquired::Held(_lock) = acquire(port, 1, queue.path(), "DEV-1's merge checks (pid 1)", |_| {}, || false) else { panic!("the free lock") };
-        let core = port.cores().find(|core| holder_of(address(*core)).is_some()).expect("the core it holds");
+        let core = port.cores().find(|core| ask(&[*core], HOLDER_TIMEOUT).complete).expect("the core it holds");
         let started = Instant::now();
         for _ in 0..20 {
-            assert!(holder_of(address(core)).is_some_and(|line| line.starts_with("DEV-1's merge checks (pid 1)")));
+            assert!(ask(&[core], HOLDER_TIMEOUT).line.is_some_and(|line| line.starts_with("DEV-1's merge checks (pid 1)")));
         }
         assert!(started.elapsed() < Duration::from_millis(500), "20 answers took {:?}", started.elapsed());
+    }
+
+    /// DEV-2509: holders that answer late, as on a loaded machine, delay the
+    /// asker once, not once per port they hold.
+    #[test]
+    fn late_answers_are_waited_for_together() {
+        let ports = free_ports(6);
+        let listeners: Vec<_> = ports.cores().map(|core| TcpListener::bind(address(core)).expect("a core")).collect();
+        for listener in listeners {
+            std::thread::spawn(move || {
+                for mut stream in listener.incoming().flatten() {
+                    std::thread::sleep(Duration::from_millis(400));
+                    let _ = writeln!(stream, "slow run");
+                }
+            });
+        }
+        let taken = ports.taken();
+        assert_eq!(taken.len(), 6);
+        let started = Instant::now();
+        assert_eq!(ask(&taken, Duration::from_secs(60)).line.as_deref(), Some("slow run"));
+        assert!(started.elapsed() < Duration::from_millis(6 * 400), "asked one after another: {:?}", started.elapsed());
+        // A page doesn't wait for them, and keeps the wait's outcome for the next request.
+        assert_eq!(page_holders(&taken), None);
     }
 
     /// An older lotar or script holds only the base port and sends no line:
