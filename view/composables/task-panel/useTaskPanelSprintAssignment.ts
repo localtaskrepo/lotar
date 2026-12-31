@@ -18,9 +18,7 @@ export function useTaskPanelSprintAssignment(options: {
     panel: Pick<
         Panel,
         | 'mode'
-        | 'ready'
-        | 'loading'
-        | 'missing'
+        | 'loadFailed'
         | 'form'
         | 'assignedSprints'
         | 'hasAssignedSprints'
@@ -37,9 +35,7 @@ export function useTaskPanelSprintAssignment(options: {
     const { isOpen, taskIdProp, rejectDeletedMutation } = options
     const {
         mode,
-        ready,
-        loading,
-        missing,
+        loadFailed,
         form,
         assignedSprints,
         hasAssignedSprints,
@@ -118,9 +114,9 @@ export function useTaskPanelSprintAssignment(options: {
         }
         const taskId = form.id
         await reloadTask()
-        // The reload shows its error itself and never throws; only a failed one leaves the panel neither ready nor
-        // loading. A missing ticket has its own view, and a closed or switched panel no longer holds this ID.
-        if (form.id === taskId && !ready.value && !loading.value && !missing.value) {
+        // The reload shows its error itself and never throws. A missing ticket has its own view, and a closed or
+        // switched panel no longer holds this ID.
+        if (form.id === taskId && loadFailed.value) {
             showToast('Task view may be out of date; refresh to confirm changes.')
         }
     }

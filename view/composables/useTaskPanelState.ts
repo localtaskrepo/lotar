@@ -142,6 +142,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
 
     const loading = ref(false)
     const missing = ref(false)
+    const loadFailed = ref(false)
     const submitting = ref(false)
     const ready = ref(false)
     const suppressWatch = ref(false)
@@ -639,6 +640,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         submitting,
         loading,
         missing,
+        loadFailed,
         apiClient: {
             addTask: (payload) => api.addTask(payload),
             updateTask: (id, patch) => api.updateTask(id, patch),
@@ -757,6 +759,7 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         typeOptions,
         loading,
         missing,
+        loadFailed,
         submitting,
         ready,
         canCreate,

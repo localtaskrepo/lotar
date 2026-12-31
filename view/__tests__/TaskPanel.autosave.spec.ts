@@ -162,6 +162,53 @@ describe('TaskPanel autosave queue', () => {
         expect((vm.task as Record<string, unknown>).deleted_at).toBe('2026-10-05T10:00:00Z')
     })
 
+    it.each([
+        ['one failed reload', 1],
+        ['two overlapping failed reloads', 2],
+    ])('saves an edit made after %s (DEV-2476)', async (_name, reloads) => {
+        currentTask = task('A-1')
+        const wrapper = panel('A-1')
+        await flushPromises()
+        const vm = wrapper.vm as any
+        api.getTask.mockClear()
+        for (let i = 0; i < reloads; i += 1) api.getTask.mockRejectedValueOnce(new Error('offline'))
+
+        await Promise.all(Array.from({ length: reloads }, () => vm.reloadTask()))
+        await flushPromises()
+        expect(api.getTask).toHaveBeenCalledTimes(reloads)
+        expect(toast.mock.calls).toEqual([['offline']])
+
+        const title = wrapper.find('input[placeholder="Title"]')
+        await title.setValue('Edited after the reload')
+        await title.trigger('blur')
+        await flushPromises()
+
+        expect(api.updateTask.mock.calls).toEqual([['A-1', { title: 'Edited after the reload' }]])
+    })
+
+    it.each([
+        ['a first load that fails', new Error('offline'), false],
+        ['a reload that finds no ticket', Object.assign(new Error('not found'), { status: 404 }), true],
+        ['a switch to a ticket that fails to load', new Error('offline'), 'switch'],
+    ])('saves nothing after %s (DEV-2476)', async (_name, error, shownFirst) => {
+        currentTask = task('A-1')
+        if (!shownFirst) api.getTask.mockRejectedValue(error)
+        const wrapper = panel('A-1')
+        await flushPromises()
+        const vm = wrapper.vm as any
+        api.getTask.mockRejectedValue(error)
+        if (shownFirst === 'switch') await wrapper.setProps({ taskId: 'A-2' })
+        else if (shownFirst) await vm.reloadTask()
+        await flushPromises()
+
+        vm.form.title = 'Not saved'
+        await vm.onFieldBlurBase('title')
+        await flushPromises()
+
+        expect(vm.ready).toBe(false)
+        expect(api.updateTask).not.toHaveBeenCalled()
+    })
+
     it('serializes autosaves and coalesces fields queued while a request is in flight', async () => {
         currentTask = task('A-1')
         const wrapper = panel('A-1')

@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:40:42.032539+00:00
-modified: 2026-12-31T07:14:02.868049+00:00
+modified: 2026-12-31T08:03:11.083419+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2471
+  - DEV-2484
 comments:
 - date: 2026-12-31T06:33:07.440243+00:00
   author: automation
@@ -73,6 +74,23 @@ comments:
       result: not_run
       reason: no Rust or workflow file changed
   job: job-20261231T070603.057Z-7
+- date: 2026-12-31T08:03:03.422429+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2481` is in `main`.\n\n- Rebased `agent/DEV-2481` onto `main` (`cea8eca9f9ea`): `35e7430f6849`\n- Waited 19 min after CI for the merge of DEV-2484 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `35e7430f6849`: https://github.com/localtaskrepo/lotar/actions/runs/52921899392\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52921899392 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2264091Z   {\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2264296Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2264554Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2264775Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2265124Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2265688Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2266102Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2266299Z   },\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2266487Z   {\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2266887Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2267135Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2267356Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2267694Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2268156Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2268736Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2268952Z   }\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2269147Z ]\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.2269258Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.3079286Z  ✓  wall-clock  tests/ui.live-update-requests.smoke.spec.ts (1 test) 8148ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.3080904Z    ✓ live task updates on open pages (DEV-1365) (1)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:17.3082211Z      ✓ costs each open page at most one small request per task update 8146ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1542959Z  ✓  wall-clock  tests/ui.waiting-for-you.smoke.spec.ts (2 tests) 1376ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1544598Z    ✓ UI waiting for you (DEV-1480) (2)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1546145Z      ✓ counts my waiting tickets in every project, opens their board and follows changes 1262ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1547931Z      ✓ marks a status blocked only where its project waits in it 1373ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1638536Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1639087Z ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1639411Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1646530Z  FAIL   wall-clock  tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > searches ID-shaped text on Enter and still opens tickets by their exact or old ID\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1655626Z AssertionError: expected 'REL-1' to be 'rel-1' // Object.is equality\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1656345Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1667043Z Expected: \"rel-1\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1667787Z Received: \"REL-1\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1668137Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1668769Z  ❯ tests/ui.relationships.smoke.spec.ts:1132:60\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1925254Z     1130|                     await search.fill(source.id.toLowerCase());\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1926722Z     1131|                     await search.press('Enter');\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1927780Z     1132|                     await expect.poll(() => param('root')).toBe(source…\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1929161Z        |                                                            ^\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1930085Z     1133|                     await expect\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1931302Z     1134|                         .poll(() => page.locator(`.dependency-selected…\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1931977Z  ❯ helpers/ui.ts:122:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1932939Z  ❯ withBrowser helpers/ui.ts:102:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1934047Z  ❯ tests/ui.relationships.smoke.spec.ts:1111:17\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1934597Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1934972Z Caused by: Error: Matcher did not succeed in time.\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1935645Z  ❯ tests/ui.relationships.smoke.spec.ts:1132:21\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1936212Z  ❯ helpers/ui.ts:122:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1936722Z  ❯ withBrowser helpers/ui.ts:102:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1937320Z  ❯ tests/ui.relationships.smoke.spec.ts:1111:17\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1937627Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1939491Z ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1939761Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1943379Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1954147Z  Test Files  1 failed | 162 passed | 1 skipped (164)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1959828Z       Tests  1 failed | 546 passed | 1 skipped (548)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1961122Z    Start at  07:20:05\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1966431Z    Duration  374.00s (tests 85%, import 13%, setup 1%, transform 1%)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.1982065Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:26:19.2597492Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2481` onto `main` (`6970e8e07081`): `77f345a4c6ca`\n- The CI run passed on `35e7430f6849`, and the rebase onto `main` was clean: `77f345a4c6ca` landed without a new run\n- Fast-forwarded `main` to `77f345a4c6ca`\n- Amended the pending `.tasks` changes into the merged commit: `f70bf89253d2`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: f70bf8925
+      what: 'DEV-2481 Web sprint form: a length such as 1,5d or -2w is read in part and saves a wrong end date without a message'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52921899392, on `35e7430f6849` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52921899392, on `35e7430f6849` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52921899392, on `35e7430f6849` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d9f463d091c62f695e68fc2b3046e751512ba50b006f77ae8964dae20772cc3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08597e64a4fa5284f3f13f9e62c2be15e1851fe9314d81b877a3284d3d8654fe
@@ -104,7 +122,7 @@ description: |-
 tags:
 - web
 - spare
-- fix-retried
+- live-pending
 history:
 - at: 2026-12-31T05:40:52.243555+00:00
   actor: claude
@@ -179,4 +197,21 @@ history:
   - field: tags
     old: web, spare, fix-retried, review-passed
     new: web, spare, fix-retried
+- at: 2026-12-31T08:03:05.532500+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2484"]}'
+- at: 2026-12-31T08:03:10.190832+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried
+    new: web, spare
+- at: 2026-12-31T08:03:11.083419+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare
+    new: web, spare, live-pending
 fix_provider: claude

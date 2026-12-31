@@ -1,14 +1,16 @@
 title: A queue worker started from an agent's shell keeps the agent's lower process limit
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T07:14:54.553263+00:00
-modified: 2026-12-31T07:18:06.737969+00:00
+modified: 2026-12-31T08:00:37.606542+00:00
 relationships:
   related:
   - DEV-2486
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af16c3dc9007ffd46f4c7f98de5f49b4501d5d212b09506b3fefcb093e0d1ccba
 description: |-
   Found while fixing STD-1693 (read in the code, not reproduced).
 
@@ -44,3 +46,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T08:00:01.994032+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T08:00:37.606542+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af16c3dc9007ffd46f4c7f98de5f49b4501d5d212b09506b3fefcb093e0d1ccba

@@ -48,6 +48,8 @@ interface UseTaskPanelPersistenceOptions {
     loading: Ref<boolean>
     /** The server has no task with this ID, e.g. a project served elsewhere (DEV-1080). */
     missing: Ref<boolean>
+    /** The newest load failed for another reason than `missing`; a ticket already shown stays editable (DEV-2476). */
+    loadFailed: Ref<boolean>
     apiClient: TaskPanelApiClient
     showToast: (message: string) => void
     /** DEV-183: the server answered for a moved task under its new ID. */
@@ -149,6 +151,8 @@ interface SaveQueueState {
 
 export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions): TaskPanelPersistenceApi {
     let loadGeneration = 0
+    /** The panel generation whose ticket has loaded once; each switch or reopen starts a new generation. */
+    let shownGeneration: number | undefined
     let createGeneration = 0
     watch(
         () => options.form.project,
@@ -747,6 +751,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         options.ready.value = false
         options.loading.value = true
         options.missing.value = false
+        options.loadFailed.value = false
         options.resetActivity()
         try {
             const data = await options.apiClient.getTask(id)
@@ -765,12 +770,19 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             // Commits load on their own: a slow or hanging git must not keep
             // the task from showing (DEV-466).
             void options.loadCommitHistory(id)
+            shownGeneration = scope
             options.ready.value = true
             return data
         } catch (error: unknown) {
             if (!current()) return undefined
-            if ((error as { status?: number } | null)?.status === 404) options.missing.value = true
-            else options.showToast(errorMessage(error) || 'Failed to load task')
+            if ((error as { status?: number } | null)?.status === 404) {
+                options.missing.value = true
+                return undefined
+            }
+            options.loadFailed.value = true
+            // The form still shows the ticket from an earlier load: its edits must save (DEV-2476).
+            if (shownGeneration === scope) options.ready.value = true
+            options.showToast(errorMessage(error) || 'Failed to load task')
             return undefined
         } finally {
             if (current()) options.loading.value = false
