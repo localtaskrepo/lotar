@@ -2601,15 +2601,22 @@ const DEFAULT_RUN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// (DEV-278): stdin is empty, so it can't swallow MCP requests, and its
 /// output goes to stderr, so it can't corrupt MCP frames or `--format json`
 /// output. A command that outlives `timeout` is stopped with its children.
-/// Returns its output, and the exit status `ignore_failure` let pass.
-fn run_and_wait(cmd: Command, timeout: std::time::Duration, ignore_failure: bool) -> LoTaRResult<(String, Option<std::process::ExitStatus>)> {
+/// Returns its output, and the exit status `ignore_failure` let pass;
+/// `not_started` is the error of one that can't start.
+fn run_and_wait(
+    cmd: Command,
+    timeout: std::time::Duration,
+    ignore_failure: bool,
+    not_started: impl FnOnce(std::io::Error) -> LoTaRError,
+) -> LoTaRResult<(String, Option<std::process::ExitStatus>)> {
     use crate::services::process_runner::{Ended, ProcessRunner};
     let deadline = Instant::now() + timeout;
     let finished = ProcessRunner::new(cmd)
         .tail(ASYNC_STDERR_LOG_LIMIT)
         .poll(std::time::Duration::from_millis(20))
         .drain_wait(timeout)
-        .spawn()?
+        .spawn()
+        .map_err(not_started)?
         .wait(|_| (Instant::now() >= deadline).then_some(()))?;
     let out = finished.stdout.snapshot();
     let err = finished.stderr.snapshot();
@@ -2859,11 +2866,17 @@ fn prepare_run(
 fn execute_prepared_run(run: PreparedRun, ticket_id: &str) -> LoTaRResult<Option<(String, Option<std::process::ExitStatus>)>> {
     let PreparedRun { program, args, env, cwd, ignore_failure, wait, timeout } = run;
     crate::storage::safety::check_no_storage_lock("an automation run command");
-    let mut cmd = Command::new(program);
-    cmd.args(args).current_dir(cwd).envs(env);
+    let mut cmd = Command::new(&program);
+    cmd.args(args).current_dir(&cwd).envs(&env);
+    // The OS error alone names neither the program nor the folder (DEV-2454).
+    // Its kind stays, so a job's end still runs again what a full disk stopped.
+    let not_started = |err: std::io::Error| {
+        let why = crate::services::process_runner::start_failure(&program, &cwd, env.get("PATH").map(String::as_str), &err);
+        LoTaRError::IoError(std::io::Error::new(err.kind(), format!("Automation run command could not start `{program}` in {}: {why}", cwd.display())))
+    };
 
     if wait {
-        return run_and_wait(cmd, timeout, ignore_failure).map(Some);
+        return run_and_wait(cmd, timeout, ignore_failure, not_started).map(Some);
     }
     // Async: spawn, then monitor in background threads for logging.
     // Keep detached commands independent of the caller's stdio handles.
@@ -2877,7 +2890,7 @@ fn execute_prepared_run(run: PreparedRun, ticket_id: &str) -> LoTaRResult<Option
     #[cfg(windows)]
     windows_async_stdio::detach_stdio_for_async_children();
     cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
-    let child = crate::utils::spawn::spawn(&mut cmd).map_err(|e| LoTaRError::ValidationError(format!("Failed to spawn async run command: {e}")))?;
+    let child = crate::utils::spawn::spawn(&mut cmd).map_err(not_started)?;
     spawn_async_run_monitor(child, ticket_id.to_string());
     Ok(None)
 }

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::config::AgentConfigExt;
+use crate::services::process_runner::start_failure;
 
 /// The running `lotar` executable, when this process is one (not a test
 /// harness or another host embedding the library).
@@ -1126,29 +1127,16 @@ pub(crate) fn run_waiting_command(ticket_id: &str, tasks_dir: &std::path::Path, 
                 }
                 Err(err) => WaitingRunNote {
                     failed: true,
-                    message: format!("agent.worktree.waiting_run (`{command_line}`) could not start in {place}: {}", start_failure(program, &wt.path, &err)),
+                    message: format!(
+                        "agent.worktree.waiting_run (`{command_line}`) could not start in {place}: {}",
+                        start_failure(program, &wt.path, None, &err)
+                    ),
                 },
             }
         })
         .collect();
     drop(claim);
     notes
-}
-
-/// Why `program` could not start in `dir`. A missing folder and a program
-/// that isn't on PATH fail alike, with "No such file or directory" (DEV-730).
-pub(super) fn start_failure(program: &str, dir: &std::path::Path, err: &std::io::Error) -> String {
-    if err.kind() != std::io::ErrorKind::NotFound {
-        return err.to_string();
-    }
-    if !dir.is_dir() {
-        return "the folder is gone".to_string();
-    }
-    if program.contains('/') {
-        return format!("`{program}` doesn't exist");
-    }
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    format!("`{program}` is not on this lotar's PATH ({})", path.to_string_lossy())
 }
 
 /// The job's [`run_waiting_command`] notes go to its log.

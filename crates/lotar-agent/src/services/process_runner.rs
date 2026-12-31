@@ -3,8 +3,10 @@
 //! caller passes can stop it, and stopping it stops everything it started.
 //! The merge job's steps and automation's waited-for `run` commands use it.
 
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{Read, Write};
+use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -66,6 +68,30 @@ pub(crate) fn shell_command(script: &str) -> Command {
     let mut cmd = Command::new(program);
     cmd.args(args);
     cmd
+}
+
+/// Why `program` could not start in `dir`. A missing folder, a program that
+/// isn't on PATH and a script whose interpreter is missing fail alike, with
+/// "No such file or directory" (DEV-730). `own_path` is the PATH the command's
+/// own environment sets, which the program is looked up on instead of lotar's.
+pub(crate) fn start_failure(program: &str, dir: &Path, own_path: Option<&str>, err: &std::io::Error) -> String {
+    if err.kind() != std::io::ErrorKind::NotFound {
+        return err.to_string();
+    }
+    if !dir.is_dir() {
+        return "the folder doesn't exist".to_string();
+    }
+    let is_path = program.contains(std::path::is_separator);
+    let path = own_path.map_or_else(|| std::env::var_os("PATH").unwrap_or_default(), OsString::from);
+    let exists = if is_path { dir.join(program).is_file() } else { std::env::split_paths(&path).any(|folder| dir.join(folder).join(program).is_file()) };
+    if exists {
+        return format!("`{program}` exists, but the interpreter it needs doesn't");
+    }
+    if is_path {
+        return format!("`{program}` doesn't exist");
+    }
+    let whose = if own_path.is_some() { "the command's" } else { "this lotar's" };
+    format!("`{program}` is not on {whose} PATH ({})", path.to_string_lossy())
 }
 
 /// What stops the processes a command left running after it exited, given
@@ -274,6 +300,32 @@ fn drain(pipe: Option<impl Read + Send + 'static>, tail: Arc<Mutex<BoundedTail>>
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    /// DEV-730: a command that can't start says whether its program, its
+    /// folder or its interpreter is missing; all fail with the same OS error.
+    #[test]
+    fn start_failure_names_what_is_missing() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let failure = |program: &str, cwd: &Path, own_path: Option<&str>| {
+            let mut command = Command::new(program);
+            command.current_dir(cwd).envs(own_path.map(|path| ("PATH", path)));
+            start_failure(program, cwd, own_path, &command.output().unwrap_err())
+        };
+
+        let missing = failure("lotar-no-such-program", dir, None);
+        assert!(missing.starts_with("`lotar-no-such-program` is not on this lotar's PATH ("), "{missing}");
+        assert_eq!(failure("lotar-no-such-program", dir, Some("/nope")), "`lotar-no-such-program` is not on the command's PATH (/nope)");
+        assert_eq!(failure("sh", &dir.join("gone"), None), "the folder doesn't exist");
+        assert_eq!(failure("./no-such-script", dir, None), "`./no-such-script` doesn't exist");
+
+        let script = dir.join("script");
+        std::fs::write(&script, "#!/nope/interpreter\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(failure("./script", dir, None), "`./script` exists, but the interpreter it needs doesn't");
+        assert_eq!(failure("script", dir, dir.to_str()), "`script` exists, but the interpreter it needs doesn't");
+    }
 
     #[test]
     fn keeps_the_output_tail_and_the_exit_status() {

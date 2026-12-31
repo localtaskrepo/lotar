@@ -1,11 +1,11 @@
 title: Untracked activity feed changes a ticket’s commit when limit increases from 1 to 2
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T03:04:58.509728+00:00
-modified: 2026-12-31T03:33:23.070451+00:00
+modified: 2026-12-31T04:05:47.003870+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,8 +13,88 @@ relationships:
   related:
   - DEV-2445
   - DEV-1840
+comments:
+- date: 2026-12-31T03:52:21.367022+00:00
+  author: claude
+  text: |-
+    The untracked activity feed now credits a change to the same commit whatever the `limit`.
+
+    - **Cause:** only the newest `limit` commits were looked at for a match. Now all commits of the time window are, in `crates/lotar-lib/src/services/git_history/activity.rs`.
+    - **Tests first:** two new tests in `dev1840_feed_commit_match_test.rs` failed before the fix. One is the ticket's example with `limit` 1 and 2; the other checks that every smaller limit is the start of the full feed, for each matching rule.
+    - **Rules kept:** closest commit naming the ID, else same author within 10 minutes, else any within 5. The DEV-1840 tests pass unchanged. The tracked path (DEV-2445) is not touched.
+    - **Edge case:** if two commits in the same second name different IDs of one moved ticket, the current ID's commit wins; before, git's order decided.
+
+    **Cost** with 5,000 commits and 3,000 tickets (12,000 changes), `ci` build:
+
+    | Limit | Before | Only removing the cut | Now |
+    | --- | --- | --- | --- |
+    | 1 | 0.30 s | 3.6 s | 0.36 s |
+    | 50 | 0.33 s | 3.5 s | 0.33 s |
+    | 200 | 0.45 s | 3.4 s | 0.34 s |
+    | all (7,399 items) | 3.5 s | 6.3 s | 0.35 s |
+
+    Just removing the cut was 8 to 12 times slower for small limits, so commits are now looked up by the ticket number in their message, and by date. Both versions gave the same feed for all four limits.
+
+    - No overlap with `main`. The work is uncommitted (sandbox); lotar commits it when the job ends.
+    - No guidance correction needed.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (last part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses its cache in ~/.cache/uv; no workflow changed
+    - command: cargo nextest run (feed, git_history and activity tests of lotar-lib)
+      result: passed
+      reason: 40 of 41
+    - command: hanging_cat_file_fails_the_activity_feed_at_the_timeout
+      result: not_run
+      reason: it calls ps, which the sandbox refuses
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    next: Review
+- date: 2026-12-31T04:05:31.431582+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The feed credits a change to the same commit at every `limit`. No findings, no tickets filed.
+
+    - **Read:** `1540c3c40` (2 files), the whole untracked feed path, DEV-1840 and DEV-2445. The tracked path is unchanged.
+    - **Tests fail first:** with `main`'s `activity.rs`, the two new tests fail and the five DEV-1840 tests pass. On the branch all pass, also `hanging_cat_file_fails_the_activity_feed_at_the_timeout`, which the fix agent's sandbox blocked.
+    - **Same rules:** on a random history of 900 commits and 960 changes, the installed build and this branch give the same full feed (517 items at `limit=1000`). `limit` 1, 50 and 200 are its start only on this branch.
+    - **Edge case** (two commits in the same second naming the current and an old ID): the current ID's commit wins, which is a fixed rule now. Fine.
+
+    **Cost**, 5,000 commits and 3,000 tickets, median of 3 requests over the API. The new build here is unoptimised, so it is at a disadvantage:
+
+    | Limit | Installed | This branch |
+    | --- | --- | --- |
+    | 1 | 0.49 s | 0.53 s |
+    | 50 | 0.51 s | 0.71 s |
+    | 200 | 0.70 s | 0.58 s |
+    | 1000 | 1.69 s | 0.52 s |
+
+    The machine was busy (load about 30). This supports the fix agent's claim that small limits did not get much slower.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib (activity, feed, git_history)
+      result: passed
+      reason: 45 of 45
+    - command: cargo clippy -p lotar-lib --all-targets --all-features
+      result: passed
+    - command: npm run lint:fmt, lint:workflows, test:changed, cargo machete
+      result: passed
+    - command: frontend lint, feature-set clippy, knip/jscpd
+      result: not_run
+      reason: not repeated in review, the merge runs lint
+    next: Merge
+  job: job-20261231T035310.822Z-75
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a0918d5e43fcfbdf4bafd3c9457a9abfc2ceaa9a791ce85cd840cf470114883
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0c9f7c039503d68fd669ff3828b4bfddca3f4643d383f64f299e21249b21d44
 description: |-
   With an untracked `.tasks` folder, the activity drawer and a smaller feed request can credit the same change to different commits. Reproduced during DEV-2445 review on both the installed build and `f9ad28002`. This is separate from reading tracked ticket blobs.
 
@@ -28,9 +108,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing regression test first demonstrates this with untracked history.
-  - [ ] Both requests return the same full item credited to `ABC-1 fix`. Limiting the result preserves the prefix of larger requests.
-  - [ ] Keep DEV-1840 matching and fallback rules and DEV-2445 tracked read bounds. Check the cost on a busy history.
+  - [x] A failing regression test first demonstrates this with untracked history.
+  - [x] Both requests return the same full item credited to `ABC-1 fix`. Limiting the result preserves the prefix of larger requests.
+  - [x] Keep DEV-1840 matching and fallback rules and DEV-2445 tracked read bounds. Check the cost on a busy history.
 tags:
 - backend
 - spare
@@ -72,3 +152,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a0918d5e43fcfbdf4bafd3c9457a9abfc2ceaa9a791ce85cd840cf470114883
+- at: 2026-12-31T03:52:15.510418+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:52:17.729604+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:52:19.898286+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:53:05.759388+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T03:55:00.544176+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0c9f7c039503d68fd669ff3828b4bfddca3f4643d383f64f299e21249b21d44
+- at: 2026-12-31T04:05:46.271190+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-31T04:05:47.003870+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

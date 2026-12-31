@@ -1,11 +1,11 @@
 title: 'Automation: a run command that can''t start fails with ''No such file or directory'' and doesn''t name the program or the missing cwd'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T03:11:57.134326+00:00
-modified: 2026-12-31T03:37:31.314791+00:00
+modified: 2026-12-31T03:54:19.990064+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -53,9 +53,35 @@ comments:
       result: not_run
       reason: no browser in the sandbox
     next: Review; the merge runs the full suites
+- date: 2026-12-31T03:54:05.154203+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `02c8ee46a` in full, this ticket, DEV-2449, DEV-2453, DEV-2458 and the recent `main` commits to the touched files. A trial merge with `main` (`1d76a2693`) has no conflict.
+    - Every "Done when" point holds. I ran the ticket's reproduction with the branch's build: a missing program, a missing `cwd` (each with `wait: true` and `wait: false`) and a non-executable file are all named on stderr. The new tests cover the `automation_failed` event, the job log, later rules and `ignore_failure`.
+    - Before the fix: the installed `0.18.0-next.113` gives only `No such file or directory` for the same rules, so the new test's assertions can't hold there. I didn't run the new test itself on the old code.
+    - Non-zero exit and timeout messages are the same in both builds.
+    - The claim about a full disk holds: the error keeps its kind, and `is_storage_full` checks only that.
+    - The two tests the fix agent couldn't run in its sandbox (`run_timeout_stops_nested_process_groups`, `cancel_stops_commands_the_agent_started_in_their_own_session`) pass here, as do the browser specs and `lint:workflows`.
+    - Minor, already filed: DEV-2458, the whole PATH lands in a ticket comment when a run fails after `lotar trust`. It depends on this ticket. Nothing new filed.
+  report:
+    checks:
+    - command: 'cargo nextest run (dev2454, dev278, dev2025, dev744, start_failure, process_runner, waiting_run, run_note, automation: 336 tests)'
+      result: passed
+    - command: npm run lint (all parts, run as three groups)
+      result: passed
+    - command: 'test:changed picks: docLinks and 9 smoke specs (76 tests, with the browser ones)'
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T034718.658Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9508496ab4eb9253bc06a278e5df3b4e85fa2d97826c9a36e4aaff1be976259
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86e812906ec52f5c8301edfd5650e9f57dea857e09617bde88244bf17ef03c4e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e2787942ed9fb59908c7918a4ea9277ff6ee8f318c9ad251e1a78192c86327
 description: |-
   When a rule's `run` command can't start, lotar's message doesn't say what is missing. A misspelled program and a missing `cwd` folder give the same text, so the reader has to guess:
 
@@ -166,5 +192,28 @@ history:
   changes:
   - field: tags
     old: automation, spare
+    new: automation, spare, job-paused
+- at: 2026-12-31T03:47:27.064737+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e2787942ed9fb59908c7918a4ea9277ff6ee8f318c9ad251e1a78192c86327
+- at: 2026-12-31T03:54:19.027508+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation, spare, job-paused
+    new: automation, spare, job-paused, review-passed
+- at: 2026-12-31T03:54:19.990064+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automation, spare, job-paused, review-passed
     new: automation, spare, job-paused
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: Stats help promises --by sprints always shows membership even when a custom field sprints wins
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T02:49:31.525647+00:00
-modified: 2026-12-31T03:37:47.013947+00:00
+modified: 2026-12-31T03:56:39.775707+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -35,8 +35,35 @@ comments:
       result: not_run
       reason: all steps passed except zizmor in lint:workflows, where the sandbox refuses the uv cache; actionlint and lint:gates passed when run separately
     next: Review the help wording and the new test
+- date: 2026-12-31T03:55:00.578386+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The help now matches what the code does; no findings.
+
+    - Read: `c5d6dd93f` (`docs/help/stats.md`, one new test), `group_key` in `effort.rs`, `custom_field_key`, DEV-2447.
+    - `group_key` tries declared fields of every covered project first, for either spelling, then falls back to sprint membership. The new help sentence says the same, also for `--global`. The code is unchanged, as the ticket asks.
+    - All three "Done when" points are covered by the new test: `sprint` and `sprints` declared in different projects with distinct values, and only `sprint` declared.
+    - The test passes on the old code too: expected, since only the help was wrong.
+    - Reran: the 5 tests of `dev2447_effort_by_sprint_test.rs`, `npm run test:changed`, and every step of `npm run lint`, including `zizmor`, which the fix agent's sandbox had blocked. All pass.
+    - No conflict with `main`, no stray files. No tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2447_effort_by_sprint_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its seven steps run separately
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261231T033749.173Z-72
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A134b15bb4cc0e717d2c7ebdf81d0a0531f9ebc64df7949cbf0e4d51f27315565
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8594008daa77b2865629191784daecc32fe47a7bc048a1de308c938ddfc10cec
 description: |-
   Found reviewing DEV-2447 at `b1c0290dc`. The workaround in `docs/help/stats.md:269` can show custom field values instead of sprint numbers. This can happen with `--global` when one project declares `sprint` and another declares `sprints`.
 
@@ -97,4 +124,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-31T03:51:58.864401+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8594008daa77b2865629191784daecc32fe47a7bc048a1de308c938ddfc10cec
+- at: 2026-12-31T03:56:39.230479+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare
+    new: docs, spare, review-passed
+- at: 2026-12-31T03:56:39.775707+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, review-passed
+    new: docs, spare
 fix_provider: claude

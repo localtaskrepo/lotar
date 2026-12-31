@@ -1,0 +1,111 @@
+title: Templates help says init --prefix X --force never overwrites another project's config, but it does
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-light'
+created: 2026-12-31T03:52:39.388910+00:00
+modified: 2026-12-31T04:11:24.073154+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1927
+  - DEV-2457
+comments:
+- date: 2026-12-31T04:10:01.251782+00:00
+  author: claude
+  text: |-
+    **The templates help now says that `--prefix X --force` overwrites whatever project `X` holds.**
+
+    - `docs/help/templates.md`, `--prefix`: only a prefix lotar derives from the name is refused with `--force`; one you type is not protected. The `--force` line says the same, in agreement with `docs/help/config.md`.
+    - Template names: "case-sensitive" is gone; the page says upper or lower case makes no difference.
+    - No other page in `docs/` repeats either claim (searched).
+    - Tried in a scratch project: `--project team2 --force` is refused, `--project team2 --prefix TEAM --force` overwrites `team`; `Agile`, `DEFAULT`, `JIRA` and `AGENT-Team` work.
+    - Only this page changed (3 lines), no program code. Links are unchanged and the link test passes.
+    - No overlap with `main`. Not committed by me (signing is refused in the sandbox): lotar commits it when the job ends.
+    - No durable guidance finding.
+  report:
+    checks:
+    - command: npm run lint
+      result: failed
+      reason: only zizmor in lint:workflows, the sandbox refused uv's cache (Operation not permitted); every other step passed, those after it run on their own
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest help, docs and init force/prefix tests
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: sandbox; no workflow file changed
+    next: Light review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A541ec6ca4d402971361c90492b19dd9659b4f3376cbe33029169a7847b3b01f6
+description: |-
+  `docs/help/templates.md` says two things about `lotar config init` that the program does not do. The first can cost someone a project's config.
+
+  **1. `--prefix` with `--force` (line 68)**
+
+  - The page says: "A prefix that belongs to a project with another name is refused also with `--force`". It stands right after the text on `--prefix <PREFIX>`, so it reads as if a typed prefix were protected too.
+  - In fact only a prefix lotar derives from the name is refused. A typed one is overwritten: with a project `Front` in `FRON`, `lotar config init --project Other --prefix FRON --force` replaces `.tasks/FRON/config.yml`. The statuses, types and priorities of `Front` are gone, and its tickets belong to `Other`.
+  - That behaviour is intended (DEV-1927) and `docs/help/config.md` line 66 describes it correctly. Only this page is wrong.
+
+  **2. Template names (line 8)**
+
+  - The page says the names "are case-sensitive". They are not: `--workflow Agile`, `DEFAULT`, `JIRA` and `AGENT-Team` all work.
+
+  Reproduced with `0.18.0-next.113` in scratch projects. The page's other claims about init, copying, tag and custom field examples and old keys that I tried were right.
+
+  ## Done when
+
+  - [x] `docs/help/templates.md` says that the refusal holds without `--prefix`, and that an explicit `--prefix X --force` overwrites whatever project `X` holds, in agreement with `docs/help/config.md`.
+  - [x] The page no longer says that template names are case-sensitive.
+  - [x] No other page in `docs/` repeats either wrong claim.
+  - [x] The behaviour of `lotar init` and `lotar config init` stays as it is; links and examples on the page still work.
+tags:
+- spare
+- small-diff
+history:
+- at: 2026-12-31T03:52:56.766296+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T04:01:19.270457+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T04:01:20.124751+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T04:05:33.229440+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T04:05:35.822967+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A541ec6ca4d402971361c90492b19dd9659b4f3376cbe33029169a7847b3b01f6
+- at: 2026-12-31T04:10:00.923589+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-31T04:11:24.073154+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

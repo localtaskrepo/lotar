@@ -1,15 +1,67 @@
 title: MCP sprint_update and release_update ignore null on text fields such as goal and label, answer ok, and the tool text doesn't say so
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T03:26:15.126506+00:00
-modified: 2026-12-31T03:27:09.234316+00:00
+modified: 2026-12-31T04:04:33.573276+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2455
+comments:
+- date: 2026-12-31T03:53:53.505095+00:00
+  author: claude
+  text: |-
+    The descriptions of `sprint_update` and `release_update`, and the help page, now say what `null` and an empty string do. Behaviour is unchanged.
+
+    - **`sprint_update`**: `null` clears `capacity_points`, `capacity_hours`, `actual_started_at` and `actual_closed_at`, and leaves every other field unchanged. An empty string clears the text and date fields, listed by name (also the two `actual_*` dates).
+    - **`release_update`**: fields left out or `null` stay as they are; an empty string clears `label`, `notes`, `planned_date` or `released_at`.
+    - **Help**: the same in `docs/help/mcp-tools.md`.
+    - **Test**: new `crates/lotar-lib/tests/dev2456_mcp_null_and_empty_fields_test.rs` calls both tools for every field named above. It passes without a code change, because only the text was wrong.
+    - **Overlap**: none with `main`; no running thread works on these files.
+    - **Commit**: this sandbox can't sign, so lotar commits the staged work when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib (dev2456, mcp, dev102, dev1640, help/docs filters)
+      result: passed
+    - command: npm run lint except zizmor (frontend, js, backend, fmt, actionlint, gates)
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's directories; no workflow changed
+    - command: npm run test:changed
+      result: passed
+    - command: lotar-agent tests with mcp in the name
+      result: not_run
+      reason: they need /tmp and ssh, which the sandbox refuses; that crate is unchanged
+    next: Review, then merge
+- date: 2026-12-31T04:04:16.331522+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Done when**: all five points hold. `e664eb116` changes only the two tool descriptions, `docs/help/mcp-tools.md` and one new test file.
+    - **Text matches the code**: I read both handlers. `release_update` drops `null` in `string_param`; for `sprint_update` the new tests confirm each field the text names. It also agrees with `docs/openapi.json` and `docs/help/api-quick-reference.md`.
+    - **Behaviour**: no handler, service or REST code changed. The new test therefore had no failing run first; the bug was only in the text.
+    - **Reran**: 245 `lotar-lib` tests (`mcp` and `dev2456`), among them the 3 new ones, all passed. `npm run lint` passed in full, including the `zizmor` step the fix agent's sandbox blocked.
+    - **Not rerun**: `npm run test:changed`.
+    - **UI**: no pages, components or styles changed, so no screenshots.
+    - **Findings**: none; no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev2456/) or test(/mcp/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: only tool text, help and a Rust test changed; the merge runs the full suites
+  job: job-20261231T035539.030Z-79
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e6a685ed50bc38453b0d53f898de63bff87a61fc3e4b3a6f934065821b5ff27
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58f9dd7aa95b3411126cc093805a688e0b9711f41d83522aecffdf5a785b720
 description: |-
   Found in spare pass DEV-2455, with lotar 0.18.0-next.113 in a scratch project.
 
@@ -25,11 +77,11 @@ description: |-
 
   ## Done when
 
-  - [ ] The `sprint_update` tool description says which fields `null` clears (`capacity_points`, `capacity_hours`, `actual_started_at`, `actual_closed_at`), that `null` leaves the other fields unchanged, and that an empty string clears the text and date fields.
-  - [ ] The `release_update` tool description says that `null` leaves a field unchanged, next to the existing line about the empty string.
-  - [ ] `docs/help/mcp-tools.md` says the same for `sprint_update` and `release_update`.
-  - [ ] A test calls both MCP tools and covers: `null` on a text field changes nothing, an empty string clears it, `null` clears a sprint's capacity. Existing tests that already cover a case can be named instead.
-  - [ ] What the tools and REST accept and save does not change.
+  - [x] The `sprint_update` tool description says which fields `null` clears (`capacity_points`, `capacity_hours`, `actual_started_at`, `actual_closed_at`), that `null` leaves the other fields unchanged, and that an empty string clears the text and date fields.
+  - [x] The `release_update` tool description says that `null` leaves a field unchanged, next to the existing line about the empty string.
+  - [x] `docs/help/mcp-tools.md` says the same for `sprint_update` and `release_update`.
+  - [x] A test calls both MCP tools and covers: `null` on a text field changes nothing, an empty string clears it, `null` clears a sprint's capacity. Existing tests that already cover a case can be named instead.
+  - [x] What the tools and REST accept and save does not change.
 tags:
 - spare
 history:
@@ -49,3 +101,72 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T03:47:29.129508+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T03:47:30.869851+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e6a685ed50bc38453b0d53f898de63bff87a61fc3e4b3a6f934065821b5ff27
+- at: 2026-12-31T03:53:50.319868+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:53:51.019930+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:53:51.783985+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:53:52.437595+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:53:53.040888+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T03:55:00.273356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T04:01:15.206761+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58f9dd7aa95b3411126cc093805a688e0b9711f41d83522aecffdf5a785b720
+- at: 2026-12-31T04:04:26.958445+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T04:04:33.573276+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

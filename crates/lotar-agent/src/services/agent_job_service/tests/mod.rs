@@ -147,24 +147,6 @@ fn the_worktree_check_runs_no_command_of_a_finished_non_t3_job() {
     assert!(!ran.exists(), "the codex profile's command didn't run");
 }
 
-/// DEV-730: a waiting_run that can't start says whether its program or
-/// its folder is missing; both fail with the same OS error.
-#[test]
-fn waiting_run_start_failure_names_the_missing_program_or_folder() {
-    let dir = tempfile::tempdir().unwrap();
-    let spawn = |program: &str, cwd: &std::path::Path| Command::new(program).current_dir(cwd).output().unwrap_err();
-
-    let missing_program = start_failure("lotar-no-such-program", dir.path(), &spawn("lotar-no-such-program", dir.path()));
-    assert!(missing_program.starts_with("`lotar-no-such-program` is not on this lotar's PATH ("), "{missing_program}");
-
-    let gone = dir.path().join("gone");
-    assert_eq!(start_failure("sh", &gone, &spawn("sh", &gone)), "the folder is gone");
-
-    let script = dir.path().join("no-such-script");
-    let program = script.to_str().unwrap();
-    assert_eq!(start_failure(program, dir.path(), &spawn(program, dir.path())), format!("`{program}` doesn't exist"));
-}
-
 /// DEV-2025: a job whose working directory is gone names that directory, not
 /// the program, though both fail with the same OS error.
 #[test]
