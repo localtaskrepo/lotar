@@ -1,0 +1,28 @@
+title: Queue listing says an entry starts on its agent host while a retry, running job, thread or merge slot holds it
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-31T17:28:28.166912+00:00
+relationships:
+  related:
+  - DEV-2505
+description: |-
+  Found while refactoring the queue listing (DEV-2505); confirmed with a throwaway unit test, not fixed there.
+
+  ## Found
+  - While memory or CPU holds this Mac, `lotar agent queue` and the Agents page say `starting on <host> with the worker's next round` for an entry whose agent host has room, though something else keeps it queued.
+  - Seen for an entry waiting for its next try after a failed start, and for one whose ticket still runs a job: listed as starting on dyson, `dequeue_startable` took 0 entries.
+  - By reading, the same goes for an entry a T3 Code thread holds, and for a merge whose merge slot is taken.
+  - Cause: `Listing::launch_gate_wait` in `crates/lotar-agent/src/services/agent_queue_service.rs` offers the host before it looks at those; `Round::decide` checks them first (`waits_unrouted`, the merge slot).
+
+  ## Check
+  A unit test beside `while_the_mac_is_held_entries_with_a_host_go_there_and_others_wait`: a memory hold, a ready host, and an entry with `failed_start` ahead, or a running job on its ticket.
+
+  ## Done when
+  - [ ] Under a memory or CPU hold, an entry held by a retry time, a running job, a thread or a merge slot names that (or the hold), never `starting on <host>`
+  - [ ] A test covers each of the four
+tags:
+- health
+custom_fields:
+  finding: queue-listing:host-start-while-held

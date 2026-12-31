@@ -1,0 +1,28 @@
+title: Queue listing still names a T3 Code thread after its hold expired
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-31T17:28:30.035002+00:00
+relationships:
+  related:
+  - DEV-2505
+description: |-
+  Found while refactoring the queue listing (DEV-2505); the listing's half confirmed with a throwaway unit test, not fixed there.
+
+  ## Found
+  - The listing says `waiting for the T3 Code thread <id> of its ticket's earlier job` for as long as the entry has `held_by`, which is set at the last try and stays until the entry is queued anew.
+  - `Round::decide` goes by `recent_thread_hold`, which expires after `T3_THREAD_RECHECK`. After that the entry waits for whatever else holds it, such as a full slot, but the listing still names the thread.
+  - Seen with a full slot and no recent thread hold: the listing named the thread.
+  - The answer lives in the worker's memory, so a listing in another process can't ask `recent_thread_hold`; the entry has to carry when it was held.
+
+  ## Check
+  A unit test: an entry with `held_by`, no recent hold, and every slot taken.
+
+  ## Done when
+  - [ ] Once the thread's answer is too old for the worker to go by, the listing names what the entry waits for now
+  - [ ] A test covers it
+tags:
+- health
+custom_fields:
+  finding: queue-listing:stale-thread-hold

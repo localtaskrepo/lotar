@@ -1,18 +1,81 @@
 title: 'Refactor: one typed wait reason per queue entry in entries_waits'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T17:06:23.875542+00:00
-modified: 2026-12-31T17:06:25.380268+00:00
+modified: 2026-12-31T17:34:56.112344+00:00
 effort: 4.97pt
 relationships:
   related:
   - DEV-1765
   - DEV-2152
+  - DEV-2506
+  - DEV-2507
+comments:
+- date: 2026-12-31T17:30:17.473950+00:00
+  author: claude
+  text: |-
+    The queue listing now works out one typed wait reason per entry and turns it into text in one place; its text and order are unchanged.
+
+    - `entries_waits` only gathers the shared state and loops. `Listing::wait_reason` returns a `WaitReason`, its `Display` writes the text. `Round::decide` is untouched.
+    - Tests came first and passed on the old code, then on the new: two `dev2505_…` tests (the order of the reasons, a missing or stopped worker, skipped usage fallbacks, unknown T3 Code default) and the check lock before the merge slot.
+    - Two of the differences show a wrong reason, confirmed with a throwaway test and filed, not fixed here:
+      - DEV-2506: under a memory or CPU hold, an entry shows `starting on <host>` though a retry time or running job keeps it queued.
+      - DEV-2507: the listing still names a T3 Code thread after its hold expired.
+    - The other two (ticket ID spelling, check lock before merge slot) gave no wrong reason by reading: queued IDs are canonical, and both waits are true at once.
+    - 4 tests that write to `/tmp/lotar-check-lock-*` can't pass in this sandbox, with or without the change, so the last "Done when" box stays open for the merge.
+    - No overlap with main. No commit hash: signing is refused here, so lotar commits the staged change when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_queue_service::/)'
+      result: failed
+      reason: 126 of 130 passed; the other 4 write to /tmp/lotar-check-lock-*, which the sandbox refuses, and failed the same way before the change
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev592_queue_resumes/)'
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: run part by part, all passed except zizmor in lint:workflows, whose uv cache the sandbox refuses; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: it picks no UI or smoke spec for this file
+    next: Review; the merge's full suite runs the 4 check-lock tests outside the sandbox
+- date: 2026-12-31T17:34:43.649103+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The queue listing gives the same reasons in the same order as before, now from one typed `WaitReason`.
+
+    - **Read:** commit `72007f04f` (one file) line by line against the old `entries_waits`, plus DEV-1765, DEV-2506 and DEV-2507. Every branch, its order and its text match. `Round::decide` is unchanged.
+    - **Read-only:** the listing still asks hosts without waking them, claims no probe and doesn't join the check-lock line.
+    - **Tests on the old code:** I ran the branch's tests against main's old listing code in a scratch copy: 130 of 130 passed. So the new tests describe the old behaviour.
+    - **Tests on the branch:** 130 of 130 passed, including the 4 check-lock tests the fix agent's sandbox blocked. The checks in the last "Done when" box all pass now; I left the box unticked.
+    - **Coverage:** each `WaitReason` has a test that checks its text.
+    - **Follow-ups:** the two wrong reasons are filed as DEV-2506 and DEV-2507, as the ticket asked. DEV-2506 names code that is only on this branch, so it should start after this merge.
+    - No new findings, no tickets filed. Full suites not run: the merge runs them.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_queue_service::/)'
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately, zizmor included
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches this file
+    next: Merge
+  job: job-20261231T173046.722Z-38
 references:
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#2162-2350
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#3299-3480
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d25e91d9d5c37b7faec0e329c2c673a7c46ee262f68d08c4f69440345bce728
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A686b9518a2ef99a3a759093d3a050859bd50c7c810960cbaee46dc04e71b1bc7
 description: |-
   `entries_waits` tells the owner why each queued agent job waits, and it works that reason out by hand, apart from the code that really decides. The two can disagree, and most changes to one have needed the same change in the other.
 
@@ -32,12 +95,13 @@ description: |-
   - Out of scope: `Round::decide` itself.
 
   ## Done when
-  - [ ] A test covers each wait reason the listing can give; missing ones are added first, against the old code
-  - [ ] `entries_waits` only gathers the shared state and loops; one function returns the typed reason and one renders it
-  - [ ] The listing's text and order are unchanged
+  - [x] A test covers each wait reason the listing can give; missing ones are added first, against the old code
+  - [x] `entries_waits` only gathers the shared state and loops; one function returns the typed reason and one renders it
+  - [x] The listing's text and order are unchanged
   - [ ] `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_queue_service::/)'`, `cargo check -p lotar-agent --no-default-features`, `npm run lint` and `npm run test:changed` pass
 tags:
 - health
+- spare
 custom_fields:
   finding: code-health:2026-W53
 history:
@@ -56,3 +120,83 @@ history:
   changes:
   - field: effort
     new: 4.97pt
+- at: 2026-12-31T17:20:07.240718+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T17:20:07.486595+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T17:20:21.748338+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T17:20:23.120631+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d25e91d9d5c37b7faec0e329c2c673a7c46ee262f68d08c4f69440345bce728
+- at: 2026-12-31T17:28:28.753110+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2506"]}'
+- at: 2026-12-31T17:28:30.611144+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2507"]}'
+- at: 2026-12-31T17:30:16.320735+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T17:30:16.767232+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T17:30:17.174687+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T17:30:44.126894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T17:30:57.907791+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A686b9518a2ef99a3a759093d3a050859bd50c7c810960cbaee46dc04e71b1bc7
+- at: 2026-12-31T17:34:55.542307+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-31T17:34:56.112344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

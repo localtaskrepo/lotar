@@ -1,11 +1,10 @@
 title: 'Docs out of date: ID case, comment history, env durations, event stream, smoke cores'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T15:14:09.242769+00:00
-modified: 2026-12-31T16:54:54.291979+00:00
+modified: 2026-12-31T17:16:55.417992+00:00
 effort: 3.65pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1223
   - DEV-2153
   - DEV-2166
+  - DEV-1523
 comments:
 - date: 2026-12-31T16:49:22.881378+00:00
   author: claude
@@ -123,10 +123,51 @@ comments:
       reason: targeted checks only, the merge runs the full suites
     next: Merge, squashing the two commits
   job: job-20261231T165252.149Z-29
+- date: 2026-12-31T17:14:18.056662+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2503` is in `main`.
+
+    - Rebase onto `main` changed nothing (`bd2347c627bb`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `bd2347c627bb`: https://github.com/localtaskrepo/lotar/actions/runs/53003679092
+    - Fast-forwarded `main` to `bd2347c627bb`
+    - Amended the pending `.tasks` changes into the merged commit: `cf7d5932bcc0`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[docs:lotar]`
+  report:
+    commits:
+    - hash: 657a27560
+      what: 'DEV-2503 Docs out of date: ID case, comment history, env durations, event stream, smoke cores'
+    - hash: cf7d5932b
+      what: 'DEV-2503 Docs out of date: ID case, comment history, env durations, event stream, smoke cores'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53003679092'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53003679092'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53003679092'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-31T17:16:48.948574+00:00
+  author: automation
+  text: DEV-2503 is on main (`@localtaskrepo/lotar` at `cf7d5932b`, `step lotar` at `657a27560`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 657a27560015f571ee5353dadeaf18342656b7df
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9238849954d0d9c980279ca9c00d38ebe2de42a425725e2aacbdc5db1d89263
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab613ff6068a72f3152bd7773d63129950e4d4790ed976018eae6b3b85f8302ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d70ac9e928a6d2d6804bf64ca21a6be23dee634b160eda6fcb1a9754ac538
+releases:
+- 34
 description: |-
   Found by the weekly doc drift check (STD-669, 2026-12-31). Each line was compared with the code on the working branch.
 
@@ -151,9 +192,9 @@ description: |-
 tags:
 - health
 - spare
-- review-returned
 custom_fields:
   finding: docs:lotar
+  provider: claudeAgent
 history:
 - at: 2026-12-31T15:14:13.636300+00:00
   actor: claude
@@ -254,4 +295,54 @@ history:
   - field: tags
     old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
+- at: 2026-12-31T17:14:19.188948+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare
+- at: 2026-12-31T17:14:19.343951+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-31T17:16:47.598471+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T17:16:48.128627+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T17:16:49.829563+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T17:16:51.157713+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-31T17:16:52.580320+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T17:16:54.992096+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T17:16:55.417992+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

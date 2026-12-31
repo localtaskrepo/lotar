@@ -2153,12 +2153,11 @@ fn waiting_text(hold: &Hold) -> String {
     format!("waiting for {}: {}", hold.waits_for, hold.description)
 }
 
-/// What each of the `pending` entries waits for, in the order the worker's
-/// round checks it: a worker, memory, disk space, a usage limit's reset, the
-/// pause, the ticket's running job, the check lock for a merge (DEV-1076),
-/// its repository's merge slot (DEV-2205), a free slot (DEV-771). `taken` entries start. The folder's claims on the
-/// next free places are made again entry by entry, as [`dequeue_startable`]
-/// does, so an entry waits only for those ahead of it (DEV-2152).
+/// What each of the `pending` entries waits for, as text, and until when a
+/// pause or a usage limit's reset holds it, in the queue's order. `taken`
+/// entries start. The folder's claims on the next free places are made again
+/// entry by entry, as [`dequeue_startable`] does, so an entry waits only for
+/// those ahead of it (DEV-2152).
 fn entries_waits(
     tasks_dir: &Path,
     state: WorkerState,
@@ -2176,177 +2175,315 @@ fn entries_waits(
     let own = AgentJobService::folder_active_jobs(tasks_dir);
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));
-    let mut provider_slots = crate::services::provider_gate::ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
+    let mut provider_slots = ProviderSlots::read(tasks_dir, &AgentJobService::active_job_providers());
     provider_slots.drop_claims(tasks_dir);
-    let mut slots = job_slots(tasks_dir, pending, &AgentJobService::jobs_in_slots()).ok();
-    // What a merge entry waits for at the machine's check lock (DEV-1076),
-    // read once; a merge that starts before it takes the lock first.
-    let mut merge_waits: Option<Option<String>> = None;
-    let mut merge_first: Option<String> = taken.iter().find(|item| item.takes_check_lock(tasks_dir)).map(|item| item.ticket_id.clone());
-    // The merge that holds the repository's merge slot, read once, and the
-    // first entry that starts and takes it (DEV-2205).
-    let mut merge_slot: Option<Option<String>> = None;
-    let mut slot_first: Option<String> = taken.iter().find(|item| item.starts_as_merge_job(tasks_dir)).map(|item| item.ticket_id.clone());
-    let worker_failed = AgentQueueService::worker_error(tasks_dir);
-    let slot_lock_wait = slot_lock_wait(tasks_dir);
-    let mut waits: Vec<_> = start_order(tasks_dir, pending)
-        .into_iter()
-        .map(|(index, entry)| {
-            // A taken entry's job starts: it holds a slot. Its provider slot
-            // is in the ledger already.
-            if taken.iter().any(|item| same_entry(item, entry)) {
-                if let Some(slots) = slots.as_mut() {
-                    slots.take(entry, false);
-                }
-                return (index, ("starting".to_string(), None));
-            }
-            let light = entry.light(tasks_dir);
-            provider_slots.set_rank(entry.rank());
-            if let Some(slots) = slots.as_mut() {
-                slots.set_rank(entry.rank());
-                slots.set_kept(provider_slots.kept_places());
-            }
-            let QueueRoute { scope, fallback, skipped, .. } = entry_route(tasks_dir, entry, pauses, Some(&provider_slots));
-            // A pause or a usage limit's reset that holds the entry back, whatever
-            // it waits for first: the web UI shows it paused (DEV-1362).
-            let held_until = pauses
-                .iter()
-                .find(|pause| pause.holds(&scope))
-                .map(|pause| pause.next_try_at.clone())
-                .or_else(|| entry.waiting_until().filter(|_| fallback.is_none()).map(str::to_string));
-            let waits_for = 'waits: {
-                // Why its usage fallback entries don't take it either (DEV-1085).
-                let with_skipped = |reason: String| {
-                    if skipped.is_empty() { reason } else { format!("{reason}; usage_fallback skipped {}", skipped.join(", ")) }
-                };
-                if let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
-                    break 'waits with_skipped(pause.waits_for_scope(&scope));
-                }
-                if state != WorkerState::Active {
-                    break 'waits match &worker_failed {
-                        Some(err) => format!("waiting for a queue worker, which stopped: {err}"),
-                        None => "waiting for a queue worker; start one with `lotar agent queue resume`".to_string(),
-                    };
-                }
-                // A CPU-only hold lets a `light` profile's entry start
-                // (DEV-1266), the disk gate's a merge (DEV-837).
-                let merge_job = holds.iter().any(|hold| hold.passes_merge) && entry.starts_as_merge_job(tasks_dir);
-                let on_entry: Vec<&Hold> = holds.iter().filter(|hold| hold.holds(JobKind { light, merge: merge_job })).collect();
-                // Memory or CPU send the entry to its profile's agent host
-                // (DEV-978): say why that doesn't take it either, without
-                // waking the host from a listing. Short of disk it waits: its
-                // worktree is set up here first.
-                if let Some(first) = on_entry.first() {
-                    let held = waiting_text(first);
-                    let host_may_take =
-                        on_entry.iter().all(|hold| hold.host_takes) && entry.waiting_until().is_none() && !pauses.iter().any(|pause| pause.holds(&scope));
-                    // The status poll (DEV-1002) doesn't check hosts: it reports the hold.
-                    break 'waits match slots.as_mut().filter(|_| check_hosts && host_may_take).and_then(|slots| slots.place(tasks_dir, entry, false)) {
-                        Some(Ok(host)) => format!("starting on {host} with the worker's next round"),
-                        Some(Err(why)) => format!("{held}; {why}"),
-                        None => held,
-                    };
-                }
-                if let Some(at) = entry.waiting_until().filter(|_| fallback.is_none()) {
-                    break 'waits with_skipped(format!("waiting for a provider's usage limit to reset at {at}"));
-                }
-                if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
-                    break 'waits pause.waits_for();
-                }
-                if let Some(failed) = entry.retry_waits() {
-                    break 'waits format!("waiting to try again at {} after a failed start: {}", failed.retry_at, failed.error);
-                }
-                // As the worker: an entry whose ticket still runs a job takes no
-                // slot, so it names no slot or host reason (DEV-786, DEV-977), and
-                // the provider's slot is taken only by an entry that starts (DEV-987).
-                if let Some(job) = running.get(&entry.ticket_id) {
-                    break 'waits format!("waiting for its ticket's running job {job}");
-                }
-                if let Some(thread) = &entry.held_by {
-                    break 'waits format!("waiting for the T3 Code thread {thread} of its ticket's earlier job");
-                }
-                // A merge an agent host takes takes the host's lock, unless
-                // lotar's own merge runs checks here first (DEV-1137).
-                let merge = entry.takes_check_lock(tasks_dir);
-                let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
-                let mac_free = provider_slots.wait_reason(&scope.provider).is_none()
-                    && slots.as_ref().is_none_or(|slots| slots.wait_reason(entry_project(entry).as_deref(), light).is_none());
-                if merge && (lock_anywhere || mac_free) {
-                    if let Some(first) = &merge_first {
-                        break 'waits format!("waiting for the machine's check lock: the merge of {first} starts before it");
-                    }
-                    if let Some(reason) =
-                        merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, true, false))
-                    {
-                        break 'waits reason.clone();
-                    }
-                }
-                let takes_slot = entry.starts_as_merge_job(tasks_dir);
-                if takes_slot {
-                    if let Some(ticket) = merge_slot.get_or_insert_with(|| crate::services::agent_job_service::recorded_merge(tasks_dir)) {
-                        break 'waits format!("waiting for the merge of {ticket} to end: a repository's merges land one at a time");
-                    }
-                    if let Some(first) = &slot_first {
-                        break 'waits format!("waiting for the merge of {first}, which starts before it: a repository's merges land one at a time");
-                    }
-                }
-                // A provider full on the Mac leaves the profile's agent host (DEV-1101).
-                let mut host = None;
-                let project = entry_project(entry);
-                let provider_wait = provider_slots.wait_reason(&scope.provider);
-                let provider_full = provider_wait.is_some();
-                let slot_wait = provider_wait.or_else(|| {
-                    let slots = slots.as_mut()?;
-                    (!slots.take(entry, light)).then(|| slots.wait_reason(project.as_deref(), light).unwrap_or_default())
-                });
-                if let Some(reason) = slot_wait {
-                    let reason = match slots.as_mut().filter(|_| check_hosts).and_then(|slots| slots.place(tasks_dir, entry, false)) {
-                        Some(Ok(placed)) => {
-                            host = Some(placed);
-                            None
-                        }
-                        Some(Err(why)) => Some(format!("{reason}; {why}")),
-                        None => Some(reason),
-                    };
-                    if let Some(reason) = reason {
-                        // The entries behind it wait for the place it keeps,
-                        // as `Round::claim_place` decides (DEV-2152).
-                        let within_limits = slots.as_ref().is_none_or(|slots| slots.limit_wait(project.as_deref()).is_none());
-                        let mut lock_held = || {
-                            merge_first.is_some()
-                                || merge_waits
-                                    .get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &entry.ticket_id, true, false))
-                                    .is_some()
-                        };
-                        if entry.rank() > QueueRank::Normal && within_limits && !(merge && lock_held()) {
-                            let allowance_full = slots.as_ref().is_some_and(|slots| slots.supervised_wait(light).is_some());
-                            provider_slots.claim_next(tasks_dir, &entry.ticket_id, provider_full.then_some(&*scope.provider), allowance_full);
-                        }
-                        break 'waits if provider_full { with_skipped(reason) } else { reason };
-                    }
-                }
-                if host.is_none() {
-                    provider_slots.take(&scope.provider);
-                }
-                if merge && (host.is_none() || lock_anywhere) {
-                    merge_first = Some(entry.ticket_id.clone());
-                }
-                if takes_slot {
-                    slot_first = Some(entry.ticket_id.clone());
-                }
-                match host {
-                    Some(host) => format!("starting on {host} with the worker's next round"),
-                    None => match &slot_lock_wait {
-                        Some(at) => format!("waiting for the machine slot lock: another start held it over 5 s at {at}"),
-                        None => "starting with the worker's next round".to_string(),
-                    },
-                }
-            };
-            (index, (waits_for, held_until))
-        })
-        .collect();
+    let mut listing = Listing {
+        tasks_dir,
+        state,
+        taken,
+        pauses,
+        holds,
+        check_hosts,
+        running,
+        provider_slots,
+        slots: job_slots(tasks_dir, pending, &AgentJobService::jobs_in_slots()).ok(),
+        check_lock: None,
+        check_lock_first: taken.iter().find(|item| item.takes_check_lock(tasks_dir)).map(|item| item.ticket_id.clone()),
+        merge_slot: None,
+        merge_slot_first: taken.iter().find(|item| item.starts_as_merge_job(tasks_dir)).map(|item| item.ticket_id.clone()),
+        worker_failed: AgentQueueService::worker_error(tasks_dir),
+        slot_lock_wait: slot_lock_wait(tasks_dir),
+    };
+    let mut waits: Vec<_> = start_order(tasks_dir, pending).into_iter().map(|(index, entry)| (index, listing.entry_wait(entry))).collect();
     waits.sort_by_key(|(index, _)| *index);
-    waits.into_iter().map(|(_, waits)| waits).collect()
+    waits.into_iter().map(|(_, (reason, held_until))| (reason.to_string(), held_until)).collect()
+}
+
+/// What a queued entry waits for, as the listing says it (DEV-2505).
+enum WaitReason<'a> {
+    /// A worker took it: its job starts.
+    Taken,
+    /// A usage hold on its provider, and why its usage fallback entries don't
+    /// take it either (DEV-1085).
+    UsageHold {
+        pause: &'a QueuePause,
+        scope: JobScope,
+        skipped: Vec<String>,
+    },
+    /// No worker runs; `failed` says why the last one stopped.
+    Worker {
+        failed: Option<String>,
+    },
+    /// Memory, CPU or disk space, and why its agent host doesn't take it.
+    LaunchGate {
+        hold: &'a Hold,
+        host_refusal: Option<String>,
+    },
+    /// The reset of the usage limit its job hit.
+    UsageReset {
+        at: &'a str,
+        skipped: Vec<String>,
+    },
+    Pause(&'a QueuePause),
+    /// The next try after a failed start (DEV-1207).
+    Retry(&'a FailedStart),
+    /// The job that runs on its ticket.
+    RunningJob(String),
+    /// The T3 Code thread of its ticket's earlier job.
+    Thread(&'a str),
+    /// The machine's check lock, in the check gate's words (DEV-1076).
+    CheckLock(String),
+    /// The merge of this ticket, which starts and takes the check lock before it.
+    CheckLockAfter(String),
+    /// The merge of this ticket, which holds the repository's merge slot (DEV-2205).
+    MergeSlot(String),
+    /// The merge of this ticket, which starts and takes the merge slot before it.
+    MergeSlotAfter(String),
+    /// A free slot, in the full limit's words, and why its agent host doesn't
+    /// take it. `skipped`: its usage fallback entries, when its provider is full.
+    Slot {
+        full: String,
+        host_refusal: Option<String>,
+        skipped: Vec<String>,
+    },
+    /// Nothing: its agent host takes it.
+    StartsOnHost(String),
+    /// The machine slot lock, which another start held at this time (DEV-1207).
+    SlotLock(String),
+    /// Nothing: it starts on this machine.
+    Starts,
+}
+
+impl std::fmt::Display for WaitReason<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        const ONE_MERGE: &str = "a repository's merges land one at a time";
+        let refusal = |why: &Option<String>| why.as_ref().map(|why| format!("; {why}")).unwrap_or_default();
+        let fallbacks = |skipped: &[String]| if skipped.is_empty() { String::new() } else { format!("; usage_fallback skipped {}", skipped.join(", ")) };
+        match self {
+            Self::Taken => write!(f, "starting"),
+            Self::UsageHold { pause, scope, skipped } => write!(f, "{}{}", pause.waits_for_scope(scope), fallbacks(skipped)),
+            Self::Worker { failed: Some(err) } => write!(f, "waiting for a queue worker, which stopped: {err}"),
+            Self::Worker { failed: None } => write!(f, "waiting for a queue worker; start one with `lotar agent queue resume`"),
+            Self::LaunchGate { hold, host_refusal } => write!(f, "{}{}", waiting_text(hold), refusal(host_refusal)),
+            Self::UsageReset { at, skipped } => write!(f, "waiting for a provider's usage limit to reset at {at}{}", fallbacks(skipped)),
+            Self::Pause(pause) => write!(f, "{}", pause.waits_for()),
+            Self::Retry(failed) => write!(f, "waiting to try again at {} after a failed start: {}", failed.retry_at, failed.error),
+            Self::RunningJob(job) => write!(f, "waiting for its ticket's running job {job}"),
+            Self::Thread(thread) => write!(f, "waiting for the T3 Code thread {thread} of its ticket's earlier job"),
+            Self::CheckLock(held) => write!(f, "{held}"),
+            Self::CheckLockAfter(first) => write!(f, "waiting for the machine's check lock: the merge of {first} starts before it"),
+            Self::MergeSlot(ticket) => write!(f, "waiting for the merge of {ticket} to end: {ONE_MERGE}"),
+            Self::MergeSlotAfter(first) => write!(f, "waiting for the merge of {first}, which starts before it: {ONE_MERGE}"),
+            Self::Slot { full, host_refusal, skipped } => write!(f, "{full}{}{}", refusal(host_refusal), fallbacks(skipped)),
+            Self::StartsOnHost(host) => write!(f, "starting on {host} with the worker's next round"),
+            Self::SlotLock(at) => write!(f, "waiting for the machine slot lock: another start held it over 5 s at {at}"),
+            Self::Starts => write!(f, "starting with the worker's next round"),
+        }
+    }
+}
+
+/// One listing of the queue: what its reasons read, and what the entries that
+/// start leave to those after them. It only reads: it claims no probe, wakes no
+/// agent host and joins no check lock's line, as a [`Round`] does.
+struct Listing<'a> {
+    tasks_dir: &'a Path,
+    state: WorkerState,
+    taken: &'a [AgentQueueEntry],
+    pauses: &'a [QueuePause],
+    holds: &'a [Hold],
+    /// Ask the agent hosts; the status poll doesn't (DEV-1002).
+    check_hosts: bool,
+    /// The folder's running jobs by ticket.
+    running: HashMap<String, String>,
+    provider_slots: ProviderSlots,
+    slots: Option<JobSlots>,
+    /// What a merge waits for at the machine's check lock (DEV-1076), read
+    /// once a merge asks.
+    check_lock: Option<Option<String>>,
+    /// The first merge that starts and takes the check lock.
+    check_lock_first: Option<String>,
+    /// The merge that holds the repository's merge slot, read once a merge
+    /// asks (DEV-2205).
+    merge_slot: Option<Option<String>>,
+    /// The first merge that starts and takes the merge slot.
+    merge_slot_first: Option<String>,
+    worker_failed: Option<String>,
+    slot_lock_wait: Option<String>,
+}
+
+impl<'a> Listing<'a> {
+    /// What the entry waits for, and until when a pause or a usage limit's
+    /// reset holds it, whatever it waits for first: the web UI shows it
+    /// paused (DEV-1362).
+    fn entry_wait(&mut self, entry: &'a AgentQueueEntry) -> (WaitReason<'a>, Option<String>) {
+        // A taken entry's job starts: it holds a slot. Its provider slot is in
+        // the ledger already.
+        if self.taken.iter().any(|item| same_entry(item, entry)) {
+            if let Some(slots) = self.slots.as_mut() {
+                slots.take(entry, false);
+            }
+            return (WaitReason::Taken, None);
+        }
+        self.provider_slots.set_rank(entry.rank());
+        if let Some(slots) = self.slots.as_mut() {
+            slots.set_rank(entry.rank());
+            slots.set_kept(self.provider_slots.kept_places());
+        }
+        let route = entry_route(self.tasks_dir, entry, self.pauses, Some(&self.provider_slots));
+        let held_until = self
+            .pauses
+            .iter()
+            .find(|pause| pause.holds(&route.scope))
+            .map(|pause| pause.next_try_at.clone())
+            .or_else(|| entry.waiting_until().filter(|_| route.fallback.is_none()).map(str::to_string));
+        (self.wait_reason(entry, route), held_until)
+    }
+
+    /// The first thing the entry waits for: a usage hold, a worker, memory,
+    /// disk space, a usage limit's reset, a pause, its next try, the ticket's
+    /// running job or thread, the check lock (DEV-1076) and the repository's
+    /// merge slot (DEV-2205) for a merge, a free slot (DEV-771). One that
+    /// starts takes its places from the entries after it.
+    fn wait_reason(&mut self, entry: &'a AgentQueueEntry, route: QueueRoute) -> WaitReason<'a> {
+        let tasks_dir = self.tasks_dir;
+        let QueueRoute { scope, fallback, skipped, .. } = route;
+        let light = entry.light(tasks_dir);
+        let pause = self.pauses.iter().find(|pause| pause.holds(&scope));
+        let reset = entry.waiting_until();
+        if let Some(pause) = self.pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope)) {
+            return WaitReason::UsageHold { pause, scope, skipped };
+        }
+        if self.state != WorkerState::Active {
+            return WaitReason::Worker { failed: self.worker_failed.clone() };
+        }
+        if let Some(reason) = self.launch_gate_wait(entry, light, reset.is_none() && pause.is_none()) {
+            return reason;
+        }
+        if let Some(at) = reset.filter(|_| fallback.is_none()) {
+            return WaitReason::UsageReset { at, skipped };
+        }
+        if let Some(pause) = pause {
+            return WaitReason::Pause(pause);
+        }
+        if let Some(failed) = entry.retry_waits() {
+            return WaitReason::Retry(failed);
+        }
+        // As the worker: an entry whose ticket still runs a job takes no
+        // slot, so it names no slot or host reason (DEV-786, DEV-977), and
+        // the provider's slot is taken only by an entry that starts (DEV-987).
+        if let Some(job) = self.running.get(&entry.ticket_id) {
+            return WaitReason::RunningJob(job.clone());
+        }
+        if let Some(thread) = &entry.held_by {
+            return WaitReason::Thread(thread);
+        }
+        // A merge an agent host takes takes the host's lock, unless
+        // lotar's own merge runs checks here first (DEV-1137).
+        let merge = entry.takes_check_lock(tasks_dir);
+        let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
+        if merge
+            && (lock_anywhere || self.mac_free(entry, light, &scope.provider))
+            && let Some(reason) = self.check_lock_wait(entry)
+        {
+            return reason;
+        }
+        let takes_slot = entry.starts_as_merge_job(tasks_dir);
+        if takes_slot && let Some(reason) = self.merge_slot_wait() {
+            return reason;
+        }
+        let host = match self.place(entry, light, merge, &scope.provider, skipped) {
+            Ok(host) => host,
+            Err(reason) => return reason,
+        };
+        if host.is_none() {
+            self.provider_slots.take(&scope.provider);
+        }
+        if merge && (host.is_none() || lock_anywhere) {
+            self.check_lock_first = Some(entry.ticket_id.clone());
+        }
+        if takes_slot {
+            self.merge_slot_first = Some(entry.ticket_id.clone());
+        }
+        match (host, &self.slot_lock_wait) {
+            (Some(host), _) => WaitReason::StartsOnHost(host),
+            (None, Some(at)) => WaitReason::SlotLock(at.clone()),
+            (None, None) => WaitReason::Starts,
+        }
+    }
+
+    /// The launch gate that holds the entry, or the agent host that takes it
+    /// meanwhile. A CPU-only hold lets a `light` profile's entry start
+    /// (DEV-1266), the disk gate's a merge (DEV-837). Memory or CPU send the
+    /// entry to its profile's agent host (DEV-978): say why that doesn't take
+    /// it either. Short of disk it waits: its worktree is set up here first.
+    /// `host_may_take`: no pause or usage limit's reset holds it.
+    fn launch_gate_wait(&mut self, entry: &AgentQueueEntry, light: bool, host_may_take: bool) -> Option<WaitReason<'a>> {
+        let merge = self.holds.iter().any(|hold| hold.passes_merge) && entry.starts_as_merge_job(self.tasks_dir);
+        let on_entry: Vec<&'a Hold> = self.holds.iter().filter(|hold| hold.holds(JobKind { light, merge })).collect();
+        let hold = *on_entry.first()?;
+        let host = if host_may_take && on_entry.iter().all(|hold| hold.host_takes) { self.host_place(entry) } else { None };
+        Some(match host {
+            Some(Ok(host)) => WaitReason::StartsOnHost(host),
+            refused => WaitReason::LaunchGate { hold, host_refusal: refused.and_then(Result::err) },
+        })
+    }
+
+    /// The agent host with room for the entry, or why its host doesn't take
+    /// it, without waking the host; `None` without one, or when hosts aren't asked.
+    fn host_place(&mut self, entry: &AgentQueueEntry) -> Option<Result<String, String>> {
+        self.slots.as_mut().filter(|_| self.check_hosts)?.place(self.tasks_dir, entry, false).map(|placed| placed.map_err(|why| why.to_string()))
+    }
+
+    /// Whether this machine has a free slot for the entry.
+    fn mac_free(&self, entry: &AgentQueueEntry, light: bool, provider: &str) -> bool {
+        self.provider_slots.wait_reason(provider).is_none()
+            && self.slots.as_ref().is_none_or(|slots| slots.wait_reason(entry_project(entry).as_deref(), light).is_none())
+    }
+
+    /// What holds the check lock, read once.
+    fn check_lock_held(&mut self, entry: &AgentQueueEntry) -> Option<&String> {
+        self.check_lock.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(self.tasks_dir, &entry.ticket_id, true, false)).as_ref()
+    }
+
+    /// The check lock's wait of a merge; one that starts before it takes the lock first.
+    fn check_lock_wait(&mut self, entry: &AgentQueueEntry) -> Option<WaitReason<'a>> {
+        if let Some(first) = &self.check_lock_first {
+            return Some(WaitReason::CheckLockAfter(first.clone()));
+        }
+        self.check_lock_held(entry).cloned().map(WaitReason::CheckLock)
+    }
+
+    /// The wait of a merge for its repository's merge slot.
+    fn merge_slot_wait(&mut self) -> Option<WaitReason<'a>> {
+        let holder = self.merge_slot.get_or_insert_with(|| crate::services::agent_job_service::recorded_merge(self.tasks_dir));
+        holder.clone().map(WaitReason::MergeSlot).or_else(|| self.merge_slot_first.clone().map(WaitReason::MergeSlotAfter))
+    }
+
+    /// The entry's place: the agent host that takes it, or `None` for a slot
+    /// on this machine; the slot it waits for while neither has room. A
+    /// provider full here leaves the profile's agent host (DEV-1101).
+    fn place(&mut self, entry: &AgentQueueEntry, light: bool, merge: bool, provider: &str, skipped: Vec<String>) -> Result<Option<String>, WaitReason<'a>> {
+        let project = entry_project(entry);
+        let provider_wait = self.provider_slots.wait_reason(provider);
+        let provider_full = provider_wait.is_some();
+        let full = provider_wait.or_else(|| {
+            let slots = self.slots.as_mut()?;
+            (!slots.take(entry, light)).then(|| slots.wait_reason(project.as_deref(), light).unwrap_or_default())
+        });
+        let Some(full) = full else { return Ok(None) };
+        let host_refusal = match self.host_place(entry) {
+            Some(Ok(host)) => return Ok(Some(host)),
+            refused => refused.and_then(Result::err),
+        };
+        // The entries behind it wait for the place it keeps, as
+        // `Round::claim_place` decides (DEV-2152).
+        let within_limits = self.slots.as_ref().is_none_or(|slots| slots.limit_wait(project.as_deref()).is_none());
+        if entry.rank() > QueueRank::Normal && within_limits && !(merge && (self.check_lock_first.is_some() || self.check_lock_held(entry).is_some())) {
+            let allowance_full = self.slots.as_ref().is_some_and(|slots| slots.supervised_wait(light).is_some());
+            self.provider_slots.claim_next(self.tasks_dir, &entry.ticket_id, provider_full.then_some(provider), allowance_full);
+        }
+        Err(WaitReason::Slot { full, host_refusal, skipped: if provider_full { skipped } else { Vec::new() } })
+    }
 }
 
 /// Stop keeping the places in the check lock's line for the folders' merges (DEV-1791).
@@ -4616,6 +4753,10 @@ mod tests {
         assert_eq!(why_of("TEST-2"), "waiting for the machine's check lock, held by another check run", "{why:?}");
         assert_eq!(why_of("TEST-3"), why_of("TEST-2"));
         assert_eq!(why_of("TEST-1"), "starting with the worker's next round");
+        // Both hold a merge: the listing names the check lock first (DEV-2505).
+        crate::services::agent_active_jobs::mark_merge_slot(&tasks_dir, "job-9", "TEST-9");
+        assert_eq!(entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], &[], true), why);
+        crate::services::agent_active_jobs::clear_merge_slot(&tasks_dir, "job-9");
         let taken: Vec<String> = dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"], "the merges hold no slot while they wait");
 
@@ -8325,6 +8466,82 @@ agents:
         let why = entries_wait_for(&tasks_dir, WorkerState::Stopped, &pending, &[], &[], &[], true);
         assert!(why.iter().all(|why| why.contains("lotar agent queue resume")), "{why:?}");
         crate::services::agent_active_jobs::unregister(&tasks_dir, &elsewhere.job_id);
+    }
+
+    /// DEV-2505: an entry several things hold names the first of them, in
+    /// the listing's order; each one that ends shows the next.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2505_an_entry_names_the_first_of_the_things_it_waits_for() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  worktree:\n    max_parallel_jobs: 1\n");
+        std::fs::create_dir_all(queue_dir()).unwrap();
+        running_record(&tasks_dir, "job-1", "TEST-1", &serde_json::json!({}));
+        let later = "2999-01-01T00:00:00Z";
+        let mut waiting = AgentQueueEntry {
+            agent: "review".into(),
+            not_before: Some(later.into()),
+            failed_start: Some(FailedStart { retry_at: later.into(), error: "runner missing".into() }),
+            held_by: Some("thread-1".into()),
+            ..entry("TEST-1")
+        };
+        let (disk, _) = AgentQueueService::pause(&tasks_dir, PauseReason::Disk, None, "No space left on device", "job-9", &entry("TEST-9")).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "codex", later).unwrap();
+        let usage = AgentQueueService::pauses(&tasks_dir).into_iter().find(|pause| pause.reason == PauseReason::Usage).unwrap();
+        let hold = MemoryHold { reason: "low memory".into(), since: "2026-11-21T00:00:00Z".parse().unwrap(), gate: Gate::Memory }.launch_hold();
+        let why = |state: WorkerState, entry: &AgentQueueEntry, pauses: &[QueuePause], holds: &[Hold]| {
+            entries_wait_for(&tasks_dir, state, std::slice::from_ref(entry), &[], pauses, holds, true).remove(0)
+        };
+        let both = [disk.clone(), usage];
+        let disk = &both[..1];
+        let holds = [hold];
+
+        assert_eq!(why(WorkerState::Stopped, &waiting, &both, &holds), "waiting for the codex usage hold until 2999-01-01T00:00:00+00:00");
+        assert_eq!(why(WorkerState::Stopped, &waiting, disk, &holds), "waiting for a queue worker; start one with `lotar agent queue resume`");
+        record_worker_error(&tasks_dir, "no config\n");
+        assert_eq!(why(WorkerState::Stopped, &waiting, disk, &holds), "waiting for a queue worker, which stopped: no config");
+        assert_eq!(why(WorkerState::Active, &waiting, disk, &holds), format!("waiting for memory: {}", holds[0].description));
+        assert_eq!(why(WorkerState::Active, &waiting, disk, &[]), format!("waiting for a provider's usage limit to reset at {later}"));
+        waiting.not_before = None;
+        assert_eq!(why(WorkerState::Active, &waiting, disk, &[]), disk[0].waits_for());
+        assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), format!("waiting to try again at {later} after a failed start: runner missing"));
+        waiting.failed_start = None;
+        assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for its ticket's running job job-1");
+        waiting.ticket_id = "TEST-2".into();
+        assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for the T3 Code thread thread-1 of its ticket's earlier job");
+        waiting.held_by = None;
+        assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)");
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
+        assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "starting with the worker's next round");
+    }
+
+    /// DEV-2505: a usage limit's reset says why no usage fallback takes the
+    /// entry, and a usage hold keeps a job whose T3 Code default is unknown.
+    #[test]
+    fn dev2505_usage_waits_name_the_skipped_fallbacks_and_the_unknown_t3_default() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = fallback_list_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 0\n");
+        for (provider, until) in [("gemini", "2099-12-02T00:00:00Z"), ("codex", "2099-12-03T00:00:00Z")] {
+            AgentQueueService::hold_provider(&tasks_dir, provider, until).unwrap();
+        }
+        let pauses = AgentQueueService::pauses(&tasks_dir);
+        let why = |entry: AgentQueueEntry| entries_wait_for(&tasks_dir, WorkerState::Active, &[entry], &[], &pauses, &[], false).remove(0);
+        let limited = AgentQueueEntry {
+            agent: "fix".into(),
+            session: Some(crate::config::types::AgentSession::Fresh),
+            not_before: Some("2099-12-01T00:00:00Z".into()),
+            ..entry("TEST-1")
+        };
+        assert_eq!(
+            why(limited),
+            "waiting for a provider's usage limit to reset at 2099-12-01T00:00:00Z; usage_fallback skipped gemini (pro) held until 2099-12-02T00:00:00+00:00, codex (gpt-6.2-sol) held until 2099-12-03T00:00:00+00:00"
+        );
+        let unknown = AgentQueueEntry { agent: String::new(), runner: Some("t3".into()), ..entry("TEST-1") };
+        assert_eq!(why(unknown), "waiting to resolve T3 Code's default provider while a usage hold is active");
     }
 
     /// DEV-1362: each listed entry says the provider and model its job

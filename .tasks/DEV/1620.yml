@@ -1,11 +1,11 @@
 title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@triage'
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-31T17:02:04.895942+00:00
+modified: 2026-12-31T17:33:10.350422+00:00
 due_date: 2026-12-31T17:00:00+00:00
 relationships:
   depends_on:
@@ -118,6 +118,52 @@ comments:
 - date: 2026-12-31T17:01:52.600916+00:00
   author: claude
   text: 'Stalled since 2026-12-30T20:48Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-31T17:33:01.936023+00:00
+  author: claude
+  text: |-
+    **Still fails at load about 40: 3 of 4 rounds went over 300 ms. In a calm hour it passes easily.**
+
+    - **Installed:** `0.18.0-next.124`, which contains DEV-1611 and DEV-2440 (`8cf16af4a`). The server doesn't report its build, so I couldn't confirm it runs this one.
+    - **Measured:** Dec 31, 09:02-09:32 PST, `curl` on `10.0.0.10:19305`, five calls of each request per round, all HTTP 200. Load is the one-minute average.
+
+    | Time | Load | Running list | History |
+    |---|---|---|---|
+    | 09:02 | 19-17 | 40-135 ms | 77-130 ms |
+    | 09:21 | 44-72 | 434-2055 ms | 918-4526 ms |
+    | 09:23 | 51 | 81-145 ms | 85-151 ms |
+    | 09:29 | 38-44 | 165-1336 ms | 162-1295 ms |
+    | 09:31 | 34-40 | 427-847 ms | 574-3983 ms |
+
+    - Running list: `/api/jobs?active=true&limit=50&tickets=true`. History: `/api/jobs?limit=50`.
+    - **The load number alone doesn't decide it:** load 51 passed and load 34-40 failed. The slow rounds came while the load was rising.
+    - **The server itself still answers:** `/api/projects/list`, called between them in the last three rounds, took 16-259 ms. Both job requests slow down much more.
+    - **What is left:** not profiled, so the cause is unknown. Both earlier candidates are still in the code: `config_fingerprint` (`crates/lotar-core/src/config/resolution.rs`) and `job_slots` (`crates/lotar-agent/src/services/agent_queue_service.rs`). Next would be a profile of the server during a slow round.
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: both /api/jobs requests, 5 times each, under 300 ms at load 17-19
+      result: passed
+    - command: both /api/jobs requests, 5 times each, under 300 ms at load about 40
+      result: failed
+      reason: 3 of 4 rounds went over
+    - command: server on 19305 runs next.124
+      result: not_run
+      reason: it does not report its build
+- date: 2026-12-31T17:33:05.101925+00:00
+  author: claude
+  text: |-
+    Job lists take 0.04-0.14 s in calm hours, but 0.2-4.5 s in most rounds while the Mac's load was rising to 40 and above. The goal is 0.3 s at load 40. What next?
+
+    Options:
+    - profile: File a ticket to profile the server during a slow round and fix the cause (recommended)
+    - accept: Good enough, close this ticket
+  question:
+    options:
+    - key: profile
+      label: File a ticket to profile the server during a slow round and fix the cause
+    - key: accept
+      label: Good enough, close this ticket
+    recommended: profile
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
@@ -310,4 +356,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcf5bb5649ef903d97e23ef00b1bbc77e40554a728d7fd115defd00fc330716c
+- at: 2026-12-31T17:33:06.511207+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-31T17:33:09.108099+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-31T17:33:10.350422+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
 fix_provider: claude
