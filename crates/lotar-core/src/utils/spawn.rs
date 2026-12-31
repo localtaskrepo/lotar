@@ -41,6 +41,9 @@ struct Patience {
     /// When the first of the starts refused since the last successful one was
     /// refused: calls in a row share one `limit`.
     refused_since: Option<Instant>,
+    /// The same for the starts refused under a [`StartPatience::despite_stop`]
+    /// after the stop: the next such guard goes on from here (DEV-2500).
+    refused_since_stop: Option<Instant>,
 }
 
 thread_local! {
@@ -61,7 +64,7 @@ pub struct StartPatience {
 
 impl StartPatience {
     pub fn up_to(limit: Duration) -> Self {
-        Self::set(Some(Patience { limit, stop: None, despite: false, stopped: false, refused_since: None }))
+        Self::set(Some(Patience { limit, stop: None, despite: false, stopped: false, refused_since: None, refused_since_stop: None }))
     }
 
     /// [`Self::up_to`], but a start gives up within a second once `stop`
@@ -70,15 +73,16 @@ impl StartPatience {
     /// a stop holds [`Self::despite_stop`] or a [`NoStartPatience`]. `stop`
     /// runs between two tries, outside any lock of this module.
     pub fn up_to_unless(limit: Duration, stop: impl Fn() -> bool + 'static) -> Self {
-        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), despite: false, stopped: false, refused_since: None }))
+        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), despite: false, stopped: false, refused_since: None, refused_since_stop: None }))
     }
 
-    /// The patience this thread has, if any, with its whole limit again and
-    /// whatever its `stop` answers: for what a stopped job still has to do.
+    /// The patience this thread has, if any, whatever its `stop` answers: for
+    /// what a stopped job still has to do. It has its whole limit again, but
+    /// such guards in a row share the one that began with the stop.
     /// [`stopped`] still tells, so a cleanup in between is tried once.
     pub fn despite_stop() -> Self {
         let patience = PATIENCE.with_borrow(Clone::clone);
-        Self::set(patience.map(|patience| Patience { despite: true, refused_since: None, ..patience }))
+        Self::set(patience.map(|patience| Patience { despite: true, refused_since: patience.refused_since_stop, ..patience }))
     }
 
     fn set(patience: Option<Patience>) -> Self {
@@ -88,7 +92,14 @@ impl StartPatience {
 
 impl Drop for StartPatience {
     fn drop(&mut self) {
-        PATIENCE.set(self.outer.take());
+        let ended = PATIENCE.replace(self.outer.take());
+        if let Some(ended) = ended.filter(|patience| patience.despite) {
+            PATIENCE.with_borrow_mut(|outer| {
+                if let Some(outer) = outer {
+                    outer.refused_since_stop = ended.refused_since_stop;
+                }
+            });
+        }
     }
 }
 
@@ -131,12 +142,17 @@ pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> 
     }
     loop {
         let result = start();
-        let Some(patience) = PATIENCE.with_borrow(Clone::clone).filter(|_| NO_PATIENCE.get() == 0) else { return result };
         // `WouldBlock` is `EAGAIN`: no process was started.
         if !result.as_ref().is_err_and(|err| err.kind() == std::io::ErrorKind::WouldBlock) {
-            PATIENCE.set(Some(Patience { refused_since: None, ..patience }));
+            PATIENCE.with_borrow_mut(|patience| {
+                if let Some(patience) = patience {
+                    patience.refused_since = None;
+                    patience.refused_since_stop = None;
+                }
+            });
             return result;
         }
+        let Some(patience) = PATIENCE.with_borrow(Clone::clone).filter(|_| NO_PATIENCE.get() == 0) else { return result };
         let since = patience.refused_since.unwrap_or_else(|| {
             eprintln!(
                 "[lotar][warn] No free process to start {}: the user's process limit is reached{}; trying again for up to {}s",
@@ -146,7 +162,10 @@ pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> 
             );
             Instant::now()
         });
-        PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience.clone() }));
+        let refused_since_stop = patience
+            .refused_since_stop
+            .or_else(|| (patience.despite && self::stopped()).then(|| if patience.refused_since.is_none() { since } else { Instant::now() }));
+        PATIENCE.set(Some(Patience { refused_since: Some(since), refused_since_stop, ..patience.clone() }));
         let stopped = || {
             let stopped = !patience.despite && patience.stop.as_ref().is_some_and(|stop| stop());
             if stopped {
@@ -376,6 +395,40 @@ mod tests {
         assert_eq!(refused_start(3).1, 4, "its starts still wait");
         let _cleanup = super::stopped().then(super::NoStartPatience::new);
         assert_eq!(refused_start(u32::MAX).1, 1, "a cleanup tries once");
+    }
+
+    /// DEV-2500: a cancelled job on another host waited its limit to bring its
+    /// commits back, then once more for its end rules.
+    #[test]
+    fn waits_despite_a_stop_in_a_row_share_one_limit() {
+        let _patience = super::StartPatience::up_to_unless(Duration::from_millis(50), || true);
+        let despite = |refused| {
+            let _end = super::StartPatience::despite_stop();
+            refused_start(refused).1
+        };
+        assert!(despite(u32::MAX) > 1, "the first waits");
+        assert_eq!(despite(u32::MAX), 1, "the limit is used up");
+        {
+            let _cleanup = super::NoStartPatience::new();
+            assert!(refused_start(0).0.is_ok());
+        }
+        assert!(despite(u32::MAX) > 1, "a start that worked renews it");
+    }
+
+    /// DEV-2500: what a job waited before its cancel doesn't count.
+    #[test]
+    fn a_wait_before_the_stop_leaves_the_limit_for_after_it() {
+        let stopped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let asked = stopped.clone();
+        let _patience = super::StartPatience::up_to_unless(Duration::from_millis(50), move || asked.get());
+        let despite = || {
+            let _end = super::StartPatience::despite_stop();
+            refused_start(u32::MAX).1
+        };
+        assert!(despite() > 1);
+        stopped.set(true);
+        assert!(despite() > 1, "the first after the stop has the whole limit");
+        assert_eq!(despite(), 1);
     }
 
     #[test]

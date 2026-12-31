@@ -1,11 +1,10 @@
 title: 'File in harnessmux: T3 sign-in and Amp turns fail at once at the process limit (os error 35)'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T12:33:03.941874+00:00
+modified: 2026-12-31T12:56:16.655355+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-389
@@ -14,6 +13,7 @@ relationships:
   - DEV-2494
   - DEV-1418
   - DEV-2493
+  - DEV-1523
 comments:
 - date: 2026-12-31T09:42:06.507071+00:00
   author: claude
@@ -177,6 +177,44 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2498` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2498` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-31T12:54:51.329453+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `ac726ccca`.
+
+    - **Conflict:** `docs/help/agent.md`, one line also changed by DEV-2493. Both additions are kept: the T3 sign-in and Amp sentences from this ticket, and what a cancelled job does from DEV-2493.
+    - **Checks:** the full CI run passed on the rebased commit `331a3fae1`. `ac726ccca` is that commit plus ticket files only.
+    - **Trust:** not needed, no rules or config changed.
+    - **After the merge:** no new ticket needed.
+  report:
+    commits:
+    - hash: ac726ccca
+      what: typed process-limit refusal, harnessmux at 96ba475 (on main)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52965353802'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52965353802'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52965353802'
+    - command: live T3 sign-in at the process limit
+      result: not_run
+      reason: harnessmux tests it with fakes
+    next: None; the harnessmux release before the next stable is step 0 of the release skill (DEV-1471 checks it)
+  job: job-20261231T123215.635Z-13
+- date: 2026-12-31T12:56:10.535435+00:00
+  author: automation
+  text: DEV-2498 is on main (`@localtaskrepo/lotar` at `ac726ccca`, `step lotar` at `ac726ccca`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ac726cccac810bee2f26dbea9099ed67eca694f6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
@@ -184,6 +222,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A178701d7d9c7edaab9d60d78ac2265c278de33738b7192289075fdbae94f06b5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15b7474b8560b2fc8f0b8a8ce23f1edc0b88ad90a3be8ff2f96b3d57256ccd7c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98680708d7494bc0710353d9346066e6398e5e855e583009c12fc7e720c8920d
+releases:
+- 34
 description: |-
   ## Found
 
@@ -405,4 +445,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98680708d7494bc0710353d9346066e6398e5e855e583009c12fc7e720c8920d
+- at: 2026-12-31T12:54:59.076982+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-31T12:56:10.095825+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T12:56:11.058908+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T12:56:12.529660+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-31T12:56:13.852080+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T12:56:16.308262+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T12:56:16.655355+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude
