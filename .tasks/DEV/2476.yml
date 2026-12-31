@@ -1,15 +1,32 @@
 title: 'Task panel: after one failed reload, edits are silently not saved'
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T05:37:44.885255+00:00
-modified: 2026-12-31T05:39:56.477946+00:00
+modified: 2026-12-31T06:06:38.866289+00:00
 effort: 2.21pt
 relationships:
+  depends_on:
+  - DEV-2470
   related:
   - DEV-2470
+comments:
+- date: 2026-12-31T06:06:24.752697+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2470 (in review): this fix changes code and tests that exist only on its branch. No code changed yet.
+
+    - **Why wait:** `agent/DEV-2470` (`428db12d5`) makes `useTaskPanelSprintAssignment.ts` read `ready` to notice a failed reload and adds `TaskPanel.savedSprints.spec.ts`. Neither is on main. Once `ready` stays true after a failed reload, that check no longer fires and its message disappears, so both must change together.
+    - **Plan, `loadTask` in `useTaskPanelPersistence.ts`:** when a reload of the ticket already shown fails with anything but a 404, set `ready` back to true. A first load, a 404 and a switch to another ticket keep `ready` false, as today.
+    - **Watch for:** two reloads that overlap. The second starts while `ready` is already false, so "already shown" can't be read from `ready` alone.
+    - **Plan, sprint message:** tell a failed reload from a superseded one by the reload's own result, not by `ready`.
+    - **Test:** a failed reload, then a title edit that must send the update; it must fail without the fix. Also the overlapping reloads.
+    - **Continue when:** DEV-2470 is Done; rebase onto main first.
+  job: job-20261231T055705.779Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b3e72778ac8ba555a2d51e782efff27c2f81a95b216a6622956e6e1cd4a9c33
 description: |-
   **Problem.** When the open task panel reloads its ticket and that request fails once (server restart, lost connection), the panel keeps showing the form with its fields enabled, but no later edit is saved and no message says so. The typed text is lost when the panel closes.
 
@@ -27,6 +44,7 @@ description: |-
 tags:
 - ui
 - spare
+- waits
 custom_fields:
   provider: claudeAgent
 history:
@@ -51,3 +69,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T06:05:40.737283+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:05:48.580505+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b3e72778ac8ba555a2d51e782efff27c2f81a95b216a6622956e6e1cd4a9c33
+- at: 2026-12-31T06:06:20.342474+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2470"]}'
+- at: 2026-12-31T06:06:23.939236+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, waits
+- at: 2026-12-31T06:06:38.866289+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

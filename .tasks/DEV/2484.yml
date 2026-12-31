@@ -1,0 +1,51 @@
+title: 'lotar show --fields: print only a ticket''s status, assignee, tags and other fields, so agents stop grepping them out'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T06:17:38.352872+00:00
+modified: 2026-12-31T06:18:49.829278+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-2479
+description: |-
+  Agents often need only a ticket's state: after a change, or to see whether another ticket has moved. No `lotar show` option prints just that, so they print the whole ticket and filter it with `grep`. The filter depends on the text layout, also catches comment lines that contain "Status", and hides an error when stderr is dropped.
+
+  Evidence (spare pass DEV-2479, Claude session files changed in the 24 hours before 2026-12-31 06:15 UTC, lotar test runs left out; counted by pattern, so approximate):
+  - 122 of 491 sessions, 311 times: `lotar show … | grep` or `rg` for `Status`. 189 of them also ask for `Assignee`, 128 for `Tags`.
+  - 147 of the 311 already use `--brief`, which still prints the description and comments.
+  - Example: `lotar show STD-1679 --brief | rg "Status|Tags|Assignee"`.
+
+  What exists: `lotar list 'id:DEV-12,DEV-15'` prints status and assignee on one line per ticket (named in `docs/help/task.md`), but no tags, and long titles come first.
+
+  Proposal: `lotar show <ID>... --fields`, a plain switch as in `lotar task diff --fields`.
+
+  ## Done when
+  - [ ] `lotar show <ID> --fields` prints the ID and title line and the field lines `lotar show` prints today (status, priority, type, assignee, reporter, dates, effort, tags, custom fields), in the same layout. It leaves out relationships, description, acceptance criteria, references and comments.
+  - [ ] When the description has checkboxes, one line gives how many are ticked (`Checkboxes: 3 of 5`). Without checkboxes the line is left out.
+  - [ ] Several IDs, old IDs of moved tickets, deleted tickets and tickets of another registered repo work as in plain `lotar show`. An ID that isn't found prints its error on stderr after the other tickets and exits 1.
+  - [ ] `--fields` with `--brief`, `--last` or `--comment` is refused, and the error names the two options.
+  - [ ] `--format json` with `--fields` gives the same fields and the checkbox counts, without the left-out parts.
+  - [ ] Plain `lotar show` and its other options print as before.
+  - [ ] `docs/help/task.md` and the option help describe it, next to the `lotar list 'id:…'` hint. Tests cover text, JSON, several IDs with one missing, and the refused combinations.
+tags:
+- spare
+history:
+- at: 2026-12-31T06:17:44.083320+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-31T06:18:49.170225+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T06:18:49.829278+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

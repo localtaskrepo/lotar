@@ -1,15 +1,16 @@
 title: 'Dependencies page: Enter on text shaped like an ID, such as utf-8, opens a missing ticket instead of searching'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T05:17:51.733187+00:00
-modified: 2026-12-31T05:54:25.428364+00:00
+modified: 2026-12-31T06:05:35.985679+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2466
+  - DEV-2483
 comments:
 - date: 2026-12-31T05:34:06.887540+00:00
   author: claude
@@ -45,6 +46,38 @@ comments:
   author: automation
   text: 'Screenshot check passed: 16 shots, 2 views; the review starts (STD-1041)'
   job: job-20261231T053418.079Z-31
+- date: 2026-12-31T06:05:00.736571+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `utf-8` plus Enter searches, and real and old IDs still open their ticket. Nothing blocks the merge.
+
+    - **Reviewed:** `bd5615c90` against `main`, the ticket and its "Done when", DEV-2466, and the server's suggestion ranking. It merges with today's `main` without conflicts.
+    - **Test before the fix:** with `main`'s `useFilterSearch.ts`, 7 of the new `FilterBar.spec.ts` cases fail, as the fix comment says. With the fix all 97 pass.
+    - **In a browser, on this branch's build:** `utf-8` and `sha-256` search. `shop-1` and `SHOP-002` open their ticket. `old-3` and `OLD-003` open the moved ticket under its new ID, with the old project gone. `SHOP-999` still opens as a missing ticket, as the fix comment says.
+    - **API and docs:** the new optional `moved_from` agrees in the route, TypeScript type, `docs/openapi.json` and help.
+    - **Screenshots:** read all 16 attached, and took my own in light and dark at 1920, 1440 and 390 px. No layout change from this branch, no sideways scroll at 390 px.
+    - **Filed, not blocking:** DEV-2483 (Low). After a quick search the diagram box is sometimes much too tall. Ordinary text such as `files` triggers it too, and this branch doesn't touch `DependencyGraph.vue`. I didn't measure it on a build of `main`.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its separate parts
+    - command: npm run test:ui:agent
+      result: passed
+      reason: 2782 tests
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 47 smoke; its unit totals were cut from my output, so I ran the whole UI unit suite
+    - command: cargo nextest (suggest ranking, exact before typos, REST contract, GET conformance, openapi)
+      result: passed
+      reason: 24 tests
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T055341.702Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90132775436fd8de09f42f2d49ce527808aaa3ea0f5a8097ad65c5a2a9045124
 - attachment: dependencies-after-dark-1440.4ad2b158ae19dd7958148ac68a116b84.png
@@ -164,4 +197,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18c1ddfe19a1f3f2474c1516ff1134b6259467745a0304a0b03dac6a4b3386b1
+- at: 2026-12-31T06:02:54.273977+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2483"]}'
+- at: 2026-12-31T06:05:25.455760+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-31T06:05:35.985679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-30T15:41:21.326891+00:00
-modified: 2026-12-30T17:16:36.845260+00:00
+modified: 2026-12-31T06:13:33.947513+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2424
   - DEV-2411
   - DEV-1523
+  - DEV-2477
 comments:
 - date: 2026-12-30T15:51:33.481462+00:00
   author: claude
@@ -515,4 +516,9 @@ history:
   - field: tags
     old: ui, spare, live-closing
     new: ui, spare
+- at: 2026-12-31T06:13:33.947513+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2477"]}'
 fix_provider: claude

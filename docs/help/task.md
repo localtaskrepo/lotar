@@ -580,14 +580,15 @@ lotar task renumber <TASK_ID> --file <PATH> [--dry-run|-n]
 ### timeline
 
 ```bash
-lotar task timeline <TASK_ID> [--threads]
-lotar --format json task timeline <TASK_ID> [--threads]
+lotar task timeline <TASK_ID> [--threads] [--last <N>]
+lotar --format json task timeline <TASK_ID> [--threads] [--last <N>]
 ```
 
 - Lists what happened on the task, oldest first: field changes (with who made them), comments, notes from the ticket's event log (see [automation](automation.md#comments-and-the-event-log)), commits that changed the task file or name its ID in their message (`DEV-12 Fix login` counts, `DEV-123` doesn't; also IDs it had before a [move](#move)), and agent jobs (profile, runner, model, status, how long it ran, cost and summary). A comment stands for itself; older files' `comment_added` history markers are left out.
 - Agent jobs come from the running server's memory and from the saved job logs (`<tasks dir>/@agent-logs`, see [agent logs](agent.md#notes)), so jobs of earlier runs and other processes are listed too; jobs from before a [move](#move) count.
 - `--threads` adds each job's whole thread below it: agent replies, tool calls and the prompts it got. Use it to read what earlier agents on the task said and did.
-- JSON output is the `TaskTimeline` of `GET /api/tasks/timeline`: `{task_id, entries}` with a `kind` per entry (`change`, `comment`, `event`, `commit`, `job`). The MCP tool `task_timeline` returns the same.
+- `--last <N>` prints only the newest N events of any kind, each in full, still oldest first. When older events are left out, the first line of the text output says how many; JSON has no such note. Use it instead of `tail`, which counts lines and can cut an event in two. N is a whole number of at least 1.
+- JSON output is the `TaskTimeline` of `GET /api/tasks/timeline`: `{task_id, entries}` with a `kind` per entry (`change`, `comment`, `event`, `commit`, `job`). The MCP tool `task_timeline` returns the same and takes `threads` and `last` too.
 - A soft-deleted task still has its timeline, with the deletion as a change. A task that never existed or was deleted with `--hard` is `Task not found`.
 - Outside a git repository the timeline has no commits.
 

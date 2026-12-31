@@ -4,13 +4,14 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-31T05:39:09.694748+00:00
-modified: 2026-12-31T05:39:14.593062+00:00
+modified: 2026-12-31T06:17:49.764694+00:00
 effort: 3.77pt
 relationships:
   depends_on:
   - DEV-2477
   related:
   - DEV-2473
+  - DEV-2479
 description: |-
   A UI ticket carries a full screenshot set, often over 100 files, and `lotar show` prints each stored name with its 32-character hash: once under References, and again as a link in the comment that shows it. Agents pay for this in every read, and some filter it out with `grep -v attachment`, which also drops the text on those lines.
 
@@ -36,3 +37,8 @@ history:
   changes:
   - field: effort
     new: 3.77pt
+- at: 2026-12-31T06:17:49.764694+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2479"]}'

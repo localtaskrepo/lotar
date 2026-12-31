@@ -336,18 +336,21 @@ pub(crate) fn handle_task_get(req: JsonRpcRequest) -> JsonRpcResponse {
     }
 }
 
-/// The task's changes, comments, commits and agent jobs, oldest first (DEV-518); `threads` adds each job's thread.
+/// The task's changes, comments, commits and agent jobs, oldest first (DEV-518); `threads` adds each job's thread,
+/// `last` keeps only the newest entries (DEV-2472).
 pub(crate) fn handle_task_timeline(req: JsonRpcRequest) -> JsonRpcResponse {
     let Some(id) = req.params.get("id").and_then(|v| v.as_str()) else {
         return err(req.id, -32602, "Missing id", None);
     };
     let project = req.params.get("project").and_then(|v| v.as_str());
     let threads = req.params.get("threads").and_then(|v| v.as_bool()).unwrap_or(false);
+    // The tool's schema refused anything but a whole number >= 1.
+    let last = req.params.get("last").and_then(|v| v.as_u64()).map(|n| usize::try_from(n).unwrap_or(usize::MAX));
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let outcome = typed_task(&resolver, id, project)
-        .and_then(|(id, project)| crate::services::task_timeline::TaskTimelineService::build(&resolver.path, &id, project.as_deref(), threads));
+        .and_then(|(id, project)| crate::services::task_timeline::TaskTimelineService::build_newest(&resolver.path, &id, project.as_deref(), threads, last));
     match outcome {
-        Ok(timeline) => text_result(req.id, &timeline),
+        Ok((timeline, _)) => text_result(req.id, &timeline),
         Err(e) => err(req.id, -32004, "Task not found", Some(json!({"message": e.to_string()}))),
     }
 }

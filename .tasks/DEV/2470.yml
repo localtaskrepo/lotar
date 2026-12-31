@@ -1,13 +1,15 @@
 title: 'Task panel: failed and no-op sprint changes on a saved ticket have no tests'
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-31T05:18:13.256790+00:00
-modified: 2026-12-31T06:00:25.199971+00:00
+modified: 2026-12-31T06:18:33.576349+00:00
 effort: 1.68pt
 relationships:
+  blocks:
+  - DEV-2476
   related:
   - DEV-2466
   - DEV-2476
@@ -51,6 +53,31 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261231T055847.107Z-9
+- date: 2026-12-31T06:18:22.984515+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `428db12d5`, the only commit on the branch. It covers every "Done when" point, has no stray files and merges into main without conflicts.
+    - **Bug fix is real:** with main's `useTaskPanelSprintAssignment.ts`, the two "ticket may be out of date" tests fail; with the fix all 15 pass. `reloadTask` does catch its own errors, as the fix comment says.
+    - **Tests catch breakage:** I broke nine behaviours one at a time in a scratch copy (refresh on a no-op, no refresh after a change, buttons left disabled, dialog left open, missing sprint-list message, each guard of the new check). Tests failed every time.
+    - **Screenshots:** all 12 of the fix agent's shots are there and look right. I took my own in light and dark at 1920, 1440 and 390 px, with simulated answers, for both the dialog and the chip: the new message shows, the dialog closes, and the page doesn't scroll sideways at 390 px.
+    - **`docLinks.spec.ts`** is in `WALL_CLOCK_SPECS` and passes.
+    - **Follow-up:** DEV-2476 (edits not saved after a failed reload) exists, depends on this ticket and has its own "Done when". That problem is already on main.
+    - **Findings:** none. No new tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest run TaskPanel docLinks
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T061352.279Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60ddd79dc28a9cfbd5d345391cc5e1ff733d1b568e9b9d885ea869cd08cd7bc5
 - attachment: task-panel-after-dark-1440.5dcb8ad6ced4a8c2c84b6f161e1de797.png
@@ -65,6 +92,7 @@ references:
 - attachment: task-panel-before-light-1440.4bce1fff52527b1fe6cf0eceb6fbef6a.png
 - attachment: task-panel-before-light-1920.906c586f98f6f61a1e2494f7fedf5f32.png
 - attachment: task-panel-before-light-390.9f813ec310382c6983262439c49614d3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae338cef9044051952533a3831c3435131b506d5453cad310c5cb5e5c853c09c4
 description: |-
   **Gap.** Changing a ticket's sprint from the task panel is tested only when it works (`ui.sprints.smoke.spec.ts`, `ui.sprint-task-create.smoke.spec.ts`) or for a ticket that isn't created yet (`TaskPanel.createSprints.spec.ts`). No unit or smoke test covers what the panel does when the request fails, changes nothing, or the refresh afterwards fails.
 
@@ -140,4 +168,38 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-31T06:00:40.570272+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T06:06:20.341829+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2476"]}'
+- at: 2026-12-31T06:13:58.104802+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae338cef9044051952533a3831c3435131b506d5453cad310c5cb5e5c853c09c4
+- at: 2026-12-31T06:18:29.992031+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-31T06:18:33.576349+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

@@ -391,6 +391,9 @@ pub enum TaskAction {
         /// Include each agent job's whole thread
         #[arg(long)]
         threads: bool,
+        /// Print only the newest N events of any kind, each in full
+        #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
+        last: Option<usize>,
     },
 
     /// Show per-field change history derived from git snapshots

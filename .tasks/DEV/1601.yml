@@ -4,13 +4,14 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-22T23:15:23.873814+00:00
-modified: 2026-12-31T05:23:48.279379+00:00
+modified: 2026-12-31T06:17:49.764119+00:00
 due_date: 2027-01-19
 relationships:
   depends_on:
   - DEV-1584
   related:
   - DEV-2469
+  - DEV-2479
 description: |-
   DEV-1584 added a hint after an empty `lotar list` with several words, and shows `/a|b/` in `docs/help/list.md` and the bundled `lotar-workflow` skill. Before it, about 100 Claude and Codex sessions made 158 looped calls from 2026-12-18 to 2026-12-22 (counted by command pattern, so approximate).
 
@@ -27,3 +28,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2469"]}'
+- at: 2026-12-31T06:17:49.764119+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2479"]}'

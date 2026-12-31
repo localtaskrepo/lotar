@@ -11,7 +11,14 @@ use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
 
-pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+pub fn handle_timeline(
+    id: &str,
+    threads: bool,
+    last: Option<usize>,
+    project: Option<&str>,
+    resolver: &TasksDirectoryResolver,
+    renderer: &OutputRenderer,
+) -> LoTaRResult<()> {
     let target = ReadTarget::find(id, resolver)?;
     let (id, resolver) = (target.id.as_str(), &target.resolver);
     let project = project.map(|p| crate::utils::project::resolve_project_input(p, resolver.path.as_path()));
@@ -20,13 +27,23 @@ pub fn handle_timeline(id: &str, threads: bool, project: Option<&str>, resolver:
     } else {
         id.to_string()
     };
-    let timeline = TaskTimelineService::build(&resolver.path, &id, project.as_deref(), threads).map_err(|e| target.explain(e.to_string()))?;
+    let (timeline, left_out) =
+        TaskTimelineService::build_newest(&resolver.path, &id, project.as_deref(), threads, last).map_err(|e| target.explain(e.to_string()))?;
     target.announce(renderer);
     match renderer.format {
         OutputFormat::Json => renderer.emit_json(&timeline),
-        OutputFormat::Text => renderer.emit_raw_stdout(render_timeline_text(&timeline)),
+        OutputFormat::Text => renderer.emit_raw_stdout(left_out_note(left_out) + &render_timeline_text(&timeline)),
     }
     Ok(())
+}
+
+/// The line above the entries of `--last` that says how many older ones are missing; empty when none are.
+fn left_out_note(left_out: usize) -> String {
+    match left_out {
+        0 => String::new(),
+        1 => "(1 older event left out; leave out --last to see all)\n".to_string(),
+        _ => format!("({left_out} older events left out; leave out --last to see all)\n"),
+    }
 }
 
 /// One block per entry: time, kind and who, then the text indented.

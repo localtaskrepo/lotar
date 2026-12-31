@@ -1,0 +1,67 @@
+title: 'Dependencies page: a quick search sometimes leaves the diagram box 527 px tall around a 148 px graph'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T06:02:01.014241+00:00
+modified: 2026-12-31T06:19:08.915758+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2468
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89da7afc323a622afff55e9ae3e316145af9b67ec46b5c5b69b7724efa25b122
+description: |-
+  **Problem.** Searching on the Dependencies page right after it loads sometimes leaves the diagram box far taller than its graph: 527 px around a 148 px canvas (normally 179 px). It stayed that way for the 2.5 s watched.
+
+  **Evidence (review of DEV-2468, its build, 1920x1000, headless Chromium).** Workspace with 3 tickets, SHOP-1 "Read files as utf-8" depends on SHOP-2. Open `/dependencies?project=SHOP`, type at once, wait for a suggestion, press Enter:
+  - `files`: tall in 3 of 80 runs
+  - `utf-8`: tall in 9 of 81 runs
+  - page opened with `&q=files`, nothing typed: 0 of 84 runs
+
+  DEV-2468 doesn't change `view/components/DependencyGraph.vue`, and `files` doesn't use its new code. Not measured on a build of main.
+
+  **Likely cause (not proven).** `retainedHeight` in `view/components/DependencyGraph.vue` keeps the largest height the box ever had as its `min-height`; a tall state while the graph loads would then stick.
+
+  ## Done when
+  - [ ] The cause is confirmed and a test fails before the fix.
+  - [ ] After a quick search the box fits its graph in repeated runs, and the scroll position is still kept where `retainedHeight` is meant to keep it.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T06:03:30.549641+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T06:04:44.485307+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T06:14:14.010595+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-31T06:14:14.325393+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T06:19:02.476033+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:19:08.915758+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89da7afc323a622afff55e9ae3e316145af9b67ec46b5c5b69b7724efa25b122

@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-22T22:16:16.012021+00:00
-modified: 2026-12-31T05:23:48.279134+00:00
+modified: 2026-12-31T06:17:49.763721+00:00
 due_date: 2027-01-04
 relationships:
   depends_on:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1551
   - DEV-1708
   - DEV-2469
+  - DEV-2479
 description: |-
   DEV-1562 names `--comment 3,5-7`, `--last <N>` and several IDs for `lotar show` in the agent job prompt and the skills. Whether agents then stop looping could not be seen in that job.
 
@@ -42,3 +43,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2469"]}'
+- at: 2026-12-31T06:17:49.763721+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2479"]}'

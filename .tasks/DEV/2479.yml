@@ -1,12 +1,48 @@
 title: 'Spare pass (2026-12-29, round 7): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T05:40:24.645928+00:00
-modified: 2026-12-31T05:40:29.399505+00:00
+modified: 2026-12-31T06:18:03.589300+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2484
+  - DEV-1594
+  - DEV-1601
+  - DEV-1757
+  - DEV-2478
+comments:
+- date: 2026-12-31T06:17:49.212174+00:00
+  author: claude
+  text: |-
+    One small ticket filed; the other friction I found is covered, rare or from lotar's own test runs. No code changed, nothing to commit.
+
+    - **DEV-2484** (Feature, Low): no `lotar show` option prints only a ticket's status, assignee and tags, so agents print the ticket and filter it with `grep`: 122 of 491 Claude sessions, 311 times. Proposes `lotar show <ID> --fields`.
+
+    **Looked at, not filed**
+    - **`lotar list --search` refused:** the installed build accepts it now.
+    - **Wrong type or status names, `lotar search`, `lotar help attach`:** 2 or 3 sessions each.
+    - **`.txn-pending.json` blocks a sprint change:** seen in one staff conversation (two session files) about the standards server. I did not look for the cause.
+    - **`lotar show` cut with `head`, `tail` or `sed`:** still common (349 sessions), for many reasons; DEV-2478 and DEV-2484 each remove one.
+    - **Loops over tickets, opened help pages:** still common; DEV-1594, DEV-1601 and DEV-1757 measure them.
+
+    **Read:** the headings and lotar lines of both evidence files, the scorecard, and `lotar` calls in Claude session files changed in the last 24 hours. Counts are from pattern matching, so approximate.
+    **Not read:** Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-2484
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2484 waits as an unassigned Todo
+  job: job-20261231T061515.537Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16afb54e7532d31b1867e084e998ddad631b413c7a9e666ac83a7c84b4dbfac
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -43,3 +79,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T06:15:41.093613+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:15:43.646198+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16afb54e7532d31b1867e084e998ddad631b413c7a9e666ac83a7c84b4dbfac
+- at: 2026-12-31T06:17:39.763936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2484"]}'
+- at: 2026-12-31T06:17:49.764885+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1594","DEV-1601","DEV-1757","DEV-2478"]}'
+- at: 2026-12-31T06:18:03.589300+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

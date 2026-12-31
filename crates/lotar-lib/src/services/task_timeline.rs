@@ -18,6 +18,12 @@ pub struct TaskTimelineService;
 impl TaskTimelineService {
     /// The task's timeline, also of a soft-deleted task (DEV-2179). `threads` adds each job's whole thread.
     pub fn build(tasks_dir: &Path, id: &str, project: Option<&str>, threads: bool) -> LoTaRResult<TaskTimeline> {
+        Self::build_newest(tasks_dir, id, project, threads, None).map(|(timeline, _)| timeline)
+    }
+
+    /// The timeline cut to its newest `last` entries, still oldest first, and how many older ones that left out
+    /// (DEV-2472). `None` keeps them all.
+    pub fn build_newest(tasks_dir: &Path, id: &str, project: Option<&str>, threads: bool, last: Option<usize>) -> LoTaRResult<(TaskTimeline, usize)> {
         // A read creates nothing, also in a folder a hub serves (DEV-997).
         let storage = Storage::open_read_only(tasks_dir);
         let task = TaskService::get_including_deleted(&storage, id, project)?;
@@ -50,12 +56,18 @@ impl TaskTimelineService {
         let mut jobs = AgentJobService::list_jobs_in(tasks_dir);
         jobs.retain(|job| job.ticket_id == task.id || moves.same(&job.ticket_id, &task.id));
         AgentJobService::read_texts(&mut jobs);
-        entries.extend(jobs.into_iter().map(|job| {
-            let thread = threads.then(|| AgentJobService::full_thread_in(tasks_dir, &job.id));
-            TaskTimelineEntry::Job { at: job.created_at.clone(), job: Box::new(job), thread }
-        }));
+        entries.extend(jobs.into_iter().map(|job| TaskTimelineEntry::Job { at: job.created_at.clone(), job: Box::new(job), thread: None }));
         entries.sort_by_key(|entry| sort_key(entry.at()));
-        Ok(TaskTimeline { task_id: task.id, entries })
+        let left_out = last.map_or(0, |last| entries.len().saturating_sub(last));
+        entries.drain(..left_out);
+        if threads {
+            for entry in &mut entries {
+                if let TaskTimelineEntry::Job { job, thread, .. } = entry {
+                    *thread = Some(AgentJobService::full_thread_in(tasks_dir, &job.id));
+                }
+            }
+        }
+        Ok((TaskTimeline { task_id: task.id, entries }, left_out))
     }
 }
 
