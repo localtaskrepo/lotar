@@ -252,7 +252,7 @@ impl GitHistory {
     /// The commits touching `path_filters`, with the files they changed there,
     /// or everywhere with `all_files`: a move into a project also changes the
     /// file it left in another one (DEV-1994).
-    fn collect_commits(
+    pub(super) fn collect_commits(
         repo_root: &Path,
         since: Timestamp,
         until: Timestamp,
@@ -300,8 +300,9 @@ impl GitHistory {
         Ok(commits)
     }
 
-    /// Appends the items of `commits`, newest first as git lists them, until
-    /// `feed` holds `limit` items; a commit's items are added whole.
+    /// Appends the items of `commits`, newest first as git lists them, a
+    /// commit's own by ticket ID from the last, until `feed` holds the newest
+    /// `limit` items. Tickets after that are not read (DEV-2445).
     pub(super) fn add_tracked_activity(
         feed: &mut Vec<ActivityFeedItem>,
         limit: usize,
@@ -318,73 +319,65 @@ impl GitHistory {
             if commit.files.is_empty() {
                 continue;
             }
-            let mut per_task: HashMap<String, ActivityFeedItem> = HashMap::new();
             let mut files_by_id: HashMap<String, Vec<&Path>> = HashMap::new();
+            let mut shown_ids: BTreeSet<String> = BTreeSet::new();
             for file in &commit.files {
-                if let Some((id, _)) = Self::task_id_from_path(tasks_rel, file) {
+                if let Some((id, project)) = Self::task_id_from_path(tasks_rel, file) {
+                    if project_filter.is_none_or(|filter| project.eq_ignore_ascii_case(filter)) {
+                        shown_ids.insert(id.clone());
+                    }
                     files_by_id.entry(id).or_default().push(file);
                 }
             }
+            // An older commit can carry a later date than one listed before it,
+            // and then comes first in the sorted feed: only items that stay
+            // ahead of this commit's use up its share of `limit`.
+            let ahead = feed.iter().filter(|item| item.date >= commit.date).count();
+            let full = feed.len() + limit.saturating_sub(ahead);
             let parent = format!("{}^", commit.sha);
-            for file_rel in commit.files.iter() {
-                if !file_rel.starts_with(tasks_rel) {
-                    continue;
+            for task_id in shown_ids.iter().rev() {
+                if feed.len() >= full {
+                    break;
                 }
-                if file_rel.extension().and_then(|e| e.to_str()) != Some("yml") {
-                    continue;
-                }
-                let (task_id, project_prefix) = match Self::task_id_from_path(tasks_rel, file_rel) {
-                    Some(data) => data,
-                    None => continue,
-                };
-                if let Some(filter) = project_filter
-                    && !project_prefix.eq_ignore_ascii_case(filter)
-                {
-                    continue;
-                }
-
-                // A deleted file has no new entries, and the stub a move leaves
-                // only repeats the moved ticket's own `moved` entry.
-                let Some(current_task) = Self::load_task_version_batched(blobs, repo_root, &commit.sha, file_rel)?.filter(|task| task.moved_to.is_none())
-                else {
-                    continue;
-                };
-                let previous_task = Self::load_task_version_batched(blobs, repo_root, &parent, file_rel)?;
-                let mut previous_history = previous_task.as_ref().map(activity_entries).unwrap_or_default();
-                // New at this path, or moved back onto its own stub.
-                if previous_task.is_none_or(|task| task.moved_to.is_some()) {
-                    for path in earlier_paths(tasks_rel, file_rel, &task_id, &current_task, &files_by_id) {
-                        if let Some(task) = Self::load_task_version_batched(blobs, repo_root, &parent, &path)? {
-                            previous_history.extend(activity_entries(&task));
+                let mut item: Option<ActivityFeedItem> = None;
+                for &file_rel in &files_by_id[task_id] {
+                    // A deleted file has no new entries, and the stub a move leaves
+                    // only repeats the moved ticket's own `moved` entry.
+                    let Some(current_task) = Self::load_task_version_batched(blobs, repo_root, &commit.sha, file_rel)?.filter(|task| task.moved_to.is_none())
+                    else {
+                        continue;
+                    };
+                    let previous_task = Self::load_task_version_batched(blobs, repo_root, &parent, file_rel)?;
+                    let mut previous_history = previous_task.as_ref().map(activity_entries).unwrap_or_default();
+                    // New at this path, or moved back onto its own stub.
+                    if previous_task.is_none_or(|task| task.moved_to.is_some()) {
+                        for path in earlier_paths(tasks_rel, file_rel, task_id, &current_task, &files_by_id) {
+                            if let Some(task) = Self::load_task_version_batched(blobs, repo_root, &parent, &path)? {
+                                previous_history.extend(activity_entries(&task));
+                            }
                         }
                     }
+
+                    let new_entries = extract_new_history_entries(&previous_history, &activity_entries(&current_task));
+                    if new_entries.is_empty() {
+                        continue;
+                    }
+                    let item = item.get_or_insert_with(|| ActivityFeedItem {
+                        commit: commit.sha.clone(),
+                        author: commit.author.clone(),
+                        email: commit.email.clone(),
+                        date: commit.date,
+                        message: commit.message.clone(),
+                        task_id: task_id.clone(),
+                        task_title: Some(current_task.title.clone()),
+                        history: Vec::new(),
+                    });
+                    item.history.extend(new_entries.into_iter().map(to_feed_history_entry));
                 }
-
-                let mut new_entries = extract_new_history_entries(&previous_history, &activity_entries(&current_task));
-                if new_entries.is_empty() {
-                    continue;
+                if let Some(mut item) = item {
+                    item.history.sort_by(|a, b| a.at.cmp(&b.at));
+                    feed.push(item);
                 }
-                new_entries.sort_by(|a, b| a.at.cmp(&b.at));
-
-                let entry = per_task.entry(task_id.clone()).or_insert_with(|| ActivityFeedItem {
-                    commit: commit.sha.clone(),
-                    author: commit.author.clone(),
-                    email: commit.email.clone(),
-                    date: commit.date,
-                    message: commit.message.clone(),
-                    task_id: task_id.clone(),
-                    task_title: Some(current_task.title.clone()),
-                    history: Vec::new(),
-                });
-
-                entry.history.extend(new_entries.into_iter().map(to_feed_history_entry));
-            }
-
-            let mut items: Vec<ActivityFeedItem> = per_task.into_values().filter(|item| !item.history.is_empty()).collect();
-            items.sort_by(|a, b| b.task_id.cmp(&a.task_id));
-            for mut item in items {
-                item.history.sort_by(|a, b| a.at.cmp(&b.at));
-                feed.push(item);
             }
         }
         Ok(())
