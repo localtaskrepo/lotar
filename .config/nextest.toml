@@ -143,6 +143,9 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_job_service::tests::jobs::a_merge_cancelled_before_its_rebase_started_frees_its_slot)
 + test(=services::agent_job_service::tests::jobs::a_merge_cancelled_before_its_rebase_does_not_rebase_once_a_process_is_free)
 + test(=services::agent_job_service::hosted::tests::a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back)
++ test(=services::agent_job_service::hosted::tests::a_taken_over_job_cancelled_while_it_waits_for_a_free_process_frees_its_slot)
++ test(=services::agent_job_service::hosted::tests::a_cancelled_taken_over_jobs_end_rules_still_wait_for_a_free_process)
++ test(=services::agent_job_service::hosted::tests::a_cancelled_taken_over_host_job_still_brings_its_commits_back)
 """
 test-group = 'wall-clock'
 priority = 50

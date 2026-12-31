@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T11:52:34.364737+00:00
-modified: 2026-12-31T12:39:59.048085+00:00
+modified: 2026-12-31T13:14:18.010783+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -85,9 +85,16 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261231T122824.046Z-11
+- date: 2026-12-31T13:14:16.841003+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2501` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2501` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32b38c2696939e06c319935d7850b13a2c0dde9027903a14719fb38cfc08f88
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bbdb4e46377be8a561bf826203048bbbae2d404f7d27ac23bae415041cd1784
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bdca6247a28d75549728cfa5ad3e9b356d706cade278b385b36c0edb500261d
 description: |-
   ## Found
 
@@ -189,4 +196,9 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-31T13:14:18.010783+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bdca6247a28d75549728cfa5ad3e9b356d706cade278b385b36c0edb500261d
 fix_provider: claude

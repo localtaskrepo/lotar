@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T12:56:16.655355+00:00
+modified: 2026-12-31T13:14:01.374323+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-389
@@ -14,6 +14,7 @@ relationships:
   - DEV-1418
   - DEV-2493
   - DEV-1523
+  - DEV-2500
 comments:
 - date: 2026-12-31T09:42:06.507071+00:00
   author: claude
@@ -484,4 +485,9 @@ history:
   - field: tags
     old: agent, spare, live-closing
     new: agent, spare
+- at: 2026-12-31T13:14:01.374323+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2500"]}'
 fix_provider: claude

@@ -561,7 +561,11 @@ pub(super) fn finish_orphaned_job(
     last_step: Option<&str>,
 ) {
     // First, so that it outlives the end rules the slot's guard may run.
-    let _patience = crate::utils::spawn::StartPatience::up_to(PROCESS_WAIT);
+    // A cancelled job stops waiting, so it frees its slot (DEV-2501).
+    let _patience = {
+        let (job_id, tasks_dir) = (job.job_id.clone(), tasks_dir.to_path_buf());
+        crate::utils::spawn::StartPatience::up_to_unless(PROCESS_WAIT, move || wait_cancelled(&job_id, &tasks_dir))
+    };
     let job_id = job.job_id.as_str();
     let _slot = RunningJobSlot { job_id, ticket_id, tasks_dir, started: jiff::Timestamp::now() };
     // Its process exited during the worktree setup, before any runner (DEV-598).
@@ -666,6 +670,9 @@ pub fn resume_session_to_end(
     let after_cut_off = crate::services::agent_hosts::was_cut_off(job_id);
     #[cfg(not(feature = "machine"))]
     let after_cut_off = false;
+    // Also for a cancelled job, whose commits there come back (DEV-2501).
+    #[cfg(feature = "machine")]
+    let attach_wait = host.map(|_| crate::utils::spawn::StartPatience::despite_stop());
     // A host with hours (one that cut the job off, DEV-998) is waited for:
     // until its hours, then until it answers, waking it.
     #[cfg(feature = "machine")]
@@ -684,6 +691,8 @@ pub fn resume_session_to_end(
     #[cfg(feature = "machine")]
     let mut on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, !headless, name);
     #[cfg(feature = "machine")]
+    drop(attach_wait);
+    #[cfg(feature = "machine")]
     let attached = on_host.is_some();
     // Without feature `machine` no host's worktree can be attached.
     #[cfg(not(feature = "machine"))]
@@ -698,6 +707,10 @@ pub fn resume_session_to_end(
         return;
     }
     let session = (|| {
+        // Cancelled while it waited: its agent doesn't start any more (DEV-2501).
+        if wait_cancelled(job_id, tasks_dir) {
+            return Err(LoTaRError::ValidationError("the job was cancelled".to_string()));
+        }
         let table = crate::services::agent_runner::job_agent_table(agent, profile)?;
         #[cfg(feature = "machine")]
         let table = match on_host.as_ref().filter(|_| headless) {
@@ -740,6 +753,9 @@ pub fn resume_session_to_end(
                 (format!("{why}, and its session {name} could not be resumed: {err}"), runner_backend(runner_kind).runs_on(), host.is_none());
             #[cfg(feature = "machine")]
             if let Some(mut hosted) = on_host.take() {
+                // As in `finish_on_host`: its commits come back also when it
+                // is cancelled meanwhile (DEV-2501).
+                let _patience = crate::utils::spawn::StartPatience::despite_stop();
                 if thread_may_run && after_cut_off {
                     match stop_host_thread(job_id, tasks_dir, name, &hosted) {
                         Ok(()) => thread_may_run = false,
@@ -827,6 +843,9 @@ pub fn resume_session_to_end(
                 && !matches!(end, RunEnd::Stopped | RunEnd::WaitingForAnswer(_) | RunEnd::Exited(Some(0))) =>
             {
                 let message = format!("{why}, and its thread's run there didn't go on once the hours started");
+                // As in `finish_on_host`: its commits come back also when it
+                // is cancelled meanwhile (DEV-2501).
+                let patience = crate::utils::spawn::StartPatience::despite_stop();
                 let stopped = stop_host_thread(job_id, tasks_dir, name, &hosted);
                 release_host(job_id);
                 let mut hosted = hosted;
@@ -846,6 +865,7 @@ pub fn resume_session_to_end(
                     },
                     Err(err) => Some(format!("{err}. Its worktree and commits stay on {}", hosted.name)),
                 };
+                drop(patience);
                 match held {
                     None => match run_again_in_new_session(job_id, tasks_dir) {
                         Some(note) => end_unfinished_job(job_id, ticket_id, &format!("{message}. {note}"), true, None, tasks_dir),

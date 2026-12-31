@@ -1157,6 +1157,122 @@ fn a_taken_over_headless_job_whose_session_cant_be_resumed_brings_its_work_back_
     assert_eq!(retry.session, Some(crate::config::types::AgentSession::Fresh), "{retry:?}");
 }
 
+/// [`headless_job_to_take_over`] for a job cancelled before its session
+/// resumes: the session is a record only. Its short names keep its socket out
+/// of `/tmp`, which an agent sandbox refuses.
+#[cfg(target_os = "macos")]
+fn recorded_job_to_take_over(fixture: &Fixture, job_id: &str) -> (PathBuf, String, crate::config::types::AgentProfileDetail) {
+    let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+    let agent = fixture.root.join("bin/fake-acp");
+    script(&agent, FAKE_ACP_AGENT);
+    // SAFETY: nextest runs each test in its own process.
+    unsafe { std::env::set_var("HARNESSMUX_HOME", fixture.root.join("h")) };
+    let profile = crate::config::types::AgentProfileDetail {
+        runner: "claude".to_string(),
+        command: Some(agent.to_string_lossy().into_owned()),
+        env: std::iter::once(("FAKE_LOG".to_string(), fixture.root.join("agent.log").to_string_lossy().into_owned())).collect(),
+        ..Default::default()
+    };
+    let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
+    let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+    let (hosted, _) =
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false).expect("set up");
+    drop(hosted);
+    agent_hosts::release(job_id);
+    commit_on_host(fixture, "work.txt");
+    let mut record = harnessmux::SessionRecord::new("s", "claude", &worktree, harnessmux::Profile::default()).expect("record");
+    record.agent_session = Some("session-1".to_string());
+    record.state = harnessmux::SessionState::Idle;
+    crate::services::agent_runner::registry().save(&record).expect("save");
+    (job_in_registry(fixture, job_id, "claude"), "s".to_string(), profile)
+}
+
+/// Takes the job over as after a lotar restart, with no process free, and
+/// cancels it from another process while it waits. Whether it ended within
+/// `limit` of that, before processes are free again; and it has ended.
+#[cfg(target_os = "macos")]
+fn cancelled_takeover_ends_early(
+    job_id: &str,
+    (tasks_dir, name, profile): (PathBuf, String, crate::config::types::AgentProfileDetail),
+    host: Option<&str>,
+    limit: Duration,
+) -> bool {
+    use crate::services::agent_active_jobs::{ActiveJob, register, request_cancel};
+    use crate::services::agent_job_service::{AgentJobService, JOB_REGISTRY, orphans::finish_orphaned_job, test_support::set_process_limit};
+    // SAFETY: nextest runs each test in its own process.
+    unsafe { std::env::set_var(crate::trust::TRUST_ALL_ENV, "1") };
+    let job: ActiveJob = serde_json::from_value(serde_json::json!({
+        "job_id": job_id, "ticket_id": "DEV-1", "runner": "claude", "owner_pid": std::process::id(), "child_pid": 0,
+        "started_at": crate::utils::time::now_rfc3339(), "session_id": name, "host": host,
+    }))
+    .expect("record");
+    register(&tasks_dir, &job);
+    JOB_REGISTRY.lock().expect("registry").running_count = 1;
+    let before = set_process_limit(1);
+    let takeover = {
+        let tasks_dir = tasks_dir.clone();
+        std::thread::spawn(move || {
+            finish_orphaned_job(&job, crate::config::types::AgentRunnerKind::Claude, &profile, &tasks_dir, "DEV-1", &config_with_dyson(), None);
+        })
+    };
+    std::thread::sleep(Duration::from_secs(3));
+    let waits = !takeover.is_finished();
+    let requested = request_cancel(&tasks_dir, job_id);
+    let cancelled = Instant::now();
+    while !takeover.is_finished() && cancelled.elapsed() < limit {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let early = takeover.is_finished();
+    set_process_limit(before);
+    takeover.join().expect("the takeover ends");
+    assert!(waits, "it waited for a free process: {:?}", progress(job_id));
+    assert!(requested, "the cancel found the job");
+    assert_eq!(AgentJobService::queue_stats().running, 0, "its slot is free");
+    assert_eq!(AgentJobService::get_job(job_id).expect("job").status, "cancelled");
+    early
+}
+
+/// DEV-2501: a job taken over after a lotar restart kept its slot for the rest
+/// of the 10 minutes it waits for a free process.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_taken_over_job_cancelled_while_it_waits_for_a_free_process_frees_its_slot() {
+    let fixture = fixture();
+    let job_id = "job-dev2501-local";
+    let job = recorded_job_to_take_over(&fixture, job_id);
+    assert!(cancelled_takeover_ends_early(job_id, job, None, Duration::from_secs(20)), "the cancelled job still held its slot");
+    assert!(!fixture.root.join("agent.log").exists(), "its agent didn't start");
+}
+
+/// DEV-2501: the cancel ends the taken-over job's own wait, not its end rules'.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_cancelled_taken_over_jobs_end_rules_still_wait_for_a_free_process() {
+    let fixture = fixture();
+    let job_id = "job-dev2501-rules";
+    let job = recorded_job_to_take_over(&fixture, job_id);
+    let ran = fixture.root.join("ran");
+    let rules = format!("automation:\n  rules:\n    - name: End\n      on:\n        job_cancelled:\n          run: touch {}\n", ran.display());
+    std::fs::write(job.0.join("automation.yml"), rules).expect("rules");
+    assert!(!cancelled_takeover_ends_early(job_id, job, None, Duration::from_secs(4)), "the rule's command didn't wait");
+    assert!(ran.exists(), "the rule's command ran once a process was free");
+}
+
+/// DEV-2501: a taken-over job on a host, cancelled before its worktree there
+/// was attached, still brings its commits back.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_cancelled_taken_over_host_job_still_brings_its_commits_back() {
+    let fixture = fixture();
+    let job_id = "job-dev2501-host";
+    let job = recorded_job_to_take_over(&fixture, job_id);
+    assert!(!cancelled_takeover_ends_early(job_id, job, Some("dyson"), Duration::from_secs(4)), "it didn't wait to bring its commits back");
+    let worktree = fixture.root.join("mac/wt");
+    assert!(worktree.join("work.txt").is_file(), "its commit came back: {:?}", progress(job_id));
+    assert!(!fixture.root.join("agent.log").exists(), "its agent didn't start");
+    assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
+}
+
 /// DEV-998: dyson powers off ten minutes after its hours, mid-turn, and
 /// its runner reports the loss only 90 minutes later (as T3 Code does,
 /// waiting for an unreachable environment). The job doesn't fail or
