@@ -395,11 +395,14 @@ fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> LoTaRResult<InitOverrid
         |flag, value| Ok(field_kinds::priorities(flag, value)?.values),
         |s| s.parse::<Priority>().map_err(|e| format!("Invalid priority '{}': {}", s, e)),
     )?;
-    o.tags = list_flag("--tags", &args.tags, |flag, value| Ok(field_kinds::string_list(flag, value)?.values), |s| Ok(s.to_string()))?;
+    // Blank text leaves the tags unset, as a project's `config set issue.tags ''` does; an empty list allows none.
+    for value in args.tags.iter().filter(|value| !value.trim().is_empty()) {
+        o.tags.get_or_insert_default().extend(field_kinds::string_list("--tags", value)?.values);
+    }
     Ok(o)
 }
 
-/// The entries of a list flag, which may be given more than once; `None` without it.
+/// The entries of a status, type or priority flag, which may be given more than once; `None` without it.
 /// A value that starts with `[` or `{` is read as `config set` reads a list, which
 /// refuses an unreadable one; any other text is split at its commas.
 fn list_flag<T>(

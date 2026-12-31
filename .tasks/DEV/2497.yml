@@ -5,13 +5,90 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T08:53:16.346514+00:00
-modified: 2026-12-31T09:04:32.575703+00:00
+modified: 2026-12-31T09:11:47.170695+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2495
+comments:
+- date: 2026-12-31T09:11:47.170695+00:00
+  author: claude
+  text: |-
+    Fixed: the question's one-line summary on a Tasks row and a board card now reads as plain text, "Use the example page?" instead of "Use the \*\*example page\*\*?".
+
+    - **Change**: `plainMarkdownLine` in `view/utils/text.ts` takes out bold, italic, strikethrough, inline code, link, image, heading, quote and bullet marks. `view/components/OpenQuestion.vue` uses it before shortening to 80 characters, so a long link address no longer uses up the space.
+    - **Stays**: characters that mark nothing (`2 * 3`, `my_file.ts`, `1.`) and everything inside inline code. The opened question still shows its formatting.
+    - **No renderer pulled in**: it is a few text replacements, so the entry chunk doesn't get the Markdown renderer.
+    - **Overlap**: DEV-2495 (`b684d2f6a`, not on `main` yet) changes the same component and spec file; a trial merge with it and with `main` has no conflicts.
+    - **Browser**: both views, light and dark, 1920, 1440 and 390 px: no marks, no script errors, no sideways page scroll at 390 px.
+
+    **Screenshots** (`before` is a build without the change; at 390 px each `viewport-` shot is identical to its full-page shot, because the page fits the screen)
+
+    - board-question-after: [dark 1440](attachment:board-question-after-dark-1440.a0062963ab21fa85b9c2568908c4a6ea.png), [dark 1920](attachment:board-question-after-dark-1920.f1e4359d0f38cf366bb877d6b6fbb25c.png), [dark 390](attachment:board-question-after-dark-390.a62f314e8016bf9bb4f8d48748673161.png), [light 1440](attachment:board-question-after-light-1440.2b5638a1506b555508ba5211f98ce4be.png), [light 1920](attachment:board-question-after-light-1920.68fb93e6bff9bae7155fa262ad0dfa8c.png), [light 390](attachment:board-question-after-light-390.6e5904a43d7e16555e0ff5078f55655e.png)
+    - board-question-before: [dark 1440](attachment:board-question-before-dark-1440.57e5c1bb47087b52e322fca94a5ad662.png), [dark 1920](attachment:board-question-before-dark-1920.819db6afceb4d9ec56b79e7e6cd91cfc.png), [dark 390](attachment:board-question-before-dark-390.53d180b37ca374bd322812fd9f5b2dc0.png), [light 1440](attachment:board-question-before-light-1440.30e7050ee3888444d883a66cab56f6e0.png), [light 1920](attachment:board-question-before-light-1920.58082f034edfafca7257b11caa8a5e28.png), [light 390](attachment:board-question-before-light-390.3e118cc69a231ce6492f7685cd47e1e1.png)
+    - tasks-question-after: [dark 1440](attachment:tasks-question-after-dark-1440.767f0d5e85d734ef0f6fb6a7c76053ac.png), [dark 1920](attachment:tasks-question-after-dark-1920.555bfa838d87fee66ac00b2e18de0f3e.png), [dark 390](attachment:tasks-question-after-dark-390.a5f260f1dc0f4f0ccab09a49b07456c0.png), [light 1440](attachment:tasks-question-after-light-1440.d4547e1e038b00942c8cdcdea5d132f0.png), [light 1920](attachment:tasks-question-after-light-1920.70c7dd13bf15c31b794fe7cdeeb6f860.png), [light 390](attachment:tasks-question-after-light-390.55f321955b6e61ec238526895b16183c.png)
+    - tasks-question-before: [dark 1440](attachment:tasks-question-before-dark-1440.abc6cf0b08c4802aa12f28755f6d37d4.png), [dark 1920](attachment:tasks-question-before-dark-1920.8788325aca2ba8a26bf647971679bdeb.png), [dark 390](attachment:tasks-question-before-dark-390.331953c1e9dfa254365c34a42d5aff8b.png), [light 1440](attachment:tasks-question-before-light-1440.27c340b5f9c3cc7f5b5025e0bb073d90.png), [light 1920](attachment:tasks-question-before-light-1920.6e6feebc49adcc8932f833414ff13125.png), [light 390](attachment:tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png)
+    - viewport-board-question-after: [dark 390](attachment:viewport-board-question-after-dark-390.a62f314e8016bf9bb4f8d48748673161.png), [light 390](attachment:viewport-board-question-after-light-390.6e5904a43d7e16555e0ff5078f55655e.png)
+    - viewport-board-question-before: [dark 390](attachment:viewport-board-question-before-dark-390.53d180b37ca374bd322812fd9f5b2dc0.png), [light 390](attachment:viewport-board-question-before-light-390.3e118cc69a231ce6492f7685cd47e1e1.png)
+    - viewport-tasks-question-after: [dark 390](attachment:viewport-tasks-question-after-dark-390.a5f260f1dc0f4f0ccab09a49b07456c0.png), [light 390](attachment:viewport-tasks-question-after-light-390.55f321955b6e61ec238526895b16183c.png)
+    - viewport-tasks-question-before: [dark 390](attachment:viewport-tasks-question-before-dark-390.331953c1e9dfa254365c34a42d5aff8b.png), [light 390](attachment:viewport-tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png)
+  report:
+    commits:
+    - hash: 31c506603
+      what: question summary without Markdown marks, with unit tests
+    checks:
+    - command: vitest OpenQuestion
+      result: passed
+      reason: 15 tests, 8 of them failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 167 unit and 38 smoke spec files
+    - command: before/after screenshots, light and dark, 1920/1440/390
+      result: passed
+    - command: lighthouse agentic-browsing and agent-browser snapshot
+      result: not_run
+      reason: only the text inside an existing button changed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261231T085349.241Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bec7bc9da515037f270bc075a4231187a851387f1e1e766e0106f3976646547
+- attachment: board-question-after-dark-1440.a0062963ab21fa85b9c2568908c4a6ea.png
+- attachment: board-question-after-dark-1920.f1e4359d0f38cf366bb877d6b6fbb25c.png
+- attachment: board-question-after-dark-390.a62f314e8016bf9bb4f8d48748673161.png
+- attachment: board-question-after-light-1440.2b5638a1506b555508ba5211f98ce4be.png
+- attachment: board-question-after-light-1920.68fb93e6bff9bae7155fa262ad0dfa8c.png
+- attachment: board-question-after-light-390.6e5904a43d7e16555e0ff5078f55655e.png
+- attachment: board-question-before-dark-1440.57e5c1bb47087b52e322fca94a5ad662.png
+- attachment: board-question-before-dark-1920.819db6afceb4d9ec56b79e7e6cd91cfc.png
+- attachment: board-question-before-dark-390.53d180b37ca374bd322812fd9f5b2dc0.png
+- attachment: board-question-before-light-1440.30e7050ee3888444d883a66cab56f6e0.png
+- attachment: board-question-before-light-1920.58082f034edfafca7257b11caa8a5e28.png
+- attachment: board-question-before-light-390.3e118cc69a231ce6492f7685cd47e1e1.png
+- attachment: tasks-question-after-dark-1440.767f0d5e85d734ef0f6fb6a7c76053ac.png
+- attachment: tasks-question-after-dark-1920.555bfa838d87fee66ac00b2e18de0f3e.png
+- attachment: tasks-question-after-dark-390.a5f260f1dc0f4f0ccab09a49b07456c0.png
+- attachment: tasks-question-after-light-1440.d4547e1e038b00942c8cdcdea5d132f0.png
+- attachment: tasks-question-after-light-1920.70c7dd13bf15c31b794fe7cdeeb6f860.png
+- attachment: tasks-question-after-light-390.55f321955b6e61ec238526895b16183c.png
+- attachment: tasks-question-before-dark-1440.abc6cf0b08c4802aa12f28755f6d37d4.png
+- attachment: tasks-question-before-dark-1920.8788325aca2ba8a26bf647971679bdeb.png
+- attachment: tasks-question-before-dark-390.331953c1e9dfa254365c34a42d5aff8b.png
+- attachment: tasks-question-before-light-1440.27c340b5f9c3cc7f5b5025e0bb073d90.png
+- attachment: tasks-question-before-light-1920.6e6feebc49adcc8932f833414ff13125.png
+- attachment: tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png
+- attachment: viewport-board-question-after-dark-390.a62f314e8016bf9bb4f8d48748673161.png
+- attachment: viewport-board-question-after-light-390.6e5904a43d7e16555e0ff5078f55655e.png
+- attachment: viewport-board-question-before-dark-390.53d180b37ca374bd322812fd9f5b2dc0.png
+- attachment: viewport-board-question-before-light-390.3e118cc69a231ce6492f7685cd47e1e1.png
+- attachment: viewport-tasks-question-after-dark-390.a5f260f1dc0f4f0ccab09a49b07456c0.png
+- attachment: viewport-tasks-question-after-light-390.55f321955b6e61ec238526895b16183c.png
+- attachment: viewport-tasks-question-before-dark-390.331953c1e9dfa254365c34a42d5aff8b.png
+- attachment: viewport-tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png
 description: |-
   Found in the DEV-2495 screenshots; also on `main` before that change.
 
@@ -20,7 +97,7 @@ description: |-
 
   ## Done when
 
-  - [ ] The summary shows the first line without Markdown marks, with a unit test in `view/__tests__/OpenQuestion.spec.ts`.
+  - [x] The summary shows the first line without Markdown marks, with a unit test in `view/__tests__/OpenQuestion.spec.ts`.
 tags:
 - health
 - ui
@@ -61,3 +138,169 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bec7bc9da515037f270bc075a4231187a851387f1e1e766e0106f3976646547
+- at: 2026-12-31T09:11:26.062784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-1440.a0062963ab21fa85b9c2568908c4a6ea.png
+- at: 2026-12-31T09:11:26.300581+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-1920.f1e4359d0f38cf366bb877d6b6fbb25c.png
+- at: 2026-12-31T09:11:26.523481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-390.a62f314e8016bf9bb4f8d48748673161.png
+- at: 2026-12-31T09:11:26.730817+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-light-1440.2b5638a1506b555508ba5211f98ce4be.png
+- at: 2026-12-31T09:11:26.937640+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-light-1920.68fb93e6bff9bae7155fa262ad0dfa8c.png
+- at: 2026-12-31T09:11:27.164036+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-light-390.6e5904a43d7e16555e0ff5078f55655e.png
+- at: 2026-12-31T09:11:27.385074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-dark-1440.57e5c1bb47087b52e322fca94a5ad662.png
+- at: 2026-12-31T09:11:27.598164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-dark-1920.819db6afceb4d9ec56b79e7e6cd91cfc.png
+- at: 2026-12-31T09:11:27.797732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-dark-390.53d180b37ca374bd322812fd9f5b2dc0.png
+- at: 2026-12-31T09:11:28.007806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-light-1440.30e7050ee3888444d883a66cab56f6e0.png
+- at: 2026-12-31T09:11:28.234238+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-light-1920.58082f034edfafca7257b11caa8a5e28.png
+- at: 2026-12-31T09:11:28.477438+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-before-light-390.3e118cc69a231ce6492f7685cd47e1e1.png
+- at: 2026-12-31T09:11:28.710823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-dark-1440.767f0d5e85d734ef0f6fb6a7c76053ac.png
+- at: 2026-12-31T09:11:28.960077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-dark-1920.555bfa838d87fee66ac00b2e18de0f3e.png
+- at: 2026-12-31T09:11:29.191824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-dark-390.a5f260f1dc0f4f0ccab09a49b07456c0.png
+- at: 2026-12-31T09:11:29.434378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-light-1440.d4547e1e038b00942c8cdcdea5d132f0.png
+- at: 2026-12-31T09:11:29.743592+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-light-1920.70c7dd13bf15c31b794fe7cdeeb6f860.png
+- at: 2026-12-31T09:11:29.998027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-after-light-390.55f321955b6e61ec238526895b16183c.png
+- at: 2026-12-31T09:11:30.215132+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-dark-1440.abc6cf0b08c4802aa12f28755f6d37d4.png
+- at: 2026-12-31T09:11:30.431612+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-dark-1920.8788325aca2ba8a26bf647971679bdeb.png
+- at: 2026-12-31T09:11:30.674317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-dark-390.331953c1e9dfa254365c34a42d5aff8b.png
+- at: 2026-12-31T09:11:30.943974+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-1440.27c340b5f9c3cc7f5b5025e0bb073d90.png
+- at: 2026-12-31T09:11:31.227379+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-1920.6e6feebc49adcc8932f833414ff13125.png
+- at: 2026-12-31T09:11:31.444916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png
+- at: 2026-12-31T09:11:31.656185+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-question-after-dark-390.a62f314e8016bf9bb4f8d48748673161.png
+- at: 2026-12-31T09:11:31.915769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-question-after-light-390.6e5904a43d7e16555e0ff5078f55655e.png
+- at: 2026-12-31T09:11:32.180034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-question-before-dark-390.53d180b37ca374bd322812fd9f5b2dc0.png
+- at: 2026-12-31T09:11:32.438954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-board-question-before-light-390.3e118cc69a231ce6492f7685cd47e1e1.png
+- at: 2026-12-31T09:11:32.646728+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-question-after-dark-390.a5f260f1dc0f4f0ccab09a49b07456c0.png
+- at: 2026-12-31T09:11:32.861491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-question-after-light-390.55f321955b6e61ec238526895b16183c.png
+- at: 2026-12-31T09:11:33.080208+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-question-before-dark-390.331953c1e9dfa254365c34a42d5aff8b.png
+- at: 2026-12-31T09:11:33.287422+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png
+- at: 2026-12-31T09:11:46.904201+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+fix_provider: claude

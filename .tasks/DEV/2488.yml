@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T06:46:14.970425+00:00
-modified: 2026-12-31T07:57:47.183517+00:00
+modified: 2026-12-31T09:09:42.658934+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -78,6 +78,33 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T074919.414Z-29
+- date: 2026-12-31T09:09:26.210963+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2488` is in `main`.
+
+    - Rebased `agent/DEV-2488` onto `main` (`ce2dc001cdf9`): `dfede1556c60`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 29 min on `dfede1556c60`: https://github.com/localtaskrepo/lotar/actions/runs/52933004591
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2488` onto `main` (`2410597cb8db`): `8c96fff30d76`
+    - The CI run passed on `dfede1556c60`, and the rebase onto `main` was clean: `8c96fff30d76` landed without a new run
+    - Fast-forwarded `main` to `8c96fff30d76`
+    - Amended the pending `.tasks` changes into the merged commit: `8a526a83371f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8a526a833
+      what: DEV-2488 A job whose worktree setup failed leaves a half-made worktree, and the next job is told its cloned ticket files are unfinished work
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933004591, on `dfede1556c60` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933004591, on `dfede1556c60` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933004591, on `dfede1556c60` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e50e73735056dd4eb932f8335a294e84d5cbf1942f151ab3514e2d906807876
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6a1d69217e75ea8a48d116afa58a6c0c65d04fa1fbbacd2728f863d3ed8750
@@ -105,6 +132,7 @@ description: |-
   - [ ] The repo's checks pass.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-31T06:46:47.589719+00:00
   actor: claude
@@ -195,4 +223,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-31T09:09:42.658934+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

@@ -1,17 +1,19 @@
 title: A job cancelled while it waits for a free process keeps its slot for up to 10 minutes
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T09:06:23.372467+00:00
+modified: 2026-12-31T09:11:10.911969+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2486
   related:
   - DEV-2486
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 description: |-
   ## Found
 
@@ -61,3 +63,14 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-31T09:10:55.088221+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T09:11:10.911969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee

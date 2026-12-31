@@ -69,3 +69,29 @@ fn an_empty_state_type_or_priority_is_still_refused() {
         assert!(text.contains(&format!("Invalid {name} ''")), "{flag}: {text}");
     }
 }
+
+/// DEV-2489: a tag saved as `' Low'` could not be used.
+#[test]
+fn tags_are_trimmed_and_empty_ones_dropped_as_config_set_does() {
+    for value in [" High , Low,", "High,,Low", "[' High ', Low, '']"] {
+        assert_eq!(saved_issue(&["--tags", value])["tags"], json!(["High", "Low"]), "{value:?}");
+    }
+    assert_eq!(saved_issue(&["--tags", " High ,", "--tags", "", "--tags", " Low"])["tags"], json!(["High", "Low"]));
+
+    let tmp = TempDir::new().unwrap();
+    assert!(init(tmp.path(), &["--project", "FF", "--tags", "High, Low"]).status.success());
+    let added = lotar_in(tmp.path()).env_remove("LOTAR_TASKS_DIR").output_of(&["add", "T", "--project", "FF", "--tag", "Low"]);
+    assert!(added.status.success(), "{added:?}");
+}
+
+#[test]
+fn tags_without_a_name_save_what_config_set_saves() {
+    for value in ["", " , ", "[]"] {
+        let tmp = TempDir::new().unwrap();
+        assert!(init(tmp.path(), &["--project", "FF", "--tags", "High"]).status.success());
+        let set = lotar_in(tmp.path()).env_remove("LOTAR_TASKS_DIR").output_of(&["config", "set", "issue.tags", value, "--project", "FF"]);
+        assert!(set.status.success(), "{set:?}");
+        let config: Value = serde_yaml_ng::from_str(&fs::read_to_string(tmp.path().join(".tasks/FF/config.yml")).unwrap()).unwrap();
+        assert_eq!(saved_issue(&["--tags", value])["tags"], config["issue"]["tags"], "{value:?}");
+    }
+}
