@@ -1,13 +1,126 @@
 title: 'Agent jobs fail at start with ''Worktree setup failed: Resource temporarily unavailable (os error 35)'', and the failure rules'' commands fail the same way'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T06:35:19.712675+00:00
-modified: 2026-12-31T06:35:23.351509+00:00
+modified: 2026-12-31T07:21:03.406163+00:00
 relationships:
+  blocks:
+  - DEV-2491
+  - DEV-2493
+  - DEV-2494
   related:
   - DEV-2234
+  - DEV-2488
+  - DEV-2485
+  - DEV-2472
+  - DEV-2491
+  - DEV-2492
+  - DEV-2493
+  - DEV-2494
+comments:
+- date: 2026-12-31T06:42:01.822523+00:00
+  author: claude
+  text: |-
+    Same fault in gairola at the same time: G-564 now waits on this ticket.
+
+    - `job-20261231T062731.038Z-21` (06:32:09 UTC) and `job-20261231T063224.798Z-25` (06:32:54 UTC) in `~/Development/gairola`: `Worktree setup failed: IO error: Resource temporarily unavailable (os error 35)`, then the rule commands and end rules with the same error.
+    - A third job for G-564 minutes later got its worktree.
+- date: 2026-12-31T06:44:02.561295+00:00
+  author: claude
+  text: |-
+    Probably the same fault in quarter-inch-studio, with a misleading message: the merge of QIS-891 stopped with "the main checkout is on no branch" while it was on `main`.
+
+    - 06:32:06 UTC: lotar's own merge handed off with that message; 70 ms later `job-20261231T063200.766Z-23` failed with `Worktree setup failed: IO error: Resource temporarily unavailable (os error 35)`.
+    - The main checkout's reflog shows only `main` around that time.
+    - From reading, not reproduced: `crates/lotar-agent/src/services/agent_job_service/merge.rs:597` maps every error of `git symbolic-ref` to that message (`map_err(|_| ...)`), so a git that couldn't start reads as a detached checkout.
+    - Proposal: keep the real error in the hand-off when git didn't run, and cover it with the retry this ticket asks for.
+- date: 2026-12-31T06:46:58.494401+00:00
+  author: claude
+  text: |-
+    Follow-up filed as DEV-2488: when setup fails with error 35, the half-made worktree can stay, and the next job is told its cloned ticket files are an earlier job's unfinished work.
+
+    - Seen on DEV-2485: first job failed 06:32 UTC, the retry moved 14 cloned `.tasks/DEV/` files to `d85be1551226`.
+    - Probably in the same function you may change: `add_worktree` in `build_root.rs` ignores the result of its `git worktree remove`.
+- date: 2026-12-31T06:49:15.404764+00:00
+  author: claude
+  text: |-
+    The same fault also stops lotar's own merge at `git push`, seen on [DEV-2472](https://lotar.pyxzl.net/task/DEV-2472) at 06:31 UTC.
+
+    - First push: the pre-push hook's Clippy failed with `could not run cargo: Os { code: 35, kind: WouldBlock }`. The retry failed with `execute_in_shell: fork: Resource temporarily unavailable`.
+    - That confirms processes couldn't be started (`fork`), at least there.
+    - `main` had already moved, so the commit stayed unpushed, and four later merges left `main` unpushed too.
+    - Logs: `.tasks/@agent-logs/job-20261231T055621.646Z-4.push-1.log` and `.push-2.log`.
+- date: 2026-12-31T06:58:35.048914+00:00
+  author: claude
+  text: |-
+    **A job now waits up to 10 minutes for a free process instead of failing with os error 35.**
+
+    - **Cause:** the call is `posix_spawn`, which starts every `git` of the worktree setup and every rule command. macOS answers `EAGAIN` (35) once the user has 4000 processes (`ulimit -u`). Reproduced: with the limit lowered to 1, the setup fails with exactly the ticket's message.
+    - **The twelve log lines** were one rule command tried again every 0.5 s: about 5 s, while the shortage lasted over a minute (06:32:06 to 06:33:23 UTC).
+    - **Fix:** `crates/lotar-core/src/utils/spawn.rs`, where lotar starts its processes, tries again each second on a job's own thread. That covers worktree setup, merge steps and end rules. Web requests and the CLI still fail at once. The wait shows on the `lotar` process's stderr, not in the job's log. Command timeouts count from the real start.
+    - **QIS-891's wrong message:** a merge says "the main checkout is on no branch" only when that is true; otherwise it gives git's error.
+    - **Tests:** a job started at the process limit fails without the fix and completes with it. Unit tests cover the wait, its limit and the merge message.
+    - **Not covered:** the start of the agent itself goes through harnessmux and doesn't wait. The end rules use the same wait, but no test runs one at the limit.
+    - **Still open:** what filled the 4000 slots is unknown; a new ticket related to this one covers it.
+    - No overlap with `main`. DEV-2488 (the half-made worktree left behind) is separate; I didn't touch `add_worktree`.
+    - Uncommitted: the sandbox can't sign, lotar commits at the job's end.
+  report:
+    checks:
+    - command: npm run lint (all parts but lint:workflows)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uvx its cache; no workflow changed
+    - command: 'cargo nextest: utils::spawn, agent_safety_test, automation_service, merge, process_runner, utils::git'
+      result: failed
+      reason: only 6 tests, whose ps call the sandbox refuses (4 orphan tests in agent_safety_test, 2 in utils::git::timeout_tests)
+    - command: npm run test:changed
+      result: failed
+      reason: only on the sandbox (24 browser starts, 1 mkdtemp in /tmp); 51 of 76 passed
+    next: Review, then the merge runs the full suites outside the sandbox
+- date: 2026-12-31T07:20:51.515296+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    **The new wait can freeze lotar's job list, and with it the Agents page, for up to 10 minutes.** The rest of the fix works.
+
+    - **Where:** `crates/lotar-agent/src/services/agent_job_service/run.rs:189` keeps the wait on until the job's thread ends. When a job ends, `process.rs:573` starts the next queued job on that same thread (`process_pending_queue()`).
+    - **What is wrong:** that step holds the job list (`JOB_REGISTRY`) and the machine's slot lock while it reads memory with `sysctl` (memory gate, on by default on macOS). If `sysctl` is refused at the process limit, it now waits with both locks held.
+    - **Effect:** requests that list or read jobs in that lotar process hang, its other jobs stall, and no lotar process can take a slot. `spawn.rs:36` promises that a web request never hangs on this.
+    - **When:** the process limit is reached, a job ends while another waits in that process's queue, and the last memory reading is over 5 s old (30 s while held).
+    - **Proof:** in a scratch copy I ran `process_pending_queue()` at the limit with one queued job. With the wait on, the job list was locked in 30 of 30 looks over 3 s, and the pass lasted the whole limit (20 s there). Without it: 0 of 30.
+    - **Fix:** switch the wait off while these locks are held, for example in the guard `lock_mac_slots()` returns. That also covers `api.rs:374-381`, where an end rule that starts a job reads memory under the slot lock (from reading, not run). Add a test like the probe.
+
+    **Checked and fine:** worktree setup waits and then completes, command timeouts count from the real start, and the merge message now gives git's own error.
+
+    **Minor, filed as tickets that wait for this one:**
+    - [DEV-2493](https://lotar.pyxzl.net/task/DEV-2493): a job cancelled during the wait keeps its slot.
+    - [DEV-2494](https://lotar.pyxzl.net/task/DEV-2494): the agent's own start still fails at once at the limit.
+  report:
+    checks:
+    - command: cargo nextest (agent_safety_test, spawn, git, process_runner, automation_service, merge)
+      result: passed
+      reason: 107 of 107
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 76 of 76
+    - command: probe of the job queue at the process limit
+      result: failed
+      reason: job list locked for the whole wait, scratch copy only
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: 'Rework: no waiting for a process while the job list or the machine''s slot lock is held, with a test'
+  job: job-20261231T065857.549Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa62089a7e2802cd344d4ff3c805792bba6111b702f3a906dadfefcd6c8a9c9b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae5d9acf865a340e72e2784976f42080b06b8f700d6546d77af62ea9ddb72da7
 description: |-
   ## Found
 
@@ -25,11 +138,13 @@ description: |-
 
   ## Done when
 
-  - [ ] The call that returned error 35 is named (worktree setup and the rule commands).
-  - [ ] A job whose setup hits EAGAIN waits and tries again instead of failing, or its failure does not count as a failed fix; a test covers it.
+  - [x] The call that returned error 35 is named (worktree setup and the rule commands).
+  - [x] A job whose setup hits EAGAIN waits and tries again instead of failing, or its failure does not count as a failed fix; a test covers it.
   - [ ] The repo's checks pass.
 tags:
 - health
+- spare
+- review-returned
 custom_fields:
   finding: infra:worktree:eagain
 history:
@@ -38,3 +153,110 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2234"]}'
+- at: 2026-12-31T06:44:34.375108+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T06:44:34.613173+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T06:44:58.624767+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:45:00.771141+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa62089a7e2802cd344d4ff3c805792bba6111b702f3a906dadfefcd6c8a9c9b8
+- at: 2026-12-31T06:46:34.047917+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2488"]}'
+- at: 2026-12-31T06:46:59.185089+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2485"]}'
+- at: 2026-12-31T06:49:14.654051+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2472"]}'
+- at: 2026-12-31T06:58:33.310434+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2491"]}'
+- at: 2026-12-31T06:58:34.748920+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T06:58:55.192928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T07:01:26.143572+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae5d9acf865a340e72e2784976f42080b06b8f700d6546d77af62ea9ddb72da7
+- at: 2026-12-31T07:05:36.810735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2491"]}'
+- at: 2026-12-31T07:14:55.320962+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2492"]}'
+- at: 2026-12-31T07:18:38.447557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2493"]}'
+- at: 2026-12-31T07:18:42.040335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2494"]}'
+- at: 2026-12-31T07:20:39.486205+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2493"]}'
+- at: 2026-12-31T07:20:40.348030+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2494"]}'
+- at: 2026-12-31T07:20:52.200128+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2026-12-31T07:21:03.406163+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+fix_provider: claude

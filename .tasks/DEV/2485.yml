@@ -1,16 +1,51 @@
 title: 'Spare pass (2026-12-29, round 8): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix-retry'
 created: 2026-12-31T06:18:57.610717+00:00
-modified: 2026-12-31T06:33:01.373057+00:00
+modified: 2026-12-31T06:47:25.380380+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2488
+  - DEV-2486
+  - DEV-2478
+  - DEV-2484
 comments:
 - date: 2026-12-31T06:33:01.373057+00:00
   author: automation
   text: The fix agent's job job-20261231T061905.262Z-16 failed (lotar agent logs job-20261231T061905.262Z-16); @fix-retry retries it on branch .
+- date: 2026-12-31T06:47:01.220562+00:00
+  author: claude
+  text: |-
+    One small ticket filed; the other friction I found is covered, rare, or from agents testing lotar itself. No code changed, nothing to commit.
+
+    - **DEV-2488** (Bug, Low): a job whose worktree setup failed can leave a half-made worktree. The next job is then told that cloned ticket files are an earlier job's unfinished work. It happened to this ticket: `d85be1551226` holds 14 such files and no agent's work. I left that commit where it is. The cause is read from code and logs, not reproduced.
+    - **DEV-2486**: covers the error behind it (`os error 35`); I commented the link there.
+
+    **Looked at, not filed**
+    - **`lotar search`** (the command is `lotar list`): 2 sessions really tried it, and the error names the right command.
+    - **Date filters such as `created:>=2026-12-27`:** 1 session outside test runs.
+    - **`lotar agent logs` cut with `tail` or `grep`:** 12 sessions, some of them test runs.
+    - **`lotar show` cut with `head`, `tail` or `grep`:** still the most common; DEV-2478 and DEV-2484 are open for parts of it.
+    - **Patterns in the evidence files:** I saw no new one for lotar to fix; those that name lotar already have tickets.
+
+    **Read:** both evidence files (long lines cut), the scorecard, and `lotar` calls in 513 Claude session files (changed in the last day) and 207 Codex ones (two days). Counts come from pattern matching, so approximate.
+    **Not read:** Antigravity sessions, outside sources.
+
+    Filed: DEV-2488
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2488 waits as an unassigned Todo
+  job: job-20261231T063302.573Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a31da571d7bc79a223bf0662052ef7638dbee5ee24a6da07212eebf05b63175
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -22,7 +57,6 @@ description: |-
 tags:
 - spare-pass
 - spare
-- fix-retried
 custom_fields:
   finding: spare-pass:2026-12-29:lotar-friction:@localtaskrepo_lotar:8
   provider: claudeAgent
@@ -57,4 +91,44 @@ history:
   - field: tags
     old: spare-pass, spare
     new: spare-pass, spare, fix-retried
+- at: 2026-12-31T06:43:55.505004+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:43:57.065253+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a31da571d7bc79a223bf0662052ef7638dbee5ee24a6da07212eebf05b63175
+- at: 2026-12-31T06:46:47.589560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2488"]}'
+- at: 2026-12-31T06:46:59.184920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2486"]}'
+- at: 2026-12-31T06:47:01.756186+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2478","DEV-2484"]}'
+- at: 2026-12-31T06:47:20.558781+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-retry'
+- at: 2026-12-31T06:47:25.380380+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare-pass, spare, fix-retried
+    new: spare-pass, spare
 fix_provider: claude

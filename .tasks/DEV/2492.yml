@@ -1,0 +1,46 @@
+title: A queue worker started from an agent's shell keeps the agent's lower process limit
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T07:14:54.553263+00:00
+modified: 2026-12-31T07:18:06.737969+00:00
+relationships:
+  related:
+  - DEV-2486
+description: |-
+  Found while fixing STD-1693 (read in the code, not reproduced).
+
+  STD-1693 gives agents' shells a soft limit of 3000 processes (`ulimit -S -u`), so a runaway script leaves the rest of the Mac's 4000 to lotar and other sessions. A lotar command in such a shell can start the queue worker (`Command::new(exe)` with `agent worker` in `crates/lotar-agent/src/services/agent_queue_service.rs`, near line 4215). The worker inherits the limit, and so does every `git` and rule command it starts: during a runaway it is refused at 3000 like the agent. DEV-2486 makes a job wait up to 10 minutes then. It applies once STD-1693 is installed.
+
+  ## Check
+
+  In a shell with `ulimit -S -u 3000`, start a worker through a lotar command and have a rule command print `ulimit -S -u`: it prints 3000.
+
+  ## Done when
+
+  - [ ] The worker (and `lotar serve`) raises its soft process limit at start to what the user may have (macOS: `kern.maxprocperuid`, 4000), and a test covers it.
+  - [ ] Agents it starts still get the lower limit in their shells, from STD-1693's hook or BASH_ENV.
+tags:
+- health
+- spare
+custom_fields:
+  finding: process-limit:queue-worker
+history:
+- at: 2026-12-31T07:14:55.322060+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2486"]}'
+- at: 2026-12-31T07:18:06.321503+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T07:18:06.737969+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

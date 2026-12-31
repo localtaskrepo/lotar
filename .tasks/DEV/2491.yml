@@ -1,0 +1,91 @@
+title: 'Nobody knows what used up the Mac''s 4000 processes on 2026-12-31 at 06:32 UTC: log the biggest process families when a start is refused'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T06:58:32.552540+00:00
+modified: 2026-12-31T07:05:46.324737+00:00
+relationships:
+  depends_on:
+  - DEV-2486
+  related:
+  - DEV-2486
+  - DEV-2234
+comments:
+- date: 2026-12-31T07:05:37.654437+00:00
+  author: claude
+  text: |-
+    **Found what filled the 4000 processes: a test script of the STD-1683 review. The better warning waits for DEV-2486.**
+
+    - **Source:** the script compared the guard hook with real `bash` on random functions; some called themselves and forked without end. The review's `ps` at 06:34:43 UTC shows 3307 of 4013 lines in one group of such `bash` processes (log `job-20261231T062421.909Z-18` in standards).
+    - **Over:** the review killed them at 06:34:51 UTC; 681 processes were left. It says so itself in its comment on [STD-1683](https://standards.pyxzl.net/task/STD-1683).
+    - **Ticket in its repo:** I filed [STD-1693](https://standards.pyxzl.net/task/STD-1693): one agent's script can still use up all processes. Its proposal, a lower process limit in agents' shells, is untested.
+    - **Waits for [DEV-2486](https://lotar.pyxzl.net/task/DEV-2486):** the warning this ticket extends exists only on that branch (`5c5bc711a`, in review), not on `main`. No code changed here yet.
+    - **Plan:** in `start_patiently` (`crates/lotar-core/src/utils/spawn.rs`), when a start is first refused, count the user's processes by program with `sysinfo` and add the total and the top few to the warning. `sysinfo` is so far a dependency of `lotar-agent` only, so `lotar-core` gets it too. A test covers the counting and the text.
+  report:
+    next: 'When DEV-2486 is on main: add the process count and top programs to its warning in spawn.rs'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
+description: |-
+  ## Found
+
+  DEV-2486: from about 06:32:06 to 06:33:23 UTC on 2026-12-31, macOS refused to start processes (`EAGAIN`, os error 35) for jobs in standards, gairola and quarter-inch-studio. The limit is 4000 processes per user (`ulimit -u`). Since DEV-2486 a job waits up to 10 minutes for a free one, but what filled the 4000 slots is unknown: nothing recorded the processes at that time.
+
+  ## Check
+
+  `crates/lotar-core/src/utils/spawn.rs` warns once when a job's start is refused, without saying what runs.
+
+  ## Done when
+
+  - [ ] When a start is refused, the warning names how many processes the user has and the most common programs (read without starting a process: `sysinfo` is a dependency already).
+  - [x] The next occurrence, or the logs of 2026-12-31, name the source, and a ticket in its repo covers it.
+tags:
+- health
+- spare
+- waits
+custom_fields:
+  finding: process-limit:mac
+history:
+- at: 2026-12-31T07:00:33.258311+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T07:00:33.912775+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T07:04:30.802826+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T07:04:38.122586+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
+- at: 2026-12-31T07:05:36.811960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2486"]}'
+- at: 2026-12-31T07:05:37.372254+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: health, spare
+    new: health, spare, waits
+- at: 2026-12-31T07:05:46.324737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

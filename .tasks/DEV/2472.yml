@@ -1,11 +1,10 @@
 title: lotar task timeline can't show only the newest events, so agents cut it with tail in the middle of a comment
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix-retry'
 created: 2026-12-31T05:23:11.985366+00:00
-modified: 2026-12-31T06:37:35.619548+00:00
+modified: 2026-12-31T06:49:19.810517+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -16,6 +15,8 @@ relationships:
   - DEV-2468
   - DEV-2464
   - DEV-2477
+  - DEV-2470
+  - DEV-2486
 comments:
 - date: 2026-12-31T05:33:26.991569+00:00
   author: claude
@@ -112,9 +113,36 @@ comments:
 - date: 2026-12-31T06:33:39.665582+00:00
   author: automation
   text: The fix agent's job job-20261231T063158.152Z-25 failed (lotar agent logs job-20261231T063158.152Z-25); @fix-retry retries it on branch .
+- date: 2026-12-31T06:49:13.936579+00:00
+  author: claude
+  text: |-
+    Nothing left to change: the work is on local `main` as `b1d389a16`, but **not on GitHub yet**.
+
+    - **Same code**: outside `.tasks`, `b1d389a16` is identical to `8beb5ecde` on this branch, which passed CI after the review passed.
+    - **Why the merge failed**: only its `git push` did. The Mac couldn't start new processes (`Resource temporarily unavailable`), the fault in [DEV-2486](https://lotar.pyxzl.net/task/DEV-2486).
+    - **Still unpushed**: `b1d389a16` and the five commits after it (DEV-2468, DEV-2464 twice, DEV-2477, DEV-2470). Their merges waited for this ticket. With it Done, the next merge in this repo pushes all six (`docs/help/agent.md`, "lotar's own merge", step 7).
+  report:
+    commits:
+    - hash: b1d389a16
+      what: --last for lotar task timeline and MCP task_timeline, on local main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: on CI, run 52914154572
+    - command: npm run -s test:agent
+      result: passed
+      reason: on CI, run 52914154572
+    - command: npm run -s smoke
+      result: passed
+      reason: on CI, run 52914154572
+    - command: git push
+      result: not_run
+      reason: this job's sandbox refuses it
+    next: The next lotar merge pushes main, this commit included
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd1660f0a6e7dc35ec4be8668c2f0b48c920b0a37b39f3881bf219f2de344bfe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b5a111e4e9bab2d6f7e520b584490ac773bc28a54e92959b0565ee9c4f2b23c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02e6a9b1512cdbea39c26a1f0de3eef6d24bcebd1aa95ccef6061fbb1cd2ddac
 description: |-
   Agents want the newest events of a ticket, but `lotar task timeline <ID>` always prints the whole history, oldest first. They pipe it into `tail -<N>`, which counts lines, not events.
 
@@ -143,8 +171,6 @@ description: |-
 tags:
 - cli
 - spare
-- merge-retried
-- fix-retried
 history:
 - at: 2026-12-31T05:23:37.843975+00:00
   actor: claude
@@ -248,4 +274,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2477"]}'
+- at: 2026-12-31T06:39:10.213061+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2470"]}'
+- at: 2026-12-31T06:48:04.729636+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-31T06:48:09.957849+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02e6a9b1512cdbea39c26a1f0de3eef6d24bcebd1aa95ccef6061fbb1cd2ddac
+- at: 2026-12-31T06:49:14.653268+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2486"]}'
+- at: 2026-12-31T06:49:17.188056+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-31T06:49:17.748758+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare, merge-retried, fix-retried
+    new: cli, spare
+- at: 2026-12-31T06:49:19.810517+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix-retry'
 fix_provider: claude

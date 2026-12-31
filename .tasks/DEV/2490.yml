@@ -1,0 +1,215 @@
+title: 'Sprints page: a copy key (Alt, Ctrl or Cmd) pressed and released during a drag still copies the ticket instead of moving it'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T06:50:55.679240+00:00
+modified: 2026-12-31T07:21:03.207249+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2482
+comments:
+- date: 2026-12-31T07:13:58.704981+00:00
+  author: claude
+  text: |-
+    A copy key released before the drop now moves the ticket; a key still held at the drop copies, as before.
+
+    - **Fix:** `useSprintDragDrop.ts` reads Alt, Ctrl and Cmd from the drag event itself. Every handler has its event, so the saved flag had no use left: I removed `useCopyModifier.ts`, its key listeners and its spec.
+    - **Tests that failed before the fix:** move to another sprint, move to the backlog, reorder in a manual list (`SprintsList.noopMutations.spec.ts`), and a real Chromium drag with Alt pressed and released (`ui.sprints.smoke.spec.ts`).
+    - **Copy still works:** the existing copy smoke test passes; a new unit test covers a key pressed during the drag.
+    - **Docs:** `docs/help/sprints.md` names the keys and says the state at the drop counts.
+    - **Not tried:** Firefox, Safari, or a drag by hand.
+    - **Overlap with main:** none; no running thread works on these files.
+
+    **Screenshots:** the Sprints page after dropping WEB-1 from Alpha on Beta with the key released. Before, it is in both sprints; after, only in Beta. The layout didn't change.
+
+    - [sprints-released-key-after-dark-1440](attachment:sprints-released-key-after-dark-1440.31c45179c7c92f144cdb12cf238f0721.png)
+    - [sprints-released-key-after-dark-1920](attachment:sprints-released-key-after-dark-1920.2187c8c20a19903f14cd52f7ba631d51.png)
+    - [sprints-released-key-after-dark-390](attachment:sprints-released-key-after-dark-390.ac6124cb4a787cdade1a7930e5ae74a8.png)
+    - [sprints-released-key-after-light-1440](attachment:sprints-released-key-after-light-1440.876b248366f478aeacca999653c2f9b7.png)
+    - [sprints-released-key-after-light-1920](attachment:sprints-released-key-after-light-1920.2bb1901c9b22dceb2e5985996edcf4c3.png)
+    - [sprints-released-key-after-light-390](attachment:sprints-released-key-after-light-390.5ae7e3bab2137774228ce8c3a33510b4.png)
+    - [sprints-released-key-before-dark-1440](attachment:sprints-released-key-before-dark-1440.6a64444e0c834a8c68e9c88bccd63d62.png)
+    - [sprints-released-key-before-dark-1920](attachment:sprints-released-key-before-dark-1920.988777d3f6cf8e2cc62f35974ec4068e.png)
+    - [sprints-released-key-before-dark-390](attachment:sprints-released-key-before-dark-390.154f3ac71a1aefe7f4a32ed2d1f0b76c.png)
+    - [sprints-released-key-before-light-1440](attachment:sprints-released-key-before-light-1440.dcf639a7911a140db1046a2325bce6ff.png)
+    - [sprints-released-key-before-light-1920](attachment:sprints-released-key-before-light-1920.8c80ad574c5bf79680854ba0a9ef724f.png)
+    - [sprints-released-key-before-light-390](attachment:sprints-released-key-before-light-390.7a445a254a77985816d81a0bd2a590c4.png)
+    - [viewport-sprints-released-key-after-dark-390](attachment:viewport-sprints-released-key-after-dark-390.0367ec2a14b4658faa6c43725a09cdb5.png)
+    - [viewport-sprints-released-key-after-light-390](attachment:viewport-sprints-released-key-after-light-390.093e32baf736bfc422b99dfc54973360.png)
+    - [viewport-sprints-released-key-before-dark-390](attachment:viewport-sprints-released-key-before-dark-390.a38a8d497e4000ce4555a6b40968c3bd.png)
+    - [viewport-sprints-released-key-before-light-390](attachment:viewport-sprints-released-key-before-light-390.675e8b4c61ac7f69894b0571de83cea2.png)
+  report:
+    commits:
+    - hash: 4c2e790e3
+      what: read the copy keys from the drag event
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed picks, run directly (89 unit, 81 smoke tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261231T070044.338Z-3
+- date: 2026-12-31T07:14:20.669040+00:00
+  author: automation
+  text: 'Screenshot check passed: 16 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261231T071413.841Z-9
+- date: 2026-12-31T07:20:53.774961+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The fix does all that "Done when" asks; no findings and no follow-up tickets.
+
+    - **Read:** `4c2e790e3`, the ticket, DEV-2482, and recent main commits to the touched files. Every drag handler decides from its own event, and nothing else used the removed `useCopyModifier.ts`.
+    - **Tests fail without the fix:** I ran the new unit tests on main's code. The three released-key tests (other sprint, backlog, manual reorder) fail there and pass here. I didn't rerun the new smoke test on main's code.
+    - **Real drags in Chromium, my own script:**
+      - Key released before the drop: the ticket moves to the other sprint (Alt, Cmd) and to the backlog (Alt), without the "Release the copy modifier" message.
+      - Key held at the drop: the ticket is copied to the other sprint (Alt, Cmd). On the backlog (Alt) it stays in its sprint.
+    - **Docs:** `docs/help/sprints.md` names the keys and says the state at the drop counts.
+    - **Screenshots:** I read all 16 on the ticket and took my own after shots in light and dark at 1920, 1440 and 390 px. No visible problem, no sideways scrolling, no page errors.
+    - **Not tried:** Firefox, Safari, Ctrl in a real drag, and the Lighthouse and accessibility-tree checks (no control changed).
+  report:
+    checks:
+    - command: SprintsList and useSprint unit specs (131), docLinks (4)
+      result: passed
+    - command: smoke specs test:changed picks (81), on the fix agent's current build
+      result: passed
+    - command: lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates:js
+      result: passed
+    - command: clippy, workflow lint, machete, vulture
+      result: not_run
+      reason: no Rust, Python or workflow change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T071425.582Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c1c01718a7e0be833d7a2c3784e867801c14011d4bcec5b4bc99b2bf8c678ff
+- attachment: sprints-released-key-after-dark-1440.31c45179c7c92f144cdb12cf238f0721.png
+- attachment: sprints-released-key-after-dark-1920.2187c8c20a19903f14cd52f7ba631d51.png
+- attachment: sprints-released-key-after-dark-390.ac6124cb4a787cdade1a7930e5ae74a8.png
+- attachment: sprints-released-key-after-light-1440.876b248366f478aeacca999653c2f9b7.png
+- attachment: sprints-released-key-after-light-1920.2bb1901c9b22dceb2e5985996edcf4c3.png
+- attachment: sprints-released-key-after-light-390.5ae7e3bab2137774228ce8c3a33510b4.png
+- attachment: sprints-released-key-before-dark-1440.6a64444e0c834a8c68e9c88bccd63d62.png
+- attachment: sprints-released-key-before-dark-1920.988777d3f6cf8e2cc62f35974ec4068e.png
+- attachment: sprints-released-key-before-dark-390.154f3ac71a1aefe7f4a32ed2d1f0b76c.png
+- attachment: sprints-released-key-before-light-1440.dcf639a7911a140db1046a2325bce6ff.png
+- attachment: sprints-released-key-before-light-1920.8c80ad574c5bf79680854ba0a9ef724f.png
+- attachment: sprints-released-key-before-light-390.7a445a254a77985816d81a0bd2a590c4.png
+- attachment: viewport-sprints-released-key-after-dark-390.0367ec2a14b4658faa6c43725a09cdb5.png
+- attachment: viewport-sprints-released-key-after-light-390.093e32baf736bfc422b99dfc54973360.png
+- attachment: viewport-sprints-released-key-before-dark-390.a38a8d497e4000ce4555a6b40968c3bd.png
+- attachment: viewport-sprints-released-key-before-light-390.675e8b4c61ac7f69894b0571de83cea2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A917ea32d50681e493ce1dce22cfb7afec9377dbc14dba3260a3eb42f3d0164d0
+description: |-
+  On the Sprints page, holding Alt, Ctrl or Cmd while dragging a ticket copies it to the other sprint instead of moving it. If the key is pressed and released again during the drag, the drop still copies.
+
+  **Cause** (read in code): `resolveCopyModifier` in `view/composables/useCopyModifier.ts` returns true when the drag event has a modifier, but otherwise returns the saved `copyModifierActive` flag. That flag is only cleared by `keyup`, window `focus` or the end of the drag. Browsers send no key events during a native drag, so a released key goes unnoticed, though each drag event says which modifiers are held.
+
+  **Effect:** dropped on another sprint, the ticket ends up in both sprints. Dropped on the backlog, it stays where it is with "Release the copy modifier to move a task back to the backlog", although the key is released.
+
+  **Evidence:** a throwaway spec (removed) called `resolveCopyModifier` with a `dragover` with `altKey: true`, then one with all modifiers false: the second still returned true. Not tried by hand in a browser.
+
+  Callers: only `view/composables/sprints/useSprintDragDrop.ts`. `assignTasksToSprint` there also reads `copyModifierActive` when `forceSingle` isn't passed.
+
+  ## Done when
+  - [x] A drag event decides by its own modifier state: a drag event without Alt, Ctrl or Cmd means move, whatever earlier events or keys said. The saved flag counts only when there is no event.
+  - [x] A test that fails before the fix: modifier on one `dragover`, none on the next and on the drop. The ticket moves to the other sprint, and to the backlog without the "Release the copy modifier" message.
+  - [x] A modifier pressed before or during the drag and still held at the drop still copies; the existing copy smoke test in `smoke/tests/ui.sprints.smoke.spec.ts` passes.
+  - [x] Reordering in a manual list with a key pressed and released reorders, without the "Release the copy modifier to reorder" message.
+  - [x] `docs/help/sprints.md` ("Dragging between containers …") names the keys that copy and says that the state at the drop counts.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T06:51:21.234922+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T06:51:43.594355+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T07:00:42.236480+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-31T07:00:42.809771+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T07:05:30.009678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T07:05:34.737191+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c1c01718a7e0be833d7a2c3784e867801c14011d4bcec5b4bc99b2bf8c678ff
+- at: 2026-12-31T07:13:50.454955+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-released-key-after-dark-1440.31c45179c7c92f144cdb12cf238f0721.png, attachment:sprints-released-key-after-dark-1920.2187c8c20a19903f14cd52f7ba631d51.png, attachment:sprints-released-key-after-dark-390.ac6124cb4a787cdade1a7930e5ae74a8.png, attachment:sprints-released-key-after-light-1440.876b248366f478aeacca999653c2f9b7.png, attachment:sprints-released-key-after-light-1920.2bb1901c9b22dceb2e5985996edcf4c3.png, attachment:sprints-released-key-after-light-390.5ae7e3bab2137774228ce8c3a33510b4.png, attachment:sprints-released-key-before-dark-1440.6a64444e0c834a8c68e9c88bccd63d62.png, attachment:sprints-released-key-before-dark-1920.988777d3f6cf8e2cc62f35974ec4068e.png, attachment:sprints-released-key-before-dark-390.154f3ac71a1aefe7f4a32ed2d1f0b76c.png, attachment:sprints-released-key-before-light-1440.dcf639a7911a140db1046a2325bce6ff.png, attachment:sprints-released-key-before-light-1920.8c80ad574c5bf79680854ba0a9ef724f.png, attachment:sprints-released-key-before-light-390.7a445a254a77985816d81a0bd2a590c4.png, attachment:viewport-sprints-released-key-after-dark-390.0367ec2a14b4658faa6c43725a09cdb5.png, attachment:viewport-sprints-released-key-after-light-390.093e32baf736bfc422b99dfc54973360.png, attachment:viewport-sprints-released-key-before-dark-390.a38a8d497e4000ce4555a6b40968c3bd.png, attachment:viewport-sprints-released-key-before-light-390.675e8b4c61ac7f69894b0571de83cea2.png
+- at: 2026-12-31T07:13:50.885660+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-31T07:14:12.286839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-31T07:14:23.868794+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T07:17:37.120638+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A917ea32d50681e493ce1dce22cfb7afec9377dbc14dba3260a3eb42f3d0164d0
+- at: 2026-12-31T07:21:02.032161+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-31T07:21:03.207249+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

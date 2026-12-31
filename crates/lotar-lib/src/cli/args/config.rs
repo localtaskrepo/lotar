@@ -107,20 +107,20 @@ pub struct ConfigInitArgs {
     #[arg(long)]
     pub default_status: Option<String>,
 
-    /// Comma-separated task states (overrides workflow defaults)
-    #[arg(long, value_delimiter = ',')]
+    /// Task states, comma-separated or as a YAML/JSON list (overrides workflow defaults)
+    #[arg(long)]
     pub states: Vec<String>,
 
-    /// Comma-separated task types
-    #[arg(long, value_delimiter = ',')]
+    /// Task types, comma-separated or as a YAML/JSON list
+    #[arg(long)]
     pub types: Vec<String>,
 
-    /// Comma-separated task priorities
-    #[arg(long, value_delimiter = ',')]
+    /// Task priorities, comma-separated or as a YAML/JSON list
+    #[arg(long)]
     pub priorities: Vec<String>,
 
-    /// Comma-separated tag allowlist (use "*" for wildcard)
-    #[arg(long, value_delimiter = ',')]
+    /// Tag allowlist, comma-separated or as a YAML/JSON list (use "*" for wildcard)
+    #[arg(long)]
     pub tags: Vec<String>,
 }
 

@@ -1,11 +1,11 @@
 title: 'Task panel: after one failed reload, edits are silently not saved'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T05:37:44.885255+00:00
-modified: 2026-12-31T06:06:38.866289+00:00
+modified: 2026-12-31T07:17:21.821482+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -25,8 +25,142 @@ comments:
     - **Test:** a failed reload, then a title edit that must send the update; it must fail without the fix. Also the overlapping reloads.
     - **Continue when:** DEV-2470 is Done; rebase onto main first.
   job: job-20261231T055705.779Z-7
+- date: 2026-12-31T07:08:11.927254+00:00
+  author: claude
+  text: |-
+    Fixed: after a failed reload, the open ticket stays editable and its edits are saved.
+
+    - **Change:** when a reload fails and the ticket was already shown, `loadTask` in `useTaskPanelPersistence.ts` makes the panel editable again. The error message still appears.
+    - **As before:** a first load that fails, a missing ticket (404) and a switch to a ticket that fails to load save nothing; three new tests hold this.
+    - **Sprint message:** "Task view may be out of date" now reads a new `loadFailed` flag instead of `ready`. `TaskPanel.savedSprints.spec.ts` passes unchanged.
+    - **Tests:** in `TaskPanel.autosave.spec.ts`, a title edit after one failed reload and after two overlapping ones. Both fail without the fix.
+    - **Checks:** `test:changed` ran 334 UI unit tests and 1 smoke test. The branch is rebased onto `cea8eca9f` (DEV-2470).
+  report:
+    commits:
+    - hash: 6b00744ca
+      what: an edit after a failed reload is saved
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: browser replay of the ticket's exact 503 case
+      result: not_run
+      reason: covered by a unit test on the mounted panel
+    next: Merge
+  job: job-20261231T070148.834Z-3
+- date: 2026-12-31T07:09:45.303314+00:00
+  author: automation
+  text: |-
+    Screenshot check: no screenshot set on the ticket (STD-1041)
+
+    - Attach skill ui-review's set, each named `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width, a one-screen phone shot `viewport-<view>` at 390 only
+  job: job-20261231T070928.654Z-10
+- date: 2026-12-31T07:13:27.406975+00:00
+  author: claude
+  text: |-
+    Screenshot set complete: 32 shots of the ticket's exact case, before and after. No code changed.
+
+    - **Case:** real browser, scratch workspace: remove the sprint chip, the reload answers 503 once, edit the title, leave the field, open the ticket again.
+    - **Before** (`cea8eca9f`): no `/api/tasks/update` is sent; the reopened ticket has the old title.
+    - **After** (`6b00744ca`): one update is sent; the reopened ticket has the new title. All three messages still appear.
+    - **390 px:** the page doesn't scroll sideways. The plain 390 shots use a taller window (1500 px), because the panel scrolls inside; "phone screen" is 390 x 844.
+    - **Not a style change:** in the after shots the title field has a focus ring. The panel's existing focus guard (`useModalStack.ts`) returns focus to the last field when the save updates the sprint chip while nothing has focus. A normal save does not show it, before or after.
+    - No two shots are identical, and none is missing.
+
+    **Title edited after the failed reload**
+
+    - before: [light 1920](attachment:task-panel-failed-reload-before-light-1920.a80fa7dc6b669b7a2dcafd57c4c6fd8f.png) · [light 1440](attachment:task-panel-failed-reload-before-light-1440.cf1ded23401fcf29f988e9339642567c.png) · [light 390](attachment:task-panel-failed-reload-before-light-390.da42e384b176214476b8b502090ed39a.png) · [dark 1920](attachment:task-panel-failed-reload-before-dark-1920.e4467c884f022f01af3ad2a1bf454abd.png) · [dark 1440](attachment:task-panel-failed-reload-before-dark-1440.45da282fd76d766c8ee5cc4641044fd1.png) · [dark 390](attachment:task-panel-failed-reload-before-dark-390.218ccb87fd7d10c4b60a8f91a0c94033.png)
+    - before, phone screen: [light 390](attachment:viewport-task-panel-failed-reload-before-light-390.f95811300c103124cb15f02a96e15e7e.png) · [dark 390](attachment:viewport-task-panel-failed-reload-before-dark-390.85a782b08b3d16211f9b9f5b7db193b5.png)
+    - after: [light 1920](attachment:task-panel-failed-reload-after-light-1920.def7650d985e5ed4a160a676b2bed1b0.png) · [light 1440](attachment:task-panel-failed-reload-after-light-1440.5f06fd7dad9f4d90b37b56ee4c8ffb6f.png) · [light 390](attachment:task-panel-failed-reload-after-light-390.55d5742b9dc3156345fb4f9c4d6bf6ae.png) · [dark 1920](attachment:task-panel-failed-reload-after-dark-1920.f12c4ce9bfe32b69b519e6887577e262.png) · [dark 1440](attachment:task-panel-failed-reload-after-dark-1440.0c492eec40aa4f09f73dfde7cafb767b.png) · [dark 390](attachment:task-panel-failed-reload-after-dark-390.a67620d82f559687fe874e401a5bb909.png)
+    - after, phone screen: [light 390](attachment:viewport-task-panel-failed-reload-after-light-390.4341306b09b4d9fac82b0f72ec68ed2b.png) · [dark 390](attachment:viewport-task-panel-failed-reload-after-dark-390.1faaf2c5e03017379da185b900a730b0.png)
+
+    **Ticket opened again**
+
+    - before: [light 1920](attachment:task-panel-reopened-before-light-1920.5b5344ed4c1fdcce3ec770fcc4c5c128.png) · [light 1440](attachment:task-panel-reopened-before-light-1440.d6f195e282344828a4c71b0d23dc9692.png) · [light 390](attachment:task-panel-reopened-before-light-390.1856c3a26d02bfb873160ecec87927f9.png) · [dark 1920](attachment:task-panel-reopened-before-dark-1920.20cdd16f53a2a99bdcf6318f60e1b2d5.png) · [dark 1440](attachment:task-panel-reopened-before-dark-1440.62522c98ed9e303e500dc79ab4cfda5f.png) · [dark 390](attachment:task-panel-reopened-before-dark-390.336794f0676be7fd80be83d4eff021d9.png)
+    - before, phone screen: [light 390](attachment:viewport-task-panel-reopened-before-light-390.ff58d1974930a037418538150875e721.png) · [dark 390](attachment:viewport-task-panel-reopened-before-dark-390.18747b6abb7c5303a6aa6c1443717c5c.png)
+    - after: [light 1920](attachment:task-panel-reopened-after-light-1920.8ea4b95a06b521995b791d12fe3d672c.png) · [light 1440](attachment:task-panel-reopened-after-light-1440.4acd4b8eb9c632ca2fa2c14b9d17c16f.png) · [light 390](attachment:task-panel-reopened-after-light-390.b325dc6a485ee71cd400cf688fad1a82.png) · [dark 1920](attachment:task-panel-reopened-after-dark-1920.a334b07fa86cd424fe15515973a0285c.png) · [dark 1440](attachment:task-panel-reopened-after-dark-1440.83ef6b991c6fb739b6075ff5d7b92fd8.png) · [dark 390](attachment:task-panel-reopened-after-dark-390.8a23f5e4399c856a972a7c9502b4a4cf.png)
+    - after, phone screen: [light 390](attachment:viewport-task-panel-reopened-after-light-390.fc591a7bc9c339b47e36ba47cab14c61.png) · [dark 390](attachment:viewport-task-panel-reopened-after-dark-390.fbe907987d2d39c712226ca5ecc3a0e6.png)
+  report:
+    commits:
+    - hash: 6b00744ca
+      what: unchanged this round
+    checks:
+    - command: browser replay of the ticket's 503 case, before and after
+      result: passed
+    - command: lint and tests
+      result: not_run
+      reason: no code changed since they passed
+    next: Review
+  job: job-20261231T071010.562Z-11
+- date: 2026-12-31T07:14:28.970460+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261231T071403.404Z-12
+- date: 2026-12-31T07:17:11.232868+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    No findings, no tickets filed. After a failed reload, an edit in the open ticket is saved again.
+
+    - **Read:** the diff of `6b00744ca` (4 files, on top of main `cea8eca9f`), the ticket's comments, and the code that reads `ready` and `loadFailed`.
+    - **Done when:** all four points hold. "Already shown" is tied to the current opening of the panel, so a switch or a reopen starts fresh. First load, 404 and switch each have a test.
+    - **Tests:** 334 `TaskPanel` tests pass, `TaskPanel.savedSprints.spec.ts` unchanged. On main's code the two new edit-after-reload tests fail, as they should.
+    - **Browser:** I replayed the 503 case on a scratch workspace, light and dark, at 1920, 1440 and 390 px. Each time one update was sent (200), all three messages appeared, and the title was still there after a page reload. No sideways scroll.
+    - **Screenshots:** I viewed all 32 of the fix agent's shots and 12 of my own; no visual problem. The focus ring in the after shots comes with focus, not from a style change.
+  report:
+    commits:
+    - hash: 6b00744ca
+      what: reviewed, unchanged
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts TaskPanel
+      result: passed
+    - command: npm run lint:frontend, oxlint, eslint view, prettier on the changed files
+      result: passed
+    - command: browser replay of the 503 case
+      result: passed
+    - command: Rust lint, full suites
+      result: not_run
+      reason: no Rust changed; the merge runs the full suites
+    next: Merge
+  job: job-20261231T071449.452Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b3e72778ac8ba555a2d51e782efff27c2f81a95b216a6622956e6e1cd4a9c33
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10d500381ccffb4e5be1726f88be0467f1796f166406a5dba0713e525b9d65df
+- attachment: task-panel-failed-reload-after-dark-1440.0c492eec40aa4f09f73dfde7cafb767b.png
+- attachment: task-panel-failed-reload-after-dark-1920.f12c4ce9bfe32b69b519e6887577e262.png
+- attachment: task-panel-failed-reload-after-dark-390.a67620d82f559687fe874e401a5bb909.png
+- attachment: task-panel-failed-reload-after-light-1440.5f06fd7dad9f4d90b37b56ee4c8ffb6f.png
+- attachment: task-panel-failed-reload-after-light-1920.def7650d985e5ed4a160a676b2bed1b0.png
+- attachment: task-panel-failed-reload-after-light-390.55d5742b9dc3156345fb4f9c4d6bf6ae.png
+- attachment: task-panel-failed-reload-before-dark-1440.45da282fd76d766c8ee5cc4641044fd1.png
+- attachment: task-panel-failed-reload-before-dark-1920.e4467c884f022f01af3ad2a1bf454abd.png
+- attachment: task-panel-failed-reload-before-dark-390.218ccb87fd7d10c4b60a8f91a0c94033.png
+- attachment: task-panel-failed-reload-before-light-1440.cf1ded23401fcf29f988e9339642567c.png
+- attachment: task-panel-failed-reload-before-light-1920.a80fa7dc6b669b7a2dcafd57c4c6fd8f.png
+- attachment: task-panel-failed-reload-before-light-390.da42e384b176214476b8b502090ed39a.png
+- attachment: task-panel-reopened-after-dark-1440.83ef6b991c6fb739b6075ff5d7b92fd8.png
+- attachment: task-panel-reopened-after-dark-1920.a334b07fa86cd424fe15515973a0285c.png
+- attachment: task-panel-reopened-after-dark-390.8a23f5e4399c856a972a7c9502b4a4cf.png
+- attachment: task-panel-reopened-after-light-1440.4acd4b8eb9c632ca2fa2c14b9d17c16f.png
+- attachment: task-panel-reopened-after-light-1920.8ea4b95a06b521995b791d12fe3d672c.png
+- attachment: task-panel-reopened-after-light-390.b325dc6a485ee71cd400cf688fad1a82.png
+- attachment: task-panel-reopened-before-dark-1440.62522c98ed9e303e500dc79ab4cfda5f.png
+- attachment: task-panel-reopened-before-dark-1920.20cdd16f53a2a99bdcf6318f60e1b2d5.png
+- attachment: task-panel-reopened-before-dark-390.336794f0676be7fd80be83d4eff021d9.png
+- attachment: task-panel-reopened-before-light-1440.d6f195e282344828a4c71b0d23dc9692.png
+- attachment: task-panel-reopened-before-light-1920.5b5344ed4c1fdcce3ec770fcc4c5c128.png
+- attachment: task-panel-reopened-before-light-390.1856c3a26d02bfb873160ecec87927f9.png
+- attachment: viewport-task-panel-failed-reload-after-dark-390.1faaf2c5e03017379da185b900a730b0.png
+- attachment: viewport-task-panel-failed-reload-after-light-390.4341306b09b4d9fac82b0f72ec68ed2b.png
+- attachment: viewport-task-panel-failed-reload-before-dark-390.85a782b08b3d16211f9b9f5b7db193b5.png
+- attachment: viewport-task-panel-failed-reload-before-light-390.f95811300c103124cb15f02a96e15e7e.png
+- attachment: viewport-task-panel-reopened-after-dark-390.fbe907987d2d39c712226ca5ecc3a0e6.png
+- attachment: viewport-task-panel-reopened-after-light-390.fc591a7bc9c339b47e36ba47cab14c61.png
+- attachment: viewport-task-panel-reopened-before-dark-390.18747b6abb7c5303a6aa6c1443717c5c.png
+- attachment: viewport-task-panel-reopened-before-light-390.ff58d1974930a037418538150875e721.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0955892133d0fa8a655209c63041bc89ec293c8690dc9f7f07eabb4b463674c2
 description: |-
   **Problem.** When the open task panel reloads its ticket and that request fails once (server restart, lost connection), the panel keeps showing the form with its fields enabled, but no later edit is saved and no message says so. The typed text is lost when the panel closes.
 
@@ -37,14 +171,13 @@ description: |-
   `useTaskPanelSprintAssignment.ts` reads `ready`, `loading` and `missing` to notice a failed reload (DEV-2470): adapt it when `ready` changes meaning.
 
   ## Done when
-  - [ ] After a failed reload of a ticket that was already shown, an edit is saved as before the reload.
-  - [ ] A first load that fails, a missing ticket (404) and a switch to another ticket behave as today.
-  - [ ] The messages after a failed reload stay (`TaskPanel.savedSprints.spec.ts`).
-  - [ ] A unit test edits a field after a failed reload; it fails without the fix.
+  - [x] After a failed reload of a ticket that was already shown, an edit is saved as before the reload.
+  - [x] A first load that fails, a missing ticket (404) and a switch to another ticket behave as today.
+  - [x] The messages after a failed reload stay (`TaskPanel.savedSprints.spec.ts`).
+  - [x] A unit test edits a field after a failed reload; it fails without the fix.
 tags:
 - ui
 - spare
-- waits
 custom_fields:
   provider: claudeAgent
 history:
@@ -97,4 +230,99 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-31T06:41:12.582488+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: ui, spare, waits
+    new: ui, spare
+- at: 2026-12-31T07:02:58.051650+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10d500381ccffb4e5be1726f88be0467f1796f166406a5dba0713e525b9d65df
+- at: 2026-12-31T07:08:11.572330+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-31T07:08:31.367115+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-31T07:09:47.612930+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, shots-missing
+- at: 2026-12-31T07:09:54.168395+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@fix'
+  - field: tags
+    old: ui, spare, shots-missing
+    new: ui, spare, shots-returned
+- at: 2026-12-31T07:10:42.860067+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T07:13:18.320060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-failed-reload-after-dark-1440.0c492eec40aa4f09f73dfde7cafb767b.png, attachment:task-panel-failed-reload-after-dark-1920.f12c4ce9bfe32b69b519e6887577e262.png, attachment:task-panel-failed-reload-after-dark-390.a67620d82f559687fe874e401a5bb909.png, attachment:task-panel-failed-reload-after-light-1440.5f06fd7dad9f4d90b37b56ee4c8ffb6f.png, attachment:task-panel-failed-reload-after-light-1920.def7650d985e5ed4a160a676b2bed1b0.png, attachment:task-panel-failed-reload-after-light-390.55d5742b9dc3156345fb4f9c4d6bf6ae.png, attachment:task-panel-failed-reload-before-dark-1440.45da282fd76d766c8ee5cc4641044fd1.png, attachment:task-panel-failed-reload-before-dark-1920.e4467c884f022f01af3ad2a1bf454abd.png, attachment:task-panel-failed-reload-before-dark-390.218ccb87fd7d10c4b60a8f91a0c94033.png, attachment:task-panel-failed-reload-before-light-1440.cf1ded23401fcf29f988e9339642567c.png, attachment:task-panel-failed-reload-before-light-1920.a80fa7dc6b669b7a2dcafd57c4c6fd8f.png, attachment:task-panel-failed-reload-before-light-390.da42e384b176214476b8b502090ed39a.png, attachment:task-panel-reopened-after-dark-1440.83ef6b991c6fb739b6075ff5d7b92fd8.png, attachment:task-panel-reopened-after-dark-1920.a334b07fa86cd424fe15515973a0285c.png, attachment:task-panel-reopened-after-dark-390.8a23f5e4399c856a972a7c9502b4a4cf.png, attachment:task-panel-reopened-after-light-1440.4acd4b8eb9c632ca2fa2c14b9d17c16f.png, attachment:task-panel-reopened-after-light-1920.8ea4b95a06b521995b791d12fe3d672c.png, attachment:task-panel-reopened-after-light-390.b325dc6a485ee71cd400cf688fad1a82.png, attachment:task-panel-reopened-before-dark-1440.62522c98ed9e303e500dc79ab4cfda5f.png, attachment:task-panel-reopened-before-dark-1920.20cdd16f53a2a99bdcf6318f60e1b2d5.png, attachment:task-panel-reopened-before-dark-390.336794f0676be7fd80be83d4eff021d9.png, attachment:task-panel-reopened-before-light-1440.d6f195e282344828a4c71b0d23dc9692.png, attachment:task-panel-reopened-before-light-1920.5b5344ed4c1fdcce3ec770fcc4c5c128.png, attachment:task-panel-reopened-before-light-390.1856c3a26d02bfb873160ecec87927f9.png, attachment:viewport-task-panel-failed-reload-after-dark-390.1faaf2c5e03017379da185b900a730b0.png, attachment:viewport-task-panel-failed-reload-after-light-390.4341306b09b4d9fac82b0f72ec68ed2b.png, attachment:viewport-task-panel-failed-reload-before-dark-390.85a782b08b3d16211f9b9f5b7db193b5.png, attachment:viewport-task-panel-failed-reload-before-light-390.f95811300c103124cb15f02a96e15e7e.png, attachment:viewport-task-panel-reopened-after-dark-390.fbe907987d2d39c712226ca5ecc3a0e6.png, attachment:viewport-task-panel-reopened-after-light-390.fc591a7bc9c339b47e36ba47cab14c61.png, attachment:viewport-task-panel-reopened-before-dark-390.18747b6abb7c5303a6aa6c1443717c5c.png, attachment:viewport-task-panel-reopened-before-light-390.ff58d1974930a037418538150875e721.png
+- at: 2026-12-31T07:13:45.914953+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-31T07:14:36.306758+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+  - field: tags
+    old: ui, spare, shots-returned
+    new: ui, spare
+- at: 2026-12-31T07:15:12.640544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0955892133d0fa8a655209c63041bc89ec293c8690dc9f7f07eabb4b463674c2
+- at: 2026-12-31T07:17:20.113270+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-31T07:17:21.821482+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

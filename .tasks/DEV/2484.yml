@@ -1,21 +1,90 @@
 title: 'lotar show --fields: print only a ticket''s status, assignee, tags and other fields, so agents stop grepping them out'
-status: InProgress
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@merge'
 created: 2026-12-31T06:17:38.352872+00:00
-modified: 2026-12-31T06:33:52.241596+00:00
+modified: 2026-12-31T07:14:50.100819+00:00
 effort: 3.77pt
 relationships:
+  blocks:
+  - DEV-2487
   related:
   - DEV-2479
+  - DEV-2468
+  - DEV-2477
+  - DEV-2485
 comments:
 - date: 2026-12-31T06:32:24.310171+00:00
   author: automation
   text: The fix agent's job job-20261231T061851.676Z-15 failed (lotar agent logs job-20261231T061851.676Z-15); @fix-retry retries it on branch .
+- date: 2026-12-31T06:46:04.510105+00:00
+  author: claude
+  text: |-
+    `lotar show <ID>... --fields` prints only a ticket's title, field lines and `Checkboxes: 3 of 5`.
+
+    - **Text:** same lines as plain `lotar show`, from the same code (`crates/lotar-lib/src/cli/handlers/task/show.rs`). The web link and the "From repo" line stay too.
+    - **JSON:** same names and values as the full JSON, plus `checkboxes` (`done`, `total`) when the description has some.
+    - **Checkbox count:** uses the parser behind `task edit --check`, so boxes in code blocks don't count.
+    - **Refused:** with `--brief`, `--last` or `--comment`; the error names both options.
+    - **Beyond the ticket:** I also named `--fields` in `docs/help/main.md`, the `lotar-workflow` skill and the built-in job instructions, because agents read those. To stay within the instructions' 2950-character limit (now exactly 2950), I shortened that line: "takes several IDs; comments in full" became "several IDs; full comments".
+    - **Overlap with main:** `108398b61` (DEV-2477) and `aa1b31184` (DEV-2468) changed some of the same files. A trial merge has no conflicts; tests did not run on the merged result.
+    - **Commit:** not made here (the sandbox can't sign). The work is staged, and lotar commits it when the job ends.
+
+    **Predicts:** fewer `lotar show … | grep Status` calls (311 in 24 hours before).
+    **Must not change:** plain `lotar show`, `--brief`, `--last`, `--comment`, and the rest of the job instructions.
+    **Check on:** 2027-01-08, in DEV-2487.
+  report:
+    checks:
+    - command: 'cargo nextest run (74 targeted: dev2484, the other show tests, description_edit, agent instructions and prompt)'
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache folder; no workflow changed
+    - command: vitest docLinks.spec.ts
+      result: passed
+    - command: npm run test:changed, 9 smoke specs
+      result: not_run
+      reason: they run fake agents, which time out in this sandbox; picked only because a string in an agent test changed
+    next: Review
+- date: 2026-12-31T07:14:39.424267+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `lotar show <ID>... --fields` does what "Done when" asks. No findings, no tickets filed.
+
+    - **Read:** `bc902112a` in full, `show.rs` around it, the ticket and its related tickets, and the 5 newer commits on `main`.
+    - **Tried with the built binary:** text, JSON, two tickets plus a missing one (error on stderr, exit 1), and `--fields --brief` (refused, names both options). On this ticket the field lines equal those of the installed `lotar show`, plus `Checkboxes: 7 of 7`.
+    - **Plain `show`:** the field lines moved to their own function unchanged; the other sections are untouched.
+    - **JSON:** every field line has its key in `FIELD_KEYS`.
+    - **Job instructions:** only the `show` line changed. It is reworded but still names every option, and the 2950-character limit test passes.
+    - **Smoke specs:** the 9 that timed out in the fix agent's sandbox pass here, 76 tests.
+    - **Merge with `main` (`cea8eca9f`):** no conflicts.
+    - **Follow-up:** Predicts, Must not change and Check on are there; DEV-2487 holds the check for 2027-01-08.
+  report:
+    checks:
+    - command: 'cargo nextest run (204: dev2484, show, description_edit, instructions, prompt)'
+      result: passed
+    - command: npm run lint, each part incl. zizmor
+      result: passed
+    - command: docLinks.spec.ts
+      result: passed
+    - command: the 9 smoke specs test:changed picks (76 tests)
+      result: passed
+    - command: tests on the result merged with main
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T070334.458Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7edd8f0a4ee0ca01ab8e1a3b2d54f725c7aaa726363ab47826760ec16edb8e2a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33f6649aa521aa9d4f661337d62fc2d85a8750746169ec6132bae43de795caa3
 description: |-
   Agents often need only a ticket's state: after a change, or to see whether another ticket has moved. No `lotar show` option prints just that, so they print the whole ticket and filter it with `grep`. The filter depends on the text layout, also catches comment lines that contain "Status", and hides an error when stderr is dropped.
 
@@ -29,13 +98,13 @@ description: |-
   Proposal: `lotar show <ID>... --fields`, a plain switch as in `lotar task diff --fields`.
 
   ## Done when
-  - [ ] `lotar show <ID> --fields` prints the ID and title line and the field lines `lotar show` prints today (status, priority, type, assignee, reporter, dates, effort, tags, custom fields), in the same layout. It leaves out relationships, description, acceptance criteria, references and comments.
-  - [ ] When the description has checkboxes, one line gives how many are ticked (`Checkboxes: 3 of 5`). Without checkboxes the line is left out.
-  - [ ] Several IDs, old IDs of moved tickets, deleted tickets and tickets of another registered repo work as in plain `lotar show`. An ID that isn't found prints its error on stderr after the other tickets and exits 1.
-  - [ ] `--fields` with `--brief`, `--last` or `--comment` is refused, and the error names the two options.
-  - [ ] `--format json` with `--fields` gives the same fields and the checkbox counts, without the left-out parts.
-  - [ ] Plain `lotar show` and its other options print as before.
-  - [ ] `docs/help/task.md` and the option help describe it, next to the `lotar list 'id:…'` hint. Tests cover text, JSON, several IDs with one missing, and the refused combinations.
+  - [x] `lotar show <ID> --fields` prints the ID and title line and the field lines `lotar show` prints today (status, priority, type, assignee, reporter, dates, effort, tags, custom fields), in the same layout. It leaves out relationships, description, acceptance criteria, references and comments.
+  - [x] When the description has checkboxes, one line gives how many are ticked (`Checkboxes: 3 of 5`). Without checkboxes the line is left out.
+  - [x] Several IDs, old IDs of moved tickets, deleted tickets and tickets of another registered repo work as in plain `lotar show`. An ID that isn't found prints its error on stderr after the other tickets and exits 1.
+  - [x] `--fields` with `--brief`, `--last` or `--comment` is refused, and the error names the two options.
+  - [x] `--format json` with `--fields` gives the same fields and the checkbox counts, without the left-out parts.
+  - [x] Plain `lotar show` and its other options print as before.
+  - [x] `docs/help/task.md` and the option help describe it, next to the `lotar list 'id:…'` hint. Tests cover text, JSON, several IDs with one missing, and the refused combinations.
 tags:
 - spare
 - fix-retried
@@ -76,4 +145,56 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7edd8f0a4ee0ca01ab8e1a3b2d54f725c7aaa726363ab47826760ec16edb8e2a
+- at: 2026-12-31T06:45:51.558454+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-31T06:45:53.503695+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2487"]}'
+- at: 2026-12-31T06:46:05.192669+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2468","DEV-2477"]}'
+- at: 2026-12-31T06:46:59.882794+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry'
+- at: 2026-12-31T06:47:01.755981+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2485"]}'
+- at: 2026-12-31T07:03:52.189540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33f6649aa521aa9d4f661337d62fc2d85a8750746169ec6132bae43de795caa3
+- at: 2026-12-31T07:14:46.901269+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, fix-retried
+    new: spare, fix-retried, review-passed
+- at: 2026-12-31T07:14:50.100819+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry'
+    new: '@merge'
+  - field: tags
+    old: spare, fix-retried, review-passed
+    new: spare, fix-retried
 fix_provider: claude

@@ -1,16 +1,19 @@
 title: 'config init: --states ''[Todo,Done'' or --tags ''["ok"'' saves names such as ''[Todo'''
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T05:11:38.664644+00:00
-modified: 2026-12-31T06:35:06.330048+00:00
+modified: 2026-12-31T07:06:37.043761+00:00
 relationships:
   depends_on:
   - DEV-2462
+  blocks:
+  - DEV-2489
   related:
   - DEV-2462
+  - DEV-2489
 comments:
 - date: 2026-12-31T05:20:37.074406+00:00
   author: claude
@@ -22,9 +25,66 @@ comments:
     - The description now has the plan, and "Done when" also covers readable lists, a flag given twice, an empty value and `--global`.
     - Next: when DEV-2462 is done, write the failing test, then make the change in `args/config.rs` and `init/mod.rs`.
     - Checks not run: nothing changed in the worktree.
+- date: 2026-12-31T06:47:46.772660+00:00
+  author: claude
+  text: |-
+    `config init` now refuses a broken list such as `--states '[Todo,Done'` and writes nothing.
+
+    - **Refused:** a value of `--states`, `--types`, `--priorities` or `--tags` that starts with `[` or `{` and isn't a readable list, also with `--dry-run` and `--global`. The error names the flag: `--states must be a list such as [a, b] or a, b`.
+    - **New:** a readable list (`--states '[Todo, Done]'`) is read as a list, by the same `field_kinds` functions as `config set`.
+    - **Unchanged:** comma text, a repeated flag and empty values. I compared the old and new program on 24 such calls: same result.
+    - **Difference from the plan:** only values starting with `[` or `{` go through `field_kinds`. For all values, it would have changed how `--tags` treats spaces and empty entries.
+    - **Test:** `dev2467_init_unreadable_list_test.rs`; its two tests for the new behaviour failed before the fix. `docs/help/config.md` and the flags' help text are updated.
+    - **Not run here:** `dev503_harness_jobs_test::a_continue_job_whose_agent_refuses_initialize_fails_and_keeps_the_session` and `dev510_t3_session_test::a_new_thread_takes_the_profiles_thread_name_with_the_tickets_templates_filled_in` need `/tmp/harnessmux-*`, which the sandbox refuses.
+    - **Commit:** none yet, signing is refused here; lotar commits the worktree when the job ends. I fast-forwarded the branch to `main` at `aa1b31184` to get DEV-2462.
+    - **Found:** `--tags 'High, Low'` keeps the space, so the tag can't be used; filed as its own ticket, related to this one.
+  report:
+    checks:
+    - command: cargo nextest run (dev2467, dev2462, init, help, docs, template, wizard)
+      result: passed
+      reason: 186 of 188; the 2 others start agents, which the sandbox refuses
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint, all parts except zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses ~/.cache/uv; no workflow file changed
+    next: 'Merge: the full suites run there'
+- date: 2026-12-31T07:06:23.392671+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `config init` refuses a broken list, names the flag and writes nothing; every "Done when" point holds. No blocking findings, no new tickets.
+
+    - **Read:** the diff of `7eb5611dc`, `field_kinds` and its parsers, this ticket, DEV-2462 and DEV-2489. `main` hasn't changed the touched files since the branch point.
+    - **Tried in scratch projects, installed `0.18.0-next.116` against the branch's build:**
+      - `--states '[Todo,Done' --tags '["ok"'` and `--global --states '{a: b}'`: the old build saves the broken names, the new one refuses them and writes no file.
+      - `--states '[Todo, Done]' --states Review` gives `Todo`, `Done`, `Review`.
+      - `'Todo, Done'`, `'Todo,'` and `--tags=` behave the same in both builds.
+    - **Tests that start agents:** the 2 the fix agent's sandbox refused pass here.
+    - **Failing test before the fix:** I didn't rerun the new tests on the old code; the old build shows the bug.
+    - **Difference from the plan is fine:** only values starting with `[` or `{` use the shared parser, so comma text stays as it was, as the ticket asks.
+    - **To know:** `--states '[]'` is now refused, as an empty list; `--tags '[]'` saves an empty tag list. Before, both saved the name `[]`.
+    - **Changed on a ticket:** [DEV-2489](https://lotar.pyxzl.net/task/DEV-2489) (spaces in `--tags`) now depends on this one, because it changes the same new code.
+  report:
+    checks:
+    - command: cargo nextest run (dev2467, dev2462, init, help, docs, template, wizard; 188 tests)
+      result: passed
+    - command: npm run lint (its steps, run in parallel, zizmor included)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T064903.801Z-42
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c2a2e41b1e7fc41b187cceea6381fae50faee4d5588eb8682c56aa5f4338e4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d952aa2077255d75a25075e538a9c434e47d2a3738b10fb0a45cfa902c2b3e2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae355527a21d4f881b820f9174e81b568cad924df46e23e5f73c13bb8d1cb608d
 description: |-
   Found while working on DEV-2462, which refuses such values in `config set`, `--config` and `LOTAR_*`. `config init` has its own list flags, split at commas by the argument parser, so they don't pass that check.
 
@@ -39,11 +99,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `--states`, `--types`, `--priorities` and `--tags` of `config init` refuse a value that starts with `[` or `{` and isn't a readable list, name the flag and show an accepted form; nothing is written, also with `--dry-run` and `--global`.
-  - [ ] A readable YAML/JSON list (`--states '[Todo, Done]'`) is read as a list, as in `config set`.
-  - [ ] Comma text works as before, also with a flag given twice (`--states A --states B`: both apply). An empty value (`--states=`) behaves as it does today; check that before the change.
-  - [ ] `docs/help/config.md` says a YAML/JSON list is accepted there.
-  - [ ] A test covers it and failed before the fix.
+  - [x] `--states`, `--types`, `--priorities` and `--tags` of `config init` refuse a value that starts with `[` or `{` and isn't a readable list, name the flag and show an accepted form; nothing is written, also with `--dry-run` and `--global`.
+  - [x] A readable YAML/JSON list (`--states '[Todo, Done]'`) is read as a list, as in `config set`.
+  - [x] Comma text works as before, also with a flag given twice (`--states A --states B`: both apply). An empty value (`--states=`) behaves as it does today; check that before the change.
+  - [x] `docs/help/config.md` says a YAML/JSON list is accepted there.
+  - [x] A test covers it and failed before the fix.
 tags:
 - spare
 history:
@@ -111,4 +171,71 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d952aa2077255d75a25075e538a9c434e47d2a3738b10fb0a45cfa902c2b3e2
+- at: 2026-12-31T06:47:43.123435+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2489"]}'
+- at: 2026-12-31T06:47:44.707508+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:47:45.138135+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:47:45.617727+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:47:46.064999+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:47:46.474826+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:48:10.435052+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T06:51:12.095012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae355527a21d4f881b820f9174e81b568cad924df46e23e5f73c13bb8d1cb608d
+- at: 2026-12-31T07:06:15.668377+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2489"]}'
+- at: 2026-12-31T07:06:33.954953+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T07:06:37.043761+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

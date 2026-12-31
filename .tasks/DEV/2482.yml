@@ -1,16 +1,56 @@
 title: 'Spare pass (2026-12-29, round 40): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix-retry'
 created: 2026-12-31T05:41:25.193310+00:00
-modified: 2026-12-31T06:33:25.718659+00:00
+modified: 2026-12-31T06:58:47.281749+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2490
+  - DEV-123
 comments:
 - date: 2026-12-31T06:33:25.718659+00:00
   author: automation
   text: The fix agent's job job-20261231T063309.238Z-27 failed (lotar agent logs job-20261231T063309.238Z-27); @fix-retry retries it on branch .
+- date: 2026-12-31T06:57:56.483179+00:00
+  author: claude
+  text: |-
+    One small Sprints page bug filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2490** (Bug, Low): a copy key (Alt, Ctrl or Cmd) pressed and released while dragging a ticket still copies it to the other sprint instead of moving it. Reproduced with a throwaway spec on `view/composables/useCopyModifier.ts` (removed), not by hand in a browser.
+    - **API against `docs/openapi.json`** (inconclusive last round): the query parameters of every route registered with `register_read` match. Five other GET routes (`tasks/list`, `tasks/export`, `insights`, and both backlogs) and the request bodies were not compared.
+    - **Also read, no other bug filed:** board swimlanes, saved filters, ticket comments, most of the sync remote dialog. About 25 CLI calls in a scratch project: no bug.
+    - **Security:** 0 open Dependabot, code scanning and secret scanning alerts.
+    - **Dependencies for the monthly pass:** `jsdom`, `knip`, `vue-router`, `vue-tsc`, `mermaid` 13 (major). TypeScript 7 waits in DEV-123. Cargo updates were not checked.
+    - **CI on main:** no failure in the latest 40 runs.
+    - **Left alone:** `npx knip` lists 8 unused exported types; `main` has 6 commits that are only on this Mac; merged branch `agent/DEV-1471` can be deleted.
+    - **Not covered:** the UI in a browser, test coverage, real Jira or GitHub sync, agent jobs.
+
+    Filed: DEV-2490
+  report:
+    checks:
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 2 moderate, glob and js-beautify, already known, monthly pass
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: 2 findings, 6 unpushed commits on main and merged branch agent/DEV-1471
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: checks were run directly
+    next: None here; DEV-2490 waits for the planner
+  job: job-20261231T064718.782Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acebada336c80cefb9c4ba07e1ae1ed7c61ceaa742908562197b4073d2cb13195
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -23,7 +63,6 @@ description: |-
 tags:
 - spare-pass
 - spare
-- fix-retried
 custom_fields:
   finding: spare-pass:2026-12-29:repo:@localtaskrepo_lotar:40
   provider: claudeAgent
@@ -58,4 +97,39 @@ history:
   - field: tags
     old: spare-pass, spare
     new: spare-pass, spare, fix-retried
+- at: 2026-12-31T06:47:48.911693+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:47:52.723377+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acebada336c80cefb9c4ba07e1ae1ed7c61ceaa742908562197b4073d2cb13195
+- at: 2026-12-31T06:51:19.894492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2490"]}'
+- at: 2026-12-31T06:57:57.222580+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-31T06:58:39.370749+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-retry'
+- at: 2026-12-31T06:58:47.281749+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass, spare, fix-retried
+    new: spare-pass, spare
 fix_provider: claude

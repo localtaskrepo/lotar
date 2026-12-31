@@ -1,0 +1,61 @@
+title: A job whose worktree setup failed leaves a half-made worktree, and the next job is told its cloned ticket files are unfinished work
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T06:46:14.970425+00:00
+modified: 2026-12-31T06:47:37.326705+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2486
+  - DEV-1523
+  - DEV-1854
+  - DEV-2485
+description: |-
+  A new job worktree gets its ticket files as clones from the main checkout, then git overwrites the ones that differ. When git fails in between and the cleanup fails too, the half-made worktree stays. The next job takes the clones for changes an earlier job left, saves them in a commit and tells its agent they "can be unfinished work". The agent then has to inspect files nobody edited.
+
+  ## Found
+
+  DEV-2485, 2026-12-31 (UTC):
+
+  - 06:32: `job-20261231T061905.262Z-16` failed with `Worktree setup failed: IO error: Resource temporarily unavailable (os error 35)`. No agent started.
+  - 06:43: the retry `job-20261231T063302.573Z-31` logged `Restored 2117 tracked files missing from the worktree` and moved "uncommitted changes from before this job" to `d85be1551226`.
+  - That commit holds 14 files, all in `.tasks/DEV/`. The one I opened (`2458.yml`) has an older state of the ticket than the branch (`Merging` instead of `Done`).
+  - Seen once: 2 job briefs in the last day's 513 Claude and two days' 207 Codex session files named leftover changes; the other (DEV-1523, `Cargo.lock`) was a different case.
+
+  Cause, from reading the code and the logs, not reproduced: `add_worktree` in `crates/lotar-agent/src/services/agent_job_service/build_root.rs` runs `git worktree remove --force` when `check_out_over_clones` fails, but ignores that command's result. With error 35 no git command could start, so the removal probably failed as well. `settle_left_changes` (`left_changes.rs`) can't tell clones from an agent's edits.
+
+  DEV-2486 is about error 35 itself (retry or don't count the failure). This ticket is about what stays behind when setup fails for any reason. Read its branch first: both may change `add_worktree`.
+
+  ## Done when
+
+  - [ ] A test makes the checkout over the clones fail and the `git worktree remove` after it fail too. The ticket's next job then starts with files equal to its branch, no commit under `refs/lotar/left/` and no "Uncommitted changes from before this job" text in its prompt.
+  - [ ] Changes an agent did leave in a worktree whose setup finished are still kept and named, as DEV-1854 made it (its tests pass unchanged).
+  - [ ] A removal that fails is named in the failed job's log, with the worktree's path.
+  - [ ] The repo's checks pass.
+tags:
+- spare
+history:
+- at: 2026-12-31T06:46:47.589719+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523","DEV-1854","DEV-2485"]}'
+- at: 2026-12-31T06:46:49.981878+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T06:47:36.892958+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T06:47:37.326705+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

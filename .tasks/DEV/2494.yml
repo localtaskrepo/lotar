@@ -1,0 +1,50 @@
+title: An agent start refused at the process limit (os error 35) still fails the job at once
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T07:18:40.735670+00:00
+modified: 2026-12-31T07:20:40.348554+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2486
+  related:
+  - DEV-2486
+description: |-
+  ## Found
+
+  DEV-2486 makes worktree setup, merge steps and end rules wait up to 10 minutes for a free process. The start of the agent itself goes through harnessmux and doesn't wait (stated in that ticket's fix comment; not reproduced).
+
+  So when the process limit is reached between setup and the agent's start, the job still fails at once with os error 35 and uses up a step of the retry chain (fix, fix-retry, ...).
+
+  ## Done when
+
+  - [ ] A job whose agent start is refused with `EAGAIN` waits and tries again under the same limit as the setup; a test covers it.
+  - [ ] If the change belongs in harnessmux, a ticket there is linked.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-31T07:18:45.061735+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T07:20:24.958237+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-31T07:20:25.604482+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T07:20:40.348554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2486"]}'

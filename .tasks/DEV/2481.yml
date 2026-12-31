@@ -1,11 +1,11 @@
 title: 'Web sprint form: a length such as 1,5d or -2w is read in part and saves a wrong end date without a message'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@merge'
 created: 2026-12-31T05:40:42.032539+00:00
-modified: 2026-12-31T06:33:07.440243+00:00
+modified: 2026-12-31T07:14:02.868049+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -14,6 +14,68 @@ comments:
 - date: 2026-12-31T06:33:07.440243+00:00
   author: automation
   text: The fix agent's job job-20261231T063303.998Z-26 failed (lotar agent logs job-20261231T063303.998Z-26); @fix-retry retries it on branch .
+- date: 2026-12-31T06:59:40.740629+00:00
+  author: claude
+  text: |-
+    The sprint form now takes a length only when the whole text is one. `1,5d`, `-2w`, `2w foo` and `3x 2d` set no end, and saving sends the text so the server's error shows.
+
+    - **Parsing:** `parseDurationParts` in `view/utils/sprintPlanning.ts` refuses text with anything left over.
+    - **Typing key by key:** `2w foo` starts as a valid `2w`, which sets an end. Once the text stops being a length, the form puts back the end from before (yours, the sprint's, or none). Same for create and edit (`view/composables/useSprintForm.ts`).
+    - **Also fixed:** the form rewrote the length while you typed: `14 d` became `2w`, so typing `14 days` ended as `2ways`. The text now stays as typed; changing a date still rewrites it.
+    - **Side effect:** the grace period behind the "Start overdue" badge uses the same parser, so an unreadable one such as `1,5d` in an old sprint file no longer counts. The server already reads it that way.
+    - **Docs:** `docs/help/sprints.md` says which lengths the web form takes.
+    - **Tests:** all lengths on the ticket, typed key by key, for create and edit. The smoke spec has new steps for `1,5d` and `2w foo`, not run yet: no browser in this sandbox.
+    - **Overlap with main:** none, merges cleanly.
+    - No commit hash: this sandbox can't sign, so lotar commits the staged work when the job ends.
+  report:
+    checks:
+    - command: npx vitest run view/__tests__/sprintPlanning.spec.ts (before the fix)
+      result: failed
+      reason: 24 new cases fail, as intended
+    - command: npm run test:changed, UI unit part
+      result: passed
+    - command: npm run test:changed, smoke part
+      result: not_run
+      reason: the sandbox stops the browser, all 79 failures are browserType.launch
+    - command: npm run lint
+      result: passed
+      reason: all parts except zizmor
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox blocks uv's folders; no workflow file changed
+    next: Review; the merge runs the smoke suite, with the new steps in ui.sprint-form-dates.smoke.spec.ts
+- date: 2026-12-31T07:13:47.128262+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The form now takes a length only when the whole text is one, and all six "Done when" points hold in `2b18ab738`. No findings, no tickets filed.
+
+    - **Browser:** the new smoke steps for `1,5d` and `2w foo`, which the fix agent couldn't run, pass here: no end is set and the server's error shows.
+    - **Failing test first:** the new spec against main's two source files gives 24 failures, as the fix agent said; all 54 tests pass on the branch.
+    - **Your own end stays:** I read all three watchers in `view/composables/useSprintForm.ts`. Unreadable text brings back the end from before, for create and edit.
+    - **`14 days` typing fix:** beyond the ticket's text, but needed. Without it the listed lengths can't be typed key by key.
+    - **"Start overdue" badge:** an unreadable grace period no longer counts there. The server ignores it too (`sprint_status.rs`), as claimed.
+    - **Docs:** the new paragraph in `docs/help/sprints.md` matches the code.
+    - **Screenshots:** none needed; no page, component or style changed.
+    - **Main:** merges without conflicts.
+  report:
+    checks:
+    - command: npx vitest run view/__tests__/sprintPlanning.spec.ts
+      result: passed
+    - command: UI unit specs that mention sprints (85 files, 1733 tests)
+      result: passed
+    - command: 'smoke: the 11 ui.*sprint* specs'
+      result: passed
+    - command: npm run lint:frontend, lint:js, prettier on the changed files
+      result: passed
+    - command: Rust lint and zizmor
+      result: not_run
+      reason: no Rust or workflow file changed
+  job: job-20261231T070603.057Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d9f463d091c62f695e68fc2b3046e751512ba50b006f77ae8964dae20772cc3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08597e64a4fa5284f3f13f9e62c2be15e1851fe9314d81b877a3284d3d8654fe
 description: |-
   The web sprint form accepts lengths the server and CLI refuse, reads only part of the text, and saves an end date the user didn't ask for, without a message.
 
@@ -33,12 +95,12 @@ description: |-
   - Keep: the form itself writes lengths such as `2w 1d 2h` from the dates, and `view/__tests__/sprintPlanning.spec.ts` expects `1d 6 hours`, `90 minutes` and `27d 6h` to parse. `1.5d` gives 36 hours today, which is what it says.
 
   ## Done when
-  - [ ] Failing tests come first for the four rows above.
-  - [ ] A length counts only when the whole text is number and unit pairs. Otherwise the form sets no end from it, and saving sends the text so the server's message shows.
-  - [ ] An end the user typed is not changed or lost when the length text is no length.
-  - [ ] Creating and editing a sprint both behave this way.
-  - [ ] `2w`, `2W`, `10d`, `1.5d`, `2w 1d 2h`, `1d 6 hours`, `90 minutes` and `27d 6h` give the same end as today.
-  - [ ] `docs/help/sprints.md` says which lengths the web form takes, if that differs from the CLI.
+  - [x] Failing tests come first for the four rows above.
+  - [x] A length counts only when the whole text is number and unit pairs. Otherwise the form sets no end from it, and saving sends the text so the server's message shows.
+  - [x] An end the user typed is not changed or lost when the length text is no length.
+  - [x] Creating and editing a sprint both behave this way.
+  - [x] `2w`, `2W`, `10d`, `1.5d`, `2w 1d 2h`, `1d 6 hours`, `90 minutes` and `27d 6h` give the same end as today.
+  - [x] `docs/help/sprints.md` says which lengths the web form takes, if that differs from the CLI.
 tags:
 - web
 - spare
@@ -68,5 +130,53 @@ history:
     new: '@fix-retry'
   - field: tags
     old: web, spare
+    new: web, spare, fix-retried
+- at: 2026-12-31T06:47:44.200528+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:47:48.329695+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d9f463d091c62f695e68fc2b3046e751512ba50b006f77ae8964dae20772cc3
+- at: 2026-12-31T06:59:40.459861+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-31T07:00:29.213855+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry'
+- at: 2026-12-31T07:06:34.723692+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08597e64a4fa5284f3f13f9e62c2be15e1851fe9314d81b877a3284d3d8654fe
+- at: 2026-12-31T07:13:55.480128+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried
+    new: web, spare, fix-retried, review-passed
+- at: 2026-12-31T07:14:02.868049+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry'
+    new: '@merge'
+  - field: tags
+    old: web, spare, fix-retried, review-passed
     new: web, spare, fix-retried
 fix_provider: claude

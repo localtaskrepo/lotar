@@ -1,0 +1,44 @@
+title: 'Web entry chunk is above the 520 kB size limit again: 544 kB'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T07:26:20.674780+00:00
+modified: 2026-12-31T07:26:48.855951+00:00
+relationships:
+  related:
+  - DEV-1084
+  - DEV-2474
+  - DEV-992
+description: |-
+  Found while working on DEV-2474 (on its branch, based on `main` at `cea8eca9f`; that change adds only a few lines).
+
+  `npm run -s build:smoke` prints: `[plugin lotar-chunk-size-guard] assets/index-D5CftGn5.js is 543.82 kB, above the 520 kB limit (DEV-274)`. DEV-992 and DEV-1084 fixed the same warning before.
+
+  ## Done when
+
+  - [ ] What grew the entry chunk since DEV-1084 is named in a comment.
+  - [ ] The build prints no chunk size warning, without raising the limit.
+tags:
+- health
+- spare
+custom_fields:
+  finding: chunk-size:web-entry
+history:
+- at: 2026-12-31T07:26:21.942879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2474","DEV-992"]}'
+- at: 2026-12-31T07:26:48.634602+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T07:26:48.855951+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

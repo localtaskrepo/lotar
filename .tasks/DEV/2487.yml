@@ -1,0 +1,22 @@
+title: Check that agents use lotar show --fields instead of grepping lotar show
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-31T06:45:52.314674+00:00
+due_date: 2027-01-08
+relationships:
+  depends_on:
+  - DEV-2484
+  related:
+  - DEV-2479
+description: |-
+  DEV-2484 added `lotar show --fields` and named it in the built-in job instructions and the `lotar-workflow` skill. Whether agents use it can only be seen in later sessions.
+
+  Before (24 hours before 2026-12-31 06:15 UTC): 122 of 491 Claude sessions, 311 times `lotar show … | grep` or `rg` for `Status`.
+
+  ## Done when
+  - [ ] The same count over 24 hours, taken once the installed lotar has `--fields`, is commented here with the number of `--fields` uses.
+  - [ ] If the greps did not drop clearly, the comment says why and proposes the next step. Otherwise the ticket is closed.
+tags:
+- waits

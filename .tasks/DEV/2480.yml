@@ -1,11 +1,11 @@
 title: 'Web UI: Enter that confirms a Japanese, Chinese or Korean word also submits the search box, tag editor and other fields'
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@triage'
 created: 2026-12-31T05:40:37.819558+00:00
-modified: 2026-12-31T06:32:28.008302+00:00
+modified: 2026-12-31T06:57:09.490907+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -14,6 +14,53 @@ comments:
 - date: 2026-12-31T06:32:28.008302+00:00
   author: automation
   text: The fix agent's job job-20261231T063207.243Z-24 failed (lotar agent logs job-20261231T063207.243Z-24); @fix-retry retries it on branch .
+- date: 2026-12-31T06:57:05.316606+00:00
+  author: claude
+  text: |-
+    Enter that confirms a Japanese, Chinese or Korean word no longer submits any field in the web UI. Screenshots and browser tests are still missing.
+
+    - **One shared check:** `isComposingKey` in `view/utils/inputComposition.ts`, also used by the two places that had their own.
+    - **Safari:** it can send the confirming Enter after composition ended, so the check also accepts `keyCode` 229 ([WebKit bug 165004](https://bugs.webkit.org/show_bug.cgi?id=165004), [Chrome guide](https://developer.chrome.com/docs/modern-web-guidance/guides/forms/ime-safe-enter-submit)). `keyCode` is deprecated, so that line has a lint exception with its reason.
+    - **Also fixed, found by the search:** chip lists in settings, assignee search, command palette arrows, Ctrl/Cmd+Enter in the comment editor.
+    - **Escape while composing** no longer closes the dialog, filter panel or open menu around the field.
+    - **Behaviour change:** chip lists now act when Enter or Escape is pressed, not released. After a confirming Enter, the release looks like a normal one.
+    - **Tests:** `view/__tests__/inputComposition.spec.ts` has 13 cases, each with both kinds of composing key. All 26 failed on the old code and pass now. Not tried with a real input method.
+    - **Overlap with main:** none. The work is uncommitted; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: vitest view/__tests__/inputComposition.spec.ts
+      result: passed
+    - command: npm run test:changed (UI unit part, 1650 tests)
+      result: passed
+    - command: npm run test:changed (smoke part)
+      result: not_run
+      reason: 'no browser starts in the sandbox (sandbox_apply: Operation not permitted); 184 of 187 failed'
+    - command: lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: lint:backend, lint:fmt, lint:workflows
+      result: not_run
+      reason: no Rust or workflow change
+    - command: ui-review screenshots
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: Take the ui-review screenshots and run the smoke specs where a browser starts, then the review
+- date: 2026-12-31T06:57:06.037014+00:00
+  author: claude
+  text: |-
+    DEV-2480's fix is done, but the ui rule wants before/after screenshots and no browser starts in this sandbox (Chromium: 'sandbox_apply: Operation not permitted'). Where should the screenshots and smoke specs run?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - no-shots: Review without screenshots, as no layout or style changed
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: no-shots
+      label: Review without screenshots, as no layout or style changed
+    recommended: normal-instance
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca2a0218ab2c12d3da6bd7703ee84606adc5e0944e488906d5037e10ca73a81a
 description: |-
   In the web UI, the Enter that confirms a word in a Japanese, Chinese or Korean input method also submits the field. The half-typed text is searched for or saved as a tag.
 
@@ -32,15 +79,18 @@ description: |-
   - Safari may send the confirming Enter after composition ends, with `isComposing` false and `keyCode` 229. Check this against browser docs before choosing the test.
 
   ## Done when
-  - [ ] Failing tests come first: a composing Enter in the search box emits nothing, and in the tag dialog adds no tag.
-  - [ ] In every field listed above, Enter, Tab, Escape and arrow keys pressed during composition are left to the input method: nothing is submitted, picked, closed or prevented.
-  - [ ] After composition ends, the next Enter works as today in each field.
-  - [ ] The check lives in one shared helper, also used by the places that already have it.
-  - [ ] Other text fields in `view/` that act on Enter have been searched for and follow the same rule.
+  - [x] Failing tests come first: a composing Enter in the search box emits nothing, and in the tag dialog adds no tag.
+  - [x] In every field listed above, Enter, Tab, Escape and arrow keys pressed during composition are left to the input method: nothing is submitted, picked, closed or prevented.
+  - [x] After composition ends, the next Enter works as today in each field.
+  - [x] The check lives in one shared helper, also used by the places that already have it.
+  - [x] Other text fields in `view/` that act on Enter have been searched for and follow the same rule.
 tags:
 - web
 - spare
 - fix-retried
+- ui
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T05:40:47.237462+00:00
   actor: claude
@@ -67,4 +117,75 @@ history:
   - field: tags
     old: web, spare
     new: web, spare, fix-retried
+- at: 2026-12-31T06:46:12.451521+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T06:46:15.101162+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca2a0218ab2c12d3da6bd7703ee84606adc5e0944e488906d5037e10ca73a81a
+- at: 2026-12-31T06:57:01.518909+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:57:02.091201+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:57:02.771726+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:57:03.240904+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:57:03.778441+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:57:04.285269+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried
+    new: web, spare, fix-retried, ui
+- at: 2026-12-31T06:57:04.984037+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T06:57:07.292887+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix-retry'
+    new: mallox
+- at: 2026-12-31T06:57:08.846712+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried, ui
+    new: web, spare, fix-retried, ui, triage-start
+- at: 2026-12-31T06:57:09.490907+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: web, spare, fix-retried, ui, triage-start
+    new: web, spare, fix-retried, ui
 fix_provider: claude

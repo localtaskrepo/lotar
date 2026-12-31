@@ -1,11 +1,10 @@
 title: 'Task panel: failed and no-op sprint changes on a saved ticket have no tests'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T05:18:13.256790+00:00
-modified: 2026-12-31T06:18:33.576349+00:00
+modified: 2026-12-31T06:41:18.424784+00:00
 effort: 1.68pt
 relationships:
   blocks:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-2466
   - DEV-2476
+  - DEV-2472
+  - DEV-1523
 comments:
 - date: 2026-12-31T05:39:36.178515+00:00
   author: claude
@@ -78,6 +79,51 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T061352.279Z-11
+- date: 2026-12-31T06:39:09.402485+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2470` is in `main`.
+
+    - Rebased `agent/DEV-2470` onto `main` (`5a096a5358e2`): `bcd12c59de33`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `bcd12c59de33`: https://github.com/localtaskrepo/lotar/actions/runs/52915031644
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2470` onto `main` (`108398b61cf6`): `455af6eb38a0`
+    - The CI run passed on `bcd12c59de33`, and the rebase onto `main` was clean: `455af6eb38a0` landed without a new run
+    - Fast-forwarded `main` to `455af6eb38a0`
+    - Amended the pending `.tasks` changes into the merged commit: `cea8eca9f9ea`
+    - `main` stays unpushed: DEV-2472 is still being worked on; its merge pushes these commits:
+    ```
+    cea8eca9f DEV-2470 Task panel: failed and no-op sprint changes on a saved ticket have no tests
+    108398b61 DEV-2477 lotar task reference list: print a ticket's references with file paths, so agents stop cutting attachment names out of lotar show
+    12c5cc671 DEV-2464 Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses
+    383f7035d DEV-2464 Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses
+    aa1b31184 DEV-2468 Dependencies page: Enter on text shaped like an ID, such as utf-8, opens a missing ticket instead of searching
+    b1d389a16 DEV-2472 lotar task timeline can't show only the newest events, so agents cut it with tail in the middle of a comment
+    ```
+  report:
+    commits:
+    - hash: cea8eca9f
+      what: 'DEV-2470 Task panel: failed and no-op sprint changes on a saved ticket have no tests'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52915031644, on `bcd12c59de33` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52915031644, on `bcd12c59de33` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52915031644, on `bcd12c59de33` before a clean rebase'
+- date: 2026-12-31T06:41:07.699023+00:00
+  author: automation
+  text: DEV-2470 is on main (`@localtaskrepo/lotar` at `cea8eca9f`, `step lotar` at `cea8eca9f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cea8eca9f9ea49be70506ad063a199c047270c6d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60ddd79dc28a9cfbd5d345391cc5e1ff733d1b568e9b9d885ea869cd08cd7bc5
 - attachment: task-panel-after-dark-1440.5dcb8ad6ced4a8c2c84b6f161e1de797.png
@@ -93,6 +139,8 @@ references:
 - attachment: task-panel-before-light-1920.906c586f98f6f61a1e2494f7fedf5f32.png
 - attachment: task-panel-before-light-390.9f813ec310382c6983262439c49614d3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae338cef9044051952533a3831c3435131b506d5453cad310c5cb5e5c853c09c4
+releases:
+- 34
 description: |-
   **Gap.** Changing a ticket's sprint from the task panel is tested only when it works (`ui.sprints.smoke.spec.ts`, `ui.sprint-task-create.smoke.spec.ts`) or for a ticket that isn't created yet (`TaskPanel.createSprints.spec.ts`). No unit or smoke test covers what the panel does when the request fails, changes nothing, or the refresh afterwards fails.
 
@@ -201,5 +249,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-31T06:39:10.211162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2472"]}'
+- at: 2026-12-31T06:39:12.789708+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-31T06:41:07.317061+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T06:41:08.028949+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T06:41:08.892135+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-31T06:41:09.822878+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T06:41:18.085167+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T06:41:18.424784+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

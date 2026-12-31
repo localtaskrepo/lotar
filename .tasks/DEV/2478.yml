@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T05:39:09.694748+00:00
-modified: 2026-12-31T06:17:49.764694+00:00
+modified: 2026-12-31T06:47:01.755849+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -12,6 +13,7 @@ relationships:
   related:
   - DEV-2473
   - DEV-2479
+  - DEV-2485
 description: |-
   A UI ticket carries a full screenshot set, often over 100 files, and `lotar show` prints each stored name with its 32-character hash: once under References, and again as a link in the comment that shows it. Agents pay for this in every read, and some filter it out with `grep -v attachment`, which also drops the text on those lines.
 
@@ -31,6 +33,8 @@ description: |-
   - [ ] Plain `lotar show <ID>` and `--format json` print everything as today, also when combined with these options for JSON.
   - [ ] `docs/help/task.md` and the option help describe it; tests cover 5 and 6 attachments, several tickets in one call, and links in code.
   - [ ] The closing comment gives the size of `lotar show G-545 --brief` and `--comment 1` before and after.
+tags:
+- spare
 history:
 - at: 2026-12-31T05:39:14.593062+00:00
   actor: claude
@@ -42,3 +46,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2479"]}'
+- at: 2026-12-31T06:44:42.864155+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T06:44:43.384617+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T06:47:01.755849+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2485"]}'

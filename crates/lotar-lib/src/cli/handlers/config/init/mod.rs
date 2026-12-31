@@ -15,10 +15,11 @@ use std::path::Path;
 use super::ConfigHandler;
 use super::validate::render_finding;
 use crate::config::candidate::ConfigScope;
+use crate::config::field_kinds;
 use crate::config::lock::with_config_lock;
 use crate::config::manager::ConfigManager;
 use crate::config::resolution::{default_priority_is_set, resolve_project_layers};
-use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
+use crate::config::types::{ConfigError, GlobalConfig, ProjectConfig, ResolvedConfig};
 use crate::config::validation::ConfigValidator;
 use crate::config::validation::errors::ValidationResult;
 use crate::output::OutputRenderer;
@@ -376,31 +377,51 @@ fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> LoTaRResult<InitOverrid
     if let Some(s) = &args.default_status {
         o.default_status = Some(s.parse().map_err(|e| format!("Invalid status: {}", e))?);
     }
-    if !args.states.is_empty() {
-        let mut v = Vec::with_capacity(args.states.len());
-        for s in &args.states {
-            v.push(s.parse::<TaskStatus>().map_err(|e| format!("Invalid status '{}': {}", s, e))?);
-        }
-        o.states = Some(v);
-    }
-    if !args.types.is_empty() {
-        let mut v = Vec::with_capacity(args.types.len());
-        for s in &args.types {
-            v.push(s.parse::<TaskType>().map_err(|e| format!("Invalid type '{}': {}", s, e))?);
-        }
-        o.types = Some(v);
-    }
-    if !args.priorities.is_empty() {
-        let mut v = Vec::with_capacity(args.priorities.len());
-        for s in &args.priorities {
-            v.push(s.parse::<Priority>().map_err(|e| format!("Invalid priority '{}': {}", s, e))?);
-        }
-        o.priorities = Some(v);
-    }
-    if !args.tags.is_empty() {
-        o.tags = Some(args.tags.clone());
-    }
+    o.states = list_flag(
+        "--states",
+        &args.states,
+        |flag, value| Ok(field_kinds::statuses(flag, value)?.values),
+        |s| s.parse::<TaskStatus>().map_err(|e| format!("Invalid status '{}': {}", s, e)),
+    )?;
+    o.types = list_flag(
+        "--types",
+        &args.types,
+        |flag, value| Ok(field_kinds::types(flag, value)?.values),
+        |s| s.parse::<TaskType>().map_err(|e| format!("Invalid type '{}': {}", s, e)),
+    )?;
+    o.priorities = list_flag(
+        "--priorities",
+        &args.priorities,
+        |flag, value| Ok(field_kinds::priorities(flag, value)?.values),
+        |s| s.parse::<Priority>().map_err(|e| format!("Invalid priority '{}': {}", s, e)),
+    )?;
+    o.tags = list_flag("--tags", &args.tags, |flag, value| Ok(field_kinds::string_list(flag, value)?.values), |s| Ok(s.to_string()))?;
     Ok(o)
+}
+
+/// The entries of a list flag, which may be given more than once; `None` without it.
+/// A value that starts with `[` or `{` is read as `config set` reads a list, which
+/// refuses an unreadable one; any other text is split at its commas.
+fn list_flag<T>(
+    flag: &str,
+    values: &[String],
+    read_list: impl Fn(&str, &str) -> Result<Vec<T>, ConfigError>,
+    read_entry: impl Fn(&str) -> Result<T, String>,
+) -> LoTaRResult<Option<Vec<T>>> {
+    if values.is_empty() {
+        return Ok(None);
+    }
+    let mut entries = Vec::new();
+    for value in values {
+        if value.trim_start().starts_with(['[', '{']) {
+            entries.extend(read_list(flag, value)?);
+        } else {
+            for entry in value.split(',') {
+                entries.push(read_entry(entry)?);
+            }
+        }
+    }
+    Ok(Some(entries))
 }
 
 /// Translate a raw workflow / template name into its name as `lotar config templates`

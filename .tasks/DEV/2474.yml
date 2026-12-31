@@ -1,16 +1,43 @@
 title: Task panel link detection keeps the closing ' of a quoted address in code, such as curl 'https://…'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-31T05:27:02.845174+00:00
-modified: 2026-12-31T05:27:29.541249+00:00
+modified: 2026-12-31T07:26:44.534030+00:00
 effort: 2.21pt
 relationships:
   depends_on:
   - DEV-2464
   related:
   - DEV-2464
+  - DEV-2495
+comments:
+- date: 2026-12-31T07:26:08.686890+00:00
+  author: claude
+  text: |-
+    Link detection now leaves the quotes around an address in code out of the saved link.
+
+    - Both rows of the ticket give `https://x.test/a`; `https://x.test/it's` stays whole. The new tests failed before the fix.
+    - `view/utils/textLinks.ts`: after an opening `'`, the address ends at the closing one. This also fixes `fetch('https://x.test/a').then(…)` and `['https://…','https://…']`, which gave one broken link.
+    - `view/utils/taskAttachments.ts`: an unpaired `'` at the end of an address is cut, as in `git commit -m 'see https://x.test/a'`. This also applies to links you drop or add by hand. Paired ones stay: `Items('a')`, `?q='a'`.
+    - Not run: the browser spec `perf.budgets.smoke.spec.ts` and `zizmor` (`Operation not permitted` in the sandbox).
+    - No overlap with `main`, and no other running thread in this project. No commit hash: LoTaR commits the change when this job ends.
+  report:
+    checks:
+    - command: npx vitest run view/__tests__/taskAttachments.spec.ts
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: every step passed except zizmor, which the sandbox stops (uv cache and Python folder); no workflow file changed
+    - command: npm run test:changed
+      result: failed
+      reason: 1370 unit tests passed; its one smoke spec, perf.budgets, can't start a browser in the sandbox
+    next: Review; the merge runs lint and smoke outside the sandbox
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8815174e9234a983737c054adc238e5f44b97476443c828cdf53167bef9c7f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba14f071ffd48701a0c6c1a33bc5fd474034208457b2f53770f050bda19a2287
 description: |-
   Found in the review of DEV-2464; `main` before it had the same fault.
 
@@ -25,10 +52,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, in `view/__tests__/taskAttachments.spec.ts`, with both rows; each then gives `https://x.test/a`.
-  - [ ] An address with a `'` inside it, such as `https://x.test/it's`, stays whole.
+  - [x] A failing test comes first, in `view/__tests__/taskAttachments.spec.ts`, with both rows; each then gives `https://x.test/a`.
+  - [x] An address with a `'` inside it, such as `https://x.test/it's`, stays whole.
 tags:
 - web-ui
+- spare
 history:
 - at: 2026-12-31T05:27:20.571353+00:00
   actor: claude
@@ -40,3 +68,55 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2464"]}'
+- at: 2026-12-31T06:44:39.884917+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-31T06:44:40.245455+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T07:21:49.246752+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T07:21:54.884329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8815174e9234a983737c054adc238e5f44b97476443c828cdf53167bef9c7f
+- at: 2026-12-31T07:26:08.105339+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T07:26:08.440406+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T07:26:21.942300+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2495"]}'
+- at: 2026-12-31T07:26:34.758250+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T07:26:44.534030+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba14f071ffd48701a0c6c1a33bc5fd474034208457b2f53770f050bda19a2287
+fix_provider: claude

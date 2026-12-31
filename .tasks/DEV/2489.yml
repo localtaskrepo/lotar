@@ -1,0 +1,53 @@
+title: 'config init --tags ''High, Low'' keeps the spaces and empty entries: the saved tag '' Low'' can''t be used'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T06:47:42.226300+00:00
+modified: 2026-12-31T07:06:15.669741+00:00
+relationships:
+  depends_on:
+  - DEV-2467
+  related:
+  - DEV-2467
+description: |-
+  Found while working on DEV-2467, which kept comma text as it was.
+
+  ## Found
+
+  - `lotar config init --project FF --tags ' High , Low,'` saves the tags `' High '`, `' Low'` and `''`; `config validate` passes.
+  - `lotar add T --project FF --tag Low` then fails: "Tag 'Low' is not allowed in this project."
+  - `config set issue.tags ' High , Low,'` saves `High` and `Low`.
+  - `--tags=` saves one empty tag.
+
+  ## Check
+
+  - `list_flag` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs`: the entry reader for `--tags` keeps the text as it is.
+
+  ## Done when
+
+  - [ ] `config init --tags` trims entries and drops empty ones, as `config set issue.tags` does.
+  - [ ] A test covers it and failed before the fix.
+tags:
+- health
+- spare
+custom_fields:
+  finding: config-init:tags-spaces
+history:
+- at: 2026-12-31T06:48:19.890659+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T06:48:20.426452+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T07:06:15.669741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2467"]}'
