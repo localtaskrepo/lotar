@@ -1,11 +1,11 @@
 title: 'Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-31T05:05:32.990696+00:00
-modified: 2026-12-31T05:40:47.105024+00:00
+modified: 2026-12-31T05:51:41.655964+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -81,6 +81,53 @@ comments:
       reason: ?ids=[1,2] is saved without its closing ]
     next: Keep a closing ] whose [ is in the address, with test rows, then review again
   job: job-20261231T051630.783Z-8
+- date: 2026-12-31T05:50:31.248627+00:00
+  author: claude
+  text: |-
+    Fixed the blocking finding: a plain address keeps a last `]` that has its `[` in the address.
+
+    - **Finding:** `https://x.test/api?ids=[1,2]` is saved whole, alone, before `, and`, in bold and in parentheses. `[see https://x.test/a_b]` still loses its `]`.
+    - **How:** in `markdownAddressSources` (`view/utils/markdown.ts`), when the parser ends an address with a bracket still open, the text right after it is added back. The existing clean-up then removes what doesn't belong.
+    - **More cases of the same fault, also fixed:** `?a[b][c_d]=1`, `?a=[1,[2],3]` and `https://x.test/Washington_(D.C.)`, which lost its `.)`. I found the last one by running about 21,600 generated addresses with matching brackets through the search.
+    - **Tests:** nine new rows in `view/__tests__/taskAttachments.spec.ts`. The six `]` rows I ran against the old code failed there.
+    - **Left as is:** a last `*`, `_`, `~` or `:` of a plain address is cut, as in the rendered description.
+    - Reviewed commit `e63036e3a` was this branch's HEAD. Signing is refused in the sandbox, so the rework is staged on top of it, not amended; lotar commits it when the job ends. No conflict with `main`.
+    - Not tried in a browser (the sandbox starts none).
+  report:
+    checks:
+    - command: vitest related, final code
+      result: passed
+    - command: npm run test:changed, 95 UI unit files (1371 tests), before a last type-only edit
+      result: passed
+    - command: npm run test:changed, perf.budgets smoke spec
+      result: not_run
+      reason: the sandbox blocks the browser
+    - command: 'npm run lint: frontend, js, format, knip and jscpd'
+      result: passed
+    - command: 'npm run lint: Rust, workflow, cargo machete and vulture steps'
+      result: not_run
+      reason: only two TypeScript files changed in this rework
+    next: Review
+- date: 2026-12-31T05:51:08.721162+00:00
+  author: claude
+  text: |-
+    Correction to the checks in my comment above: the unit tests now passed on the final code.
+
+    - The `vitest related` run listed there matched no test files, so it proved nothing.
+    - I ran `npm run test:changed` again on the final code: all 1371 unit tests passed. Only the browser spec could not start in the sandbox.
+  report:
+    checks:
+    - command: npm run test:changed, 95 UI unit files (1371 tests), final code
+      result: passed
+    - command: npm run test:changed, perf.budgets smoke spec
+      result: not_run
+      reason: the sandbox blocks the browser
+    - command: 'npm run lint: frontend, js, format, knip and jscpd, final code'
+      result: passed
+    - command: 'npm run lint: Rust, workflow, cargo machete and vulture steps'
+      result: not_run
+      reason: only two TypeScript files changed in this rework
+    next: Review
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05026ba8ea1ffefc4662dfe0f75caa89c2e1ad24f12b32f473dfc7f83630bfc9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94abe52b71df8a898b2440ac1a495ccfac22adc84ec30708b03ba3ab7680bbec
@@ -188,4 +235,13 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-31T05:51:41.655964+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

@@ -213,3 +213,38 @@ fn lotar_trust_runs_the_runs_it_skipped() {
     env.lotar().arg("trust").assert().success().stdout(predicate::str::contains("skipped while untrusted").not());
     assert_eq!(std::fs::read_to_string(&kept).unwrap().trim(), "TRU-1");
 }
+
+/// DEV-2458: the comment on a skipped run whose program is missing says which
+/// PATH was searched, not its folders: the ticket is shared, they are private.
+#[test]
+fn a_replayed_run_that_cannot_start_keeps_the_path_folders_private() {
+    let env = TrustEnv::new();
+    let mut rules = String::from("automation:\n  rules:\n");
+    for wait in [true, false] {
+        for (name, own_path) in [("inherited", ""), ("own", ", env: { PATH: /sentinel-own }")] {
+            rules += &format!("    - {{ name: {name}-{wait}, on: {{ created: {{ run: {{ command: nosuchprog, wait: {wait}{own_path} }} }} }} }}\n");
+        }
+    }
+    std::fs::write(env.fixtures.tasks_root.join("automation.yml"), rules).unwrap();
+    env.lotar().args(["add", "untrusted", "--project=TRU"]).assert().success();
+
+    let path = format!("/sentinel-inherited:{}", std::env::var("PATH").unwrap_or_default());
+    let trust = env.lotar().env("PATH", path).args(["--format", "json", "trust"]).assert().success().get_output().clone();
+    let json: serde_json::Value = serde_json::from_slice(&trust.stdout).unwrap();
+    let task = std::fs::read_to_string(env.fixtures.tasks_root.join("TRU").join("1.yml")).unwrap();
+    let task: serde_json::Value = serde_yaml_ng::from_str(&task).unwrap();
+    let comments: Vec<&str> = task["comments"].as_array().unwrap().iter().map(|comment| comment["text"].as_str().unwrap()).collect();
+
+    let cwd = env.root().canonicalize().unwrap();
+    for wait in [true, false] {
+        for (name, whose) in [("inherited", "this lotar's"), ("own", "the command's")] {
+            let rule = format!("'{name}-{wait}'");
+            let comment = comments.iter().find(|text| text.contains(&rule)).unwrap_or_else(|| panic!("no comment for {rule}: {comments:?}"));
+            assert!(comment.contains("could not start `nosuchprog` in ") && comment.contains(cwd.file_name().unwrap().to_str().unwrap()), "{comment}");
+            assert!(comment.ends_with(&format!(": `nosuchprog` is not on {whose} PATH")), "{comment}");
+        }
+    }
+    // Beside these, `lotar trust` lists the rules it trusts, with the PATH they set themselves.
+    let shown = format!("{task}{}{}", json["skipped_runs"], String::from_utf8_lossy(&trust.stderr));
+    assert!(!shown.contains("/sentinel-"), "{shown}");
+}

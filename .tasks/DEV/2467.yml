@@ -1,11 +1,11 @@
 title: 'config init: --states ''[Todo,Done'' or --tags ''["ok"'' saves names such as ''[Todo'''
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T05:11:38.664644+00:00
-modified: 2026-12-31T05:20:52.902679+00:00
+modified: 2026-12-31T05:45:56.818263+00:00
 relationships:
   depends_on:
   - DEV-2462
@@ -45,7 +45,6 @@ description: |-
   - [ ] A test covers it and failed before the fix.
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-31T05:17:47.554079+00:00
   actor: claude
@@ -97,4 +96,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-31T05:45:56.818263+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
 fix_provider: claude

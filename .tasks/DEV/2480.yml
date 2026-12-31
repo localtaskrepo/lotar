@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T05:40:37.819558+00:00
-modified: 2026-12-31T05:40:47.237462+00:00
+modified: 2026-12-31T05:41:17.655981+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -34,9 +35,21 @@ description: |-
   - [ ] Other text fields in `view/` that act on Enter have been searched for and follow the same rule.
 tags:
 - web
+- spare
 history:
 - at: 2026-12-31T05:40:47.237462+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.21pt
+- at: 2026-12-31T05:41:17.299035+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web
+    new: web, spare
+- at: 2026-12-31T05:41:17.655981+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

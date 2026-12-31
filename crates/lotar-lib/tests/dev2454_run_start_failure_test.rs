@@ -52,7 +52,7 @@ fn a_run_that_cannot_start_names_the_program_or_the_folder() {
     };
     for suffix in ["", "-async"] {
         let prog = message(&format!("prog{suffix}"));
-        assert!(prog.contains("could not start `nosuchprog` in ") && prog.contains("`nosuchprog` is not on this lotar's PATH ("), "{prog}");
+        assert!(prog.contains("could not start `nosuchprog` in ") && prog.ends_with(": `nosuchprog` is not on this lotar's PATH"), "{prog}");
         let dir = message(&format!("dir{suffix}"));
         assert!(dir.ends_with(&format!("could not start `echo` in {}: the folder doesn't exist", root.join("nosuchdir").display())), "{dir}");
         let noexec = message(&format!("noexec{suffix}"));
@@ -75,6 +75,6 @@ fn a_jobs_log_names_what_its_rules_could_not_start() {
         }
         std::thread::sleep(Duration::from_millis(25));
     };
-    assert!(log.contains("`nosuchprog` is not on this lotar's PATH ("), "{log}");
+    assert!(log.lines().any(|line| line.ends_with(": `nosuchprog` is not on this lotar's PATH")), "{log}");
     assert!(log.contains("nosuchdir: the folder doesn't exist"), "{log}");
 }

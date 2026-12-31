@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T05:40:42.032539+00:00
-modified: 2026-12-31T05:40:52.243555+00:00
+modified: 2026-12-31T05:41:20.621509+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -36,9 +37,21 @@ description: |-
   - [ ] `docs/help/sprints.md` says which lengths the web form takes, if that differs from the CLI.
 tags:
 - web
+- spare
 history:
 - at: 2026-12-31T05:40:52.243555+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.21pt
+- at: 2026-12-31T05:41:20.148565+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web
+    new: web, spare
+- at: 2026-12-31T05:41:20.621509+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -74,6 +74,8 @@ pub(crate) fn shell_command(script: &str) -> Command {
 /// isn't on PATH and a script whose interpreter is missing fail alike, with
 /// "No such file or directory" (DEV-730). `own_path` is the PATH the command's
 /// own environment sets, which the program is looked up on instead of lotar's.
+/// The answer says which PATH that was, not its folders: it reaches tickets
+/// and events, which others read (DEV-2458).
 pub(crate) fn start_failure(program: &str, dir: &Path, own_path: Option<&str>, err: &std::io::Error) -> String {
     if err.kind() != std::io::ErrorKind::NotFound {
         return err.to_string();
@@ -91,7 +93,7 @@ pub(crate) fn start_failure(program: &str, dir: &Path, own_path: Option<&str>, e
         return format!("`{program}` doesn't exist");
     }
     let whose = if own_path.is_some() { "the command's" } else { "this lotar's" };
-    format!("`{program}` is not on {whose} PATH ({})", path.to_string_lossy())
+    format!("`{program}` is not on {whose} PATH")
 }
 
 /// What stops the processes a command left running after it exited, given
@@ -314,9 +316,8 @@ mod tests {
             start_failure(program, cwd, own_path, &command.output().unwrap_err())
         };
 
-        let missing = failure("lotar-no-such-program", dir, None);
-        assert!(missing.starts_with("`lotar-no-such-program` is not on this lotar's PATH ("), "{missing}");
-        assert_eq!(failure("lotar-no-such-program", dir, Some("/nope")), "`lotar-no-such-program` is not on the command's PATH (/nope)");
+        assert_eq!(failure("lotar-no-such-program", dir, None), "`lotar-no-such-program` is not on this lotar's PATH");
+        assert_eq!(failure("lotar-no-such-program", dir, Some("/nope")), "`lotar-no-such-program` is not on the command's PATH");
         assert_eq!(failure("sh", &dir.join("gone"), None), "the folder doesn't exist");
         assert_eq!(failure("./no-such-script", dir, None), "`./no-such-script` doesn't exist");
 
