@@ -768,7 +768,9 @@ pub(super) fn drive_turns(
                 let rest = if reply.streamed { reply.flush() } else { Some(text.clone()) };
                 reply = ReplyStream::default();
                 let last = std::mem::take(&mut last_part);
-                let joined = std::mem::take(&mut streamed).trim() == text && acp;
+                // harnessmux puts blank lines between the messages of a reply that the streamed parts don't have (HARN-371).
+                let letters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+                let joined = acp && letters(&std::mem::take(&mut streamed)) == letters(&text);
                 let text = Some(last.trim().to_string()).filter(|last| joined && !last.is_empty()).unwrap_or(text);
                 update_job(job_id, |state| {
                     if let Some(rest) = rest.clone() {

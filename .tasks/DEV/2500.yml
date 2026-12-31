@@ -1,16 +1,87 @@
 title: A cancelled job on another host can wait up to 20 minutes for a free process, not 10
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T10:56:26.923340+00:00
-modified: 2026-12-31T10:56:41.832819+00:00
+modified: 2026-12-31T12:53:18.221145+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2493
   related:
   - DEV-2493
+  - DEV-2501
+comments:
+- date: 2026-12-31T12:19:18.819958+00:00
+  author: claude
+  text: |-
+    DEV-2501 is editing next to this ticket, on `agent/DEV-2501`.
+
+    - `orphans.rs`: `finish_orphaned_job` gets `up_to_unless`; `resume_session_to_end` takes `despite_stop()` where it attaches to a host, stops its thread there and brings commits back.
+    - It doesn't touch `finish_on_host`, `finalize.rs` or `spawn.rs`. New tests go into `hosted/tests.rs` and `.config/nextest.toml`; `docs/help/agent.md` line 802 may get a few words.
+- date: 2026-12-31T12:24:16.326936+00:00
+  author: claude
+  text: |-
+    A cancelled job now waits at most 10 minutes in total for a free process after its cancel, also on another host
+
+    - **Fix:** in `crates/lotar-core/src/utils/spawn.rs`, `despite_stop()` waits in a row on one thread share one limit. Bringing the commits back, stopping the thread and the `job_cancelled` rules therefore use the same 10 minutes.
+    - **When the time starts:** at the first refused start after the cancel. What the job waited before its cancel doesn't count.
+    - **When it renews:** as soon as any process starts, also one of a cleanup that is tried only once.
+    - **When it is used up:** each remaining step is tried once and fails at once if refused, as before after its own 10 minutes.
+    - **Not changed:** a job that wasn't cancelled can still wait once in `finish_on_host` and once more for its end rules.
+    - **Docs:** `docs/help/agent.md` says the three waits share the 10 minutes.
+    - **Tests:** two waits in a row; a wait before the cancel followed by two after it. They test the wait itself, not a whole cancelled job on a host.
+    - **Not run here:** `a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back` and `a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host` stop in their setup, as the sandbox refuses `/tmp`. The merge should run them, as they cover `finish_on_host`.
+    - **Overlap:** none with `main`. DEV-2501, still in progress, edits the same docs sentence; I commented there.
+    - **Commit:** left to lotar at the job's end, as the sandbox can't sign.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-core -E 'test(/utils::spawn::/)'
+      result: passed
+      reason: 15 tests, the 2 new ones fail without the fix
+    - command: cargo nextest run -p lotar-agent (cancel and process-limit tests)
+      result: failed
+      reason: 2 tests need to write to /tmp, which the sandbox refuses; the others passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: stopped at zizmor, whose cache in ~/.cache/uv the sandbox refuses; the parts before it, actionlint and lint:gates passed
+    next: Review
+- date: 2026-12-31T12:30:53.353734+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    No findings: a cancelled job's waits after its cancel now share one 10-minute limit while no process gets free.
+
+    - **Read:** `b1c172a23` (`spawn.rs`, `docs/help/agent.md`) and every caller of `despite_stop()`: `host_placement.rs`, `finalize.rs`, `merge.rs`.
+    - **Done when, limit:** `finish_on_host` and `finalize_cancelled_job` run on the job's own thread under the patience of `run_job`, so the second wait goes on from the first one's start.
+    - **Done when, test:** two `despite_stop` waits in a row are covered. The old code reset the limit for each wait, so the new tests must fail there; I read that from the code and didn't rerun them on it.
+    - **Cancel during a wait:** the shared time counts from the first refused start after the cancel, as the fix comment says.
+    - **The two tests the fix agent couldn't run** pass here: `a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back` and `a_headless_job_cancelled_during_its_takeover_brings_its_commits_back_and_frees_the_host`.
+    - **Taken-over jobs:** after a lotar restart they share the limit only once DEV-2501 lands, which gives them the same cancel check. Both tickets change the same sentence of `docs/help/agent.md`: whichever merges second must keep both changes.
+    - **Tickets filed:** none.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-core -E 'test(/utils::spawn::/)'
+      result: passed
+      reason: 15 tests
+    - command: cargo nextest run -p lotar-agent (cancel, process-limit and hosted tests)
+      result: passed
+      reason: 65 tests
+    - command: cargo clippy -p lotar-core --all-targets, rustfmt and prettier on the changed files
+      result: passed
+    - command: npm run lint, npm run test:changed, full suites
+      result: not_run
+      reason: targeted checks only here; the merge runs the full ones
+    next: Merge
+  job: job-20261231T122438.707Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85d443412b6758f624749a6b4d3b541a509308bbc4d7b020eb20d2448c60fe79
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655b05d76d6da8c622ca05094a006599d26a5594c2a00c0006c6ca82326cc8f8
 description: |-
   ## Found
 
@@ -22,10 +93,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The waits of a cancelled job after its cancel share one 10-minute limit while no process gets free, or `docs/help/agent.md` says how long they can add up to.
-  - [ ] A test covers two `despite_stop` waits in a row.
+  - [x] The waits of a cancelled job after its cancel share one 10-minute limit while no process gets free, or `docs/help/agent.md` says how long they can add up to.
+  - [x] A test covers two `despite_stop` waits in a row.
 tags:
 - agent
+- spare
+- job-paused
 history:
 - at: 2026-12-31T10:56:30.829304+00:00
   actor: claude
@@ -37,3 +110,74 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2493"]}'
+- at: 2026-12-31T12:17:29.065144+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-31T12:17:29.680213+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T12:18:08.883140+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T12:18:12.562728+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85d443412b6758f624749a6b4d3b541a509308bbc4d7b020eb20d2448c60fe79
+- at: 2026-12-31T12:19:19.504533+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2501"]}'
+- at: 2026-12-31T12:24:15.288860+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T12:24:36.991463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T12:24:50.008324+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655b05d76d6da8c622ca05094a006599d26a5594c2a00c0006c6ca82326cc8f8
+- at: 2026-12-31T12:31:00.847309+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-31T12:31:01.542627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-31T12:53:18.221145+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, job-paused
+fix_provider: claude

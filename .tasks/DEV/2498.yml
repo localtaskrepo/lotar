@@ -1,17 +1,19 @@
 title: 'File in harnessmux: T3 sign-in and Amp turns fail at once at the process limit (os error 35)'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T12:10:29.796095+00:00
+modified: 2026-12-31T12:33:03.941874+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-389
   - DEV-2494
   related:
   - DEV-2494
+  - DEV-1418
+  - DEV-2493
 comments:
 - date: 2026-12-31T09:42:06.507071+00:00
   author: claude
@@ -99,11 +101,89 @@ comments:
       reason: no files changed
     next: 'When HARN-389 and DEV-2494 are done: move the harnessmux pin to the commit HARN-389 names and make no_free_process use the typed error'
   job: job-20261231T102439.094Z-26
+- date: 2026-12-31T12:23:30.963832+00:00
+  author: claude
+  text: |-
+    lotar now recognises a start refused at the process limit by harnessmux's error type, and a T3 sign-in during a turn waits for a free process.
+
+    - **Typed error:** `no_free_process` in `agent_runner.rs` uses `harnessmux::Error::NoFreeProcess`, also for a refused adapter install.
+    - **Text match kept for one case:** when `lotar-agent-wrapper` or an agent's launcher (Node) is refused its own start, harnessmux only sees their text.
+    - **harnessmux moved:** from `0f13384` to `96ba475` (0.7.0 plus 22 later or unreleased changes, HARN-389 among them). This also brings its `--deny-command` fixes and the wait after a T3 Code restart (HARN-384).
+    - **Regression found and fixed:** harnessmux now puts blank lines between an agent's messages (HARN-371), so a job's summary would have included the agent's first remarks again (DEV-1418). `session.rs` now compares the reply without whitespace.
+    - **Amp:** a turn refused at the limit still fails at once, as HARN-389 left Amp out (your decision in HARN-362). `docs/help/agent.md` says both.
+    - **Release:** the harnessmux entry stays a git revision, so the next stable needs a harnessmux release first, as before.
+  report:
+    commits:
+    - hash: da31c317c
+      what: typed refusal, harnessmux at 96ba475
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run (lotar-agent, lotar-agent-t3 and lotar-lib's harness test files)
+      result: passed
+      reason: 1205 of 1206 at first, the failed one fixed; dev503 and the session tests (270) rerun after the fix
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: live T3 sign-in at the process limit
+      result: not_run
+      reason: harnessmux tests it with fakes
+    next: Review, then merge
+  job: job-20261231T120818.326Z-2
+- date: 2026-12-31T12:23:43.874042+00:00
+  author: claude
+  text: 'Correction to the comment above: the move from `0f13384` to `96ba475` brings 23 harnessmux commits, not 22. Nothing else changes.'
+  job: job-20261231T120818.326Z-2
+- date: 2026-12-31T12:32:04.421966+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Commit `da31c317c` does what "Done when" asks. I found nothing blocking and nothing new to file.
+
+    - **Typed error:** `no_free_process` in `agent_runner.rs` recognises `harnessmux::Error::NoFreeProcess` for starts, resumes and the adapter install. The text match stays for `lotar-agent-wrapper` and an agent's launcher, whose refusals harnessmux can't type.
+    - **harnessmux `96ba475`:** it is on harnessmux `main` with HARN-389 merged. A T3 sign-in refused during a turn is tried again for up to 10 minutes; a cancel ends the wait.
+    - **Amp:** still fails at once. That follows your decision in HARN-362, and the help page says so.
+    - **Job summary fix in `session.rs`:** needed, because harnessmux now puts blank lines between an agent's messages (HARN-371). `dev503_harness_jobs_test` covers it; I didn't rerun it without the fix.
+    - **For the merge:** `docs/help/agent.md` conflicts with DEV-2493, which added sentences to the same line. Keep both additions. The code merges without conflicts; I read DEV-2493's `spawn.rs` change and it fits this one, but I didn't build the two together.
+    - **Read:** the whole diff, HARN-389, HARN-362, DEV-2494, DEV-1418, and in harnessmux the HARN-389 and HARN-371 changes. The other harnessmux commits I saw by title only.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3
+      result: passed
+      reason: 1009 tests
+    - command: cargo nextest run dev503_harness_jobs_test and process-limit tests
+      result: passed
+      reason: 256 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: live T3 sign-in at the process limit
+      result: not_run
+      reason: read in harnessmux's code only
+    next: Merge; resolve the one-line conflict in docs/help/agent.md by keeping both additions
+  job: job-20261231T122359.522Z-9
+- date: 2026-12-31T12:32:59.589587+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2498` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2498` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aafa222900a14b5f7286cce705680ca68c63deff6116691e0894a22ef674ab98e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A178701d7d9c7edaab9d60d78ac2265c278de33738b7192289075fdbae94f06b5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15b7474b8560b2fc8f0b8a8ce23f1edc0b88ad90a3be8ff2f96b3d57256ccd7c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98680708d7494bc0710353d9346066e6398e5e855e583009c12fc7e720c8920d
 description: |-
   ## Found
 
@@ -119,7 +199,9 @@ description: |-
   ## Done when
 
   - [x] A HARN ticket asks for a wait at these two starts, and for a typed error when the system refuses a start (`EAGAIN`). It is linked here and on DEV-2494.
-  - [ ] Once harnessmux has the typed error, `no_free_process` in `crates/lotar-agent/src/services/agent_runner.rs` uses it instead of the text.
+  - [x] Once harnessmux has the typed error, `no_free_process` in `crates/lotar-agent/src/services/agent_runner.rs` uses it instead of the text.
+
+  Amp still fails at once at the limit: HARN-389 left it out (owner, HARN-362). The text match stays only for starts refused to `lotar-agent-wrapper` or an agent's launcher, which harnessmux can't type.
 tags:
 - agent
 - spare
@@ -271,4 +353,56 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A178701d7d9c7edaab9d60d78ac2265c278de33738b7192289075fdbae94f06b5
+- at: 2026-12-31T12:23:26.024115+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -1 lines
+- at: 2026-12-31T12:23:35.064995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1418"]}'
+- at: 2026-12-31T12:23:56.587356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T12:24:32.077609+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15b7474b8560b2fc8f0b8a8ce23f1edc0b88ad90a3be8ff2f96b3d57256ccd7c
+- at: 2026-12-31T12:32:05.820337+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2493"]}'
+- at: 2026-12-31T12:32:11.698454+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-31T12:32:13.349539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-31T12:33:03.941874+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98680708d7494bc0710353d9346066e6398e5e855e583009c12fc7e720c8920d
 fix_provider: claude

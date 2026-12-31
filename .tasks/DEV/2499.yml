@@ -1,17 +1,18 @@
 title: Long first lines with many underscores slow down open question summaries
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-31T09:57:33.358507+00:00
-modified: 2026-12-31T11:40:20.302804+00:00
+modified: 2026-12-31T12:23:17.074375+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2497
   related:
   - DEV-2497
+  - DEV-2493
+  - DEV-1523
 comments:
 - date: 2026-12-31T11:11:41.349395+00:00
   author: claude
@@ -77,6 +78,47 @@ comments:
       reason: the merge runs them
     next: Merge 4af69fbf5
   job: job-20261231T113633.223Z-30
+- date: 2026-12-31T12:18:53.321765+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2499` is in `main`.
+
+    - Rebase onto `main` changed nothing (`4af69fbf5875`)
+    - Waited 15 min after CI for the merge of DEV-2493 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `4af69fbf5875`: https://github.com/localtaskrepo/lotar/actions/runs/52958289492
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2499` onto `main` (`3ac7659f831f`): `50fd00629a28`
+    - The CI run passed on `4af69fbf5875`, and the rebase onto `main` was clean: `50fd00629a28` landed without a new run
+    - Fast-forwarded `main` to `50fd00629a28`
+    - Amended the pending `.tasks` changes into the merged commit: `33ea415c2137`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[perf:open-question-summary]`
+  report:
+    commits:
+    - hash: 33ea415c2
+      what: DEV-2499 Long first lines with many underscores slow down open question summaries
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52958289492, on `4af69fbf5875` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52958289492, on `4af69fbf5875` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52958289492, on `4af69fbf5875` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-31T12:22:21.768464+00:00
+  author: automation
+  text: DEV-2499 is on main (`@localtaskrepo/lotar` at `33ea415c2`, `step lotar` at `33ea415c2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 33ea415c2137d065880b36cd3b34b40f939624af
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A777512f93c3638f6d1186ca0e3afe5cead298f3cf81dc6ba0c142d2897470284
 - attachment: board-question-after-dark-1440.9ddf7f4440f85628270077421ab8ef0a.png
@@ -104,6 +146,8 @@ references:
 - attachment: tasks-question-before-light-1920.a5dddc4327b5e06bd77d8de60831c5c6.png
 - attachment: tasks-question-before-light-390.1758dee8ae999b810eff3ae88f5bb61c.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5664e7b7dd3475f67f523dede948fef85900716b56bccbc463f42c5c8968c9c
+releases:
+- 34
 description: |-
   Found reviewing DEV-2497 at `be3acfa44`. In `view/utils/text.ts:44-45`, each delimiter run copies and joins both sides of the line. Lines 72-81 also repeatedly scan earlier runs. Both views do this synchronously before shortening to 80 characters.
 
@@ -311,5 +355,49 @@ history:
     new: '@merge'
   - field: tags
     old: health, ui, spare, review-passed
+    new: health, ui, spare
+- at: 2026-12-31T12:18:53.651567+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2493"]}'
+- at: 2026-12-31T12:18:55.771008+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
+- at: 2026-12-31T12:22:20.877888+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T12:22:23.138950+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T12:22:24.924866+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-31T12:22:26.630006+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T12:23:13.698668+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T12:23:17.074375+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
     new: health, ui, spare
 fix_provider: claude

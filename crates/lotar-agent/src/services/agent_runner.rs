@@ -229,6 +229,8 @@ pub enum OpenSessionError {
     NotResumable(String),
     /// The start outlasted [`session_start_limit`]: the agent never answered it (DEV-1177).
     StartTimedOut(String),
+    /// The user's process limit refused a start harnessmux made; nothing was started (DEV-2498).
+    NoFreeProcess(String),
     /// Anything else: the agent's program, files and sockets.
     Other(String),
     /// LoTaR's own side failed: the session is in use by another process, its harnessmux record couldn't be read or
@@ -241,17 +243,31 @@ pub enum OpenSessionError {
 impl std::fmt::Display for OpenSessionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotResumable(message) | Self::StartTimedOut(message) | Self::Other(message) | Self::Local(message) => f.write_str(message),
+            Self::NotResumable(message) | Self::StartTimedOut(message) | Self::NoFreeProcess(message) | Self::Other(message) | Self::Local(message) => {
+                f.write_str(message)
+            }
             Self::Stopped => f.write_str("the job was cancelled while its session started"),
         }
     }
 }
 
 impl OpenSessionError {
-    /// Whether the user's process limit refused the agent's start (`EAGAIN`). Known by its text only: harnessmux, the
-    /// wrapper and an agent's launcher (Node's `spawn … EAGAIN`) hand the system's error on in their message.
+    /// harnessmux's failure to start or resume the session `name`.
+    fn of_harnessmux(name: &str, err: &harnessmux::Error) -> Self {
+        let message = naming_the_agent(name, &err.to_string());
+        match err {
+            harnessmux::Error::NotResumable(_) => Self::NotResumable(message),
+            harnessmux::Error::NoFreeProcess(..) => Self::NoFreeProcess(message),
+            _ => Self::Other(message),
+        }
+    }
+
+    /// Whether the user's process limit refused the agent's start (`EAGAIN`). harnessmux types a start of its own; one
+    /// refused to a program it started, `lotar-agent-wrapper` or an agent's launcher (Node's `spawn … EAGAIN`), is
+    /// known only by the text that program wrote.
     fn no_free_process(&self) -> bool {
         match self {
+            Self::NoFreeProcess(_) => true,
             Self::NotResumable(message) | Self::Other(message) => {
                 ["Resource temporarily unavailable", "EAGAIN"].iter().any(|refusal| message.contains(refusal))
             }
@@ -265,7 +281,7 @@ impl OpenSessionError {
     pub fn provider_failure(&self) -> Option<&str> {
         match self {
             Self::StartTimedOut(message) | Self::Other(message) => Some(message),
-            Self::NotResumable(_) | Self::Local(_) | Self::Stopped => None,
+            Self::NotResumable(_) | Self::NoFreeProcess(_) | Self::Local(_) | Self::Stopped => None,
         }
     }
 }
@@ -364,7 +380,7 @@ async fn ending_with_this_process<'a>(
         return Ok(Cow::Borrowed(table));
     }
     let Some(wrapper) = crate::services::agent_job_service::resolve_wrapper_program() else { return Ok(Cow::Borrowed(table)) };
-    let (program, args) = spec.launch_command().await.map_err(|err| OpenSessionError::Other(err.to_string()))?;
+    let (program, args) = spec.launch_command().await.map_err(|err| OpenSessionError::of_harnessmux(session, &err))?;
     let program = program.to_string_lossy().into_owned();
     if let Ok(mut wrapped) = WRAPPED.lock() {
         wrapped.insert(session.to_string(), (format!("{wrapper}: "), format!("{program}: ")));
@@ -488,10 +504,7 @@ fn open_session_once(
                         Open::Follow => harnessmux::Session::resume_following(registry, &table, name, idle_ttl).await,
                         Open::New | Open::Resume => harnessmux::Session::resume(registry, &table, name, idle_ttl).await,
                     };
-                    session.map_err(|err| match err {
-                        harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(naming_the_agent(name, &err.to_string())),
-                        err => OpenSessionError::Other(naming_the_agent(name, &err.to_string())),
-                    })
+                    session.map_err(|err| OpenSessionError::of_harnessmux(name, &err))
                 })
             };
             let save = |record: &harnessmux::SessionRecord| registry.save(record).map_err(|err| OpenSessionError::Local(err.to_string()));
@@ -554,7 +567,7 @@ fn open_session_once(
         };
         started(agent, stop, async {
             let table = ending_with_this_process(table, agent, name).await?;
-            harnessmux::Session::start(registry, &table, options).await.map_err(|err| OpenSessionError::Other(naming_the_agent(name, &err.to_string())))
+            harnessmux::Session::start(registry, &table, options).await.map_err(|err| OpenSessionError::of_harnessmux(name, &err))
         })
         .await
     })?;
@@ -1022,6 +1035,19 @@ done
     #[cfg(unix)]
     fn tries(dir: &std::path::Path) -> usize {
         std::fs::read_to_string(dir.join("tries")).unwrap_or_default().lines().count()
+    }
+
+    /// DEV-2498: harnessmux's typed refusal counts whatever its text says; other failed starts don't.
+    #[test]
+    fn a_start_harnessmux_was_refused_is_known_by_its_type() {
+        let of = |err: harnessmux::Error| OpenSessionError::of_harnessmux("s", &err);
+        let refused = of(harnessmux::Error::NoFreeProcess("claude".to_string(), std::io::Error::other("refused")));
+        assert!(refused.no_free_process(), "{refused:?}");
+        assert_eq!((refused.to_string().as_str(), refused.provider_failure()), ("claude: refused", None));
+
+        let missing = of(harnessmux::Error::Agent("claude: No such file or directory".to_string()));
+        assert!(!missing.no_free_process() && missing.provider_failure().is_some(), "{missing:?}");
+        assert!(matches!(of(harnessmux::Error::NotResumable("gone".to_string())), OpenSessionError::NotResumable(_)));
     }
 
     /// DEV-2494: an agent start refused at the process limit failed the job at once, though its setup waits.

@@ -1,0 +1,40 @@
+title: A taken-over job cancelled while its commits come back from its host is queued to run again
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T12:39:49.967633+00:00
+modified: 2026-12-31T12:39:51.500501+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2501
+  related:
+  - DEV-2501
+description: |-
+  ## Found
+
+  Review of DEV-2501 (`0504b17a2`), from reading the code, not reproduced. Older than that change. It needs a job on another host, taken over after a lotar restart, whose session can't be resumed, and a cancel while its commits come back.
+
+  - `resume_session_to_end` (`crates/lotar-agent/src/services/agent_job_service/orphans.rs`) checks for a cancel when the session fails to open, then stops the thread and runs `bring_back`, which can take minutes (up to 10 more at the process limit).
+  - After that it calls `run_again_in_new_session` without asking again whether the job was cancelled. That puts a new entry first in the queue; neither it, `save_retry` nor `requeue_first` checks the job's status.
+  - `end_unfinished_job` then returns early, as the job is already cancelled. So the job shows as cancelled, but its ticket's work starts again.
+  - The branch for a t3 thread whose host cut it off (`None if !headless && after_cut_off …`) does the same.
+
+  ## Done when
+
+  - [ ] A taken-over job cancelled while its commits come back isn't queued again, in both places; a test covers it.
+  - [ ] Its commits still come back.
+tags:
+- agent
+history:
+- at: 2026-12-31T12:39:51.258951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2501"]}'
+- at: 2026-12-31T12:39:51.500501+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

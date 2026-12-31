@@ -1,11 +1,10 @@
 title: A job cancelled while it waits for a free process keeps its slot for up to 10 minutes
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T12:13:52.166266+00:00
+modified: 2026-12-31T12:32:05.815373+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -20,6 +19,9 @@ relationships:
   - DEV-2496
   - DEV-2500
   - DEV-2501
+  - DEV-1523
+  - DEV-2499
+  - DEV-2498
 comments:
 - date: 2026-12-31T09:17:55.980212+00:00
   author: claude
@@ -405,6 +407,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52959984897'
     next: DEV-2500 and DEV-2501 can start; both waited for this ticket
   job: job-20261231T115315.730Z-36
+- date: 2026-12-31T12:16:57.380985+00:00
+  author: automation
+  text: DEV-2493 is on main (`@localtaskrepo/lotar` at `3ac7659f8`, `step lotar` at `33ea415c2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3ac7659f831fee833cd406f076ee14610d647b61
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
@@ -415,6 +427,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bab7df60d19a43ffcc5261700cc995dbfad1bf89aa5200e8dbea6f40e450586
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A120c969b8b1e22a7a9191f427c7c84a06c181a7a83bd0c55eb09157f0e57a31e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53137e570033df13fc7266b1567b8f166917e6296b8d22b4b852870a4fde8776
+releases:
+- 34
 description: |-
   ## Found
 
@@ -430,7 +444,8 @@ description: |-
 tags:
 - agent
 - spare
-- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T07:18:42.289206+00:00
   actor: claude
@@ -716,4 +731,52 @@ history:
   - field: tags
     old: agent, spare
     new: agent, spare, live-pending
+- at: 2026-12-31T12:16:54.240498+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T12:16:56.092893+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T12:16:59.431829+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T12:17:03.866063+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-31T12:17:08.827737+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T12:17:16.695151+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T12:17:17.561930+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
+- at: 2026-12-31T12:18:53.648241+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2499"]}'
+- at: 2026-12-31T12:32:05.815373+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2498"]}'
 fix_provider: claude

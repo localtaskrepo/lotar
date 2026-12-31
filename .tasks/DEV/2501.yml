@@ -1,16 +1,93 @@
 title: A cancelled job taken over after a lotar restart still waits up to 10 minutes for a free process
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T11:52:34.364737+00:00
-modified: 2026-12-31T11:52:41.775586+00:00
+modified: 2026-12-31T12:39:59.048085+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2493
+  blocks:
+  - DEV-2502
   related:
   - DEV-2493
+  - DEV-2500
+  - DEV-2502
+comments:
+- date: 2026-12-31T12:24:15.553745+00:00
+  author: claude
+  text: |-
+    DEV-2500 changes the same sentence of `docs/help/agent.md` as this ticket's worktree
+
+    - **Docs:** the process-limit bullet now says "Three things still wait after a cancel, together up to 10 minutes while no process gets free, and the job keeps its slot until they ran or that time is up". Whoever merges second keeps both changes.
+    - **Code:** only `crates/lotar-core/src/utils/spawn.rs`. `StartPatience::despite_stop()` guards in a row on one thread now share the 10 minutes that began with the stop; `up_to_unless` is used as before.
+- date: 2026-12-31T12:28:08.201366+00:00
+  author: claude
+  text: |-
+    A job taken over after a lotar restart now stops waiting within seconds of its cancel and frees its slot.
+
+    - **Fix** (`crates/lotar-agent/src/services/agent_job_service/orphans.rs`): `finish_orphaned_job` holds the same `up_to_unless(… wait_cancelled …)` as `run_job`, so `spawn::stopped()` answers there too. This also covers `lotar agent cancel` from another process.
+    - **End rules:** `job_cancelled` commands still wait for a free process.
+    - **Exception, on purpose:** a job on another host still waits up to 10 minutes to stop its thread there and bring its commits back, else they would stay there. `resume_session_to_end` holds `despite_stop()` for that.
+    - **Also fixed:** a job cancelled during that wait no longer starts its agent once processes are free.
+    - **Tests** (`hosted/tests.rs`, macOS, in `wall-clock`): slot freed, end rules still wait, host commits come back. Without the host part of the fix, the host test fails.
+    - **Docs:** `docs/help/agent.md` names the taken-over job.
+    - **Overlap:** no conflict with `main`. DEV-2500 is running next to this one on the 10-minute limits; I commented there.
+    - **Not committed:** the sandbox refuses signing, lotar commits when the job ends. 143 changed lines, so no `small-diff`.
+  report:
+    checks:
+    - command: 3 new tests, --retries 0
+      result: passed
+    - command: the same 3 tests on the old orphans.rs
+      result: failed
+      reason: as they should
+    - command: hosted, orphan, takeover and cancel tests of lotar-agent
+      result: failed
+      reason: 61 of 84 passed; the 23 others need /tmp sockets or ps, which the sandbox refuses
+    - command: npm run lint, all parts but zizmor
+      result: passed
+    - command: zizmor in lint:workflows
+      result: not_run
+      reason: uvx can't write its cache in the sandbox; no workflow changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 smoke tests can't start in the sandbox (browser, /tmp); no UI change
+    - command: gate.ts pre-commit
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Review; at the merge run the hosted tests outside the sandbox
+- date: 2026-12-31T12:39:51.778604+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    A job taken over after a lotar restart stops waiting within seconds of its cancel and frees its slot; its end rules still get their wait.
+
+    - **Read:** `0504b17a2`, all of `finish_orphaned_job` and `resume_session_to_end` with their callers, `spawn.rs`, `finish_on_host`, `finalize_cancelled_job`, DEV-2493 and DEV-2500.
+    - **Done when:** both points hold. The longer wait for a job on another host matches `finish_on_host` and is in `docs/help/agent.md`.
+    - **Tests against the old `orphans.rs`** (scratch copy, removed): the slot test and the host test fail, as they should. The end-rules test passes there too: it guards what already worked.
+    - **Rerun here, outside the fix agent's sandbox:** 84 Rust tests and 76 smoke tests passed, and lint including `zizmor`. This covers what the fix agent couldn't run.
+    - **For the merge:** `agent/DEV-2500` changes the same sentence of `docs/help/agent.md`, so whichever lands second conflicts there. Keep both changes: "also one taken over after its `lotar` process exited" from here, the shared 10 minutes from DEV-2500. The code merges cleanly.
+    - **Minor, filed:** DEV-2502. A taken-over host job cancelled while its commits come back is queued to run again. Older than this change; starts once this is on `main`.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent (taken_over, cancelled, orphan, resume)
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3 (hosted, host_placement, process limit, t3 cancel and takeover)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261231T122824.046Z-11
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32b38c2696939e06c319935d7850b13a2c0dde9027903a14719fb38cfc08f88
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bbdb4e46377be8a561bf826203048bbbae2d404f7d27ac23bae415041cd1784
 description: |-
   ## Found
 
@@ -22,13 +99,94 @@ description: |-
 
   ## Done when
 
-  - [ ] A taken-over job cancelled while it waits for a free process stops within a few seconds and frees its slot, as in `run_job`; a test covers it.
-  - [ ] Its end rules still get their wait.
+  - [x] A taken-over job cancelled while it waits for a free process stops within a few seconds and frees its slot, as in `run_job`; a test covers it.
+  - [x] Its end rules still get their wait.
 tags:
 - agent
+- spare
 history:
 - at: 2026-12-31T11:52:41.775586+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-31T12:17:34.118381+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-31T12:17:34.849235+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T12:18:09.808625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T12:18:12.975686+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32b38c2696939e06c319935d7850b13a2c0dde9027903a14719fb38cfc08f88
+- at: 2026-12-31T12:19:19.505545+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2500"]}'
+- at: 2026-12-31T12:28:07.517035+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T12:28:07.890502+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T12:28:22.430018+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T12:28:44.908529+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bbdb4e46377be8a561bf826203048bbbae2d404f7d27ac23bae415041cd1784
+- at: 2026-12-31T12:39:50.372771+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2502"]}'
+- at: 2026-12-31T12:39:51.258737+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2502"]}'
+- at: 2026-12-31T12:39:58.750519+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-31T12:39:59.048085+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+fix_provider: claude

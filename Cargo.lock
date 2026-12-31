@@ -867,8 +867,8 @@ dependencies = [
 
 [[package]]
 name = "harnessmux"
-version = "0.6.3"
-source = "git+https://github.com/localtaskrepo/harnessmux?rev=0f13384ee00e90a5f1d2e124d99a19b73ca9b9ff#0f13384ee00e90a5f1d2e124d99a19b73ca9b9ff"
+version = "0.7.0"
+source = "git+https://github.com/localtaskrepo/harnessmux?rev=96ba4751ebc630f5dd4f80aaa391a2d3d1c9a713#96ba4751ebc630f5dd4f80aaa391a2d3d1c9a713"
 dependencies = [
  "agent-client-protocol",
  "clap",
