@@ -1,5 +1,6 @@
 import { computed, nextTick, onUnmounted, ref, watch, type ComputedRef } from 'vue'
 import type { TaskSuggestion } from '../../api/types'
+import { isComposingKey } from '../../utils/inputComposition'
 import { itemAt } from '../../utils/lookup'
 import { parseTaskId, type TaskIdParts } from '../../utils/text'
 import {
@@ -276,6 +277,7 @@ export function useFilterSearch(options: {
     }
 
     function onSearchKeydown(event: KeyboardEvent) {
+        if (isComposingKey(event)) return
         if (suggestionsOpen.value && suggestions.value.length) {
             if (event.key === 'ArrowDown') {
                 event.preventDefault()

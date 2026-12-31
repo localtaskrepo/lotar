@@ -134,6 +134,7 @@ import {
   type AssigneeSpecial,
 } from '../utils/assigneeOptions'
 import IconGlyph from './IconGlyph.vue'
+import { isComposingKey } from '../utils/inputComposition'
 
 const model = defineModel<string>({ required: true })
 
@@ -330,6 +331,7 @@ function move(step: number | 'first' | 'last') {
 }
 
 function onSearchKey(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   switch (event.key) {
     case 'ArrowDown':
       move(1)

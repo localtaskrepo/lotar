@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
+import { isComposingKey } from '../utils/inputComposition'
 import { GO_SEQUENCE_TIMEOUT_MS, goShortcuts, isEditableTarget, isPaletteChord } from '../utils/keyboardShortcuts'
 
 export interface GlobalShortcutHandlers {
@@ -29,7 +30,7 @@ export function useGlobalShortcuts(handlers: GlobalShortcutHandlers) {
     }
 
     function onKeydown(event: KeyboardEvent) {
-        if (event.defaultPrevented || event.isComposing) return
+        if (event.defaultPrevented || isComposingKey(event)) return
         if (isPaletteChord(event)) {
             if (handlers.paletteBlocked()) return
             event.preventDefault()

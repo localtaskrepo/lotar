@@ -42,6 +42,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
 import { configSections, type ConfigSectionId } from '../utils/configSections'
 import IconGlyph from './IconGlyph.vue'
+import { isComposingKey } from '../utils/inputComposition'
 
 /**
  * Search box for the Config page (DEV-166). It reads the settings straight
@@ -208,6 +209,7 @@ async function pick(result: SearchResult) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape') {
     if (open.value || query.value) {
       event.preventDefault()

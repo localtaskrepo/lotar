@@ -66,6 +66,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
+import { isComposingKey } from '../utils/inputComposition'
 import { commandMatchRank, PALETTE_GROUPS } from '../utils/keyboardShortcuts'
 import FeatureSlot from '../features/FeatureSlot'
 import UiModal from './UiModal.vue'
@@ -231,6 +232,7 @@ function move(step: number) {
 }
 
 function onInputKeydown(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     move(1)
@@ -243,7 +245,7 @@ function onInputKeydown(event: KeyboardEvent) {
   } else if (event.key === 'End' && items.value.length) {
     event.preventDefault()
     activeIndex.value = items.value.length - 1
-  } else if (event.key === 'Enter' && !event.isComposing) {
+  } else if (event.key === 'Enter') {
     event.preventDefault()
     if (searchingTasks.value && (looksLikeId.value || !matchedCommands.value.length)) openFirstTask = true
     else if (activeItem.value) run(activeItem.value)

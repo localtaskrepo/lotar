@@ -204,8 +204,7 @@
             rows="3"
             :disabled="editingCommentSubmitting"
             @input="onEditingTextInput"
-            @keydown.meta.enter.prevent="$emit('saveEdit', commentIndex)"
-            @keydown.ctrl.enter.prevent="$emit('saveEdit', commentIndex)"
+            @keydown.enter="onEditEnter($event, commentIndex)"
           ></textarea>
         </li>
         <li v-if="!comments.length" class="muted">No comments yet</li>
@@ -276,6 +275,7 @@ import { computed, ref, type ComponentPublicInstance } from 'vue'
 import { COMMENT_FILTER_KEY, useActivityFilter } from '../../composables/task-panel/useActivityFilter'
 import type { CommentReview, ReviewFinding, TaskComment } from '../../api/types'
 import { useBranding } from '../../composables/useBranding'
+import { isComposingKey } from '../../utils/inputComposition'
 import { answerLabels, answerTo, questionProgress, questionPrompt, relayLabel } from '../../utils/questions'
 import { reviewSummary } from '../../utils/reviews'
 import IconGlyph from '../IconGlyph.vue'
@@ -456,6 +456,12 @@ function answerChoice(question: TaskComment): string[] {
 
 function onEditingTextInput(event: Event) {
   emit('update:editingCommentText', (event.target as HTMLTextAreaElement).value)
+}
+
+function onEditEnter(event: KeyboardEvent, index: number) {
+  if (isComposingKey(event) || !(event.metaKey || event.ctrlKey)) return
+  event.preventDefault()
+  emit('saveEdit', index)
 }
 
 function onNewCommentInput(event: Event) {

@@ -71,6 +71,7 @@
 import { computed, nextTick, ref } from 'vue'
 import type { TaskDTO } from '../../api/types'
 import { openPlaceholderAt, previewTemplate, type TemplateVariable } from '../../utils/automationText'
+import { isComposingKey } from '../../utils/inputComposition'
 
 /**
  * A text field for automation values that can include `${{...}}`
@@ -184,7 +185,7 @@ function insert(variable: TemplateVariable) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (!menuOpen.value || !orderedShown.value.length) return
+  if (isComposingKey(event) || !menuOpen.value || !orderedShown.value.length) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     activeIndex.value = (activeIndex.value + 1) % orderedShown.value.length

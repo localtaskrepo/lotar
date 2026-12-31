@@ -17,7 +17,7 @@
       placeholder="Find a field"
       aria-label="Find a custom field"
       autocomplete="off"
-      @keydown.enter.prevent="pickFirst"
+      @keydown.enter="pickFirst"
     />
     <div class="filter-bar__menu-list">
       <button
@@ -41,6 +41,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import FilterMenu from './FilterMenu.vue'
+import { isComposingKey } from '../../utils/inputComposition'
 
 const props = defineProps<{
   menuId: string
@@ -84,7 +85,9 @@ function toggle() {
   if (next) nextTick(() => find.value?.focus())
 }
 
-function pickFirst() {
+function pickFirst(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
+  event.preventDefault()
   const first = visibleFields.value[0]
   if (first) emit('pick', first.name)
 }

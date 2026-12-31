@@ -14,7 +14,7 @@ function field(modelValue: string[], props: Record<string, unknown> = {}) {
     const open = () => wrapper.get('.chip-field__add').trigger('click')
     const type = async (value: string) => {
         await wrapper.get('input').setValue(value)
-        await wrapper.get('input').trigger('keyup.enter')
+        await wrapper.get('input').trigger('keydown.enter')
     }
     return { wrapper, labels, open, type }
 }

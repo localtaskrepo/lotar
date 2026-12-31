@@ -1,4 +1,5 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { isComposingKey } from '../utils/inputComposition'
 
 export interface SuggestPart {
     text: string
@@ -66,6 +67,7 @@ export function useSuggestList(options: UseSuggestListOptions) {
     })
 
     function handleKeydown(event: KeyboardEvent, handlers: SuggestKeydownHandlers) {
+        if (isComposingKey(event)) return
         const suggestions = list.value
         if (event.key === 'ArrowDown') {
             if (!suggestions.length) return

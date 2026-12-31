@@ -28,6 +28,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref, useId, watch } from 'vue'
 import { useHoverCard, type HoverCardPlacement } from '../composables/useHoverCard'
+import { isComposingKey } from '../utils/inputComposition'
 
 /**
  * Details shown on hover, focus or tap: the trigger in the default slot, any
@@ -48,6 +49,7 @@ const { cardRef, open, cardStyle, close, enterTrigger, leaveTrigger, enterCard, 
 })
 
 function onKeydown(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape') close()
 }
 /** A tap elsewhere: a touch screen sends no mouseleave for it. */

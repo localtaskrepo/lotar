@@ -64,11 +64,7 @@
     />
 
     <Transition name="chip-field-composer">
-      <div
-        v-if="!useCustomComposer && composerOpen"
-        class="chip-field__composer"
-        @keyup.esc.stop.prevent="closeComposer"
-      >
+      <div v-if="!useCustomComposer && composerOpen" class="chip-field__composer" @keydown.esc="onComposerEscape">
         <label class="chip-field__composer-label">
           <span class="muted">{{ composerLabel }}</span>
           <UiInput
@@ -76,7 +72,7 @@
             v-model="draft"
             :maxlength="100"
             :placeholder="placeholder"
-            @keyup.enter.prevent="commitDraft"
+            @keydown.enter="onDraftEnter"
           />
         </label>
         <div class="chip-field__composer-actions">
@@ -108,6 +104,7 @@ import { computed, nextTick, ref, useSlots } from 'vue'
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiInput from './UiInput.vue'
+import { isComposingKey } from '../utils/inputComposition'
 
 type ChipClassValue = string | Record<string, boolean> | Array<string | Record<string, boolean>>
 
@@ -199,6 +196,19 @@ function commit(value: string) {
   }
   emit('update:modelValue', [...values.value, trimmed])
   draft.value = ''
+}
+
+function onDraftEnter(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
+  event.preventDefault()
+  commitDraft()
+}
+
+function onComposerEscape(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  closeComposer()
 }
 
 function commitDraft() {

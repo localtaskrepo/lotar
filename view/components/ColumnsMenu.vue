@@ -2,6 +2,7 @@
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import UiButton from './UiButton.vue'
 import type { FieldOption } from '../composables/useColumns'
+import { isComposingKey } from '../utils/inputComposition'
 
 const props = defineProps<{
   open: boolean
@@ -47,6 +48,7 @@ function onWindowClick(event: MouseEvent) {
 }
 
 function onWindowKey(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape') close()
 }
 

@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import type { TaskDTO } from '../api/types'
+import { isComposingKey } from '../utils/inputComposition'
 import { storageGetJson, storageSetJson } from '../utils/storage'
 import { formatRelativeTime, formatTaskDate } from '../utils/date'
 import type { TaskTouch } from './useActivity'
@@ -82,6 +83,7 @@ export function useTaskTableState(props: Readonly<TaskTableProps>, emit: TaskTab
     }
 
     function onDocKey(event: KeyboardEvent) {
+        if (isComposingKey(event)) return
         if (event.key === 'Escape') {
             showColumnMenu.value = false
             rowMenu.value = {}

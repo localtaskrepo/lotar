@@ -73,6 +73,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import type { useBulkTaskActions } from '../../composables/tasks/useBulkTaskActions'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
+import { isComposingKey } from '../../utils/inputComposition'
 
 const props = defineProps<{ state: ReturnType<typeof useBulkTaskActions> }>()
 
@@ -95,6 +96,7 @@ function onDocumentClick(event: MouseEvent) {
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape') closeBulkMenu()
 }
 

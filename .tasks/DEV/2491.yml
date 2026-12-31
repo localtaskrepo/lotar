@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-31T06:58:32.552540+00:00
-modified: 2026-12-31T09:16:07.957040+00:00
+modified: 2026-12-31T09:26:03.360745+00:00
 relationships:
   depends_on:
   - DEV-2486
   related:
   - DEV-2486
   - DEV-2234
+  - DEV-2493
 comments:
 - date: 2026-12-31T07:05:37.654437+00:00
   author: claude
@@ -57,9 +58,18 @@ comments:
       result: failed
       reason: 65 of 69 passed; 4 agent_safety_test::git_required orphan tests stop on Operation not permitted in the sandbox
     next: 'Merge: its full suite runs the 6 tests the sandbox stopped'
+- date: 2026-12-31T09:26:02.653294+00:00
+  author: claude
+  text: |-
+    DEV-2493 changes `start_patiently` in `crates/lotar-core/src/utils/spawn.rs`, on `agent/DEV-2493` (not committed yet):
+
+    - A wait for a free process now also ends when the job was cancelled: the start then returns the refusal (`EAGAIN`) before its 10 minutes are up.
+    - `Patience` is no longer `Copy`, and `PATIENCE` is a `RefCell`: read it with `PATIENCE.with_borrow(Clone::clone)`.
+    - A trial merge with the commits on this ticket's branch, as of now, had no conflict. Uncommitted work wasn't part of it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2db8552c32458a4c07200c8ec84b40622a2e6f62fd82d79f66702ccaf9de01cf
 description: |-
   ## Found
 
@@ -148,4 +158,14 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-31T09:18:32.402726+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2db8552c32458a4c07200c8ec84b40622a2e6f62fd82d79f66702ccaf9de01cf
+- at: 2026-12-31T09:26:03.360745+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2493"]}'
 fix_provider: claude

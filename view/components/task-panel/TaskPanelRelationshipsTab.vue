@@ -77,7 +77,7 @@
         class="relationship-add"
         role="group"
         :aria-label="`Add ${category.label.toLowerCase()}`"
-        @keydown.esc.stop.prevent="closeAdd(category.key)"
+        @keydown.esc="onAddEscape($event, category.key)"
       >
         <input
           :id="`${editorId}-${category.key}`"
@@ -175,6 +175,7 @@
 
 <script setup lang="ts">
 import { errorText } from '../../utils/errors'
+import { isComposingKey } from '../../utils/inputComposition'
 import { removeKey } from '../../utils/text'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { api } from '../../api/client'
@@ -327,7 +328,14 @@ function search(kind: RelationshipCategory) {
     }, 160),
   )
 }
+function onAddEscape(event: KeyboardEvent, kind: RelationshipCategory) {
+  if (isComposingKey(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  closeAdd(kind)
+}
 function onKey(event: KeyboardEvent, kind: RelationshipCategory) {
+  if (isComposingKey(event)) return
   const list = suggestions[kind] || []
   if (event.key === 'Escape') {
     // DEV-263: with suggestions shown, Escape only closes the list; the

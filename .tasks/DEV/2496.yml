@@ -1,17 +1,47 @@
 title: A merge or a continued session doesn't complete a worktree a failed setup left half-made
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T07:56:30.244696+00:00
-modified: 2026-12-31T09:14:09.940404+00:00
+modified: 2026-12-31T09:27:02.151690+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2488
   related:
   - DEV-2488
+  - DEV-2493
+  - DEV-2494
+comments:
+- date: 2026-12-31T09:27:00.525063+00:00
+  author: claude
+  text: |-
+    A merge and a continued session now complete a half-made worktree before they use it.
+
+    - **Merge:** `worktree()` in `merge.rs` completes the checkout before it looks for uncommitted changes, then runs the install there as in a new worktree. If completing fails, it hands off with the error.
+    - **Continued session:** `continued_worktree_context` in `run.rs` completes the checkout before left changes are looked at, so no clones land under `refs/lotar/left/`. If completing fails, the job fails with `Worktree setup failed`.
+    - **Limit:** such a worktree gets no cloned `target/` or `node_modules` on these two ways: it builds cold.
+    - **Tests:** `a_merge_completes_a_half_made_worktree` (whole merge job) and `a_continued_session_starts_clean_in_a_half_made_worktree` (the job's setup steps, not a whole agent session: harnessmux can't start in this sandbox). Both failed before the fix.
+    - **Help:** one line in `docs/help/agent.md`.
+    - **Not run here (sandbox):** the browser specs of `npm run test:changed`, `zizmor`, and one harnessmux session test (`creating /tmp/harnessmux-…: Operation not permitted`).
+    - **Overlap:** none with `main`. DEV-2493 (`d2c0db1f8`) changes `merge.rs`, `run.rs` and `agent.md` too, and merges cleanly with this. DEV-2494 has uncommitted edits in `run.rs` and `agent.md`, in other places.
+    - No commit hash: LoTaR commits the work when this job ends.
+  report:
+    checks:
+    - command: npm run lint
+      result: failed
+      reason: only zizmor, the sandbox refuses uv's cache; every other step passed, lint:gates run by itself
+    - command: 'cargo nextest: dev605, jobs unit tests, half_made, continued_session'
+      result: failed
+      reason: 217 of 218 passed; the other needs harnessmux in /tmp, which the sandbox refuses
+    - command: npm run test:changed
+      result: failed
+      reason: 51 of 76 passed; 24 can't launch a browser and 1 can't write /tmp in the sandbox
+    next: Review, then the merge runs the full suites outside the sandbox
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a4e70a49583a308975d91e28edc9e14e8c642104f7c8db923e77227fdec6c
 description: |-
   DEV-2488 marks a new worktree whose checkout isn't complete (`lotar-checkout-incomplete` in its git folder), and the next job completes it. Only `prepare_worktree` looks at that marker. Two ways into a worktree go past it.
 
@@ -26,8 +56,8 @@ description: |-
 
   ## Done when
 
-  - [ ] A merge that finds a half-made worktree completes its checkout and goes on; a test covers it.
-  - [ ] A job that continues a session in a half-made worktree starts with files equal to the branch and nothing new under `refs/lotar/left/`; a test covers it.
+  - [x] A merge that finds a half-made worktree completes its checkout and goes on; a test covers it.
+  - [x] A job that continues a session in a half-made worktree starts with files equal to the branch and nothing new under `refs/lotar/left/`; a test covers it.
   - [ ] The repo's checks pass.
 tags:
 - agent-jobs
@@ -54,3 +84,25 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T09:18:05.036412+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T09:18:11.198161+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a4e70a49583a308975d91e28edc9e14e8c642104f7c8db923e77227fdec6c
+- at: 2026-12-31T09:27:01.253882+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2493","DEV-2494"]}'
+- at: 2026-12-31T09:27:02.151690+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+fix_provider: claude

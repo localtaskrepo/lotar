@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T07:26:20.674780+00:00
-modified: 2026-12-31T08:56:38.437705+00:00
+modified: 2026-12-31T09:27:18.975100+00:00
 relationships:
   related:
   - DEV-1084
@@ -15,6 +15,7 @@ relationships:
   - DEV-2478
   - DEV-2483
   - DEV-2490
+  - DEV-2489
 comments:
 - date: 2026-12-31T08:12:25.565987+00:00
   author: claude
@@ -178,6 +179,37 @@ comments:
       result: not_run
       reason: no Rust or workflow change; the merge runs the full suites
   job: job-20261231T085345.198Z-41
+- date: 2026-12-31T09:27:13.268514+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2495` is in `main`.
+
+    - Rebase onto `main` changed nothing (`b684d2f6af25`)
+    - Waited 5 min after CI for the merge of DEV-2489 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `b684d2f6af25`: https://github.com/localtaskrepo/lotar/actions/runs/52935327228
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2495` onto `main` (`10c1bc3b5796`): `34acdedfc6a3`
+    - The CI run passed on `b684d2f6af25`, and the rebase onto `main` was clean: `34acdedfc6a3` landed without a new run
+    - Fast-forwarded `main` to `34acdedfc6a3`
+    - Amended the pending `.tasks` changes into the merged commit: `486c338c007c`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[chunk-size:web-entry]`
+  report:
+    commits:
+    - hash: 486c338c0
+      what: 'DEV-2495 Web entry chunk is above the 520 kB size limit again: 544 kB'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52935327228, on `b684d2f6af25` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52935327228, on `b684d2f6af25` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52935327228, on `b684d2f6af25` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A723ef8051de26ea89bd2dcf167c33f10a39548d983610487c72f185538b61a4e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cea967fd3230a92b52ffd896e1d8ea57ed915f88b56436f7d829a1e5f8bb931
@@ -292,6 +324,7 @@ tags:
 - health
 - spare
 - ui
+- live-pending
 custom_fields:
   finding: chunk-size:web-entry
   provider: claudeAgent
@@ -474,4 +507,15 @@ history:
   - field: tags
     old: health, spare, ui, review-passed
     new: health, spare, ui
+- at: 2026-12-31T09:27:14.393050+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2489"]}'
+- at: 2026-12-31T09:27:18.975100+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, live-pending
 fix_provider: claude

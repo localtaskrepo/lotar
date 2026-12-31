@@ -283,6 +283,7 @@
 </template>
 
 <script setup lang="ts">
+import { isComposingKey } from '../utils/inputComposition'
 import { asList } from '../utils/lookup'
 import { useProjectNames } from '../composables/useProjectNames'
 import PageHeader from '../components/PageHeader.vue'
@@ -868,6 +869,7 @@ watch(
 )
 
 function onCalendarKey(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape' && dayDialogOpen.value) {
     closeDayDialog()
   }

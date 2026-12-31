@@ -62,8 +62,7 @@
                 type="text"
                 :placeholder="defaultTitle(column)"
                 :aria-label="`Name for column ${index + 1}`"
-                @keydown.enter.prevent="renaming = null"
-                @keydown.escape.stop.prevent="cancelRename(column)"
+                @keydown="onRenameKey($event, column)"
                 @blur="renaming = null"
               />
             </template>
@@ -208,6 +207,7 @@ import type { BoardColumnConfig, BoardLayout, LayoutStatus } from '../composable
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiModal from './UiModal.vue'
+import { isComposingKey } from '../utils/inputComposition'
 
 const props = defineProps<{
   open: boolean
@@ -291,6 +291,18 @@ function startRename(column: DraftColumn) {
 function cancelRename(column: DraftColumn) {
   column.name = renameOriginal
   renaming.value = null
+}
+
+function onRenameKey(event: KeyboardEvent, column: DraftColumn) {
+  if (isComposingKey(event)) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    renaming.value = null
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelRename(column)
+  }
 }
 
 const boardEl = ref<HTMLElement | null>(null)

@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
+import { isComposingKey } from '../utils/inputComposition'
 import { isEditableTarget } from '../utils/keyboardShortcuts'
 import { itemAt } from '../utils/lookup'
 import { readSingleKeyShortcutsPreference } from '../utils/preferences'
@@ -20,7 +21,7 @@ export function useListKeyNavigation(itemSelector: string) {
     }
 
     function onKeydown(event: KeyboardEvent) {
-        if (event.defaultPrevented || event.isComposing) return
+        if (event.defaultPrevented || isComposingKey(event)) return
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
         if (event.key !== 'j' && event.key !== 'k') return
         if (!readSingleKeyShortcutsPreference() || isEditableTarget(event.target)) return

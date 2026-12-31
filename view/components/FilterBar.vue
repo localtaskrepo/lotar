@@ -285,6 +285,7 @@ import { useFilterFields } from '../composables/filter-bar/useFilterFields'
 import { useFilterPersistence } from '../composables/filter-bar/useFilterPersistence'
 import { useFilterSearch } from '../composables/filter-bar/useFilterSearch'
 import { registerFilterBar } from '../composables/useFilterCommands'
+import { isComposingKey } from '../utils/inputComposition'
 import { formatProjectLabel } from '../utils/projectLabels'
 import { readSingleKeyShortcutsPreference } from '../utils/preferences'
 import FilterBarHelp from './filter-bar/FilterBarHelp.vue'
@@ -504,6 +505,7 @@ function onDocumentClick(event: MouseEvent) {
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
+  if (isComposingKey(event)) return
   if (!searchInput.value?.isConnected || searchInput.value.closest('[inert], [hidden]')) return
   if (event.defaultPrevented) return
   if (event.key === 'Escape') {

@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { isComposingKey } from '../utils/inputComposition'
 
 interface ModalEntry {
     overlay: HTMLElement
@@ -110,7 +111,7 @@ function tabLeaves(dialog: HTMLElement, controls: HTMLElement[], active: Element
 
 function handleModalKeydown(event: KeyboardEvent) {
     const entry = topModal()
-    if (!entry || event.defaultPrevented) return
+    if (!entry || event.defaultPrevented || isComposingKey(event)) return
     if (event.key === 'Escape') {
         event.preventDefault()
         event.stopImmediatePropagation()

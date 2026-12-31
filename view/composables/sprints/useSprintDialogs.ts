@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import type { SprintListItem, TaskDTO } from '../../api/types'
 import { showToast } from '../../components/toast'
 import { errorMessage } from '../../utils/errors'
+import { isComposingKey } from '../../utils/inputComposition'
 import { folderOfProject, recordId } from '../../utils/recordFolders'
 import { normalizeSprintMembership, toTrimmedString } from '../../utils/sprintPlanning'
 import { useRecordProjects } from '../useRecordProjects'
@@ -139,6 +140,7 @@ export function useSprintDialogs(options: {
     }
 
     function handleKeydown(event: KeyboardEvent) {
+        if (isComposingKey(event)) return
         if (event.key === 'Escape') {
             event.preventDefault()
             if (deleteDialog.open) {
