@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T09:27:08.610710+00:00
+modified: 2026-12-31T09:54:19.530534+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -56,9 +56,84 @@ comments:
     - command: Linux and Windows builds
       result: not_run
     next: Review
+- date: 2026-12-31T09:36:54.057147+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/agent_job_service/merge.rs:894` gives every rebase error a fresh 10-minute wait. Cancel while Git cannot start and `git diff` waits again, holding the slot even with no end commands. Preserve `GitError::Run(WouldBlock)` through `git()` and skip diff and abort when the rebase never started. Test slot release at that step.
+    - `crates/lotar-core/src/utils/spawn.rs:124-127` checks cancellation before sleeping. If a process frees up during that second, the retry can run a cancelled command, including `git merge --ff-only` at `merge.rs:1919`. Check again after sleep before retrying. Test a second attempt that would succeed.
+    - Scratch Rust probe using the branch retry loop and simulated refusals reproduced both paths. A stop after 100 ms still let attempt 2 succeed at 1 s. The cleanup guard restarted the wait after an immediate refusal.
+    - Reviewed `d2c0db1f8`, recent main history, related tickets, slot teardown, end rules and help. The new setup and end-rule tests passed. No separate findings filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (targeted)
+      result: passed
+      reason: 485 core and agent tests, 4 cancellation integration tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 unit, 76 smoke
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Cover cancellation during sleep and before Git starts a rebase, then re-review.
+  job: job-20261231T092644.208Z-47
+- date: 2026-12-31T09:47:56.978239+00:00
+  author: claude
+  text: |-
+    Both findings of the review of `d2c0db1f8` are fixed.
+
+    - **Rebase that never started** (`merge.rs`): `rebase()` now sees that git got no process and ends there, without `git diff`, abort or a new wait. A rebase that did run is still aborted, with its own wait.
+    - **Command after a cancel** (`crates/lotar-core/src/utils/spawn.rs`): the wait asks again after its 1 s pause, so a process that frees up meanwhile no longer starts a cancelled job's command.
+    - **Tests:** `a_merge_cancelled_before_its_rebase_started_frees_its_slot` cancels a real merge job at that step, and `a_stop_between_two_tries_starts_nothing` has a second try that would succeed. Both failed before the fix. The first runs on macOS only.
+    - **Overlap:** no conflict with `main` or DEV-2491. `agent/DEV-2494` conflicts in `spawn.rs` and `docs/help/agent.md`; whichever merges second resolves it, and DEV-2494 has a comment.
+    - **Commit:** the sandbox refuses signing, so the fix is uncommitted on top of `d2c0db1f8`; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run (spawn, git, merge, agent jobs, dev605 merge tests)
+      result: failed
+      reason: 313 of 315 passed; the 2 git timeout_tests fail because the sandbox refuses ps
+    - command: the new and the cancel tests, 4 runs in a row
+      result: passed
+    - command: npm run lint, all steps but lint:workflows
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uvx its cache; no workflow changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI change
+    next: Review
+- date: 2026-12-31T09:54:04.731909+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - A cancelled merge can still move main. In `crates/lotar-agent/src/services/agent_job_service/merge.rs:1926-1927`, cancellation during `rev-parse HEAD` returns `None` (`landing.rs:427`). The next command, `git merge --ff-only`, runs if a process is free. The check at `merge.rs:186` only handles errors after landing.
+    - Reproduced on `66bb505e2` in a scratch repo with the branch's `fast_forward`, Git helpers and retry loop. Set macOS `RLIMIT_NPROC=1`, restore it when the stop callback returns true after the sleep. Stop at 1.005 s, `Ok(Ok(None))` at 1.028 s, HEAD moved from `0bdaae7` to `01d0677`.
+    - Return `Stop::Cancelled` after the lookup before merging. Guard `merge.rs:883-886` too, where an interrupted `old_copy_base` falls through to an ordinary rebase. Test with capacity restored during cancellation and assert no mutation.
+    - Reviewed both commits, main history, related tickets, slot release, end rules and help. Both earlier regressions now pass. No separate findings filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (targeted)
+      result: passed
+      reason: 529 core and agent, 157 integration
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 unit, 76 smoke
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Stop before Git mutations after an interrupted lookup and test that main stays put.
+  job: job-20261231T094907.252Z-52
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98e229aa67d7699fb14c1fda95a7bf5134e7921eb0a30696143f77f6ca855063
 description: |-
   ## Found
 
@@ -74,6 +149,8 @@ description: |-
 tags:
 - agent
 - spare
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-31T07:18:42.289206+00:00
   actor: claude
@@ -153,4 +230,54 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
+- at: 2026-12-31T09:37:00.711060+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-blocked
+- at: 2026-12-31T09:37:19.122684+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, spare, review-blocked
+    new: agent, spare, review-returned
+- at: 2026-12-31T09:37:41.427707+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T09:48:08.080002+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T09:49:13.921570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98e229aa67d7699fb14c1fda95a7bf5134e7921eb0a30696143f77f6ca855063
+- at: 2026-12-31T09:54:05.377653+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, spare, review-returned
+    new: agent, spare, review-returned, review-blocked
+- at: 2026-12-31T09:54:19.530534+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, spare, review-returned, review-blocked
+    new: agent, spare, review-returned, review-returned-twice
 fix_provider: claude

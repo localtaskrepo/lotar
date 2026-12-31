@@ -35,6 +35,11 @@ serde.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
 
+# Counts the user's processes when a start is refused (src/utils/process_limit.rs);
+# Windows has no such limit.
+[target.'cfg(unix)'.dependencies]
+sysinfo.workspace = true
+
 # Its lock for process starts (src/utils/spawn.rs); other systems need none.
 [target.'cfg(target_vendor = "apple")'.dependencies]
 harnessmux.workspace = true

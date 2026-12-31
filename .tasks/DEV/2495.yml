@@ -1,11 +1,10 @@
 title: 'Web entry chunk is above the 520 kB size limit again: 544 kB'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T07:26:20.674780+00:00
-modified: 2026-12-31T09:27:18.975100+00:00
+modified: 2026-12-31T09:38:10.407833+00:00
 relationships:
   related:
   - DEV-1084
@@ -16,6 +15,8 @@ relationships:
   - DEV-2483
   - DEV-2490
   - DEV-2489
+  - DEV-2480
+  - DEV-1523
 comments:
 - date: 2026-12-31T08:12:25.565987+00:00
   author: claude
@@ -210,6 +211,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52935327228, on `b684d2f6af25` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-31T09:37:24.550430+00:00
+  author: automation
+  text: DEV-2495 is on main (`@localtaskrepo/lotar` at `486c338c0`, `step lotar` at `a1630dcb8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 486c338c007cbdd63174b6b1b2c5f0338d981a80
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A723ef8051de26ea89bd2dcf167c33f10a39548d983610487c72f185538b61a4e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cea967fd3230a92b52ffd896e1d8ea57ed915f88b56436f7d829a1e5f8bb931
@@ -311,6 +322,8 @@ references:
 - attachment: viewport-tasks-question-loading-new-dark-390.d3006953f8717fff15d8b3abe47ec695.png
 - attachment: viewport-tasks-question-loading-new-light-390.485f0b42e277a0fa33783a550c3fdbab.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaade2c7289cf23e4f45a6e9eb32157f096f0ceb54651de35c9a7e9762f77a711
+releases:
+- 34
 description: |-
   Found while working on DEV-2474 (on its branch, based on `main` at `cea8eca9f`; that change adds only a few lines).
 
@@ -324,7 +337,6 @@ tags:
 - health
 - spare
 - ui
-- live-pending
 custom_fields:
   finding: chunk-size:web-entry
   provider: claudeAgent
@@ -518,4 +530,42 @@ history:
   - field: tags
     old: health, spare, ui
     new: health, spare, ui, live-pending
+- at: 2026-12-31T09:33:02.426921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2480"]}'
+- at: 2026-12-31T09:37:18.471637+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T09:37:30.458582+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T09:37:40.221197+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-pending
+    new: health, spare, ui, live-closing
+- at: 2026-12-31T09:37:53.551049+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T09:38:07.659660+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T09:38:10.407833+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-closing
+    new: health, spare, ui
 fix_provider: claude

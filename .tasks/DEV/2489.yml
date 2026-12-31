@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-31T06:47:42.226300+00:00
-modified: 2026-12-31T09:27:23.259022+00:00
+modified: 2026-12-31T09:27:27.073805+00:00
 relationships:
   depends_on:
   - DEV-2467
@@ -136,7 +136,6 @@ description: |-
 tags:
 - health
 - spare
-- live-closing
 custom_fields:
   finding: config-init:tags-spaces
   provider: claudeAgent
@@ -248,4 +247,10 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-31T09:27:27.073805+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

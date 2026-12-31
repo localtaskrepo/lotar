@@ -51,7 +51,7 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
-sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
+sysinfo.workspace = true
 tokio.workspace = true
 
 # The CPU time of a check's exited children comes in Mach ticks (DEV-1322).

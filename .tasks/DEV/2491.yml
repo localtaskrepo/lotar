@@ -1,11 +1,11 @@
 title: 'Nobody knows what used up the Mac''s 4000 processes on 2026-12-31 at 06:32 UTC: log the biggest process families when a start is refused'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T06:58:32.552540+00:00
-modified: 2026-12-31T09:26:03.360745+00:00
+modified: 2026-12-31T09:53:36.945943+00:00
 relationships:
   depends_on:
   - DEV-2486
@@ -13,6 +13,7 @@ relationships:
   - DEV-2486
   - DEV-2234
   - DEV-2493
+  - DEV-2492
 comments:
 - date: 2026-12-31T07:05:37.654437+00:00
   author: claude
@@ -66,6 +67,36 @@ comments:
     - A wait for a free process now also ends when the job was cancelled: the start then returns the refusal (`EAGAIN`) before its 10 minutes are up.
     - `Patience` is no longer `Copy`, and `PATIENCE` is a `RefCell`: read it with `PATIENCE.with_borrow(Clone::clone)`.
     - A trial merge with the commits on this ticket's branch, as of now, had no conflict. Uncommitted work wasn't part of it.
+- date: 2026-12-31T09:31:11.700832+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **The warning now names what fills the process limit, and its numbers match `ps`. No findings.** I reviewed `a7a00e5e5`.
+
+    - **Real refusal:** the fix agent only simulated one. Here a job started with the limit lowered to 1, macOS refused its `git`, and the warning listed the programs. The job completed once the limit was back.
+    - **Numbers:** two warnings counted 559 and 586 processes; `ps` right after each counted 567 and 593. The top program was the same (44 `node`).
+    - **Sandbox failures cleared:** the 6 tests that needed `ps` pass here: all 329 of `lotar-core`, and all 128 selected limit and `agent_safety_test` tests. `lint:workflows` passes too.
+    - **"Done when":** both points hold. The source of 2026-12-31 (3307 `bash` from a review's test script) is recorded in [STD-1693](https://standards.pyxzl.net/task/STD-1693), which waits for you.
+    - **Scope:** only the warning, its helper and the `sysinfo` dependency, already in the repo. `raise()` from DEV-2492 behaves as before.
+    - **Merge:** no conflict with `main` (`486c338c0`).
+    - **Not run:** a Linux build; the merge's CI covers it.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-core
+      result: passed
+    - command: cargo nextest dev2492_process_limit_test, agent_safety_test, lotar-agent limit tests
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    - command: full suites and Linux build
+      result: not_run
+      reason: the merge runs them on CI
+    next: Merge
+  job: job-20261231T091612.082Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
@@ -86,6 +117,7 @@ description: |-
 tags:
 - health
 - spare
+- job-paused
 custom_fields:
   finding: process-limit:mac
 history:
@@ -168,4 +200,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2493"]}'
+- at: 2026-12-31T09:31:25.286816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2492"]}'
+- at: 2026-12-31T09:31:55.551164+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-31T09:32:13.671788+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-31T09:53:36.945943+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, job-paused
 fix_provider: claude

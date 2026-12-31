@@ -93,8 +93,9 @@ fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std:
         }
         let since = patience.refused_since.unwrap_or_else(|| {
             eprintln!(
-                "[lotar][warn] No free process to start {}: the user's process limit is reached; trying again for up to {}s",
+                "[lotar][warn] No free process to start {}: the user's process limit is reached{}; trying again for up to {}s",
                 program.to_string_lossy(),
+                super::process_limit::in_use().map(|programs| format!(" ({programs})")).unwrap_or_default(),
                 patience.limit.as_secs()
             );
             Instant::now()

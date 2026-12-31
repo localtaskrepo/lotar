@@ -1,11 +1,11 @@
 title: A merge or a continued session doesn't complete a worktree a failed setup left half-made
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T07:56:30.244696+00:00
-modified: 2026-12-31T09:27:02.151690+00:00
+modified: 2026-12-31T09:53:36.274116+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -40,6 +40,29 @@ comments:
       result: failed
       reason: 51 of 76 passed; 24 can't launch a browser and 1 can't write /tmp in the sandbox
     next: Review, then the merge runs the full suites outside the sandbox
+- date: 2026-12-31T09:38:42.633377+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `5aa77657f` against `main`, recent history, related tickets, worktree decisions and `docs/help/agent.md`. No findings or follow-ups.
+    - In `merge.rs`, recovery precedes the dirty check. The merge test verifies the install runs and the branch file lands.
+    - In `run.rs`, recovery precedes saving leftover changes. The setup test verifies a clean checkout, no new `refs/lotar/left/` and preservation of later edits. It covers setup through saving changes, without launching an agent.
+    - `worktree.ts create` and `npm run lint` passed, including `zizmor`. All 218 targeted Rust tests passed, including the harnessmux test. `npm run test:changed` passed all 4 unit and 76 smoke tests.
+    - Clean worktree. Full suites run at merge.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (dev605, jobs, half_made, continued_session)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge and run the full suites.
+  job: job-20261231T092729.201Z-33
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7a8a4e70a49583a308975d91e28edc9e14e8c642104f7c8db923e77227fdec6c
 description: |-
@@ -62,6 +85,7 @@ description: |-
 tags:
 - agent-jobs
 - spare
+- job-paused
 history:
 - at: 2026-12-31T07:57:12.477492+00:00
   actor: claude
@@ -105,4 +129,37 @@ history:
   changes:
   - field: description
     new: +2 -2 lines
+- at: 2026-12-31T09:27:25.552484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T09:39:27.520709+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, review-passed
+- at: 2026-12-31T09:39:57.101622+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, spare, review-passed
+    new: agent-jobs, spare
+- at: 2026-12-31T09:53:36.274116+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, job-paused
 fix_provider: claude

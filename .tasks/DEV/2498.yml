@@ -1,0 +1,132 @@
+title: 'File in harnessmux: T3 sign-in and Amp turns fail at once at the process limit (os error 35)'
+status: HelpNeeded
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@triage'
+created: 2026-12-31T09:32:03.459757+00:00
+modified: 2026-12-31T09:42:09.376790+00:00
+relationships:
+  related:
+  - DEV-2494
+comments:
+- date: 2026-12-31T09:42:06.507071+00:00
+  author: claude
+  text: |-
+    Nothing filed yet: this job's sandbox can't write harnessmux's tickets. The ticket text is ready below.
+
+    - **Refused:** `lotar add … --tasks-dir ~/Development/@localtaskrepo/harnessmux/.tasks` → `Cannot open storage lock …/@sprints/.sprints.lock: Operation not permitted (os error 1)`. No ticket was created.
+    - **Which part needs it:** only the first box (the HARN ticket).
+    - **Still true:** the code is the same on harnessmux `main` (`ff3af5d`, 0.7.0) as at the pinned `0f13384`. Read, not reproduced.
+    - **More exact than the description:** T3's sign-in and Amp already return `Error::Io` with the system's error inside. Only the ACP start (`acp_process.rs:107`) reduces it to text.
+    - **Not a duplicate:** I saw no open HARN ticket for it in the first results of searches for `EAGAIN`, `os error 35`, `process limit` and `spawn`; not every result was read.
+    - **After filing:** link it here and on DEV-2494, make DEV-2498 depend on it and tag it `waits`. The second box also needs DEV-2494 merged, as `no_free_process` isn't on `main` yet.
+    - No files changed, so no checks ran.
+
+    **Draft for HARN** (Bug, Low, tag `agent`)
+
+    Title: T3 sign-in and Amp turns fail at once at the process limit (EAGAIN), and a refused ACP start has no typed error
+
+    ```markdown
+    ## Found
+
+    From reading `main` at `ff3af5d`, not reproduced. At the user's process limit the system refuses a start with `EAGAIN` (os error 35 on macOS, 11 on Linux), and `src/spawn.rs` hands that on at once.
+
+    - `src/backend/t3_mcp.rs` (`pairing_code`, through `Cli::output`): `t3 auth pairing create`, when a sign-in is needed during a turn.
+    - `src/backend/amp.rs`: the Amp CLI, started for each turn.
+    - `src/backend/acp_process.rs`: a refused agent start becomes `Error::Agent` text, so a caller can only recognise it by its message. The two above already keep the system's error in `Error::Io`.
+
+    lotar (DEV-2494) starts a session again when its start is refused. It can't do that for the first two: they happen inside a turn, and sending the prompt again isn't safe.
+
+    ## Done when
+
+    - [ ] A start refused with `EAGAIN` at the T3 sign-in and at an Amp turn is tried again for a limited time. A cancel ends the wait. When the limit runs out, the turn fails with the system's error. Tests cover each.
+    - [ ] A caller can tell from the error's type, without reading its text, that the system refused an ACP agent's start with `EAGAIN`. Other start failures (such as a missing program) don't match. A test covers it.
+    - [ ] A comment on lotar DEV-2498 names the commit or version with the typed error.
+    ```
+  report:
+    next: 'From a session that can write to harnessmux: file the draft, link it, then wait for it'
+- date: 2026-12-31T09:42:07.474456+00:00
+  author: claude
+  text: |-
+    The sandbox refuses 'lotar add' in harnessmux's .tasks (Operation not permitted, os error 1). Where should the HARN ticket be filed from? Its text is ready in the comment above.
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - drop: Don't file it, close this ticket as WontDo
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: drop
+      label: Don't file it, close this ticket as WontDo
+    recommended: normal-instance
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
+description: |-
+  ## Found
+
+  From reading harnessmux at the pinned rev `0f13384`, not reproduced. DEV-2494 makes lotar wait for a free process when an agent's session start is refused. Two starts happen later, inside a turn, where lotar can't safely send the prompt again:
+
+  - `src/backend/t3_mcp.rs`: `t3 auth pairing create`, when a sign-in is needed.
+  - `src/backend/amp.rs`: the Amp CLI, started for each turn.
+
+  An ACP start that is refused (`src/backend/acp_process.rs`) comes back as `Error::Agent` text only, so lotar recognises it by its message.
+
+  The ticket belongs in harnessmux (project HARN). DEV-2494's job ran in a sandbox that can't write there.
+
+  ## Done when
+
+  - [ ] A HARN ticket asks for a wait at these two starts, and for a typed error when the system refuses a start (`EAGAIN`). It is linked here and on DEV-2494.
+  - [ ] Once harnessmux has the typed error, `no_free_process` in `crates/lotar-agent/src/services/agent_runner.rs` uses it instead of the text.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-31T09:37:31.730240+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-31T09:37:36.929231+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T09:41:18.690673+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T09:41:26.430730+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
+- at: 2026-12-31T09:42:07.936644+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-31T09:42:08.917407+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, triage-start
+- at: 2026-12-31T09:42:09.376790+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: agent, spare, triage-start
+    new: agent, spare
+fix_provider: claude

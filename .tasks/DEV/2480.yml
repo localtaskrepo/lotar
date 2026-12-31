@@ -1,15 +1,16 @@
 title: 'Web UI: Enter that confirms a Japanese, Chinese or Korean word also submits the search box, tag editor and other fields'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T05:40:37.819558+00:00
-modified: 2026-12-31T08:31:34.932716+00:00
+modified: 2026-12-31T09:36:58.220602+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2471
+  - DEV-2495
+  - DEV-1523
 comments:
 - date: 2026-12-31T06:32:28.008302+00:00
   author: automation
@@ -193,6 +194,33 @@ comments:
       reason: keys were simulated in Chromium
     next: Merge
   job: job-20261231T082620.394Z-27
+- date: 2026-12-31T09:32:58.141653+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2480` is in `main`.\n\n- Rebased `agent/DEV-2480` onto `main` (`ce2dc001cdf9`): `71c66b86aa64`\n- Waited 5 min after CI for the merge of DEV-2495 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 43 min on `71c66b86aa64`: https://github.com/localtaskrepo/lotar/actions/runs/52933210013\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 52933210013 --log-failed --attempt 1`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9849861Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9850039Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9850999Z     test dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9851767Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9851918Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9852127Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9852268Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9852987Z         dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9853664Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9854228Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3622 filtered out; finished in 30.11s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9855000Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9855508Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9855840Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9857282Z     thread 'dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall' (197532) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:3082:9:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9858749Z     the merge never waited for the load to fall\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9859786Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9860246Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9861071Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9861864Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9862685Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9865193Z        2: integration::dev605_merge_without_agent_test::start_until_overloaded\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9866711Z        3: <integration::dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9868169Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9869240Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9870555Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9871167Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:21.9871771Z   Cancelling due to test failure: 3 tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7300936Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7303306Z      Summary [ 382.445s] 4462/5662 tests run: 4461 passed (2 slow, 2 leaky), 1 failed, 0 skipped\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7305583Z         FAIL [  30.114s] (4459/5662) lotar-lib::integration dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7306400Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7306618Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7306742Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7307587Z     test dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7307993Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7308089Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7308230Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7308331Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7308790Z         dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7309153Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7309469Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3622 filtered out; finished in 30.11s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7309927Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7310306Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7310499Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7311322Z     thread 'dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall' (197532) panicked at crates/lotar-lib/tests/dev605_merge_without_agent_test.rs:3082:9:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7312190Z     the merge never waited for the load to fall\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7312526Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7312808Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7313309Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7314041Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7314529Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7315102Z        2: integration::dev605_merge_without_agent_test::start_until_overloaded\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7315937Z        3: <integration::dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7316819Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7317472Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7318666Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7318993Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7319698Z warning: 1200/5662 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7503895Z error: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-31T09:07:31.7534322Z ##[error]Process completed with exit code 100.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2480` onto `main` (`486c338c007c`): `01b6d97279a6`\n- The CI run passed on `71c66b86aa64`, and the rebase onto `main` was clean: `01b6d97279a6` landed without a new run\n- Fast-forwarded `main` to `01b6d97279a6`\n- Amended the pending `.tasks` changes into the merged commit: `a1630dcb84c0`\n- Left pending `.tasks` changes in the working tree for the next commit:\n```\nMM .tasks/DEV/2489.yml\n M .tasks/DEV/2496.yml\n M .tasks/DEV/2497.yml\n?? .tasks/DEV/@attachments/viewport-tasks-question-before-light-390.61af97314d23a82ecb3bbe087c586e8d.png\n```\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: a1630dcb8
+      what: 'DEV-2480 Web UI: Enter that confirms a Japanese, Chinese or Korean word also submits the search box, tag editor and other fields'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933210013, on `71c66b86aa64` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933210013, on `71c66b86aa64` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52933210013, on `71c66b86aa64` before a clean rebase'
+- date: 2026-12-31T09:35:54.662244+00:00
+  author: automation
+  text: DEV-2480 is on main (`@localtaskrepo/lotar` at `a1630dcb8`, `step lotar` at `a1630dcb8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a1630dcb84c00a9c94e27b3222dcb4424f6b442a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca2a0218ab2c12d3da6bd7703ee84606adc5e0944e488906d5037e10ca73a81a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A416edd1735305e085e7a27a7ef6b20ac0120686ee619bc0e6101dabc62160c58
@@ -358,6 +386,8 @@ references:
 - attachment: viewport-tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png
 - attachment: viewport-tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6ab8bcede72e018d69b072198041060082de9db8207f5a2504f7289bacb4b7a
+releases:
+- 34
 description: |-
   In the web UI, the Enter that confirms a word in a Japanese, Chinese or Korean input method also submits the field. The half-typed text is searched for or saved as a tag.
 
@@ -384,7 +414,6 @@ description: |-
 tags:
 - web
 - spare
-- fix-retried
 - ui
 custom_fields:
   provider: claudeAgent
@@ -584,4 +613,54 @@ history:
   - field: tags
     old: web, spare, fix-retried, ui, review-passed
     new: web, spare, fix-retried, ui
+- at: 2026-12-31T09:33:02.417851+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2495"]}'
+- at: 2026-12-31T09:33:09.160329+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried, ui
+    new: web, spare, ui
+- at: 2026-12-31T09:33:13.943623+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, ui
+    new: web, spare, ui, live-pending
+- at: 2026-12-31T09:35:52.561099+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T09:35:59.945457+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T09:36:16.142956+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, spare, ui, live-pending
+    new: web, spare, ui, live-closing
+- at: 2026-12-31T09:36:28.081101+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T09:36:49.770431+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T09:36:58.220602+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, spare, ui, live-closing
+    new: web, spare, ui
 fix_provider: claude

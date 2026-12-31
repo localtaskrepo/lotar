@@ -1,11 +1,11 @@
 title: An agent start refused at the process limit (os error 35) still fails the job at once
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T07:18:40.735670+00:00
-modified: 2026-12-31T09:27:01.253229+00:00
+modified: 2026-12-31T09:53:04.401119+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2486
   - DEV-2493
   - DEV-2496
+  - DEV-2498
 comments:
 - date: 2026-12-31T09:26:03.933+00:00
   author: claude
@@ -23,8 +24,129 @@ comments:
     - A wait for a free process now also ends when the job was cancelled: the start then returns the refusal (`EAGAIN`) before its 10 minutes are up.
     - `Patience` is no longer `Copy`, and `PATIENCE` is a `RefCell`: read it with `PATIENCE.with_borrow(Clone::clone)`.
     - A trial merge with the commits on this ticket's branch, as of now, had no conflict. Uncommitted work wasn't part of it.
+- date: 2026-12-31T09:32:07.404549+00:00
+  author: claude
+  text: |-
+    A job whose agent start is refused at the process limit now waits up to 10 minutes for a free process, like its worktree setup.
+
+    - **Agent sessions:** `open_session` tries the start again. A cancel ends the wait. If the limit lasts, the job fails without counting against the provider, and a session to resume is kept.
+    - **`command` runners:** `lotar-agent-wrapper` waits before it starts the job's command.
+    - **After a lotar restart:** a job that is taken over waits too, also for its end rules' commands.
+    - **Tests:** each new test failed without the fix. One uses macOS's real process limit.
+    - **Still open:** T3's sign-in and Amp's turns start a process inside harnessmux after the session opened, and still fail at once. The sandbox can't write harnessmux's tickets, so DEV-2498 holds that; the second box stays open.
+    - **Overlap:** no conflict with main. DEV-2493 changes `spawn.rs` too; a wait it cancels ends here as stopped.
+    - The work is uncommitted; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: uv can't write its cache in the sandbox; no workflow changed
+    - command: new and changed-area tests (cargo nextest)
+      result: passed
+    - command: tests that need ps, ssh to a host or /tmp/harnessmux-*
+      result: not_run
+      reason: refused by the sandbox, 13 tests in agent_runner, load_pause, hosted and dev1237
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 failed as the sandbox allows no browser and no folder in /tmp
+    next: Review. Then file the harnessmux ticket DEV-2498 describes, from a session that can write there.
+- date: 2026-12-31T09:41:11.733116+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `src/bin/lotar_agent_wrapper.rs:247-257` waits up to 10 minutes before checking whether the worker died. A command can start after its job was abandoned and run alongside a retry. This breaks the guarantee in `docs/help/agent.md:381`.
+    - Reproduced twice on macOS, including the rebuilt `f3ac58a54` wrapper. Lowered only the wrapper's `RLIMIT_NPROC`, waited for `No free process`, exited its parent, then freed process slots. With PPID 1, `--job-id dev2494-probe -- /bin/echo COMMAND_RAN` printed `COMMAND_RAN`.
+    - Check the original parent before each retry and exit if it changed. Extend `crates/lotar-lib/tests/dev2025_missing_program_test.rs:32` to prove the waiting wrapper exits without launching the command.
+    - Read the diff, main history, related tickets and pinned harnessmux. DEV-2498 tracks the later T3 and Amp starts. The existing `continues` tag keeps that work open.
+    - Worktree setup, lint, 92 targeted Rust tests and 80 changed unit and smoke tests passed. No files changed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (agent_runner, load_pause, hosted, dev1237, dev2025, utils::spawn)
+      result: passed
+      reason: '92'
+    - command: npm run test:changed
+      result: passed
+      reason: 4 unit and 76 smoke
+    - command: macOS parent exit during EAGAIN wait
+      result: failed
+      reason: command ran after parent exit
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Stop wrapper retries when the parent exits and add a regression test.
+  job: job-20261231T093314.583Z-48
+- date: 2026-12-31T09:47:23.822211+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: a wrapper that waits for a free process no longer starts the command after its lotar died.
+
+    - **Fix:** `src/bin/lotar_agent_wrapper.rs` checks its original parent before each try and exits when it changed, within about a second. It read the right commit, `f3ac58a54`.
+    - **Test:** `a_waiting_wrapper_whose_lotar_died_exits_without_starting_the_command` in `dev2025_missing_program_test.rs` kills the wrapper's parent during the wait. Without the fix the wrapper was still waiting 20 s later; with it, it exits and the command never ran.
+    - **Docs:** `docs/help/agent.md` says so for `command` jobs.
+    - **Overlap:** no conflict with main. If DEV-2493 lands first, `crates/lotar-core/src/utils/spawn.rs` conflicts: keep its version of the wait, with `start_patiently` as `pub` and `PROCESS_WAIT` in that file.
+    - Signing is refused in the sandbox, so the fix is uncommitted on top of `f3ac58a54`; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: uv can't write its cache in the sandbox; no workflow changed
+    - command: cargo nextest, wrapper, spawn, agent start, dev2025, dev279 (31 tests)
+      result: passed
+    - command: 2 dev1237 tests
+      result: not_run
+      reason: the sandbox refuses /tmp/harnessmux-*, so their agent never starts
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 failed as the sandbox allows no browser and no folder in /tmp
+    next: Review again. DEV-2498 holds the harnessmux part.
+- date: 2026-12-31T09:47:56.249769+00:00
+  author: claude
+  text: |-
+    A trial merge of `agent/DEV-2494` with DEV-2493's rework conflicts in two files:
+
+    - `crates/lotar-core/src/utils/spawn.rs`: DEV-2493 changes the wait loop of `start_patiently`, which now asks before and after each 1 s pause whether the job was cancelled. Keep both that and your changes.
+    - `docs/help/agent.md`: both edit the text about waiting for a free process.
+    - Whichever ticket merges second has to resolve this.
+- date: 2026-12-31T09:52:53.137704+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `f3ac58a54` and `2ce6a0610` against `main` at `a1630dcb8`, recent file history, related tickets and harnessmux `0f13384`. No blocking findings.
+    - Repeated the previous failure on the rebuilt `src/bin/lotar_agent_wrapper.rs` with a real macOS process limit. After freeing slots, the wrapper exited without running the command when its parent had died. With its parent alive it ran the command once.
+    - `agent_runner.rs` retries before sending a prompt, uses setup’s 10-minute limit and treats exhaustion as local. DEV-2498 tracks the later T3 and Amp starts. No new tickets.
+    - Lint, 110 targeted Rust tests and 80 changed unit and smoke tests passed. Worktree clean.
+    - If DEV-2493 lands first, preserve its cancellation checks and this branch’s shared wait in `crates/lotar-core/src/utils/spawn.rs` and both updates to `docs/help/agent.md`.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --retries 0 (agent_runner, load_pause, hosted, dev1237, dev2025, dev279, utils::spawn, lotar-agent-wrapper)
+      result: passed
+      reason: '110'
+    - command: macOS RLIMIT_NPROC parent exit and live parent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 unit and 76 smoke
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge. Keep continues until DEV-2498 links the harnessmux ticket.
+  job: job-20261231T094857.163Z-51
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93f8c256b14fa224a2d65872bdf2cf7cad339c85820cee3f5bca57c72fede996
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac206e3faeb6021b8679ba4c32927bd7fc7efeb289e3a61db499a04a957d88f4f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af42b33a95a03b3a15b1a87a0a7b7a26700638ee768eb5441ee06a6f1839f8bfd
 description: |-
   ## Found
 
@@ -34,11 +156,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A job whose agent start is refused with `EAGAIN` waits and tries again under the same limit as the setup; a test covers it.
+  - [x] A job whose agent start is refused with `EAGAIN` waits and tries again under the same limit as the setup; a test covers it.
   - [ ] If the change belongs in harnessmux, a ticket there is linked.
 tags:
 - agent
 - spare
+- continues
+- review-returned
 history:
 - at: 2026-12-31T07:18:45.061735+00:00
   actor: claude
@@ -94,3 +218,87 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2496"]}'
+- at: 2026-12-31T09:32:04.713175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2498"]}'
+- at: 2026-12-31T09:32:06.939749+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T09:32:08.502007+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, continues
+- at: 2026-12-31T09:32:55.657660+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T09:33:27.162930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac206e3faeb6021b8679ba4c32927bd7fc7efeb289e3a61db499a04a957d88f4f
+- at: 2026-12-31T09:41:16.191101+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, spare, continues
+    new: agent, spare, continues, review-blocked
+- at: 2026-12-31T09:41:25.889604+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, spare, continues, review-blocked
+    new: agent, spare, continues, review-returned
+- at: 2026-12-31T09:41:49.483176+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T09:47:36.033997+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T09:49:06.147574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af42b33a95a03b3a15b1a87a0a7b7a26700638ee768eb5441ee06a6f1839f8bfd
+- at: 2026-12-31T09:53:03.409876+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare, continues, review-returned
+    new: agent, spare, continues, review-returned, review-passed
+- at: 2026-12-31T09:53:04.401119+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, continues, review-returned, review-passed
+    new: agent, spare, continues, review-returned
+fix_provider: claude
