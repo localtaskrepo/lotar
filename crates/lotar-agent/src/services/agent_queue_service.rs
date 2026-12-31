@@ -2375,7 +2375,7 @@ impl<'a> Listing<'a> {
         if self.state != WorkerState::Active {
             return WaitReason::Worker { failed: self.worker_failed.clone() };
         }
-        if let Some(reason) = self.launch_gate_wait(entry, light, reset.is_none() && pause.is_none()) {
+        if let Some(reason) = self.launch_gate_wait(entry, light, (reset.is_none() || fallback.is_some()) && pause.is_none()) {
             return reason;
         }
         if let Some(at) = reset.filter(|_| fallback.is_none()) {
@@ -8660,6 +8660,56 @@ agents:
         );
         let unknown = AgentQueueEntry { agent: String::new(), runner: Some("t3".into()), ..entry("TEST-1") };
         assert_eq!(why(unknown), "waiting to resolve T3 Code's default provider while a usage hold is active");
+    }
+
+    /// DEV-2508: while memory holds the Mac, an entry whose usage limit's
+    /// reset is ahead says its agent host takes it exactly when the worker's
+    /// round sends it there: while a usage fallback has room.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn dev2508_a_held_entry_on_its_fallback_names_the_host_that_takes_it() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue").to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = fallback_list_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 0\n");
+        let dyson = crate::config::types::AgentHostConfig {
+            ssh: "dyson".into(),
+            t3_environment: "dyson".into(),
+            max_jobs: 9,
+            hours: None,
+            timezone: Some("UTC".into()),
+            wake: None,
+            repos: Vec::new(),
+            note: None,
+        };
+        crate::services::agent_hosts::fake_host("fix", "dyson", dyson);
+        crate::services::agent_hosts::fake_probe("dyson", crate::services::agent_hosts::Probe::Ready);
+        let hold = memory_hold().launch_hold();
+        let limited = [AgentQueueEntry {
+            agent: "fix".into(),
+            session: Some(crate::config::types::AgentSession::Fresh),
+            not_before: Some("2099-12-01T00:00:00Z".into()),
+            ..entry("TEST-1")
+        }];
+        let listed = || {
+            let pauses = AgentQueueService::pauses(&tasks_dir);
+            entries_wait_for(&tasks_dir, WorkerState::Active, &limited, &[], &pauses, std::slice::from_ref(&hold), true).remove(0)
+        };
+        let started = || {
+            with_locked_queue(&tasks_dir, |state| state.pending = limited.to_vec()).unwrap();
+            dequeue_startable(&tasks_dir, std::slice::from_ref(&hold)).unwrap()
+        };
+
+        assert_eq!(listed(), "starting on dyson with the worker's next round");
+        let taken = started();
+        assert_eq!(taken[0].fallback.as_ref().map(|fallback| fallback.provider.as_str()), Some("gemini"));
+        assert!(crate::services::agent_hosts::take_reserved("TEST-1").is_some(), "the round sends it to the host");
+
+        for provider in ["gemini", "codex"] {
+            AgentQueueService::hold_provider(&tasks_dir, provider, "2099-12-02T00:00:00Z").unwrap();
+        }
+        assert_eq!(listed(), waiting_text(&hold), "no fallback has room: the reset keeps it");
+        assert!(started().is_empty());
     }
 
     /// DEV-1362: each listed entry says the provider and model its job

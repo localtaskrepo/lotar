@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T17:28:28.166912+00:00
-modified: 2026-12-31T19:34:49.711183+00:00
+modified: 2026-12-31T19:55:51.610812+00:00
 relationships:
   related:
   - DEV-2505
@@ -88,6 +88,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53022666110'
     next: The merge agent takes over in a new session
+- date: 2026-12-31T19:55:43.243991+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `df45b6734` and pushed.
+
+    - **Conflict:** DEV-2507 landed first and changed the same lines: a T3 Code thread now holds an entry only until its hold time runs out. Both are kept: this branch's shared check (`ticket_wait`) now uses that hold time, so an expired thread no longer keeps an entry off its agent host in the listing.
+    - **Test adjusted:** the thread case in `dev2506_a_held_entry_something_else_keeps_queued_names_no_host` now sets a hold time, as DEV-2507 requires.
+    - **Checks:** a new CI run passed on the rebased commit `ffa2b248e`. The 131 queue service tests also pass on this Mac. Landing only added ticket files to that commit, so its hash changed.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Next in line:** DEV-2508 changes the same function, so its merge rebases onto this one. No new tickets.
+  report:
+    commits:
+    - hash: df45b6734
+      what: queue listing names the hold, not the agent host, for an entry something else keeps queued
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53026324838'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53026324838'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53026324838'
+  job: job-20261231T190755.826Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A029c4068f66ca90039c8f1cbfb3d95417135f5989f305bd0f26ae79f3865b9df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66ef1c25b8b6ddb8046dc17a14391391214213a66bd0b04b973c9e833633947f
@@ -110,6 +135,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: queue-listing:host-start-while-held
 history:
@@ -197,4 +223,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A481fed6880512edd4d3abe8e72e7a034aadd9f73d5d11eb62f2184139b081817
+- at: 2026-12-31T19:55:51.610812+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude
