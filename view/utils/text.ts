@@ -32,6 +32,79 @@ export function applyTaskSnapshot(target: TaskDTO, source: TaskDTO | null | unde
     }
 }
 
+/**
+ * `text` without its emphasis marks (`*`, `_`, `~`), paired as the renderer pairs them (CommonMark's delimiter
+ * rules), so that a mark without a partner stays: `**src/*.ts**` reads `src/*.ts`.
+ */
+function withoutEmphasis(text: string): string {
+    // Every second part is a run of marks.
+    const parts = text.split(/(\*+|_+|~+)/)
+    const runs = parts.flatMap((marks, index) => {
+        if (index % 2 === 0) return []
+        const before = parts.slice(0, index).join('')
+        const after = parts.slice(index + 1).join('')
+        const [spaceBefore, spaceAfter] = [/(?:^|\s)$/u.test(before), /^(?:\s|$)/u.test(after)]
+        const [signBefore, signAfter] = [/[\p{P}\p{S}\p{Co}]$/u.test(before), /^[\p{P}\p{S}\p{Co}]/u.test(after)]
+        // Next to a `~`, `*` and `_` always open or close.
+        const nested = !marks.startsWith('~')
+        const left = (!spaceAfter && (!signAfter || spaceBefore || signBefore)) || (nested && after.startsWith('~'))
+        const right = (!spaceBefore && (!signBefore || spaceAfter || signAfter)) || (nested && before.endsWith('~'))
+        const inWord = marks.startsWith('_') && left && right
+        return [
+            {
+                index,
+                mark: marks.charAt(0),
+                left: marks.length,
+                opens: left && (!inWord || spaceBefore || signBefore),
+                closes: right && (!inWord || spaceAfter || signAfter),
+            },
+        ]
+    })
+    type Run = (typeof runs)[number]
+    const pairs = (open: Run, close: Run) => {
+        if (!open.opens || !open.left || open.mark !== close.mark) return false
+        if (open.mark === '~') return open.left === close.left && open.left <= 2
+        const ambiguous = open.closes || close.opens
+        return !ambiguous || (open.left + close.left) % 3 !== 0 || open.left % 3 === 0
+    }
+    runs.forEach((close, at) => {
+        while (close.closes && close.left) {
+            const open = runs
+                .slice(0, at)
+                .reverse()
+                .find((run) => pairs(run, close))
+            if (!open) break
+            const used = Math.min(open.left, close.left, 2)
+            open.left -= used
+            close.left -= used
+            // Marks between a pair can't reach outside it.
+            for (const inner of runs.slice(runs.indexOf(open) + 1, at)) inner.opens = false
+        }
+    })
+    for (const run of runs) parts[run.index] = run.mark.repeat(run.left)
+    return parts.join('')
+}
+
+/**
+ * One line of Markdown as plain text, for a one-line summary in the entry chunk, which leaves the renderer out (DEV-2497).
+ * Characters that mark nothing stay, as in `2 * 3` or `my_file`; so does everything in inline code.
+ */
+export function plainMarkdownLine(line: string): string {
+    // Escaped characters, inline code and plain links wait outside the text, so the steps below don't read marks in them.
+    const kept: string[] = []
+    const text = line
+        .replace(
+            /\\([!-/:-@[-`{-~])|(?<!`)(`+)(?!`)(.+?)(?<!`)\2(?!`)|<((?:https?:|mailto:)[^\s<>]+)>/g,
+            (_match, escaped?: string, _ticks?: string, code?: string, link?: string) =>
+                `\uE000${kept.push(escaped ?? code?.trim() ?? link ?? '') - 1}\uE001`,
+        )
+        .replace(/^\s*(?:(?:#{1,6}|[-*+])\s+|>\s*)+/, '')
+        .replace(/!?\[([^[\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
+    return withoutEmphasis(text)
+        .replace(/\uE000(\d+)\uE001/g, (_match, index: string) => kept[Number(index)] ?? '')
+        .trim()
+}
+
 /** Latin letters that Unicode doesn't split into a letter and its accent. */
 const UNSPLIT_LATIN: Record<string, string> = {
     æ: 'ae',

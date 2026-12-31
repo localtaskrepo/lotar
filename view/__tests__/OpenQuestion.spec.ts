@@ -32,3 +32,42 @@ describe('OpenQuestion (DEV-1442)', () => {
         expect(picture.attributes('src')).toContain('/api/attachments/h/0123456789abcdef0123456789abcdef/mark-a.png')
     })
 })
+
+describe('OpenQuestion summary (DEV-2497)', () => {
+    const summaryOf = (text: string) =>
+        mount(OpenQuestion, { props: { task: { id: 'A-1', open_question: { ...question, text } } } })
+            .get('[data-testid="open-question-toggle"]')
+            .text()
+
+    it.each([
+        ['Use the **example page**?', 'Use the example page?'],
+        ['**Ship *it* now**, *or __not__ yet*?', 'Ship it now, or not yet?'],
+        ['~~Drop~~ _keep my_file.ts_ `old_*name*`?', 'Drop keep my_file.ts old_*name*?'],
+        ['## Merge [the branch](https://example.com/a_(b)) ![shot](attachment:a.png)?', 'Merge the branch shot?'],
+        ['Copy **src/*.ts**?', 'Copy src/*.ts?'],
+        ['Copy *src/**/a.ts* or __src/*.vue__?', 'Copy src/**/a.ts or src/*.vue?'],
+        ['***Now** or later*, **2 * 3**?', 'Now or later, 2 * 3?'],
+        ['> - See <https://example.com/x>?', 'See https://example.com/x?'],
+    ])('shows %s without its Markdown marks', (text, summary) => {
+        expect(summaryOf(text)).toBe(summary)
+    })
+
+    it.each(['Is 2 * 3 * 4 right?', 'Rename my_old_name to __x?', '#12 or ~5 files?', '1. Now or later?'])(
+        'keeps %s, whose characters mark nothing',
+        (text) => {
+            expect(summaryOf(text)).toBe(text)
+        },
+    )
+
+    it('keeps escaped characters, without the backslash', () => {
+        expect(summaryOf(String.raw`Match \*.ts and \*.vue?`)).toBe('Match *.ts and *.vue?')
+    })
+
+    it('shortens the text after taking the marks out', () => {
+        expect(summaryOf(`**${'a'.repeat(80)}**`)).toBe('a'.repeat(80))
+    })
+
+    it('falls back to a fixed text when only marks are left', () => {
+        expect(summaryOf('![](attachment:a.png)\n\nWhich one?')).toBe('Open question')
+    })
+})

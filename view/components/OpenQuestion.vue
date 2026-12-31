@@ -33,7 +33,7 @@ import { provideFileProject } from '../composables/useFileViewer'
 import { useTaskStore } from '../composables/useTaskStore'
 import { errorMessage } from '../utils/errors'
 import { lastOpenQuestion, questionPrompt } from '../utils/questions'
-import { projectOf } from '../utils/text'
+import { plainMarkdownLine, projectOf } from '../utils/text'
 import IconGlyph from './IconGlyph.vue'
 import LazyMarkdownContent from './LazyMarkdownContent.vue'
 import QuestionPrompt from './QuestionPrompt.vue'
@@ -54,7 +54,7 @@ const question = computed(() =>
 )
 const prompt = computed(() => (question.value ? questionPrompt(question.value) : ''))
 const summary = computed(() => {
-  const first = prompt.value.split('\n')[0]?.trim() || 'Open question'
+  const first = plainMarkdownLine(prompt.value.split('\n')[0] ?? '') || 'Open question'
   return first.length > 80 ? `${first.slice(0, 79)}…` : first
 })
 

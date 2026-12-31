@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@triage'
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T09:42:09.376790+00:00
+modified: 2026-12-31T10:17:49.005923+00:00
 relationships:
   related:
   - DEV-2494
@@ -63,6 +63,7 @@ comments:
     recommended: normal-instance
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
 description: |-
   ## Found
 
@@ -82,6 +83,7 @@ description: |-
 tags:
 - agent
 - spare
+- triaged
 history:
 - at: 2026-12-31T09:37:31.730240+00:00
   actor: claude
@@ -129,4 +131,34 @@ history:
   - field: tags
     old: agent, spare, triage-start
     new: agent, spare
+- at: 2026-12-31T10:17:33.628753+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-31T10:17:34.371190+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, triage-start
+- at: 2026-12-31T10:17:36.253145+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: agent, spare, triage-start
+    new: agent, spare
+- at: 2026-12-31T10:17:47.507086+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, triaged
+- at: 2026-12-31T10:17:49.005923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
 fix_provider: claude

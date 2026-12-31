@@ -1,11 +1,11 @@
 title: A job cancelled while it waits for a free process keeps its slot for up to 10 minutes
-status: Reviewing
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix-fable'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T10:08:10.261222+00:00
+modified: 2026-12-31T10:12:43.369723+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -164,11 +164,36 @@ comments:
       result: not_run
       reason: no browser in the sandbox
     next: Review
+- date: 2026-12-31T10:12:17.550519+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - A cancelled hosted job can still hold its slot for 10 minutes just removing a socket. In `agent_job_service/host_placement.rs:214,287`, `despite_stop()` clears the cancellation check before `bring_back`. Its first step is `close()` (`hosted.rs:456`), so `stopped()` at line 573 is false. The SSH `rm -f` at line 731 gets the full wait even without end rules. The SSH timeout starts only after spawn (`utils/git.rs:276-294`). Found by tracing the calls, not reproduced live.
+    - Close the bridge with one attempt before restoring the wait for commit recovery, or explicitly pass cancellation through to close. Test with a refused SSH start on the normal hosted finish path.
+    - `tests/jobs.rs:367,421,491,504` uses fixed sleeps and short deadlines. `cargo nextest show-config test-groups --show-default --cargo-profile dev` puts the three setup/end-rule tests and two rebase tests in `@global`. Add those five to `wall-clock` as required by `.config/nextest.toml:25-38`, or replace the timing assumptions with synchronization.
+    - Reviewed all three commits through `4bc3a8944`, main history, related tickets, cancellation, end rules and help. The prior Git regressions pass. No separate findings filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (targeted)
+      result: passed
+      reason: 734 tests, plus four runs of the 10 new tests with retries off
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 unit, 76 smoke
+    - command: Full suites
+      result: not_run
+      reason: merge only
+    next: Keep bridge cleanup cancellable, test that path and group the timed tests, then review again.
+  job: job-20261231T100755.229Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98e229aa67d7699fb14c1fda95a7bf5134e7921eb0a30696143f77f6ca855063
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62271d7803ad7bbc78a59b25f7556274093dcace002cb89b9dfbf60d8933ea3d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d30970dbb92a62d5a7f9d83f8c956481296f8e059fd407cea76151b66f84e8f
 description: |-
   ## Found
 
@@ -186,6 +211,7 @@ tags:
 - spare
 - review-returned
 - review-returned-twice
+- review-returned-thrice
 history:
 - at: 2026-12-31T07:18:42.289206+00:00
   actor: claude
@@ -335,4 +361,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62271d7803ad7bbc78a59b25f7556274093dcace002cb89b9dfbf60d8933ea3d
+- at: 2026-12-31T10:12:17.930434+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice
+    new: agent, spare, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-31T10:12:27.085038+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix-fable'
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-blocked
+    new: agent, spare, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-31T10:12:41.154168+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T10:12:43.369723+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d30970dbb92a62d5a7f9d83f8c956481296f8e059fd407cea76151b66f84e8f
 fix_provider: claude
