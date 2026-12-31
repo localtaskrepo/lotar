@@ -5,13 +5,101 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T06:02:01.014241+00:00
-modified: 2026-12-31T06:19:08.915758+00:00
+modified: 2026-12-31T06:38:56.892018+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2468
+comments:
+- date: 2026-12-31T06:38:56.892018+00:00
+  author: claude
+  text: |-
+    The diagram box now fits its graph after a quick search: 0 tall boxes in 120 runs, against 20 in 120 without the fix.
+
+    - **Cause (confirmed):** cards first get an estimated height (424 px canvas) until the browser has measured them. A search in that moment saved the tall box as `retainedHeight`, which never shrinks.
+    - **Fix:** `view/components/DependencyGraph.vue` keeps a height only when every card on screen was measured. Heights from measured graphs are kept as before, so the scroll position stays.
+    - **Also kept:** a diagram on screen stays when the search finds no links. My first version hid it in some runs, so it now has its own flag and test.
+    - **Tests:** 3 new unit cases and a smoke test, all failing before the fix. The smoke test holds the card measurements back, so it doesn't depend on timing.
+    - **Scroll:** `ui.relationships` smoke "preserves plot height and page/plot scroll through a delayed root reload" passes.
+    - **Repeated runs:** `files` and `utf-8`, 60 each per build, old and new UI side by side, 1920x1000.
+    - **Overlap with main:** no commit there touches these files; `git merge-tree` is clean.
+    - **Machine trouble:** some smoke runs first failed with `fork: Resource temporarily unavailable`. Runaway `bash` processes, apparently from the STD-1683 review's fuzzer, had filled the 4000-process limit; I told that thread. The reruns passed.
+    - **Screenshots:** "before" shows the bug on purpose, with card measurements held back. The task panel uses the same diagram and looks unchanged. Identical pairs: `panel-before-*` = `panel-after-*` (all 6 pairs), `viewport-dependencies-after-*-390` = `dependencies-after-*-390`.
+
+    - [dependencies-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/cac176fb321676950ed562b500bd5704/dependencies-after-dark-1440.png)
+    - [dependencies-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/e95bebebceafc0717157ee45beff725d/dependencies-after-dark-1920.png)
+    - [dependencies-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/3a4fa33b33c3d7aea95897ed27e4db6e/dependencies-after-dark-390.png)
+    - [dependencies-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/1a7e53736f30fccfb6115bbe7a56b2e7/dependencies-after-light-1440.png)
+    - [dependencies-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/b839735a65d14ddeb25aee780f8aeb2a/dependencies-after-light-1920.png)
+    - [dependencies-after-light-390](https://lotar.pyxzl.net/api/attachments/h/c21ba8aae8648e93d1a170474e2647a4/dependencies-after-light-390.png)
+    - [dependencies-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/495cddcadcd8dfd121c60138fe51c377/dependencies-before-dark-1440.png)
+    - [dependencies-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/d45e212a1893f4c4340389d4e893bba1/dependencies-before-dark-1920.png)
+    - [dependencies-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/20127715951e5edf8d920849832e3a1d/dependencies-before-dark-390.png)
+    - [dependencies-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/cf193ad3d937a74fb703e1acf7f557ef/dependencies-before-light-1440.png)
+    - [dependencies-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/53337273135e7b57d8d26bb895344ca7/dependencies-before-light-1920.png)
+    - [dependencies-before-light-390](https://lotar.pyxzl.net/api/attachments/h/3491ca441056b2c2d8651876af5ffedb/dependencies-before-light-390.png)
+    - [panel-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/7149b2c1626842c8a0a4bcde9fa7320a/panel-after-dark-1440.png)
+    - [panel-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/bc041ae569e618f7cb36868f521db729/panel-after-dark-1920.png)
+    - [panel-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/ec28b937c837fe6e729ca9a7cc595239/panel-after-dark-390.png)
+    - [panel-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/80e2ab268356585f8d3e754e02eb6e1f/panel-after-light-1440.png)
+    - [panel-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/6cecefa7bd69ee2d4715d3396d0dba3c/panel-after-light-1920.png)
+    - [panel-after-light-390](https://lotar.pyxzl.net/api/attachments/h/a3785694b96c27f56491fcf340a7038e/panel-after-light-390.png)
+    - [panel-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/7149b2c1626842c8a0a4bcde9fa7320a/panel-before-dark-1440.png)
+    - [panel-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/bc041ae569e618f7cb36868f521db729/panel-before-dark-1920.png)
+    - [panel-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/ec28b937c837fe6e729ca9a7cc595239/panel-before-dark-390.png)
+    - [panel-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/80e2ab268356585f8d3e754e02eb6e1f/panel-before-light-1440.png)
+    - [panel-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/6cecefa7bd69ee2d4715d3396d0dba3c/panel-before-light-1920.png)
+    - [panel-before-light-390](https://lotar.pyxzl.net/api/attachments/h/a3785694b96c27f56491fcf340a7038e/panel-before-light-390.png)
+    - [viewport-dependencies-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/3a4fa33b33c3d7aea95897ed27e4db6e/viewport-dependencies-after-dark-390.png)
+    - [viewport-dependencies-after-light-390](https://lotar.pyxzl.net/api/attachments/h/c21ba8aae8648e93d1a170474e2647a4/viewport-dependencies-after-light-390.png)
+    - [viewport-dependencies-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/c94f34b904e64a5936cd48c7f5864b16/viewport-dependencies-before-dark-390.png)
+    - [viewport-dependencies-before-light-390](https://lotar.pyxzl.net/api/attachments/h/0dc529365b15dfc75dd11dba3315e30b/viewport-dependencies-before-light-390.png)
+  report:
+    commits:
+    - hash: 1a62003d9
+      what: retain only measured diagram heights; tests
+    checks:
+    - command: npm run lint (its 7 parts in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: ui.relationships and ui.hub-dependencies smoke
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261231T061414.948Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89da7afc323a622afff55e9ae3e316145af9b67ec46b5c5b69b7724efa25b122
+- attachment: dependencies-after-dark-1440.cac176fb321676950ed562b500bd5704.png
+- attachment: dependencies-after-dark-1920.e95bebebceafc0717157ee45beff725d.png
+- attachment: dependencies-after-dark-390.3a4fa33b33c3d7aea95897ed27e4db6e.png
+- attachment: dependencies-after-light-1440.1a7e53736f30fccfb6115bbe7a56b2e7.png
+- attachment: dependencies-after-light-1920.b839735a65d14ddeb25aee780f8aeb2a.png
+- attachment: dependencies-after-light-390.c21ba8aae8648e93d1a170474e2647a4.png
+- attachment: dependencies-before-dark-1440.495cddcadcd8dfd121c60138fe51c377.png
+- attachment: dependencies-before-dark-1920.d45e212a1893f4c4340389d4e893bba1.png
+- attachment: dependencies-before-dark-390.20127715951e5edf8d920849832e3a1d.png
+- attachment: dependencies-before-light-1440.cf193ad3d937a74fb703e1acf7f557ef.png
+- attachment: dependencies-before-light-1920.53337273135e7b57d8d26bb895344ca7.png
+- attachment: dependencies-before-light-390.3491ca441056b2c2d8651876af5ffedb.png
+- attachment: panel-after-dark-1440.7149b2c1626842c8a0a4bcde9fa7320a.png
+- attachment: panel-after-dark-1920.bc041ae569e618f7cb36868f521db729.png
+- attachment: panel-after-dark-390.ec28b937c837fe6e729ca9a7cc595239.png
+- attachment: panel-after-light-1440.80e2ab268356585f8d3e754e02eb6e1f.png
+- attachment: panel-after-light-1920.6cecefa7bd69ee2d4715d3396d0dba3c.png
+- attachment: panel-after-light-390.a3785694b96c27f56491fcf340a7038e.png
+- attachment: panel-before-dark-1440.7149b2c1626842c8a0a4bcde9fa7320a.png
+- attachment: panel-before-dark-1920.bc041ae569e618f7cb36868f521db729.png
+- attachment: panel-before-dark-390.ec28b937c837fe6e729ca9a7cc595239.png
+- attachment: panel-before-light-1440.80e2ab268356585f8d3e754e02eb6e1f.png
+- attachment: panel-before-light-1920.6cecefa7bd69ee2d4715d3396d0dba3c.png
+- attachment: panel-before-light-390.a3785694b96c27f56491fcf340a7038e.png
+- attachment: viewport-dependencies-after-dark-390.3a4fa33b33c3d7aea95897ed27e4db6e.png
+- attachment: viewport-dependencies-after-light-390.c21ba8aae8648e93d1a170474e2647a4.png
+- attachment: viewport-dependencies-before-dark-390.c94f34b904e64a5936cd48c7f5864b16.png
+- attachment: viewport-dependencies-before-light-390.0dc529365b15dfc75dd11dba3315e30b.png
 description: |-
   **Problem.** Searching on the Dependencies page right after it loads sometimes leaves the diagram box far taller than its graph: 527 px around a 148 px canvas (normally 179 px). It stayed that way for the 2.5 s watched.
 
@@ -25,8 +113,8 @@ description: |-
   **Likely cause (not proven).** `retainedHeight` in `view/components/DependencyGraph.vue` keeps the largest height the box ever had as its `min-height`; a tall state while the graph loads would then stick.
 
   ## Done when
-  - [ ] The cause is confirmed and a test fails before the fix.
-  - [ ] After a quick search the box fits its graph in repeated runs, and the scroll position is still kept where `retainedHeight` is meant to keep it.
+  - [x] The cause is confirmed and a test fails before the fix.
+  - [x] After a quick search the box fits its graph in repeated runs, and the scroll position is still kept where `retainedHeight` is meant to keep it.
 tags:
 - ui
 - spare
@@ -65,3 +153,153 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89da7afc323a622afff55e9ae3e316145af9b67ec46b5c5b69b7724efa25b122
+- at: 2026-12-31T06:38:21.268434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.cac176fb321676950ed562b500bd5704.png
+- at: 2026-12-31T06:38:21.458615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.e95bebebceafc0717157ee45beff725d.png
+- at: 2026-12-31T06:38:21.611657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.3a4fa33b33c3d7aea95897ed27e4db6e.png
+- at: 2026-12-31T06:38:21.757779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.1a7e53736f30fccfb6115bbe7a56b2e7.png
+- at: 2026-12-31T06:38:21.915457+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.b839735a65d14ddeb25aee780f8aeb2a.png
+- at: 2026-12-31T06:38:22.073418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.c21ba8aae8648e93d1a170474e2647a4.png
+- at: 2026-12-31T06:38:22.230878+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.495cddcadcd8dfd121c60138fe51c377.png
+- at: 2026-12-31T06:38:22.392543+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.d45e212a1893f4c4340389d4e893bba1.png
+- at: 2026-12-31T06:38:22.587597+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.20127715951e5edf8d920849832e3a1d.png
+- at: 2026-12-31T06:38:22.800484+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.cf193ad3d937a74fb703e1acf7f557ef.png
+- at: 2026-12-31T06:38:23.047455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.53337273135e7b57d8d26bb895344ca7.png
+- at: 2026-12-31T06:38:23.209583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.3491ca441056b2c2d8651876af5ffedb.png
+- at: 2026-12-31T06:38:23.371452+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.7149b2c1626842c8a0a4bcde9fa7320a.png
+- at: 2026-12-31T06:38:23.661747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1920.bc041ae569e618f7cb36868f521db729.png
+- at: 2026-12-31T06:38:23.828798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-390.ec28b937c837fe6e729ca9a7cc595239.png
+- at: 2026-12-31T06:38:23.997486+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1440.80e2ab268356585f8d3e754e02eb6e1f.png
+- at: 2026-12-31T06:38:24.231637+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1920.6cecefa7bd69ee2d4715d3396d0dba3c.png
+- at: 2026-12-31T06:38:24.388916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-390.a3785694b96c27f56491fcf340a7038e.png
+- at: 2026-12-31T06:38:24.592420+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1440.7149b2c1626842c8a0a4bcde9fa7320a.png
+- at: 2026-12-31T06:38:24.778032+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1920.bc041ae569e618f7cb36868f521db729.png
+- at: 2026-12-31T06:38:24.929556+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-390.ec28b937c837fe6e729ca9a7cc595239.png
+- at: 2026-12-31T06:38:25.098689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1440.80e2ab268356585f8d3e754e02eb6e1f.png
+- at: 2026-12-31T06:38:25.270591+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1920.6cecefa7bd69ee2d4715d3396d0dba3c.png
+- at: 2026-12-31T06:38:25.419450+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-390.a3785694b96c27f56491fcf340a7038e.png
+- at: 2026-12-31T06:38:25.581915+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-dependencies-after-dark-390.3a4fa33b33c3d7aea95897ed27e4db6e.png
+- at: 2026-12-31T06:38:25.741635+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-dependencies-after-light-390.c21ba8aae8648e93d1a170474e2647a4.png
+- at: 2026-12-31T06:38:25.897570+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-dependencies-before-dark-390.c94f34b904e64a5936cd48c7f5864b16.png
+- at: 2026-12-31T06:38:26.129055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-dependencies-before-light-390.0dc529365b15dfc75dd11dba3315e30b.png
+- at: 2026-12-31T06:38:39.006682+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T06:38:40.455739+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

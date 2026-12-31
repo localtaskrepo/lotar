@@ -18,6 +18,9 @@ export function useTaskPanelSprintAssignment(options: {
     panel: Pick<
         Panel,
         | 'mode'
+        | 'ready'
+        | 'loading'
+        | 'missing'
         | 'form'
         | 'assignedSprints'
         | 'hasAssignedSprints'
@@ -34,6 +37,9 @@ export function useTaskPanelSprintAssignment(options: {
     const { isOpen, taskIdProp, rejectDeletedMutation } = options
     const {
         mode,
+        ready,
+        loading,
+        missing,
         form,
         assignedSprints,
         hasAssignedSprints,
@@ -110,10 +116,11 @@ export function useTaskPanelSprintAssignment(options: {
             console.warn('Failed to refresh sprints', refreshError)
             showToast('Updated sprint list may be stale; refresh later.')
         }
-        try {
-            await reloadTask()
-        } catch (reloadError) {
-            console.warn('Failed to reload task after sprint update', reloadError)
+        const taskId = form.id
+        await reloadTask()
+        // The reload shows its error itself and never throws; only a failed one leaves the panel neither ready nor
+        // loading. A missing ticket has its own view, and a closed or switched panel no longer holds this ID.
+        if (form.id === taskId && !ready.value && !loading.value && !missing.value) {
             showToast('Task view may be out of date; refresh to confirm changes.')
         }
     }

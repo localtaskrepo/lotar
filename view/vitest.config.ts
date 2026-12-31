@@ -24,7 +24,7 @@ process.env.TZ = 'America/Los_Angeles'
 // load and passed alone (DEV-764). They run in the `wall-clock` project after the
 // parallel files finish, one file at a time. A spec that flakes under load joins
 // this list instead of getting its own ticket (AGENTS.md).
-const WALL_CLOCK_SPECS = ['__tests__/SprintsList.backlogPagination.spec.ts']
+const WALL_CLOCK_SPECS = ['__tests__/SprintsList.backlogPagination.spec.ts', '__tests__/docLinks.spec.ts']
 
 const poolPreference = process.env.VITEST_POOL ?? (process.platform === 'win32' ? 'forks' : 'threads')
 
