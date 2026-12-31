@@ -1,11 +1,11 @@
 title: 'Web UI: Enter that confirms a Japanese, Chinese or Korean word also submits the search box, tag editor and other fields'
-status: HelpNeeded
+status: Todo
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: '@fix'
 created: 2026-12-31T05:40:37.819558+00:00
-modified: 2026-12-31T06:57:09.490907+00:00
+modified: 2026-12-31T07:33:15.628987+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -59,8 +59,29 @@ comments:
     - key: no-shots
       label: Review without screenshots, as no layout or style changed
     recommended: normal-instance
+- date: 2026-12-31T07:33:05.833230+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Answered by triage: the screenshots and smoke specs run on the normal instance.
+
+    - This is a `ui` ticket, and `ui` tickets need the host: `docs/decisions/2026-12-29-agent-sandbox-trial.md` in standards (which jobs need the host is the agents' choice). The host rule already set `provider: claudeAgent` when the tag was added.
+    - Agent: the fix is committed as `1136364b6`. Take the ui-review before/after screenshots, attach them, run the smoke specs for the change, then finish.
+    - Undo: assign the ticket back and answer the question again.
+  answer:
+    to: 2026-12-31T06:57:06.037014+00:00
+    choice:
+    - normal-instance
+    note: |-
+      Answered by triage: the screenshots and smoke specs run on the normal instance.
+
+      - This is a `ui` ticket, and `ui` tickets need the host: `docs/decisions/2026-12-29-agent-sandbox-trial.md` in standards (which jobs need the host is the agents' choice). The host rule already set `provider: claudeAgent` when the tag was added.
+      - Agent: the fix is committed as `1136364b6`. Take the ui-review before/after screenshots, attach them, run the smoke specs for the change, then finish.
+      - Undo: assign the ticket back and answer the question again.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca2a0218ab2c12d3da6bd7703ee84606adc5e0944e488906d5037e10ca73a81a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A416edd1735305e085e7a27a7ef6b20ac0120686ee619bc0e6101dabc62160c58
 description: |-
   In the web UI, the Enter that confirms a word in a Japanese, Chinese or Korean input method also submits the field. The half-typed text is searched for or saved as a tag.
 
@@ -187,5 +208,50 @@ history:
     new: '@triage'
   - field: tags
     old: web, spare, fix-retried, ui, triage-start
+    new: web, spare, fix-retried, ui
+- at: 2026-12-31T07:31:14.522946+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-31T07:31:14.839117+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried, ui
+    new: web, spare, fix-retried, ui, triage-start
+- at: 2026-12-31T07:31:15.316790+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: web, spare, fix-retried, ui, triage-start
+    new: web, spare, fix-retried, ui
+- at: 2026-12-31T07:32:18.792920+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried, ui
+    new: web, spare, fix-retried, ui, triaged
+- at: 2026-12-31T07:32:19.554784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A416edd1735305e085e7a27a7ef6b20ac0120686ee619bc0e6101dabc62160c58
+- at: 2026-12-31T07:33:13.049385+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-31T07:33:15.628987+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried, ui, triaged
     new: web, spare, fix-retried, ui
 fix_provider: claude

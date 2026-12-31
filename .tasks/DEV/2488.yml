@@ -1,18 +1,86 @@
 title: A job whose worktree setup failed leaves a half-made worktree, and the next job is told its cloned ticket files are unfinished work
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T06:46:14.970425+00:00
-modified: 2026-12-31T06:47:37.326705+00:00
+modified: 2026-12-31T07:57:47.183517+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2496
   related:
   - DEV-2486
   - DEV-1523
   - DEV-1854
   - DEV-2485
+  - DEV-2496
+comments:
+- date: 2026-12-31T07:49:00.855544+00:00
+  author: claude
+  text: |-
+    **A worktree left half-made by a failed setup no longer passes its cloned ticket files off as unfinished work.**
+
+    - **Marker:** a new worktree with cloned ticket files gets `lotar-checkout-incomplete` in its git folder until its checkout is complete. Writing it needs no git process, so it also works under error 35.
+    - **Next job:** if it finds the marker, it completes the checkout first, then clones the build as for a new worktree. The job log says so. Nothing goes to `refs/lotar/left/` or into the prompt.
+    - **Failed removal:** the failed job's log now names the worktree's path and git's reason.
+    - **Agents' changes:** still kept and named. The DEV-1854 test passes unchanged, and the new test also checks it after a completed setup.
+    - **Trade-off:** edits made by hand in a half-made worktree before the next job are overwritten. The removal that failed would have deleted them too. `docs/help/agent.md` says so.
+    - **Not covered:** half-made worktrees from before this change have no marker, so they still act the old way.
+    - **Test:** without the fix it fails at the missing removal message in the log, so its later checks (clean files, no ref, prompt) weren't seen failing.
+    - **Overlap:** none with `main`; merges cleanly with the branch of DEV-2486, which doesn't touch `add_worktree`.
+    - **Files:** `build_root.rs`, `worktree.rs`, `agent_safety_test.rs`, `docs/help/agent.md`. No hash: the sandbox can't sign, so lotar commits when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run (agent_safety_test + lotar-agent agent_job_service without hosted)
+      result: failed
+      reason: 352 of 361 passed; the 9 failures are all sandbox refusals (ps, a write to ~/.local/state)
+    - command: new test a_worktree_left_half_made_by_a_failed_setup_starts_the_next_job_clean
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates, actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow file changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 of 76 passed; 24 failures are browser launches, 1 a refused folder in /tmp, all sandbox
+    - command: 'hosted:: tests'
+      result: not_run
+      reason: two failed on ssh to dyson, refused by the sandbox; the rest were left out
+    next: Review, then the merge runs the full suites outside the sandbox
+- date: 2026-12-31T07:57:17.773467+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **The next job completes a half-made worktree instead of taking its cloned ticket files for unfinished work.** All of "Done when" that a review can check holds.
+
+    - **Read:** the whole diff of `b0187dd23`, the functions it changes and their callers, and DEV-2486's branch. It merges cleanly with `main` and with that branch.
+    - **The test proves the fix:** the fix agent hadn't seen its later checks fail. In a scratch copy I switched off only the completion step: the test then fails at `no clones are kept as changes`, with a commit under `refs/lotar/left/`.
+    - **Agents' changes are safe:** the marker goes only after a complete checkout and before any agent starts. If it can't be deleted, the setup fails.
+    - **Linux:** nothing is cloned there. I ran the test's failing filter with plain `git worktree add`: git removed the half-made worktree itself, as the test expects.
+    - **Minor, filed:** [DEV-2496](https://lotar.pyxzl.net/task/DEV-2496) (Low, waits for this one). A merge or a continued session that lands in a half-made worktree doesn't look at the marker. Rare, from reading, not reproduced.
+    - **Left behind by this review:** `/Volumes/Builds/review-DEV-2488`, about 15 GB as `du` counts it (mostly copy-on-write clones), with a detached worktree in `wt`. A safety check refused the delete. It holds nothing worth keeping: `git worktree remove --force /Volumes/Builds/review-DEV-2488/wt`, then delete the folder.
+  report:
+    checks:
+    - command: cargo nextest (agent_safety_test, worktree, build_root, left_changes)
+      result: passed
+      reason: 132 of 132
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 76 of 76
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T074919.414Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e50e73735056dd4eb932f8335a294e84d5cbf1942f151ab3514e2d906807876
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6a1d69217e75ea8a48d116afa58a6c0c65d04fa1fbbacd2728f863d3ed8750
 description: |-
   A new job worktree gets its ticket files as clones from the main checkout, then git overwrites the ones that differ. When git fails in between and the cleanup fails too, the half-made worktree stays. The next job takes the clones for changes an earlier job left, saves them in a commit and tells its agent they "can be unfinished work". The agent then has to inspect files nobody edited.
 
@@ -31,9 +99,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A test makes the checkout over the clones fail and the `git worktree remove` after it fail too. The ticket's next job then starts with files equal to its branch, no commit under `refs/lotar/left/` and no "Uncommitted changes from before this job" text in its prompt.
-  - [ ] Changes an agent did leave in a worktree whose setup finished are still kept and named, as DEV-1854 made it (its tests pass unchanged).
-  - [ ] A removal that fails is named in the failed job's log, with the worktree's path.
+  - [x] A test makes the checkout over the clones fail and the `git worktree remove` after it fail too. The ticket's next job then starts with files equal to its branch, no commit under `refs/lotar/left/` and no "Uncommitted changes from before this job" text in its prompt.
+  - [x] Changes an agent did leave in a worktree whose setup finished are still kept and named, as DEV-1854 made it (its tests pass unchanged).
+  - [x] A removal that fails is named in the failed job's log, with the worktree's path.
   - [ ] The repo's checks pass.
 tags:
 - spare
@@ -59,3 +127,72 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T07:39:58.913883+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T07:40:03.925442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e50e73735056dd4eb932f8335a294e84d5cbf1942f151ab3514e2d906807876
+- at: 2026-12-31T07:48:59.811345+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T07:49:00.206750+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T07:49:00.572821+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T07:49:16.781255+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T07:49:26.471986+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6a1d69217e75ea8a48d116afa58a6c0c65d04fa1fbbacd2728f863d3ed8750
+- at: 2026-12-31T07:56:40.876905+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2496"]}'
+- at: 2026-12-31T07:57:12.477190+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2496"]}'
+- at: 2026-12-31T07:57:39.825615+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T07:57:47.183517+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

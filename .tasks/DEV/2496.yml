@@ -1,0 +1,43 @@
+title: A merge or a continued session doesn't complete a worktree a failed setup left half-made
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T07:56:30.244696+00:00
+modified: 2026-12-31T07:57:16.674216+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2488
+  related:
+  - DEV-2488
+description: |-
+  DEV-2488 marks a new worktree whose checkout isn't complete (`lotar-checkout-incomplete` in its git folder), and the next job completes it. Only `prepare_worktree` looks at that marker. Two ways into a worktree go past it.
+
+  ## Found
+
+  In the review of DEV-2488, from reading the code, not reproduced:
+
+  - **Merge:** `worktree()` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` takes any worktree with the ticket's branch checked out before it calls `prepare_worktree`. A half-made one has uncommitted changes, so the merge hands off with "has uncommitted changes, which lotar leaves alone".
+  - **Continued session:** `continued_worktree_context` in `run.rs` uses the session's folder as it is. If that worktree was removed and a later setup left it half-made, `settle_left_changes` can still save the cloned ticket files under `refs/lotar/left/` and name them in the prompt.
+
+  Both need a setup and its removal to fail, for a ticket whose earlier worktree was gone.
+
+  ## Done when
+
+  - [ ] A merge that finds a half-made worktree completes its checkout and goes on; a test covers it.
+  - [ ] A job that continues a session in a half-made worktree starts with files equal to the branch and nothing new under `refs/lotar/left/`; a test covers it.
+  - [ ] The repo's checks pass.
+tags:
+- agent-jobs
+history:
+- at: 2026-12-31T07:57:12.477492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2488"]}'
+- at: 2026-12-31T07:57:16.674216+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

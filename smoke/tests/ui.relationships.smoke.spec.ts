@@ -1129,7 +1129,8 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
 
                     await search.fill(source.id.toLowerCase());
                     await search.press('Enter');
-                    await expect.poll(() => param('root')).toBe(source.id.toLowerCase());
+                    // The page replaces the typed form with the ticket's current ID once the server answers.
+                    await expect.poll(() => param('root')).toBe(source.id);
                     await expect
                         .poll(() => page.locator(`.dependency-selected[data-task-id="${source.id}"]`).count())
                         .toBe(1);

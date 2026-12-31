@@ -1,11 +1,11 @@
 title: Task panel link detection keeps the closing ' of a quoted address in code, such as curl 'https://…'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T05:27:02.845174+00:00
-modified: 2026-12-31T07:26:44.534030+00:00
+modified: 2026-12-31T07:32:11.801527+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -35,6 +35,30 @@ comments:
       result: failed
       reason: 1370 unit tests passed; its one smoke spec, perf.budgets, can't start a browser in the sandbox
     next: Review; the merge runs lint and smoke outside the sandbox
+- date: 2026-12-31T07:32:05.797668+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The fix (`698335e83`) does what the ticket asks; no findings, no tickets filed.
+
+    - Read: the ticket, DEV-2495, the full diff, and the callers of both changed functions. `main` has no newer change under `view/`.
+    - Both "Done when" points hold: both rows give `https://x.test/a`, and `https://x.test/it's` stays whole.
+    - With the two source files put back to the old version, 7 of the new test cases fail, including both rows. With the fix all 48 tests in the file pass.
+    - `npm run lint` passes, including `zizmor`. `npm run test:changed` passes, including `perf.budgets.smoke.spec.ts`. The fix agent's sandbox had blocked both.
+    - I also tried 12 other texts, such as `curl '…?b=1&c=2' -H 'A: b'`, `{'u': '…'}` and a Wikipedia address with `'` and brackets. Only `'https://x.test/Items('a')'` is cut short (`…/Items('a`). Its quotes are ambiguous and it isn't valid shell or JavaScript, so I filed nothing.
+    - The trim also applies to links dropped or added by hand, as the fix comment says: only an unpaired `'` at the end goes.
+    - No screenshots: the change is in text parsing only, no page, component or style.
+  report:
+    checks:
+    - command: npx vitest run view/__tests__/taskAttachments.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge
+  job: job-20261231T072637.093Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8815174e9234a983737c054adc238e5f44b97476443c828cdf53167bef9c7f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba14f071ffd48701a0c6c1a33bc5fd474034208457b2f53770f050bda19a2287
@@ -119,4 +143,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba14f071ffd48701a0c6c1a33bc5fd474034208457b2f53770f050bda19a2287
+- at: 2026-12-31T07:32:11.422913+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, review-passed
+- at: 2026-12-31T07:32:11.801527+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, review-passed
+    new: web-ui, spare
 fix_provider: claude

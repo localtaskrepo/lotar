@@ -1,11 +1,11 @@
 title: 'lotar show --brief, --last and --comment: a third of the output agents read is attachment names; shorten them'
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T05:39:09.694748+00:00
-modified: 2026-12-31T06:47:01.755849+00:00
+modified: 2026-12-31T07:39:41.916722+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -14,6 +14,63 @@ relationships:
   - DEV-2473
   - DEV-2479
   - DEV-2485
+comments:
+- date: 2026-12-31T07:35:45.289245+00:00
+  author: claude
+  text: |-
+    `lotar show --brief`, `--last` and `--comment` now shorten long lists of attachment names; G-545 is about a fifth to a quarter of its former size.
+
+    | G-545 | before | after |
+    | --- | --- | --- |
+    | `--brief` | 17,806 bytes | 3,403 bytes |
+    | `--comment 1` | 19,210 bytes | 5,278 bytes |
+
+    - More than 5 attachments are one line in `--brief`: `164 attachments: lotar task reference list G-545 --kind attachment`. It comes after the other references.
+    - A description or comment with more than 5 attachment links shows captions only (`[light 1920]`). A closing line gives the count and the commands for the names and the exact text.
+    - Links in code stay as written. Plain `lotar show G-545` is byte for byte the same as before, and tests cover the JSON forms.
+    - My choice: the one-line comments of `--brief` stay as they were, cut at 200 characters. The closing line would be longer than what it saves.
+    - Code: `shorten_attachment_links` in `attachment_service.rs`, used by `show.rs`. The option help and `docs/help/task.md` describe it.
+    - No overlap with main or a running thread. The changes are staged without a commit, because this sandbox can't sign; lotar commits them when the job ends.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: dev2478, dev1708, dev1554, dev18, attachment and help tests (131)'
+      result: passed
+    - command: npm run lint, without lint:workflows
+      result: passed
+    - command: lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache folder for zizmor; no workflow changed
+    next: Review and merge
+- date: 2026-12-31T07:39:34.661621+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    No findings, no tickets filed. I read all of `1f047c0d7`, this ticket and its related tickets.
+
+    - **Done when:** every point is met. The tests cover 5 and 6 attachments, several tickets in one call, links in code, and JSON.
+    - **Real ticket G-545**, installed lotar against this branch's build: `--brief` 17,905 → 3,502 bytes, `--comment 1` 19,270 → 5,338 bytes. The fix agent's figures are about 100 bytes lower for each; the ratio is the same.
+    - **Unchanged output:** plain `lotar show G-545`, and `--format json` alone, with `--brief` and with `--comment 1`, are byte for byte the same.
+    - **The command it points to works:** `lotar task reference list G-545 --kind attachment` lists all 164 with paths, also from another repo.
+    - **Nothing found that relies on the long form:** I searched the `standards` scripts and skills; `scripts/shots.ts` reads attachments from `--format json`.
+    - The fix agent couldn't run `lint:workflows` in its sandbox; it passes here.
+  report:
+    checks:
+    - command: cargo nextest run (dev2478, attachment and show tests, 222)
+      result: passed
+    - command: npm run lint, all parts incl. lint:workflows
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261231T073559.239Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad536494921662ccf42740fd4edeb21f07f302b66c592d52c231c7a9ce90bbe8f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac543aa89df673cdcb27ae5a176d77fba23a22b7df46a1bd03bbe478303a23590
 description: |-
   A UI ticket carries a full screenshot set, often over 100 files, and `lotar show` prints each stored name with its 32-character hash: once under References, and again as a link in the comment that shows it. Agents pay for this in every read, and some filter it out with `grep -v attachment`, which also drops the text on those lines.
 
@@ -26,13 +83,15 @@ description: |-
   Proposal: the short forms agents read (`--brief`, `--last`, `--comment`) name the attachments briefly and point to `lotar task reference list <ID>` for names and paths (the ticket this one depends on).
 
   ## Done when
-  - [ ] `lotar show <ID> --brief`: more than 5 attachments are one line with their number and the command that lists them. Up to 5 print as today. Links, files and code references always print as today.
-  - [ ] `--brief`, `--last <N>` and `--comment <N>`: in a comment or description with more than 5 attachment links, each prints as its caption without the stored name (`[light 1920]`), and one closing line says how many were shortened and which command lists them. All other text stays word for word.
-  - [ ] That closing line also says the text is shortened, and how to get the exact text, so nobody saves the short form back with `lotar comment --edit` or `lotar task edit -D`.
-  - [ ] Attachment links inside code spans and code blocks stay as written.
-  - [ ] Plain `lotar show <ID>` and `--format json` print everything as today, also when combined with these options for JSON.
-  - [ ] `docs/help/task.md` and the option help describe it; tests cover 5 and 6 attachments, several tickets in one call, and links in code.
-  - [ ] The closing comment gives the size of `lotar show G-545 --brief` and `--comment 1` before and after.
+  - [x] `lotar show <ID> --brief`: more than 5 attachments are one line with their number and the command that lists them. Up to 5 print as today. Links, files and code references always print as today.
+  - [x] `--brief`, `--last <N>` and `--comment <N>`: in a comment or description with more than 5 attachment links, each prints as its caption without the stored name (`[light 1920]`), and one closing line says how many were shortened and which command lists them. All other text stays word for word.
+  - [x] That closing line also says the text is shortened, and how to get the exact text, so nobody saves the short form back with `lotar comment --edit` or `lotar task edit -D`.
+  - [x] Attachment links inside code spans and code blocks stay as written.
+  - [x] Plain `lotar show <ID>` and `--format json` print everything as today, also when combined with these options for JSON.
+  - [x] `docs/help/task.md` and the option help describe it; tests cover 5 and 6 attachments, several tickets in one call, and links in code.
+  - [x] The closing comment gives the size of `lotar show G-545 --brief` and `--comment 1` before and after.
+
+  - [x] Settled while building: the one-line comments of `--brief` stay as today (cut at 200 characters), because the closing line would be longer than what it saves. Each shortened description or comment gets its own closing line, since the command for its exact text differs. Reference-style links (`[a][x]`) stay as written.
 tags:
 - spare
 history:
@@ -62,3 +121,52 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2485"]}'
+- at: 2026-12-31T07:30:47.133130+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T07:30:49.130659+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad536494921662ccf42740fd4edeb21f07f302b66c592d52c231c7a9ce90bbe8f
+- at: 2026-12-31T07:35:45.029215+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -7 lines
+- at: 2026-12-31T07:35:57.528273+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T07:36:04.762394+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac543aa89df673cdcb27ae5a176d77fba23a22b7df46a1bd03bbe478303a23590
+- at: 2026-12-31T07:39:41.415139+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T07:39:41.916722+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
