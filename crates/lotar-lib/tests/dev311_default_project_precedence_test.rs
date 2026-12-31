@@ -69,6 +69,9 @@ fn configured_default_beats_the_nearest_package_json() {
     assert_eq!(value["project_source"], "default.project in the configuration");
 
     // The environment and the flag still win over the configured default.
+    for project in ["OPS", "ENVP"] {
+        std::fs::create_dir(root.join(".tasks").join(project)).unwrap();
+    }
     let out = lotar(root).output_of(&["add", "x", "--dry-run", "--explain", "-p", "OPS"]);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("project OPS from --project"), "{stdout}");

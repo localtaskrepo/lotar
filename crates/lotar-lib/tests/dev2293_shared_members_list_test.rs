@@ -392,6 +392,7 @@ fn names_added_at_the_same_time_all_stay() {
     let threads: Vec<_> = (0..6)
         .map(|number| {
             let root = root.clone();
+            fs::create_dir_all(root.join(format!("P{number}"))).unwrap();
             std::thread::spawn(move || add_with_assignee(&root, &format!("P{number}"), &format!("user{number}")))
         })
         .collect();

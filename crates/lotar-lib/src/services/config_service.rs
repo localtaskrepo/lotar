@@ -221,7 +221,7 @@ impl ConfigService {
     /// creates a project, so a name without a folder is an error (DEV-1049,
     /// DEV-1100, DEV-1695). Reads only; the CLI, REST and MCP share it.
     pub fn existing_project(tasks_dir: &std::path::Path, project: Option<&str>) -> Result<Option<String>, String> {
-        use crate::utils::project::{generate_project_prefix, resolve_project_input};
+        use crate::utils::project::{init_command, resolve_project_input};
 
         let explicit = project.map(str::trim).filter(|name| !name.is_empty());
         let default_project = if explicit.is_none() {
@@ -240,9 +240,7 @@ impl ConfigService {
         if crate::utils::store_folders::project_dirs(tasks_dir).iter().any(|(folder, _)| *folder == prefix) {
             return Ok(Some(prefix));
         }
-        // Its usual prefix may be another project's (DEV-1694).
-        let prefix = if prefix == generate_project_prefix(name) { String::new() } else { format!(" --prefix {prefix}") };
-        Err(format!("{label} '{name}' not found. Hint: create it first with 'lotar config init --project {name}{prefix}'."))
+        Err(format!("{label} '{name}' not found. Hint: create it first with '{}'.", init_command(name, &prefix)))
     }
 
     /// Set one or more fields with validation; returns aggregate result

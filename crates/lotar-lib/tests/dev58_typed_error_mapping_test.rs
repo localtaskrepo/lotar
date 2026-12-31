@@ -55,6 +55,7 @@ fn body_of(resp: &HttpResponse) -> Value {
 }
 
 fn create_task(api: &ApiServer, project: &str, title: &str) -> String {
+    std::fs::create_dir_all(Path::new(&std::env::var("LOTAR_TASKS_DIR").unwrap()).join(project)).unwrap();
     let resp = api.handle_request(&req("POST", "/api/tasks/add", json!({"title": title, "project": project})));
     assert_eq!(resp.status, 201, "task create failed: {}", String::from_utf8_lossy(&resp.body));
     body_of(&resp)["data"]["id"].as_str().unwrap().to_string()
@@ -104,7 +105,13 @@ fn typed_negative_cases_preserve_code_and_message() {
             "sprints must be an array of positive integers",
         ),
         // Task create referencing a missing sprint: typed NOT_FOUND.
-        ("create unknown sprint", req("POST", "/api/tasks/add", json!({"title": "x", "sprints": [424242]})), 404, "NOT_FOUND", "Sprint not found: 424242"),
+        (
+            "create unknown sprint",
+            req("POST", "/api/tasks/add", json!({"project": "TP", "title": "x", "sprints": [424242]})),
+            404,
+            "NOT_FOUND",
+            "Sprint not found: 424242",
+        ),
         // Task get.
         ("get missing id param", req_query("GET", "/api/tasks/get", &[("id", "")], json!({})), 400, "INVALID_ARGUMENT", "Missing id"),
         ("get invalid id syntax", req_query("GET", "/api/tasks/get", &[("id", "not-an-id")], json!({})), 400, "INVALID_ARGUMENT", "Invalid task ID"),

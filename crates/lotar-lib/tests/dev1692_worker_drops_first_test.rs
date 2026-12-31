@@ -56,6 +56,9 @@ fn the_command_names_the_job_a_separate_worker_dropped() {
         let out = lotar(&root).args(args).output().unwrap();
         assert!(out.status.success(), "{args:?}: {}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     };
+    for project in ["HOLD", "TEST"] {
+        std::fs::create_dir_all(tasks.join(project)).unwrap();
+    }
     run(&["add", "holds the worker", "--project", "HOLD"]);
     run(&["add", "cleared"]);
     run(&["assignee", "HOLD-1", "@fix"]);

@@ -211,6 +211,7 @@ fn a_journal_for_another_project_does_not_block_writers_here() {
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join(".tasks");
     write_global_config(&tasks_dir, "");
+    std::fs::create_dir_all(tasks_dir.join("OTHER")).unwrap();
 
     let mut storage = Storage::new(&tasks_dir);
     let journaled =

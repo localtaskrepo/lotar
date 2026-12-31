@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { dir, DirectoryResult } from 'tmp-promise';
 import { expect } from 'vitest';
+import { parse } from 'yaml';
 import type { CliRunResult } from './cli.js';
 import { runLotar } from './cli.js';
 import { initGitRepository, runGitCommand, type GitCommandOptions } from './git.js';
@@ -143,7 +144,35 @@ export class SmokeWorkspace {
         });
     }
 
+    /**
+     * Create a second or later project on purpose. `lotar add` starts only the
+     * first project of a tasks folder and refuses any other unknown one.
+     */
+    private async ensureProject(name: string, options: LotarCommandOptions): Promise<void> {
+        const entries = await fs.readdir(this.tasksDir, { withFileTypes: true });
+        const folders = entries.filter((entry) => entry.isDirectory() && !/^[@.]/.test(entry.name));
+        if (folders.length === 0) return;
+        for (const folder of folders) {
+            if (folder.name === name.toUpperCase()) return;
+            const configPath = path.join(this.tasksDir, folder.name, 'config.yml');
+            const config = (await fs.pathExists(configPath)) ? parse(await fs.readFile(configPath, 'utf8')) : null;
+            if ((config?.project?.name ?? config?.['project.name']) === name) return;
+        }
+        await this.runLotar(['config', 'init', '--project', name], { env: options.env, cwd: options.cwd });
+    }
+
+    /** The project a `--project=X`, `--project X` or `-p X` argument names. */
+    private static projectArgument(args: readonly string[]): string | undefined {
+        const index = args.findIndex((arg) => /^(-p|--project)(=|$)/.test(arg));
+        if (index < 0) return undefined;
+        const arg = args[index]!;
+        return arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : args[index + 1];
+    }
+
     async addTask(title: string, options: AddTaskOptions = {}): Promise<CreatedTask> {
+        const named = SmokeWorkspace.projectArgument(options.args ?? []);
+        if (named) await this.ensureProject(named, options);
+
         const existingFiles = new Set(await this.listTaskFiles());
 
         const args: string[] = ['task', 'add', title];

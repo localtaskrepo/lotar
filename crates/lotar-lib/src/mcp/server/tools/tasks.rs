@@ -19,7 +19,7 @@ pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
     properties.insert("description".into(), json!({"type": ["string", "null"]}));
     properties.insert(
         "project".into(),
-        json!({"type": ["string", "null"], "description": "A project's prefix, in any letter case, or its name. A name no project has starts a new project."}),
+        json!({"type": ["string", "null"], "description": "A project's prefix, in any letter case, or its name. A name no project has is refused, unless the folder has no project yet."}),
     );
     properties.insert(
         "status".into(),

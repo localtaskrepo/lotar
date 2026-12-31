@@ -834,6 +834,7 @@ fn instructions_name_the_values_of_the_tickets_project() {
     let dir = tempdir().unwrap();
     let tasks_dir = dir.path().join(".tasks");
     fs::create_dir_all(tasks_dir.join("OWN")).unwrap();
+    fs::create_dir_all(tasks_dir.join("INH")).unwrap();
     fs::write(
         tasks_dir.join("config.yml"),
         "default:\n  project: INH\nissue:\n  states: [Open, On Hold, Closed]\n  waiting_states: [On Hold]\n  types: [Story, Defect]\n  priorities: [Minor, Major]\n",

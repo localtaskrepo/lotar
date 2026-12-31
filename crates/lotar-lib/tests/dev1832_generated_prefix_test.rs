@@ -108,6 +108,9 @@ fn names_that_give_the_same_prefix_stay_two_projects() {
     let parent = TempDir::new().unwrap();
     let dir = repo(&parent, "my.x");
     assert!(ok(&dir, &["add", "one"]).contains("MX-1"));
+    for (name, prefix) in [("My X", "MX2"), ("M X", "MX3")] {
+        ok(&dir, &["init", "--project", name, "--prefix", prefix]);
+    }
     for (name, id) in [("My X", "MX2-1"), ("M X", "MX3-1"), ("My X", "MX2-2"), ("MX", "MX-2")] {
         assert!(ok(&dir, &["add", "next", "--project", name]).contains(id), "{name}: {id}");
     }

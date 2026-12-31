@@ -193,13 +193,10 @@ fn cli_add_records_original_project_name_and_custom_prefix() {
     assert_eq!(project_name_of(&config), "Alpha Tools");
     assert!(tasks_dir.join("AT").join("1.yml").is_file());
 
-    let output = silent_in(tmp.path()).output_of(&["--project", "Web Marketplace", "add", "Second"]);
-    assert!(output.status.success());
-    assert!(stdout(&output).contains("WM-1"), "{}", stdout(&output));
-    assert!(tasks_dir.join("WM").join("1.yml").is_file());
-
     // An explicit short name doubles as the prefix; the config file is still
     // created with that name (legacy creation parity).
+    let (tmp, tasks_dir) = workspace();
+    write_global_config(&tasks_dir, "");
     let output = silent_in(tmp.path()).output_of(&["--project", "CORE", "add", "Third"]);
     assert!(output.status.success());
     let config = parse_yaml(&tasks_dir.join("CORE").join("config.yml"));

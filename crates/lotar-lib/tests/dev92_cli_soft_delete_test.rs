@@ -38,6 +38,7 @@ fn normal_cli_reads_and_edits_reject_tombstones_without_numeric_redirect_or_side
     let fixtures = TestFixtures::new();
     add_task(&fixtures, "Hidden primary task");
     let primary_id = listed_ids(&fixtures, &[])[0].clone();
+    silent_in(fixtures.temp_dir.path()).succeeds(&["config", "init", "--project=other-project"]);
     crate::common::lotar_cmd()
         .unwrap()
         .current_dir(fixtures.temp_dir.path())

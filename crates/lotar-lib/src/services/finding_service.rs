@@ -336,6 +336,8 @@ impl FindingService {
         let project = TaskService::resolve_create_project(&storage.root_path, req.project.clone());
         req.project = Some(project.clone());
         let config = TaskService::resolve_config_for_mutation(&storage.root_path, &project)?;
+        // Before the lock, which makes the project's folder.
+        crate::utils::project::check_can_create_in(&project, project_name.as_deref(), &storage.root_path).map_err(LoTaRError::ValidationError)?;
 
         // Check and write under the finding lock, so two reporters of one
         // key create one ticket.

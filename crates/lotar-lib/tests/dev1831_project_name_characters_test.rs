@@ -104,6 +104,7 @@ fn a_new_name_may_have_letters_of_any_script() {
     let ws = Workspace::new("app");
     ws.ok(&["add", "First", "--project", "Économie"]);
     ws.ok(&["add", "Second", "--project", "économie"]);
+    ws.ok(&["init", "--project", "Проект 2"]);
     ws.ok(&["add", "First", "--project", "Проект 2"]);
     assert_eq!(ws.projects(), ["ÉCON", "П2"]);
     assert!(ws.root.join(".tasks/ÉCON/2.yml").exists());

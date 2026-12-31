@@ -1057,6 +1057,7 @@ fn api_list_accepts_plain_custom_field_filters_and_me() {
     assert_eq!(resp.status, 200, "config set");
 
     // Create tasks across two projects with assignees and custom fields
+    std::fs::create_dir_all(tasks_dir.join("OTHER")).unwrap();
     let add = |project: &str, title: &str, assignee: Option<&str>, sprint: &str| {
         serde_json::json!({
             "title": title,
@@ -1165,7 +1166,7 @@ fn sse_events_with_kinds_and_project_filter() {
     // Guard tasks dir
     let tmp = tempfile::tempdir().unwrap();
     let tasks_dir = tmp.path().join(".tasks");
-    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::create_dir_all(tasks_dir.join("OTHER")).unwrap();
     let _guard_tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
     // Enable explicit ready event for faster startup sync
     let _guard_ready = EnvVarGuard::set("LOTAR_SSE_READY", "1");

@@ -38,10 +38,15 @@ More: [add](add.md), [list](list.md), [status](status.md), [assignee](assignee.m
 
 ## Multiple projects
 
-Each project gets its own folder and ID prefix under `.tasks/`. A new project is created the first
-time you use it; its prefix is derived from the name (`backend` becomes `BACK`).
+Each project gets its own folder and ID prefix under `.tasks/`. The first `lotar add`
+in an empty folder starts its project; create each further one with `lotar config init`. The prefix
+is derived from the name (`backend` becomes `BACK`). A ticket for a project the folder doesn't have
+is refused.
 
 ```bash
+lotar config init --project=backend
+lotar config init --project=frontend
+
 lotar add "Set up API auth" --project=backend --priority=high
 lotar add "Design login UI" --project=frontend --priority=medium
 

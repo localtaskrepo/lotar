@@ -144,7 +144,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Project for the new task when the body has none: its prefix in any letter case (e.g., TEST) or its name. A name no project has starts a new project."
+            "description": "Project for the new task when the body has none: its prefix in any letter case (e.g., TEST) or its name. A name no project has is refused, unless the folder has no project yet: then it starts the first one."
           },
           {
             "name": "folder",
@@ -6348,7 +6348,7 @@
           },
           "project": {
             "type": ["string", "null"],
-            "description": "The project's prefix in any letter case, or its name. A name no project has starts a new project."
+            "description": "The project's prefix in any letter case, or its name. A name no project has is refused, unless the folder has no project yet: then it starts the first one."
           },
           "status": {
             "type": ["string", "null"],

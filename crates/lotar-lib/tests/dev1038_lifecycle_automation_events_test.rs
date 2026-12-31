@@ -147,6 +147,7 @@ fn moved_runs_on_the_new_ticket_with_the_old_id_as_previous() {
     let ws = workspace();
     let mut storage = Storage::new(&ws.tasks);
     let id = create(&mut storage, "Move me");
+    std::fs::create_dir_all(ws.tasks.join("MV")).unwrap();
     TaskService::create(&mut storage, TaskCreate { title: "Target project".into(), project: Some("MV".into()), ..TaskCreate::default() }).unwrap();
 
     let dry =

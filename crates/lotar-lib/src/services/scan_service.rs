@@ -51,7 +51,8 @@ pub(crate) struct FindingCheck<'a> {
 impl<'a> FindingCheck<'a> {
     pub(crate) fn new(line_scanner: &'a scanner::Scanner, tasks_root: &'a Path, project: &str, strip_attributes: bool) -> Self {
         let project = crate::utils::project::resolve_project_input(project, tasks_root);
-        let config = TaskService::resolve_config_for_mutation(tasks_root, &project).map_err(|err| err.to_string());
+        let config = crate::utils::project::check_can_create_in(&project, None, tasks_root)
+            .and_then(|()| TaskService::resolve_config_for_mutation(tasks_root, &project).map_err(|err| err.to_string()));
         Self { line_scanner, strip_attributes, tasks_root, project, config }
     }
 

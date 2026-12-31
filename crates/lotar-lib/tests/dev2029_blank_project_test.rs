@@ -125,9 +125,12 @@ fn a_blank_project_option_is_refused_and_writes_nothing() {
 }
 
 #[test]
-fn a_name_still_selects_or_starts_a_project() {
+fn a_name_still_selects_a_project() {
     let tmp = workspace();
     assert!(lotar(&tmp, &[("LOTAR_PROJECT", "BETA")]).text_ok(&["add", "One"]).contains("BETA-2"));
+    for name in ["Garden", "Meadow"] {
+        lotar(&tmp, &[]).text_ok(&["config", "init", "--project", name]);
+    }
     assert!(lotar(&tmp, &[("LOTAR_PROJECT", "Garden")]).text_ok(&["add", "One"]).contains("GARD-1"));
     assert!(lotar(&tmp, &[]).text_ok(&["add", "Two", "--project", "Garden"]).contains("GARD-2"));
     assert!(lotar(&tmp, &[]).text_ok(&["--config", "default.project=Meadow", "add", "One"]).contains("MEAD-1"));

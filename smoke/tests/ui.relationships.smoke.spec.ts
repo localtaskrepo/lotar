@@ -522,7 +522,7 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
             }
             await workspace.runLotar(['task', 'relationships', 'add', side.id, source.id, '--kind', 'depends-on']);
             await workspace.runLotar(['task', 'status', side.id, 'Done']);
-            await workspace.runLotar(['--project', 'ALT', 'add', 'Alternate fixture']);
+            await workspace.addTask('Alternate fixture', { args: ['--project=ALT'] });
             const server = await startLotarServer(workspace);
             try {
                 await withPage(`${server.url}/dependencies?project=REL&layers=dependency&depth=4`, async (page) => {

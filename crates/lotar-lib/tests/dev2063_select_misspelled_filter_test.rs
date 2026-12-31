@@ -29,7 +29,9 @@ fn lotar(tmp: &TempDir) -> assert_cmd::Command {
 fn workspace() -> TempDir {
     let tmp = crate::common::temp_dir();
     let tasks = tmp.path().join(".tasks");
-    fs::create_dir_all(tasks.join("BEE")).unwrap();
+    for project in ["BEE", "GA"] {
+        fs::create_dir_all(tasks.join(project)).unwrap();
+    }
     fs::write(tasks.join("config.yml"), "default:\n  project: GA\nissue:\n  states: [Todo, Done]\ncustom:\n  fields: [prioriti, \"*\"]\n").unwrap();
     fs::write(
         tasks.join("automation.yml"),

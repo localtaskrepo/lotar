@@ -211,10 +211,13 @@ fn an_add_preview_names_the_other_repo() {
     assert_eq!(tickets(&repos), before);
 }
 
-/// `one` has a NEW, but the NEW this ticket starts here wins.
+/// `one` has a NEW, but the NEW this ticket starts here, the folder's first project, wins.
 #[test]
 fn a_plain_id_of_the_project_the_ticket_starts_is_local() {
     let repos = repos();
+    for project in ["APP", "OPS"] {
+        std::fs::remove_dir_all(repos.app.join(".tasks").join(project)).unwrap();
+    }
     let before = tickets(&repos);
     let (ok, text) = run(&repos, &repos.app, false, &["add", "Refused", "--project", "NEW", "--related", "NEW-2"]);
     assert!(!ok && text.contains("Relationship task 'NEW-2' is missing"), "{text}");

@@ -369,7 +369,8 @@ fn create_body(root: &Path, request: &TaskCreate, project: &str) -> LoTaRResult<
 /// the folder. An add that names its project starts it here: the REST API
 /// takes no project name. A typed project this folder doesn't have goes to
 /// the instance as typed, since a hub may hold it in another folder; one that
-/// no folder has starts in this one (DEV-1940).
+/// no folder has starts in this one if it is the first here (DEV-1940), and
+/// is refused otherwise (DEV-2513).
 pub fn add(storage: &mut Storage, mut request: TaskCreate, mut options: AddOptions, note: &dyn Fn(&str)) -> LoTaRResult<Added> {
     use crate::utils::project::{find_project, resolve_project_input};
     let root = storage.root_path.clone();

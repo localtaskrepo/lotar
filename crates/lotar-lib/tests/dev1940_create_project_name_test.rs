@@ -1,5 +1,6 @@
 //! DEV-1940: REST `tasks/add` and MCP `task_create` find the project they name as `lotar add -p` does: by its prefix
-//! in any letter case or by its name, also through a hub. A name no project has starts the project `add -p` starts.
+//! in any letter case or by its name, also through a hub. A name no project has is refused (`dev2513_create_in_unknown_project_test`)
+//! until `lotar config init` creates it.
 
 use crate::common::env_mutex::EnvVarGuard;
 use serde_json::{Value, json};
@@ -133,21 +134,13 @@ fn a_finding_and_a_bundle_are_reported_once_whatever_the_spelling() {
 }
 
 #[test]
-fn an_unknown_name_starts_the_project_lotar_add_starts() {
-    for name in ["zz", "ZZ", "Omega Tools", "Omegas"] {
-        let expected = {
-            let ws = workspace();
-            ws.cli(&["add", "New", "--project", name]);
-            let prefix = ws.projects().into_iter().find(|prefix| prefix != "DE").unwrap();
-            let config = ws.read(&format!("{prefix}/config.yml"));
-            (prefix, config)
-        };
+fn a_project_made_on_purpose_is_found_by_the_name_it_was_made_with() {
+    for (name, prefix) in [("zz", "ZZ"), ("ZZ", "ZZ"), ("Omega Tools", "OT"), ("Omegas", "OMEG")] {
         for (surface, create) in SURFACES {
             let ws = workspace();
-            let prefix = &expected.0;
+            ws.cli(&["config", "init", "--project", name]);
             assert_eq!(create(json!({"title": "New", "project": name})), format!("{prefix}-1"), "{surface} {name}");
-            assert_eq!(ws.read(&format!("{prefix}/config.yml")), expected.1, "{surface} {name}");
-            assert_eq!(create(json!({"title": "Again", "project": name})), format!("{prefix}-2"), "{surface} {name}: found by its name");
+            assert_eq!(ws.projects(), ["DE", prefix], "{surface} {name}");
         }
     }
 }
@@ -206,18 +199,19 @@ mod through_a_hub {
     }
 
     #[test]
-    fn a_create_finds_its_project_and_starts_a_new_one_in_its_own_folder() {
+    fn a_create_finds_its_project_in_its_own_folder_and_the_hubs() {
         let temp = tempfile::tempdir().unwrap();
         let (hub, app, queue) = (temp.path().join("hub"), temp.path().join("app"), temp.path().join("queue"));
         for (dir, prefix, name, config) in [
             (&hub, "HU", "Hubble", "default:\n  project: HU\nserver:\n  serve: [app]\nrepos:\n  app: ../app\n"),
-            // As written by hand: no project HOMEWS yet, and the name alone would give HOME.
+            // As written by hand: the name alone would give HOME.
             (&app, "DE", "Delta", "default:\n  project: HOMEWS\n"),
         ] {
             fs::create_dir_all(dir.join(".tasks").join(prefix)).unwrap();
             fs::write(dir.join(".tasks/config.yml"), config).unwrap();
             fs::write(dir.join(format!(".tasks/{prefix}/config.yml")), format!("project:\n  name: {name}\n")).unwrap();
         }
+        assert!(lotar(&app, &queue).args(["config", "init", "--project", "Omega Tools"]).status().unwrap().success());
         let _server = serve(&hub, &queue);
 
         let ids = mcp_in(
@@ -239,6 +233,7 @@ mod through_a_hub {
         assert!(read(&app.join(".tasks"), "OT/config.yml").contains("Omega Tools"));
 
         // The default is a prefix the CLI already chose: the instance keeps it.
+        fs::create_dir(app.join(".tasks/HOMEWS")).unwrap();
         let out = lotar(&app, &queue).args(["--verbose", "add", "Seven"]).output().unwrap();
         let text = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
         assert!(out.status.success() && text.contains(NOTE), "{text}");

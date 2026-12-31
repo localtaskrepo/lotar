@@ -107,6 +107,9 @@ mod git_required {
         git(dir, &["init", "--quiet"]);
         git(dir, &["add", ".tasks"]);
         std::fs::write(dir.join(".gitignore"), ".tasks/LOC/\n").unwrap();
+        for project in ["LOC", "NEW"] {
+            std::fs::create_dir_all(dir.join(".tasks").join(project)).unwrap();
+        }
         for (title, project) in [("Local 1", "LOC"), ("Local 2", "LOC"), ("New 1", "NEW")] {
             let (ok, out) = silent_in(dir).text(&["add", title, "-p", project]);
             assert!(ok, "{out}");
@@ -129,6 +132,7 @@ fn linking_a_mention_only_locks_projects_it_can_write() {
     let dir = tmp.path();
     let unrelated = dir.join(".tasks/STD");
     std::fs::create_dir(&unrelated).unwrap();
+    std::fs::create_dir(dir.join(".tasks/INBO")).unwrap();
     let _lock = lotar::storage::safety::acquire_storage_lock(&unrelated, "task").unwrap();
 
     let (ok, out) = silent_in(dir).text(&["add", "Follow-up", "-p", "INBO", "--description", "See RL-1, unknown QIS-230 and missing STD-9999."]);
@@ -141,6 +145,7 @@ fn linking_a_mention_only_locks_projects_it_can_write() {
 fn linking_a_moved_task_locks_the_project_it_moved_to() {
     let tmp = workspace(1);
     let dir = tmp.path();
+    std::fs::create_dir(dir.join(".tasks/INBO")).unwrap();
     let (ok, out) = silent_in(dir).text(&["add", "Inbox item", "-p", "INBO"]);
     assert!(ok, "{out}");
     let (ok, out) = silent_in(dir).text(&["task", "move", "RL-1", "--to", "INBO"]);
@@ -193,6 +198,7 @@ fn relationship_conditions_match_every_id_of_a_moved_ticket() {
         out
     };
     for project in ["MA", "MB"] {
+        std::fs::create_dir(dir.join(".tasks").join(project)).unwrap();
         run(&["add", "First", "-p", project]);
     }
     run(&["task", "move", "RL-1", "--to", "MA"]);

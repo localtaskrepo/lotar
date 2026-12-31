@@ -82,6 +82,7 @@ fn setup(global: &str, tickets: &[(&str, &str)], first: &str) -> Workspace {
     )
     .unwrap();
     for (title, project) in tickets {
+        std::fs::create_dir_all(root.join(".tasks").join(project)).unwrap();
         lotar(&root).succeeds(&["add", title, "-p", project]);
     }
     let mut ws = Workspace { fixtures, root, started: started_dir, release, elsewhere: None };

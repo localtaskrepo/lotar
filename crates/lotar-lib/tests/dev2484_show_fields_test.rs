@@ -120,6 +120,7 @@ fn finds_deleted_and_moved_tickets_and_those_of_another_repo() {
     assert!(stdout.starts_with("APP-2  Gone\n") && stdout.contains("   Deleted\n"), "{stdout}");
     assert!(show_json(&app, &["APP-2", "--fields"])["deleted_at"].is_string());
 
+    std::fs::create_dir(app.join(".tasks/NEW")).unwrap();
     silent_in(&app).succeeds(&["add", "Target", "-p", "NEW"]);
     silent_in(&app).succeeds(&["task", "move", "APP-1", "--to", "NEW"]);
     let stdout = show(&app, &["APP-1", "--fields"]);

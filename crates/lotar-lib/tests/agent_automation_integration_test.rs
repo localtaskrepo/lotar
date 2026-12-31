@@ -4402,6 +4402,7 @@ fn a_held_back_job_is_dropped_when_its_ticket_is_closed() {
         TaskService::update(storage, id, TaskUpdate { status: Some(status.into()), ..Default::default() }).expect("set status")
     };
     let parked = |id: &str| AgentQueueService::list_parked(&fixtures.tasks_root).expect("list parked").iter().any(|item| item.entry.ticket_id == id);
+    std::fs::create_dir_all(fixtures.tasks_root.join("PM")).unwrap();
     let prerequisite = create(&mut storage, "Prerequisite", "PK", Vec::new());
     create(&mut storage, "Elsewhere", "PM", Vec::new());
     let held = create(&mut storage, "Held review", "PK", vec![prerequisite.id.clone()]);

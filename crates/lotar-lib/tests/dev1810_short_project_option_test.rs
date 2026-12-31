@@ -41,6 +41,7 @@ fn every_command_with_project_takes_the_short_form() {
 fn the_short_form_gives_the_same_result_as_the_long_one() {
     let dir = tempfile::tempdir().unwrap();
     for project in ["AUTH", "BACK"] {
+        std::fs::create_dir_all(dir.path().join(".tasks").join(project)).unwrap();
         silent_in(dir.path()).succeeds(&["add", &format!("Ticket of {project}"), "--project", project]);
         silent_in(dir.path()).succeeds(&["config", "set", "default.priority", "High", "--project", project]);
     }

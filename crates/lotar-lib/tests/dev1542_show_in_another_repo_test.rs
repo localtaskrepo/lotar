@@ -87,6 +87,7 @@ fn a_project_of_this_folder_is_never_looked_up_elsewhere() {
     let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let (app, other) = repos(sandbox.path());
     // The other repo has an APP-2, this one only APP-1.
+    std::fs::create_dir_all(other.join("APP")).unwrap();
     for title in ["Foreign one", "Foreign two"] {
         lotar_at(&other).succeeds(&["--project", "APP", "add", title]);
     }

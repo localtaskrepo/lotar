@@ -26,6 +26,7 @@ fn workspace(refusing: &[(&str, &str)]) -> TestFixtures {
     let tf = TestFixtures::new();
     std::fs::write(tf.tasks_root.join("config.yml"), CONFIG).unwrap();
     lotar(&tf).stdout_ok(&["add", "Task", "--assignee", "sam"]);
+    std::fs::create_dir(tf.tasks_root.join("NEW")).unwrap();
     lotar(&tf).stdout_ok(&["add", "Other", "--project", "NEW"]);
     std::fs::write(tf.tasks_root.join("automation.yml"), rules(refusing)).unwrap();
     tf

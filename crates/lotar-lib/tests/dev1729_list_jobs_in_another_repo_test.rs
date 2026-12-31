@@ -168,6 +168,7 @@ fn the_queue_notices_are_those_of_the_repo_the_jobs_come_from() {
 #[test]
 fn a_project_of_this_folder_is_never_looked_up_elsewhere() {
     let repos = Repos::new();
+    std::fs::create_dir_all(repos.tasks("other").join("APP")).unwrap();
     repos.lotar("other").succeeds(&["--project", "APP", "add", "Foreign"]);
     repos.log("other", ENDED, "APP-1", Some("completed"));
     repos.log("app", RUNNING, "APP-9", Some("completed"));

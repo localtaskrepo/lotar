@@ -330,6 +330,7 @@ fn a_push_of_one_ticket_says_why_it_cannot_send_it() {
     });
     let fixtures = sync_workspace("dev2262-fake-token", &url);
     let root = fixtures.get_temp_path();
+    std::fs::create_dir_all(root.join(".tasks/OPS")).unwrap();
     for args in [["add", "two", "-p", "GH"], ["add", "three", "-p", "GH"], ["add", "other", "-p", "OPS"]] {
         assert!(lotar(root, root).output_of(&args).status.success());
     }

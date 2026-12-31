@@ -6,8 +6,9 @@ use std::path::Path;
 ///
 /// When no configuration is present we create one with a best-effort
 /// default project prefix: the explicit `project_context`, else an existing
-/// project, else the surrounding repository name. An existing project comes
-/// before the name, or the next add would start a second project (DEV-312).
+/// project. A folder without a project gets no default: a name guessed from
+/// the repository would name a project it doesn't have, and once another one
+/// is created every add without a project would be refused (DEV-2513).
 pub fn ensure_global_config(root_path: &Path, project_context: Option<&str>) -> std::io::Result<()> {
     let global_config_path = crate::utils::paths::global_config_path(root_path);
 
@@ -34,12 +35,6 @@ fn determine_smart_default_project(root_path: &Path, project_context: Option<&st
 
     if let Some(existing) = crate::config::persistence::auto_detect_prefix(root_path) {
         return Some(existing);
-    }
-
-    if let Some(auto_detected) = crate::project::detect_project_name()
-        && let Ok(prefix) = generate_unique_project_prefix(&auto_detected, root_path)
-    {
-        return Some(prefix);
     }
 
     crate::utils::store_folders::project_dirs(root_path).into_iter().map(|(dir_name, _)| dir_name).next()

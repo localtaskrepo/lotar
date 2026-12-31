@@ -1159,6 +1159,7 @@ fn incoming_blocks_is_effective_before_repair_and_own_project_done_policy_applie
 fn normal_create_stages_mirrors_and_missing_targets_abort_creation() {
     let mut f = Fixture::new();
     f.write("AA-1", Default::default());
+    fs::create_dir_all(f.storage.root_path.join("BB")).unwrap();
     let dto = TaskService::create(
         &mut f.storage,
         TaskCreate {
@@ -1858,6 +1859,7 @@ fn relationship_writes_take_their_slow_steps_with_the_locks_free() {
             })
             .unwrap(),
         );
+        fs::create_dir_all(f.storage.root_path.join("FF")).unwrap();
         let create = TaskCreate {
             title: "new".into(),
             project: Some("FF".into()),

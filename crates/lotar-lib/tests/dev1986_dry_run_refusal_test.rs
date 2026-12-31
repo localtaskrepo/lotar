@@ -104,7 +104,8 @@ fn a_refused_edit_fails_in_the_preview_too() {
 #[test]
 fn a_refused_add_fails_in_the_preview_too() {
     let tf = workspace(&[("Done", "{ status: Done }"), ("mallox", "{ assignee: mallox }"), ("finding", "{ custom_fields: { finding: { exists: true } } }")]);
-    lotar(&tf).stdout_ok(&["add", "Task"]);
+    std::fs::create_dir(tf.tasks_root.join("NEW")).unwrap();
+    lotar(&tf).stdout_ok(&["add", "Task", "--project", "QA"]);
     refused_alike(&tf, &["add", "Closed", "--status", "Done"], "no Done for QA-2 (automation rule 'Done')");
     refused_alike(&tf, &["add", "Mine", "--assignee", "@me"], "no mallox for QA-2");
     refused_alike(&tf, &["add", "Report", "--finding", "check:one"], "no finding for QA-2");
@@ -182,6 +183,7 @@ fn a_preview_asks_git_and_runs_no_action() {
 fn a_move_and_its_preview_agree() {
     let tf = workspace(&[("Done", "{ status: Done }")]);
     lotar(&tf).stdout_ok(&["add", "Task"]);
+    std::fs::create_dir(tf.tasks_root.join("NEW")).unwrap();
     lotar(&tf).stdout_ok(&["add", "Other", "--project", "NEW"]);
     refused_alike(&tf, &["task", "move", "QA-1", "--to", "NEW", "--status", "Done"], "no Done for QA-1 (automation rule 'Done')");
     previewed(&tf, &["task", "move", "QA-1", "--to", "NEW", "--status", "InProgress"], "DRY RUN: Would move QA-1 to NEW-2");

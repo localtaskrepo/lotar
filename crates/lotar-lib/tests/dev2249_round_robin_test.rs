@@ -55,7 +55,9 @@ fn each_process_takes_the_next_member() {
 fn projects_and_tasks_folders_rotate_on_their_own() {
     let one = workspace("alice, bob, carol");
     let two = workspace("alice, bob, carol");
-    std::fs::create_dir_all(one.tasks_root.join("OPS")).unwrap();
+    for project in ["OPS", "RR"] {
+        std::fs::create_dir_all(one.tasks_root.join(project)).unwrap();
+    }
     std::fs::write(one.tasks_root.join("OPS/config.yml"), "members: [dave, erin]\n").unwrap();
     assert_eq!(add(&one, "RR", 1), "alice");
     assert_eq!(add(&one, "OPS", 1), "dave");

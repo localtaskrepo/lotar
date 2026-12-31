@@ -9517,6 +9517,7 @@ agents:
         let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
         let tasks_dir = dir.path().join("tasks");
         std::fs::create_dir_all(tasks_dir.join("DEST")).unwrap();
+        std::fs::create_dir_all(tasks_dir.join("DONE")).unwrap();
         std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: DONE\n").unwrap();
         std::fs::write(tasks_dir.join("DEST").join("config.yml"), "issue:\n  states: [Todo, InProgress, Shipped]\n  done_states: [Shipped]\n").unwrap();
         let mut storage = crate::storage::manager::Storage::new(&tasks_dir);

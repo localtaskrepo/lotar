@@ -57,6 +57,7 @@ fn list_jobs_takes_a_ticket() {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
     fixtures.create_config_in_dir(&fixtures.tasks_root, "default:\n  project: ALPH\nagent:\n  logs_dir: job-logs\n");
+    std::fs::create_dir_all(fixtures.tasks_root.join("BETA")).unwrap();
     for (title, project) in [("moves", "ALPH"), ("stays", "ALPH"), ("no jobs", "ALPH"), ("other", "BETA")] {
         stdout(root, &["add", title, "-p", project]);
     }

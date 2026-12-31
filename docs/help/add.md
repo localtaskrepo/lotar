@@ -210,7 +210,7 @@ lotar config set issue.priorities low,medium,high,critical --global
 
 Tasks are created in the appropriate project:
 
-1. **Explicit project**: `--project=myproject` or `-p myproject`, a prefix or a configured project name, both in any letter case (`-p beta` finds the project named `Beta`). A name no project has starts a new project, which records it as `project.name`. Its prefix is [generated from the name](./config.md#automatic-prefix-generation); when another project has that prefix, or has it as its name, it gets the next free one: `--project=AUTHOR` next to a project `AUTH` creates `AUTH2-1`. A new name can have letters and digits of any script (`Économie`), spaces, `-` and `_`, and can't start or end with `-` or `_`. Any other character (`.`, `/`, `!`, `@`) is refused and nothing is created; `lotar init --project "API v2.0"` ([configuration](./config.md)) also takes a name with a dot. An existing project is found by its prefix or name whatever characters that has.
+1. **Explicit project**: `--project=myproject` or `-p myproject`, a prefix or a configured project name, both in any letter case (`-p beta` finds the project named `Beta`). A name no project has is refused, with the folder's projects in the message, and nothing is created: the command may be meant for another tasks folder. Create the project first with [`lotar config init --project=<name>`](./config.md). Only a folder without any project starts its first one here, and records the name as `project.name`. A new project's prefix is [generated from the name](./config.md#automatic-prefix-generation); when another project has that prefix, or has it as its name, `init` asks for another one (`--prefix`). A new name can have letters and digits of any script (`Économie`), spaces, `-` and `_`, and can't start or end with `-` or `_`. Any other character (`.`, `/`, `!`, `@`) is refused and nothing is created; `lotar init --project "API v2.0"` ([configuration](./config.md)) also takes a name with a dot. An existing project is found by its prefix or name whatever characters that has.
 2. **Task ID prefix**: If title starts with "PROJ-", uses PROJ project  
 3. **Default project**: `default.project` in the configuration, or the `LOTAR_PROJECT` / `LOTAR_DEFAULT_PROJECT` environment variable. A manifest name never overrides it.
 4. **No default project set**: the existing project (the first one alphabetically; a folder with a `config.yml` or task files), else a name detected from the checkout:
@@ -221,7 +221,7 @@ Tasks are created in the appropriate project:
 	 - Git repo name (folder name at repo root)
 	 - Current directory name
 
-	 A project picked by detection that doesn't exist yet prints a warning with the prefix it creates (also on `--dry-run`), and the first real `add` saves that prefix as `default.project`.
+	 In a folder without any project, a detected name prints a warning with the prefix it creates (also on `--dry-run`), and the first real `add` saves that prefix as `default.project`.
 
 `--explain` names where the project came from, for example `project G from default.project in the configuration`; JSON dry runs with `--explain` also return it as `project_source`.
 

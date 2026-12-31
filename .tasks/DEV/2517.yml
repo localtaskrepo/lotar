@@ -1,11 +1,11 @@
 title: Hooks and tests of a job's code run in the sandbox or on CI, not freely on the Mac
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-critical'
 created: 2026-12-31T22:53:09.696344+00:00
-modified: 2027-01-01T00:20:47.320315+00:00
+modified: 2027-01-01T00:21:17.303278+00:00
 effort: 3.28pt
 relationships:
   related:
@@ -65,6 +65,7 @@ comments:
     next: review, then merge; STD-1806 turns the setting on, runs the live test job and records merge times
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a4994472c70924cdfe5c389662fc39031837dca706975863ef66b5544dbaefe
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5dc995eb484e444ab3fbe691c7cc87f53ad562a9a37623258a0252020b03047
 description: |-
   What runs after a sandboxed job runs outside the sandbox: lotar commits the leftover changes with the repo's git hooks, and the merge and push run hooks and tests. The job may have changed those files, so its code runs with the owner's logins, minutes after the sandbox kept it away from them. Listed as a known gap in standards `configs/claude-sandbox/README.md`.
 
@@ -132,4 +133,24 @@ history:
   - field: tags
     old: agent-jobs, security, spare
     new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T00:21:03.365710+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T00:21:03.634671+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T00:21:17.303278+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5dc995eb484e444ab3fbe691c7cc87f53ad562a9a37623258a0252020b03047
 fix_provider: claude

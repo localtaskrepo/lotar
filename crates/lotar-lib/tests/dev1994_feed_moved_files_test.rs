@@ -42,6 +42,8 @@ fn workspace() -> TestFixtures {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path();
     init_repo(root);
+    std::fs::create_dir_all(fixtures.tasks_root.join("CD")).unwrap();
+    std::fs::create_dir_all(fixtures.tasks_root.join("AB")).unwrap();
     for (title, project) in [("one", "AB"), ("two", "AB"), ("three", "CD")] {
         lotar(root, &["add", title, "-p", project]);
     }
@@ -91,6 +93,7 @@ fn nested_folders_and_several_steps_in_one_commit() {
     commit(root, "nest");
     assert_eq!(items(root, None, "nest"), ["AB-1: status assignee"]);
 
+    std::fs::create_dir(root.join(".tasks/EF")).unwrap();
     lotar(root, &["add", "four", "-p", "EF"]);
     lotar(root, &["task", "move", "AB-1", "--to", "CD"]);
     lotar(root, &["task", "move", "CD-2", "--to", "EF"]);
@@ -134,6 +137,7 @@ fn untracked_feed_lists_a_move_once() {
     let root = fixtures.get_temp_path();
     init_repo(root);
     lotar(root, &["add", "one", "-p", "AB"]);
+    std::fs::create_dir(root.join(".tasks/CD")).unwrap();
     lotar(root, &["add", "two", "-p", "CD"]);
     lotar(root, &["task", "move", "AB-1", "--to", "CD"]);
     assert_eq!(items(root, None, "Task update for CD-2"), ["CD-2: moved"]);

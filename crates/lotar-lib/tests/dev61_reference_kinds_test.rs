@@ -136,6 +136,7 @@ fn body_of(resp: &lotar::api_server::HttpResponse) -> Value {
 }
 
 fn rest_create(api: &ApiServer, project: &str, title: &str) -> String {
+    std::fs::create_dir_all(Path::new(&std::env::var("LOTAR_TASKS_DIR").unwrap()).join(project)).unwrap();
     let resp = api.handle_request(&mk_req("POST", "/api/tasks/add", json!({"title": title, "project": project})));
     assert_eq!(resp.status, 201, "create in {project}: {}", String::from_utf8_lossy(&resp.body));
     body_of(&resp)["data"]["id"].as_str().unwrap().to_string()

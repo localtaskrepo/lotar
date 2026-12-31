@@ -334,6 +334,27 @@ pub fn unknown_project(input: &str, roots: &[&std::path::Path]) -> String {
     format!("Project '{input}' not found. Existing projects: {}.", projects.into_iter().collect::<Vec<_>>().join(", "))
 }
 
+/// Refuses a create in the project `prefix` when `tasks_dir` holds other projects but not this one: the command was
+/// likely meant for another tasks folder (DEV-2513). A folder without projects takes any, its first. `name` is the
+/// project as the user typed it.
+pub fn check_can_create_in(prefix: &str, name: Option<&str>, tasks_dir: &std::path::Path) -> Result<(), String> {
+    crate::utils::store_folders::check_not_store_folder(prefix, tasks_dir)?;
+    if project_folder(prefix, tasks_dir).is_some() || crate::config::persistence::existing_projects(tasks_dir).is_empty() {
+        return Ok(());
+    }
+    let name = name.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(prefix);
+    let unknown = unknown_project(name, &[tasks_dir]);
+    Err(format!("{unknown} Check the tasks folder ({}), or create the project first with '{}'.", tasks_dir.display(), init_command(name, prefix)))
+}
+
+/// The command that creates the project `name` with this prefix, named only when it isn't the usual one: that may be
+/// another project's (DEV-1694).
+pub fn init_command(name: &str, prefix: &str) -> String {
+    let prefix = if prefix == generate_project_prefix(name) { String::new() } else { format!(" --prefix {prefix}") };
+    let quote = if name.contains(char::is_whitespace) { "\"" } else { "" };
+    format!("lotar config init --project {quote}{name}{quote}{prefix}")
+}
+
 fn configured_name(tasks_dir: &std::path::Path, folder: &str) -> Option<String> {
     crate::utils::config::read_project_name_from_config(&crate::utils::paths::project_config_path(tasks_dir, folder))
 }

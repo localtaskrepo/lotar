@@ -98,6 +98,9 @@ fn an_unscoped_preview_revision_applies_unscoped_through_the_hub_to_the_folder_i
     for title in ["hub one", "hub two"] {
         assert!(lotar(&hub, &queue).args(["add", title]).status().unwrap().success());
     }
+    for project in ["APP", "OPS"] {
+        std::fs::create_dir_all(app.join(".tasks").join(project)).unwrap();
+    }
     for (title, project) in [("first", "APP"), ("second", "APP"), ("third", "OPS"), ("fourth", "OPS")] {
         assert!(lotar(&app, &queue).args(["add", title, "--project", project]).status().unwrap().success());
     }

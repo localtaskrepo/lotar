@@ -317,6 +317,13 @@ impl SyncService {
         let pull_project =
             if direction == SyncDirection::Pull { Some(resolve_pull_project_prefix(project_prefix.clone(), &remote_config, &mut warnings)?) } else { None };
 
+        // A pull of one task creates none.
+        if task_id.is_none()
+            && let Some(prefix) = &pull_project
+        {
+            crate::utils::project::check_can_create_in(prefix, project, &resolver.path).map_err(LoTaRError::ValidationError)?;
+        }
+
         let run_project = if direction == SyncDirection::Pull { pull_project.clone() } else { project_prefix.clone() };
         let context = SyncRunContext {
             run_id: make_run_id(client_run_id),

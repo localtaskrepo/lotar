@@ -28,6 +28,7 @@ fn workspace() -> Workspace {
     let root = fixtures.get_temp_path().to_path_buf();
     let log = root.join("events.log");
     std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\n").unwrap();
+    std::fs::create_dir_all(fixtures.tasks_root.join("OTHE")).unwrap();
     let ws = Workspace { fixtures, root, log };
     assert!(lotar(&ws, "cli").args(["add", "first"]).status().unwrap().success());
     assert!(lotar(&ws, "cli").args(["add", "other", "--project", "OTHE"]).status().unwrap().success());

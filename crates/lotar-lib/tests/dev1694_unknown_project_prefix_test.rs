@@ -1,11 +1,12 @@
 //! DEV-1694: a `--project` that names no project never falls back to a
 //! project that only shares its generated prefix, and a project created by a
-//! full name is still found by that name.
+//! full name is still found by that name. A create refuses such a name and
+//! gives the command that creates the project (DEV-2513).
 
 use crate::common::cli::silent_in;
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_server::{ApiServer, HttpRequest};
-use lotar::utils::project::resolve_project_input;
+use lotar::utils::project::{generate_project_prefix, resolve_project_input};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -55,6 +56,20 @@ impl Workspace {
         String::from_utf8(output.stdout).unwrap()
     }
 
+    /// `args` are refused, naming the command that creates the project; that command is then run.
+    fn refused_then_created(&self, args: &[&str], name: &str, prefix: &str) {
+        let before = self.projects();
+        let output = self.run(args);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let mut init = vec!["config", "init", "--project", name];
+        if generate_project_prefix(name) != prefix {
+            init.extend(["--prefix", prefix]);
+        }
+        assert!(!output.status.success() && stderr.contains(&format!("'lotar {}'", init.join(" "))), "{args:?}: {output:?}");
+        assert_eq!(self.projects(), before, "{args:?}");
+        self.ok(&init);
+    }
+
     fn projects(&self) -> Vec<String> {
         let mut names: Vec<_> = fs::read_dir(self.tasks())
             .unwrap()
@@ -97,9 +112,10 @@ fn list_shows_no_tickets_of_the_other_project() {
 }
 
 #[test]
-fn add_starts_a_project_of_its_own_and_finds_it_again() {
+fn add_names_the_command_that_creates_the_project_and_then_finds_it() {
     for (existing, prefix) in [(&["AUTH"][..], "AUTH2"), (&["AUTH", "AUTH2"], "AUTH3")] {
         let ws = Workspace::new(existing);
+        ws.refused_then_created(&["add", "one", "--project", "AUTHOR"], "AUTHOR", prefix);
         assert!(ws.ok(&["add", "one", "--project", "AUTHOR"]).contains(&format!("{prefix}-1")));
         assert!(ws.ok(&["add", "two", "--project", "AUTHOR"]).contains(&format!("{prefix}-2")));
         assert!(ws.read(&format!("{prefix}/config.yml")).contains("name: AUTHOR"));
@@ -133,11 +149,14 @@ fn a_project_without_a_name_keeps_answering_to_its_full_name() {
     assert_eq!(ws.projects(), ["ALPH"]);
 }
 
-/// A full name in the environment starts its own project too, and later
-/// creates find it again, over the CLI and MCP.
+/// Creates find the project of a full name in the environment, over the CLI and MCP.
 #[test]
 fn a_project_name_in_the_environment_never_selects_another_project() {
     let ws = Workspace::new(&["AUTH"]);
+    let output = ws.command(&["add", "one"]).env("LOTAR_PROJECT", "AUTHOR").output().unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(ws.projects(), ["AUTH"]);
+    ws.ok(&["config", "init", "--project", "AUTHOR", "--prefix", "AUTH2"]);
     for title in ["one", "two"] {
         let output = ws.command(&["add", title]).env("LOTAR_PROJECT", "AUTHOR").output().unwrap();
         assert!(output.status.success(), "{output:?}");
@@ -146,19 +165,10 @@ fn a_project_name_in_the_environment_never_selects_another_project() {
     assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
     assert!(ws.tasks().join("AUTH2/3.yml").exists());
     assert!(!ws.tasks().join("AUTH/2.yml").exists());
-    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
-
-    let ws = Workspace::new(&["AUTH"]);
-    for title in ["one", "two"] {
-        mcp_create(&ws, title, Some("AUTHOR"));
-    }
-    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
-    assert!(ws.tasks().join("AUTH2/2.yml").exists());
-    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
 }
 
 /// DEV-1701: `--config default.project` finds the project as `--project` does,
-/// also over a name in the environment, and starts one only for a new name.
+/// also over a name in the environment.
 #[test]
 fn a_config_override_of_the_default_project_never_selects_another_project() {
     for (value, prefix) in [("AUTHOR", "AUTH2"), ("AUTH", "AUTH"), ("auth", "AUTH"), ("Pay Desk", "PAY"), ("PAY", "PAY"), ("Billing", "BILL")] {
@@ -166,13 +176,13 @@ fn a_config_override_of_the_default_project_never_selects_another_project() {
         ws.write("PAY", "config.yml", "project:\n  name: Pay Desk\n");
         let setting = format!("default.project={value}");
         let first = if prefix == "AUTH" || prefix == "PAY" { 2 } else { 1 };
+        if first == 1 {
+            ws.refused_then_created(&["--config", &setting, "add", "one"], value, prefix);
+        }
         for (title, number) in [("one", first), ("two", first + 1)] {
             let output = ws.command(&["--config", &setting, "add", title]).env("LOTAR_PROJECT", "Elsewhere").output().unwrap();
             assert!(output.status.success(), "{value}: {output:?}");
             assert!(ws.tasks().join(prefix).join(format!("{number}.yml")).exists(), "{value}: {output:?} {:?}", ws.projects());
-        }
-        if first == 1 {
-            assert!(ws.read(&format!("{prefix}/config.yml")).contains(&format!("name: {value}")), "{value}");
         }
         let shown = ws.ok(&["--config", &setting, "config", "show", "--full"]);
         assert!(shown.contains(&format!("project: {prefix}")), "{value}: {shown}");
@@ -180,12 +190,12 @@ fn a_config_override_of_the_default_project_never_selects_another_project() {
 
     // Over MCP too.
     let ws = Workspace::new(&["AUTH"]);
+    ws.ok(&["config", "init", "--project", "AUTHOR", "--prefix", "AUTH2"]);
     for title in ["one", "two"] {
         mcp_create_with(&ws, title, &["--config", "default.project=AUTHOR", "mcp"], Some("Elsewhere"));
     }
     assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
     assert!(ws.tasks().join("AUTH2/2.yml").exists());
-    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
 
     // A name no project has must still be usable as a prefix.
     let output = ws.run(&["--config", "default.project=No Such", "add", "one"]);
@@ -197,20 +207,21 @@ fn a_config_override_of_the_default_project_never_selects_another_project() {
 /// The MCP server (as REST) creates in the default project, which may be
 /// configured by a full name.
 #[test]
-fn creates_without_a_project_record_the_name_of_the_default() {
+fn creates_without_a_project_find_the_default_by_its_name() {
     let ws = Workspace::new(&["AUTH"]);
     fs::write(ws.tasks().join("config.yml"), "default:\n  project: AUTHOR\n").unwrap();
+    ws.ok(&["config", "init", "--project", "AUTHOR", "--prefix", "AUTH2"]);
     for title in ["one", "two"] {
         mcp_create(&ws, title, None);
     }
     assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
     assert!(ws.tasks().join("AUTH2/2.yml").exists());
-    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
 }
 
 #[test]
-fn scan_records_the_name_of_the_project_it_starts() {
+fn scan_finds_the_project_by_its_name() {
     let ws = Workspace::new(&["AUTH"]);
+    ws.ok(&["config", "init", "--project", "AUTHOR", "--prefix", "AUTH2"]);
     for file in ["one.rs", "two.rs"] {
         fs::write(ws.0.path().join(file), format!("// TODO: tidy {file}\n")).unwrap();
         ws.ok(&["scan", file, "--project", "AUTHOR"]);
@@ -235,6 +246,9 @@ fn config_set_default_project_finds_the_project_as_the_flag_does() {
         ws.ok(&["config", "set", "default.project", value, "--global"]);
         assert!(ws.read("config.yml").contains(&format!("project: {stored}\n")), "{value}: {}", ws.read("config.yml"));
         assert_eq!(resolve_project_input(value, &ws.tasks()), stored);
+        if !ws.projects().contains(&stored.to_string()) {
+            ws.refused_then_created(&["add", "one"], stored, stored);
+        }
         assert!(ws.ok(&["add", "one"]).contains(&format!("{stored}-")), "{value}");
     }
 
@@ -309,6 +323,7 @@ fn a_prefix_then_the_exact_name_win_over_a_name_in_another_letter_case() {
 fn a_new_project_gets_no_prefix_that_is_another_projects_name() {
     let ws = named_workspace(&[("BB", "Beta")]);
     assert!(!ws.run(&["list", "-p", "Betamax"]).status.success());
+    ws.refused_then_created(&["add", "new", "-p", "Betamax"], "Betamax", "BETA2");
     for number in [1, 2] {
         assert!(ws.ok(&["add", "new", "-p", "Betamax"]).contains(&format!("BETA2-{number}")));
     }

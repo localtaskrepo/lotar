@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T22:11:13.075109+00:00
-modified: 2027-01-01T00:03:25.390550+00:00
+modified: 2027-01-01T00:21:19.404013+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -79,9 +79,44 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T235227.435Z-8
+- date: 2027-01-01T00:21:17.838332+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    9ea1fcf07 DEV-2515 Install lotar as an app and get a notification when a ticket starts waiting for you
+    ```
+
+    - Rebase onto `main` changed nothing (`32d8e01ade3f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `32d8e01ade3f`: https://github.com/localtaskrepo/lotar/actions/runs/53059416011
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2513` onto `main` (`9ea1fcf07fbc`): `3792422dabce`
+    - The CI run passed on `32d8e01ade3f`, and the rebase onto `main` was clean: `3792422dabce` landed without a new run
+    - Fast-forwarded `main` to `3792422dabce`
+    - Amended the pending `.tasks` changes into the merged commit: `d09e85ef7529`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2517.yml
+    ```
+  report:
+    commits:
+    - hash: 3792422da
+      what: DEV-2513 lotar refuses a project the tasks folder doesn't have, instead of filing a stray ticket there
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on `32d8e01ade3f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on `32d8e01ade3f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on `32d8e01ade3f` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7889c5a19467cd0c69eed71a18cf23a1852e3708830d3902a24f064ead179e09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40cebed7b8e7720d618d95d90b5275f90238649ffe6b750a3fbaa30bd441892
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa9fbc7b20aa4011d936b168464ed4fec6300c0048fdd4a8f5970f5427b80c63
 description: |-
   Agreed in retro STD-1798 (2026-W53) by the threads of STD-1587 and G-544 and the chief of staff.
 
@@ -168,4 +203,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2516"]}'
+- at: 2027-01-01T00:21:19.404013+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa9fbc7b20aa4011d936b168464ed4fec6300c0048fdd4a8f5970f5427b80c63
 fix_provider: claude

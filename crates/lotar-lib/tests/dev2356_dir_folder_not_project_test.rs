@@ -159,6 +159,7 @@ fn a_folder_with_a_config_or_tickets_stays_a_project() {
 #[test]
 fn a_project_starts_around_its_own_at_folder() {
     let (tmp, tasks_dir) = workspace_with("attachments.dir", "NEW/@attachments", false);
+    lotar(&tmp).text_ok(&["config", "init", "--project", "NEW"]);
     lotar(&tmp).text_ok(&["add", "First", "--project", "NEW"]);
     assert_eq!(projects(&tasks_dir), ["DEMO", "NEW", "XYZ"]);
 }
@@ -218,6 +219,9 @@ fn no_ticket_goes_into_it_and_nothing_is_written() {
 fn a_generated_prefix_avoids_it() {
     let (tmp, tasks_dir) = workspace_with("attachments.dir", "FILE", false);
     fs::create_dir_all(tasks_dir.join("FILE")).unwrap();
+    let (ok, text) = lotar(&tmp).text(&["add", "T", "--project", "Filesystem"]);
+    assert!(!ok && text.contains("lotar config init --project Filesystem --prefix FILE2"), "{text}");
+    lotar(&tmp).text_ok(&["config", "init", "--project", "Filesystem", "--prefix", "FILE2"]);
     lotar(&tmp).text_ok(&["add", "T", "--project", "Filesystem"]);
     assert_eq!(projects(&tasks_dir), ["DEMO", "FILE2", "XYZ"]);
 }

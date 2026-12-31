@@ -469,6 +469,10 @@ mod integration {
         let mut cmd = crate::common::lotar_cmd().unwrap();
         cmd.current_dir(&project2_dir).arg("config").arg("init").arg("--project=RustCrate").assert().success();
 
+        for project in ["--project=WebApp", "--project=RustCrate"] {
+            crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", project]).assert().success();
+        }
+
         // Add tasks to each project
         let mut cmd = crate::common::lotar_cmd().unwrap();
         cmd.current_dir(temp_dir).arg("add").arg("Project 1 Task").arg("--project=WebApp").assert().success();
