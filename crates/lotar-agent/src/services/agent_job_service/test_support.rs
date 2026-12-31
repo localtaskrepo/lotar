@@ -5,6 +5,21 @@ pub use super::session::milestone_message;
 use super::{AgentJobRecord, AgentJobState, AgentJobStatus};
 use crate::services::agent_queue_service::JobScope;
 
+/// Sets the soft limit on the user's processes and returns the one before:
+/// at 1 the system refuses every start, as at the user's process limit.
+#[cfg(target_os = "macos")]
+pub fn set_process_limit(soft: libc::rlim_t) -> libc::rlim_t {
+    // Read anew each time: macOS lowers the hard limit with the first change.
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: both calls only use the struct above, which outlives them.
+    unsafe {
+        assert_eq!(libc::getrlimit(libc::RLIMIT_NPROC, &raw mut limit), 0);
+        let before = std::mem::replace(&mut limit.rlim_cur, soft);
+        assert_eq!(libc::setrlimit(libc::RLIMIT_NPROC, &raw const limit), 0);
+        before
+    }
+}
+
 /// A running job `id` of TEST-1 in the registry's shape, with no log.
 pub fn unit_job_state(id: &str) -> AgentJobState {
     let tasks_dir = std::env::temp_dir().join("dev108-no-logs").join(".tasks");

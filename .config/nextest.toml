@@ -137,6 +137,12 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_job_service::check_watch::tests::a_check_counts_the_cpu_of_its_own_xcode_test_host)
 + test(=services::sync_service::provider_tests::empty_fields::a_pull_of_all_tickets_keeps_custom_fields_edited_before_it_writes)
 + test(=dev800_finding_bundle_test::a_finding_that_joins_keeps_an_edit_made_meanwhile)
++ test(=services::agent_job_service::tests::jobs::a_job_cancelled_while_it_waits_for_a_free_process_frees_its_slot)
++ test(=services::agent_job_service::tests::jobs::a_cancel_from_another_process_ends_the_wait_for_a_free_process)
++ test(=services::agent_job_service::tests::jobs::a_cancelled_jobs_end_rules_still_wait_for_a_free_process)
++ test(=services::agent_job_service::tests::jobs::a_merge_cancelled_before_its_rebase_started_frees_its_slot)
++ test(=services::agent_job_service::tests::jobs::a_merge_cancelled_before_its_rebase_does_not_rebase_once_a_process_is_free)
++ test(=services::agent_job_service::hosted::tests::a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back)
 """
 test-group = 'wall-clock'
 priority = 50

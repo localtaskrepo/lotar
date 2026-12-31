@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+use super::test_support::set_process_limit;
 pub(super) use super::test_support::{sample_task, unit_job_state};
 use super::*;
 use crate::config::AgentConfigExt;

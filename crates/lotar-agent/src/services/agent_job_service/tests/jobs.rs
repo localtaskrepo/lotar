@@ -272,20 +272,6 @@ fn a_held_job_waits_for_memory_even_with_a_free_slot() {
     assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory: macOS reports memory pressure warn"));
 }
 
-/// Sets the soft limit on the user's processes and returns the one before.
-#[cfg(target_os = "macos")]
-fn set_process_limit(soft: libc::rlim_t) -> libc::rlim_t {
-    // Read anew each time: macOS lowers the hard limit with the first change.
-    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
-    // SAFETY: both calls only use the struct above, which outlives them.
-    unsafe {
-        assert_eq!(libc::getrlimit(libc::RLIMIT_NPROC, &raw mut limit), 0);
-        let before = std::mem::replace(&mut limit.rlim_cur, soft);
-        assert_eq!(libc::setrlimit(libc::RLIMIT_NPROC, &raw const limit), 0);
-        before
-    }
-}
-
 /// Runs `body` on a thread that waits for a free process, as a job's own
 /// does, while the user's process limit refuses every start.
 #[cfg(target_os = "macos")]

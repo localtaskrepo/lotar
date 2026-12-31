@@ -210,7 +210,8 @@ pub(super) fn host_thread(session: &str, ssh: &crate::services::agent_hosts::Ssh
 /// keeps its worktree there; a headless agent's (DEV-931) comes back whole.
 /// Commits that can't come back hand the ticket back with why.
 pub(super) fn finish_on_host(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, mut hosted: hosted::Hosted, end: RunEnd, session: &str) -> RunEnd {
-    // A cancelled job's commits come back too (DEV-2493).
+    // A cancelled job's commits come back too, and its thread there stops:
+    // both wait for a free process. Closing its bridge doesn't (DEV-2493).
     let _patience = crate::utils::spawn::StartPatience::despite_stop();
     let progress = |note: &str| {
         update_job(job_id, |state| {

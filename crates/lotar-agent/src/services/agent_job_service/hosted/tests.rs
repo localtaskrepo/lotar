@@ -157,6 +157,8 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
         std::env::set_var("HOME", &root);
         std::env::remove_var("XDG_CONFIG_HOME");
         std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
+        // The caller's own would take the place of the fake ssh in git.
+        std::env::remove_var("GIT_SSH_COMMAND");
     }
     let repo = root.join("mac/repo");
     std::fs::create_dir_all(&repo).expect("repo");
@@ -211,6 +213,56 @@ fn a_headless_agents_host_job_gets_the_worktree_without_thread_settings() {
 
     let refused = Hosted::set_up("job-2", "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["no-such-agent".to_string()])), &|| false);
     assert_eq!(refused.err().map(|err| err.to_string()).as_deref(), Some("no-such-agent is not on its PATH"));
+}
+
+/// DEV-2493 review: the end of a cancelled job on a host waited up to 10
+/// minutes for a free process just to remove the bridge's socket there. It
+/// tries that once, and still waits to bring the commits back.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_cancelled_host_job_closes_its_bridge_without_a_wait_and_its_commits_still_come_back() {
+    use crate::services::agent_job_service::test_support::set_process_limit;
+    use crate::services::agent_job_service::{AgentJobStatus, JOB_REGISTRY, RunEnd, finish_on_host};
+    let fixture = fixture();
+    let job_id = "job-dev2493-host";
+    let tasks_dir = job_in_registry(&fixture, job_id, "claude");
+    let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+    let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
+    let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+    let (mut hosted, _) =
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, None, Ok(Check::Programs(vec!["sh".to_string()])), &|| false).expect("set up");
+    // Short paths: a socket's path holds about 100 characters.
+    let sockets = tempfile::tempdir().expect("sockets");
+    let (local, remote) = (sockets.path().join("l"), sockets.path().join("r"));
+    let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost: Box::new(|_| {}) };
+    hosted.bridge = Some(Bridge::open_at(&hosted.ssh, local.clone(), remote.to_string_lossy().into_owned(), server).expect("bridge"));
+    assert!(local.exists() && remote.exists(), "the forward is open");
+    commit_on_host(&fixture, "work.txt");
+    let host_head = run_git(&fixture.root.join("host/wt"), &["rev-parse", "HEAD^{tree}"]);
+    JOB_REGISTRY.lock().expect("registry").jobs.get_mut(job_id).expect("job").record.status = AgentJobStatus::Cancelled;
+
+    // No process is free from here until the close has had its one try: its
+    // socket here goes just before that try.
+    let before = set_process_limit(1);
+    let closed = local.clone();
+    let free_again = std::thread::spawn(move || {
+        let started = Instant::now();
+        while closed.exists() && started.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // More than the second between two tries of a start that waits.
+        std::thread::sleep(Duration::from_millis(2500));
+        set_process_limit(before);
+    });
+    let patience = crate::utils::spawn::StartPatience::up_to_unless(Duration::from_secs(60), || true);
+    let end = finish_on_host(job_id, "DEV-1", &tasks_dir, hosted, RunEnd::Stopped, "session");
+    drop(patience);
+    free_again.join().expect("the limit is back");
+    set_process_limit(before);
+
+    assert!(matches!(end, RunEnd::Stopped), "the job ends as stopped");
+    assert!(remote.exists(), "the close waited for a free process to remove the socket on the host");
+    assert_eq!(run_git(&worktree, &["rev-parse", "HEAD^{tree}"]), host_head, "the commits came back: {:?}", progress(job_id));
 }
 
 /// DEV-1197: a job cancelled while the host is readied stops between the

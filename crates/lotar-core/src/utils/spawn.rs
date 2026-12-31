@@ -33,6 +33,8 @@ struct Patience {
     limit: Duration,
     /// Asked before and after each wait: `true` gives up at once.
     stop: Option<Rc<dyn Fn() -> bool>>,
+    /// The waits go on whatever `stop` answers ([`StartPatience::despite_stop`]).
+    despite: bool,
     /// `stop` cut a wait short: nothing starts any more, as the caller may
     /// take the refused start for an answer and go on.
     stopped: bool,
@@ -59,7 +61,7 @@ pub struct StartPatience {
 
 impl StartPatience {
     pub fn up_to(limit: Duration) -> Self {
-        Self::set(Some(Patience { limit, stop: None, stopped: false, refused_since: None }))
+        Self::set(Some(Patience { limit, stop: None, despite: false, stopped: false, refused_since: None }))
     }
 
     /// [`Self::up_to`], but a start gives up within a second once `stop`
@@ -68,14 +70,15 @@ impl StartPatience {
     /// a stop holds [`Self::despite_stop`] or a [`NoStartPatience`]. `stop`
     /// runs between two tries, outside any lock of this module.
     pub fn up_to_unless(limit: Duration, stop: impl Fn() -> bool + 'static) -> Self {
-        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), stopped: false, refused_since: None }))
+        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), despite: false, stopped: false, refused_since: None }))
     }
 
     /// The patience this thread has, if any, with its whole limit again and
-    /// without its `stop`: for what a stopped job still has to do.
+    /// whatever its `stop` answers: for what a stopped job still has to do.
+    /// [`stopped`] still tells, so a cleanup in between is tried once.
     pub fn despite_stop() -> Self {
         let patience = PATIENCE.with_borrow(Clone::clone);
-        Self::set(patience.map(|patience| Patience { limit: patience.limit, stop: None, stopped: false, refused_since: None }))
+        Self::set(patience.map(|patience| Patience { despite: true, refused_since: None, ..patience }))
     }
 
     fn set(patience: Option<Patience>) -> Self {
@@ -89,7 +92,8 @@ impl Drop for StartPatience {
     }
 }
 
-/// Whether this thread's [`StartPatience`] is stopped: its waits end at once.
+/// Whether this thread's [`StartPatience`] is stopped: its waits end at once,
+/// but for those under a [`StartPatience::despite_stop`].
 pub fn stopped() -> bool {
     PATIENCE.with_borrow(Clone::clone).is_some_and(|patience| patience.stopped || patience.stop.is_some_and(|stop| stop()))
 }
@@ -122,7 +126,7 @@ impl Drop for NoStartPatience {
 /// thread's [`StartPatience`] lasts. For a process another library starts,
 /// or a check before each try; others go through [`spawn`].
 pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    if NO_PATIENCE.get() == 0 && PATIENCE.with_borrow(|patience| patience.as_ref().is_some_and(|patience| patience.stopped)) {
+    if NO_PATIENCE.get() == 0 && PATIENCE.with_borrow(|patience| patience.as_ref().is_some_and(|patience| patience.stopped && !patience.despite)) {
         return Err(std::io::ErrorKind::WouldBlock.into());
     }
     loop {
@@ -144,7 +148,7 @@ pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> 
         });
         PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience.clone() }));
         let stopped = || {
-            let stopped = patience.stop.as_ref().is_some_and(|stop| stop());
+            let stopped = !patience.despite && patience.stop.as_ref().is_some_and(|stop| stop());
             if stopped {
                 PATIENCE.set(Some(Patience { stopped, ..patience.clone() }));
             }
@@ -359,6 +363,19 @@ mod tests {
             assert_eq!(refused_start(3).1, 4);
         }
         assert_eq!(refused_start(0).1, 0, "the stop counts again");
+    }
+
+    /// DEV-2493 review: a stopped job's cleanup under `despite_stop` didn't
+    /// see the stop and waited, as closing a host's bridge did.
+    #[test]
+    fn a_stop_is_still_seen_under_despite_stop() {
+        let _patience = super::StartPatience::up_to_unless(Duration::from_secs(60), || true);
+        assert_eq!(refused_start(1).1, 1, "a wait was cut short");
+        let _end = super::StartPatience::despite_stop();
+        assert!(super::stopped());
+        assert_eq!(refused_start(3).1, 4, "its starts still wait");
+        let _cleanup = super::stopped().then(super::NoStartPatience::new);
+        assert_eq!(refused_start(u32::MAX).1, 1, "a cleanup tries once");
     }
 
     #[test]
