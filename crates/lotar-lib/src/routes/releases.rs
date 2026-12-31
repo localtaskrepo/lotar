@@ -3,20 +3,43 @@
 use super::*;
 use crate::api_types::{
     ReleaseActionRequest, ReleaseAssignmentRequest, ReleaseAssignmentResponse, ReleaseBacklogResponse, ReleaseCreateRequest, ReleaseDeleteResponse,
-    ReleaseGetResponse, ReleaseListItem, ReleaseListResponse, ReleaseMutationResponse, ReleaseUpdateRequest, TaskListRow,
+    ReleaseGetResponse, ReleaseListItem, ReleaseListResponse, ReleaseMutationResponse, ReleaseUpdateRequest,
 };
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
+use crate::services::task_list::{TaskQueryInput, run_shared_among};
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
 
-/// `ids` on `/api/releases/backlog` names at most this many tickets, as on `/api/tasks/list`.
-const MAX_BACKLOG_IDS: usize = 100;
+/// The tickets that `text`, in the web search syntax, selects among all of them, archived ones too: a release keeps
+/// those. `None` without text.
+fn release_query(text: Option<&String>) -> Result<Option<TaskQueryInput>, HttpResponse> {
+    let Some(text) = text.filter(|text| !text.trim().is_empty()) else { return Ok(None) };
+    let params = [("query", text.as_str()), ("archived", "all")].map(|(key, value)| (key.to_string(), value.to_string()));
+    TaskQueryInput::from_params(&params.into()).map(Some).map_err(|error| bad_request(error.to_string()))
+}
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_read("/api/releases/list", &["project", "folder"], |req: &HttpRequest| {
+    api_server.register_read("/api/releases/list", &["project", "folder", "query"], |req: &HttpRequest| {
+        // With `query`, the counts cover only the tickets it selects (DEV-2512).
+        let counted = match try_response!(release_query(req.query.get("query"))) {
+            None => None,
+            Some(input) => {
+                let resolver = try_response!(resolve_tasks_dir());
+                let in_a_release = |storage: &Storage, query: &_, now| Ok(run_shared_among(storage, query, now, |listed| !listed.task.releases.is_empty()));
+                Some(try_response!(tasks::query_folders(&input, &resolver, in_a_release)).0)
+            }
+        };
         let mut releases = Vec::new();
         for (resolver, folder) in try_response!(hub::record_folders(req)) {
-            match ReleaseService::list_items(&Storage { root_path: resolver.path }) {
+            let storage = Storage { root_path: resolver.path };
+            let items = match &counted {
+                None => ReleaseService::list_items(&storage),
+                Some(tasks) => {
+                    let here: Vec<_> = tasks.iter().filter(|(_, task)| **task.storage_root() == storage.root_path).cloned().collect();
+                    ReleaseService::list(&storage.root_path).map(|records| records.iter().map(|record| ReleaseService::list_item(record, &here)).collect())
+                }
+            };
+            match items {
                 Ok(items) => releases.extend(items.into_iter().map(|item| ReleaseListItem { folder: folder.clone(), ..item })),
                 Err(error) => return map_lotar_error(error),
             }
@@ -25,19 +48,38 @@ pub(super) fn register(api_server: &mut ApiServer) {
         ok_json(200, json!({"data": payload}))
     });
 
-    api_server.register_read("/api/releases/get", &["release", "id", "folder", "project"], |req: &HttpRequest| {
+    let get_params = &["release", "id", "folder", "project", "query", "limit", "offset", "include"];
+    api_server.register_read("/api/releases/get", get_params, |req: &HttpRequest| {
         let Some(reference) = req.query.get("release").or_else(|| req.query.get("id")) else {
             return bad_request("Missing release parameter".to_string());
         };
+        let page = match crate::utils::pagination::parse_page(&req.query, usize::MAX, usize::MAX) {
+            Ok(page) => page,
+            Err(message) => return bad_request(message),
+        };
+        let shape = try_response!(rows::RowShape::take(&mut req.query.clone()));
+        let query = try_response!(release_query(req.query.get("query")));
         let (resolver, folder) = try_response!(hub::record_folder(req, |root| ReleaseService::is_known(root, reference)));
+        let config = try_response!(load_merged_config(&resolver));
         let storage = Storage { root_path: resolver.path };
         let record = match ReleaseService::resolve(&storage.root_path, reference) {
             Ok(record) => record,
             Err(error) => return map_lotar_error(error),
         };
-        let (mut release, tasks) = ReleaseService::detail(&storage, &record);
+        let (mut release, mut tasks) = ReleaseService::detail(&storage, &record);
         release.folder = folder;
-        let payload = ReleaseGetResponse { status: "ok".to_string(), release, tasks, history: record.release.history.clone() };
+        if let Some(input) = query {
+            let query = match input.resolve(&config, &storage.root_path) {
+                Ok(query) => query,
+                Err(error) => return bad_request(error.to_string()),
+            };
+            let found = run_shared_among(&storage, &query, jiff::Timestamp::now(), |listed| listed.task.releases.contains(&record.id));
+            let found: std::collections::HashSet<_> = found.into_iter().map(|(id, _)| id).collect();
+            tasks.retain(|(id, _)| found.contains(id));
+        }
+        let total = tasks.len();
+        let tasks = shape.rows(rows::page(tasks, page.offset, page.limit));
+        let payload = ReleaseGetResponse { status: "ok".to_string(), release, total, tasks, history: record.release.history };
         ok_json(200, json!({"data": payload}))
     });
 
@@ -52,17 +94,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         for transport in ["limit", "offset", "folder"] {
             params.remove(transport);
         }
-        let ids = match params.remove("ids") {
-            None => None,
-            Some(raw) => {
-                let ids: Vec<String> = raw.split(',').map(str::trim).filter(|id| !id.is_empty()).map(str::to_string).collect();
-                if ids.len() > MAX_BACKLOG_IDS {
-                    return bad_request(format!("ids lists {} tasks; at most {MAX_BACKLOG_IDS} at a time", ids.len()));
-                }
-                Some(ids)
-            }
-        };
-        let input = match crate::services::task_list::TaskQueryInput::from_params(&params) {
+        let shape = try_response!(rows::RowShape::take(&mut params));
+        let input = match TaskQueryInput::from_params(&params) {
             Ok(input) => input,
             Err(error) => return bad_request(error.to_string()),
         };
@@ -73,13 +106,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let total = tasks.len();
         // DEV-1365: where the named tickets stand, so a page showing part of
         // the backlog keeps it current after task events in one request.
-        if let Some(ids) = ids {
-            let mut positions = std::collections::BTreeMap::new();
-            for (index, (_, task)) in tasks.iter().enumerate() {
-                if ids.iter().any(|id| id.eq_ignore_ascii_case(&task.id)) {
-                    positions.insert(task.id.clone(), index);
-                }
-            }
+        if let Some(ids) = &shape.ids {
+            let (_, positions) = rows::named(tasks, ids);
             let folders = try_response!(hub::record_folders(req));
             let get = |id: &str| {
                 folders
@@ -87,29 +115,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
                     .filter(|(resolver, _)| hub::unscoped().is_none_or(|hub| hub.owns_task(&resolver.path, id)))
                     .find_map(|(resolver, _)| TaskService::get(&Storage { root_path: resolver.path.clone() }, id, None).ok())
             };
-            let task_url = |id: &str| hub::primary_config().and_then(|config| config.task_url(id));
-            let named = ids
-                .iter()
-                .filter_map(|id| get(&id.to_ascii_uppercase()))
-                .map(|mut task| {
-                    task.url = task_url(&task.id);
-                    TaskListRow::from_task(task, false)
-                })
-                .collect();
+            let named = ids.iter().filter_map(|id| get(&id.to_ascii_uppercase())).map(|task| shape.row(task)).collect();
             let payload = ReleaseBacklogResponse { status: "ok".to_string(), total, count: 0, limit: 0, offset: 0, tasks: Vec::new(), named, positions };
             return ok_json(200, json!({"data": payload}));
         }
-        let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
-        let mut tasks: Vec<_> = tasks[start..end].iter().map(|(_, task)| task.clone()).collect();
-        // Each ticket's links are read in the folder that holds it.
-        match hub::unscoped() {
-            None => ReleaseService::show_current_links(&resolver.path, &mut tasks),
-            Some(hub) => {
-                for root in hub.roots() {
-                    ReleaseService::show_current_links(root, tasks.iter_mut().filter(|task| hub.owns_task(root, &task.id)));
-                }
-            }
-        }
+        let tasks = shape.rows(rows::page(tasks, page.offset, page.limit));
         let payload = ReleaseBacklogResponse {
             status: "ok".to_string(),
             total,

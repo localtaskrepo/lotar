@@ -15,7 +15,7 @@
               :checked="allSelected"
               :indeterminate.prop="someSelected && !allSelected"
               :disabled="!taskIds.length"
-              @change="emit('toggle-all', taskIds, source, ($event.target as HTMLInputElement).checked)"
+              @change="toggleAll(taskIds, source, ($event.target as HTMLInputElement).checked)"
             />
           </th>
           <th>ID</th>
@@ -32,13 +32,13 @@
           :class="{
             'release-row--done': task.task_state?.is_done,
             'release-row--archived': task.archived,
-            'release-row--dragging': draggingId === task.id,
+            'release-row--dragging': dragging?.task === task.id,
             'release-row--selected': isSelected(task.id, source),
           }"
           :draggable="!task.archived"
           :data-task-id="task.id"
-          @dragstart="emit('dragstart', $event, task.id, source)"
-          @dragend="emit('dragend')"
+          @dragstart="startDrag($event, task.id, source)"
+          @dragend="endDrag"
           @click="onRowClick($event, task)"
         >
           <td class="release-table__check">
@@ -48,14 +48,14 @@
               :checked="isSelected(task.id, source)"
               :disabled="task.archived"
               :title="task.archived ? ARCHIVED_HINT : undefined"
-              @change="emit('toggle', task.id, source)"
+              @change="toggle(task.id, source)"
             />
           </td>
           <td class="release-table__id">
             <span class="muted">{{ projectOf(task.id) }}</span><strong>-{{ numericOf(task.id) }}</strong>
           </td>
           <td class="release-table__title">
-            <button type="button" class="release-table__open" @click.stop="emit('open', task)">
+            <button type="button" class="release-table__open" @click.stop="openTask(task)">
               {{ task.title || 'Untitled task' }}
             </button>
             <FeatureSlot name="task-badge" :task-id="task.id" label />
@@ -80,41 +80,37 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { TaskDTO } from '../api/types'
-import FeatureSlot from '../features/FeatureSlot'
-import { formatMember } from '../utils/member'
-import { numericOf, projectOf } from '../utils/text'
+import type { TaskDTO } from '../../api/types'
+import type { ReleaseBoard } from '../../composables/releases/useReleaseBoard'
+import FeatureSlot from '../../features/FeatureSlot'
+import { formatMember } from '../../utils/member'
+import { numericOf, projectOf } from '../../utils/text'
 
 /** The tickets of one release, or of the backlog, on the Releases page (DEV-393). */
 const props = defineProps<{
+  board: ReleaseBoard
   tasks: TaskDTO[]
   /** The release these rows belong to; null for the backlog. */
   source: number | null
   caption: string
-  isSelected: (task: string, source: number | null) => boolean
-  draggingId: string | null
 }>()
 
-const emit = defineEmits<{
-  (e: 'toggle', task: string, source: number | null): void
-  (e: 'toggle-all', tasks: string[], source: number | null, checked: boolean): void
-  (e: 'open', task: TaskDTO): void
-  (e: 'dragstart', event: DragEvent, task: string, source: number | null): void
-  (e: 'dragend'): void
-}>()
+const { isSelected, toggle, toggleAll } = props.board.selection
+const { dragging, startDrag, endDrag } = props.board.assignment
+const { openTask } = props.board
 
 const ARCHIVED_HINT = 'In the project archive; read-only'
 
 /** The tickets that can be selected: archived ones are read-only. */
 const taskIds = computed(() => props.tasks.filter((task) => !task.archived).map((task) => task.id))
-const selectedCount = computed(() => taskIds.value.filter((id) => props.isSelected(id, props.source)).length)
+const selectedCount = computed(() => taskIds.value.filter((id) => isSelected(id, props.source)).length)
 const allSelected = computed(() => taskIds.value.length > 0 && selectedCount.value === taskIds.value.length)
 const someSelected = computed(() => selectedCount.value > 0)
 
 function onRowClick(event: MouseEvent, task: TaskDTO) {
   const target = event.target as HTMLElement | null
   if (target?.closest('button, a, input, select, textarea')) return
-  emit('open', task)
+  openTask(task)
 }
 </script>
 

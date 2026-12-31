@@ -23,7 +23,7 @@ pub(crate) fn select_ids(
 ) -> LoTaRResult<Vec<String>> {
     input.add_search(&crate::utils::search_syntax::parse(text)).map_err(|err| err.cli_message())?;
     let query = input.resolve(config, &resolver.path).map_err(|err| err.cli_message())?;
-    let ids: Vec<String> = task_list::run(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
+    let ids: Vec<String> = task_list::run_shared(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
     refuse_misspelled(text, ids.is_empty(), &query, resolver, renderer)?;
     if ids.is_empty() {
         emit_hints(text, true, &query, resolver, renderer);

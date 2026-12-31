@@ -520,6 +520,8 @@ fn scope_prefix(chars: &[char], start: usize) -> Option<(&'static [Field], usize
     let fields: &'static [Field] = match name.as_str() {
         "id" => ID_SCOPE,
         "title" => &[Field::Title],
+        // What a list row shows of a task (DEV-2512).
+        "name" => &[Field::Id, Field::Title],
         "subtitle" => &[Field::Subtitle],
         "desc" | "description" => &[Field::Description],
         "criteria" | "acceptance" => &[Field::AcceptanceCriteria],

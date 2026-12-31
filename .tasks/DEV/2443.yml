@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-30T23:22:09.520174+00:00
-modified: 2026-12-31T20:14:34.441942+00:00
+modified: 2026-12-31T21:19:07.481654+00:00
 effort: 1.69pt
 relationships:
   depends_on:
@@ -12,6 +12,13 @@ relationships:
   related:
   - DEV-2441
   - DEV-2512
+comments:
+- date: 2026-12-31T21:19:07.481654+00:00
+  author: claude
+  text: |-
+    DEV-2512 did the release half: `/api/releases/list`, `/api/releases/get` and `/api/releases/backlog` now answer from the tickets in memory, tested in `crates/lotar-lib/tests/dev2512_release_reads_test.rs`. The change is in the main checkout, not committed yet.
+
+    Left here: `/api/insights` still loads whole tickets.
 description: |-
   **Found** (review of DEV-2441, `f75d7f553`): the release pages and Insights read and parse every ticket file on each request, because whole tickets are no longer kept in memory.
 

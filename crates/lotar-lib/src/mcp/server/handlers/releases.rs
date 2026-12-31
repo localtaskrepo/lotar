@@ -9,6 +9,7 @@ use crate::api_types::{
 };
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
+use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
 
@@ -74,7 +75,8 @@ pub(crate) fn handle_release_get(req: JsonRpcRequest) -> JsonRpcResponse {
     let record = try_rpc!(resolve(&req.id, &resolver.path, &req.params));
     let storage = Storage { root_path: resolver.path };
     let (release, tasks) = ReleaseService::detail(&storage, &record);
-    text_result(req.id, &ReleaseGetResponse { status: "ok".to_string(), release, tasks, history: record.release.history })
+    let tasks = TaskService::list_rows(tasks, false);
+    text_result(req.id, &ReleaseGetResponse { status: "ok".to_string(), release, total: tasks.len(), tasks, history: record.release.history })
 }
 
 pub(crate) fn handle_release_create(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -247,8 +249,7 @@ pub(crate) fn handle_release_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
     let storage = Storage { root_path: resolver.path.clone() };
     let tasks = ReleaseService::run_backlog(&storage, &query);
     let total = tasks.len();
-    let mut page: Vec<_> = tasks.into_iter().skip(offset).take(limit).map(|(_, task)| task).collect();
-    ReleaseService::show_current_links(&storage.root_path, &mut page);
+    let page = TaskService::list_rows(tasks.into_iter().skip(offset).take(limit).collect(), false);
     let payload = ReleaseBacklogResponse {
         status: "ok".to_string(),
         total,

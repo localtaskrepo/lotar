@@ -13,6 +13,7 @@ use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
+use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
 use crate::utils::project::existing_project;
@@ -126,8 +127,9 @@ fn show(reference: &str, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<
     let storage = Storage { root_path: root.to_path_buf() };
     let record = ReleaseService::resolve(root, reference)?;
     let (item, tasks) = ReleaseService::detail(&storage, &record);
+    let tasks = TaskService::list_rows(tasks, false);
     if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&ReleaseGetResponse { status: "ok".to_string(), release: item, tasks, history: record.release.history });
+        renderer.emit_json(&ReleaseGetResponse { status: "ok".to_string(), release: item, total: tasks.len(), tasks, history: record.release.history });
         return Ok(());
     }
     renderer.emit_raw_stdout(summary_line(&item));
@@ -244,8 +246,7 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     let resolved = input.resolve(&config, root).map_err(|e| e.cli_message())?;
     let tasks = ReleaseService::run_backlog(&storage, &resolved);
     let total = tasks.len();
-    let mut shown: Vec<_> = tasks.into_iter().take(args.limit).map(|(_, task)| task).collect();
-    ReleaseService::show_current_links(&storage.root_path, &mut shown);
+    let shown = TaskService::list_rows(tasks.into_iter().take(args.limit).collect(), false);
     if matches!(renderer.format, OutputFormat::Json) {
         renderer.emit_json(&crate::api_types::ReleaseBacklogResponse {
             status: "ok".to_string(),

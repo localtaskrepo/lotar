@@ -68,7 +68,7 @@ pub fn refuse_misspelled(
 /// filter (DEV-2068) or one without a value (DEV-2404).
 pub fn select_ids(storage: &Storage, config: &ResolvedConfig, resolver: &TasksDirectoryResolver, text: &str) -> Result<Vec<String>, TaskQueryError> {
     let query = task_list::search_query(config, &resolver.path, text)?;
-    let ids: Vec<String> = task_list::run(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
+    let ids: Vec<String> = task_list::run_shared(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect();
     refuse_misspelled(text, ids.is_empty(), &query, resolver, |_| {}).map_err(TaskQueryError::Invalid)?;
     Ok(ids)
 }

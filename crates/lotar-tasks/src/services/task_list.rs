@@ -689,14 +689,8 @@ fn stored_status(tasks_root: &Path, project: Option<&str>, raw: &str, message: S
 /// Load, filter and order the tasks a query selects. Pagination is left to
 /// the caller.
 pub fn run(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, TaskDTO)> {
-    run_among(storage, query, now, |_| true)
-}
-
-/// [`run`] over the tasks `among` keeps, such as those in no sprint: search
-/// words are matched against these only.
-pub fn run_among(storage: &Storage, query: &TaskQuery, now: Timestamp, among: impl Fn(&ListedTask) -> bool) -> Vec<(String, TaskDTO)> {
     // The search and the epic progress scan read one key per file (DEV-1346).
-    crate::storage::task_index::with_one_stat_per_file(|| TaskService::full_tasks(run_shared_among(storage, query, now, among)))
+    crate::storage::task_index::with_one_stat_per_file(|| TaskService::full_tasks(run_shared(storage, query, now)))
 }
 
 /// Like [`run`], keeping each cached [`crate::storage::task::Task`] behind its
@@ -706,7 +700,9 @@ pub fn run_shared(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(
     run_shared_among(storage, query, now, |_| true)
 }
 
-fn run_shared_among(storage: &Storage, query: &TaskQuery, now: Timestamp, among: impl Fn(&ListedTask) -> bool) -> Vec<(String, ListedTask)> {
+/// [`run_shared`] over the tasks `among` keeps, such as those in no sprint:
+/// search words are matched against these only.
+pub fn run_shared_among(storage: &Storage, query: &TaskQuery, now: Timestamp, among: impl Fn(&ListedTask) -> bool) -> Vec<(String, ListedTask)> {
     let mut tasks = TaskService::list_shared(storage, &query.filter);
     apply_release_filter(&mut tasks, query.releases.as_ref());
     query.parents.apply(storage, &mut tasks);

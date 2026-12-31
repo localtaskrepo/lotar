@@ -237,7 +237,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `release_get`
 - **Params:** `release`.
-- **Response:** `{ status, release, tasks[], history[] }`; `tasks` holds archived tasks too, with `archived: true`.
+- **Response:** `{ status, release, total, tasks[], history[] }`; `tasks` holds archived tasks too, with `archived: true`, as rows without description, comments and history (`task_get` returns a whole task).
 
 ### `release_create` / `release_update`
 - **Params:** `version` (required to create; stored without a leading `v`, unique), `label` (unique in any case; not an ID, a version or `none`), `notes`, `planned_date` (`YYYY-MM-DD`), `released_at` (RFC 3339 or `YYYY-MM-DD`). `release_update` also takes `release`; fields left out or `null` stay as they are, and an empty string clears `label`, `notes`, `planned_date` or `released_at`.
@@ -258,7 +258,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `release_backlog`
 - **Params:** `project`, `query`, `limit` (default 50, max 200), `cursor`.
-- **Response:** Open tasks in no release: `{ status, total, count, limit, offset, tasks[], hasMore, nextCursor }`, and `message` with the same hint as in [`task_list`](#task_list) for a misspelled filter or one without a value in `query`, left out when there is none.
+- **Response:** Open tasks in no release, as rows without description, comments and history: `{ status, total, count, limit, offset, tasks[], hasMore, nextCursor }`, and `message` with the same hint as in [`task_list`](#task_list) for a misspelled filter or one without a value in `query`, left out when there is none.
 
 `task_create` and `task_update` (`patch.releases`) take release IDs; `task_list` takes `releases` (`'none'`, an ID, a label, a version or range) and `sort_by: releases`.
 

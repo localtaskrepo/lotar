@@ -2929,6 +2929,26 @@ impl TaskService {
         tasks
     }
 
+    /// Listed tasks, of one or several folders, as list rows in the same
+    /// order, with links to moved tasks under their current IDs and epic
+    /// progress. Call it after pagination: it looks up linked tasks.
+    pub fn list_rows(listed: Vec<(String, ListedTask)>, with_history: bool) -> Vec<crate::api_types::TaskListRow> {
+        let mut roots: Vec<Arc<PathBuf>> = Vec::new();
+        let mut rows = Vec::with_capacity(listed.len());
+        for (_, task) in listed {
+            let root = Arc::clone(task.storage_root());
+            if !roots.contains(&root) {
+                roots.push(Arc::clone(&root));
+            }
+            rows.push((root, task.into_list_row(with_history)));
+        }
+        for root in &roots {
+            let here = rows.iter_mut().filter(|(folder, _)| folder == root).map(|(_, row)| row);
+            crate::services::epic::complete_rows(&Storage::open_read_only(root), here);
+        }
+        rows.into_iter().map(|(_, row)| row).collect()
+    }
+
     /// Shared member matching for task-list and locked graph projections;
     /// identity tokens such as @me have already been resolved by the parser.
     pub(crate) fn filter_assignees<T: crate::services::task_query::TaskQueryView>(results: &mut Vec<(String, T)>, filter: &TaskListFilter) {

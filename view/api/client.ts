@@ -94,6 +94,7 @@ import type {
     ReleaseGetResponse,
     ReleaseListResponse,
     ReleaseMutationResponse,
+    ReleaseTasksQuery,
     ReleaseSelector,
     ReleaseUpdateRequest,
     ScanRequest,
@@ -242,10 +243,11 @@ const keyed = <T extends { id: number; folder?: string }>(record: T): T => ({
 })
 
 /** Query parameters that name a sprint or release by key: its ID, plus its folder on a hub. */
-function recordParams<K extends 'sprint' | 'release'>(params: Record<K, number | string>): object {
-    const [name, record] = Object.entries<number | string>(params)[0] ?? []
-    if (!name || typeof record !== 'number') return params
-    return { [name]: recordId(record), folder: folderOf(record) }
+function recordParams(params: { sprint: number } | ({ release: ReleaseSelector } & ReleaseTasksQuery)): object {
+    const name = 'sprint' in params ? 'sprint' : 'release'
+    const record = 'sprint' in params ? params.sprint : params.release
+    if (typeof record !== 'number') return params
+    return { ...params, [name]: recordId(record), folder: folderOf(record) }
 }
 
 /**
@@ -711,16 +713,17 @@ export const api = {
     },
 
     // Releases (DEV-393): `release` and the returned IDs are record keys (utils/recordFolders.ts).
-    async releaseList(): Promise<ReleaseListResponse> {
-        const response = await get<ReleaseListResponse>('/api/releases/list')
+    /** With `query`, the counts cover only the tickets it selects. */
+    async releaseList(params: { query?: string } = {}): Promise<ReleaseListResponse> {
+        const response = await get<ReleaseListResponse>('/api/releases/list', params)
         setRecordFolders(response.folders)
         return {
             ...response,
             releases: Array.isArray(response.releases) ? response.releases.map(keyed) : response.releases,
         }
     },
-    async releaseGet(release: ReleaseSelector): Promise<ReleaseGetResponse> {
-        const response = await get<ReleaseGetResponse>('/api/releases/get', recordParams({ release }))
+    async releaseGet(release: ReleaseSelector, tasks: ReleaseTasksQuery = {}): Promise<ReleaseGetResponse> {
+        const response = await get<ReleaseGetResponse>('/api/releases/get', recordParams({ release, ...tasks }))
         return { ...response, release: keyed(response.release) }
     },
     releaseBacklog(

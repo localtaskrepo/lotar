@@ -1,21 +1,75 @@
 title: 'Releases page takes 45 s to load: it fetches every ticket of all releases in full'
-status: InProgress
+status: Done
 priority: High
 type: Feature
 reporter: claude
 assignee: claude
 created: 2026-12-31T20:14:33.011538+00:00
-modified: 2026-12-31T20:17:10.213578+00:00
+modified: 2026-12-31T21:24:35.779728+00:00
 relationships:
   related:
   - DEV-2443
+  - DEV-2509
 comments:
 - date: 2026-12-31T20:17:10.213578+00:00
   author: claude
   text: 'Design for the general interface: one rows helper in the REST routes reads `include=` and `ids=` and answers completed `TaskListRow`s; `/api/tasks/list`, `/api/releases/get` and `/api/releases/backlog` all use it. Full tickets stay at `/api/tasks/get`. Release counts come from the in-memory rows, so `/api/releases/list` reads no ticket file (the release half of DEV-2443). The page then loads a release''s tickets only when it is opened, in pages. Work happens in the main checkout, uncommitted until the owner asks.'
+- date: 2026-12-31T21:19:07.145723+00:00
+  author: claude
+  text: |-
+    The Releases page now shows its first ticket in under a second. The work is done and tested, but not committed yet: it is in the main checkout.
+
+    **Measured** on the same copy of this backlog (34 releases), 3 loads each at 1440 px:
+
+    | | Before (0.18.0-next.127, release build) | After (development build) |
+    |---|---|---|
+    | First ticket shown | 9.4–9.9 s | 0.3–0.8 s |
+    | Requests | 41 | 8 |
+    | Data, compressed | 9,397 KB | 19 KB |
+    | Ticket rows drawn | 1,701 | 35 |
+    | Page height | 36,380 px | 3,461 px |
+
+    The live server, which was busy, took 45.7 s before. It has not been measured with the new version.
+
+    **API changes**
+    - `/api/releases/get` returns tickets without description, comments and history; `include=history` adds the history. Full tickets stay at `/api/tasks/get`.
+    - `/api/releases/get` takes `query`, `limit` and `offset` and answers `total`. `/api/releases/list` takes `query`.
+    - `/api/tasks/list`, `/api/releases/get` and `/api/releases/backlog` build their rows with the same code, `crates/lotar-lib/src/routes/rows.rs`.
+    - New search term `name:`: finds text in a ticket's ID or title.
+
+    **Page:** layout A as chosen. `ReleasesList.vue` went from 1,654 to 182 lines. The fold arrows are now icons, because the text triangles were too small to see.
+
+    **Checks:** 5,728 Rust tests, 2,927 UI tests, 550 smoke tests and all lint checks pass. After the full smoke run only the arrow icons and the "ID" label changed; the 8 Releases smoke tests passed again after that.
+
+    **Test setup:** `concurrent_task_creation_allocates_distinct_ids_without_lost_tasks` hit its 2 s lock timeout at a load of about 77 and passes alone, so it joined the `wall-clock` group in `.config/nextest.toml`.
+
+    **Screenshots**
+    - releases, light: before [1920](attachment:releases-before-light-1920.c01e112abb71a90fd876cb28b5dbef57.png) / [1440](attachment:releases-before-light-1440.8a1144cdf4bfda508fc776140398a2d6.png) / [390](attachment:releases-before-light-390.b49c651b0680e7b3472f0a8be60815c7.png), after [1920](attachment:releases-after-light-1920.e9119c64bf43150b7f7a6baae1a86f4a.png) / [1440](attachment:releases-after-light-1440.f8bd3a74c3b9e4650c92e6a3e9f1965b.png) / [390](attachment:releases-after-light-390.c5097a8f97fd84941f4330162a632c2c.png)
+    - releases, dark: before [1920](attachment:releases-before-dark-1920.cfa3751a15a17a43f7854032e9c51ee9.png) / [1440](attachment:releases-before-dark-1440.2c749a688e326b167f4aad83cd008ccb.png) / [390](attachment:releases-before-dark-390.4c06a5476be63bd3b69b88da75754989.png), after [1920](attachment:releases-after-dark-1920.c128598752aa77858210e1669815f144.png) / [1440](attachment:releases-after-dark-1440.be22e098a12348a9b404c59b0c85c71f.png) / [390](attachment:releases-after-dark-390.181f75ceecbb4ce9cfa91482414a0a08.png)
+    - viewport-releases, light: before [390](attachment:viewport-releases-before-light-390.e835fa295d6b14d13b6a0f8d37f023d1.png), after [390](attachment:viewport-releases-after-light-390.cdb3a44428a999a2e6662e27397fa537.png)
+    - viewport-releases, dark: before [390](attachment:viewport-releases-before-dark-390.3d0d751171b80f4e6c6fe008c68a992d.png), after [390](attachment:viewport-releases-after-dark-390.3ae545e1fe4a34a842beb50db7761454.png)
+- date: 2026-12-31T21:24:20.473387+00:00
+  author: claude
+  text: 'mallox in the thread: "Commit to main". Committed on local main as the commit titled DEV-2512, not pushed.'
 references:
 - attachment: mock-728.12f4fd363775bbcd6fbfe7ac6656d594.png
 - attachment: mock-390.e6fc0a10872d5cbfa9533b7368d72c47.png
+- attachment: releases-before-light-1920.c01e112abb71a90fd876cb28b5dbef57.png
+- attachment: releases-before-light-1440.8a1144cdf4bfda508fc776140398a2d6.png
+- attachment: releases-before-light-390.b49c651b0680e7b3472f0a8be60815c7.png
+- attachment: releases-before-dark-1920.cfa3751a15a17a43f7854032e9c51ee9.png
+- attachment: releases-before-dark-1440.2c749a688e326b167f4aad83cd008ccb.png
+- attachment: releases-before-dark-390.4c06a5476be63bd3b69b88da75754989.png
+- attachment: releases-after-light-1920.e9119c64bf43150b7f7a6baae1a86f4a.png
+- attachment: releases-after-light-1440.f8bd3a74c3b9e4650c92e6a3e9f1965b.png
+- attachment: releases-after-light-390.c5097a8f97fd84941f4330162a632c2c.png
+- attachment: releases-after-dark-1920.c128598752aa77858210e1669815f144.png
+- attachment: releases-after-dark-1440.be22e098a12348a9b404c59b0c85c71f.png
+- attachment: releases-after-dark-390.181f75ceecbb4ce9cfa91482414a0a08.png
+- attachment: viewport-releases-before-light-390.e835fa295d6b14d13b6a0f8d37f023d1.png
+- attachment: viewport-releases-before-dark-390.3d0d751171b80f4e6c6fe008c68a992d.png
+- attachment: viewport-releases-after-light-390.cdb3a44428a999a2e6662e27397fa537.png
+- attachment: viewport-releases-after-dark-390.3ae545e1fe4a34a842beb50db7761454.png
 description: |-
   The Releases page takes about 45 s to load on the standards hub and is 43,757 px tall. mallox asked for a review, refactor and redesign on 2026-12-31.
 
@@ -31,13 +85,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Release reads come from memory and return list rows (DEV-2443)
-  - [ ] Other endpoints that send whole tickets to views that need rows use the same interface
-  - [ ] The page loads only what it shows; tickets of a release load when it is opened, in pages
-  - [ ] Search finds tickets in releases that are not loaded
-  - [ ] `ReleasesList.vue` is split into smaller parts
-  - [ ] Drag and drop, bulk actions, live updates and error states still work
-  - [ ] Before and after load time, size and screenshots are on this ticket
+  - [x] Release reads come from memory and return list rows (DEV-2443)
+  - [x] Other endpoints that send whole tickets to views that need rows use the same interface
+  - [x] The page loads only what it shows; tickets of a release load when it is opened, in pages
+  - [x] Search finds tickets in releases that are not loaded
+  - [x] `ReleasesList.vue` is split into smaller parts
+  - [x] Drag and drop, bulk actions, live updates and error states still work
+  - [x] Before and after load time, size and screenshots are on this ticket
 tags:
 - ui
 custom_fields:
@@ -63,3 +117,60 @@ history:
   changes:
   - field: reference_added
     new: attachment:mock-390.e6fc0a10872d5cbfa9533b7368d72c47.png
+- at: 2026-12-31T20:41:38.806621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2509"]}'
+- at: 2026-12-31T21:18:38.412049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.c01e112abb71a90fd876cb28b5dbef57.png, attachment:releases-before-light-1440.8a1144cdf4bfda508fc776140398a2d6.png, attachment:releases-before-light-390.b49c651b0680e7b3472f0a8be60815c7.png, attachment:releases-before-dark-1920.cfa3751a15a17a43f7854032e9c51ee9.png, attachment:releases-before-dark-1440.2c749a688e326b167f4aad83cd008ccb.png, attachment:releases-before-dark-390.4c06a5476be63bd3b69b88da75754989.png, attachment:releases-after-light-1920.e9119c64bf43150b7f7a6baae1a86f4a.png, attachment:releases-after-light-1440.f8bd3a74c3b9e4650c92e6a3e9f1965b.png, attachment:releases-after-light-390.c5097a8f97fd84941f4330162a632c2c.png, attachment:releases-after-dark-1920.c128598752aa77858210e1669815f144.png, attachment:releases-after-dark-1440.be22e098a12348a9b404c59b0c85c71f.png, attachment:releases-after-dark-390.181f75ceecbb4ce9cfa91482414a0a08.png, attachment:viewport-releases-before-light-390.e835fa295d6b14d13b6a0f8d37f023d1.png, attachment:viewport-releases-before-dark-390.3d0d751171b80f4e6c6fe008c68a992d.png, attachment:viewport-releases-after-light-390.cdb3a44428a999a2e6662e27397fa537.png, attachment:viewport-releases-after-dark-390.3ae545e1fe4a34a842beb50db7761454.png
+- at: 2026-12-31T21:18:38.863216+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:18:39.581450+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:18:40.238826+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:18:42.996678+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:18:48.348629+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:18:50.446498+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:18:52.589044+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T21:19:08.812805+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-31T21:24:35.779728+00:00
+  actor: claude
+  changes:
+  - field: comment#3
+    old: 'mallox in the thread: "Commit to main". Committed on local main as `79113d913`, not pushed.'
+    new: 'mallox in the thread: "Commit to main". Committed on local main as the commit titled DEV-2512, not pushed.'

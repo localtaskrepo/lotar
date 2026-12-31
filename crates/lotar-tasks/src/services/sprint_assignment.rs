@@ -1,4 +1,3 @@
-use crate::api_types::TaskDTO;
 use crate::config::manager::ConfigManager;
 use crate::errors::{LoTaRError, LoTaRResult};
 use jiff::Timestamp;
@@ -7,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::sprint_status::{self, SprintLifecycleState};
-use crate::services::task_service::TaskService;
+use crate::services::task_service::{ListedTask, TaskService};
 use crate::storage::identity::{NumberScope, TaskId, TaskLookupError, is_bare_number, resolve_number};
 use crate::storage::manager::Storage;
 use crate::storage::sprint::{Sprint, SprintTaskEntry};
@@ -409,8 +408,8 @@ pub fn fetch_backlog(storage: &Storage, options: &SprintBacklogOptions) -> LoTaR
 }
 
 /// The tasks a query selects that are in no sprint, in the query's order or the manual one.
-pub fn backlog_tasks(storage: &Storage, query: &crate::services::task_list::TaskQuery, manual_order: bool) -> LoTaRResult<Vec<(String, TaskDTO)>> {
-    let mut tasks = crate::services::task_list::run_among(storage, query, Timestamp::now(), |task| task.sprints.is_empty());
+pub fn backlog_tasks(storage: &Storage, query: &crate::services::task_list::TaskQuery, manual_order: bool) -> LoTaRResult<Vec<(String, ListedTask)>> {
+    let mut tasks = crate::services::task_list::run_shared_among(storage, query, Timestamp::now(), |task| task.sprints.is_empty());
     if manual_order {
         let order = crate::services::task_order::backlog_order_for_ids(storage, tasks.iter().map(|(id, _)| id.clone()))?;
         let positions: HashMap<_, _> = order.into_iter().enumerate().map(|(index, id)| (id, index)).collect();
@@ -421,7 +420,7 @@ pub fn backlog_tasks(storage: &Storage, query: &crate::services::task_list::Task
 
 impl SprintBacklogResult {
     /// The first `limit` of `tasks`; all of them with a limit of 0.
-    pub fn first(mut tasks: Vec<(String, TaskDTO)>, limit: usize) -> Self {
+    pub fn first(mut tasks: Vec<(String, ListedTask)>, limit: usize) -> Self {
         let truncated = limit > 0 && tasks.len() > limit;
         if truncated {
             tasks.truncate(limit);
@@ -430,12 +429,12 @@ impl SprintBacklogResult {
             .into_iter()
             .map(|(id, task)| SprintBacklogEntry {
                 id,
-                title: task.title,
-                status: task.status.to_string(),
-                priority: task.priority.to_string(),
-                assignee: task.assignee,
-                due_date: task.due_date,
-                tags: task.tags,
+                title: task.title().to_string(),
+                status: task.status().to_string(),
+                priority: task.priority().to_string(),
+                assignee: task.assignee().map(str::to_string),
+                due_date: task.due_date().map(str::to_string),
+                tags: task.tags().to_vec(),
             })
             .collect();
         Self { entries, truncated }

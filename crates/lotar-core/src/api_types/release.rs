@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use super::{TaskDTO, TaskListRow};
+use super::TaskListRow;
 
 /// A release (DEV-393) with counts over its tickets.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -81,9 +81,11 @@ pub struct RecordFolder {
 pub struct ReleaseGetResponse {
     pub status: String,
     pub release: ReleaseListItem,
-    /// The release's tickets.
+    /// How many of the release's tickets the query selects; all of them without one.
+    pub total: usize,
+    /// One page of those tickets, archived ones too.
     #[serde(default)]
-    pub tasks: Vec<TaskDTO>,
+    pub tasks: Vec<TaskListRow>,
     #[serde(default)]
     pub history: Vec<crate::types::TaskChangeLogEntry>,
 }
@@ -185,7 +187,7 @@ pub struct ReleaseBacklogResponse {
     pub offset: usize,
     /// Open tickets in no release.
     #[serde(default)]
-    pub tasks: Vec<TaskDTO>,
+    pub tasks: Vec<TaskListRow>,
     /// With `ids` (DEV-1365): the named tickets as list rows, wherever they
     /// stand (backlog, a release, done); `tasks` is then empty.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]

@@ -15,10 +15,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use crate::api_types::{ReleaseListItem, TaskDTO, TaskUpdate};
+use crate::api_types::{ReleaseListItem, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::task_edit::TaskEdit;
-use crate::services::task_service::{TaskService, TaskUpdateContext};
+use crate::services::task_service::{ListedTask, TaskService, TaskUpdateContext};
 use crate::storage::filter::{DeletionFilter, TaskFilter};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
@@ -309,10 +309,10 @@ impl ReleaseService {
             (release_label, record.release.label.clone().unwrap_or_default()),
             (release_released_at, record.release.released_at.clone().unwrap_or_default()),
         ];
-        for (_, task) in Self::tasks_in(&storage, record.id) {
-            if !task.archived && task.deleted_at.is_none() {
-                crate::hooks::fire_task_event(&mut storage, crate::hooks::TaskEvent::Released, &task, None, &vars);
-            }
+        let mut tasks = Self::tasks_in(&storage, record.id);
+        tasks.retain(|(_, listed)| !listed.archived);
+        for (_, task) in TaskService::full_tasks(tasks) {
+            crate::hooks::fire_task_event(&mut storage, crate::hooks::TaskEvent::Released, &task, None, &vars);
         }
     }
 
@@ -494,39 +494,32 @@ impl ReleaseService {
     }
 
     /// The tickets in a release, archived ones too.
-    pub fn tasks_in(storage: &Storage, id: u32) -> Vec<(String, TaskDTO)> {
+    pub fn tasks_in(storage: &Storage, id: u32) -> Vec<(String, ListedTask)> {
         let mut tasks = Self::tasks_in_releases(storage);
-        tasks.retain(|(_, task)| task.releases.contains(&id));
+        tasks.retain(|(_, listed)| listed.task.releases.contains(&id));
         tasks
     }
 
     /// The tickets in any release: shipped work stays in its release when it
     /// is archived (DEV-1902), deleted tickets don't count.
-    fn tasks_in_releases(storage: &Storage) -> Vec<(String, TaskDTO)> {
+    fn tasks_in_releases(storage: &Storage) -> Vec<(String, ListedTask)> {
         let filter = crate::api_types::TaskListFilter { archived: ArchiveFilter::All, ..Default::default() };
-        let mut tasks = TaskService::list(storage, &filter);
-        tasks.retain(|(_, task)| !task.releases.is_empty());
+        let mut tasks = TaskService::list_shared(storage, &filter);
+        tasks.retain(|(_, listed)| !listed.task.releases.is_empty());
         tasks
     }
 
     /// The open tickets in no release that `query` selects. A `release:` term
     /// narrows them like any other, so one that names a release leaves none.
-    pub fn run_backlog(storage: &Storage, query: &crate::services::task_list::TaskQuery) -> Vec<(String, TaskDTO)> {
-        crate::services::task_list::run_among(storage, query, Timestamp::now(), |listed| listed.task.releases.is_empty() && !listed.task_state.is_done)
+    pub fn run_backlog(storage: &Storage, query: &crate::services::task_list::TaskQuery) -> Vec<(String, ListedTask)> {
+        let in_backlog = |listed: &ListedTask| listed.task.releases.is_empty() && !listed.task_state.is_done;
+        crate::services::task_list::run_shared_among(storage, query, Timestamp::now(), in_backlog)
     }
 
-    /// A release's list item and its tickets, their links under current IDs.
-    pub fn detail(storage: &Storage, record: &ReleaseRecord) -> (ReleaseListItem, Vec<TaskDTO>) {
-        let mut tasks = Self::tasks_in(storage, record.id);
-        Self::show_current_links(&storage.root_path, tasks.iter_mut().map(|(_, task)| task));
-        let item = Self::list_item(record, &tasks);
-        (item, tasks.into_iter().map(|(_, task)| task).collect())
-    }
-
-    /// Show the links of a page of tickets from `root` under the current IDs
-    /// of moved tickets (DEV-2014). After pagination: it reads linked tickets.
-    pub fn show_current_links<'a>(root: &Path, page: impl IntoIterator<Item = &'a mut TaskDTO>) {
-        crate::storage::moves::current_relationships_in_list(root, [], page.into_iter().map(|task| &mut task.relationships));
+    /// A release's list item and its tickets.
+    pub fn detail(storage: &Storage, record: &ReleaseRecord) -> (ReleaseListItem, Vec<(String, ListedTask)>) {
+        let tasks = Self::tasks_in(storage, record.id);
+        (Self::list_item(record, &tasks), tasks)
     }
 
     /// Check that every ID names a release, for task create and update.
@@ -540,9 +533,10 @@ impl ReleaseService {
     }
 
     /// The list item for a release, with counts over its tickets.
-    pub fn list_item(record: &ReleaseRecord, tasks: &[(String, TaskDTO)]) -> ReleaseListItem {
-        let members: Vec<&TaskDTO> = tasks.iter().map(|(_, task)| task).filter(|task| task.releases.contains(&record.id)).collect();
-        let done = members.iter().filter(|task| task.task_state.as_ref().is_some_and(|state| state.is_done)).count();
+    pub fn list_item(record: &ReleaseRecord, tasks: &[(String, ListedTask)]) -> ReleaseListItem {
+        let members = || tasks.iter().filter(|(_, listed)| listed.task.releases.contains(&record.id));
+        let total = members().count();
+        let done = members().filter(|(_, listed)| listed.task_state.is_done).count();
         let release = &record.release;
         let today = time::local_today();
         let overdue =
@@ -558,9 +552,9 @@ impl ReleaseService {
             released_at: release.released_at.clone(),
             state: if release.is_released() { "released" } else { "planned" }.to_string(),
             overdue,
-            task_count: members.len(),
+            task_count: total,
             done_count: done,
-            open_count: members.len() - done,
+            open_count: total - done,
             created: release.created.clone(),
             modified: release.modified.clone(),
         }

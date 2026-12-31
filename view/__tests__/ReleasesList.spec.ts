@@ -117,9 +117,50 @@ const RELEASES = [
 ]
 
 const TASKS: Record<number, TaskDTO[]> = {
-    3: [task('A-1', [3])],
+    3: [task('A-1', [3], true)],
     1: [task('A-2', [1]), task('A-3', [1]), task('B-1', [1], true), task('B-2', [1])],
     2: [],
+}
+
+/** The tickets the fake server holds per release. */
+let serverTickets: Record<number, TaskDTO[]> = TASKS
+
+const isDone = (entry: TaskDTO) => Boolean(entry.task_state?.is_done)
+
+/** Applies the search terms the page sends: `project:`, `name:"…"` and `has:open`. */
+function matching(tasks: TaskDTO[], query = ''): TaskDTO[] {
+    const project = /project:(\S+)/.exec(query)?.[1]
+    const name = /name:"([^"]*)"/.exec(query)?.[1]?.toLowerCase()
+    return tasks.filter(
+        (entry) =>
+            (!project || entry.id.startsWith(`${project}-`)) &&
+            (!name || entry.id.toLowerCase().includes(name) || entry.title.toLowerCase().includes(name)) &&
+            (!query.includes('has:open') || isDone(entry) === query.includes('-has:open')),
+    )
+}
+
+async function answerGet(
+    id: Parameters<typeof api.releaseGet>[0],
+    { query, limit = 50, offset = 0 }: Parameters<typeof api.releaseGet>[1] = {},
+) {
+    const tasks = matching(serverTickets[Number(id)] ?? [], query)
+    return {
+        status: 'ok',
+        release: RELEASES.find((entry) => entry.id === id)!,
+        tasks: tasks.slice(offset, offset + limit),
+        total: tasks.length,
+        history: [],
+    }
+}
+
+async function answerList({ query }: Parameters<typeof api.releaseList>[0] = {}) {
+    const releases = RELEASES.map((entry) => {
+        if (!query) return entry
+        const tasks = matching(serverTickets[entry.id] ?? [], query)
+        const done = tasks.filter(isDone).length
+        return { ...entry, task_count: tasks.length, done_count: done, open_count: tasks.length - done }
+    })
+    return { status: 'ok', total: releases.length, releases }
 }
 
 function assignment(action: 'add' | 'move' | 'remove', id: number, modified: string[]) {
@@ -137,13 +178,33 @@ function groupOf(wrapper: Awaited<ReturnType<typeof mountPage>>, id: number | 'b
 }
 
 function titlesOf(wrapper: Awaited<ReturnType<typeof mountPage>>) {
-    return wrapper.findAll('[data-testid="release-group"] h2').map((node) => node.text())
+    return wrapper.findAll('[data-testid="release-group"] :is(h2, h3)').map((node) => node.text())
 }
 
 function rowsOf(wrapper: Awaited<ReturnType<typeof mountPage>>, id: number | 'backlog') {
     return groupOf(wrapper, id)
         .findAll('tbody tr')
         .map((row) => row.attributes('data-task-id'))
+}
+
+/** Opens a collapsed release, or the done tickets of a planned one. */
+async function open(wrapper: Awaited<ReturnType<typeof mountPage>>, id: number, part: 'release' | 'done') {
+    const selector = part === 'done' ? '[data-testid="release-done-toggle"]' : '.collapse-btn'
+    await groupOf(wrapper, id).get(selector).trigger('click')
+    await flushPromises()
+}
+
+/** Types a search and waits until the page asked for it. */
+async function searchFor(wrapper: Awaited<ReturnType<typeof mountPage>>, text: string) {
+    // Only the timeouts: with a faked clock Vue takes later clicks for older than their buttons.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+        await wrapper.get('[data-testid="release-search"]').setValue(text)
+        await vi.advanceTimersByTimeAsync(250)
+        await flushPromises()
+    } finally {
+        vi.useRealTimers()
+    }
 }
 
 function dataTransfer(): DataTransfer {
@@ -175,15 +236,9 @@ describe('ReleasesList', () => {
         openTaskPanel.mockReset()
         router.replace.mockClear()
         router.route.query = {}
-        vi.mocked(api.releaseList).mockReset().mockResolvedValue({ status: 'ok', total: 3, releases: RELEASES })
-        vi.mocked(api.releaseGet)
-            .mockReset()
-            .mockImplementation(async (id) => ({
-                status: 'ok',
-                release: RELEASES.find((entry) => entry.id === id)!,
-                tasks: TASKS[Number(id)] ?? [],
-                history: [],
-            }))
+        vi.mocked(api.releaseList).mockReset().mockImplementation(answerList)
+        vi.mocked(api.releaseGet).mockReset().mockImplementation(answerGet)
+        serverTickets = TASKS
         vi.mocked(api.releaseBacklog)
             .mockReset()
             .mockResolvedValue({ status: 'ok', total: 1, count: 1, limit: 50, offset: 0, tasks: [task('A-9')] })
@@ -203,24 +258,26 @@ describe('ReleasesList', () => {
         expect(autumn.find('[data-testid="release-overdue"]').exists()).toBe(true)
         expect(autumn.text()).toContain('Planned')
         expect(autumn.get('[data-testid="release-counts"]').text()).toBe('3 open · 1 done')
+        expect(rowsOf(wrapper, 1)).toEqual(['A-2', 'A-3', 'B-2'])
+        // The status breakdown needs every ticket: it comes with the done ones.
+        expect(autumn.find('[data-testid="release-counts"] .ui-hover').exists()).toBe(false)
+        await open(wrapper, 1, 'done')
         await autumn.get('[data-testid="release-counts"] .ui-hover').trigger('mouseenter')
         await flushPromises()
         const parts = [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
         expect(parts).toEqual(['Todo3', 'Done1', 'Total4'])
         expect(autumn.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('1')
-        expect(autumn.findAll('tbody tr').map((row) => row.attributes('data-task-id'))).toEqual([
-            'A-2',
-            'A-3',
-            'B-1',
-            'B-2',
-        ])
+        expect(rowsOf(wrapper, 1)).toEqual(['A-2', 'A-3', 'B-2', 'B-1'])
 
         const shipped = groupOf(wrapper, 3)
-        expect(shipped.get('[data-testid="release-state"]').text()).toBe('released')
-        expect(shipped.text()).toContain('Released')
-        expect(shipped.find('[data-testid="release-reopen"]').exists()).toBe(true)
+        expect(wrapper.get('[data-testid="release-released"]').element.contains(shipped.element)).toBe(true)
+        expect(shipped.get('[data-testid="release-counts"]').text()).toBe('1 done')
         // Released releases start collapsed.
         expect(shipped.get('button.collapse-btn').attributes('aria-expanded')).toBe('false')
+        expect(shipped.find('[data-testid="release-reopen"]').exists()).toBe(false)
+        await open(wrapper, 3, 'release')
+        expect(shipped.find('[data-testid="release-reopen"]').exists()).toBe(true)
+        expect(rowsOf(wrapper, 3)).toEqual(['A-1'])
 
         expect(groupOf(wrapper, 'backlog').findAll('tbody tr')).toHaveLength(1)
         expect(api.releaseBacklog).toHaveBeenCalledWith(expect.objectContaining({ offset: 0 }))
@@ -233,6 +290,7 @@ describe('ReleasesList', () => {
         const names = (testId: string) =>
             wrapper.findAll(`[data-testid="${testId}"]`).map((button) => button.attributes('aria-label'))
         expect(names('release-mark-released')).toEqual(['Mark released: 0.11.0', 'Mark released: 0.10.0 (Autumn)'])
+        for (const id of [5, 3]) await open(wrapper, id, 'release')
         expect(names('release-reopen')).toEqual(['Reopen 0.8.0', 'Reopen 0.9.0'])
     })
 
@@ -303,18 +361,15 @@ describe('ReleasesList', () => {
 
     it('takes tickets moved in bulk out of only the releases they were selected in (DEV-2200)', async () => {
         const shared = task('A-2', [1, 3])
-        vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
-            status: 'ok',
-            release: RELEASES.find((entry) => entry.id === id)!,
-            tasks: id === 1 ? [shared, task('A-3', [1])] : id === 3 ? [shared] : [],
-            history: [],
-        }))
+        serverTickets = { 1: [shared, task('A-3', [1])], 3: [shared] }
+        router.route.query = { project: 'A' }
         vi.mocked(api.releaseAdd).mockResolvedValue(assignment('add', 2, ['A-9']))
         vi.mocked(api.releaseMove).mockImplementation(async ({ tasks }) => assignment('move', 2, tasks))
         const wrapper = await mountPage()
 
         await groupOf(wrapper, 1).get('input[aria-label="Select A-2"]').setValue(true)
         await groupOf(wrapper, 1).get('input[aria-label="Select A-3"]').setValue(true)
+        await open(wrapper, 3, 'release')
         await groupOf(wrapper, 3).get('input[aria-label="Select A-2"]').setValue(true)
         await groupOf(wrapper, 'backlog').get('input[aria-label="Select A-9"]').setValue(true)
         await wrapper.get('[data-testid="release-bulk-target"]').setValue('2')
@@ -329,13 +384,9 @@ describe('ReleasesList', () => {
 
     it('shows archived tickets, counted and marked, but not to drag or select (DEV-1902)', async () => {
         const archived = { ...task('B-3', [1], true), archived: true }
-        vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
-            status: 'ok',
-            release: RELEASES.find((entry) => entry.id === id)!,
-            tasks: id === 1 ? [...TASKS[1]!, archived] : [],
-            history: [],
-        }))
+        serverTickets = { 1: [...TASKS[1]!, archived] }
         const wrapper = await mountPage()
+        await open(wrapper, 1, 'done')
         const row = groupOf(wrapper, 1).get('tr[data-task-id="B-3"]')
         expect(row.get('[data-testid="task-archived"]').text()).toBe('Archived')
         expect(row.attributes('draggable')).toBe('false')
@@ -345,18 +396,17 @@ describe('ReleasesList', () => {
         expect(active.attributes('draggable')).toBe('true')
 
         // "Select all" takes the tickets that can change, and is checked then.
-        const all = groupOf(wrapper, 1).get('thead input')
+        const all = groupOf(wrapper, 1).get('input[aria-label="Select all: Done tickets in 0.10.0 (Autumn)"]')
         await all.setValue(true)
-        expect(wrapper.get('.releases-bulk').text()).toContain('4 selected')
+        expect(wrapper.get('.releases-bulk').text()).toContain('1 selected')
         expect((all.element as HTMLInputElement).checked).toBe(true)
         expect((row.get('input').element as HTMLInputElement).checked).toBe(false)
 
         await wrapper.get('[data-testid="release-project"]').setValue('B')
         await flushPromises()
-        expect(rowsOf(wrapper, 1)).toEqual(['B-1', 'B-2', 'B-3'])
+        expect(rowsOf(wrapper, 1)).toEqual(['B-2', 'B-1', 'B-3'])
         expect(groupOf(wrapper, 1).get('[data-testid="release-counts"]').text()).toBe('1 open · 2 done')
-        await wrapper.get('[data-testid="release-search"]').setValue('B-3')
-        await flushPromises()
+        await searchFor(wrapper, 'B-3')
         expect(rowsOf(wrapper, 1)).toEqual(['B-3'])
         expect(groupOf(wrapper, 1).get('[data-testid="release-counts"]').text()).toBe('1 open · 2 done')
     })
@@ -365,12 +415,7 @@ describe('ReleasesList', () => {
         const wrapper = await mountPage()
         await groupOf(wrapper, 1).get('input[aria-label="Select A-2"]').setValue(true)
         expect(wrapper.find('.releases-bulk').exists()).toBe(true)
-        vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
-            status: 'ok',
-            release: RELEASES.find((entry) => entry.id === id)!,
-            tasks: (TASKS[Number(id)] ?? []).map((entry) => ({ ...entry, archived: entry.id === 'A-2' })),
-            history: [],
-        }))
+        serverTickets = { 1: TASKS[1]!.map((entry) => ({ ...entry, archived: entry.id === 'A-2' })) }
         await wrapper.get('.reload').trigger('click')
         await flushPromises()
         expect(wrapper.find('.releases-bulk').exists()).toBe(false)
@@ -525,10 +570,12 @@ describe('ReleasesList', () => {
         expect(wrapper.get('h1, .app-page-header').text()).toContain('Beta')
 
         const autumn = groupOf(wrapper, 1)
-        expect(autumn.findAll('tbody tr').map((row) => row.attributes('data-task-id'))).toEqual(['B-1', 'B-2'])
+        expect(rowsOf(wrapper, 1)).toEqual(['B-2'])
+        await open(wrapper, 1, 'done')
+        expect(rowsOf(wrapper, 1)).toEqual(['B-2', 'B-1'])
         expect(autumn.get('[data-testid="release-counts"]').text()).toBe('1 open · 1 done')
         expect(autumn.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('2')
-        expect(groupOf(wrapper, 3).text()).toContain('No Beta tickets in this release.')
+        expect(groupOf(wrapper, 2).text()).toContain('No Beta tickets in this release.')
         expect(api.releaseBacklog).toHaveBeenLastCalledWith(expect.objectContaining({ project: 'B', offset: 0 }))
 
         await wrapper.get('[data-testid="release-project"]').setValue('')
@@ -541,14 +588,9 @@ describe('ReleasesList', () => {
         const failing = new Set<number>()
         beforeEach(() => {
             failing.clear()
-            vi.mocked(api.releaseGet).mockImplementation(async (id) => {
+            vi.mocked(api.releaseGet).mockImplementation(async (id, tasks) => {
                 if (failing.has(Number(id))) throw new Error('Service Unavailable')
-                return {
-                    status: 'ok',
-                    release: RELEASES.find((entry) => entry.id === id)!,
-                    tasks: TASKS[Number(id)] ?? [],
-                    history: [],
-                }
+                return answerGet(id, tasks)
             })
         })
         const countsIn = (wrapper: Awaited<ReturnType<typeof mountPage>>, id: number) =>
@@ -556,15 +598,14 @@ describe('ReleasesList', () => {
         const errorIn = (wrapper: Awaited<ReturnType<typeof mountPage>>, id: number) =>
             groupOf(wrapper, id).find('[data-testid="release-tasks-error"]')
 
-        it('names the release, shows no counts, and restores them on retry, with a project selected', async () => {
+        it('names the release, keeps its counts, and restores the tickets on retry, with a project selected', async () => {
             router.route.query = { project: 'B' }
             failing.add(1)
             const wrapper = await mountPage()
 
             const autumn = groupOf(wrapper, 1)
             expect(autumn.text()).not.toContain('No Beta tickets')
-            expect(countsIn(wrapper, 1)).toBe('Count unknown')
-            expect(autumn.find('[role="progressbar"]').exists()).toBe(false)
+            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
             expect(errorIn(wrapper, 1).attributes('role')).toBe('alert')
             expect(errorIn(wrapper, 1).text()).toContain(
                 'Could not load the tickets of 0.10.0 (Autumn): Service Unavailable',
@@ -585,26 +626,47 @@ describe('ReleasesList', () => {
             vi.mocked(api.releaseGet).mockClear()
             await retry().trigger('click')
             await flushPromises()
-            expect(vi.mocked(api.releaseGet).mock.calls).toEqual([[1]])
+            expect(vi.mocked(api.releaseGet).mock.calls).toEqual([
+                [1, { query: 'project:B has:open', limit: 50, offset: 0 }],
+            ])
             expect(errorIn(wrapper, 1).exists()).toBe(false)
-            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
-            expect(rowsOf(wrapper, 1)).toEqual(['B-1', 'B-2'])
+            await open(wrapper, 1, 'done')
+            expect(rowsOf(wrapper, 1)).toEqual(['B-2', 'B-1'])
             await groupOf(wrapper, 1).get('[data-testid="release-counts"] .ui-hover').trigger('mouseenter')
             await flushPromises()
             const parts = [...document.querySelectorAll('.ui-hover-card [data-part]')].map((row) => row.textContent)
             expect(parts).toEqual(['Todo1', 'Done1', 'Total2'])
         })
 
-        it('keeps earlier tickets marked as maybe out of date, without counting them, after a failed refresh', async () => {
+        it('keeps earlier tickets marked as maybe out of date after a failed refresh', async () => {
             router.route.query = { project: 'B' }
             const wrapper = await mountPage()
             expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
             failing.add(1)
             await wrapper.get('.reload').trigger('click')
             await flushPromises()
-            expect(rowsOf(wrapper, 1)).toEqual(['B-1', 'B-2'])
+            expect(rowsOf(wrapper, 1)).toEqual(['B-2'])
             expect(errorIn(wrapper, 1).text()).toContain('may be out of date')
+            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
+        })
+
+        it('says the counts of the project are unknown when only they fail, and lists the tickets', async () => {
+            router.route.query = { project: 'B' }
+            vi.mocked(api.releaseList).mockImplementation(async (params) => {
+                if (params?.query) throw new Error('Too Many Requests')
+                return answerList()
+            })
+            const wrapper = await mountPage()
             expect(countsIn(wrapper, 1)).toBe('Count unknown')
+            expect(groupOf(wrapper, 1).find('[role="progressbar"]').exists()).toBe(false)
+            expect(rowsOf(wrapper, 1)).toEqual(['B-2'])
+            expect(wrapper.get('.releases-error').text()).toContain('Too Many Requests')
+
+            vi.mocked(api.releaseList).mockImplementation(answerList)
+            await wrapper.get('.releases-error button').trigger('click')
+            await flushPromises()
+            expect(countsIn(wrapper, 1)).toBe('1 open · 1 done')
+            expect(wrapper.find('.releases-error').exists()).toBe(false)
         })
 
         it('keeps the counts of the release list without a project, and no breakdown', async () => {
@@ -615,12 +677,17 @@ describe('ReleasesList', () => {
             expect(groupOf(wrapper, 1).text()).not.toContain('No tickets in this release')
         })
 
-        it('shows the error on a collapsed release and during a search it cannot answer', async () => {
+        it('shows the error on a release collapsed again and during a search', async () => {
             failing.add(3)
             const wrapper = await mountPage()
-            expect(groupOf(wrapper, 3).get('.collapse-btn').attributes('aria-expanded')).toBe('false')
+            expect(errorIn(wrapper, 3).exists()).toBe(false)
+            await open(wrapper, 3, 'release')
             expect(errorIn(wrapper, 3).element.closest('.group-body')).toBeNull()
-            await wrapper.get('[data-testid="release-search"]').setValue('A-1')
+            await open(wrapper, 3, 'release')
+            expect(groupOf(wrapper, 3).get('.collapse-btn').attributes('aria-expanded')).toBe('false')
+            expect(errorIn(wrapper, 3).exists()).toBe(true)
+            await open(wrapper, 3, 'release')
+            await searchFor(wrapper, 'A-1')
             expect(titlesOf(wrapper)).toEqual(['0.9.0'])
             expect(errorIn(wrapper, 3).exists()).toBe(true)
         })
@@ -676,12 +743,7 @@ describe('ReleasesList', () => {
                 await groupOf(wrapper, 1).get(`input[aria-label="Select ${id}"]`).setValue(true)
             }
             await groupOf(wrapper, 'backlog').get('input[aria-label="Select A-9"]').setValue(true)
-            vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
-                status: 'ok',
-                release: RELEASES.find((entry) => entry.id === id)!,
-                tasks: (TASKS[Number(id)] ?? []).filter((entry) => entry.id !== 'A-2'),
-                history: [],
-            }))
+            serverTickets = { 1: TASKS[1]!.filter((entry) => entry.id !== 'A-2') }
             vi.mocked(api.releaseBacklog).mockRejectedValue(new Error('Service Unavailable'))
             await wrapper.get('.reload').trigger('click')
             await flushPromises()
@@ -779,39 +841,92 @@ describe('ReleasesList', () => {
         })
     })
 
+    describe('loads only the tickets it shows (DEV-2512)', () => {
+        const gets = () => vi.mocked(api.releaseGet).mock.calls
+
+        it('asks for unfinished tickets first, and for done tickets and past releases when they are opened', async () => {
+            const wrapper = await mountPage()
+            expect(gets().map(([id, params]) => [id, params?.query])).toEqual([[1, 'has:open']])
+
+            const toggle = groupOf(wrapper, 1).get('[data-testid="release-done-toggle"]')
+            expect(toggle.text()).toContain('1 done ticket')
+            expect(toggle.attributes('aria-expanded')).toBe('false')
+            await open(wrapper, 1, 'done')
+            expect(toggle.attributes('aria-expanded')).toBe('true')
+            expect(api.releaseGet).toHaveBeenLastCalledWith(1, { query: '-has:open', limit: 50, offset: 0 })
+
+            await open(wrapper, 3, 'release')
+            expect(api.releaseGet).toHaveBeenLastCalledWith(3, { query: '-has:open', limit: 50, offset: 0 })
+            const count = gets().length
+            // Opened again, it shows what it has.
+            await open(wrapper, 3, 'release')
+            await open(wrapper, 3, 'release')
+            expect(gets().length).toBe(count)
+            expect(rowsOf(wrapper, 3)).toEqual(['A-1'])
+        })
+
+        it('pages through the tickets of a large release', async () => {
+            serverTickets = { 1: Array.from({ length: 120 }, (_, index) => task(`A-${index + 100}`, [1])) }
+            router.route.query = { project: 'A' }
+            const wrapper = await mountPage()
+            expect(rowsOf(wrapper, 1)).toHaveLength(50)
+            await groupOf(wrapper, 1).get('button[aria-label="Page 3"]').trigger('click')
+            await flushPromises()
+            expect(api.releaseGet).toHaveBeenLastCalledWith(1, { query: 'project:A has:open', limit: 50, offset: 100 })
+            expect(rowsOf(wrapper, 1)).toHaveLength(20)
+            expect(rowsOf(wrapper, 1)[0]).toBe('A-200')
+        })
+
+        it('finds a done ticket of a past release, and says when the search fails', async () => {
+            const wrapper = await mountPage()
+            await searchFor(wrapper, 'A-1')
+            expect(titlesOf(wrapper)).toEqual(['0.9.0'])
+            expect(rowsOf(wrapper, 3)).toEqual(['A-1'])
+
+            vi.mocked(api.releaseList).mockRejectedValue(new Error('Service Unavailable'))
+            await searchFor(wrapper, 'B-1')
+            const error = wrapper.get('[data-testid="release-search-error"]')
+            expect(error.text()).toContain('Service Unavailable')
+            expect(wrapper.text()).not.toContain('No releases match')
+
+            vi.mocked(api.releaseList).mockImplementation(answerList)
+            await error.get('button').trigger('click')
+            await flushPromises()
+            expect(wrapper.find('[data-testid="release-search-error"]').exists()).toBe(false)
+            expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
+            expect(rowsOf(wrapper, 1)).toEqual(['B-1'])
+        })
+    })
+
     it('searches releases by version, label and notes, and tickets by ID and title (DEV-1320)', async () => {
         const wrapper = await mountPage()
-        const search = wrapper.get('[data-testid="release-search"]')
 
         // A release that matches shows all its tickets.
-        await search.setValue('autumn')
-        await flushPromises()
+        await searchFor(wrapper, 'autumn')
         expect(router.replace).toHaveBeenLastCalledWith({ query: { q: 'autumn' } })
         expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
-        expect(rowsOf(wrapper, 1)).toEqual(['A-2', 'A-3', 'B-1', 'B-2'])
+        expect(rowsOf(wrapper, 1)).toEqual(['A-2', 'A-3', 'B-2'])
 
-        await search.setValue('0.9')
-        await flushPromises()
+        await searchFor(wrapper, '0.9')
         expect(titlesOf(wrapper)).toEqual(['0.9.0'])
 
         // Ticket hits show only the matching tickets, and open a collapsed released release.
-        await search.setValue('b-2')
-        await flushPromises()
+        await searchFor(wrapper, 'b-2')
         expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
         expect(rowsOf(wrapper, 1)).toEqual(['B-2'])
         // Counts stay the release's own.
         expect(groupOf(wrapper, 1).get('[data-testid="release-counts"]').text()).toBe('3 open · 1 done')
 
-        await search.setValue('Task A-1')
-        await flushPromises()
+        await searchFor(wrapper, 'Task A-1')
         expect(titlesOf(wrapper)).toEqual(['0.9.0'])
         expect(groupOf(wrapper, 3).get('button.collapse-btn').attributes('aria-expanded')).toBe('true')
         expect(groupOf(wrapper, 3).get('.group-body').isVisible()).toBe(true)
-        // The backlog is not searched.
-        expect(rowsOf(wrapper, 'backlog')).toEqual(['A-9'])
+        expect(rowsOf(wrapper, 3)).toEqual(['A-1'])
+        // The backlog is not searched: it stays, folded.
+        expect(groupOf(wrapper, 'backlog').get('.collapse-btn').attributes('aria-expanded')).toBe('false')
+        expect(groupOf(wrapper, 'backlog').get('[data-testid="release-backlog-count"]').text()).toBe('1 ticket')
 
-        await search.setValue('nothing like this')
-        await flushPromises()
+        await searchFor(wrapper, 'nothing like this')
         expect(titlesOf(wrapper)).toEqual([])
         expect(wrapper.text()).toContain('No releases match.')
         await wrapper.get('[data-testid="release-clear-filters"]').trigger('click')
@@ -833,7 +948,7 @@ describe('ReleasesList', () => {
         expect(router.replace).toHaveBeenLastCalledWith({ query: { q: 'task', state: 'released' } })
         expect(titlesOf(wrapper)).toEqual(['0.9.0'])
 
-        await wrapper.get('[data-testid="release-search"]').setValue('')
+        await searchFor(wrapper, '')
         await filter.setValue('overdue')
         await flushPromises()
         expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
@@ -847,8 +962,7 @@ describe('ReleasesList', () => {
     it('moves a found ticket to a release the filter hides (DEV-1320)', async () => {
         vi.mocked(api.releaseMove).mockResolvedValue(assignment('move', 3, ['B-2']))
         const wrapper = await mountPage()
-        await wrapper.get('[data-testid="release-search"]').setValue('B-2')
-        await flushPromises()
+        await searchFor(wrapper, 'B-2')
         expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
 
         await groupOf(wrapper, 1).get('input[aria-label="Select B-2"]').setValue(true)
@@ -915,7 +1029,11 @@ describe('ReleasesList', () => {
                 .mockResolvedValueOnce(whereAnswer([task('A-7', [2])], { 'A-9': 0 }, 1))
                 .mockResolvedValueOnce(whereAnswer([task('A-3', [1], true)], { 'A-9': 0 }, 1))
             events.handlers.get('task_updated')?.({ data: '{"id":"A-7"}' })
+            // A ticket that was not on the page: the counts are asked for again, once the changes settle.
             await vi.advanceTimersByTimeAsync(300)
+            await flushPromises()
+            expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists)
+            await vi.advanceTimersByTimeAsync(1000)
             await flushPromises()
             expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists + 1)
             events.handlers.get('task_updated')?.({ data: '{"id":"A-3"}' })
@@ -1024,7 +1142,7 @@ describe('ReleasesList', () => {
 
         it('reloads a later page, after asking once more, when a ticket leaves an earlier one as another joins after it', async () => {
             const wrapper = await mountPage()
-            wrapper.findComponent({ name: 'UiPagination' }).vm.$emit('page', 2)
+            await groupOf(wrapper, 'backlog').get('button[aria-label="Page 2"]').trigger('click')
             await flushPromises()
             expect(rowsOf(wrapper, 'backlog')[0]).toBe('P-51')
             const lists = vi.mocked(api.releaseList).mock.calls.length

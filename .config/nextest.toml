@@ -147,6 +147,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_job_service::hosted::tests::a_taken_over_job_cancelled_while_it_waits_for_a_free_process_frees_its_slot)
 + test(=services::agent_job_service::hosted::tests::a_cancelled_taken_over_jobs_end_rules_still_wait_for_a_free_process)
 + test(=services::agent_job_service::hosted::tests::a_cancelled_taken_over_host_job_still_brings_its_commits_back)
++ test(=storage_path_safety_test::concurrent_task_creation_allocates_distinct_ids_without_lost_tasks)
 """
 test-group = 'wall-clock'
 priority = 50

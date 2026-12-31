@@ -54,6 +54,7 @@ mod projects;
 mod references;
 mod relationships;
 mod releases;
+mod rows;
 mod scan;
 mod sprints;
 mod status;

@@ -64,13 +64,11 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
 
                     // Mark it released.
                     await page.click(`${releaseSelector} [data-testid="release-mark-released"]`);
-                    await page.waitForSelector(`${releaseSelector} [data-testid="release-reopen"]`, {
-                        timeout: 10_000,
-                    });
-                    expect((await page.textContent(`${releaseSelector} [data-testid="release-state"]`))?.trim()).toBe(
-                        'released',
-                    );
-                    expect(await page.textContent(releaseSelector)).toContain('Released');
+                    const past = `[data-testid="release-released"] ${releaseSelector}`;
+                    await page.waitForSelector(past, { timeout: 10_000 });
+                    await page.click(`${past} button[aria-label="Expand 0.15.0"]`);
+                    await page.waitForSelector(`${past} [data-testid="release-reopen"]`, { timeout: 10_000 });
+                    await page.waitForSelector(`${past} tr[data-task-id="${task.id}"]`, { timeout: 10_000 });
                     await expect
                         .poll(releases, { timeout: 10_000 })
                         .toEqual([expect.objectContaining({ version: '0.15.0', state: 'released', task_count: 1 })]);
@@ -102,6 +100,8 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                     for (const query of ['', '?project=WEB', '?q=archived']) {
                         await page.goto(`${server.url}/releases${query}`);
                         const row = group.locator(`tr[data-task-id="${shipped.id}"]`);
+                        // Done tickets load when their list is opened; a search that finds some opens it.
+                        if (!query.startsWith('?q=')) await group.getByTestId('release-done-toggle').click();
                         await row.getByTestId('task-archived').waitFor({ timeout: 15_000 });
                         expect(await row.getAttribute('draggable')).toBe('false');
                         expect(await row.locator('input').isDisabled()).toBe(true);
@@ -156,7 +156,7 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                         const error = group('1.0.0').getByRole('alert');
                         await error.waitFor({ timeout: 15_000 });
                         expect(await error.innerText()).toContain('Could not load the tickets of 1.0.0');
-                        expect(await group('1.0.0').getByTestId('release-counts').innerText()).toBe('Count unknown');
+                        expect(await group('1.0.0').getByTestId('release-counts').innerText()).toBe('1 open · 0 done');
                         expect(await group('1.0.0').innerText()).not.toContain('tickets in this release');
                         expect(await group('2.0.0').innerText()).toContain('tickets in this release');
                         await page
@@ -337,7 +337,7 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                         timeout: 10_000,
                     });
                     expect(new URL(page.url()).searchParams.get('project')).toBe('API');
-                    expect(await page.$(`${releaseSelector} tr[data-task-id="${api.id}"]`)).not.toBeNull();
+                    await page.waitForSelector(`${releaseSelector} tr[data-task-id="${api.id}"]`, { timeout: 10_000 });
                     expect(await page.textContent(`${releaseSelector} [data-testid="release-counts"]`)).toContain(
                         '1 open',
                     );
@@ -387,7 +387,7 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                 await post('/api/releases/add', { release: old, tasks: [shipped.id] });
                 await post('/api/releases/add', { release: autumn, tasks: [planned.id] });
                 const titles = (page: Parameters<Parameters<typeof withPage>[1]>[0]) =>
-                    page.$$eval('[data-testid="release-group"] h2', (nodes) =>
+                    page.$$eval('[data-testid="release-group"] :is(h2, h3)', (nodes) =>
                         nodes.map((node) => node.textContent.trim()),
                     );
 
@@ -402,9 +402,9 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                     await page.fill('[data-testid="release-search"]', 'login');
                     await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['0.9.0']);
                     expect(new URL(page.url()).searchParams.get('q')).toBe('login');
-                    expect(await page.isVisible(`[data-release-id="${old}"] tr[data-task-id="${shipped.id}"]`)).toBe(
-                        true,
-                    );
+                    await page.waitForSelector(`[data-release-id="${old}"] tr[data-task-id="${shipped.id}"]`, {
+                        timeout: 10_000,
+                    });
 
                     // Notes find a release; the status filter narrows it further.
                     await page.fill('[data-testid="release-search"]', 'export');
@@ -462,6 +462,8 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                         `[data-release-id="${release}"] tr[data-task-id="${id}"]`;
                     await page.goto(`${server.url}/releases`);
                     await page.waitForSelector(row(2, dragged.id), { timeout: 15_000 });
+                    await page.click('[data-release-id="1"] button[aria-label="Expand 1.0.0"]');
+                    await page.waitForSelector(row(1, dragged.id), { timeout: 10_000 });
 
                     // The shipped release keeps the ticket.
                     await html5DragAndDrop(page, row(2, dragged.id), '[data-release-id="3"]');
@@ -477,7 +479,6 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
                     expect(await page.locator(row(3, already.id)).count()).toBe(1);
 
                     // The bulk move leaves the releases each ticket was selected in.
-                    await page.click('[data-release-id="1"] button[aria-label="Expand 1.0.0"]');
                     await page.check(`[data-release-id="2"] input[aria-label="Select ${picked.id}"]`);
                     await page.check(`[data-release-id="1"] input[aria-label="Select ${both.id}"]`);
                     await page.check(`[data-release-id="2"] input[aria-label="Select ${both.id}"]`);

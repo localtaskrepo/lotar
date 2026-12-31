@@ -1155,8 +1155,18 @@ export interface ReleaseListResponse {
 export interface ReleaseGetResponse {
     status: string
     release: ReleaseListItem
+    /** How many of the release's tickets the query selects; all of them without one. */
+    total: number
+    /** One page of those tickets, as list rows. */
     tasks: TaskDTO[]
     history: TaskHistoryEntry[]
+}
+
+/** Which of a release's tickets to read, in the web search syntax; every ticket without `limit`. */
+export interface ReleaseTasksQuery {
+    query?: string
+    limit?: number
+    offset?: number
 }
 
 export interface ReleaseCreateRequest {
@@ -1225,7 +1235,7 @@ export interface ReleaseBacklogResponse {
     count: number
     limit: number
     offset: number
-    /** Open tickets in no release. */
+    /** Open tickets in no release, as list rows. */
     tasks: TaskDTO[]
     /** With `ids` (DEV-1365): the named tickets as list rows, wherever they stand; omitted when empty. */
     named?: TaskDTO[]

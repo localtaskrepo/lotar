@@ -2489,6 +2489,7 @@
         "description": "Every release in version order, with its state, dates and counts over its tickets (DEV-393). Archived tickets count, soft-deleted ones don't.",
         "parameters": [
           { "name": "project", "in": "query", "schema": { "type": "string" }, "description": "A project prefix or name: on a hub, only the releases of the folder that holds it; none when no folder does. Ignored outside a hub." },
+          { "name": "query", "in": "query", "schema": { "type": "string" }, "description": "DEV-2512: the counts cover only the tickets this selects, in the web search syntax of /api/tasks/list (e.g. project:DEV name:\"login\"), archived ones too. Every release is listed. Malformed terms return 400." },
           { "$ref": "#/components/parameters/HubReadFolder" }
         ],
         "responses": {
@@ -2512,7 +2513,7 @@
     "/api/releases/get": {
       "get": {
         "summary": "Get a release",
-        "description": "A release with its tickets and history. Archived tickets are listed too, with archived true; soft-deleted ones aren't.",
+        "description": "A release with its tickets and history. Archived tickets are listed too, with archived true; soft-deleted ones aren't. The tickets are list rows (TaskListRow, DEV-2512) without description, comments and history; GET /api/tasks/get returns a whole ticket.",
         "parameters": [
           { "$ref": "#/components/parameters/HubReadFolder" },
           {
@@ -2525,7 +2526,11 @@
             "description": "Release id (3), '#3', version (0.15.0 or v0.15.0) or label. Without it and without `id` the answer is 400."
           },
           { "name": "id", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Another name for `release`, which wins when both are given." },
-          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." },
+          { "name": "query", "in": "query", "schema": { "type": "string" }, "description": "DEV-2512: only the tickets this selects, in the web search syntax of /api/tasks/list (e.g. has:open). total counts them. The release's own counts stay those of all its tickets. Malformed terms return 400." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "format": "int32", "minimum": 1 }, "description": "DEV-2512: page size; every ticket without it. 0 or a value that is not a number returns 400." },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "format": "int32", "minimum": 0, "default": 0 }, "description": "DEV-2512: page offset (0-based)." },
+          { "name": "include", "in": "query", "schema": { "type": "string", "enum": ["history"] }, "description": "DEV-2512: history keeps each row's whole history. Any other value returns 400." }
         ],
         "responses": {
           "200": {
@@ -2553,7 +2558,7 @@
     "/api/releases/backlog": {
       "get": {
         "summary": "Tickets in no release",
-        "description": "Open tickets that are in no release. Takes the /api/tasks/list filter parameters (project, query, status, ...) to narrow it.",
+        "description": "Open tickets that are in no release. Takes the /api/tasks/list filter parameters (project, query, status, ...) to narrow it. Rows are TaskListRow (DEV-2512), without description, comments and history.",
         "parameters": [
           { "$ref": "#/components/parameters/HubReadFolder" },
           {
@@ -2600,7 +2605,8 @@
               "minimum": 0,
               "default": 0
             }
-          }
+          },
+          { "name": "include", "in": "query", "schema": { "type": "string", "enum": ["history"] }, "description": "DEV-2512: history keeps each row's whole history. Any other value returns 400." }
         ],
         "responses": {
           "200": {
@@ -8184,10 +8190,17 @@
           "release": {
             "$ref": "#/components/schemas/ReleaseListItem"
           },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "How many of the release's tickets the query selects; all of them without one (DEV-2512)."
+          },
           "tasks": {
             "type": "array",
+            "description": "One page of those tickets.",
             "items": {
-              "$ref": "#/components/schemas/TaskDTO"
+              "$ref": "#/components/schemas/TaskListRow"
             }
           },
           "history": {
@@ -8200,6 +8213,7 @@
         "required": [
           "status",
           "release",
+          "total",
           "tasks",
           "history"
         ]
@@ -8229,7 +8243,7 @@
           "tasks": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TaskDTO"
+              "$ref": "#/components/schemas/TaskListRow"
             }
           },
           "named": {

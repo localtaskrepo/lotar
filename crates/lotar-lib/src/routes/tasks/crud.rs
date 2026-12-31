@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// Most tasks one `GET /api/tasks/list?ids=` asks about (DEV-692).
-const MAX_LIST_IDS: usize = 100;
-
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/tasks/add", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
@@ -57,87 +54,23 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
-        // `include` and `ids` shape the answer; they are not filters (DEV-692).
         let mut params = req.query.clone();
-        let with_history = match params.remove("include") {
-            None => false,
-            Some(include) => {
-                let mut with_history = false;
-                for part in include.split(',').map(str::trim).filter(|part| !part.is_empty()) {
-                    if part != "history" {
-                        return bad_request(format!("Unknown include '{part}': only history can be included"));
-                    }
-                    with_history = true;
-                }
-                with_history
-            }
-        };
-        let ids = match params.remove("ids") {
-            None => None,
-            Some(raw) => {
-                let ids: Vec<String> = raw.split(',').map(str::trim).filter(|id| !id.is_empty()).map(str::to_string).collect();
-                if ids.len() > MAX_LIST_IDS {
-                    return bad_request(format!("ids lists {} tasks; at most {MAX_LIST_IDS} at a time", ids.len()));
-                }
-                Some(ids)
-            }
-        };
+        let shape = try_response!(rows::RowShape::take(&mut params));
         // The shared task query (DEV-230): invalid explicit values are 400s,
         // never silently ignored; results come filtered and in global order.
         let tasks = try_response!(query_tasks_shared(&params, &resolver));
-        let primary_config = hub::primary_config();
         let total = tasks.len();
 
-        // Rows leave out description, comments and history (DEV-692): they
-        // were ~90 % of the list and no list view shows them. Build rows only
-        // for the selected page so unshown tasks are never cloned (DEV-1391).
-        let (mut rows_with_roots, limit, offset, positions) = match ids {
+        // Build rows only for the selected page so unshown tasks are never cloned (DEV-1391).
+        let (page, limit, offset, positions) = match &shape.ids {
             Some(ids) => {
-                let mut positions = std::collections::BTreeMap::new();
-                let mut selected = Vec::new();
-                for (index, (_, task)) in tasks.into_iter().enumerate() {
-                    if ids.iter().any(|id| id.eq_ignore_ascii_case(task.id())) {
-                        positions.insert(task.id().to_string(), index);
-                        let storage_root = std::sync::Arc::clone(task.storage_root());
-                        let mut row = task.into_list_row(with_history);
-                        if let Some(config) = &primary_config {
-                            row.url = config.task_url(&row.id);
-                        }
-                        selected.push((storage_root, row));
-                    }
-                }
-                let limit = selected.len();
-                (selected, limit, 0, positions)
+                let (named, positions) = rows::named(tasks, ids);
+                let limit = named.len();
+                (named, limit, 0, positions)
             }
-            None => {
-                let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
-                let selected: Vec<_> = tasks
-                    .into_iter()
-                    .skip(start)
-                    .take(end - start)
-                    .map(|(_, task)| {
-                        let storage_root = std::sync::Arc::clone(task.storage_root());
-                        let mut row = task.into_list_row(with_history);
-                        if let Some(config) = &primary_config {
-                            row.url = config.task_url(&row.id);
-                        }
-                        (storage_root, row)
-                    })
-                    .collect();
-                (selected, page.limit, page.offset, Default::default())
-            }
+            None => (rows::page(tasks, page.offset, page.limit), page.limit, page.offset, Default::default()),
         };
-
-        // Links to moved tasks and epic child_progress only for the paginated
-        // page, grouped by each row's storage root so hub-mode tasks resolve in their own root.
-        let roots: std::collections::BTreeSet<std::path::PathBuf> = rows_with_roots.iter().map(|(root, _)| (**root).clone()).collect();
-        for root in roots {
-            let storage = crate::storage::manager::Storage::open_read_only(&root);
-            crate::services::epic::complete_rows(&storage, rows_with_roots.iter_mut().filter(|(r, _)| **r == root).map(|(_, row)| row));
-        }
-
-        let rows = rows_with_roots.into_iter().map(|(_, row)| row).collect();
-        let payload = crate::api_types::TaskListResponse { total, limit, offset, tasks: rows, positions };
+        let payload = crate::api_types::TaskListResponse { total, limit, offset, tasks: shape.rows(page), positions };
 
         ok_json(200, json!({"data": payload}))
     });

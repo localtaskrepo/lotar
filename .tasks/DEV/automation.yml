@@ -222,7 +222,8 @@ automation:
                  docs/decisions/2026-11-11-repo-health.md).
                  He answers in this thread, also while your job still runs: finish steps 4 to 6, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
-                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"). The rule skips a ticket
+                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"; any model, a High or
+                 Critical ticket or tag critical-change: "... critical review"). The rule skips a ticket
                  an agent still holds; then the job's end moves it on.
               4. When you changed files: run the repo's lint command (its AGENTS.md names it; standards: npm run lint)
                  and fix what it reports. Before the commit, check for overlap with main (owner 2026-12-09, STD-813;
@@ -251,8 +252,10 @@ automation:
                  overlap found (ticket, hash). Your commit is one step and the ticket's "Done when" stays open after it
                  (a run, a date or the owner's step still to come): lotar task edit ${{ticket.id}} --tag continues, so
                  the merge hands it back to @fix instead of closing it (QIS-269, STD-1189).
-                 When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
-                 light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
+                 When your job ends, another agent reviews it, then the merge agent takes over. The work changes logins,
+                 permissions, payments, deletion of data or a migration: lotar task edit ${{ticket.id}} --tag
+                 critical-change, on any model; as on a High or Critical ticket, Codex or Gemini then reviews it (owner
+                 2026-12-31, STD-1795). A small change gets the light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
                  ui tag, on a ticket tagged small-diff (from earlier work): --untag small-diff, on any model.
                  Only docs/**/*.md (not docs/help/), ticket files (.tasks/<PROJECT>/<n>.yml) and AGENTS.md (not
@@ -375,7 +378,8 @@ automation:
                  ("you can run lotar trust for me", docs/decisions/2026-11-11-repo-health.md): do them.
                  He answers in this thread, also while your job still runs: finish steps 3 to 6, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
-                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"). The rule skips a ticket
+                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"; any model, a High or
+                 Critical ticket or tag critical-change: "... critical review"). The rule skips a ticket
                  an agent still holds; then the job's end moves it on.
               3. Run the repo's lint command (its AGENTS.md names it; standards: npm run lint) and fix what it reports.
                  Before the commit, check for overlap with main (owner 2026-12-09, STD-813; before the commit: STD-1051):
@@ -394,8 +398,10 @@ automation:
                  overlap found (ticket, hash). Your commit is one step and the ticket's "Done when" stays open after it
                  (a run, a date or the owner's step still to come): lotar task edit ${{ticket.id}} --tag continues, so
                  the merge hands it back to @fix instead of closing it (QIS-269, STD-1189).
-                 When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
-                 light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
+                 When your job ends, another agent reviews it, then the merge agent takes over. The work changes logins,
+                 permissions, payments, deletion of data or a migration: lotar task edit ${{ticket.id}} --tag
+                 critical-change, on any model; as on a High or Critical ticket, Codex or Gemini then reviews it (owner
+                 2026-12-31, STD-1795). A small change gets the light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
                  ui tag, on a ticket tagged small-diff (from earlier work): --untag small-diff, on any model.
                  Only docs/**/*.md (not docs/help/), ticket files (.tasks/<PROJECT>/<n>.yml) and AGENTS.md (not
@@ -997,7 +1003,7 @@ automation:
             status: Blocked
     - name: "Review lifecycle"
       when:
-        assignee: &reviewers { matches: '^@review(-retry|-light)?$' }
+        assignee: &reviewers { matches: '^@review(-retry|-light|-critical)?$' }
       on:
         job_started:
           # A pass counts only from this job (STD-567). The screenshot round ends with any review start, also one by
@@ -1157,6 +1163,52 @@ automation:
             tags: [docs-only]
           agent: *review
         job_failed: *docs-review
+    # Critical work is reviewed on Codex, then Gemini, then Claude; every other review runs on Claude ("Critical plus
+    # leftovers", owner 2026-12-31, STD-1795, docs/decisions/2026-12-31-critical-reviews.md). Critical: priority High or
+    # Critical, or tag critical-change (the fix prompts name what gets it). These two match along with the rule above that
+    # starts the review and, being later, win its assignee: they must stay after all of them. A ui-tagged fix still goes
+    # to its screenshot check first, a docs-only one to its diff check.
+    - name: "Critical change: review on Codex or Gemini"
+      when:
+        all:
+          - any: &critical
+              - priority: { matches: '^(High|Critical)$' }
+              - tags: { any: [critical-change] }
+          - any:
+              - all:
+                  - any:
+                      - assignee: "@fix"
+                      - assignee: "@fix-light"
+                      - assignee: "@fix-fable"
+                      - assignee: "@fix-retry"
+                  - not: { tags: { any: [waits] } }
+                  - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
+                  - not: { all: [{ tags: { any: [ui] } }, { not: { tags: { any: [small-diff] } } }, { not: { assignee: "@fix-light" } }] }
+                  - not: { work: { landed: true } }
+              - all:
+                  - *not-blocked
+                  - assignee: { matches: '^@review-shots(-retry)?$' }
+                  - any: [{ not: { tags: { any: [shots-missing] } } }, { tags: { any: [shots-returned] } }]
+              - all:
+                  - *not-blocked
+                  - assignee: *docs-check
+                  - not: { tags: { any: [review-passed] } }
+      on:
+        job_completed: &critical-review
+          set:
+            assignee: "@review-critical"
+            status: Reviewing
+          agent: *review
+    - name: "Critical change: review after a failed check"
+      when:
+        all:
+          - any: *critical
+          - *not-blocked
+          - any:
+              - assignee: { matches: '^@review-shots(-retry)?$' }
+              - all: [{ assignee: *docs-check }, { not: { tags: { any: [review-passed] } } }]
+      on:
+        job_failed: *critical-review
     # A review job that ends without a verdict (neither tag review-passed nor review-blocked, nor its own
     # "Review: passed" or "Review: blocking" comment, from which lotar sets the tag before these rules run) gets its
     # prompt once more as the next turn of the same reviewer's session (an unchanged assignee starts no job, so
@@ -1333,6 +1385,7 @@ automation:
           - *not-blocked
           - any:
               - assignee: "@review"
+              - assignee: "@review-critical"
               - all: [{ assignee: "@review-light" }, { tags: { any: [small-diff] } }]
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
@@ -1377,7 +1430,8 @@ automation:
                  questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
                  He answers in this thread, also while your job still runs: finish steps 2 and 3, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
-                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"). The rule skips a ticket
+                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"; any model, a High or
+                 Critical ticket or tag critical-change: "... critical review"). The rule skips a ticket
                  an agent still holds; then the job's end moves it on.
               2. Amend the earlier commit (it isn't pushed), signed, never with --no-verify, message
                  "${{ticket.id}} ${{ticket.title}}". Don't merge or push.
@@ -1385,7 +1439,8 @@ automation:
                  commit hash, the checks that ran. When your job ends the work is reviewed again. The ticket is tagged
                  small-diff and the diff (git diff --shortstat <main>...HEAD -- . ':!.tasks') now has more than 20
                  changed lines, or a ui tag: lotar task edit ${{ticket.id}} --untag small-diff, on any model; it gets
-                 the full review. Still 20 changed lines or fewer and no ui tag: keep small-diff, or set it (lotar task
+                 the full review. The rework now changes logins, permissions, payments, deletion of data or a migration:
+                 lotar task edit ${{ticket.id}} --tag critical-change. Still 20 changed lines or fewer and no ui tag: keep small-diff, or set it (lotar task
                  edit ${{ticket.id}} --tag small-diff) unless you run on Claude Sonnet.
         job_failed: *back-to-fix
     - name: "Review blocked: back to @fix-retry"
@@ -1468,6 +1523,7 @@ automation:
           - *not-blocked
           - any:
               - assignee: "@review"
+              - assignee: "@review-critical"
               - all: [{ assignee: "@review-light" }, { tags: { any: [small-diff] } }]
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
@@ -2417,7 +2473,7 @@ automation:
                 worktree's branch, signed, never with --no-verify, message "${{ticket.id}} ${{ticket.title}}"; don't
                 merge or push: the merge agent does that when your job ends. Don't end your turn while tests still
                 run. Comment the outcome: what you changed, the commit hash, the checks that ran, with that rule's
-                step 6 tags and lines (small-diff, ui and its screenshot set, STD-390's three lines).
+                step 6 tags and lines (critical-change, small-diff, ui and its screenshot set, STD-390's three lines).
               - It approves a deploy or its retry (also in a question you wrote): only scripts/live.ts runs a
                 repos.json live step. Do only the one-off production writes he approved (such as a migration), then
                 node ~/Development/standards/scripts/live.ts --request <repo directory> ${{ticket.id}} <step>; never
@@ -2814,9 +2870,9 @@ automation:
           set:
             assignee: mallox
     # A failed triage runs once more on @triage-codex: INBOX-254..256 failed at Claude's session limit and went to him
-    # unasked (owner 2026-11-15, STD-156). @triage-codex runs on Claude Sonnet, another provider than @triage's
-    # Gemini, so a provider-wide failure such as Gemini's start hang doesn't fail the retry too (owner 2026-12-09,
-    # STD-753). The profile keeps its Codex name. A retry left InProgress on (@)triage-codex is lotar DEV-1168
+    # unasked (owner 2026-11-15, STD-156). @triage-codex runs on Claude Sonnet and may move to Gemini or Codex
+    # at any time, so a provider-wide failure such as a start hang, which holds that provider for 30 minutes, doesn't
+    # fail the retry too (owner 2026-12-09, STD-753; STD-1795). The profile keeps its Codex name. A retry left InProgress on (@)triage-codex is lotar DEV-1168
     # (STD-740).
     - name: "Owner: triage failed: retry on Claude"
       when:
@@ -2945,6 +3001,16 @@ automation:
             status: Reviewing
           agent: *review
           run: *owner
+    # High, Critical or tag critical-change (STD-1795), whatever model wrote it.
+    - name: "Answered in the thread: critical review"
+      when: *answered
+      on:
+        manual:
+          set:
+            assignee: "@review-critical"
+            status: Reviewing
+          agent: *review
+          run: *owner
     # A Research write-up reworked after his answer in the thread gets the source check, not a code review (STD-307).
     - name: "Answered in the thread: source check"
       when: &answered-research
@@ -2973,7 +3039,7 @@ automation:
     - name: "Stalled: restart the pinned review"
       when:
         all:
-          - assignee: &pinned-review { matches: '^@review(-retry|-light)?$' }
+          - assignee: &pinned-review { matches: '^@review(-retry|-light|-critical)?$' }
           - not: { type: Research }
       on:
         manual:
