@@ -40,10 +40,15 @@ function emptyForm(): SprintFormState {
     }
 }
 
+function isPlanLength(value: string): boolean {
+    return addPlanLength(0, value) !== null
+}
+
 /**
  * Sprint create/edit form state. Start, end and plan length stay in step:
  * changing the dates rewrites the length, and changing the length (or
- * setting a start with no end) moves the end.
+ * setting a start with no end) moves the end. Text that is no length sets no
+ * end: the one from before the length was typed comes back.
  */
 export function useSprintForm() {
     const form = reactive<SprintFormState>(emptyForm())
@@ -52,23 +57,21 @@ export function useSprintForm() {
     /** Its dates without a time. */
     let plainDates: SprintDates = {}
 
-    let updatingLengthFromDates = false
-    let updatingEndFromLength = false
-    function setLengthFromDates(value: string) {
-        updatingLengthFromDates = true
-        try {
-            form.plan_length = value
-        } finally {
-            updatingLengthFromDates = false
-        }
-    }
+    /** The end before the plan length set it; null while the end is the user's or the sprint's own. */
+    let endBeforeLength: string | null = null
+    /** The length just changed the end, so the dates must not rewrite the text being typed. */
+    let endChangedByLength = false
     function setEndFromLength(value: string) {
-        updatingEndFromLength = true
-        try {
-            form.ends_at = value
-        } finally {
-            updatingEndFromLength = false
-        }
+        if (form.ends_at === value) return
+        endBeforeLength ??= form.ends_at
+        endChangedByLength = true
+        form.ends_at = value
+    }
+    /** Takes back an end that came from an earlier length. */
+    function restoreEnd() {
+        if (endBeforeLength === null) return
+        setEndFromLength(endBeforeLength)
+        endBeforeLength = null
     }
     /** The end input for `start` plus the plan length, or '' when either is missing. */
     function endFromLength(start: string, length: string): string {
@@ -79,32 +82,39 @@ export function useSprintForm() {
 
     watch(
         () => [form.starts_at, form.ends_at] as const,
-        ([startValue, endValue]) => {
-            if (updatingEndFromLength) return
+        ([startValue, endValue], previous) => {
+            if (endChangedByLength) {
+                endChangedByLength = false
+                return
+            }
+            if (endValue !== previous?.[1]) endBeforeLength = null
             const startTs = dateTimeInputToTimestamp(startValue)
             const endTs = dateTimeInputToTimestamp(endValue)
             if (startTs === null || endTs === null) return
             if (endTs <= startTs) {
-                if (!updatingLengthFromDates && form.plan_length) setLengthFromDates('')
+                form.plan_length = ''
                 return
             }
             const formatted = planLengthBetween(startTs, endTs)
-            if (formatted && form.plan_length !== formatted) setLengthFromDates(formatted)
+            if (formatted) form.plan_length = formatted
         },
         { immediate: true },
     )
     watch(
         () => form.plan_length,
         (value) => {
-            if (updatingLengthFromDates) return
+            if (toTrimmedString(value) && !isPlanLength(value)) {
+                restoreEnd()
+                return
+            }
             const end = endFromLength(form.starts_at, value)
-            if (end && form.ends_at !== end) setEndFromLength(end)
+            if (end) setEndFromLength(end)
         },
     )
     watch(
         () => form.starts_at,
         (value) => {
-            if (!value || form.ends_at || updatingEndFromLength) return
+            if (!value || form.ends_at) return
             const end = endFromLength(value, form.plan_length)
             if (end) setEndFromLength(end)
         },
@@ -114,6 +124,7 @@ export function useSprintForm() {
         Object.assign(form, emptyForm())
         filled = null
         plainDates = {}
+        endBeforeLength = null
     }
 
     function fillFormFromSprint(sprint: SprintListItem) {
@@ -138,6 +149,7 @@ export function useSprintForm() {
             skip_defaults: false,
         }
         Object.assign(form, filled)
+        endBeforeLength = null
     }
 
     /**
@@ -147,7 +159,7 @@ export function useSprintForm() {
      */
     function lengthToSend(): string {
         const length = toTrimmedString(form.plan_length)
-        return form.ends_at && addPlanLength(0, length) !== null ? '' : length
+        return form.ends_at && isPlanLength(length) ? '' : length
     }
 
     function edited(...fields: Array<keyof SprintFormState>): boolean {

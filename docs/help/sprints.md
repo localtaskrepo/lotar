@@ -57,6 +57,8 @@ Dates (`--starts-at`, `--ends-at`, `--actual-started-at`, `--actual-closed-at` a
 
 `--length` takes days or weeks (`10d`, `2w`, `2weeks`, `2 weeks`), longer than zero; `--overdue-after` takes hours, days or weeks (`12h`, `1d`), zero included. Both go up to ten years. Days and weeks are calendar days in the machine's time zone, hours are elapsed time: `2w` from 2026-10-19 ends on 2026-11-02 at the same time of day, also when the clocks change in between.
 
+The web form's Length field sets the planned end from the planned start. With a start or an end filled in it also takes hours, minutes, decimals and several parts (`1.5d`, `2w 1d 2h`, `90 minutes`), because the end is saved instead of the length. Text that isn't a length as a whole, such as `1,5d`, `-2w` or `2w foo`, sets no end and leaves one you entered alone; saving shows the server's error.
+
 Sprint commands show and count days in the time zone of the machine they run on (`TZ` when set); MCP and the web burndown chart use the server's. `sprint list` leaves the time out at local midnight, so a sprint planned from `2026-12-28` shows `Dec 28` everywhere. Timestamps in JSON keep their UTC offset.
 
 The web UI shows a date saved without a time as that day in every browser time zone, and a timestamp in the browser's zone. Editing a sprint there keeps such a date a date while its time is 00:00. Saving the form changes only what you edited in it (start, end and length together), so a goal or note someone else changed meanwhile stays. REST and MCP answer with timestamps, and name the plain dates in `dates` (`{"planned_start": "2026-12-20"}`).

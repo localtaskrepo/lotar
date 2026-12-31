@@ -68,31 +68,30 @@ const DAY_MS = 86_400_000
 /**
  * A duration split into calendar days (weeks and days, possibly fractional)
  * and clock time (hours and smaller), so it can be added to a local date
- * without daylight-saving changes shifting the time of day.
+ * without daylight-saving changes shifting the time of day. Null unless the
+ * whole text is number and unit pairs: "1,5d" and "2w foo" are no duration.
  */
 function parseDurationParts(value: string | null | undefined): { days: number; ms: number } | null {
     if (!value) return null
     const text = value.trim().toLowerCase()
     if (!text) return null
-    const pattern = /([0-9]*\.?[0-9]+)\s*([a-z]+)/g
+    const pattern = /([0-9]*\.?[0-9]+)\s*([a-z]+)\s*/y
     let days = 0
     let ms = 0
-    let matched = false
-    let match: RegExpExecArray | null
-    while ((match = pattern.exec(text)) !== null) {
+    while (pattern.lastIndex < text.length) {
+        const match = pattern.exec(text)
+        if (!match) return null
         const amount = Number.parseFloat(match[1] ?? '')
-        if (!Number.isFinite(amount)) continue
         const unitRaw = match[2] ?? ''
         const unitMs = DURATION_UNIT_MS[unitRaw] ?? DURATION_UNIT_MS[unitRaw.replace(/s$/, '')]
-        if (!unitMs) continue
-        matched = true
+        if (!unitMs) return null
         if (unitMs >= DAY_MS) days += (amount * unitMs) / DAY_MS
         else ms += amount * unitMs
     }
-    return matched ? { days, ms } : null
+    return { days, ms }
 }
 
-/** Total milliseconds of a duration like "2w 3d"; 0 for "0h", null when nothing parses. */
+/** Total milliseconds of a duration like "2w 3d"; 0 for "0h", null when it does not parse. */
 export function parseDurationToMs(value: string | null | undefined): number | null {
     const parts = parseDurationParts(value)
     return parts ? parts.days * DAY_MS + parts.ms : null

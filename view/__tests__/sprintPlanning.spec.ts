@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { SprintListItem, TaskDTO } from '../api/types'
 import { useSprintWindow } from '../composables/sprints/useSprintWindow'
-import { useSprintForm } from '../composables/useSprintForm'
+import { type SprintFormState, useSprintForm } from '../composables/useSprintForm'
 import {
     addPlanLength,
     clampPageOffset,
@@ -35,6 +35,11 @@ describe('sprintPlanning', () => {
             expect(addPlanLength(Date.now(), zero), zero).toBeNull()
         }
         expect(parseDurationToMs('0 fortnights')).toBeNull()
+    })
+
+    it.each(['1,5d', '-2w', '2w foo', '3x 2d', '+2w', '1.5.2d', '2w 3'])('reads no part of %s', (text) => {
+        expect(parseDurationToMs(text)).toBeNull()
+        expect(addPlanLength(Date.now(), text)).toBeNull()
     })
 
     it('formats plan lengths and elapsed times', () => {
@@ -262,6 +267,105 @@ describe('useSprintForm', () => {
             expect(form.label).toBe('Sprint 4')
             form.goal = 'new goal'
             expect(payload()).toEqual({ sprint: 4, goal: 'new goal' })
+        })
+    })
+
+    describe('a length that is only partly one (DEV-2481)', () => {
+        const start = '2027-01-04T09:00'
+        const typedEnd = '2027-01-20T17:00'
+        const partial = ['1,5d', '-2w', '2w foo', '3x 2d']
+
+        /** Types into the length field key by key, as v-model sees it. */
+        async function type(form: SprintFormState, text: string) {
+            form.plan_length = ''
+            await nextTick()
+            for (const key of text) {
+                form.plan_length += key
+                await nextTick()
+            }
+        }
+
+        function editing(planned_end?: string) {
+            const state = useSprintForm()
+            state.fillFormFromSprint({
+                id: 4,
+                display_name: 'S4',
+                label: 'S4',
+                planned_start: new Date(start).toISOString(),
+                planned_end: planned_end && new Date(planned_end).toISOString(),
+            } as SprintListItem)
+            return state
+        }
+
+        it.each(partial)('%s sets no end and is sent, creating and editing', async (text) => {
+            const created = useSprintForm()
+            created.form.starts_at = start
+            await type(created.form, text)
+            expect(created.form).toMatchObject({ ends_at: '', plan_length: text })
+            expect(created.createPayload('S')).toMatchObject({ plan_length: text })
+            expect(created.createPayload('S')).not.toHaveProperty('ends_at')
+
+            const edited = editing()
+            await type(edited.form, text)
+            expect(edited.form).toMatchObject({ ends_at: '', plan_length: text })
+            expect(edited.updatePayload(4)).toMatchObject({ plan_length: text, ends_at: '' })
+        })
+
+        it.each(partial)('%s keeps an end the user typed or the sprint has', async (text) => {
+            const ends_at = new Date(typedEnd).toISOString()
+            const created = useSprintForm()
+            created.form.starts_at = start
+            created.form.ends_at = typedEnd
+            await nextTick()
+            await type(created.form, text)
+            expect(created.form).toMatchObject({ ends_at: typedEnd, plan_length: text })
+            expect(created.createPayload('S')).toMatchObject({ plan_length: text, ends_at })
+
+            const edited = editing(typedEnd)
+            await nextTick()
+            await type(edited.form, text)
+            expect(edited.form).toMatchObject({ ends_at: typedEnd, plan_length: text })
+            expect(edited.updatePayload(4)).toMatchObject({ plan_length: text, ends_at })
+        })
+
+        it('keeps an end typed after a length set one', async () => {
+            const { form } = useSprintForm()
+            form.starts_at = start
+            await type(form, '2w')
+            form.ends_at = typedEnd
+            await nextTick()
+            await type(form, '1,5d')
+            expect(form.ends_at).toBe(typedEnd)
+        })
+
+        it('sets no end when the start comes after the length', async () => {
+            const { form } = useSprintForm()
+            form.plan_length = '1,5d'
+            form.starts_at = start
+            await nextTick()
+            expect(form).toMatchObject({ ends_at: '', plan_length: '1,5d' })
+        })
+
+        it.each([
+            ['2w', '2027-01-18T09:00'],
+            ['2W', '2027-01-18T09:00'],
+            ['10d', '2027-01-14T09:00'],
+            ['14 days', '2027-01-18T09:00'],
+            ['1.5d', '2027-01-05T21:00'],
+            ['2w 1d 2h', '2027-01-19T11:00'],
+            ['1d 6 hours', '2027-01-05T15:00'],
+            ['90 minutes', '2027-01-04T10:30'],
+            ['27d 6h', '2027-01-31T15:00'],
+        ])('%s ends at %s', async (text, end) => {
+            for (const ownEnd of ['', typedEnd]) {
+                const { form, createPayload } = useSprintForm()
+                form.starts_at = start
+                form.ends_at = ownEnd
+                await nextTick()
+                await type(form, text)
+                expect(form).toMatchObject({ ends_at: end, plan_length: text })
+                expect(createPayload('S')).not.toHaveProperty('plan_length')
+            }
         })
     })
 })

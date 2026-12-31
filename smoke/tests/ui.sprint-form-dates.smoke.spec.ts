@@ -34,8 +34,18 @@ describe.concurrent('UI sprint form dates (DEV-1590)', () => {
                     expect(await create.getByPlaceholder('Sprint name').inputValue()).toBe('Next sprint');
                     expect(await length.inputValue()).toBe('banana');
 
-                    await length.fill('');
+                    // DEV-2481: a text that is only partly a length sets no end, also when it starts as one.
                     await create.getByLabel('Planned start').fill('2026-07-10T09:00');
+                    for (const text of ['1,5d', '2w foo']) {
+                        await length.fill('');
+                        await length.pressSequentially(text);
+                        expect(await length.inputValue()).toBe(text);
+                        expect(await create.getByLabel('Planned end').inputValue()).toBe('');
+                        await submit.click();
+                        await page.getByText(`plan_length: '${text}' is not a duration`).waitFor({ state: 'visible' });
+                    }
+
+                    await length.fill('');
                     await create.getByLabel('Planned end').fill('2026-07-01T09:00');
                     await submit.click();
                     await page.getByText(/ends_at: .* must be after starts_at/).waitFor({ state: 'visible' });

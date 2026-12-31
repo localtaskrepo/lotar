@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T06:17:38.352872+00:00
-modified: 2026-12-31T07:39:16.031659+00:00
+modified: 2026-12-31T07:59:04.114092+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -97,6 +97,35 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922057567'
     next: The merge agent takes over in a new session
+- date: 2026-12-31T07:58:47.023956+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed. The smoke failure was a timing bug in a test, not in this ticket's work.
+
+    - **Cause:** the Dependencies page replaces a typed `rel-1` with `REL-1` once the server answers. The test from DEV-2468 waited for the short-lived `rel-1` and missed it when the answer came fast.
+    - **Fix:** `smoke/tests/ui.relationships.smoke.spec.ts` now expects `REL-1`, where the page always ends up. The page itself is unchanged.
+    - **Checked:** that test passed 5 of 5 local runs; then the full CI run passed on the branch rebased onto `8fb8bb287`.
+    - **After the CI run:** only ticket files were added to the last commit (`3a8012516` became `6970e8e07`).
+    - **Trust:** not needed, no rules or config changed.
+    - **Follow-up:** DEV-2487 is open for the check on 2027-01-08; no new tickets.
+  report:
+    commits:
+    - hash: '629605618'
+      what: lotar show --fields
+    - hash: 6970e8e07
+      what: smoke test expects the ID the page settles on
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52925171681, on 3a8012516'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52925171681, on 3a8012516'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52925171681, on 3a8012516'
+    next: None for the merge; DEV-2487 checks the effect on 2027-01-08
+  job: job-20261231T071541.688Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7edd8f0a4ee0ca01ab8e1a3b2d54f725c7aaa726363ab47826760ec16edb8e2a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33f6649aa521aa9d4f661337d62fc2d85a8750746169ec6132bae43de795caa3
@@ -123,7 +152,7 @@ description: |-
   - [x] `docs/help/task.md` and the option help describe it, next to the `lotar list 'id:…'` hint. Tests cover text, JSON, several IDs with one missing, and the refused combinations.
 tags:
 - spare
-- fix-retried
+- live-pending
 history:
 - at: 2026-12-31T06:17:44.083320+00:00
   actor: claude
@@ -218,4 +247,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2152e64a940c035f0e65eac92c7904d265cd2ff970dd920d572ee3e6b7c887c
+- at: 2026-12-31T07:59:03.076299+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, fix-retried
+    new: spare
+- at: 2026-12-31T07:59:04.114092+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
