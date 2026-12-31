@@ -42,11 +42,15 @@ pub(super) fn finalize_cancelled_job(job_id: &str) {
     let Some((record, agent_session)) = settle_cancelled_job(job_id) else {
         return;
     };
+    // Its thread's stop and its end rules wait for a free process, as other
+    // jobs' do; the cleanup below doesn't, a later one makes up for it (DEV-2493).
+    let patience = crate::utils::spawn::StartPatience::despite_stop();
     // harnessmux can't interrupt a T3 Code thread, so its run went on after the cancel (DEV-899).
     if let Some(thread) = agent_session.as_deref() {
         runner_backend_named(&record.runner).stop_cancelled(job_id, &record.tasks_dir, &record.ticket_id, record.agent_profile.as_deref(), thread);
     }
     apply_job_end_rules(job_id, &record.ticket_id, &record.tasks_dir, AutomationEvent::JobCancelled, job_context_for(job_id));
+    drop(patience);
     let prefix = crate::storage::TaskId::parse(&record.ticket_id).ok().map(|parsed| parsed.project);
     if let Ok(config) = crate::config::resolution::config_for_project(&record.tasks_dir, prefix.as_deref()) {
         maybe_cleanup_worktree(job_id, &record.ticket_id, &record.tasks_dir, &config, JobOutcome::Cancelled);

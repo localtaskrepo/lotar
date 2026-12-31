@@ -14,8 +14,9 @@
 //! holds a [`StartPatience`] waits for a free process instead (DEV-2486), but
 //! never while it also holds a [`NoStartPatience`], as the locks others need do.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// How long a refused start waits before it is tried again.
@@ -27,16 +28,18 @@ const START_RETRY: Duration = if cfg!(test) { Duration::from_millis(10) } else {
 /// step of a retry chain (DEV-2486, DEV-2494).
 pub const PROCESS_WAIT: Duration = Duration::from_secs(10 * 60);
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Patience {
     limit: Duration,
+    /// Asked before each wait: `true` gives up at once.
+    stop: Option<Rc<dyn Fn() -> bool>>,
     /// When the first of the starts refused since the last successful one was
     /// refused: calls in a row share one `limit`.
     refused_since: Option<Instant>,
 }
 
 thread_local! {
-    static PATIENCE: Cell<Option<Patience>> = const { Cell::new(None) };
+    static PATIENCE: RefCell<Option<Patience>> = const { RefCell::new(None) };
     /// How many [`NoStartPatience`] this thread holds.
     static NO_PATIENCE: Cell<usize> = const { Cell::new(0) };
 }
@@ -53,13 +56,31 @@ pub struct StartPatience {
 
 impl StartPatience {
     pub fn up_to(limit: Duration) -> Self {
-        Self { outer: PATIENCE.replace(Some(Patience { limit, refused_since: None })), _thread: std::marker::PhantomData }
+        Self::set(Some(Patience { limit, stop: None, refused_since: None }))
+    }
+
+    /// [`Self::up_to`], but a start gives up within a second once `stop`
+    /// answers `true`. `stop` runs between two tries, outside any lock of
+    /// this module.
+    pub fn up_to_unless(limit: Duration, stop: impl Fn() -> bool + 'static) -> Self {
+        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), refused_since: None }))
+    }
+
+    /// The patience this thread has, if any, with its whole limit again and
+    /// without its `stop`: for what a stopped job still has to do.
+    pub fn despite_stop() -> Self {
+        let patience = PATIENCE.with_borrow(Clone::clone);
+        Self::set(patience.map(|patience| Patience { limit: patience.limit, stop: None, refused_since: None }))
+    }
+
+    fn set(patience: Option<Patience>) -> Self {
+        Self { outer: PATIENCE.replace(patience), _thread: std::marker::PhantomData }
     }
 }
 
 impl Drop for StartPatience {
     fn drop(&mut self) {
-        PATIENCE.set(self.outer);
+        PATIENCE.set(self.outer.take());
     }
 }
 
@@ -92,7 +113,7 @@ impl Drop for NoStartPatience {
 pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     loop {
         let result = start();
-        let Some(patience) = PATIENCE.get().filter(|_| NO_PATIENCE.get() == 0) else { return result };
+        let Some(patience) = PATIENCE.with_borrow(Clone::clone).filter(|_| NO_PATIENCE.get() == 0) else { return result };
         // `WouldBlock` is `EAGAIN`: no process was started.
         if !result.as_ref().is_err_and(|err| err.kind() == std::io::ErrorKind::WouldBlock) {
             PATIENCE.set(Some(Patience { refused_since: None, ..patience }));
@@ -107,8 +128,8 @@ pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> 
             );
             Instant::now()
         });
-        PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience }));
-        if since.elapsed() >= patience.limit {
+        PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience.clone() }));
+        if since.elapsed() >= patience.limit || patience.stop.is_some_and(|stop| stop()) {
             return result;
         }
         std::thread::sleep(START_RETRY);
@@ -261,6 +282,29 @@ mod tests {
         assert_eq!(refused_start(u32::MAX).1, 1, "the limit is used up");
         assert!(refused_start(0).0.is_ok());
         assert!(refused_start(u32::MAX).1 > 1, "a start that worked renews it");
+    }
+
+    /// DEV-2493: a cancelled job waited on for up to 10 minutes.
+    #[test]
+    fn a_stopped_thread_gives_up_but_waits_again_despite_the_stop() {
+        let stopped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let asked = stopped.clone();
+        let _patience = super::StartPatience::up_to_unless(Duration::from_secs(60), move || asked.get());
+        assert_eq!(refused_start(3).1, 4, "it waits until it is stopped");
+        stopped.set(true);
+        let (result, tries) = refused_start(u32::MAX);
+        assert_eq!((result.unwrap_err().raw_os_error(), tries), (Some(libc::EAGAIN), 1));
+        {
+            let _end = super::StartPatience::despite_stop();
+            assert_eq!(refused_start(3).1, 4);
+        }
+        assert_eq!(refused_start(1).1, 1, "the stop counts again");
+    }
+
+    #[test]
+    fn a_thread_without_patience_gets_none_despite_a_stop() {
+        let _end = super::StartPatience::despite_stop();
+        assert_eq!(refused_start(1).1, 1);
     }
 
     #[test]

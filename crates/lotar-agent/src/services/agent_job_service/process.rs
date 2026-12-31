@@ -87,8 +87,11 @@ pub(super) const TERMINATE_GRACE: Duration = Duration::from_secs(5);
 /// Stop a runner and everything it started: SIGTERM, then SIGKILL after
 /// [`TERMINATE_GRACE`] to what is left (DEV-1187), so a process that ignores
 /// SIGTERM doesn't outlive the job or a merge check's lock; also the
-/// processes some CLIs (Codex, Copilot) start in a group of their own.
+/// processes some CLIs (Codex, Copilot) start in a group of their own. The
+/// caller holds the child's lock, which a cancel takes too: it doesn't wait
+/// for a free process to list them (DEV-2493).
 pub(super) fn terminate_child(child: &mut Child) {
+    let _no_wait = crate::utils::spawn::NoStartPatience::new();
     crate::utils::git::stop_process_tree(child, TERMINATE_GRACE);
 }
 

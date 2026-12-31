@@ -180,7 +180,11 @@ pub(super) fn run_job(
     config: ResolvedConfig,
 ) {
     // First, so that it outlives the end rules the guards below may run.
-    let _patience = crate::utils::spawn::StartPatience::up_to(PROCESS_WAIT);
+    // A cancelled job stops waiting, so it frees its slot (DEV-2493).
+    let _patience = {
+        let (job_id, tasks_dir) = (job_id.clone(), tasks_dir.clone());
+        crate::utils::spawn::StartPatience::up_to_unless(PROCESS_WAIT, move || wait_cancelled(&job_id, &tasks_dir))
+    };
     update_job(&job_id, |state| state.worker_running = true);
     let _ends_here = EndsInOwnProcess { tasks_dir: &tasks_dir, ticket_id: &ticket_id };
     let mut slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };

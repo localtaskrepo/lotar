@@ -180,7 +180,9 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         lock_held: false,
         wait_stop: false,
     };
-    let result = merge.land();
+    // A cancelled job's step that found no free process stops the merge, it
+    // hands nothing off (DEV-2493).
+    let result = merge.land().map_err(|stop| if should_stop_job(job_id) { Stop::Cancelled } else { stop });
     // The merge agent takes over: its own runs count from now on.
     if matches!(result, Err(Stop::HandOff(_))) {
         agent_active_jobs::clear_merge_ci_push(tasks_dir, ticket_id);
@@ -893,6 +895,8 @@ impl Merge<'_> {
             }
             return Ok(());
         };
+        // A cancelled job doesn't leave the rebase half done (DEV-2493).
+        let _patience = crate::utils::spawn::StartPatience::despite_stop();
         let conflicts = git(worktree, &["diff", "--name-only", "--diff-filter=U", "-z"]).unwrap_or_default();
         let aborted = git(worktree, &["rebase", "--abort"]).is_ok();
         let state = if aborted { format!("lotar aborted the rebase, `{}` is unchanged", self.branch) } else { "`git rebase --abort` failed too".to_string() };

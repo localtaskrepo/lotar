@@ -368,6 +368,94 @@ fn a_pass_over_the_queue_does_not_wait_for_a_free_process() {
     assert!(pass < PATIENT / 2, "the pass held the job registry for {pass:?}");
 }
 
+/// A job that waits for a free process in its worktree setup, with the rules
+/// `on` of its cancel. The limit refuses every start until the caller sets
+/// the one returned.
+#[cfg(target_os = "macos")]
+fn job_waiting_for_a_free_process(tmp: &std::path::Path, on: &str) -> (std::path::PathBuf, String, libc::rlim_t) {
+    let main = tmp.join("main");
+    let tasks_dir = main.join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        format!("default:\n  project: AJB\nagent:\n  worktree:\n    enabled: true\n    dir: {}\n", tmp.join("trees").display()),
+    )
+    .unwrap();
+    fs::write(tasks_dir.join("automation.yml"), format!("automation:\n  rules:\n    - name: End\n      on:\n        job_cancelled:\n{on}")).unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Waits".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    git_ok(&main, &["init", "--quiet"]);
+    git_ok(&main, &["add", "."]);
+    git_ok(&main, &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "init"]);
+    // SAFETY: test-local overrides (nextest runs each test in its own process).
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.join("queue"));
+        std::env::set_var(crate::trust::TRUST_ALL_ENV, "1");
+    }
+    let before = set_process_limit(1);
+    let job = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap();
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(AgentJobService::get_job(&job.id).unwrap().status, "queued", "it waits in its setup");
+    assert_eq!(AgentJobService::queue_stats().running, 1, "it holds its slot");
+    (tasks_dir, job.id, before)
+}
+
+/// Whether the one job of the test gives its slot back within `limit`.
+#[cfg(target_os = "macos")]
+fn slot_is_free_within(limit: Duration) -> bool {
+    let deadline = Instant::now() + limit;
+    while AgentJobService::queue_stats().running > 0 {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    true
+}
+
+/// DEV-2493: a cancelled job kept its slot for the rest of the 10 minutes it
+/// waits for a free process.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_job_cancelled_while_it_waits_for_a_free_process_frees_its_slot() {
+    let tmp = tempdir().unwrap();
+    let (_, job, before) = job_waiting_for_a_free_process(tmp.path(), "          comment: cancelled\n");
+    AgentJobService::cancel_job(&job).unwrap();
+    let freed = slot_is_free_within(Duration::from_secs(20));
+    set_process_limit(before);
+    assert!(freed, "the cancelled job still holds its slot");
+    assert_eq!(AgentJobService::get_job(&job).unwrap().status, "cancelled");
+}
+
+/// DEV-2493: `lotar agent cancel` in another process leaves a request.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_cancel_from_another_process_ends_the_wait_for_a_free_process() {
+    let tmp = tempdir().unwrap();
+    let (tasks_dir, job, before) = job_waiting_for_a_free_process(tmp.path(), "          comment: cancelled\n");
+    assert!(crate::services::agent_active_jobs::request_cancel(&tasks_dir, &job));
+    let freed = slot_is_free_within(Duration::from_secs(20));
+    set_process_limit(before);
+    assert!(freed, "the cancelled job still holds its slot");
+    assert_eq!(AgentJobService::get_job(&job).unwrap().status, "cancelled", "not failed");
+}
+
+/// DEV-2493: the cancel ends the job's own wait, not its end rules'.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_cancelled_jobs_end_rules_still_wait_for_a_free_process() {
+    let tmp = tempdir().unwrap();
+    let ran = tmp.path().join("ran");
+    let (_, job, before) = job_waiting_for_a_free_process(tmp.path(), &format!("          run: touch {}\n", ran.display()));
+    AgentJobService::cancel_job(&job).unwrap();
+    let freed_early = slot_is_free_within(Duration::from_secs(4));
+    set_process_limit(before);
+    assert!(!freed_early, "the rule's command didn't wait");
+    assert!(slot_is_free_within(Duration::from_secs(60)));
+    assert!(ran.exists(), "the rule's command ran once a process was free");
+}
+
 /// DEV-1091: a job in this process's queue whose provider is full and
 /// whose usage fallback entries are all full too says why each entry
 /// doesn't take it, as the shared queue's `waits_for` does.
