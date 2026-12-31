@@ -248,6 +248,17 @@ impl std::fmt::Display for OpenSessionError {
 }
 
 impl OpenSessionError {
+    /// Whether the user's process limit refused the agent's start (`EAGAIN`). Known by its text only: harnessmux, the
+    /// wrapper and an agent's launcher (Node's `spawn … EAGAIN`) hand the system's error on in their message.
+    fn no_free_process(&self) -> bool {
+        match self {
+            Self::NotResumable(message) | Self::Other(message) => {
+                ["Resource temporarily unavailable", "EAGAIN"].iter().any(|refusal| message.contains(refusal))
+            }
+            Self::StartTimedOut(_) | Self::Local(_) | Self::Stopped => false,
+        }
+    }
+
     /// The failure to count against the session's provider (DEV-1382): the agent's program or socket failing, or its
     /// start outlasting the limit. A session that can only not be resumed, LoTaR's own failures and a cancel don't
     /// count (DEV-1383).
@@ -400,9 +411,41 @@ pub struct Opener<'a> {
     pub note: &'a dyn Fn(String),
 }
 
+/// [`open_session_once`], tried again while the user's process limit refuses the agent's start and this thread's
+/// `StartPatience` lasts, as lotar's own starts are (DEV-2494): no prompt was sent yet. A start still refused then is
+/// [`OpenSessionError::Local`]: the limit says nothing about the provider, and the session stays resumable.
+pub fn open_session(
+    name: &str,
+    agent: &str,
+    cwd: &std::path::Path,
+    table: &harnessmux::AgentTable,
+    profile: &harnessmux::Profile,
+    open: Open,
+    opener: Opener<'_>,
+) -> Result<harnessmux::Session, OpenSessionError> {
+    let mut refused = None;
+    let opened = crate::utils::spawn::start_patiently(agent.as_ref(), || {
+        if refused.is_some() && (opener.stop)() {
+            return Ok(Err(OpenSessionError::Stopped));
+        }
+        match open_session_once(name, agent, cwd, table, profile.clone(), open, opener) {
+            Err(err) if err.no_free_process() => {
+                refused = Some(err.to_string());
+                Err(std::io::ErrorKind::WouldBlock.into())
+            }
+            opened => Ok(opened),
+        }
+    });
+    match opened {
+        Ok(opened) => opened,
+        Err(_) if (opener.stop)() => Err(OpenSessionError::Stopped),
+        Err(err) => Err(OpenSessionError::Local(refused.unwrap_or_else(|| err.to_string()))),
+    }
+}
+
 /// Opens a job's session under `name`, as `open` says, once its last owner let go of it ([`wait_for_owner`]). The
 /// agent's start ends as [`started`] says.
-pub fn open_session(
+fn open_session_once(
     name: &str,
     agent: &str,
     cwd: &std::path::Path,
@@ -931,7 +974,7 @@ mod tests {
         std::fs::write(&script, format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 600\n", pid_file.display())).expect("script");
         let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("gemini") };
         let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "gemini", &detail).expect("table");
-        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER);
+        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, &harnessmux::Profile::default(), Open::New, OPENER);
         assert!(matches!(&hung, Err(OpenSessionError::StartTimedOut(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
         #[cfg(unix)]
         let pid = std::fs::read_to_string(&pid_file).expect("the agent started");
@@ -961,6 +1004,104 @@ done
         with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "claude", &detail).expect("table")
     }
 
+    /// An agent table whose `claude` can't start until `free` exists, as at the user's process limit (DEV-2494): the
+    /// text is what harnessmux and the wrapper report then.
+    #[cfg(unix)]
+    fn refused_claude(dir: &std::path::Path, free: &std::path::Path) -> harnessmux::AgentTable {
+        let table = fake_claude(dir);
+        let script = dir.join("fake-acp.sh");
+        let agent = std::fs::read_to_string(&script).expect("script");
+        let refusal = std::io::Error::from_raw_os_error(libc::EAGAIN);
+        let tries = dir.join("tries");
+        let refuse =
+            format!("echo try >> '{}'\n[ -e '{}' ] || {{ echo \"could not start 'claude': {refusal}\" >&2; exit 1; }}\n", tries.display(), free.display());
+        std::fs::write(&script, refuse + &agent).expect("script");
+        table
+    }
+
+    #[cfg(unix)]
+    fn tries(dir: &std::path::Path) -> usize {
+        std::fs::read_to_string(dir.join("tries")).unwrap_or_default().lines().count()
+    }
+
+    /// DEV-2494: an agent start refused at the process limit failed the job at once, though its setup waits.
+    #[test]
+    #[cfg(unix)]
+    fn a_refused_agent_start_waits_for_a_free_process() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // Short names keep the sockets in the test's folder, not in /tmp, which an agent sandbox refuses.
+        let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&dir.path().join("h"));
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("h")) };
+        let free = dir.path().join("free");
+        let table = refused_claude(dir.path(), &free);
+        let open = |open: Open, opener: Opener<'_>| open_session("s", "claude", dir.path(), &table, &harnessmux::Profile::default(), open, opener);
+
+        // Without patience it fails at once, and the provider isn't blamed.
+        let refused = open(Open::New, OPENER).expect_err("refused");
+        assert!(matches!(&refused, OpenSessionError::Local(message) if message.contains("Resource temporarily unavailable")), "{refused:?}");
+        assert_eq!((refused.provider_failure(), tries(dir.path())), (None, 1));
+
+        // A wait that ended because the job was cancelled is no failure.
+        let cancelled = open(Open::New, Opener { stop: &|| true, ..OPENER });
+        assert!(matches!(cancelled, Err(OpenSessionError::Stopped)), "{:?}", cancelled.err());
+
+        let before = tries(dir.path());
+        let _patience = crate::utils::spawn::StartPatience::up_to(Duration::from_secs(60));
+        let cancelled = open(Open::New, Opener { stop: &|| tries(dir.path()) > before, ..OPENER });
+        assert!(matches!(cancelled, Err(OpenSessionError::Stopped)), "{:?}", cancelled.err());
+
+        // The process gets free after the second refusal of this start.
+        let before = tries(dir.path());
+        let frees = Opener {
+            stop: &|| {
+                if tries(dir.path()) >= before + 2 {
+                    std::fs::write(&free, "").expect("free");
+                }
+                false
+            },
+            ..OPENER
+        };
+        let session = open(Open::New, frees).expect("the session opens once a process is free");
+        assert!(tries(dir.path()) > before + 1);
+        block_on(session.close()).expect("close");
+        block_on_within(Duration::from_secs(10), session.wait_finished()).expect("the session finished");
+    }
+
+    /// DEV-2494, with the system's own refusal. macOS only: Linux counts threads too.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn an_agent_start_waits_at_the_users_process_limit() {
+        fn set_process_limit(soft: libc::rlim_t) -> libc::rlim_t {
+            let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            // SAFETY: both calls only use the struct above, which outlives them.
+            unsafe {
+                assert_eq!(libc::getrlimit(libc::RLIMIT_NPROC, &raw mut limit), 0);
+                let before = std::mem::replace(&mut limit.rlim_cur, soft);
+                assert_eq!(libc::setrlimit(libc::RLIMIT_NPROC, &raw const limit), 0);
+                before
+            }
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        // Short names keep the sockets in the test's folder, not in /tmp, which an agent sandbox refuses.
+        let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&dir.path().join("h"));
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("h")) };
+        let table = fake_claude(dir.path());
+        let _patience = crate::utils::spawn::StartPatience::up_to(Duration::from_secs(60));
+        let before = set_process_limit(1);
+        let freed = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1500));
+            set_process_limit(before);
+        });
+        let session = open_session("s", "claude", dir.path(), &table, &harnessmux::Profile::default(), Open::New, OPENER);
+        let waited = freed.is_finished();
+        freed.join().expect("limit reset");
+        let session = session.expect("the session opens once a process is free");
+        assert!(waited, "the limit refused no start");
+        block_on(session.close()).expect("close");
+    }
+
     /// DEV-1423: a session that ended without a job ending it (idle TTL, agent exit) leaves this process's own
     /// sessions at the next start, with its event buffer, instead of staying for the life of the server.
     #[test]
@@ -970,7 +1111,7 @@ done
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
         let table = fake_claude(dir.path());
-        let open = |name: &str| open_session(name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER).expect("session");
+        let open = |name: &str| open_session(name, "claude", dir.path(), &table, &harnessmux::Profile::default(), Open::New, OPENER).expect("session");
         let owned = || OWNED.lock().expect("owned").keys().cloned().collect::<std::collections::BTreeSet<_>>();
 
         let first = open("lotar-DEV-1423-first");
@@ -1000,7 +1141,7 @@ done
         let notes = Mutex::new(Vec::new());
         let note = |line: String| notes.lock().expect("notes").push(line);
         let open = |open: Open| {
-            open_session(name, "claude", dir.path(), &table, harnessmux::Profile::default(), open, Opener { stop: &|| false, note: &note })
+            open_session(name, "claude", dir.path(), &table, &harnessmux::Profile::default(), open, Opener { stop: &|| false, note: &note })
                 .unwrap_or_else(|err| panic!("the session opens once its owner lets go: {err}"))
         };
         // Forgotten here, the session's owner task runs on as one in another process does.
@@ -1030,7 +1171,7 @@ done
         registry().save(&record).expect("save");
         let table = harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table");
         let opener = Opener { stop: &|| true, ..OPENER };
-        let opened = open_session(&record.name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::Resume, opener);
+        let opened = open_session(&record.name, "claude", dir.path(), &table, &harnessmux::Profile::default(), Open::Resume, opener);
         assert!(matches!(opened, Err(OpenSessionError::Stopped)));
     }
 
@@ -1062,7 +1203,7 @@ done
         record.state = harnessmux::SessionState::Running;
         registry().save(&record).expect("save");
         let table = harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table");
-        let Err(err) = open_session(&record.name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER) else {
+        let Err(err) = open_session(&record.name, "claude", dir.path(), &table, &harnessmux::Profile::default(), Open::New, OPENER) else {
             panic!("the session is in use");
         };
         assert!(matches!(&err, OpenSessionError::Local(msg) if msg.contains("is in use by process 1")), "{err:?}");
@@ -1305,7 +1446,7 @@ done
                 record.agent_session_asked = asked.map(str::to_string);
                 record.state = harnessmux::SessionState::Idle;
                 registry().save(&record).expect("save");
-                let session = open_session(&name, agent, dir.path(), &table, job.clone(), open, OPENER).unwrap_or_else(|err| panic!("{agent} {open:?}: {err}"));
+                let session = open_session(&name, agent, dir.path(), &table, &job, open, OPENER).unwrap_or_else(|err| panic!("{agent} {open:?}: {err}"));
                 let expected = if agent == "claude" { &bans } else { &harnessmux::Rules::default() };
                 assert_eq!(&registry().load(&name).expect("record").profile.rules, expected, "{agent} thread {thread:?} asked {asked:?} {open:?}");
                 block_on(session.close()).expect("close");

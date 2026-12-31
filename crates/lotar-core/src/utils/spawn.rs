@@ -21,6 +21,12 @@ use std::time::{Duration, Instant};
 /// How long a refused start waits before it is tried again.
 const START_RETRY: Duration = if cfg!(test) { Duration::from_millis(10) } else { Duration::from_secs(1) };
 
+/// How long a job waits for a free process when the user's process limit is
+/// reached: its worktree setup, its agent's start, its merge steps and its end
+/// rules' commands failed within milliseconds, and each such job used up a
+/// step of a retry chain (DEV-2486, DEV-2494).
+pub const PROCESS_WAIT: Duration = Duration::from_secs(10 * 60);
+
 #[derive(Clone, Copy)]
 struct Patience {
     limit: Duration,
@@ -81,8 +87,9 @@ impl Drop for NoStartPatience {
 }
 
 /// Runs `start` again while the system has no process to spare and this
-/// thread's [`StartPatience`] lasts.
-fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+/// thread's [`StartPatience`] lasts. For a process another library starts;
+/// lotar's own go through [`spawn`].
+pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     loop {
         let result = start();
         let Some(patience) = PATIENCE.get().filter(|_| NO_PATIENCE.get() == 0) else { return result };

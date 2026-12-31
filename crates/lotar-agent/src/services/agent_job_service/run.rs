@@ -164,12 +164,6 @@ fn take_threads_provider(
     ThreadsProvider::Taken(provider)
 }
 
-/// How long a job waits for a free process when the user's process limit is
-/// reached: its worktree setup, its merge steps and its end rules' commands
-/// failed within milliseconds, and each such job used up a step of a retry
-/// chain (DEV-2486).
-const PROCESS_WAIT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
-
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,

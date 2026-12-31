@@ -560,6 +560,8 @@ pub(super) fn finish_orphaned_job(
     config: &ResolvedConfig,
     last_step: Option<&str>,
 ) {
+    // First, so that it outlives the end rules the slot's guard may run.
+    let _patience = crate::utils::spawn::StartPatience::up_to(PROCESS_WAIT);
     let job_id = job.job_id.as_str();
     let _slot = RunningJobSlot { job_id, ticket_id, tasks_dir, started: jiff::Timestamp::now() };
     // Its process exited during the worktree setup, before any runner (DEV-598).
@@ -714,7 +716,7 @@ pub fn resume_session_to_end(
                 });
             },
         };
-        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, Open::Follow, opener)
+        crate::services::agent_runner::open_session(name, agent, &cwd, &table, &profile, Open::Follow, opener)
             .map_err(|err| LoTaRError::ValidationError(err.to_string()))
     })();
     let session = match session {

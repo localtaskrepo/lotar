@@ -15,6 +15,7 @@ use crate::services::provider_registry::ProviderRegistry;
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::utils::git::{GIT_RETRY_TIMEOUT, GitCommand, clear_repository_env, verified_common_dir};
+use crate::utils::spawn::PROCESS_WAIT;
 use crate::utils::time::{self, Rfc3339};
 use crate::workspace::TasksDirectoryResolver;
 use jiff::SignedDuration;

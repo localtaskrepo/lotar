@@ -243,8 +243,9 @@ fn main() {
 
     #[cfg(unix)]
     let parent = std::os::unix::process::parent_id();
-    #[expect(clippy::disallowed_methods, reason = "this process starts one child, from its only thread (DEV-2319)")]
-    let mut child = match cmd.spawn() {
+    // A job's own command waits for a free process here. A session's agent doesn't: lotar starts its wrapper again (DEV-2494).
+    let _patience = cfg.session.is_none().then(|| lotar::utils::spawn::StartPatience::up_to(lotar::utils::spawn::PROCESS_WAIT));
+    let mut child = match lotar::utils::spawn::spawn(&mut cmd) {
         Ok(child) => child,
         Err(err) => {
             eprintln!("lotar-agent-wrapper: {}", start_failure(&cfg.child_program, &cmd.get_program().to_string_lossy(), &err));

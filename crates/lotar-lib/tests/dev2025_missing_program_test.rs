@@ -29,6 +29,32 @@ fn the_wrapper_names_a_program_it_cannot_start() {
     assert_eq!(wrapper_run(plain), (Some(1), denied));
 }
 
+/// DEV-2494: a job's command refused at the user's process limit (macOS: os error 35) failed the job at once. macOS
+/// only: Linux counts threads too.
+#[cfg(target_vendor = "apple")]
+#[test]
+fn the_wrapper_waits_for_a_free_process_for_a_jobs_command() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::CommandExt;
+    let mut wrapper = Command::new(common::workspace_bin("lotar-agent-wrapper"));
+    wrapper.args(["--job-id", "job-1", "--", "/usr/bin/true"]).stderr(std::process::Stdio::piped());
+    // SAFETY: only async-signal-safe calls between fork and exec.
+    unsafe {
+        wrapper.pre_exec(|| {
+            let limit = libc::rlimit { rlim_cur: 1, rlim_max: 1 };
+            if libc::setrlimit(libc::RLIMIT_NPROC, &raw const limit) == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+        });
+    }
+    let mut wrapper = wrapper.spawn().unwrap();
+    let mut said = String::new();
+    BufReader::new(wrapper.stderr.take().unwrap()).read_line(&mut said).unwrap();
+    let ended = wrapper.try_wait().unwrap();
+    wrapper.kill().unwrap();
+    wrapper.wait().unwrap();
+    assert!(said.contains("No free process to start /usr/bin/true"), "{said}");
+    assert_eq!(ended, None);
+}
+
 #[test]
 fn a_job_with_a_missing_program_fails_and_names_it() {
     let fixtures = TestFixtures::new();

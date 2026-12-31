@@ -973,7 +973,7 @@ fn headless_job_to_take_over(fixture: &Fixture, job_id: &str, env: &[(&str, &str
         "claude",
         &worktree,
         &table,
-        session_profile(&profile, std::collections::HashMap::new()).expect("profile"),
+        &session_profile(&profile, std::collections::HashMap::new()).expect("profile"),
         Open::New,
         Opener { stop: &|| false, note: &|_| {} },
     )
