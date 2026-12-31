@@ -182,6 +182,10 @@ fn earlier_paths(tasks_rel: &Path, file: &Path, id: &str, task: &Task, files_by_
     paths
 }
 
+/// The commits one `git log` is asked about by hash: Windows allows a command
+/// line of 32,767 characters.
+const MAX_COMMITS_PER_CALL: usize = 500;
+
 impl GitHistory {
     pub fn list_activity_feed(
         repo_root: &Path,
@@ -195,47 +199,47 @@ impl GitHistory {
         let tasks_tracked = Self::tasks_are_tracked(repo_root, tasks_rel);
         let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
         let project_filter = project.as_deref();
-        let path_filters = if tasks_tracked { vec![Self::project_pathspec(tasks_rel, project_filter)] } else { Vec::new() };
         let mut feed = if tasks_tracked {
-            Self::newest_tracked_activity(repo_root, tasks_rel, since, until, project_filter, limit, &path_filters)?
+            // One `git cat-file --batch` process serves every blob in the window
+            // instead of two `git show` spawns per (commit, file) (DEV-292).
+            let mut blobs = BlobBatch::spawn(repo_root).ok();
+            Self::newest_tracked_activity(repo_root, tasks_rel, since, until, project_filter, limit, &mut blobs)?
         } else {
             // Untracked history comes from the files; commits only name the
             // entries, so the newest `limit` of them are enough.
-            let commits = Self::collect_commits(repo_root, since, until, 0..limit, &path_filters, false)?;
+            let mut commits = Self::commits_by_date(repo_root, since, until, &[])?;
+            commits.truncate(limit);
             Self::build_untracked_activity_feed(&tasks_root_abs, tasks_rel, commits, since, until, project_filter)?
         };
         feed.truncate(limit);
         Ok(feed)
     }
 
-    /// The newest `limit` feed items of tracked tickets: the window's commits
-    /// in pages from the newest, so a small limit reads few ticket files
-    /// instead of every commit of the window (DEV-1338).
-    fn newest_tracked_activity(
+    /// The newest `limit` feed items of tracked tickets: the files of the
+    /// window's commits in pages from the newest, so a small limit reads few
+    /// ticket files instead of every commit of the window (DEV-1338).
+    pub(super) fn newest_tracked_activity(
         repo_root: &Path,
         tasks_rel: &Path,
         since: Timestamp,
         until: Timestamp,
         project_filter: Option<&str>,
         limit: usize,
-        path_filters: &[PathBuf],
+        blobs: &mut Option<BlobBatch>,
     ) -> Result<Vec<ActivityFeedItem>, String> {
-        // One `git cat-file --batch` process serves every blob in the window
-        // instead of two `git show` spawns per (commit, file) (DEV-292).
-        let mut blobs = BlobBatch::spawn(repo_root).ok();
+        let pathspec = Self::project_pathspec(tasks_rel, project_filter);
+        let mut commits = Self::commits_by_date(repo_root, since, until, std::slice::from_ref(&pathspec))?;
+        // A move into a project also changes the file it left in another one (DEV-1994).
+        let files_in = if project_filter.is_some() { Vec::new() } else { vec![pathspec] };
         let mut feed = Vec::new();
-        let mut page = 0..limit.max(50);
-        loop {
-            let commits = Self::collect_commits(repo_root, since, until, page.clone(), path_filters, project_filter.is_some())?;
-            let last_page = commits.len() < page.len();
-            Self::add_tracked_activity(&mut feed, limit, repo_root, tasks_rel, commits, project_filter, &mut blobs)?;
-            if last_page || feed.len() >= limit {
-                break;
-            }
-            page = page.end..page.end + page.len() * 2;
+        let mut page = limit.clamp(50, MAX_COMMITS_PER_CALL);
+        while !commits.is_empty() && feed.len() < limit {
+            let older = commits.split_off(page.min(commits.len()));
+            Self::add_changed_files(repo_root, &mut commits, &files_in)?;
+            Self::add_tracked_activity(&mut feed, limit, repo_root, tasks_rel, commits, project_filter, blobs)?;
+            commits = older;
+            page = (page * 2).min(MAX_COMMITS_PER_CALL);
         }
-        // Stable: commits of the same second keep git's order, newest first.
-        feed.sort_by_key(|item| std::cmp::Reverse(item.date));
         Ok(feed)
     }
 
@@ -249,60 +253,55 @@ impl GitHistory {
         }
     }
 
-    /// The commits touching `path_filters`, with the files they changed there,
-    /// or everywhere with `all_files`: a move into a project also changes the
-    /// file it left in another one (DEV-1994).
-    pub(super) fn collect_commits(
-        repo_root: &Path,
-        since: Timestamp,
-        until: Timestamp,
-        page: std::ops::Range<usize>,
-        path_filters: &[PathBuf],
-        all_files: bool,
-    ) -> Result<Vec<ParsedCommit>, String> {
-        // Without `--no-renames` git leaves out the old path of a renamed file.
-        let mut file_options = vec!["--name-only", "--no-renames"];
-        if all_files {
-            file_options.push("--full-diff");
-        }
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), true, &file_options, Some(page), path_filters)?;
-
-        let mut commits: Vec<ParsedCommit> = Vec::new();
-        let mut current: Option<ParsedCommit> = None;
-        for line in stdout.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                if let Some(commit) = current.take() {
-                    commits.push(commit);
-                }
-                continue;
-            }
-            if trimmed.contains('\u{0000}') {
-                if let Some(commit) = current.take() {
-                    commits.push(commit);
-                }
-                let Some(header) = Self::parse_commit_header(trimmed) else {
-                    continue;
-                };
-                let Some(message) = header.message else {
-                    continue;
-                };
-                current = Some(ParsedCommit { sha: header.sha, author: header.author, email: header.email, date: header.date, message, files: Vec::new() });
-                continue;
-            }
-            if let Some(commit) = current.as_mut() {
-                commit.files.push(PathBuf::from(trimmed));
-            }
-        }
-        if let Some(commit) = current.take() {
-            commits.push(commit);
-        }
+    /// The commits touching `path_filters`, newest first, without their files.
+    /// Git lists a commit before its parent, even one with a later date (a
+    /// clock was off), so the whole window is sorted (DEV-2445); commits of
+    /// the same second keep git's order.
+    fn commits_by_date(repo_root: &Path, since: Timestamp, until: Timestamp, path_filters: &[PathBuf]) -> Result<Vec<ParsedCommit>, String> {
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), true, &[], path_filters)?;
+        let mut commits: Vec<ParsedCommit> = stdout
+            .lines()
+            .filter_map(Self::parse_commit_header)
+            .filter_map(|header| {
+                Some(ParsedCommit {
+                    sha: header.sha,
+                    author: header.author,
+                    email: header.email,
+                    date: header.date,
+                    message: header.message?,
+                    files: Vec::new(),
+                })
+            })
+            .collect();
+        commits.sort_by_key(|commit| std::cmp::Reverse(commit.date));
         Ok(commits)
     }
 
-    /// Appends the items of `commits`, newest first as git lists them, a
-    /// commit's own by ticket ID from the last, until `feed` holds the newest
-    /// `limit` items. Tickets after that are not read (DEV-2445).
+    /// Fills in the files `commits` changed in `path_filters`, or everywhere
+    /// without one; at most [`MAX_COMMITS_PER_CALL`] commits.
+    fn add_changed_files(repo_root: &Path, commits: &mut [ParsedCommit], path_filters: &[PathBuf]) -> Result<(), String> {
+        // Without `--no-renames` git leaves out the old path of a renamed file.
+        let mut options = vec!["--no-walk=unsorted", "--name-only", "--no-renames"];
+        options.extend(commits.iter().map(|commit| commit.sha.as_str()));
+        let stdout = Self::run_git_log(repo_root, None, None, false, &options, path_filters)?;
+        let mut files: HashMap<String, Vec<PathBuf>> = HashMap::new();
+        let mut sha = String::new();
+        for line in stdout.lines().map(str::trim).filter(|line| !line.is_empty()) {
+            if let Some(header) = Self::parse_commit_header(line) {
+                sha = header.sha;
+            } else {
+                files.entry(sha.clone()).or_default().push(PathBuf::from(line));
+            }
+        }
+        for commit in commits {
+            commit.files = files.remove(&commit.sha).unwrap_or_default();
+        }
+        Ok(())
+    }
+
+    /// Appends the items of `commits`, newest first, a commit's own by ticket
+    /// ID from the last, until `feed` holds `limit` items. Tickets after that
+    /// are not read (DEV-2445).
     pub(super) fn add_tracked_activity(
         feed: &mut Vec<ActivityFeedItem>,
         limit: usize,
@@ -329,14 +328,9 @@ impl GitHistory {
                     files_by_id.entry(id).or_default().push(file);
                 }
             }
-            // An older commit can carry a later date than one listed before it,
-            // and then comes first in the sorted feed: only items that stay
-            // ahead of this commit's use up its share of `limit`.
-            let ahead = feed.iter().filter(|item| item.date >= commit.date).count();
-            let full = feed.len() + limit.saturating_sub(ahead);
             let parent = format!("{}^", commit.sha);
             for task_id in shown_ids.iter().rev() {
-                if feed.len() >= full {
+                if feed.len() >= limit {
                     break;
                 }
                 let mut item: Option<ActivityFeedItem> = None;
@@ -571,7 +565,7 @@ impl GitHistory {
         let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
         let scope = Self::project_pathspec(tasks_rel, project.as_deref());
 
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &["--name-only"], None, &[tasks_rel.to_path_buf()])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &["--name-only"], &[tasks_rel.to_path_buf()])?;
 
         let mut summaries: HashMap<String, ChangedTaskSummary> = HashMap::new();
         let mut current_commit: Option<(String, String, String, Timestamp)> = None; // (sha, author, email, date)
@@ -646,7 +640,7 @@ impl GitHistory {
     ) -> Result<Vec<AuthorActivity>, String> {
         let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
         let pathspec = Self::project_pathspec(tasks_rel, project.as_deref());
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &[], None, &[pathspec])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &[], &[pathspec])?;
 
         let mut map: HashMap<(String, String), AuthorActivity> = HashMap::new();
         for line in stdout.lines() {
@@ -701,7 +695,7 @@ impl GitHistory {
         let file_options: &[&str] = if matches!(group_by, GroupBy::Project) { &["--name-only"] } else { &[] };
         let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
         let pathspec = Self::project_pathspec(tasks_rel, project.as_deref());
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, file_options, None, &[pathspec])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, file_options, &[pathspec])?;
         let mut commits = Vec::new();
         let mut current: Option<CommitHeader> = None;
         for line in stdout.lines().map(str::trim) {

@@ -115,7 +115,6 @@ impl GitHistory {
         until: Option<Timestamp>,
         with_message: bool,
         file_options: &[&str],
-        page: Option<std::ops::Range<usize>>,
         pathspecs: &[PathBuf],
     ) -> Result<String, String> {
         let mut cmd = crate::utils::git::git_command(repo_root);
@@ -128,10 +127,6 @@ impl GitHistory {
         }
         if let Some(u) = until {
             cmd.arg(format!("--until={}", u.to_rfc3339()));
-        }
-        if let Some(page) = page {
-            cmd.arg(format!("--skip={}", page.start));
-            cmd.arg(format!("--max-count={}", page.len()));
         }
         cmd.args(file_options);
         if with_message {

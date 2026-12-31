@@ -1,11 +1,11 @@
 title: 'Automation: ${{...}} in set.custom_fields and in tags is saved as literal text, and config validate does not warn'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T02:47:53.762239+00:00
-modified: 2026-12-31T03:13:12.562512+00:00
+modified: 2026-12-31T03:21:45.874600+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -52,8 +52,35 @@ comments:
       result: not_run
       reason: no browser starts here; it uses the same simulate code
     next: review; the merge's full suite covers the 5 tests that failed here
+- date: 2026-12-31T03:21:34.230535+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `da5714a6c` against main, DEV-2448, DEV-2450 and `docs/help/automation.md`. No blockers or follow-ups. Confirmed all five new regression tests failed before the fix.
+    - Checked `automation_service.rs` and `automation_variable_names.rs` through apply, preview, validation and answer options. Empty sprint entries now skip as requested. Use `@active` for the active sprint.
+    - Scratch CLI saved `origin: ann` and `from-Todo`. Both `config validate` and `verify` warned about `previous.statuss`.
+    - Chromium **Try it** filled in a custom field and a tag from a title containing a comma. It kept `${{previous.status}}` with the warning. Both targeted tests in `ui.automation.smoke.spec.ts` passed.
+    - All 398 selected Rust tests passed, including the five earlier failures. Lint passed including workflow checks. Worktree clean.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-lib --no-fail-fast -E 'test(/automation|template|dev2449|question|cancel_stops_commands|run_timeout_stops/)'
+      result: passed
+      reason: 398 passed, including the five previous failures
+    - command: CLI reproduction and Chromium Try it
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge checks
+  job: job-20261231T031329.774Z-54
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc6e45300ae7eab681f7067484f9d51f136d571654d180f696a1b8a17388fee7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8965eac6d3646a4fa4c91c6583f175bef2b7e0d3ba4e7de3da7683f38172b753
 description: |-
   An automation rule that sets a custom field or a tag from a template saves the template text itself on the ticket. `lotar config validate` finds nothing wrong. `docs/help/automation.md` ("Template variables") says `${{key}}` works in `run`, `comment` "and other string-valued action fields", and "Validation" promises a warning for a misspelled variable in `set`.
 
@@ -149,4 +176,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-31T03:15:05.888309+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8965eac6d3646a4fa4c91c6583f175bef2b7e0d3ba4e7de3da7683f38172b753
+- at: 2026-12-31T03:21:44.836279+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T03:21:45.874600+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

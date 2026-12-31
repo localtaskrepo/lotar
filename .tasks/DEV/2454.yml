@@ -1,14 +1,17 @@
 title: 'Automation: a run command that can''t start fails with ''No such file or directory'' and doesn''t name the program or the missing cwd'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T03:11:57.134326+00:00
-modified: 2026-12-31T03:12:47.909234+00:00
+modified: 2026-12-31T03:15:05.069174+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2453
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9508496ab4eb9253bc06a278e5df3b4e85fa2d97826c9a36e4aaff1be976259
 description: |-
   When a rule's `run` command can't start, lotar's message doesn't say what is missing. A misspelled program and a missing `cwd` folder give the same text, so the reader has to guess:
 
@@ -50,9 +53,32 @@ description: |-
   - [ ] A test fails before the fix and covers the missing program, the missing folder and `wait: false`.
 tags:
 - automation
+- spare
 history:
 - at: 2026-12-31T03:12:47.909234+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-31T03:14:34.881190+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation
+    new: automation, spare
+- at: 2026-12-31T03:14:35.524650+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T03:15:00.085701+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T03:15:05.069174+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9508496ab4eb9253bc06a278e5df3b4e85fa2d97826c9a36e4aaff1be976259

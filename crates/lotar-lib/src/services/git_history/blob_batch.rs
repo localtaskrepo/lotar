@@ -178,17 +178,19 @@ mod blob_batch_tests {
         assert!(marker.exists(), "the batch process was killed before it read the end of its input");
     }
 
+    fn git(root: &Path, args: &[&str], date: &str) {
+        let mut command = Command::new("git");
+        command.env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env("GIT_COMMITTER_DATE", date).current_dir(root);
+        let output = command.args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]).args(args).output().expect("git");
+        assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+
     /// A repository of two commits with tickets DEV-10 to DEV-49: `add` creates
     /// them, `bulk` gives each a status change, but those ending in 9 only a
     /// new title without a history entry. `bulk_date` is the date of `bulk`.
     fn bulk_repo(bulk_date: &str) -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("temp dir");
-        let git = |args: &[&str], date: &str| {
-            let mut command = Command::new("git");
-            command.env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env("GIT_COMMITTER_DATE", date).current_dir(dir.path());
-            let output = command.args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]).args(args).output().expect("git");
-            assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
-        };
+        let git = |args: &[&str], date: &str| git(dir.path(), args, date);
         let tickets = dir.path().join(".tasks/DEV");
         std::fs::create_dir_all(&tickets).expect("tickets");
         let entry = |at: &str, new: &str| format!("- at: {at}\n  changes:\n  - field: status\n    new: {new}\n");
@@ -214,12 +216,8 @@ mod blob_batch_tests {
         command.arg("-c").arg("tee reads | git cat-file --batch").env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").current_dir(root);
         let mut blobs = Some(BlobBatch::spawn_within(&mut command, Duration::from_secs(60)).expect("spawn"));
         let window = ["2025-01-01T00:00:00Z", "2027-01-01T00:00:00Z"].map(|at| time::parse_rfc3339(at).expect("time"));
-        let commits = GitHistory::collect_commits(root, window[0], window[1], 0..50, &[], false).expect("commits");
-        let mut feed = Vec::new();
-        GitHistory::add_tracked_activity(&mut feed, limit, root, Path::new(".tasks"), commits, None, &mut blobs).expect("feed");
+        let feed = GitHistory::newest_tracked_activity(root, Path::new(".tasks"), window[0], window[1], None, limit, &mut blobs).expect("feed");
         drop(blobs);
-        feed.sort_by_key(|item| std::cmp::Reverse(item.date));
-        feed.truncate(limit);
         let mut reads: Vec<String> = Vec::new();
         for line in std::fs::read_to_string(&log).expect("reads").lines() {
             let name = line.rsplit('/').next().unwrap_or_default().trim_end_matches(".yml").to_string();
@@ -242,7 +240,7 @@ mod blob_batch_tests {
 
     /// Every limit answers the start of the whole feed, also when it falls
     /// inside a commit, and when `add` is dated after its child `bulk` and so
-    /// comes first (DEV-2445).
+    /// comes first, also from behind a page of newer commits (DEV-2445).
     #[test]
     fn a_limit_answers_the_start_of_the_whole_feed() {
         let repo = bulk_repo("2026-01-03T00:00:00Z");
@@ -252,10 +250,16 @@ mod blob_batch_tests {
             assert_eq!(feed_and_reads(repo.path(), limit).0, all[..limit], "limit {limit}");
         }
 
-        let repo = bulk_repo("2026-01-01T18:00:00Z");
+        let older_child = "2026-01-01T18:00:00Z";
+        let repo = bulk_repo(older_child);
+        for number in 0..55 {
+            std::fs::write(repo.path().join(".tasks/config.yml"), format!("# {number}\n")).expect("config");
+            git(repo.path(), &["add", ".tasks"], older_child);
+            git(repo.path(), &["commit", "-qm", "config"], older_child);
+        }
         let (all, _) = feed_and_reads(repo.path(), 1000);
         assert_eq!(all[0], "add DEV-49");
-        for limit in [37, 40, 60] {
+        for limit in [5, 36, 37, 40, 60] {
             assert_eq!(feed_and_reads(repo.path(), limit).0, all[..limit], "limit {limit}, older child");
         }
     }

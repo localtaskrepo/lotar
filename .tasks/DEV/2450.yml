@@ -1,11 +1,11 @@
 title: 'Automation: one unreadable rule also turns off valid rules with a bare number, such as add: { sprint: 1 }'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-31T02:47:58.307681+00:00
-modified: 2026-12-31T03:11:27.367443+00:00
+modified: 2026-12-31T03:19:48.410935+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -20,8 +20,36 @@ comments:
     - `automation_service.rs`: `SetPlan` has no lifetime and no `labels` field any more (`tags` holds either); `add`/`remove` go through the new `expand_tag_action`, and `apply_tag_actions` takes the filled-in actions.
     - `automation_variable_names.rs` also reads `add`/`remove`.
     - The automation `types.rs` is untouched.
+- date: 2026-12-31T03:14:32.643345+00:00
+  author: claude
+  text: |-
+    A broken automation rule no longer turns off valid rules with a bare number; only the broken rule is skipped.
+
+    - **Fix:** `parse_lenient` in `crates/lotar-agent/src/automation/persistence.rs` now reads the rules from the file's text, as the strict read does, and passes over only the ones that don't parse. `release: 1.0` stays `1.0`, and anchors from elsewhere in the file work, also from a skipped rule.
+    - **Tests:** two new ones, both failed before the fix: the five values from the ticket between two broken rules (both file forms), and anchors.
+    - **Run end to end** in a scratch project: `add: { sprint: 1 }` and `effort: 5` were applied beside a broken rule as they are alone; `lotar config validate` still fails on the file. The strict read is unchanged.
+    - **Also changed:** the skip warning now says where the problem is (`automation.rules[1]: … at line 8 column 7`), and names a broken rule whose name is a bare number.
+    - **2 tests fail in this sandbox:** `run_timeout_stops_nested_process_groups` calls `ps`, which is refused here. `cancel_stops_commands_the_agent_started_in_their_own_session` finds child processes; lotar uses `ps` for that (`git.rs:550`), so probably the same cause. I didn't run them without my change.
+    - No conflict with main. Not committed here (signing is refused); lotar commits when the job ends.
+  report:
+    checks:
+    - command: 'cargo nextest run (lotar, lotar-lib, lotar-agent: automation + trust)'
+      result: failed
+      reason: 348 of 350 passed; the 2 failures are listed in the comment
+    - command: lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's folders
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review; rerun the 2 failed tests outside the sandbox
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A413b996c0ffd0a329371f44e65774d301baa59c76e0a47f73bf887cb1bc1b009
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab8b3c29018994abdf04af7c0e0505f76833be2bdb0687d1dcd26ee97f83a537
 description: |-
   When one automation rule can't be read, lotar says the other rules still run. But a valid rule with a bare number, such as `add: { sprint: 1 }` or `set: { effort: 5 }`, is then skipped too. The rule worked until the other one broke, for example through a typo or a key only a newer lotar knows. lotar does print a warning for each skipped rule.
 
@@ -60,11 +88,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: each of the five values above, in a file with a broken rule.
-  - [ ] A rule that is valid in a file of valid rules also runs, with the same values, beside a rule that can't be read. The text is kept as written: `release: 1.0` stays `1.0`, not `1`.
-  - [ ] Rules that use a YAML anchor from elsewhere in the file still work.
-  - [ ] Only the broken rule is named as skipped, with its own position and name.
-  - [ ] `lotar config validate` still fails on the file, and what it refuses doesn't change.
+  - [x] A failing test first: each of the five values above, in a file with a broken rule.
+  - [x] A rule that is valid in a file of valid rules also runs, with the same values, beside a rule that can't be read. The text is kept as written: `release: 1.0` stays `1.0`, not `1`.
+  - [x] Rules that use a YAML anchor from elsewhere in the file still work.
+  - [x] Only the broken rule is named as skipped, with its own position and name.
+  - [x] `lotar config validate` still fails on the file, and what it refuses doesn't change.
 tags:
 - spare
 history:
@@ -100,3 +128,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2449"]}'
+- at: 2026-12-31T03:14:32.376887+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-31T03:14:50.829126+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T03:19:48.410935+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab8b3c29018994abdf04af7c0e0505f76833be2bdb0687d1dcd26ee97f83a537
+fix_provider: claude
