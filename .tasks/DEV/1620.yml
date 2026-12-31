@@ -1,11 +1,11 @@
 title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-30T20:48:14.677707+00:00
+modified: 2026-12-31T17:02:04.895942+00:00
 due_date: 2026-12-31T17:00:00+00:00
 relationships:
   depends_on:
@@ -115,11 +115,15 @@ comments:
       result: not_run
       reason: installed next.109 lacks DEV-2440
     next: 'After 2026-12-31 09:00 PST: confirm the installed next build contains 8cf16af4a and the server on 19305 was restarted on it, then time both requests five times each at load about 40'
+- date: 2026-12-31T17:01:52.600916+00:00
+  author: claude
+  text: 'Stalled since 2026-12-30T20:48Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf8c8880df1c1cdd042c6721d68f5665c5febc88637b3cfedaea91f8a58a026
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6ad68ee12d0b0e976c418ceaf5c5a3f503c3ea935f908df323a24ef72bc1114
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcf5bb5649ef903d97e23ef00b1bbc77e40554a728d7fd115defd00fc330716c
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -133,8 +137,6 @@ description: |-
   - [x] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
   - [ ] Both requests, five times each with curl against port 19305 at load about 40, answer in under 300 ms; the times are in a comment here.
   - [x] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
-tags:
-- waits
 history:
 - at: 2026-12-30T18:10:54.885402+00:00
   actor: claude
@@ -291,4 +293,21 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-31T17:01:50.901928+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-31T17:01:51.250380+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-31T17:02:04.895942+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcf5bb5649ef903d97e23ef00b1bbc77e40554a728d7fd115defd00fc330716c
 fix_provider: claude

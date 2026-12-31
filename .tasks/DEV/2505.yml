@@ -1,0 +1,58 @@
+title: 'Refactor: one typed wait reason per queue entry in entries_waits'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-31T17:06:23.875542+00:00
+modified: 2026-12-31T17:06:25.380268+00:00
+effort: 4.97pt
+relationships:
+  related:
+  - DEV-1765
+  - DEV-2152
+references:
+- code: crates/lotar-agent/src/services/agent_queue_service.rs#2162-2350
+- code: crates/lotar-agent/src/services/agent_queue_service.rs#3299-3480
+description: |-
+  `entries_waits` tells the owner why each queued agent job waits, and it works that reason out by hand, apart from the code that really decides. The two can disagree, and most changes to one have needed the same change in the other.
+
+  ## Found
+  - `entries_waits`, `crates/lotar-agent/src/services/agent_queue_service.rs:2162-2350`: 189 lines, about 62 branches, nested up to 9 deep. 33 commits touched it in 90 days (8 in the last 14); 20 of them also changed the deciding code. The file has 157 commits in 90 days and 9431 lines.
+  - The deciding code is `Round::decide`, `waits_unrouted`, `claim_tries` and `claim_place` (`:3299-3480`, split out in DEV-1765). DEV-1765 left sharing a typed wait reason for later.
+  - Differences seen by reading the code, not by running it:
+    - `retry_waits` is checked after the usage pauses in the listing, but before routing in `decide`.
+    - A running job is matched by the exact ticket ID in the listing, by `aliases_match` in `decide`.
+    - A thread hold comes from `entry.held_by` in the listing, from `recent_thread_hold` in `decide`.
+    - The check lock comes before the merge slot in the listing, after it in `decide`.
+
+  ## Scope
+  - Move the reason for one entry into its own function that returns a typed wait reason (an enum), and turn that enum into text in one place.
+  - Keep the listing's order and its text exactly as they are. If one of the differences above shows the owner a wrong reason, file a bug for it; don't fix it here.
+  - The listing must stay read-only: it claims no probe, wakes no host and doesn't join the check-lock line.
+  - Out of scope: `Round::decide` itself.
+
+  ## Done when
+  - [ ] A test covers each wait reason the listing can give; missing ones are added first, against the old code
+  - [ ] `entries_waits` only gathers the shared state and loops; one function returns the typed reason and one renders it
+  - [ ] The listing's text and order are unchanged
+  - [ ] `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_queue_service::/)'`, `cargo check -p lotar-agent --no-default-features`, `npm run lint` and `npm run test:changed` pass
+tags:
+- health
+custom_fields:
+  finding: code-health:2026-W53
+history:
+- at: 2026-12-31T17:06:25.056593+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_queue_service.rs#2162-2350
+- at: 2026-12-31T17:06:25.196067+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_queue_service.rs#3299-3480
+- at: 2026-12-31T17:06:25.380268+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 4.97pt

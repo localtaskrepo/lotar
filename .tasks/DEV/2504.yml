@@ -1,0 +1,37 @@
+title: 'lotar-agent-t3 isn''t on crates.io: the v0.18.0 crate publish would fail partway'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-31T15:14:15.249121+00:00
+modified: 2026-12-31T15:14:17.814456+00:00
+due_date: 2027-01-02T08:00:00+00:00
+relationships:
+  related:
+  - DEV-1523
+  - DEV-1516
+description: |-
+  Found by the weekly doc drift check (standards STD-669, 2026-12-31).
+
+  - The stable release publishes lotar-agent-t3 (.github/workflows/release.yml, publish-crates), and lotar-lib depends on it. https://crates.io/api/v1/crates/lotar-agent-t3 answers "crate does not exist"; the others are at 0.17.0.
+  - Trusted publishing can't create a crate: docs/release-guide.md, "crates.io trusted publishing setup", says a new one is first published by token as a 0.0.0 placeholder, then its publisher is registered. That section doesn't list lotar-agent-t3.
+  - DEV-1516, which split the crate off, named this step in its last comments ("before the next release"); it closed without a ticket for it.
+  - Not tried: a real publish. The failure follows from the workflow and the guide.
+
+  To do, before DEV-1523 pushes the tag v0.18.0:
+  - Publish the 0.0.0 placeholder as DEV-634 did (token through opgate, so the owner approves on his phone), register the trusted publisher (localtaskrepo/lotar, release.yml, environment release) and turn on "trusted publishing only".
+  - The owner is on quiet until 2027-01-02: ask him from that day, not before.
+  - Add lotar-agent-t3 to the list in docs/release-guide.md, and a check to the release skill that every crate of publish-crates exists on crates.io before the tag.
+
+  Done: crates.io lists lotar-agent-t3 with its trusted publisher, and the guide and the skill name it.
+tags:
+- health
+custom_fields:
+  finding: release:crates-io-lotar-agent-t3
+  provider: claudeAgent
+history:
+- at: 2026-12-31T15:14:17.814456+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

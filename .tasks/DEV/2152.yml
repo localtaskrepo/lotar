@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: codex
 created: 2026-12-27T19:03:54.260369+00:00
-modified: 2026-12-27T22:32:10.858045+00:00
+modified: 2026-12-31T17:06:24.324171+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2056
   - DEV-1523
   - DEV-2175
+  - DEV-2505
 comments:
 - date: 2026-12-27T21:50:36.338950+00:00
   author: claude
@@ -259,4 +260,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2175"]}'
+- at: 2026-12-31T17:06:24.324171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2505"]}'
 fix_provider: claude

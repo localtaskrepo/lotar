@@ -29,8 +29,9 @@ workflow step for the exact pwsh form.)
 These five specs are chosen because they are browser-free (no Playwright
 install, no Chromium) and git-independent: the agent job REST
 lifecycle, CLI automation, and REST automation endpoints exercise the real
-`lotar.exe` through the smoke helpers only, and the two launcher specs check the
-fixture agents and their Windows launchers.
+`lotar.exe` through the smoke helpers only. `fixtures.agent` checks the fixture
+agents themselves, and `harness.agent-launcher` checks their launchers, also
+through the real `lotar-agent-wrapper`.
 
 The nextest module selection and coverage gate in this lane follow the shared
 naming, runner, and coverage-enforcement policy documented in
@@ -133,9 +134,10 @@ npm run test:smoke:quick -- \
   --outputFile.junit="$PWD/target/smoke-report/portable-agent-smoke.junit.xml"
 ```
 
-`smoke/tests/fixtures.agent.smoke.spec.ts` and
-`smoke/tests/harness.agent-launcher.smoke.spec.ts` are self-contained (Node
-fixtures only) and run without any lotar binary; the other three need the binary.
+`smoke/tests/fixtures.agent.smoke.spec.ts` is self-contained (Node fixtures
+only) and runs without any built binary. The other four need one:
+`smoke/tests/harness.agent-launcher.smoke.spec.ts` the `lotar-agent-wrapper`
+next to `lotar`, the other three `lotar` itself.
 
 ## Expected results and exit codes
 

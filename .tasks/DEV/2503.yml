@@ -1,0 +1,257 @@
+title: 'Docs out of date: ID case, comment history, env durations, event stream, smoke cores'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T15:14:09.242769+00:00
+modified: 2026-12-31T16:54:54.291979+00:00
+effort: 3.65pt
+relationships:
+  related:
+  - DEV-1741
+  - DEV-1035
+  - DEV-1223
+  - DEV-2153
+  - DEV-2166
+comments:
+- date: 2026-12-31T16:49:22.881378+00:00
+  author: claude
+  text: |-
+    All the lines in the ticket now match the code: 12 doc files and one MCP tool description.
+
+    - **Checked first:** each finding was compared with the code and held. A scratch workspace confirmed that `dev-1` finds `DEV-1`, that a comment adds no history entry, and that a bad `LOTAR_SPRINTS_DEFAULT_LENGTH` is ignored with a warning.
+    - **Behaviour change:** only the text of `task_comment_add` in `mcp/server/tools/comments.rs`, which no longer promises a history entry.
+    - **Also corrected:** `docs/developers/sse.md` now puts the manifest author last in the identity order. `harness.agent-launcher` is added to all three command lists in `platform-test-verification.md`; it needs no lotar binary.
+    - **Left alone:** `docs/release-guide.md` (`lotar-agent-t3`), which has its own ticket.
+    - **Overlap with main:** none, and it merges cleanly.
+    - **Commit:** left to lotar at job end, since the sandbox refuses signing.
+  report:
+    checks:
+    - command: cargo nextest run, tests matching mcp, doc or help
+      result: failed
+      reason: 319 of 322 passed; 3 hosted agent-job tests can't use /tmp in the sandbox
+    - command: docLinks.spec.ts (npm run test:changed)
+      result: passed
+    - command: ui.branding.smoke.spec.ts (npm run test:changed)
+      result: not_run
+      reason: no browser starts in the sandbox
+    - command: npm run lint, all steps except zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow file changed
+    next: Review, then merge
+- date: 2026-12-31T16:51:43.630458+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    One new sentence is wrong; every other line in the ticket now matches the code.
+
+    - **Blocking:** `docs/developers/platform-test-verification.md:136-138` says `harness.agent-launcher.smoke.spec.ts` is "Node fixtures only" and runs "without any lotar binary". Three of its 7 tests start the real `lotar-agent-wrapper` (`ensureAgentWrapper()` at lines 380, 444 and 504 of the spec), which the lotar build makes and which must sit next to the lotar binary.
+    - **Evidence:** with `LOTAR_BINARY_PATH` in a folder without the wrapper, 3 of 7 fail: `lotar-agent-wrapper was not found ... Run npm run build:smoke before this spec`. `fixtures.agent` passes there, 6 of 6.
+    - **Fix:** say only `fixtures.agent.smoke.spec.ts` is self-contained; the other four need built binaries, `harness.agent-launcher` the `lotar-agent-wrapper` next to `lotar`. Lines 29-33 should also not say the launcher specs only check fixtures: this one runs the wrapper too.
+    - **Compared with the code:** ID case, padded IDs, comment history, env durations, `LOTAR_TASKS_DIR`, check lock share, event stream, MCP codes, effort cap, runner lists, harnessmux.
+    - **Also tried in a scratch workspace:** `test-1` and `TEST-01` find `TEST-1`, `TEST-+1` and `TEST-1-extra` are refused, a comment adds no history entry, both bad sprint durations are ignored with a warning.
+    - No minor findings, no tickets filed.
+  report:
+    checks:
+    - command: smoke harness.agent-launcher + fixtures.agent (built binaries)
+      result: passed
+    - command: smoke harness.agent-launcher (folder without lotar-agent-wrapper)
+      result: failed
+      reason: 3 of 7, disproves the new doc text
+    - command: 'nextest: env var docs, MCP docs, comment parity, coalesce'
+      result: passed
+    - command: prettier on the changed docs, rustfmt on comments.rs
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: targeted checks only
+    next: Correct the one sentence in docs/developers/platform-test-verification.md
+  job: job-20261231T164935.153Z-24
+- date: 2026-12-31T16:52:36.251710+00:00
+  author: claude
+  text: |-
+    Fixed the blocking finding: the doc no longer says the launcher spec runs without a built binary.
+
+    - **Finding confirmed:** the review read the branch's HEAD (`657a27560`) and was right. With `lotar` but no `lotar-agent-wrapper` beside it, 3 of the 7 `harness.agent-launcher` tests fail; `fixtures.agent` passes. I had searched the spec only for the `lotar` binary.
+    - **Binaries passage** in `docs/developers/platform-test-verification.md`: only `fixtures.agent` is self-contained. `harness.agent-launcher` needs the `lotar-agent-wrapper` next to `lotar`, the other three need `lotar`.
+    - **"These five specs" passage:** now says `harness.agent-launcher` also runs the real wrapper.
+    - **Overlap with main:** none, and it merges cleanly.
+    - **Commit:** the sandbox refuses signing, so I couldn't amend. lotar commits this at job end as a second commit on top of `657a27560`.
+  report:
+    checks:
+    - command: harness.agent-launcher and fixtures.agent smoke specs, built binaries
+      result: passed
+    - command: docLinks.spec.ts
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: only one Markdown file under docs/developers changed since the last lint
+    next: Review again, then squash both commits at merge
+- date: 2026-12-31T16:54:44.801012+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The earlier blocking finding is fixed, and every line in the ticket now matches the code.
+
+    - **Read:** both commits, `657a27560` and `bd2347c62`, on top of main `f578e9f81`. They merge cleanly.
+    - **Binaries passage** (`docs/developers/platform-test-verification.md`): confirmed by running all five specs with `lotar` alone, without `lotar-agent-wrapper` next to it. Only the 3 wrapper tests in `harness.agent-launcher` fail; the other four specs pass. With both binaries, 42 of 42 pass.
+    - **Spec lists:** all three now name the same five specs as `.github/workflows/ci.yml`.
+    - **Compared with the code again:** `LOTAR_TASKS_DIR`, check lock share, watcher events, event merging, identity order, runner list, MCP code `-32007`, effort cap.
+    - **Tried in a scratch workspace:** `test-1` and `TEST-01` find `TEST-1`; `TEST-+1` and `TEST-1-extra` are refused; a comment adds no history entry; both bad sprint durations are ignored with a warning.
+    - **Scope:** only what the ticket asked. `docs/release-guide.md` is left to its own ticket, as the ticket says.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: 'smoke: the 5 portable specs, built binaries'
+      result: passed
+    - command: 'smoke: the 5 portable specs, folder without lotar-agent-wrapper'
+      result: failed
+      reason: expected, only the 3 wrapper tests of harness.agent-launcher fail, as the doc now says
+    - command: 'nextest: MCP comment, env docs and coalesce tests (23)'
+      result: passed
+    - command: docLinks.spec.ts
+      result: passed
+    - command: prettier on the changed docs, rustfmt on comments.rs
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: targeted checks only, the merge runs the full suites
+    next: Merge, squashing the two commits
+  job: job-20261231T165252.149Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9238849954d0d9c980279ca9c00d38ebe2de42a425725e2aacbdc5db1d89263
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab613ff6068a72f3152bd7773d63129950e4d4790ed976018eae6b3b85f8302ea
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d70ac9e928a6d2d6804bf64ca21a6be23dee634b160eda6fcb1a9754ac538
+description: |-
+  Found by the weekly doc drift check (STD-669, 2026-12-31). Each line was compared with the code on the working branch.
+
+  Behaviour:
+  - docs/developers/task-model.md:11: IDs and prefixes match in exact case. They match in any case: `lotar show dev-1741` shows DEV-1741 (also DEV-2153, DEV-2166).
+  - docs/developers/sync.md:59: `TEST-+1` and `TEST-1-extra` are aliases of TEST-1. The parser refuses both (crates/lotar-core/src/storage/identity.rs:99); only padded ones (`TEST-01`) are aliases.
+  - docs/help/mcp-tools.md:57 and the tool's own description (crates/lotar-lib/src/mcp/server/tools/comments.rs:8): a comment records a history entry. It doesn't (task_service.rs:1221, DEV-1035).
+  - docs/help/config-reference.md:296: "Environment-variable values are applied as given". A bad sprint duration is ignored with a warning (run with LOTAR_SPRINTS_DEFAULT_LENGTH=not-a-duration).
+  - docs/developers/precedence.md:36: LOTAR_TASKS_DIR is skipped when RUST_TEST_THREADS is set. Not any more (crates/lotar-core/src/workspace.rs:99).
+  - smoke/README.md:25: a full smoke run takes all cores of the check lock. It takes the share `agent.merge.check_cores` sets (.tasks/config.yml: 10; scripts/check-lock.mjs, DEV-1223).
+  - docs/developers/sse.md: :26 task events always carry the full task (the file watcher sends only the id, web_server/watch.rs:414; docs/help/sse.md:31 is right); :60 identity order lacks the caller (utils/identity.rs, IdentitySource::Caller); :64 each buffered event is delivered exactly once (repeated task_updated, project_changed and agent_queue_changed merge, web_server/sse.rs coalesce_into).
+  - docs/developers/platform-test-verification.md:28 "four specs", :133 "the other three": the lane runs five, with harness.agent-launcher (.github/workflows/ci.yml, portable_agent_smoke). Check the lists in between too.
+
+  Small:
+  - docs/developers/mcp.md:30: custom codes -32000 to -32006; -32007 exists (handlers/tasks.rs:1023).
+  - docs/developers/environment.md:109: LOTAR_STATS_EFFORT_CAP caps the tasks read, not a rolling window (stats/effort.rs:94).
+  - docs/developers/index.md:31 calls the harness tool design a proposal; it is approved and built (harnessmux).
+  - Runner lists in docs/help/sse.md:48 and docs/developers/sse.md:34 name 5 of the 12 in AgentRunnerKind (agent_config/types.rs:93).
+
+  docs/release-guide.md:569 (trusted publishers) lacks lotar-agent-t3; that has its own ticket, since the crate isn't on crates.io yet.
+  Done: each line matches the code.
+tags:
+- health
+- spare
+- review-returned
+custom_fields:
+  finding: docs:lotar
+history:
+- at: 2026-12-31T15:14:13.636300+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1035","DEV-1223","DEV-2153","DEV-2166"]}'
+- at: 2026-12-31T15:14:16.603038+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.65pt
+- at: 2026-12-31T16:43:06.925320+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T16:43:07.567957+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T16:43:31.021551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T16:43:35.935967+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9238849954d0d9c980279ca9c00d38ebe2de42a425725e2aacbdc5db1d89263
+- at: 2026-12-31T16:49:34.554860+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T16:49:46.852336+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab613ff6068a72f3152bd7773d63129950e4d4790ed976018eae6b3b85f8302ea
+- at: 2026-12-31T16:51:46.721823+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2026-12-31T16:51:56.177011+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2026-12-31T16:52:07.638264+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T16:52:50.637183+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T16:53:02.587946+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d70ac9e928a6d2d6804bf64ca21a6be23dee634b160eda6fcb1a9754ac538
+- at: 2026-12-31T16:54:52.216047+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-passed
+- at: 2026-12-31T16:54:54.291979+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-passed
+    new: health, spare, review-returned
+fix_provider: claude
