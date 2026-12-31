@@ -1,11 +1,10 @@
 title: Untracked activity feed changes a ticket’s commit when limit increases from 1 to 2
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-31T03:04:58.509728+00:00
-modified: 2026-12-31T04:05:47.003870+00:00
+modified: 2026-12-31T04:30:53.019310+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2445
   - DEV-1840
+  - DEV-1523
 comments:
 - date: 2026-12-31T03:52:21.367022+00:00
   author: claude
@@ -92,9 +92,48 @@ comments:
       reason: not repeated in review, the merge runs lint
     next: Merge
   job: job-20261231T035310.822Z-75
+- date: 2026-12-31T04:27:49.036331+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2452` is in `main`.
+
+    - Rebased `agent/DEV-2452` onto `main` (`1d76a26935f8`): `c54a1f80720b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `c54a1f80720b`: https://github.com/localtaskrepo/lotar/actions/runs/52899062360
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2452` onto `main` (`77aca41ed82d`): `e00ccc13b484`
+    - The CI run passed on `c54a1f80720b`, and the rebase onto `main` was clean: `e00ccc13b484` landed without a new run
+    - Fast-forwarded `main` to `e00ccc13b484`
+    - Amended the pending `.tasks` changes into the merged commit: `e03631b37364`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e03631b37
+      what: DEV-2452 Untracked activity feed changes a ticket’s commit when limit increases from 1 to 2
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52899062360, on `c54a1f80720b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52899062360, on `c54a1f80720b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52899062360, on `c54a1f80720b` before a clean rebase'
+- date: 2026-12-31T04:30:45.005633+00:00
+  author: automation
+  text: DEV-2452 is on main (`@localtaskrepo/lotar` at `e03631b37`, `step lotar` at `e03631b37`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e03631b37364efa82cbc0e2fa4f0fc42dea2659b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a0918d5e43fcfbdf4bafd3c9457a9abfc2ceaa9a791ce85cd840cf470114883
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0c9f7c039503d68fd669ff3828b4bfddca3f4643d383f64f299e21249b21d44
+releases:
+- 34
 description: |-
   With an untracked `.tasks` folder, the activity drawer and a smaller feed request can credit the same change to different commits. Reproduced during DEV-2445 review on both the installed build and `f9ad28002`. This is separate from reading tracked ticket blobs.
 
@@ -114,6 +153,8 @@ description: |-
 tags:
 - backend
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T03:05:18.036661+00:00
   actor: codex
@@ -198,5 +239,49 @@ history:
     new: '@merge'
   - field: tags
     old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-31T04:27:51.508850+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-31T04:30:43.736035+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T04:30:44.268472+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T04:30:46.076664+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T04:30:47.457914+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-31T04:30:49.378851+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T04:30:52.621369+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T04:30:53.019310+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
     new: backend, spare
 fix_provider: claude

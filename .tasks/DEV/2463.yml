@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-29, round 37): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T04:15:25.959515+00:00
-modified: 2026-12-31T04:15:34.469534+00:00
+modified: 2026-12-31T05:07:04.316540+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2464
+  - DEV-2465
+  - DEV-123
+comments:
+- date: 2026-12-31T05:06:39.834481+00:00
+  author: claude
+  text: |-
+    Two small bugs in how the web UI handles links found and filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2464** (Bug, Low): the task panel attaches web addresses it finds in a ticket's text, but saves some of them broken. An address in inline code keeps a backtick, and `…/Rust_(programming_language)` loses its last `)`.
+    - **DEV-2465** (Bug, Low): a Markdown link to a section of a file, such as `docs/a.md#usage`, doesn't open the file viewer. It leads to a "404 - Page not found" page.
+    - **How I looked:** I read part of the web UI's helper code (dates, sprint calendar, Markdown, file links, attachments, versions, Insights numbers), which the last rounds left out. I confirmed both bugs by running that code and a scratch server with lotar `0.18.0-next.114`, not by clicking in a browser.
+    - **Security:** no open Dependabot or code scanning alerts. `npm audit` lists the 2 known moderate entries for `glob`.
+    - **Dependencies for the monthly pass:**
+      - npm: `jsdom`, `knip`, `vue-router`, `vue-tsc`, `mermaid` 13 (major). TypeScript 7 waits in DEV-123.
+      - Rust: about 20 small updates within the allowed versions. Newer major versions were not checked.
+    - **CI on main:** no failure in the latest 40 runs (11 cancelled, 5 skipped, 1 still running).
+    - **Housekeeping, left alone:** the merged branch `agent/DEV-1471` can be deleted.
+    - **Not covered:** the web UI in a browser, real Jira or GitHub sync, agent jobs, test coverage.
+
+    Filed: DEV-2464, DEV-2465
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 1 known finding, merged branch agent/DEV-1471
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+      reason: ran without error, only the end of its report was read
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 2 moderate entries, glob and js-beautify through it, for the monthly pass
+    - command: npm run lint:gates:js
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: checks were run directly
+    next: none here; DEV-2464 and DEV-2465 wait for the planner
+  job: job-20261231T045920.964Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25d69d62880cc03a7a993745a9b7538cc90575f2021d4019dd25354b80fa8b03
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -44,3 +91,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T05:00:27.432048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:00:32.552862+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25d69d62880cc03a7a993745a9b7538cc90575f2021d4019dd25354b80fa8b03
+- at: 2026-12-31T05:05:50.499644+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2464"]}'
+- at: 2026-12-31T05:06:11.966899+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2465"]}'
+- at: 2026-12-31T05:06:40.772946+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-31T05:07:04.316540+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

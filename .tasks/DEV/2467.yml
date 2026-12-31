@@ -1,0 +1,23 @@
+title: 'config init: --states ''[Todo,Done'' or --tags ''["ok"'' saves names such as ''[Todo'''
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T05:11:38.664644+00:00
+relationships:
+  related:
+  - DEV-2462
+description: |-
+  Found while working on DEV-2462, which refuses such values in `config set`, `--config` and `LOTAR_*`. `config init` has its own list flags, split at commas by the argument parser, so they don't pass that check.
+
+  ## Found
+
+  - `lotar config init --project FF --states '[Todo,Done' --tags '["ok"'` succeeds and writes the statuses `[Todo` and `Done` and the tag `["ok"` (lotar `/opt/homebrew/bin/lotar`, 2026-12-31).
+
+  ## Done when
+
+  - [ ] `--states`, `--types`, `--priorities` and `--tags` of `config init` refuse a value that starts with `[` or `{` and isn't a readable list, name the flag and show an accepted form; nothing is written, also with `--dry-run`.
+  - [ ] Comma text works as before. `docs/help/config.md` says whether a YAML/JSON list is accepted there.
+  - [ ] A test covers it and failed before the fix.
+tags:
+- spare

@@ -1,15 +1,75 @@
 title: A negative attachments.max_upload_mb such as -5 in config.yml or LOTAR_ATTACHMENTS_MAX_UPLOAD_MB turns the upload limit off without a warning
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T04:13:04.671863+00:00
-modified: 2026-12-31T04:17:28.530971+00:00
+modified: 2026-12-31T05:09:10.881664+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2460
+comments:
+- date: 2026-12-31T04:59:18.492716+00:00
+  author: claude
+  text: |-
+    A negative upload limit such as `-5` no longer turns the limit off: it is reported, and a real limit applies.
+
+    - **Variable:** `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB=-5` is ignored with the usual warning; the next layer's limit applies.
+    - **Config files:** below `-1` is an error in `config validate` (project, global, home) and in `verify` (project, global).
+    - **Uploads:** while a file still has such a value, CLI and REST uploads get the default 10 MiB. A valid value in a higher layer still wins.
+    - `-1`, `0`, positive and unset work as before, tested in all four layers.
+    - **Where:** the setter in `field_kinds.rs` now checks the range; `resolution.rs` applies the default; `validator.rs` reports it. Help pages `environment.md` and `config-reference.md` updated.
+    - Two `config_set_golden.json` files changed: only the `-2` case, now refused by the setter.
+    - **Fail here with and without this change:** `watcher_reports_config_edits_and_ignores_internal_files` and `profile_options_set_the_agents_own_config_options` (an agent-job test). The merge should run them outside the sandbox.
+    - No overlap or conflict with `main`. No commit hash: signing is refused here, so lotar commits the staged work when the job ends.
+  report:
+    checks:
+    - command: new tests dev2461_negative_upload_limit_test (3 of 5 failed before the fix)
+      result: passed
+    - command: config, attachment, validation and golden tests (873)
+      result: failed
+      reason: 2 fail in this sandbox, also on the unmodified source; the 2 golden files were then regenerated and pass
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint, all parts but lint:workflows
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache folder; no workflow changed
+    next: Review
+- date: 2026-12-31T05:09:05.283828+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    A negative upload limit such as `-5` is now reported and no longer turns the limit off. No findings, no tickets filed.
+
+    - **Read:** the diff of `6b278c8de`, the ticket and its fix comment, every place that reads the setting, and the recent `main` commits. It merges with `main` without conflicts.
+    - **Tried with an 11 MB file, the installed lotar against this branch:** the installed one stores it with `-5` in the variable or the project config, and `config validate` and `verify` pass. This branch refuses it (max 1 MiB from the project's own limit under the bad variable; max 10 MiB with the bad project config), and warns or reports the error.
+    - **A config that already holds `-5`:** other settings can still be saved, and `config set attachments.max_upload_mb 3` repairs it (project and global).
+    - **`-1`, `0`, positive, unset, the home config and REST uploads:** covered by the new tests, which pass.
+    - **The two tests the fix agent saw fail** (`watcher_reports_config_edits_and_ignores_internal_files`, `profile_options_set_the_agents_own_config_options`) pass here.
+    - **Golden files:** only the `-2` case changed, now refused.
+  report:
+    checks:
+    - command: nextest config, attachment, validation, golden and upload tests (819)
+      result: passed
+    - command: nextest verify tests and the two tests the fix agent saw fail (46)
+      result: passed
+    - command: npm run lint, all parts with lint:workflows
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full npm test and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T050008.313Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f63e17bd2b1a337655c828b78d0172614559f7a96dd12b58a6397b2da67558c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aacf5735fb6b09278c6ebf8ddf0c3a3eb242385d4dc9e8ddc70f01baf9080cc57
 description: |-
   Only `-1` (unlimited), `0` (off) and positive numbers are allowed (`docs/help/environment.md`). Any other negative number is accepted in two places and means unlimited: a mistake removes the limit instead of being reported. Found in the spare pass DEV-2460, reproduced in a scratch project with lotar `0.18.0-next.113`.
 
@@ -27,11 +87,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB=-5` is ignored with the usual warning (name, value, what is accepted), and the next layer's limit applies.
-  - [ ] `max_upload_mb` below -1 in the project, global or home config is an error in `lotar config validate` for that scope, and in `lotar verify` for the project and global config.
-  - [ ] While a config file still has such a value, uploads over the CLI and REST are not unlimited: the built-in default limit applies.
-  - [ ] `-1`, `0`, positive numbers and an unset value work as before, in every layer.
-  - [ ] Tests cover the variable, the config file and an upload over the limit, and failed before the fix.
+  - [x] `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB=-5` is ignored with the usual warning (name, value, what is accepted), and the next layer's limit applies.
+  - [x] `max_upload_mb` below -1 in the project, global or home config is an error in `lotar config validate` for that scope, and in `lotar verify` for the project and global config.
+  - [x] While a config file still has such a value, uploads over the CLI and REST are not unlimited: the built-in default limit applies.
+  - [x] `-1`, `0`, positive numbers and an unset value work as before, in every layer.
+  - [x] Tests cover the variable, the config file and an upload over the limit, and failed before the fix.
 tags:
 - spare
 history:
@@ -57,3 +117,46 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-31T04:53:57.374671+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f63e17bd2b1a337655c828b78d0172614559f7a96dd12b58a6397b2da67558c
+- at: 2026-12-31T04:59:18.202611+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-31T05:00:02.678367+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T05:00:37.224401+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aacf5735fb6b09278c6ebf8ddf0c3a3eb242385d4dc9e8ddc70f01baf9080cc57
+- at: 2026-12-31T05:09:10.528358+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T05:09:10.881664+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

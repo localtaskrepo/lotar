@@ -5,7 +5,7 @@ Use templates to bootstrap `.tasks/<prefix>/config.yml` with sensible vocabulari
 
 ## Built-in templates
 
-List the available names (they are case-sensitive) at any time:
+List the available names at any time (upper or lower case makes no difference):
 
 ```bash
 lotar config templates
@@ -65,7 +65,7 @@ The agent templates are YAML files with metadata (`name`, `description`), a `con
 Run `lotar config init --workflow=<name>` to materialize one of the templates.
 
 - `--project <NAME>` sets the project name (and the `{{project_name}}` placeholder of the agent templates) and is used when deriving a prefix. If omitted, an interactive run asks for it; otherwise lotar uses the detected project name, then `default`.
-- `--prefix <PREFIX>` forces the output directory (`.tasks/<PREFIX>/config.yml`). Without it, the CLI derives a unique prefix from the project name and refuses to overwrite an existing project unless `--force` is provided. A prefix that belongs to a project with another name is refused also with `--force`; the error suggests a free `--prefix`.
+- `--prefix <PREFIX>` forces the output directory (`.tasks/<PREFIX>/config.yml`). Without it, the CLI derives a unique prefix from the project name and refuses to overwrite an existing project unless `--force` is provided. A derived prefix that belongs to a project with another name is refused also with `--force`; the error suggests a free `--prefix`. A prefix you give yourself isn't protected that way: `--prefix TEAM --force` overwrites whatever project `TEAM` holds.
 - `--copy-from <PREFIX>` copies an existing project's states, types, priorities, tags, default assignee/reporter/priority/status/tags, members and custom fields; where the source sets them they replace the values of the template and of the flags. Tags and custom fields keep their properties, such as a tag's colour or a field's `version` type; if the source has properties but no list of its own, those of names the new project's list allows are copied. Branch aliases, scanner and other settings are not copied.
   - States come with what they mean: the source's `issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states` and `wont_do_states` are copied too. When the source sets `issue.states`, a role it doesn't set stays unset, also with an agent template.
   - Types come with `issue.bug_types` in the same way: a source that sets `issue.types` without it leaves it unset, and one that only sets `issue.bug_types` needs those types in the new project.
@@ -73,7 +73,7 @@ Run `lotar config init --workflow=<name>` to materialize one of the templates.
   - An agent template's `automation.yml` keeps the template's status names. A warning lists the ones the new project doesn't have (also after `--states`): change them in the rules or add them to `issue.states` before you assign a ticket to an agent.
 - `--global` writes `.tasks/config.yml` instead of a project-specific file.
 - `--dry-run` prints the plan (including prefix availability checks) without touching disk.
-- `--force` overwrites an existing config file after validation. Without `--prefix` that is only the config of the project with the same name (any letter case), never another project's.
+- `--force` overwrites an existing config file after validation. Without `--prefix` that is only the config of the project with the same name (any letter case), never another project's; with an explicit `--prefix` it is whatever project has that prefix.
 
 Every `init` call serializes the merged YAML, validates it, and writes the canonical, normalized structure. With `--dry-run` it stops before the first write: it shows the same warnings and fails where the real command would ([details](config.md#init)). If you later hand-edit the file, run `lotar config normalize --project=PREFIX --write` (or `--global`) to reformat it again; this removes its comments.
 

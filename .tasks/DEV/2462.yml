@@ -1,15 +1,58 @@
 title: 'config set and LOTAR_* lists: a list with a missing bracket or a {map} is saved as names such as ''[Todo'', and config validate passes'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-retry'
 created: 2026-12-31T04:13:25.268870+00:00
-modified: 2026-12-31T04:19:09.566739+00:00
+modified: 2026-12-31T05:13:00.540305+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2460
+  - DEV-2467
+comments:
+- date: 2026-12-31T04:30:37.336548+00:00
+  author: automation
+  text: The fix agent's job job-20261231T041519.907Z-103 failed (lotar agent logs job-20261231T041519.907Z-103); @fix-retry retries it on branch agent/DEV-2462.
+- date: 2026-12-31T05:11:44.110286+00:00
+  author: claude
+  text: |-
+    A broken list or a `{map}` is now refused instead of being saved as names such as `[Todo`.
+
+    - **`config set`, `--config`, REST, MCP:** error such as `issue_states must be a list such as [a, b] or a, b (<what is wrong>)`; nothing is saved. Covers statuses and their roles, types, priorities, tags, default tags, members, custom fields and signal words.
+    - **`LOTAR_*`:** one warning, and the next layer's value applies.
+    - **Still plain text:** `scan.ticket_patterns` and `agent.worktree.cleanup_paths`, since a pattern or path may start with `[`.
+    - **Beyond the ticket's list:** `agent.worktree.waiting_run` (a command) is refused the same way, as it shares the parser.
+    - **Also refused now:** a list with entries that aren't text, such as `[2024, ui]`; write `["2024", ui]`. Before, it was saved with its brackets.
+    - **Code:** `parse_name_list` and `parse_token_list` in `crates/lotar-core/src/config/operations.rs`. Docs: `docs/help/config.md`, `docs/help/environment.md`.
+    - **Tests:** new `dev2462_unreadable_list_test.rs`; its 4 refusal tests failed before the fix. Two `config_set_golden.json` files regenerated: `{map}` values now give the error.
+    - **Fail here with and without the change:** `watcher_reports_config_edits_and_ignores_internal_files`, `profile_options_set_the_agents_own_config_options`, `a_job_run_by_a_worker_an_agent_started_has_no_session_variables_of_that_agent`.
+    - **Overlap with `main`:** none, `git merge-tree` is clean.
+    - **Not committed by me:** the sandbox can't sign; lotar commits when the job ends.
+    - **Follow-up filed:** `config init --states '[Todo,Done'` has the same flaw in its own flags.
+  report:
+    checks:
+    - command: npm run lint
+      result: failed
+      reason: only zizmor (lint:workflows) stopped, sandbox refuses the uv cache; every other lint step passed, run singly where needed
+    - command: npm run test:changed
+      result: passed
+    - command: nextest config, env, scan, docs and golden tests (941)
+      result: failed
+      reason: 938 pass; 3 fail in this sandbox, also without the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+- date: 2026-12-31T05:12:31.662226+00:00
+  author: claude
+  text: |-
+    Correction to my comment above: a list with numbers, such as `[2024, ui]`, is **not** refused. It works as before.
+
+    - Checked with the new build: `config set issue.tags '[2024, ui]' --global` succeeds.
+    - The 5 new tests and the golden tests pass (14 of 14) on the final code.
+    - Follow-up for `config init`: [DEV-2467](https://lotar.pyxzl.net/task/DEV-2467).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A308af78277fb726a443850f817c895278deb44ef216a56224cc9e9f5b7d9a538
 description: |-
@@ -29,14 +72,15 @@ description: |-
 
   ## Done when
 
-  - [ ] For lists of names (statuses and the status roles, types, priorities, tags, default tags, members, custom fields, signal words), a value that starts with `[` or `{` and is not a readable list is refused by `config set` and `--config`, in the CLI, REST and MCP. The message names the field and shows an accepted form. Nothing is saved.
-  - [ ] The same value in a `LOTAR_*` variable is ignored with the usual warning, and the next layer's value applies.
-  - [ ] `scan.ticket_patterns` may start with `[`: a single pattern such as `[A-Z]+-\d+` still works, and one with a comma is handled as today.
-  - [ ] Comma strings (`a, b`), YAML and JSON lists, `[]` and an empty value work as before, and so does a config file that already holds such a name.
-  - [ ] `docs/help/environment.md` and `docs/help/config.md` say so where they describe list values.
-  - [ ] Tests cover `config set`, `--config` and a variable, and failed before the fix.
+  - [x] For lists of names (statuses and the status roles, types, priorities, tags, default tags, members, custom fields, signal words), a value that starts with `[` or `{` and is not a readable list is refused by `config set` and `--config`, in the CLI, REST and MCP. The message names the field and shows an accepted form. Nothing is saved.
+  - [x] The same value in a `LOTAR_*` variable is ignored with the usual warning, and the next layer's value applies.
+  - [x] `scan.ticket_patterns` may start with `[`: a single pattern such as `[A-Z]+-\d+` still works, and one with a comma is handled as today.
+  - [x] Comma strings (`a, b`), YAML and JSON lists, `[]` and an empty value work as before, and so does a config file that already holds such a name.
+  - [x] `docs/help/environment.md` and `docs/help/config.md` say so where they describe list values.
+  - [x] Tests cover `config set`, `--config` and a variable, and failed before the fix.
 tags:
 - spare
+- fix-retried
 history:
 - at: 2026-12-31T04:13:48.444296+00:00
   actor: claude
@@ -65,3 +109,57 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A308af78277fb726a443850f817c895278deb44ef216a56224cc9e9f5b7d9a538
+- at: 2026-12-31T04:30:36.524443+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: spare
+    new: spare, fix-retried
+- at: 2026-12-31T05:11:20.946093+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:11:21.681787+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:11:22.510581+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:11:23.284607+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:11:23.956561+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:11:24.620818+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:11:40.555207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2467"]}'
+- at: 2026-12-31T05:13:00.540305+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry'
+fix_provider: claude

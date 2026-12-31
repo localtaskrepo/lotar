@@ -1,0 +1,65 @@
+title: A Markdown link to a file's heading, such as docs/a.md#usage, doesn't open the file viewer
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T05:06:02.763811+00:00
+modified: 2026-12-31T05:08:52.238912+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2463
+  - DEV-2430
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0999706db53a453a57dea30bb3d5bdb49e189b15e9be0f69841fbc6bbe91ac3
+description: |-
+  `docs/help/serve.md` says Markdown links to relative paths open in the file viewer. A link that also names a heading, such as `[setup](docs/a.md#usage)`, doesn't: it stays a plain relative link, so a click leaves the ticket for an address such as `/docs/a.md`, which is no page of the web UI. `[setup](docs/a.md)` and `docs/a.md#L3` work. The same happens in the file viewer itself, where one Markdown file links to a section of another; 34 pages in `docs/help/` have such links.
+
+  Cause: `parseFileLocation` in `view/utils/fileReferences.ts` only splits off line numbers, so `linkFileReferences` in `view/utils/markdown.ts` asks the server for a file named `docs/a.md#usage`. `POST /api/files/resolve` finds none.
+
+  Reproduced on `e03631b37` with `renderMarkdownToHtml`, and the lookup with `0.18.0-next.114` in a scratch project. Not clicked in a browser.
+
+  ## Done when
+
+  - [ ] A failing test comes first: `[x](docs/a.md#usage)` renders as a file link to `docs/a.md` when that file exists.
+  - [ ] A click opens `docs/a.md` in the file viewer, from a description, a comment and a Markdown file shown in the viewer.
+  - [ ] Scrolling to the heading is not part of this ticket; the file opens at the top.
+  - [ ] A file whose real name contains `#` still wins: with `docs/a#b.md` in the repository, a link to it opens that file (as for code references, DEV-2430).
+  - [ ] `#L3`, `#L3-L5`, `#3` and `:3` still select lines. A link to a file that doesn't exist, and a link that is only `#heading`, stay as they are.
+  - [ ] `docs/help/serve.md` says what a link with a heading does.
+tags:
+- spare
+history:
+- at: 2026-12-31T05:06:19.914168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2430"]}'
+- at: 2026-12-31T05:06:34.524047+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T05:08:07.143508+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T05:08:07.562283+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:08:50.730930+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:08:52.238912+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0999706db53a453a57dea30bb3d5bdb49e189b15e9be0f69841fbc6bbe91ac3

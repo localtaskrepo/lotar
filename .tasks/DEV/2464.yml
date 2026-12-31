@@ -1,0 +1,67 @@
+title: 'Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T05:05:32.990696+00:00
+modified: 2026-12-31T05:08:38.156524+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2463
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05026ba8ea1ffefc4662dfe0f75caa89c2e1ad24f12b32f473dfc7f83630bfc9
+description: |-
+  With "detect links in the title and description" on (the default), the task panel attaches web addresses it finds in the text when the field loses focus. It takes too much or too little text, so the saved link is broken. A link dropped on the panel goes through the same clean-up.
+
+  Reproduced on `e03631b37` by calling `extractUrlsFromText` and `normalizeUrlCandidate` in `view/utils/taskAttachments.ts`; the server saved the first three wrong results as links when I sent them (`0.18.0-next.114`). Not tried in a browser.
+
+  | Text | Link found now |
+  | --- | --- |
+  | `` `https://x.test/a` `` (inline code) | ``https://x.test/a` `` |
+  | `**https://x.test/a**` | `https://x.test/a**` |
+  | `[https://x.test/a](https://x.test/a)` | `https://x.test/a](https://x.test/a` |
+  | `[d](https://x.test/a),[e](https://y.test/b)` | one link: `https://x.test/a),[e](https://y.test/b` |
+  | `https://en.wikipedia.org/wiki/Rust_(programming_language)` | `https://en.wikipedia.org/wiki/Rust_(programming_language` |
+
+  Callers: `TaskPanel.vue` (`detectAndAttachLinksFromTaskText`), `useTaskPanelReferenceMutations.ts` (`addLinkReference`), `useTaskPanelStagedAttachments.ts` (`stageLinks`) and `extractDroppedUrls`. `addLinkReference` cleans an address again, so a fix in the text search alone is not enough. `renderMarkdownToHtml` already parses the same Markdown with micromark; look at reusing it before writing another pattern.
+
+  ## Done when
+
+  - [ ] A failing test comes first, in `view/__tests__/taskAttachments.spec.ts`, with each row of the table.
+  - [ ] Inline code, bold and a link whose text is its own address each give `https://x.test/a`, once.
+  - [ ] The fourth row gives two links, `https://x.test/a` and `https://y.test/b`.
+  - [ ] A closing `)` that has its opening `(` inside the address stays, in text and for a dropped link. One without (`(see https://x.test/a)`, `https://x.test/a).`) is still removed.
+  - [ ] The existing cases stay: `<https://…>`, trailing `.` and `,`, duplicates, and only `http` and `https`.
+  - [ ] Links already saved on tickets are not changed.
+tags:
+- spare
+history:
+- at: 2026-12-31T05:06:12.495737+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T05:08:03.482217+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T05:08:04.078146+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:08:35.418459+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:08:38.156524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05026ba8ea1ffefc4662dfe0f75caa89c2e1ad24f12b32f473dfc7f83630bfc9

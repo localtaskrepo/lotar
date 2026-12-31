@@ -1,15 +1,47 @@
 title: 'Automation: a missing program copies the runner''s entire PATH into a ticket after lotar trust'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@review'
 created: 2026-12-31T03:30:49.572077+00:00
-modified: 2026-12-31T04:19:24.828390+00:00
+modified: 2026-12-31T05:09:23.449971+00:00
 relationships:
   depends_on:
   - DEV-2454
   related:
   - DEV-2454
+comments:
+- date: 2026-12-31T05:07:57.936158+00:00
+  author: claude
+  text: |-
+    Fixed: a missing program's error no longer lists the folders on PATH, in tickets, events or logs.
+
+    - It now ends with "`nosuchprog` is not on this lotar's PATH", or "the command's PATH" when the rule sets its own. The program and the folder it ran in are still named.
+    - The change is in `start_failure` (`crates/lotar-agent/src/services/process_runner.rs`), so `agent.worktree.waiting_run` loses the list too: its failure also goes into shared events.
+    - New test in `dev259_workspace_trust_test.rs`: skip, `lotar trust`, then read the ticket's comments. It uses marker folders in lotar's PATH and in a rule's own PATH, with `wait: true` and `wait: false`. It failed before the fix, on the listed folders.
+    - `dev2454_run_start_failure_test.rs` now checks that the event and job log messages end at "PATH".
+    - Unchanged: `lotar trust` still prints a PATH that a rule sets itself, so you see what you trust.
+    - Comments written before this fix keep their list.
+    - No overlap with `main`. No commit hash: the sandbox can't sign, so lotar commits when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev259, dev2454, process_runner)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (waiting_run)
+      result: passed
+    - command: cargo clippy --all-targets --all-features, lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache (~/.cache/uv); no workflow changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ad30a29a0a85bd2748ce654f23f481f26fd7b24aa9fa3d128991713eb3b23da
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10519d15df3cd4cb599fb7ecd94fff0a5c30bc96935b4c70925459fd880d1ce4
 description: |-
   After DEV-2454, a missing bare program puts the complete search path into the error (`crates/lotar-agent/src/services/process_runner.rs:93`). The replay after `lotar trust` writes it into the tracked ticket (`automation_service.rs:2479-2493`). That publishes unrelated local directories to anyone who reads the backlog.
 
@@ -17,10 +49,11 @@ description: |-
   In a scratch project let an untrusted rule with a nonexistent program be skipped, then trust the project and replay it. Check the resulting comment for a distinctive directory in PATH.
 
   ## Done when
-  - [ ] Keep the program, cwd and which PATH was searched in the automation diagnostic without copying the directory list into shared events or ticket comments.
-  - [ ] Test the replay comment with a sentinel PATH directory and keep both wait modes consistent.
+  - [x] Keep the program, cwd and which PATH was searched in the automation diagnostic without copying the directory list into shared events or ticket comments.
+  - [x] Test the replay comment with a sentinel PATH directory and keep both wait modes consistent.
 tags:
 - automation
+- spare
 history:
 - at: 2026-12-31T03:31:25.245772+00:00
   actor: codex
@@ -33,3 +66,45 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-31T04:55:53.010563+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation
+    new: automation, spare
+- at: 2026-12-31T04:55:57.554963+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T04:59:47.094671+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:00:10.073453+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ad30a29a0a85bd2748ce654f23f481f26fd7b24aa9fa3d128991713eb3b23da
+- at: 2026-12-31T05:07:57.420237+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T05:08:16.605374+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T05:09:23.449971+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10519d15df3cd4cb599fb7ecd94fff0a5c30bc96935b4c70925459fd880d1ce4
+fix_provider: claude
