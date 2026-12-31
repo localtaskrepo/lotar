@@ -1,6 +1,8 @@
 use crate::automation::types::{AutomationFile, AutomationRule, AutomationRuleSet, SharedRules};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::utils::file_version::{read_if_exists, version_of};
+use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -242,20 +244,91 @@ pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)
         }
         _ => return Err(LoTaRError::from(strict_error)),
     };
-    let mut kept = Vec::with_capacity(rules.len());
-    for (index, rule) in rules.iter().enumerate() {
-        match serde_yaml_ng::from_value::<AutomationRule>(rule.clone()) {
-            Ok(rule) => kept.push(rule),
-            Err(err) => {
-                let name = rule.get("name").and_then(serde_yaml_ng::Value::as_str).map(|name| format!(" '{name}'")).unwrap_or_default();
-                skipped.push(format!("rule {}{name} is skipped, the other rules run: {err}", index + 1));
-            }
-        }
-    }
+    let path: &[&str] = if matches!(automation, Some(serde_yaml_ng::Value::Sequence(_))) { &["automation"] } else { &["automation", "rules"] };
+    let mut broken = Vec::new();
+    // Every round leaves out one more broken rule.
+    let kept = loop {
+        let failed = Cell::new(None);
+        let reader = RulesFromText { path, broken: &broken, failed: &failed };
+        let err = match reader.deserialize(serde_yaml_ng::Deserializer::from_str(content)) {
+            Ok(rules) => break rules,
+            Err(err) => err,
+        };
+        let Some(index) = failed.get() else {
+            return Err(LoTaRError::from(strict_error));
+        };
+        broken.push(index);
+        let name = match rules.get(index).and_then(|rule| rule.get("name")) {
+            Some(serde_yaml_ng::Value::String(name)) => format!(" '{name}'"),
+            Some(serde_yaml_ng::Value::Number(name)) => format!(" '{name}'"),
+            _ => String::new(),
+        };
+        skipped.push(format!("rule {}{name} is skipped, the other rules run: {err}", index + 1));
+    };
     if skipped.is_empty() {
         return Err(LoTaRError::from(strict_error));
     }
     Ok((AutomationFile { automation: AutomationRuleSet::Rules { rules: kept, max_iterations, shared } }, skipped))
+}
+
+/// Reads the rule list at `path` from the YAML text, without the rules at the `broken` positions. A
+/// `serde_yaml_ng::Value` can't stand in for the text: it holds a bare `1` as a number, which a text field refuses,
+/// and no longer knows how it was written (DEV-2450).
+struct RulesFromText<'a> {
+    path: &'a [&'a str],
+    broken: &'a [usize],
+    /// Set to the position of the rule that didn't parse.
+    failed: &'a Cell<Option<usize>>,
+}
+
+impl<'de> DeserializeSeed<'de> for RulesFromText<'_> {
+    type Value = Vec<AutomationRule>;
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for RulesFromText<'_> {
+    type Value = Vec<AutomationRule>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("a list of rules")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut rules = Vec::new();
+        while let Some(key) = map.next_key::<serde_yaml_ng::Value>()? {
+            match self.path.split_first() {
+                Some((first, rest)) if key.as_str() == Some(*first) => {
+                    rules = map.next_value_seed(RulesFromText { path: rest, ..self })?;
+                }
+                _ => {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+        }
+        Ok(rules)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut rules = Vec::new();
+        for index in 0.. {
+            if self.broken.contains(&index) {
+                seq.next_element::<IgnoredAny>()?;
+                continue;
+            }
+            match seq.next_element::<AutomationRule>() {
+                Ok(Some(rule)) => rules.push(rule),
+                Ok(None) => break,
+                Err(err) => {
+                    self.failed.set(Some(index));
+                    return Err(err);
+                }
+            }
+        }
+        Ok(rules)
+    }
 }
 
 /// Replace the file atomically. A link, such as a hub's shared rules kept in a
@@ -305,6 +378,46 @@ mod tests {
             assert!(skipped[0].contains("unknown field"), "{skipped:?}");
             assert!(serde_yaml_ng::from_str::<AutomationFile>(&content).is_err(), "validate stays strict");
         }
+    }
+
+    /// DEV-2450: beside a broken rule, a bare number in a text field took its valid rule out too.
+    #[test]
+    fn a_bare_number_in_a_text_field_loads_beside_broken_rules() {
+        for (action, written) in [
+            ("set: { title: 5 }", "title: '5'"),
+            ("set: { effort: 5 }", "effort: '5'"),
+            ("add: { release: 1.0 }", "release: '1.0'"),
+            ("add: { sprint: 1 }", "sprint: '1'"),
+            ("run: { command: echo, args: [1] }", "- '1'"),
+        ] {
+            let valid = format!("    - name: num\n      on: {{ updated: {{ {action} }} }}\n");
+            let broken = "    - name: broken\n      onn: { updated: { comment: hi } }\n";
+            for (head, form) in [("automation:\n  rules:\n", "rules"), ("automation:\n", "list")] {
+                let alone: AutomationFile = serde_yaml_ng::from_str(&format!("{head}{valid}{GOOD}")).unwrap();
+                let content = format!("{head}{broken}{valid}{broken}{GOOD}");
+                let (file, skipped) = parse_lenient(&content).expect("loads");
+                assert_eq!(file.automation.rules(), alone.automation.rules(), "{action} ({form}): {skipped:?}");
+                let yaml = to_canonical_yaml(&file).unwrap();
+                assert!(yaml.contains(written), "{action}: {yaml}");
+                assert_eq!(skipped.len(), 2, "{skipped:?}");
+                assert!(skipped[0].starts_with("rule 1 'broken' is skipped"), "{skipped:?}");
+                assert!(skipped[1].starts_with("rule 3 'broken' is skipped"), "{skipped:?}");
+                assert!(serde_yaml_ng::from_str::<AutomationFile>(&content).is_err(), "validate stays strict");
+            }
+        }
+    }
+
+    /// DEV-2450: an anchor may stand elsewhere in the file, also in a rule that is skipped or under a stray key.
+    #[test]
+    fn a_rule_with_an_anchor_from_elsewhere_loads_beside_a_broken_rule() {
+        let content = "x-shared: &stray { sprint: 1 }\nautomation:\n  rules:\n    - name: 2027\n      onn: &on { updated: { add: { release: 1.0 } } }\n    - name: a\n      on: *on\n    - name: b\n      on: { updated: { add: *stray } }\n";
+        let (file, skipped) = parse_lenient(content).expect("loads");
+        let expected =
+            "automation:\n  - { name: a, on: { updated: { add: { release: '1.0' } } } }\n  - { name: b, on: { updated: { add: { sprint: '1' } } } }\n";
+        let expected: AutomationFile = serde_yaml_ng::from_str(expected).unwrap();
+        assert_eq!(file.automation.rules(), expected.automation.rules(), "{skipped:?}");
+        assert_eq!(skipped.len(), 1, "{skipped:?}");
+        assert!(skipped[0].starts_with("rule 1 '2027' is skipped"), "{skipped:?}");
     }
 
     #[test]
