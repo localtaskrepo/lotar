@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T08:53:16.346514+00:00
-modified: 2026-12-31T09:58:07.256319+00:00
+modified: 2026-12-31T10:24:37.870478+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -173,6 +173,41 @@ comments:
       reason: merge only
     next: Merge be3acfa44. Track long-line performance separately in DEV-2499.
   job: job-20261231T095443.032Z-5
+- date: 2026-12-31T10:24:36.116890+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2497` is in `main`.
+
+    - Rebased `agent/DEV-2497` onto `main` (`98c84c13c6bc`): `47163c48d49f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `47163c48d49f`: https://github.com/localtaskrepo/lotar/actions/runs/52943996457
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2497` onto `main` (`3eb80a5a9384`): `a4bbaa60e60b`
+    - The CI run passed on `47163c48d49f`, and the rebase onto `main` was clean: `a4bbaa60e60b` landed without a new run
+    - Fast-forwarded `main` to `a4bbaa60e60b`
+    - Amended the pending `.tasks` changes into the merged commit: `179dee682558`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2496.yml
+     M .tasks/DEV/2498.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui:open-question-summary-markdown]`
+  report:
+    commits:
+    - hash: 179dee682
+      what: 'DEV-2497 Open question on a task row or board card: its one-line summary shows Markdown marks such as **bold**'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52943996457, on `47163c48d49f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52943996457, on `47163c48d49f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52943996457, on `47163c48d49f` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bec7bc9da515037f270bc075a4231187a851387f1e1e766e0106f3976646547
 - attachment: board-question-after-dark-1440.1981f6b22f1848e24175594f3022b0c9.png
@@ -222,7 +257,7 @@ tags:
 - health
 - ui
 - spare
-- review-returned
+- live-pending
 custom_fields:
   finding: ui:open-question-summary-markdown
   provider: claudeAgent
@@ -838,4 +873,16 @@ history:
   - field: tags
     old: health, ui, spare, review-returned, review-passed
     new: health, ui, spare, review-returned
+- at: 2026-12-31T10:24:37.627180+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, spare, review-returned
+    new: health, ui, spare
+- at: 2026-12-31T10:24:37.870478+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
 fix_provider: claude

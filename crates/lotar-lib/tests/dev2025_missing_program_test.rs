@@ -55,6 +55,47 @@ fn the_wrapper_waits_for_a_free_process_for_a_jobs_command() {
     assert_eq!(ended, None);
 }
 
+/// DEV-2494 review: a wrapper that waits for a free process while its lotar dies never starts the command, which would
+/// work beside a retry of the job.
+#[cfg(target_vendor = "apple")]
+#[test]
+fn a_waiting_wrapper_whose_lotar_died_exits_without_starting_the_command() {
+    use std::io::{BufRead, BufReader, Read};
+    use std::process::Stdio;
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("command-ran");
+    // The shell stands in for lotar: the wrapper's parent, which has no process limit itself.
+    let mut lotar = Command::new("/bin/sh")
+        .args(["-c", r#"(ulimit -u 1; exec /bin/sh -c 'echo $$ >&2; exec "$0" "$@"' "$@") & read -r _"#, "sh"])
+        .arg(common::workspace_bin("lotar-agent-wrapper"))
+        .args(["--job-id", "job-1", "--", "/usr/bin/touch"])
+        .arg(&marker)
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stderr = BufReader::new(lotar.stderr.take().unwrap());
+    let (mut pid, mut waits) = (String::new(), String::new());
+    stderr.read_line(&mut pid).unwrap();
+    stderr.read_line(&mut waits).unwrap();
+    lotar.kill().unwrap();
+    lotar.wait().unwrap();
+    // The wrapper's stderr closes when it exits.
+    let (sender, exited) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut rest = String::new();
+        let _ = stderr.read_to_string(&mut rest);
+        let _ = sender.send(rest);
+    });
+    let rest = exited.recv_timeout(std::time::Duration::from_secs(20));
+    if rest.is_err() {
+        let _ = Command::new("/bin/kill").args(["-9", pid.trim()]).status();
+    }
+    assert!(waits.contains("No free process to start /usr/bin/touch"), "{waits}");
+    assert!(rest.expect("the wrapper still waits after its lotar died").contains("never started"));
+    assert!(!marker.exists(), "the command ran");
+}
+
 #[test]
 fn a_job_with_a_missing_program_fails_and_names_it() {
     let fixtures = TestFixtures::new();

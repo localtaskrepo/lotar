@@ -87,8 +87,8 @@ impl Drop for NoStartPatience {
 }
 
 /// Runs `start` again while the system has no process to spare and this
-/// thread's [`StartPatience`] lasts. For a process another library starts;
-/// lotar's own go through [`spawn`].
+/// thread's [`StartPatience`] lasts. For a process another library starts,
+/// or a check before each try; others go through [`spawn`].
 pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     loop {
         let result = start();

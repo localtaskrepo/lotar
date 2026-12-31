@@ -245,7 +245,17 @@ fn main() {
     let parent = std::os::unix::process::parent_id();
     // A job's own command waits for a free process here. A session's agent doesn't: lotar starts its wrapper again (DEV-2494).
     let _patience = cfg.session.is_none().then(|| lotar::utils::spawn::StartPatience::up_to(lotar::utils::spawn::PROCESS_WAIT));
-    let mut child = match lotar::utils::spawn::spawn(&mut cmd) {
+    let program = cmd.get_program().to_os_string();
+    let started = lotar::utils::spawn::start_patiently(&program, || {
+        // Its lotar may die during the wait: a command started then would work beside a retry of the job.
+        #[cfg(unix)]
+        if std::os::unix::process::parent_id() != parent {
+            exit_without_parent(&format!("lotar-agent-wrapper: the lotar process {parent} that started this wrapper exited; its command never started\n"));
+        }
+        #[expect(clippy::disallowed_methods, reason = "this process starts one child, from its only thread (DEV-2319)")]
+        cmd.spawn()
+    });
+    let mut child = match started {
         Ok(child) => child,
         Err(err) => {
             eprintln!("lotar-agent-wrapper: {}", start_failure(&cfg.child_program, &cmd.get_program().to_string_lossy(), &err));
@@ -290,12 +300,17 @@ fn wait_while_parent_lives(child: &mut std::process::Child, parent: u32, session
         }
         if std::os::unix::process::parent_id() != parent {
             lotar::utils::git::kill_process_group(child);
-            // Its stderr likely went with that process: no panic when it can't be written.
-            let _ = std::io::Write::write_all(&mut std::io::stderr(), parent_gone(parent, session).as_bytes());
-            std::process::exit(1);
+            exit_without_parent(&parent_gone(parent, session));
         }
         std::thread::sleep(PARENT_CHECK);
     }
+}
+
+/// Says why and exits. The wrapper's stderr likely went with its lotar: no panic when it can't be written.
+#[cfg(unix)]
+fn exit_without_parent(why: &str) -> ! {
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), why.as_bytes());
+    std::process::exit(1);
 }
 
 /// What the wrapper says when the lotar process that started it is gone and it ended its child.

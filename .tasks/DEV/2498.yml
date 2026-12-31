@@ -1,11 +1,11 @@
 title: 'File in harnessmux: T3 sign-in and Amp turns fail at once at the process limit (os error 35)'
-status: HelpNeeded
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: '@fix'
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T10:17:49.005923+00:00
+modified: 2026-12-31T10:24:50.705861+00:00
 relationships:
   related:
   - DEV-2494
@@ -61,9 +61,28 @@ comments:
     - key: drop
       label: Don't file it, close this ticket as WontDo
     recommended: normal-instance
+- date: 2026-12-31T10:18:50.012658+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Use the normal instance to file the HARN bug.
+
+    - Done criterion 1 requires `lotar add` in harnessmux. The job log confirms `.tasks/@sprints/.sprints.lock` was refused with `os error 1` before any write.
+    - Owner decision STD-1667, `docs/decisions/2026-12-30-triage-normal-instance.md` in standards. Clear the provider override to return to the sandbox.
+  answer:
+    to: 2026-12-31T09:42:07.474456+00:00
+    choice:
+    - normal-instance
+    note: |-
+      Use the normal instance to file the HARN bug.
+
+      - Done criterion 1 requires `lotar add` in harnessmux. The job log confirms `.tasks/@sprints/.sprints.lock` was refused with `os error 1` before any write.
+      - Owner decision STD-1667, `docs/decisions/2026-12-30-triage-normal-instance.md` in standards. Clear the provider override to return to the sandbox.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ae029f6c98ee174acc7fb9c7a9c3683f42aca4da6f667b05d17f9171c1d6bc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aafa222900a14b5f7286cce705680ca68c63deff6116691e0894a22ef674ab98e
 description: |-
   ## Found
 
@@ -83,7 +102,8 @@ description: |-
 tags:
 - agent
 - spare
-- triaged
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T09:37:31.730240+00:00
   actor: claude
@@ -161,4 +181,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759c144cef796b84872b864fa8a03078fd2d68bb5111ec7afd7c4b016b665ea5
+- at: 2026-12-31T10:19:05.780929+00:00
+  actor: triage
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T10:19:32.718844+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-31T10:19:40.176583+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare, triaged
+    new: agent, spare
+- at: 2026-12-31T10:24:45.328043+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T10:24:50.705861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aafa222900a14b5f7286cce705680ca68c63deff6116691e0894a22ef674ab98e
 fix_provider: claude
