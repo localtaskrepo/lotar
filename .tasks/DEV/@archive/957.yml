@@ -61,3 +61,7 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-31T18:29:09.014894+00:00
+  actor: claude
+  changes:
+  - field: archived

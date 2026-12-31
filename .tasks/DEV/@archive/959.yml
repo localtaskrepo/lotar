@@ -181,3 +181,7 @@ history:
       ```
 
       The installed Homebrew binary kept both jobs pending in the stopped-queue replay in both provider orders. The CLI and HTTP regressions verified that releasing Codex lets its job run while Claude stays pending. An invalid HTTP batch and a failed CLI write each preserved the prior holds. Lint, the full test suite, 416 browser smoke tests, GitHub QA, and all 20 Release jobs passed.
+- at: 2026-12-31T18:29:09.189697+00:00
+  actor: claude
+  changes:
+  - field: archived

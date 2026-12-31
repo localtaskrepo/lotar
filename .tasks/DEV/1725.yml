@@ -1,14 +1,45 @@
 title: 'Check DEV-1718: do agents tick checkboxes with --check instead of rewriting descriptions?'
-status: Blocked
+status: Done
 priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-24T11:56:27.752624+00:00
-modified: 2026-12-30T18:10:52.162360+00:00
+modified: 2026-12-31T19:15:31.841841+00:00
 due_date: 2026-12-31
 relationships:
   depends_on:
   - DEV-1718
+  related:
+  - DEV-1792
+  - DEV-2036
+  - DEV-2243
+comments:
+- date: 2026-12-31T19:14:55.125153+00:00
+  author: claude
+  text: |-
+    Agents now tick boxes with `--check`: about 1,650 sessions, against 9 that still rewrote the description from a script.
+
+    - **Period:** sessions started 2026-12-24 21:53Z to 2026-12-31 19:12Z, 5,878 transcripts (5,530 Claude, 348 Codex; subagent files count separately).
+    - **lotar:** `0.18.0-next.125` is installed now. The first installed build with DEV-1718 was `0.18.0-next.14` (2026-12-24 21:53Z, from the upgrade log).
+    - **`edit --check`:** 1,646 sessions ticked their own ticket; 1,728 counting looser matches. 13 of those are Codex.
+    - **Scripted ticks with `-D`:** 9 sessions, all Claude.
+      - Only a tick: FND-505, GLIT-276, STD-1575, GLIT-357, DEV-1792.
+      - A tick and other text in one go: DEV-2243, QIS-809, OPGA-245, STD-1507.
+    - **Before, same search:** 13 with `--check` against 19 scripted, 2026-12-24 04:53Z to 11:50Z (the ticket's own count: 8 against about 16).
+    - **Whole descriptions with `-D`:** still used where meant, in about 110 other sessions, for example DEV-2036, G-331 and QIS-696. About 15 of them wrote new text with boxes already ticked; I count those as rewrites.
+    - **Limits:** found by text patterns, and I read the matching `-D` calls, so counts can be off by a few. The standards skill got the same advice on 2026-12-24 (STD-1371), so this doesn't show whether the prompt or the skill did it.
+
+    No follow-up ticket needed, no files changed.
+  report:
+    checks:
+    - command: transcript count, --check against scripted -D
+      result: passed
+    - command: lint and tests
+      result: not_run
+      reason: no files changed
+  job: job-20261231T190930.298Z-27
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4bc4b4c44b5992bd33c82b0d297e1199fa7656797b45bee70eebfed399d5ea9
 description: |-
   DEV-1718 named `task edit --check` and `--append` in the built-in job prompt and the bundled `lotar-workflow` skill.
 
@@ -18,11 +49,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A comment gives both counts, the period and the installed lotar version.
-  - [ ] Scripted ticks with `-D` are the clear minority; if not, a follow-up ticket names what those sessions read (prompt, skill, neither).
-  - [ ] Agents still write a whole description with `-D` where they mean to (a new "Done when", a rewrite).
-tags:
-- waits
+  - [x] A comment gives both counts, the period and the installed lotar version.
+  - [x] Scripted ticks with `-D` are the clear minority; if not, a follow-up ticket names what those sessions read (prompt, skill, neither).
+  - [x] Agents still write a whole description with `-D` where they mean to (a new "Done when", a rewrite).
 custom_fields:
   provider: claudeAgent
 history:
@@ -31,3 +60,41 @@ history:
   changes:
   - field: field:provider
     new: claudeAgent
+- at: 2026-12-31T18:28:39.714973+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-31T18:28:39.853134+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T19:12:05.112986+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4bc4b4c44b5992bd33c82b0d297e1199fa7656797b45bee70eebfed399d5ea9
+- at: 2026-12-31T19:14:54.415337+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-31T19:14:59.025110+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1792","DEV-2036","DEV-2243"]}'
+- at: 2026-12-31T19:15:31.841841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

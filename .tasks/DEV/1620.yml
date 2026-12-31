@@ -1,18 +1,18 @@
 title: 'Check: GET /api/jobs answers in under 300 ms on the standards server (DEV-1611)'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@triage'
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-31T17:33:10.350422+00:00
-due_date: 2026-12-31T17:00:00+00:00
+modified: 2026-12-31T18:11:22.205293+00:00
 relationships:
   depends_on:
   - DEV-1611
   - DEV-2440
+  - DEV-2509
   related:
   - DEV-2440
+  - DEV-2509
   parent: DEV-1335
 comments:
 - date: 2026-12-30T18:16:22.435485+00:00
@@ -164,12 +164,49 @@ comments:
     - key: accept
       label: Good enough, close this ticket
     recommended: profile
+- date: 2026-12-31T18:06:11.987341+00:00
+  author: triage
+  text: |-
+    Answer: profile (File a ticket to profile the server during a slow round and fix the cause)
+
+    **Chosen: profile. The check found a real slowdown, so it gets a fix instead of being accepted.**
+
+    - **Why:** in comment 7, 3 of 4 rounds at load about 40 took longer than 300 ms (up to 4.5 s). A failed check is never accepted, and finding the cause is a technical choice: standards `docs/decisions/2026-12-22-kinds-agents-decide.md` and `docs/decisions/2026-12-19-agents-own-failures.md` (point 3).
+    - **For the agent:** file one follow-up to profile the server during a slow round and fix the cause, with its own Done when. No open ticket covers it. Make DEV-1620 depend on it, then set DEV-1620 to `Blocked` and clear its assignee. The live check stays here.
+    - **Undo:** close the follow-up as `WontDo` and close this ticket, or ask the question again.
+  answer:
+    to: 2026-12-31T17:33:05.101925+00:00
+    choice:
+    - profile
+    note: |-
+      **Chosen: profile. The check found a real slowdown, so it gets a fix instead of being accepted.**
+
+      - **Why:** in comment 7, 3 of 4 rounds at load about 40 took longer than 300 ms (up to 4.5 s). A failed check is never accepted, and finding the cause is a technical choice: standards `docs/decisions/2026-12-22-kinds-agents-decide.md` and `docs/decisions/2026-12-19-agents-own-failures.md` (point 3).
+      - **For the agent:** file one follow-up to profile the server during a slow round and fix the cause, with its own Done when. No open ticket covers it. Make DEV-1620 depend on it, then set DEV-1620 to `Blocked` and clear its assignee. The live check stays here.
+      - **Undo:** close the follow-up as `WontDo` and close this ticket, or ask the question again.
+- date: 2026-12-31T18:11:17.742423+00:00
+  author: claude
+  text: |-
+    **Waits for [DEV-2509](https://lotar.pyxzl.net/task/DEV-2509): profile the job lists during a slow round and fix the cause.**
+
+    - Filed as the answer `profile` says, with this ticket's measurements and its own "Done when". It is High because this check has now failed twice.
+    - This ticket depends on it and keeps the live check. I cleared the due date, which had passed: the wait is for DEV-2509 now.
+    - `DEV-2509` has no running job yet: this job's sandbox refused to start one. It stands at `Todo` with `@fix`.
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: both /api/jobs requests, 5 times each, under 300 ms at load about 40
+      result: not_run
+      reason: waits for the fix in DEV-2509
+    next: 'When DEV-2509 is done and its build is installed on the standards server: time both requests five times each at load about 40'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf8c8880df1c1cdd042c6721d68f5665c5febc88637b3cfedaea91f8a58a026
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6ad68ee12d0b0e976c418ceaf5c5a3f503c3ea935f908df323a24ef72bc1114
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcf5bb5649ef903d97e23ef00b1bbc77e40554a728d7fd115defd00fc330716c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf0300eb93f729a2a61eab647fc7f68212f39b6d4c46e5d1d12b884d7c3ab40d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a01f3c08c714148cee6ca5e972f64b2f722ef3567dc01616dc2e1e85afaeffb
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -183,6 +220,8 @@ description: |-
   - [x] The installed `lotar` on the standards server has DEV-1611. If not released yet, move the due date.
   - [ ] Both requests, five times each with curl against port 19305 at load about 40, answer in under 300 ms; the times are in a comment here.
   - [x] If not, a comment names what is left. Known candidates: the config files are read and hashed again for each lookup (`config_fingerprint` in `crates/lotar-core/src/config/resolution.rs`), and `job_slots` runs twice per folder with waiting tickets.
+tags:
+- waits
 history:
 - at: 2026-12-30T18:10:54.885402+00:00
   actor: claude
@@ -380,4 +419,84 @@ history:
   - field: tags
     old: triage-start
     new: ''
+- at: 2026-12-31T18:04:08.173164+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-31T18:04:09.502089+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-31T18:04:12.001789+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-31T18:05:42.872305+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2026-12-31T18:05:45.932728+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf0300eb93f729a2a61eab647fc7f68212f39b6d4c46e5d1d12b884d7c3ab40d
+- at: 2026-12-31T18:06:26.051890+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-31T18:06:31.626969+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: triaged
+    new: ''
+- at: 2026-12-31T18:10:29.269583+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T18:10:34.206640+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a01f3c08c714148cee6ca5e972f64b2f722ef3567dc01616dc2e1e85afaeffb
+- at: 2026-12-31T18:11:03.269745+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2509"],"related":["DEV-2509"]}'
+- at: 2026-12-31T18:11:18.714201+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-31T17:00:00+00:00
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-31T18:11:19.258178+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-31T18:11:22.205293+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

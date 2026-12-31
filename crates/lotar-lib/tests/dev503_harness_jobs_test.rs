@@ -3630,6 +3630,10 @@ fn a_queue_entry_held_by_a_waiting_thread_says_so_once() {
         move || AgentQueueService::run_worker(&tasks_dir)
     });
     wait_for("the waiting entry's comment", || !comments().is_empty());
+    // The entry carries how long T3 Code's answer counts, which another process's listing goes by (DEV-2507).
+    wait_for("the waiting entry's hold time", || {
+        AgentQueueService::list_pending(&tasks_dir).unwrap().iter().any(|entry| entry.held_by.as_deref() == Some("thread-0") && entry.held_by_until.is_some())
+    });
     // Several more retries of the entry.
     std::thread::sleep(Duration::from_millis(1500));
     // A remove also finds the entry while the worker holds it, and its retry then does not queue it again (DEV-661).

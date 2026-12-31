@@ -1,12 +1,70 @@
 title: Queue listing still names a T3 Code thread after its hold expired
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T17:28:30.035002+00:00
+modified: 2026-12-31T18:27:24.431384+00:00
 relationships:
   related:
   - DEV-2505
+comments:
+- date: 2026-12-31T18:04:45.698626+00:00
+  author: claude
+  text: |-
+    The queue listing names a T3 Code thread only while the worker still goes by T3 Code's answer (30 seconds).
+
+    - **Fix:** each try saves in the entry until when the answer counts (`held_by_until`). After that the listing says what holds the entry now, such as a full slot. Entries saved by an older lotar have no time, so they name no thread until their next try.
+    - **Test:** `dev2505_an_entry_names_the_first_of_the_things_it_waits_for` covers an old answer with every slot taken. It failed before the fix and passes now.
+    - **Not run here:** I extended `a_queue_entry_held_by_a_waiting_thread_says_so_once` to check that the worker saves the time. The sandbox stops that test, so its first run is at the merge.
+    - **Left as is:** `merges_next` still goes by `held_by` alone, so a merge doesn't join a group while its thread may still run.
+    - **Files:** `agent_queue_service.rs`, `runner_backend.rs`, `lotar-agent-t3/src/lib.rs`, `dev503_harness_jobs_test.rs`. No overlap with `main`. lotar commits them when this job ends, so there is no hash yet.
+  report:
+    checks:
+    - command: 'cargo nextest run: queue and stall unit tests (140)'
+      result: failed
+      reason: 136 pass, incl. the new case; 4 check-lock tests fail the same without the change (sandbox)
+    - command: dev503 a_queue_entry_held_by_a_waiting_thread_says_so_once, a_start_on_a_busy_ticket
+      result: not_run
+      reason: sandbox refuses /tmp/harnessmux-*
+    - command: npm run lint, all but zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses uv's Python folder; no workflow changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 pass, 25 smoke tests fail, no browser starts in the sandbox
+    next: Review; the merge runs the full suites, including the extended dev503 test
+- date: 2026-12-31T18:27:04.330410+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The listing names the T3 Code thread only while the worker goes by T3 Code's answer. No findings, no tickets filed.
+
+    - **Read:** `5f7b80793` against `main` (merges without conflicts), every place that uses `held_by` and the 30-second answer, the pass that retries waiting entries, and the stall detection.
+    - **Done when:** both points hold. The entry is saved with `held_by_until` after each try, so a listing in another process can read it.
+    - **Stall alarm:** it reads the same listing and skips entries that wait for a thread. An entry whose answer just expired can count for one look, until its retry a few seconds later. An alarm needs every look over several minutes, so I expect no false one (from reading the code, not a test).
+    - **The test the fix agent couldn't run:** `a_queue_entry_held_by_a_waiting_thread_says_so_once` ran here and passes.
+    - **Other checks:** all passed here, including zizmor and the 76 smoke tests of `test:changed` that failed in the fix agent's sandbox.
+    - **Not repeated:** the new test's failure before the fix. From the code it must fail: the old listing named the thread whenever `held_by` was set.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run: agent_queue_service, queue_stall, lotar-agent-t3, dev503_harness_jobs_test'
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+  job: job-20261231T180528.408Z-67
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28b705b7692ef499b18c78ea46800214336841ef683fe54881e4fab745f65b36
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75046b2999f6f85067c12127b861624c81bfdf49857d052cc4615dbb56636b17
 description: |-
   Found while refactoring the queue listing (DEV-2505); the listing's half confirmed with a throwaway unit test, not fixed there.
 
@@ -20,9 +78,71 @@ description: |-
   A unit test: an entry with `held_by`, no recent hold, and every slot taken.
 
   ## Done when
-  - [ ] Once the thread's answer is too old for the worker to go by, the listing names what the entry waits for now
-  - [ ] A test covers it
+  - [x] Once the thread's answer is too old for the worker to go by, the listing names what the entry waits for now
+  - [x] A test covers it
 tags:
 - health
+- spare
 custom_fields:
   finding: queue-listing:stale-thread-hold
+history:
+- at: 2026-12-31T17:55:16.478656+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T17:55:17.328488+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T17:56:36.766036+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T17:56:38.325181+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28b705b7692ef499b18c78ea46800214336841ef683fe54881e4fab745f65b36
+- at: 2026-12-31T18:04:45.337174+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T18:05:22.940088+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T18:17:23.756959+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75046b2999f6f85067c12127b861624c81bfdf49857d052cc4615dbb56636b17
+- at: 2026-12-31T18:27:15.032516+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-31T18:27:24.431384+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

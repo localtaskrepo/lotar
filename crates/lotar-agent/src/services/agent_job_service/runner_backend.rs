@@ -50,6 +50,8 @@ pub struct ThreadHold {
     pub link: Option<String>,
     /// The thread waits for an answer rather than runs a turn (DEV-600).
     pub waiting: bool,
+    /// How long the answer counts; then the backend asks again.
+    pub until: jiff::Timestamp,
 }
 
 impl ThreadHold {

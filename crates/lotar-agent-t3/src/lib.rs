@@ -334,7 +334,7 @@ pub(crate) fn running_t3_thread(tasks_dir: &std::path::Path, ticket_id: &str) ->
         let job = job.clone();
         let waiting = t3_thread_waits(&shown);
         let link = shown.get("link").and_then(|link| link.as_str()).filter(|link| !link.is_empty()).map(str::to_string);
-        t3_thread_busy(&shown).then(|| ThreadHold { thread: thread.clone(), job, link, waiting })
+        t3_thread_busy(&shown).then(|| ThreadHold { thread: thread.clone(), job, link, waiting, until: jiff::Timestamp::now() + T3_THREAD_RECHECK })
     });
     T3_THREAD_ANSWERS.lock().ok()?.insert(ticket_id.to_string(), (std::time::Instant::now(), asked, answer.clone()));
     answer

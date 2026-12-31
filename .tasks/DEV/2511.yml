@@ -1,0 +1,29 @@
+title: Drop the glob override once js-beautify 2.1.0 is installable
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-31T19:09:01.357745+00:00
+due_date: 2027-01-03
+relationships:
+  depends_on:
+  - DEV-2510
+  related:
+  - DEV-2510
+description: |-
+  `package.json` `overrides.glob` lifts `glob` for `js-beautify` 2.0.3 (via `@vue/test-utils`, dev only), which asks for `^13.0.6`. The override also holds `glob` at one major: `^14.0.3` kept the fixed 15.x out, so DEV-2510 had to move it by hand.
+
+  `js-beautify` 2.1.0 (released 2026-12-30 22:02 UTC) asks for `glob ^15.0.8` itself. The 3-day release age ends 2027-01-02 22:02 UTC.
+
+  ## Check
+
+  `rg -n '"glob"' package.json` finds the override; `npm view js-beautify@2.1.0 dependencies engines`. Its engines are `^22.22.2 || ^24.15.0 || >=26.0.0`; `package.json` here asks for `^24.15.0 || >=26.0.0`.
+
+  ## Done when
+
+  `js-beautify` is 2.1.0 or later in `package-lock.json`, the `glob` override is gone, `supply-chain.ts` exits 0 and `npm audit` finds nothing.
+tags:
+- health
+- waits
+custom_fields:
+  finding: deps:glob-override

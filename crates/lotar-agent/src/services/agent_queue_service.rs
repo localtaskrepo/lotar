@@ -457,6 +457,10 @@ pub struct AgentQueueEntry {
     /// that says so (DEV-600).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_by: Option<String>,
+    /// Until when the worker goes by T3 Code's answer that `held_by` holds the
+    /// entry (RFC 3339): then it tries the entry again (DEV-2507).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_by_until: Option<String>,
     /// Set on a paused job's retry that only makes its commit (DEV-604).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit_retry: Option<CommitRetry>,
@@ -632,6 +636,13 @@ impl AgentQueueEntry {
         self.failed_start.as_ref().filter(|failed| time::parse_rfc3339(&failed.retry_at).is_ok_and(|at| at > jiff::Timestamp::now()))
     }
 
+    /// The T3 Code thread that holds the entry, while the worker goes by T3
+    /// Code's last answer (DEV-2507).
+    fn thread_waits(&self) -> Option<&str> {
+        self.held_by_until.as_deref().filter(|at| time::parse_rfc3339(at).is_ok_and(|at| at > jiff::Timestamp::now()))?;
+        self.held_by.as_deref()
+    }
+
     /// The entry that runs `req` again; `commit_retry` makes it retry only the commit.
     pub fn retry_of(req: &AgentJobCreateRequest, commit_retry: Option<CommitRetry>, carried_outcome: Option<CarriedOutcome>) -> Self {
         Self {
@@ -648,6 +659,7 @@ impl AgentQueueEntry {
             session: req.session,
             thread_name: req.thread_name.clone(),
             held_by: None,
+            held_by_until: None,
             commit_retry,
             carried_outcome,
             not_before: None,
@@ -873,7 +885,14 @@ impl AgentQueueService {
     /// (thread name, commit retry, carried outcome). `status` is the ticket's
     /// status before it was blocked; `None` keeps the one parked before.
     pub fn park(tasks_dir: &Path, entry: &AgentQueueEntry, status: Option<&str>) -> LoTaRResult<()> {
-        let entry = AgentQueueEntry { queued_at: time::now_rfc3339(), attempts: 0, failed_start: None, held_by: None, ..with_ticket_created(tasks_dir, entry) };
+        let entry = AgentQueueEntry {
+            queued_at: time::now_rfc3339(),
+            attempts: 0,
+            failed_start: None,
+            held_by: None,
+            held_by_until: None,
+            ..with_ticket_created(tasks_dir, entry)
+        };
         with_locked_queue(tasks_dir, |state| {
             let earlier = state.parked.iter().position(|item| crate::storage::identity::aliases_match(&item.entry.ticket_id, &entry.ticket_id));
             let earlier = earlier.map(|index| state.parked.remove(index));
@@ -2374,7 +2393,7 @@ impl<'a> Listing<'a> {
         if let Some(job) = self.running.get(&entry.ticket_id) {
             return WaitReason::RunningJob(job.clone());
         }
-        if let Some(thread) = &entry.held_by {
+        if let Some(thread) = entry.thread_waits() {
             return WaitReason::Thread(thread);
         }
         // A merge an agent host takes takes the host's lock, unless
@@ -2946,11 +2965,13 @@ fn queue_entry(req: &AgentJobCreateRequest) -> LoTaRResult<AgentQueueEntry> {
 
 /// Comment on the ticket why its entry waits when an earlier job's T3 Code
 /// thread holds it, once per entry and thread: the queue tries the entry
-/// again every few hundred milliseconds (DEV-600).
+/// again every few hundred milliseconds (DEV-600). Each try notes until when
+/// T3 Code's answer counts, for the listing (DEV-2507).
 fn say_why_entry_waits(tasks_dir: &Path, entry: &mut AgentQueueEntry) {
     let Some(hold) = crate::services::agent_job_service::recent_thread_hold(&entry.ticket_id) else {
         return;
     };
+    entry.held_by_until = Some(hold.until.to_rfc3339());
     if entry.held_by.as_deref() == Some(hold.thread.as_str()) {
         return;
     }
@@ -8485,6 +8506,7 @@ agents:
             not_before: Some(later.into()),
             failed_start: Some(FailedStart { retry_at: later.into(), error: "runner missing".into() }),
             held_by: Some("thread-1".into()),
+            held_by_until: Some(later.into()),
             ..entry("TEST-1")
         };
         let (disk, _) = AgentQueueService::pause(&tasks_dir, PauseReason::Disk, None, "No space left on device", "job-9", &entry("TEST-9")).unwrap();
@@ -8511,6 +8533,11 @@ agents:
         assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for its ticket's running job job-1");
         waiting.ticket_id = "TEST-2".into();
         assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for the T3 Code thread thread-1 of its ticket's earlier job");
+        // DEV-2507: the worker no longer goes by an answer this old, and one an older lotar saved has no time.
+        for until in [Some("2026-01-01T00:00:00Z".to_string()), None] {
+            waiting.held_by_until = until;
+            assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)");
+        }
         waiting.held_by = None;
         assert_eq!(why(WorkerState::Active, &waiting, &[], &[]), "waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)");
         crate::services::agent_active_jobs::unregister(&tasks_dir, "job-1");
@@ -8667,7 +8694,7 @@ agents:
                 None,
             )
         };
-        let held = AgentQueueEntry { held_by: Some("thread-1".into()), ..limited("RBQ-3") };
+        let held = AgentQueueEntry { held_by: Some("thread-1".into()), held_by_until: Some("2999-01-01T00:00:00Z".into()), ..limited("RBQ-3") };
         let pending = [limited("RBQ-1"), limited("RBQ-2"), held];
 
         let why = entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], &[], true);

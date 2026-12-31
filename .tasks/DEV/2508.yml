@@ -1,0 +1,145 @@
+title: Queue listing says a fallback entry waits for memory while its agent host takes it
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T18:04:13.158095+00:00
+modified: 2026-12-31T19:12:05.857437+00:00
+relationships:
+  related:
+  - DEV-2506
+comments:
+- date: 2026-12-31T18:28:35.645751+00:00
+  author: claude
+  text: |-
+    Fixed: while memory or CPU holds the Mac, the queue listing says `starting on <host>` for an entry that runs on its usage fallback, as the worker does.
+
+    - **Cause:** the listing never asked the agent host while the entry's usage limit reset was ahead. The worker skips that wait when a `usage_fallback` has room.
+    - **Fix:** one condition in `Listing::wait_reason`, `crates/lotar-agent/src/services/agent_queue_service.rs`. Only the listing changed; which jobs start is the same.
+    - **Test:** new `dev2508_a_held_entry_on_its_fallback_names_the_host_that_takes_it` compares the listing with `dequeue_startable`: with a free fallback both send it to the host, with every fallback held neither does. It failed before the fix with `waiting for memory`.
+    - **For the merge's full run:** 4 tests fail in this sandbox: `a_merge_held_by_more_than…`, `a_merge_queued_ahead…`, `a_queued_merge_joins…`, `a_queued_merge_keeps…`. They use `/tmp/lotar-check-lock-<port>`, refused here; DEV-2506 reported the same 4, also without its fix.
+    - **Overlap:** none with `main`. DEV-2506 (`cb6286877`, not merged yet) changes the same file; a trial merge of both has no conflict, but I didn't run the tests on the two together.
+    - No commit hash yet: lotar commits when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(agent_queue_service)'
+      result: failed
+      reason: 127 of 131 pass; the 4 failures are check-lock line tests whose /tmp folder the sandbox refuses
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review, then merge
+- date: 2026-12-31T19:11:42.510404+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The queue listing now says `starting on <host>` for an entry on its usage fallback, as the worker's round does. No findings, no tickets filed.
+
+    - **Read:** `d29e312b4` (one condition plus one test), all of `Listing::wait_reason` and `launch_gate_wait`, `Round::decide`, `entry_route`, and DEV-2506's diff. The listing's new condition matches the one `Round::decide` uses for a reset that is still ahead.
+    - **The test proves the fix:** with the old condition put back, `dev2508_…` fails with `waiting for memory`; restored, it passes.
+    - **Queue tests:** 131 of 131 pass here, including the 4 check-lock tests the fix agent's sandbox refused.
+    - **With DEV-2506** (`549444df5`, now merging, same function): both merge without conflict, and the queue tests pass on the two together, 132 of 132. The branch also merges cleanly with `main`.
+    - **Not run:** the full lint and test suites; the merge runs them.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(agent_queue_service)'
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check agent_queue_service.rs
+      result: passed
+    - command: full npm run lint and test suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261231T190821.046Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ba1457d7824e7042c74f191ea0c5659072ae73ea6ecc4273cad043f9c520d66
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae52e0e2135001ecd6721c9e5b963c542fc93a7dff6d91e43d938878794ca3a44
+description: |-
+  Found by reading while fixing DEV-2506; not run.
+
+  ## Found
+  - Under a memory or CPU hold, an entry whose usage limit's reset is still ahead, but whose `usage_fallback` has room, is listed as `waiting for memory`, though the worker's round sends it to its agent host.
+  - Cause: `Listing::wait_reason` in `crates/lotar-agent/src/services/agent_queue_service.rs` passes `reset.is_none() && pause.is_none()` as `host_may_take`; `Round::decide` keeps such an entry only when `fallback.is_none()`.
+
+  ## Check
+  A unit test beside `dev2506_a_held_entry_something_else_keeps_queued_names_no_host`: a memory hold, a ready host, `not_before` ahead and a free fallback; compare the listing with `dequeue_startable`.
+
+  ## Done when
+  - [x] The listing says `starting on <host>` exactly when the round sends such an entry there
+  - [x] A test covers it
+tags:
+- health
+- spare
+custom_fields:
+  finding: queue-listing:fallback-held-though-host-takes
+history:
+- at: 2026-12-31T18:10:23.111421+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T18:10:24.312599+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T18:25:10.804958+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T18:25:18.200647+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ba1457d7824e7042c74f191ea0c5659072ae73ea6ecc4273cad043f9c520d66
+- at: 2026-12-31T18:28:35.366810+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T18:28:52.425049+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T19:08:33.607631+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae52e0e2135001ecd6721c9e5b963c542fc93a7dff6d91e43d938878794ca3a44
+- at: 2026-12-31T19:11:58.489555+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-31T19:12:05.857437+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

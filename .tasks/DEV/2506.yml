@@ -1,12 +1,74 @@
 title: Queue listing says an entry starts on its agent host while a retry, running job, thread or merge slot holds it
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T17:28:28.166912+00:00
+modified: 2026-12-31T18:56:36.151588+00:00
 relationships:
   related:
   - DEV-2505
+  - DEV-2508
+comments:
+- date: 2026-12-31T18:04:15.990988+00:00
+  author: claude
+  text: |-
+    Fixed: while memory or CPU holds the Mac, the queue listing no longer says `starting on <host>` for an entry something else keeps queued.
+
+    - **Now shown:** the memory or CPU hold, as for entries without a host. This covers a retry time, a running job, a T3 Code thread and a taken merge slot.
+    - **Two more cases of the same bug, also fixed:** a second merge behind one that goes to the host, and a merge that runs `agent.merge.checks` here while the check lock is taken.
+    - **Where:** `Listing::launch_gate_wait` in `crates/lotar-agent/src/services/agent_queue_service.rs`. Only the listing changed; which jobs start is the same.
+    - **Tests:** new `dev2506_a_held_entry_something_else_keeps_queued_names_no_host` covers all four, and compares with what the worker really starts for all but the thread (that needs a T3 runner). An existing check-lock test got the listing check too. Both fail without the fix.
+    - **For the merge's full run:** 4 tests about the check lock's waiting line (`a_merge_held_by_more_than…`, `a_merge_queued_ahead…`, `a_queued_merge_joins…`, `a_queued_merge_keeps…`) fail in this sandbox, with or without the fix. Probably because their `/tmp` folder is refused.
+    - **Overlap with main:** none. No commit hash yet: lotar commits when this job ends.
+    - **Filed separately:** the opposite mismatch for entries with a usage fallback, linked as related.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(agent_queue_service)'
+      result: failed
+      reason: 127 of 131 pass; the 4 failures are check-lock line tests that fail the same way without the fix, in the sandbox
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Review, then merge
+- date: 2026-12-31T18:25:35.834322+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    While memory or CPU holds the Mac, an entry that something else keeps queued no longer says `starting on <host>`; it names the hold. No findings.
+
+    - **Read:** `cb6286877` (one file, `agent_queue_service.rs`) against what the worker does in `Round::decide`, `waits_unrouted` and `claim_place`. Retry time, running job, thread, merge slot and this machine's check lock now all come before the host is asked, as in the worker.
+    - **Scope:** only the listing changed; which jobs start is the same. The two extra merge cases are the same bug in the same function.
+    - **Tests fail without the fix:** I put the old code under the new tests in a scratch copy (removed since). `dev2506_a_held_entry_something_else_keeps_queued_names_no_host` and `a_merge_on_the_agent_host_does_not_wait_for_the_macs_check_lock` both failed there and pass on the branch.
+    - **The 4 check-lock line tests** that failed in the fix agent's sandbox pass here: 131 of 131 queue service tests.
+    - **Limit:** for the thread case only the listing is tested, not the worker's round, which needs a T3 runner. By reading, the worker keeps such an entry too.
+    - **Main:** nothing newer there touches this file. The opposite mismatch is DEV-2508, already in progress; it changes the same function, so it needs this branch's code. No new tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(agent_queue_service)'
+      result: passed
+    - command: npm run lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:workflows
+      result: not_run
+      reason: only one Rust file changed
+    next: Merge
+  job: job-20261231T180459.261Z-66
+- date: 2026-12-31T18:56:36.151588+00:00
+  author: claude
+  text: 'Stalled since 2026-12-31T18:25Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A029c4068f66ca90039c8f1cbfb3d95417135f5989f305bd0f26ae79f3865b9df
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66ef1c25b8b6ddb8046dc17a14391391214213a66bd0b04b973c9e833633947f
 description: |-
   Found while refactoring the queue listing (DEV-2505); confirmed with a throwaway unit test, not fixed there.
 
@@ -20,9 +82,86 @@ description: |-
   A unit test beside `while_the_mac_is_held_entries_with_a_host_go_there_and_others_wait`: a memory hold, a ready host, and an entry with `failed_start` ahead, or a running job on its ticket.
 
   ## Done when
-  - [ ] Under a memory or CPU hold, an entry held by a retry time, a running job, a thread or a merge slot names that (or the hold), never `starting on <host>`
-  - [ ] A test covers each of the four
+  - [x] Under a memory or CPU hold, an entry held by a retry time, a running job, a thread or a merge slot names that (or the hold), never `starting on <host>`
+  - [x] A test covers each of the four
 tags:
 - health
+- spare
 custom_fields:
   finding: queue-listing:host-start-while-held
+history:
+- at: 2026-12-31T17:55:13.421336+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-31T17:55:13.710653+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T17:56:25.600704+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T17:56:26.996296+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A029c4068f66ca90039c8f1cbfb3d95417135f5989f305bd0f26ae79f3865b9df
+- at: 2026-12-31T18:04:13.993137+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2508"]}'
+- at: 2026-12-31T18:04:15.643217+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T18:04:53.591657+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T18:17:23.330129+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66ef1c25b8b6ddb8046dc17a14391391214213a66bd0b04b973c9e833633947f
+- at: 2026-12-31T18:25:44.456815+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-31T18:25:45.338966+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-31T18:56:34.316191+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T18:56:35.012486+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+fix_provider: claude

@@ -1,0 +1,183 @@
+title: 'Dependabot alerts: open'
+status: Merging
+priority: High
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T18:24:44.042928+00:00
+modified: 2026-12-31T19:13:58.150812+00:00
+effort: 1.69pt
+relationships:
+  blocks:
+  - DEV-2511
+  related:
+  - DEV-2437
+  - DEV-2511
+comments:
+- date: 2026-12-31T19:09:23.585781+00:00
+  author: claude
+  text: |-
+    Both open alerts are fixed by moving `glob` to 15.0.17; they close once this is pushed.
+
+    - Alerts 80 (`GHSA-ph72-6qx5-m2gq`, medium) and 81 (`GHSA-w4g8-mp59-hhc3`, low): `glob` can read or return files its ignore rules should exclude. Development only, not in what lotar ships. Fixed from `15.0.5` and `15.0.14`; no fix for 13.x or 14.x.
+    - Why it came back: DEV-2437 did hold (that was `minimatch`). These are new advisories, raised 2026-12-31. The `glob` override in `package.json` (`^14.0.3`) kept the fixed major out, so it is now `^15.0.14`.
+    - `glob` 15 is a new major. Its only user here is the command line of `js-beautify` 2.0.3, which asks for `^13.0.6`. It uses `globSync` and `hasMagic`, which 15 keeps; I ran it on a pattern and it worked. Node support fits (`20 || >=22`).
+    - `15.0.17` is older than the 3-day wait. Only `path-scurry` moved with it, and `minipass` dropped out.
+    - Follow-up filed: remove the override once `js-beautify` 2.1.0, which asks for `glob` 15 itself, is 3 days old (2027-01-02).
+    - No overlap with main; it merges cleanly.
+  report:
+    commits:
+    - hash: 9c8099d71
+      what: glob 14.0.9 to 15.0.17 (override ^14.0.3 to ^15.0.14), path-scurry 3.0.3 to 4.1.6, minipass removed
+    checks:
+    - command: supply-chain.ts
+      result: passed
+    - command: npm audit
+      result: passed
+      reason: 0 vulnerabilities
+    - command: npm audit signatures
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its parts run in parallel
+    - command: npm run test:changed
+      result: passed
+      reason: no spec maps to the two files
+    - command: vitest, UI specs
+      result: passed
+      reason: 27 tests
+    - command: js-beautify on a glob pattern
+      result: passed
+    - command: repos.ts localtaskrepo/lotar
+      result: not_run
+      reason: only clears after the push
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, merge and push; then rerun the check command (GitHub closes the alerts some minutes after the push)
+  job: job-20261231T190354.970Z-14
+- date: 2026-12-31T19:13:41.893683+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read commit `9c8099d71` (only `package.json` and `package-lock.json`), DEV-2437 and DEV-2511. No findings, no tickets filed.
+    - GitHub lists two open alerts, 80 and 81, both on `glob`, development only. They are fixed from `15.0.5` and `15.0.14`; the lockfile now has one `glob`, `15.0.17`.
+    - The recurrence is explained: DEV-2437 fixed `minimatch`; these are different advisories, on `glob`.
+    - The new major is safe here: `js-beautify` 2.0.3 is its only user, and its command line still expands a glob pattern with `globSync` and `hasMagic`.
+    - Both new versions are past the 3-day wait: `glob` 15.0.17 is from 2026-12-27, `path-scurry` 4.1.6 from 2026-12-26. I ran the supply-chain check against `main`, so it compared both.
+    - DEV-2511 covers dropping the override later: `js-beautify` 2.1.0 does ask for `glob ^15.0.8`.
+    - `main` has not touched either file since the branch started.
+  report:
+    checks:
+    - command: supply-chain.ts main
+      result: passed
+    - command: npm audit
+      result: passed
+    - command: npm audit signatures
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no spec maps to the two files
+    - command: vitest, 4 UI specs using @vue/test-utils
+      result: passed
+    - command: js-beautify on a glob pattern
+      result: passed
+    - command: repos.ts localtaskrepo/lotar
+      result: not_run
+      reason: clears only after the push
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge and push; GitHub then closes alerts 80 and 81
+  job: job-20261231T191022.627Z-28
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b2ed235d262e845d673413144e247d725b01d0481fca339ac7f8cb4a7db5971
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16817c8a98d9ec50ec375f31810c0a4630324ab62e80ecd40eadb43f2a9941e5
+description: |-
+  2 open Dependabot alerts (skill security)
+
+  Recurs after DEV-2437 (closed 2026-12-30, commit `293060718f19a33aefabfb7548838150352acd1b`): read that fix first and why it didn't hold.
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `alerts:open`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[alerts:open]` while the problem is there.
+
+  ## Done when
+
+  No open Dependabot alerts: fixed by an update (skill security in standards), or the repo archived by the owner. Dev-only alerts no update can fix wait for upstream and do not count, nor do alerts whose advisory GitHub withdrew.
+tags:
+- health
+- recurring-fix
+custom_fields:
+  finding: alerts:open
+  provider: claudeAgent
+history:
+- at: 2026-12-31T18:24:59.057892+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T18:25:05.163543+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T18:25:11.103711+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-31T19:04:58.855408+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T19:05:16.266982+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b2ed235d262e845d673413144e247d725b01d0481fca339ac7f8cb4a7db5971
+- at: 2026-12-31T19:09:09.042728+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2511"],"related":["DEV-2511"]}'
+- at: 2026-12-31T19:09:56.302621+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T19:12:16.278024+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16817c8a98d9ec50ec375f31810c0a4630324ab62e80ecd40eadb43f2a9941e5
+- at: 2026-12-31T19:13:54.820564+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, review-passed
+- at: 2026-12-31T19:13:58.150812+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, recurring-fix, review-passed
+    new: health, recurring-fix
+fix_provider: claude

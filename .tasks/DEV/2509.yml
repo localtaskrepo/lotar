@@ -1,0 +1,91 @@
+title: 'GET /api/jobs takes 0.4-4.5 s while the Mac''s load rises to 40: profile a slow round and fix the cause'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T18:11:02.538503+00:00
+modified: 2026-12-31T19:18:32.055991+00:00
+relationships:
+  blocks:
+  - DEV-1620
+  related:
+  - DEV-1620
+  - DEV-2440
+  - DEV-1611
+  parent: DEV-1335
+comments:
+- date: 2026-12-31T18:11:17.383685+00:00
+  author: claude
+  text: |-
+    **No fix job started yet: the sandbox of the job that filed this ticket refused it.**
+
+    - The rule "Health: start the fix agent" assigned `@fix`, then lotar reported `Could not start an agent job: IO error: Operation not permitted (os error 1)`.
+    - The ticket is ready to start as it is (`Todo`, `@fix`).
+- date: 2026-12-31T19:12:20.001136+00:00
+  author: claude
+  text: 'Stalled since 2026-12-31T18:11Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af519460fca0be565a04022068270bbf79da0e6936947e9dcc2d6b1390511e3
+description: |-
+  Both job lists on the standards server miss their 300 ms goal in most rounds at load about 40, also with DEV-1611 and DEV-2440 installed. Split from DEV-1620, whose question was answered "profile: File a ticket to profile the server during a slow round and fix the cause" (by triage, 2026-12-31).
+
+  ## Found (2026-12-31, installed lotar `0.18.0-next.124`, `curl` on `http://10.0.0.10:19305`)
+
+  Five calls of each request per round, all HTTP 200. Load is the one-minute average.
+
+  | Time (PST) | Load | `/api/jobs?active=true&limit=50&tickets=true` | `/api/jobs?limit=50` |
+  |---|---|---|---|
+  | 09:02 | 19-17 | 40-135 ms | 77-130 ms |
+  | 09:21 | 44-72 | 434-2055 ms | 918-4526 ms |
+  | 09:23 | 51 | 81-145 ms | 85-151 ms |
+  | 09:29 | 38-44 | 165-1336 ms | 162-1295 ms |
+  | 09:31 | 34-40 | 427-847 ms | 574-3983 ms |
+
+  - The load number alone doesn't decide it: load 51 passed, load 34-40 failed.
+  - `/api/projects/list`, called between them in the last three rounds, took 16-259 ms, so both job requests slow down much more than a small request.
+  - The server doesn't report its build, so whether it already ran next.124 is not confirmed.
+
+  ## Cause: unknown, nothing profiled in a slow round
+
+  Places to look, none of them proven:
+
+  - Every request still builds all of about 12,000 jobs to count them (DEV-2440, comment 3).
+  - DEV-2440 checks every log again when its folder changed. Jobs starting and ending change it, which may fit slow rounds coming in bursts.
+  - `config_fingerprint` (`crates/lotar-core/src/config/resolution.rs`) reads and hashes the config files on each lookup.
+  - `job_slots` (`crates/lotar-agent/src/services/agent_queue_service.rs`) runs twice per folder with waiting tickets.
+  - Waiting for a lock or a CPU instead of working.
+
+  ## Check
+
+  Profile before choosing a fix. `sample` on the live server needs a job outside the sandbox. In the sandbox, use a seeded hub of your own (15 folders, about 12,000 logs, as in DEV-2440) with CPU load and with logs being written, started and ended meanwhile; say which one you profiled.
+
+  ## Done when
+
+  - [ ] A comment names where the time goes in a slow round, from a profile, and says whether it is work, a lock or waiting for a CPU.
+  - [ ] The cause is fixed, with a test that shows the blamed work no longer happens per request.
+  - [ ] Counts, names and new, changed or deleted logs in the lists stay correct.
+  - [ ] Before and after times of both requests under the same load are in a comment.
+
+  The live check on the standards server at load about 40 stays in DEV-1620.
+tags:
+- health
+custom_fields:
+  finding: perf:api-jobs-under-load
+history:
+- at: 2026-12-31T18:11:04.970194+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T19:12:15.984422+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T19:18:32.055991+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1af519460fca0be565a04022068270bbf79da0e6936947e9dcc2d6b1390511e3
