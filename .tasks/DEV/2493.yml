@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T11:54:14.895150+00:00
+modified: 2026-12-31T12:13:52.166266+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -370,6 +370,41 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2493` onto `main` conflicts in `crates/lotar-core/src/utils/spawn.rs`, `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-2493` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-31T12:13:42.728533+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed.
+
+    - **Conflicts:** `crates/lotar-core/src/utils/spawn.rs` and `docs/help/agent.md`, both sides kept. From main: the public `start_patiently`, `PROCESS_WAIT`, the biggest programs in the warning, and "the start of its agent" in the docs. From this branch: the cancel checks and what still waits after a cancel. Otherwise the branch's changes are the reviewed ones.
+    - **With DEV-2494:** the wait for an agent's start, new on main, now also ends on a cancel, as it uses the same `start_patiently`. I read this in the code; no test cancels a whole job at that point.
+    - **Checks:** all CI jobs passed on `1ce5a8d64`. The landed `3ac7659f8` differs from it only in `.tasks` files (other tickets' changes and their screenshots, amended in).
+    - **Trust:** no rule or profile changed; `lotar trust --status` says Trusted.
+    - **Left for later, already filed:** [DEV-2500](https://lotar.pyxzl.net/task/DEV-2500) (a cancelled job on another host can wait twice) and [DEV-2501](https://lotar.pyxzl.net/task/DEV-2501) (a job taken over after a restart still waits).
+    - Temporary branch `merge/DEV-2493` deleted.
+  report:
+    commits:
+    - hash: ebeedf3a7
+      what: a cancelled job stops waiting for a free process
+    - hash: a68675f7d
+      what: no new wait or command after a cancel
+    - hash: 54d6c97a4
+      what: a cancelled merge neither rebases nor moves main
+    - hash: 8a75acb4d
+      what: closing a host's bridge tries once, timed tests run serially
+    - hash: 3ac7659f8
+      what: short socket path in the hosted test, plus open ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52959984897'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52959984897'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52959984897'
+    next: DEV-2500 and DEV-2501 can start; both waited for this ticket
+  job: job-20261231T115315.730Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
@@ -395,11 +430,7 @@ description: |-
 tags:
 - agent
 - spare
-- review-returned
-- review-returned-twice
-- review-returned-thrice
-- review-escalated
-- follow-ups-filed
+- live-pending
 history:
 - at: 2026-12-31T07:18:42.289206+00:00
   actor: claude
@@ -673,4 +704,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53137e570033df13fc7266b1567b8f166917e6296b8d22b4b852870a4fde8776
+- at: 2026-12-31T12:13:51.950870+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, review-returned, review-returned-twice, review-returned-thrice, review-escalated, follow-ups-filed
+    new: agent, spare
+- at: 2026-12-31T12:13:52.166266+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
 fix_provider: claude

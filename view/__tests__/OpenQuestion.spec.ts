@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../api/client', () => ({ api: {} }))
 
 import OpenQuestion from '../components/OpenQuestion.vue'
+import { plainMarkdownLine } from '../utils/text'
 
 const question = { date: '2026-01-02T00:00:00Z', text: 'Ship it?', question: { options: [{ key: 'y', label: 'Yes' }] } }
 
@@ -47,6 +48,7 @@ describe('OpenQuestion summary (DEV-2497)', () => {
         ['Copy **src/*.ts**?', 'Copy src/*.ts?'],
         ['Copy *src/**/a.ts* or __src/*.vue__?', 'Copy src/**/a.ts or src/*.vue?'],
         ['***Now** or later*, **2 * 3**?', 'Now or later, 2 * 3?'],
+        ['****Now**or****later?', 'Now**orlater?'],
         ['> - See <https://example.com/x>?', 'See https://example.com/x?'],
     ])('shows %s without its Markdown marks', (text, summary) => {
         expect(summaryOf(text)).toBe(summary)
@@ -69,5 +71,14 @@ describe('OpenQuestion summary (DEV-2497)', () => {
 
     it('falls back to a fixed text when only marks are left', () => {
         expect(summaryOf('![](attachment:a.png)\n\nWhich one?')).toBe('Open question')
+    })
+
+    // Comparing every mark with all text or marks before it takes over 10 seconds here, a single pass milliseconds.
+    it.each([
+        ['a pasted field list', 'some_key_name, ', '', 'some_key_name, '],
+        ['marks without a partner', '_a ', 'a* ', '_a '],
+    ])('stays fast on a long line: %s (DEV-2499)', { timeout: 5_000 }, (_name, first, second, shown) => {
+        const text = first.repeat(20_000) + second.repeat(20_000)
+        expect(plainMarkdownLine(text)).toBe((shown.repeat(20_000) + second.repeat(20_000)).trim())
     })
 })

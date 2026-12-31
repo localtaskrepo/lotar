@@ -37,12 +37,11 @@ export function applyTaskSnapshot(target: TaskDTO, source: TaskDTO | null | unde
  * rules), so that a mark without a partner stays: `**src/*.ts**` reads `src/*.ts`.
  */
 function withoutEmphasis(text: string): string {
-    // Every second part is a run of marks.
-    const parts = text.split(/(\*+|_+|~+)/)
-    const runs = parts.flatMap((marks, index) => {
-        if (index % 2 === 0) return []
-        const before = parts.slice(0, index).join('')
-        const after = parts.slice(index + 1).join('')
+    const runs = Array.from(text.matchAll(/\*+|_+|~+/g), ({ 0: marks, index }) => {
+        const end = index + marks.length
+        // The characters next to the run: two code units hold any one character.
+        const before = text.slice(Math.max(0, index - 2), index)
+        const after = text.slice(end, end + 2)
         const [spaceBefore, spaceAfter] = [/(?:^|\s)$/u.test(before), /^(?:\s|$)/u.test(after)]
         const [signBefore, signAfter] = [/[\p{P}\p{S}\p{Co}]$/u.test(before), /^[\p{P}\p{S}\p{Co}]/u.test(after)]
         // Next to a `~`, `*` and `_` always open or close.
@@ -50,39 +49,55 @@ function withoutEmphasis(text: string): string {
         const left = (!spaceAfter && (!signAfter || spaceBefore || signBefore)) || (nested && after.startsWith('~'))
         const right = (!spaceBefore && (!signBefore || spaceAfter || signAfter)) || (nested && before.endsWith('~'))
         const inWord = marks.startsWith('_') && left && right
-        return [
-            {
-                index,
-                mark: marks.charAt(0),
-                left: marks.length,
-                opens: left && (!inWord || spaceBefore || signBefore),
-                closes: right && (!inWord || spaceAfter || signAfter),
-            },
-        ]
+        return {
+            index,
+            end,
+            mark: marks.charAt(0),
+            left: marks.length,
+            opens: left && (!inWord || spaceBefore || signBefore),
+            closes: right && (!inWord || spaceAfter || signAfter),
+        }
     })
     type Run = (typeof runs)[number]
     const pairs = (open: Run, close: Run) => {
-        if (!open.opens || !open.left || open.mark !== close.mark) return false
+        if (open.mark !== close.mark) return false
         if (open.mark === '~') return open.left === close.left && open.left <= 2
         const ambiguous = open.closes || close.opens
         return !ambiguous || (open.left + close.left) % 3 !== 0 || open.left % 3 === 0
     }
-    runs.forEach((close, at) => {
+    // The runs that can still open a pair, and per kind of closing run how many of the first ones it can't pair with, so
+    // that no search repeats an earlier one (DEV-2499). A kind is all that `pairs` reads of the closing run.
+    const openers: Run[] = []
+    const ruledOut = new Map<string, number>()
+    for (const close of runs) {
         while (close.closes && close.left) {
-            const open = runs
-                .slice(0, at)
-                .reverse()
-                .find((run) => pairs(run, close))
-            if (!open) break
+            const size = close.mark === '~' ? Math.min(close.left, 3) : close.left % 3
+            const kind = `${close.mark}${size}${close.opens}`
+            const from = ruledOut.get(kind) ?? 0
+            let at = openers.length - 1
+            let open = openers[at]
+            while (open && at >= from && !pairs(open, close)) open = openers[--at]
+            if (!open || at < from) {
+                ruledOut.set(kind, openers.length)
+                break
+            }
             const used = Math.min(open.left, close.left, 2)
             open.left -= used
             close.left -= used
             // Marks between a pair can't reach outside it.
-            for (const inner of runs.slice(runs.indexOf(open) + 1, at)) inner.opens = false
+            openers.length = open.left ? at + 1 : at
+            // The opening run is shorter now, so it may pair with a kind it didn't before.
+            for (const [other, count] of ruledOut) if (count > at) ruledOut.set(other, at)
         }
-    })
-    for (const run of runs) parts[run.index] = run.mark.repeat(run.left)
-    return parts.join('')
+        if (close.opens && close.left) openers.push(close)
+    }
+    let out = ''
+    let end = 0
+    for (const run of runs) {
+        out += text.slice(end, run.index) + run.mark.repeat(run.left)
+        end = run.end
+    }
+    return out + text.slice(end)
 }
 
 /**
