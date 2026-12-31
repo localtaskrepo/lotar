@@ -158,6 +158,61 @@ fn names_whole_id(text: &str, id: &str) -> bool {
     text.match_indices(id).any(|(start, found)| !text[..start].ends_with(|c: char| in_word(c) || c == '-') && !text[start + found.len()..].starts_with(in_word))
 }
 
+/// The words of `text`: its runs of letters, digits and `_`.
+fn words(text: &str) -> impl DoubleEndedIterator<Item = &str> {
+    text.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|word| !word.is_empty())
+}
+
+/// Finds the commit an untracked history entry is shown under, without going
+/// through every commit of the window for every entry (DEV-2452).
+struct CommitMatcher<'a> {
+    /// Newest first.
+    commits: &'a [ParsedCommit],
+    /// The commits whose upper-case message has a word, by that word.
+    by_word: HashMap<String, Vec<&'a ParsedCommit>>,
+}
+
+impl<'a> CommitMatcher<'a> {
+    /// `commits` are sorted by date, newest first.
+    fn new(commits: &'a [ParsedCommit]) -> Self {
+        let mut by_word: HashMap<String, Vec<&ParsedCommit>> = HashMap::new();
+        for commit in commits {
+            for word in words(&commit.message.to_uppercase()) {
+                by_word.entry(word.to_string()).or_default().push(commit);
+            }
+        }
+        Self { commits, by_word }
+    }
+
+    /// The closest commit that names one of `task_ids`, else the closest by
+    /// `actor` within ten minutes, else the closest within five. The newest
+    /// of equally close ones wins.
+    fn commit_for_entry(&self, task_ids: &[String], entry_time: Timestamp, actor: Option<&str>) -> Option<&'a ParsedCommit> {
+        let distance = |commit: &ParsedCommit| (commit.date - entry_time).as_secs().abs();
+        let nearby = |minutes: i64| {
+            let limit = SignedDuration::from_mins(minutes).as_secs();
+            // Distances are whole seconds, rounded down.
+            let first = self.commits.partition_point(|commit| (commit.date - entry_time).as_secs() > limit);
+            self.commits[first..].iter().take_while(move |commit| distance(commit) <= limit)
+        };
+
+        // A message with the whole ID has the ID's last word, its number, as a word.
+        let named = task_ids
+            .iter()
+            .map(|id| id.to_uppercase())
+            .filter_map(|id| {
+                let commits = self.by_word.get(words(&id).next_back()?)?;
+                commits.iter().copied().filter(|commit| names_whole_id(&commit.message.to_uppercase(), &id)).min_by_key(|commit| distance(commit))
+            })
+            .min_by_key(|commit| (distance(commit), std::cmp::Reverse(commit.date)));
+        let by_actor = || {
+            let actor = actor?.to_lowercase();
+            nearby(10).filter(|commit| commit.author.to_lowercase().contains(&actor)).min_by_key(|commit| distance(commit))
+        };
+        named.or_else(by_actor).or_else(|| nearby(5).min_by_key(|commit| distance(commit)))
+    }
+}
+
 /// Where the ticket in `file` may have been before a commit put it there:
 /// the other files of its ID, and of the IDs it had before a move or a
 /// renumbering, that the commit changed (`files_by_id`, by ID), and their
@@ -206,10 +261,10 @@ impl GitHistory {
             Self::newest_tracked_activity(repo_root, tasks_rel, since, until, project_filter, limit, &mut blobs)?
         } else {
             // Untracked history comes from the files; commits only name the
-            // entries, so the newest `limit` of them are enough.
-            let mut commits = Self::commits_by_date(repo_root, since, until, &[])?;
-            commits.truncate(limit);
-            Self::build_untracked_activity_feed(&tasks_root_abs, tasks_rel, commits, since, until, project_filter)?
+            // entries. Any commit of the window can name one of the newest
+            // `limit` items, so all of them are matched (DEV-2452).
+            let commits = Self::commits_by_date(repo_root, since, until, &[])?;
+            Self::build_untracked_activity_feed(&tasks_root_abs, tasks_rel, &commits, since, until, project_filter)?
         };
         feed.truncate(limit);
         Ok(feed)
@@ -380,7 +435,7 @@ impl GitHistory {
     fn build_untracked_activity_feed(
         tasks_root_abs: &Path,
         tasks_rel: &Path,
-        commits: Vec<ParsedCommit>,
+        commits: &[ParsedCommit],
         since: Timestamp,
         until: Timestamp,
         project_filter: Option<&str>,
@@ -389,7 +444,7 @@ impl GitHistory {
             return Ok(Vec::new());
         }
 
-        let commit_refs = commits;
+        let commits = CommitMatcher::new(commits);
         let mut feed: HashMap<(String, String), ActivityFeedItem> = HashMap::new();
         let project_filter_lower = project_filter.map(|p| p.to_string());
 
@@ -452,7 +507,7 @@ impl GitHistory {
                         None => continue,
                     };
                     let actor = entry.actor.clone();
-                    let matched_commit = Self::match_commit_for_entry(&commit_refs, &aliases, entry_time, actor.as_deref());
+                    let matched_commit = commits.commit_for_entry(&aliases, entry_time, actor.as_deref());
                     let (commit_id, author, email, message, date) = if let Some(commit) = matched_commit {
                         (commit.sha.clone(), commit.author.clone(), commit.email.clone(), commit.message.clone(), commit.date)
                     } else {
@@ -499,52 +554,6 @@ impl GitHistory {
 
     fn parse_history_timestamp(entry: &TaskChangeLogEntry) -> Option<Timestamp> {
         time::parse_rfc3339(entry.at.as_str()).ok()
-    }
-
-    fn match_commit_for_entry<'a>(commits: &'a [ParsedCommit], task_ids: &[String], entry_time: Timestamp, actor: Option<&str>) -> Option<&'a ParsedCommit> {
-        if commits.is_empty() {
-            return None;
-        }
-
-        let ids_upper: Vec<String> = task_ids.iter().map(|id| id.to_uppercase()).collect();
-        let mut best: Option<(&ParsedCommit, i64)> = None;
-        for commit in commits {
-            let message = commit.message.to_uppercase();
-            if ids_upper.iter().any(|id| names_whole_id(&message, id)) {
-                let diff = (commit.date - entry_time).as_secs().abs();
-                if best.is_none_or(|(_, best_diff)| diff < best_diff) {
-                    best = Some((commit, diff));
-                }
-            }
-        }
-        if let Some((commit, _)) = best {
-            return Some(commit);
-        }
-
-        if let Some(actor_value) = actor {
-            let actor_lower = actor_value.to_lowercase();
-            let mut best_actor: Option<(&ParsedCommit, i64)> = None;
-            for commit in commits {
-                if commit.author.to_lowercase().contains(&actor_lower) {
-                    let diff = (commit.date - entry_time).as_secs().abs();
-                    if diff <= SignedDuration::from_mins(10).as_secs() && best_actor.is_none_or(|(_, best_diff)| diff < best_diff) {
-                        best_actor = Some((commit, diff));
-                    }
-                }
-            }
-            if let Some((commit, _)) = best_actor {
-                return Some(commit);
-            }
-        }
-
-        let mut best_time: Option<(&ParsedCommit, i64)> = None;
-        for commit in commits {
-            let diff = (commit.date - entry_time).as_secs().abs();
-            if diff <= SignedDuration::from_mins(5).as_secs() && best_time.is_none_or(|(_, best_diff)| diff < best_diff) {
-                best_time = Some((commit, diff));
-            }
-        }
-        best_time.map(|(commit, _)| commit)
     }
 
     /// List changed task files within a time window under the tasks directory, grouped by ticket,

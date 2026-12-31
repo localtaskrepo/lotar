@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T03:26:15.126506+00:00
-modified: 2026-12-31T04:04:33.573276+00:00
+modified: 2026-12-31T04:23:57.909041+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -59,6 +59,33 @@ comments:
       result: not_run
       reason: only tool text, help and a Rust test changed; the merge runs the full suites
   job: job-20261231T035539.030Z-79
+- date: 2026-12-31T04:23:55.330374+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2456` is in `main`.
+
+    - Rebase onto `main` changed nothing (`e664eb1160ac`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `e664eb1160ac`: https://github.com/localtaskrepo/lotar/actions/runs/52898861548
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2456` onto `main` (`fd1ee948cadd`): `b81ed6ed6297`
+    - The CI run passed on `e664eb1160ac`, and the rebase onto `main` was clean: `b81ed6ed6297` landed without a new run
+    - Fast-forwarded `main` to `b81ed6ed6297`
+    - Amended the pending `.tasks` changes into the merged commit: `77aca41ed82d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 77aca41ed
+      what: DEV-2456 MCP sprint_update and release_update ignore null on text fields such as goal and label, answer ok, and the tool text doesn't say so
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52898861548, on `e664eb1160ac` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52898861548, on `e664eb1160ac` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52898861548, on `e664eb1160ac` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e6a685ed50bc38453b0d53f898de63bff87a61fc3e4b3a6f934065821b5ff27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58f9dd7aa95b3411126cc093805a688e0b9711f41d83522aecffdf5a785b720
@@ -84,6 +111,7 @@ description: |-
   - [x] What the tools and REST accept and save does not change.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-31T03:26:18.691455+00:00
   actor: claude
@@ -169,4 +197,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-31T04:23:57.909041+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
