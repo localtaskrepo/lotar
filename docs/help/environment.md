@@ -65,7 +65,7 @@ All rows below are defined inside the same override table and map directly to th
 | Config key | Env var(s) | Accepted values | Purpose |
 | --- | --- | --- | --- |
 | `attachments_dir` | `LOTAR_ATTACHMENTS_DIR` | Path string | Root directory for storing attachments. Relative paths resolve under the tasks directory; one with `..` is ignored with the warning above. |
-| `attachments_max_upload_mb` | `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB` | Integer MiB (`-1`, `0`, or positive) | Maximum upload size for attachments. `0` disables uploads; `-1` allows unlimited uploads; positive values are MiB. |
+| `attachments_max_upload_mb` | `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB` | Integer MiB (`-1`, `0`, or positive) | Maximum upload size for attachments. `0` disables uploads; `-1` allows unlimited uploads; positive values are MiB. Another negative number is ignored with the warning above. |
 
 ### Sync reports
 

@@ -1,18 +1,74 @@
 title: A Markdown link to a file's heading, such as docs/a.md#usage, doesn't open the file viewer
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T05:06:02.763811+00:00
-modified: 2026-12-31T05:08:52.238912+00:00
+modified: 2026-12-31T05:26:42.621832+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2463
   - DEV-2430
+comments:
+- date: 2026-12-31T05:17:36.684925+00:00
+  author: claude
+  text: |-
+    **A link such as `docs/a.md#usage` now opens `docs/a.md` in the file viewer, at the top.** The click is tested in jsdom, not yet in a real browser.
+
+    - **Fix:** `view/utils/markdown.ts` looks up the whole name first, then the part before the last `#`, both in one request.
+    - **`#` in a file name wins:** `docs/a#b.md` opens that file, also as `docs/a#b.md#usage`. The lookup and content requests for it work against a real server (`0.18.0-next.114`).
+    - **Small flaw fixed too:** the encoded spelling `docs/a%23b.md` was never decoded, so it didn't open either. Images use the same decoding.
+    - **Unchanged:** `#L3`, `#L3-L5`, `#3` and `:3` select lines; missing files and plain `#heading` links stay as they are. So a file really named `notes#3` still reads as `notes`, line 3.
+    - **Tests:** failed before the fix, pass after: `markdownFileReferences.spec.ts` and the new `MarkdownHeadingLinks.spec.ts`, which clicks from ticket text and from a file in the viewer. Descriptions and comments use the same component. A new smoke test clicks all three.
+    - **Done when, box 2** stays open until that smoke test has run in a browser.
+    - **Docs:** `docs/help/serve.md` says what a heading link does.
+    - **Overlap with `main`:** none. No `ui` tag or screenshots: no page, component or style changed.
+    - No commit hash: lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox refuses uv's cache (~/.cache/uv), no workflow changed
+    - command: npm run test:changed, 1048 UI unit tests
+      result: passed
+    - command: ui.file-viewer smoke, 2 tests, one new
+      result: not_run
+      reason: no browser starts in the sandbox
+    - command: perf.budgets smoke
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: Review, then the merge runs the smoke suite; the new smoke test has never run in a browser
+- date: 2026-12-31T05:26:22.474375+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `99f313bfb` against `main`, the ticket, DEV-2430, `view/utils/markdown.ts`, `fileReferences.ts` and `useFileReferences.ts`. Everything under "Done when" is covered and nothing else was added except the small `%23` fix the comment names.
+    - **Clicked in a real browser:** the new smoke test passes on a fresh build, from a description, a comment and a file in the viewer. That was the open "Done when" box, so I ticked it.
+    - **Test failed first:** with `main`'s `markdown.ts` put back for a moment, both new unit tests fail; with the fix, all 19 tests in the 4 file reference specs pass.
+    - **`#` in a file name:** `docs/a#b.md` opens in the browser too. While the lookup is pending no link is made, so it can't briefly point at the wrong file.
+    - **Screenshots:** none needed, no page, component or style changed.
+    - **Findings:** none, no tickets filed.
+  report:
+    checks:
+    - command: npm run test:smoke:agent -- smoke/tests/ui.file-viewer.smoke.spec.ts
+      result: passed
+    - command: npm run test:ui:agent -- <4 file reference specs>
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    next: merge
+  job: job-20261231T051822.125Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0999706db53a453a57dea30bb3d5bdb49e189b15e9be0f69841fbc6bbe91ac3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6954e05d030b9546c556b49905103ca093e67f231dc4b4490b91f8d8ed85bf1
 description: |-
   `docs/help/serve.md` says Markdown links to relative paths open in the file viewer. A link that also names a heading, such as `[setup](docs/a.md#usage)`, doesn't: it stays a plain relative link, so a click leaves the ticket for an address such as `/docs/a.md`, which is no page of the web UI. `[setup](docs/a.md)` and `docs/a.md#L3` work. The same happens in the file viewer itself, where one Markdown file links to a section of another; 34 pages in `docs/help/` have such links.
 
@@ -22,12 +78,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first: `[x](docs/a.md#usage)` renders as a file link to `docs/a.md` when that file exists.
-  - [ ] A click opens `docs/a.md` in the file viewer, from a description, a comment and a Markdown file shown in the viewer.
-  - [ ] Scrolling to the heading is not part of this ticket; the file opens at the top.
-  - [ ] A file whose real name contains `#` still wins: with `docs/a#b.md` in the repository, a link to it opens that file (as for code references, DEV-2430).
-  - [ ] `#L3`, `#L3-L5`, `#3` and `:3` still select lines. A link to a file that doesn't exist, and a link that is only `#heading`, stay as they are.
-  - [ ] `docs/help/serve.md` says what a link with a heading does.
+  - [x] A failing test comes first: `[x](docs/a.md#usage)` renders as a file link to `docs/a.md` when that file exists.
+  - [x] A click opens `docs/a.md` in the file viewer, from a description, a comment and a Markdown file shown in the viewer.
+  - [x] Scrolling to the heading is not part of this ticket; the file opens at the top.
+  - [x] A file whose real name contains `#` still wins: with `docs/a#b.md` in the repository, a link to it opens that file (as for code references, DEV-2430).
+  - [x] `#L3`, `#L3-L5`, `#3` and `:3` still select lines. A link to a file that doesn't exist, and a link that is only `#heading`, stay as they are.
+  - [x] `docs/help/serve.md` says what a link with a heading does.
 tags:
 - spare
 history:
@@ -63,3 +119,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0999706db53a453a57dea30bb3d5bdb49e189b15e9be0f69841fbc6bbe91ac3
+- at: 2026-12-31T05:17:36.159265+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-31T05:18:18.284028+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T05:21:57.532551+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6954e05d030b9546c556b49905103ca093e67f231dc4b4490b91f8d8ed85bf1
+- at: 2026-12-31T05:26:22.104621+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:26:34.335448+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-31T05:26:42.621832+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -423,7 +423,16 @@ pub fn upload_limit_mb(field: &str, value: &str) -> Result<i64, ConfigError> {
     if trimmed.is_empty() {
         return Ok(GlobalConfig::default().attachments_max_upload_mb);
     }
-    trimmed.parse::<i64>().map_err(|_| ConfigError::ParseError(format!("{} must be an integer (MiB), got '{}'", field, trimmed)))
+    let limit = trimmed.parse::<i64>().map_err(|_| ConfigError::ParseError(format!("{} must be an integer (MiB), got '{}'", field, trimmed)))?;
+    if is_upload_limit(limit) { Ok(limit) } else { Err(ConfigError::ParseError(format!("{field} {UPLOAD_LIMIT_VALUES}"))) }
+}
+
+/// What `attachments.max_upload_mb` accepts, after its name in a message.
+pub(crate) const UPLOAD_LIMIT_VALUES: &str = "must be -1 (unlimited), 0 (disabled), or a positive integer";
+
+/// Whether `attachments.max_upload_mb` accepts `limit`.
+pub(crate) fn is_upload_limit(limit: i64) -> bool {
+    limit >= -1
 }
 
 pub fn remotes(_field: &str, value: &str) -> Result<BTreeMap<String, SyncRemoteConfig>, ConfigError> {
@@ -534,14 +543,6 @@ pub fn check_priority(field: &str, value: &str) -> Result<(), ConfigError> {
 /// A prefix a project can have, or blank.
 pub fn check_project_prefix(_field: &str, value: &str) -> Result<(), ConfigError> {
     if value.is_empty() { Ok(()) } else { validate_project_prefix(value).map_err(ConfigError::ParseError) }
-}
-
-/// -1 (unlimited), 0 (off) or a positive whole number of MiB, or blank.
-pub fn check_upload_limit(field: &str, value: &str) -> Result<(), ConfigError> {
-    if upload_limit_mb(field, value)? < -1 {
-        return Err(ConfigError::ParseError(format!("{field} must be -1 (unlimited), 0 (disabled), or a positive integer")));
-    }
-    Ok(())
 }
 
 /// `config`, `scanned` or `both`, or blank or `inherit`.

@@ -1,0 +1,65 @@
+title: 'Task panel: failed and no-op sprint changes on a saved ticket have no tests'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T05:18:13.256790+00:00
+modified: 2026-12-31T05:29:35.860993+00:00
+effort: 1.68pt
+relationships:
+  related:
+  - DEV-2466
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60ddd79dc28a9cfbd5d345391cc5e1ff733d1b568e9b9d885ea869cd08cd7bc5
+description: |-
+  **Gap.** Changing a ticket's sprint from the task panel is tested only when it works (`ui.sprints.smoke.spec.ts`, `ui.sprint-task-create.smoke.spec.ts`) or for a ticket that isn't created yet (`TaskPanel.createSprints.spec.ts`). No unit or smoke test covers what the panel does when the request fails, changes nothing, or the refresh afterwards fails.
+
+  **Evidence (DEV-2466).** UI unit coverage of `view/composables/task-panel/useTaskPanelSprintAssignment.ts`: 61 % of lines, 49 % of branches (whole UI: 88 % and 79 %). Never run by a unit test: `refreshSprintDataAfterMutation`, almost all of `removeSprintChip` for a saved ticket, and the add/remove error and "No changes applied" paths of `submitSprintDialog`.
+
+  **Also.** `view/__tests__/docLinks.spec.ts` ("lead to a file and heading that exist") timed out at 120 s once under heavy load with coverage on; alone it takes 1.8 s. AGENTS.md puts such tests in the serial `wall-clock` group (`WALL_CLOCK_SPECS` in `view/vitest.config.ts`).
+
+  ## Done when
+  - [ ] Unit tests on a saved ticket cover, for both the dialog and the chip's remove button: success with the refresh, a no-op answer that sends no refresh, and a failed request that shows the error and lets the user try again.
+  - [ ] Unit tests cover a failed sprint-list refresh and a failed ticket reload after a successful change: the matching message is shown and the dialog closes.
+  - [ ] Each test fails when the behaviour it covers is broken (tried once by hand); a bug found on the way is fixed.
+  - [ ] `docLinks.spec.ts` is in `WALL_CLOCK_SPECS`.
+  - [ ] No behaviour changes otherwise.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T05:18:18.041412+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T05:18:22.865754+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.68pt
+- at: 2026-12-31T05:20:54.042764+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-31T05:20:57.244380+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:29:33.171684+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:29:35.860993+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60ddd79dc28a9cfbd5d345391cc5e1ff733d1b568e9b9d885ea869cd08cd7bc5

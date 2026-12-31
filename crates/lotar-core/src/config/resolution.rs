@@ -1008,6 +1008,12 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
     Ok(resolved)
 }
 
+/// The upload limit a merged config uses: the built-in one when a config file
+/// holds a number the setting doesn't accept, never unlimited (DEV-2461).
+fn effective_upload_limit(configured: i64) -> i64 {
+    if crate::config::field_kinds::is_upload_limit(configured) { configured } else { GlobalConfig::default().attachments_max_upload_mb }
+}
+
 pub(crate) fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project: ProjectConfig) {
     take_fields!(some resolved <- project:
         issue_states, issue_types, issue_priorities, tags, default_tags, members, strict_members,
@@ -1031,6 +1037,7 @@ pub(crate) fn apply_project_config_overrides(resolved: &mut ResolvedConfig, proj
     resolved.review_reviewers =
         project.review_reviewers.as_deref().and_then(|values| crate::config::types::normalize_review_reviewers(values).ok()).unwrap_or_default();
     crate::config::section::apply_project(&mut resolved.agent_section, &project.agent_section);
+    resolved.attachments_max_upload_mb = effective_upload_limit(resolved.attachments_max_upload_mb);
 }
 
 /// Invalidate the cached resolved configuration for a specific tasks_dir.
@@ -1097,7 +1104,7 @@ impl ResolvedConfig {
             branch_status_aliases: global.branch_status_aliases,
             branch_priority_aliases: global.branch_priority_aliases,
             attachments_dir: global.attachments_dir,
-            attachments_max_upload_mb: global.attachments_max_upload_mb,
+            attachments_max_upload_mb: effective_upload_limit(global.attachments_max_upload_mb),
             sync_reports_dir: global.sync_reports_dir,
             sync_write_reports: global.sync_write_reports,
             agent_section: crate::config::section::ResolvedSection::from_global(&global.agent_section),

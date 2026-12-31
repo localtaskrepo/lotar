@@ -1,0 +1,42 @@
+title: Task panel link detection keeps the closing ' of a quoted address in code, such as curl 'https://…'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T05:27:02.845174+00:00
+modified: 2026-12-31T05:27:29.541249+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - DEV-2464
+  related:
+  - DEV-2464
+description: |-
+  Found in the review of DEV-2464; `main` before it had the same fault.
+
+  With link detection on, an address in single quotes inside inline code or a code block is saved with the closing quote, so the link is broken:
+
+  | Text | Link found now |
+  | --- | --- |
+  | `` `curl 'https://x.test/a'` `` | `https://x.test/a'` |
+  | `` `fetch('https://x.test/a')` `` | `https://x.test/a'` |
+
+  In prose the Markdown parser already leaves the quote out. In code, `extractUrlsFromText` (`view/utils/textLinks.ts`) matches up to white space, `<`, `>` or `"`, and `normalizeUrlCandidate` (`view/utils/taskAttachments.ts`) doesn't cut a `'`.
+
+  ## Done when
+
+  - [ ] A failing test comes first, in `view/__tests__/taskAttachments.spec.ts`, with both rows; each then gives `https://x.test/a`.
+  - [ ] An address with a `'` inside it, such as `https://x.test/it's`, stays whole.
+tags:
+- web-ui
+history:
+- at: 2026-12-31T05:27:20.571353+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T05:27:29.541249+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2464"]}'

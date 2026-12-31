@@ -1,12 +1,29 @@
 title: 'config init: --states ''[Todo,Done'' or --tags ''["ok"'' saves names such as ''[Todo'''
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T05:11:38.664644+00:00
+modified: 2026-12-31T05:20:52.902679+00:00
 relationships:
+  depends_on:
+  - DEV-2462
   related:
   - DEV-2462
+comments:
+- date: 2026-12-31T05:20:37.074406+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2462, which is still in review; no code changed yet.
+
+    - The check this ticket needs is on `agent/DEV-2462` (`b26d6d403`), not on `main`: `parse_name_list` and `parse_token_list` refuse an unreadable list.
+    - `config init` can call it through the public `field_kinds` functions, so a copy here would only duplicate the rule.
+    - The description now has the plan, and "Done when" also covers readable lists, a flag given twice, an empty value and `--global`.
+    - Next: when DEV-2462 is done, write the failing test, then make the change in `args/config.rs` and `init/mod.rs`.
+    - Checks not run: nothing changed in the worktree.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c2a2e41b1e7fc41b187cceea6381fae50faee4d5588eb8682c56aa5f4338e4
 description: |-
   Found while working on DEV-2462, which refuses such values in `config set`, `--config` and `LOTAR_*`. `config init` has its own list flags, split at commas by the argument parser, so they don't pass that check.
 
@@ -14,10 +31,70 @@ description: |-
 
   - `lotar config init --project FF --states '[Todo,Done' --tags '["ok"'` succeeds and writes the statuses `[Todo` and `Done` and the tag `["ok"` (lotar `/opt/homebrew/bin/lotar`, 2026-12-31).
 
+  ## Plan (needs DEV-2462 on main)
+
+  - `crates/lotar-lib/src/cli/args/config.rs`: drop `value_delimiter` from the four flags, so each value arrives whole.
+  - `parse_overrides` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs`: read each value with `lotar_core::config::field_kinds::{statuses, types, priorities, string_list}`, with the flag as the field name. DEV-2462 makes these refuse unreadable lists; no second parser.
+
   ## Done when
 
-  - [ ] `--states`, `--types`, `--priorities` and `--tags` of `config init` refuse a value that starts with `[` or `{` and isn't a readable list, name the flag and show an accepted form; nothing is written, also with `--dry-run`.
-  - [ ] Comma text works as before. `docs/help/config.md` says whether a YAML/JSON list is accepted there.
+  - [ ] `--states`, `--types`, `--priorities` and `--tags` of `config init` refuse a value that starts with `[` or `{` and isn't a readable list, name the flag and show an accepted form; nothing is written, also with `--dry-run` and `--global`.
+  - [ ] A readable YAML/JSON list (`--states '[Todo, Done]'`) is read as a list, as in `config set`.
+  - [ ] Comma text works as before, also with a flag given twice (`--states A --states B`: both apply). An empty value (`--states=`) behaves as it does today; check that before the change.
+  - [ ] `docs/help/config.md` says a YAML/JSON list is accepted there.
   - [ ] A test covers it and failed before the fix.
 tags:
 - spare
+- waits
+history:
+- at: 2026-12-31T05:17:47.554079+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-31T05:17:48.383772+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T05:17:49.928568+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:19:51.510496+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:20:00.945267+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c2a2e41b1e7fc41b187cceea6381fae50faee4d5588eb8682c56aa5f4338e4
+- at: 2026-12-31T05:20:34.573847+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -2 lines
+- at: 2026-12-31T05:20:35.693797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2462"]}'
+- at: 2026-12-31T05:20:36.576277+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-31T05:20:52.902679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

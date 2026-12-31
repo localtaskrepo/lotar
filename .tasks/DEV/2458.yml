@@ -1,11 +1,11 @@
 title: 'Automation: a missing program copies the runner''s entire PATH into a ticket after lotar trust'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-31T03:30:49.572077+00:00
-modified: 2026-12-31T05:09:23.449971+00:00
+modified: 2026-12-31T05:21:11.277901+00:00
 relationships:
   depends_on:
   - DEV-2454
@@ -39,6 +39,23 @@ comments:
       result: passed
       reason: no UI or smoke spec reaches the change
     next: Review
+- date: 2026-12-31T05:20:54.400754+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `fc741d77b`, DEV-2454, both callers of `start_failure` (automation `run`, `agent.worktree.waiting_run`) and the replay after `lotar trust`.
+    - **Does what was asked:** the error keeps the program, the folder it ran in and whose PATH was searched. The folder list is gone. `wait: true` and `wait: false` use the same message.
+    - **Test:** the new test reads the real ticket comments after skip and `lotar trust`, with marker folders in lotar's PATH and in a rule's own PATH. I didn't rerun it on the old code; by reading, its "ends with PATH" check can't pass there, because the old text ended with the folder list.
+    - **Reran:** the 13 targeted tests pass and `npm run lint` passes, including the workflow lint the fix agent couldn't run. The first test run passed all 13 but its command ended with exit code 145, cause unknown; two repeat runs covering the same 13 ended with 0.
+    - **Findings:** none, no tickets filed. `main` has no newer commits to the touched files.
+  report:
+    checks:
+    - command: cargo nextest run (dev259, dev2454, start_failure_names, waiting_run)
+      result: passed
+    - command: npm run lint
+      result: passed
+  job: job-20261231T050818.175Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ad30a29a0a85bd2748ce654f23f481f26fd7b24aa9fa3d128991713eb3b23da
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10519d15df3cd4cb599fb7ecd94fff0a5c30bc96935b4c70925459fd880d1ce4
@@ -107,4 +124,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10519d15df3cd4cb599fb7ecd94fff0a5c30bc96935b4c70925459fd880d1ce4
+- at: 2026-12-31T05:21:09.882765+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare
+    new: automation, spare, review-passed
+- at: 2026-12-31T05:21:11.277901+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automation, spare, review-passed
+    new: automation, spare
 fix_provider: claude

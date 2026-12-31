@@ -1,0 +1,126 @@
+title: lotar task timeline can't show only the newest events, so agents cut it with tail in the middle of a comment
+status: Reviewing
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@review'
+created: 2026-12-31T05:23:11.985366+00:00
+modified: 2026-12-31T05:33:40.448364+00:00
+effort: 3.77pt
+relationships:
+  blocks:
+  - DEV-2475
+  related:
+  - DEV-2469
+  - DEV-2475
+comments:
+- date: 2026-12-31T05:33:26.991569+00:00
+  author: claude
+  text: |-
+    `lotar task timeline <ID> --last <N>` and `last` on the MCP tool `task_timeline` now return only the newest N events, each whole, oldest first.
+
+    - **Left-out events**: the text starts with `(12 older events left out; leave out --last to see all)`. JSON and MCP keep their shape, without a note.
+    - **Refused**: 0, negative numbers and text, on the command line with the same error as `lotar show --last`.
+    - **Unchanged**: output without `--last`, REST and the web Timeline tab.
+    - **Code**: `services/task_timeline.rs` cuts the list, then reads job threads only for the jobs it keeps.
+    - **Tests**: new `dev2472_timeline_last_test.rs` covers text, JSON, `--threads`, MCP and the refusals.
+    - **Docs**: `task.md`, `mcp-tools.md`, `mcp.md`, `agent.md` and the prompt line in `agent-instructions.md` (short form `[--last <N>]`, because a test limits the prompt's length).
+    - **Overlap**: none; `main` has nothing newer and no running thread is on these files.
+    - **Commit**: no hash yet; the work is staged and lotar commits it when this job ends.
+
+    **Predicts**: fewer agents pipe `lotar task timeline` into `tail` (181 calls in 141 sessions, 2026-12-27 to 2026-12-30).
+    **Must not change**: the rest of the agent prompt, and the timeline without `--last`.
+    **Check on**: 2027-01-14, in [DEV-2475](https://lotar.pyxzl.net/task/DEV-2475).
+  report:
+    checks:
+    - command: 'cargo nextest run (153 tests: new dev2472, timeline, MCP, prompt, help)'
+      result: failed
+      reason: 151 passed; 2 in dev503_harness_jobs_test start agent jobs, which the sandbox blocks
+    - command: npm run lint (each part)
+      result: passed
+      reason: except zizmor, see next
+    - command: uvx zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses the uv cache; actionlint passed, no workflow changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed; 25 smoke tests could not run, 24 need a browser and 1 writes to /tmp
+    next: Review; the merge runs the blocked tests outside the sandbox
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd1660f0a6e7dc35ec4be8668c2f0b48c920b0a37b39f3881bf219f2de344bfe
+description: |-
+  Agents want the newest events of a ticket, but `lotar task timeline <ID>` always prints the whole history, oldest first. They pipe it into `tail -<N>`, which counts lines, not events.
+
+  ## Evidence
+
+  - Claude sessions from 2026-12-27 to 2026-12-30: 141 sessions piped `lotar task timeline` into `tail` (181 calls), 115 of them in other repos than lotar.
+  - An event can take several lines (comments, agent jobs), so the cut lands inside one: on 2026-12-30 `lotar task timeline QIS-868 | tail -25` began in the middle of a comment, without its date and author. That timeline had 172 lines, 25 KB.
+  - `lotar task timeline QIS-868 --last 5` answers `unexpected argument '--last' found` (0.18.0-next.114). `lotar show` has `--last <N>` for comments.
+  - The MCP tool `task_timeline` takes no limit either: its options are the ticket, `project` and `threads`.
+
+  ## Fix (proposal)
+
+  Add `--last <N>` to `lotar task timeline`, and `last` to the MCP tool: the newest N events, whole. Code: `crates/lotar-lib/src/cli/args/task.rs`, `cli/handlers/task/timeline.rs`, `services/task_timeline.rs`, `mcp/server/tools/tasks.rs`.
+
+  ## Done when
+
+  - [x] `lotar task timeline <ID> --last 5` prints the newest 5 events of any kind (change, comment, commit, job), each in full, still oldest first
+  - [x] When events are left out, the text output says how many, and that leaving out `--last` shows them all
+  - [x] An N larger than the number of events prints them all, without an error or that note; 0, a negative number or text is refused, as in `lotar show --last`
+  - [x] `--format json` returns only those events, in the same shape as now, and stays valid JSON
+  - [x] With `--threads`, the jobs among those N events keep their whole thread
+  - [x] MCP `task_timeline` takes `last` with the same result and the same refusals
+  - [x] Without `--last` or `last`, the output is the same as now; REST and the web Timeline tab don't change
+  - [x] The timeline part of `docs/help/task.md`, `docs/help/mcp-tools.md` and the agent prompt line in `docs/help/agent-instructions.md` name the option
+  - [x] Tests cover the CLI (text and JSON) and MCP
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-31T05:23:37.843975+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-31T05:25:03.419890+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-31T05:25:06.800775+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:26:01.659211+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:26:05.326289+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd1660f0a6e7dc35ec4be8668c2f0b48c920b0a37b39f3881bf219f2de344bfe
+- at: 2026-12-31T05:33:17.688869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2475"],"related":["DEV-2475"]}'
+- at: 2026-12-31T05:33:18.684618+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-31T05:33:40.448364+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

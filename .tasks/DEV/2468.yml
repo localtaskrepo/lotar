@@ -1,0 +1,151 @@
+title: 'Dependencies page: Enter on text shaped like an ID, such as utf-8, opens a missing ticket instead of searching'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-31T05:17:51.733187+00:00
+modified: 2026-12-31T05:34:17.559985+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2466
+comments:
+- date: 2026-12-31T05:34:06.887540+00:00
+  author: claude
+  text: |-
+    On the Dependencies page, `utf-8` plus Enter now searches; real ticket IDs still open their ticket.
+
+    - **Rule:** an ID opens at once when its project is listed (`SHOP-1`, `shop-1`, `SHOP-001`). Otherwise Enter looks the text up in all projects and opens a ticket only if one has that ID or had it before a move. An arrow-key choice still wins.
+    - **Lookup fails:** listed projects still open. Text with an unknown project is searched; if the project list is missing too, the ID opens as before.
+    - **Moved tickets:** once the old project's folder is gone, the graph can't resolve the old ID and showed "Missing target". Enter now opens the ticket under its current ID. For this, `/api/tasks/suggest` also returns `moved_from` for moved tickets (optional field; TypeScript type, `docs/openapi.json` and help updated).
+    - **Unchanged:** `SHOP-999` in a listed project still opens as a missing ticket.
+    - **Tests:** 7 of the new `view/__tests__/FilterBar.spec.ts` cases failed before the fix. New smoke test in `smoke/tests/ui.relationships.smoke.spec.ts` covers `utf-8`, an old ID and a lower-case ID.
+    - **Screenshots:** the page after `utf-8` plus Enter, `dependencies-<before|after>-<light|dark>-<1920|1440|390>.png`, plus `viewport-…-390`, attached. "Before" is the installed build `0.18.0-next.114`. No layout change.
+    - **Overlap:** none; `main` has no newer commits.
+  report:
+    commits:
+    - hash: bd5615c90
+      what: Enter opens a ticket only for a listed project or an ID the lookup finds
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its separate parts
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 2520 unit, 47 smoke
+    - command: 'nextest: suggestion ranking, exact before typos, query params, openapi'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261231T052028.564Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90132775436fd8de09f42f2d49ce527808aaa3ea0f5a8097ad65c5a2a9045124
+- attachment: dependencies-after-dark-1440.4ad2b158ae19dd7958148ac68a116b84.png
+- attachment: dependencies-after-dark-1920.ce2d5d8757829cbc7ed435d395dd5478.png
+- attachment: dependencies-after-dark-390.b2e62e9752532f8237597578a8562c1f.png
+- attachment: dependencies-after-light-1440.0c3448d748481de7759002e6dfe31a80.png
+- attachment: dependencies-after-light-1920.ec9d1b853a85eeba001ddf225c1a8c47.png
+- attachment: dependencies-after-light-390.6d08c6a2fde2b65683d4fdc1bab9331c.png
+- attachment: dependencies-before-dark-1440.c312eeefac862e0f451d48defeedbfac.png
+- attachment: dependencies-before-dark-1920.84cb4262eae9b6c75ae0808b8a3a4150.png
+- attachment: dependencies-before-dark-390.0b969ffacb95f333f958d8fc1a457ce8.png
+- attachment: dependencies-before-light-1440.9e4b3ff0cf5d221cf0c24b7fe3bcd4d5.png
+- attachment: dependencies-before-light-1920.a51f16d041596f22c634c606ac0b76ff.png
+- attachment: dependencies-before-light-390.b9488af3fa594ba7048de29eabf18436.png
+- attachment: viewport-dependencies-after-dark-390.b19657a31d7cc702f8ef97ee805c5985.png
+- attachment: viewport-dependencies-after-light-390.20b85868ba9171e2afbdf0812b96da29.png
+- attachment: viewport-dependencies-before-dark-390.381b38a6873c21748f234a29b35e4a5f.png
+- attachment: viewport-dependencies-before-light-390.1e9d92a6da173ec1fa527d6bb656d112.png
+description: |-
+  **Problem.** On the Dependencies page, typing ordinary text shaped like a ticket ID (`utf-8`, `sha-256`) and pressing Enter opens a ticket that doesn't exist, instead of searching. `docs/help/task.md` ("press Enter on an exact ID to explore one task ...; ordinary text searches more broadly") promises a search.
+
+  **Evidence (DEV-2466).**
+  - Component trial: `FilterBar` with a `taskSuggestions` that returns `SHOP-1 "Read files as utf-8"`, type `utf-8`, press Enter: `task-selected` is emitted with `utf-8`.
+  - Scratch server: `/api/tasks/suggest?q=utf-8` finds SHOP-1, while `/api/relationships/graph?task_id=utf-8` answers one node with `state: "missing"`.
+  - Not clicked through in a browser.
+
+  **Cause.** `onSearchKeydown` in `view/composables/filter-bar/useFilterSearch.ts` accepts whatever `parseTaskId` (`view/utils/text.ts`) can parse; that is any `<letters or digits>-<number>`, with no check that such a project exists.
+
+  **Possible fix.** Treat the text as an exact ID only if its prefix is a known project (the filter bar already loads the project list, see `isKnownProject` in `useFilterPersistence.ts`) or the lookup returned that ID. Old IDs of moved tickets must still resolve, also when their old project is no longer listed.
+
+  ## Done when
+  - [x] A test in `view/__tests__/FilterBar.spec.ts` fails before the fix: `utf-8` plus Enter searches as text and selects no ticket.
+  - [x] These still open the ticket on Enter: an exact ID, lower case (`shop-1`), zero-padded (`AS-0012`), the old ID of a moved ticket, and an exact ID while the lookup is offline. An arrow-key choice still wins.
+  - [x] A smoke test covers `utf-8` plus Enter on the Dependencies page in a browser.
+  - [x] `docs/help/task.md` agrees with the behaviour.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T05:18:10.223658+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T05:18:15.391340+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T05:20:22.790914+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-31T05:20:24.048363+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T05:24:05.056831+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T05:24:19.890077+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A90132775436fd8de09f42f2d49ce527808aaa3ea0f5a8097ad65c5a2a9045124
+- at: 2026-12-31T05:34:04.815928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.4ad2b158ae19dd7958148ac68a116b84.png, attachment:dependencies-after-dark-1920.ce2d5d8757829cbc7ed435d395dd5478.png, attachment:dependencies-after-dark-390.b2e62e9752532f8237597578a8562c1f.png, attachment:dependencies-after-light-1440.0c3448d748481de7759002e6dfe31a80.png, attachment:dependencies-after-light-1920.ec9d1b853a85eeba001ddf225c1a8c47.png, attachment:dependencies-after-light-390.6d08c6a2fde2b65683d4fdc1bab9331c.png, attachment:dependencies-before-dark-1440.c312eeefac862e0f451d48defeedbfac.png, attachment:dependencies-before-dark-1920.84cb4262eae9b6c75ae0808b8a3a4150.png, attachment:dependencies-before-dark-390.0b969ffacb95f333f958d8fc1a457ce8.png, attachment:dependencies-before-light-1440.9e4b3ff0cf5d221cf0c24b7fe3bcd4d5.png, attachment:dependencies-before-light-1920.a51f16d041596f22c634c606ac0b76ff.png, attachment:dependencies-before-light-390.b9488af3fa594ba7048de29eabf18436.png, attachment:viewport-dependencies-after-dark-390.b19657a31d7cc702f8ef97ee805c5985.png, attachment:viewport-dependencies-after-light-390.20b85868ba9171e2afbdf0812b96da29.png, attachment:viewport-dependencies-before-dark-390.381b38a6873c21748f234a29b35e4a5f.png, attachment:viewport-dependencies-before-light-390.1e9d92a6da173ec1fa527d6bb656d112.png
+- at: 2026-12-31T05:34:05.400924+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:34:05.967152+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:34:06.283553+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:34:06.644837+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T05:34:17.559985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

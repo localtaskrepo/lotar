@@ -1,0 +1,24 @@
+title: 'Check: agents use lotar task timeline --last instead of piping it into tail'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-31T05:33:16.908982+00:00
+due_date: 2027-01-14
+relationships:
+  depends_on:
+  - DEV-2472
+  related:
+  - DEV-2472
+description: |-
+  [DEV-2472](https://lotar.pyxzl.net/task/DEV-2472) added `lotar task timeline --last <N>` and names it in the agent prompt. Check that it replaced `| tail`.
+
+  Before: 141 Claude sessions from 2026-12-27 to 2026-12-30 piped `lotar task timeline` into `tail` (181 calls).
+
+  ## Done when
+
+  - [ ] The installed lotar has `--last` (`lotar task timeline -h`), with the date it was installed
+  - [ ] A comment gives the count of sessions and calls that piped `lotar task timeline` into `tail` over 4 days after that date, next to the count before
+  - [ ] The count dropped clearly, or a follow-up ticket says why not and what to change
+tags:
+- waits

@@ -442,7 +442,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
             Some,
             Slot::Top(|p| &mut p.attachments_max_upload_mb),
         ))
-        .check(With(check_upload_limit)),
+        .check(Parse),
     field("sync_reports_dir")
         .both()
         .aliases(&["sync.reports_dir"])

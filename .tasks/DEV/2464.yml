@@ -1,17 +1,89 @@
 title: 'Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T05:05:32.990696+00:00
-modified: 2026-12-31T05:08:38.156524+00:00
+modified: 2026-12-31T05:28:17.353230+00:00
 effort: 2.21pt
 relationships:
+  blocks:
+  - DEV-2474
   related:
   - DEV-2463
+  - DEV-2474
+comments:
+- date: 2026-12-31T05:15:57.166160+00:00
+  author: claude
+  text: |-
+    The task panel now saves the right address from Markdown text, and `Rust_(programming_language)` keeps its `)`.
+
+    - **Text search:** reads the description with the Markdown parser the panel already uses, so backticks, `**` and `](` no longer end up in a link. It lives in the new `view/utils/textLinks.ts`, so pages without Markdown don't load the parser.
+    - **Clean-up** (`normalizeUrlCandidate`, also for dropped links): a closing `)` or `]` goes only when its opening one is not in the address.
+    - **Behaviour to know:** for `[text](address)` only the address counts. A web address used as the text of a link to somewhere else is no longer attached.
+    - **Also fixed:** `\(` and `\_` in a link target lose the backslash.
+    - **Saved links:** nothing edits them. A broken one stays, and the right address is added next to it the next time the title or description loses focus.
+    - **Tests first:** the five table rows and the dropped link failed before the fix, in `view/__tests__/taskAttachments.spec.ts`.
+    - **Not tried in a browser** (the sandbox starts none). No screenshots: `TaskPanel.vue` changes one import, nothing visible.
+    - No conflict with `main`, no running thread on the same files. The work is uncommitted; lotar commits it when the job ends.
+  report:
+    checks:
+    - command: 'vitest: 7 link, attachment and Markdown spec files'
+      result: passed
+    - command: npm run test:changed, 95 UI unit files (1362 tests)
+      result: passed
+    - command: npm run test:changed, perf.budgets smoke spec
+      result: not_run
+      reason: the sandbox blocks the browser
+    - command: npm run lint (all steps except zizmor)
+      result: passed
+    - command: zizmor (workflow lint)
+      result: not_run
+      reason: the sandbox blocks uvx; no workflow changed
+    next: Review
+- date: 2026-12-31T05:27:36.992035+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    All five addresses from the ticket are now saved right, but a plain address that ends in `]` is now cut. `main` saves it right.
+
+    **Blocking**
+    - `view/utils/markdown.ts`, `markdownAddressSources` (the `literalAutolinkHttp` entry in `WHOLE_TOKENS`): the Markdown parser ends a plain address before a last `]`, even when its `[` is in the address. The new bracket count in `normalizeUrlCandidate` never sees that `]`.
+      - `https://x.test/api?ids=[1,2]`: `main` finds it whole, the branch finds `https://x.test/api?ids=[1,2`
+      - Same for `?fields=[id,name]`, in the middle of a sentence, and on `localhost`.
+      - Seen in the running app too: the broken address was saved on the ticket.
+      - The fix comment says such a `]` stays. That holds for dropped links, code and `[text](address)`, not for plain text.
+    - **To fix:** when the text right after such an address starts with `]` and the address has an open `[`, add the `]` back. Add test rows for `https://x.test/api?ids=[1,2]`, alone and followed by `, and`. `[see https://x.test/a_b]` must still lose its `]`.
+
+    **Good to know, not blocking**
+    - A last `*`, `_` or `~` of a plain address is now cut as well (`https://x.test/docs/*` gives `https://x.test/docs/`). The rendered description links the same shorter address.
+    - The web address in `[https://x.test/a](./local.md)` is no longer attached, as the fix comment says.
+
+    **Checked**
+    - Read the diff of `e63036e3a`, all callers, DEV-2463 and the recent commits on these files. No stray files, nothing outside the ticket.
+    - Compared old and new code on about 50 texts. I did not rerun the new tests against the old code.
+    - `npm run lint` passed, with `zizmor`. `npm run test:changed` passed, with the browser test `perf.budgets` the fix agent couldn't run.
+    - Browser: typed the five table rows and the `[1,2]` address into a description, at one size in light mode. No before/after screenshots asked for: `TaskPanel.vue` changes one import and no layout.
+
+    **Filed:** [DEV-2474](https://lotar.pyxzl.net/task/DEV-2474), Low: `curl 'https://…'` in code keeps the closing `'`. `main` has this too. It waits for this ticket.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts taskAttachments markdown
+      result: passed
+    - command: throwaway browser test of the task panel
+      result: failed
+      reason: ?ids=[1,2] is saved without its closing ]
+    next: Keep a closing ] whose [ is in the address, with test rows, then review again
+  job: job-20261231T051630.783Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05026ba8ea1ffefc4662dfe0f75caa89c2e1ad24f12b32f473dfc7f83630bfc9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94abe52b71df8a898b2440ac1a495ccfac22adc84ec30708b03ba3ab7680bbec
 description: |-
   With "detect links in the title and description" on (the default), the task panel attaches web addresses it finds in the text when the field loses focus. It takes too much or too little text, so the saved link is broken. A link dropped on the panel goes through the same clean-up.
 
@@ -29,14 +101,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first, in `view/__tests__/taskAttachments.spec.ts`, with each row of the table.
-  - [ ] Inline code, bold and a link whose text is its own address each give `https://x.test/a`, once.
-  - [ ] The fourth row gives two links, `https://x.test/a` and `https://y.test/b`.
-  - [ ] A closing `)` that has its opening `(` inside the address stays, in text and for a dropped link. One without (`(see https://x.test/a)`, `https://x.test/a).`) is still removed.
-  - [ ] The existing cases stay: `<https://…>`, trailing `.` and `,`, duplicates, and only `http` and `https`.
-  - [ ] Links already saved on tickets are not changed.
+  - [x] A failing test comes first, in `view/__tests__/taskAttachments.spec.ts`, with each row of the table.
+  - [x] Inline code, bold and a link whose text is its own address each give `https://x.test/a`, once.
+  - [x] The fourth row gives two links, `https://x.test/a` and `https://y.test/b`.
+  - [x] A closing `)` that has its opening `(` inside the address stays, in text and for a dropped link. One without (`(see https://x.test/a)`, `https://x.test/a).`) is still removed.
+  - [x] The existing cases stay: `<https://…>`, trailing `.` and `,`, duplicates, and only `http` and `https`.
+  - [x] Links already saved on tickets are not changed.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-31T05:06:12.495737+00:00
   actor: claude
@@ -65,3 +138,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05026ba8ea1ffefc4662dfe0f75caa89c2e1ad24f12b32f473dfc7f83630bfc9
+- at: 2026-12-31T05:15:56.808874+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-31T05:16:25.907153+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T05:17:43.268403+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94abe52b71df8a898b2440ac1a495ccfac22adc84ec30708b03ba3ab7680bbec
+- at: 2026-12-31T05:27:08.664357+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2474"]}'
+- at: 2026-12-31T05:27:29.243258+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2474"]}'
+- at: 2026-12-31T05:27:54.681689+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-31T05:28:17.353230+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+fix_provider: claude

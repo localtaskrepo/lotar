@@ -1,11 +1,10 @@
 title: Templates help says init --prefix X --force never overwrites another project's config, but it does
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T03:52:39.388910+00:00
-modified: 2026-12-31T04:17:24.035343+00:00
+modified: 2026-12-31T05:22:02.230233+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -49,6 +48,33 @@ comments:
     - Reran: `npm run test:changed` (doc link test, 4 passed) and `cargo nextest` for help, docs, template and init force/prefix tests (232 passed). `npm run lint` not rerun: only Markdown changed.
     - No findings, no tickets filed.
   job: job-20261231T041151.609Z-97
+- date: 2026-12-31T05:14:04.961562+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2459` is in `main`.
+
+    - Rebased `agent/DEV-2459` onto `main` (`e03631b37364`): `14d7bb0bc91a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `14d7bb0bc91a`: https://github.com/localtaskrepo/lotar/actions/runs/52904923787
+    - Fast-forwarded `main` to `14d7bb0bc91a`
+    - Amended the pending `.tasks` changes into the merged commit: `daf95d4a6078`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: daf95d4a6
+      what: DEV-2459 Templates help says init --prefix X --force never overwrites another project's config, but it does
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52904923787'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52904923787'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52904923787'
+- date: 2026-12-31T05:21:53.994074+00:00
+  author: automation
+  text: DEV-2459 is on main (`@localtaskrepo/lotar` at `daf95d4a6`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A541ec6ca4d402971361c90492b19dd9659b4f3376cbe33029169a7847b3b01f6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9517081e5dc9d579708b2b79d0d34f6076fcf3a0f816356892788778968b7f22
@@ -143,5 +169,34 @@ history:
     new: '@merge'
   - field: tags
     old: spare, small-diff, review-passed
+    new: spare, small-diff
+- at: 2026-12-31T05:14:09.341686+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
+- at: 2026-12-31T05:21:55.691235+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-31T05:21:57.800591+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T05:22:01.618359+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T05:22:02.230233+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
     new: spare, small-diff
 fix_provider: claude

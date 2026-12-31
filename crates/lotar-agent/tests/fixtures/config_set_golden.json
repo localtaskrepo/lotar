@@ -2783,6 +2783,7 @@
   "attachments_max_upload_mb": {
     "clear": "{\"attachments_max_upload_mb\":null}",
     "global": {
+      "error: Parse Error: attachments_max_upload_mb must be -1 (unlimited), 0 (disabled), or a positive integer": ["-2"],
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '../escape'": ["../escape"],
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '2w'": ["2w"],
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '@team'": ["@team"],
@@ -2813,12 +2814,12 @@
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '{ui: {color: red}}'": ["{ui: {color: red}}"],
       "unchanged": ["","  "],
       "{\"attachments_max_upload_mb\":-1}": ["-1"],
-      "{\"attachments_max_upload_mb\":-2}": ["-2"],
       "{\"attachments_max_upload_mb\":0}": ["0"],
       "{\"attachments_max_upload_mb\":42}": ["42"],
       "{\"attachments_max_upload_mb\":70000}": ["70000"]
     },
     "project": {
+      "error: Parse Error: attachments_max_upload_mb must be -1 (unlimited), 0 (disabled), or a positive integer": ["-2"],
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '../escape'": ["../escape"],
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '2w'": ["2w"],
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '@team'": ["@team"],
@@ -2849,7 +2850,6 @@
       "error: Parse Error: attachments_max_upload_mb must be an integer (MiB), got '{ui: {color: red}}'": ["{ui: {color: red}}"],
       "unchanged": ["","  "],
       "{\"attachments_max_upload_mb\":-1}": ["-1"],
-      "{\"attachments_max_upload_mb\":-2}": ["-2"],
       "{\"attachments_max_upload_mb\":0}": ["0"],
       "{\"attachments_max_upload_mb\":42}": ["42"],
       "{\"attachments_max_upload_mb\":70000}": ["70000"]

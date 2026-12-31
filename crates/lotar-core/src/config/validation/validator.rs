@@ -1,3 +1,4 @@
+use crate::config::field_kinds::{UPLOAD_LIMIT_VALUES, is_upload_limit};
 use crate::config::resolution::LayerKeys;
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig, StringConfigField, SyncAuthProfile, SyncProvider, SyncRemoteConfig};
 use crate::config::validation::conflicts::PrefixConflictDetector;
@@ -160,6 +161,7 @@ impl ConfigValidator {
         }
 
         self.validate_remote_config(&config.remotes, &config.auth_profiles, "project", &mut result);
+        result.merge(self.validate_upload_limit(config.attachments_max_upload_mb));
 
         result
     }
@@ -296,6 +298,7 @@ impl ConfigValidator {
         }
 
         result.merge(self.validate_global_dirs(config));
+        result.merge(self.validate_upload_limit(Some(config.attachments_max_upload_mb)));
 
         // Sprint default durations (DEV-111): new values are rejected when
         // set; an already-saved malformed value stays readable and only warns.
@@ -322,6 +325,18 @@ impl ConfigValidator {
     pub fn validate_global_dirs(&self, config: &GlobalConfig) -> ValidationResult {
         let mut result = ValidationResult::new();
         self.warn_on_dir_settings(Some(&config.attachments_dir), Some(&config.sync_reports_dir), &mut result);
+        result
+    }
+
+    /// The upload limit a config file sets, also for the home config. A value
+    /// the setting doesn't accept still loads, as the built-in limit (DEV-2461).
+    pub fn validate_upload_limit(&self, limit: Option<i64>) -> ValidationResult {
+        let mut result = ValidationResult::new();
+        if let Some(limit) = limit.filter(|limit| !is_upload_limit(*limit)) {
+            let default = GlobalConfig::default().attachments_max_upload_mb;
+            let message = format!("{UPLOAD_LIMIT_VALUES}, got '{limit}'; the default of {default} MiB applies instead");
+            result.add_error(ValidationError::error(Some("attachments.max_upload_mb".to_string()), message));
+        }
         result
     }
 

@@ -58,6 +58,10 @@ impl ConfigHandler {
                 for issue in validator.validate_global_dirs(&home).warnings {
                     renderer.emit_warning(format_args!("Home config (~/.lotar): {}: {}", issue.field.unwrap_or_default(), issue.message));
                 }
+                for issue in validator.validate_upload_limit(Some(home.attachments_max_upload_mb)).errors {
+                    renderer.emit_error(format_args!("Home config (~/.lotar): {}: {}", issue.field.unwrap_or_default(), issue.message));
+                    has_errors = true;
+                }
             }
             Err(crate::config::types::ConfigError::ParseError(detail)) => {
                 renderer.emit_error(format_args!("Invalid home config: {detail}"));
