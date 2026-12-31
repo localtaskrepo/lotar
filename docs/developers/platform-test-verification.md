@@ -14,6 +14,7 @@ portable agent smoke selection:
 ```
 npm run test:smoke:quick -- \
   smoke/tests/fixtures.agent.smoke.spec.ts \
+  smoke/tests/harness.agent-launcher.smoke.spec.ts \
   smoke/tests/api.agent-jobs.smoke.spec.ts \
   smoke/tests/cli.automation.smoke.spec.ts \
   smoke/tests/api.automation.smoke.spec.ts \
@@ -25,10 +26,11 @@ npm run test:smoke:quick -- \
 (On the runner the JUnit path is absolute under `$GITHUB_WORKSPACE`; see the
 workflow step for the exact pwsh form.)
 
-These four specs are chosen because they are browser-free (no Playwright
-install, no Chromium) and git-independent: fixture launchers, the agent job
-REST lifecycle, CLI automation, and REST automation endpoints exercise the
-real `lotar.exe` through the smoke helpers only.
+These five specs are chosen because they are browser-free (no Playwright
+install, no Chromium) and git-independent: the agent job REST
+lifecycle, CLI automation, and REST automation endpoints exercise the real
+`lotar.exe` through the smoke helpers only, and the two launcher specs check the
+fixture agents and their Windows launchers.
 
 The nextest module selection and coverage gate in this lane follow the shared
 naming, runner, and coverage-enforcement policy documented in
@@ -103,6 +105,7 @@ $env:LOTAR_BINARY_PATH = "$PWD\target\ci\lotar.exe"
 New-Item -ItemType Directory -Force -Path target/smoke-report | Out-Null
 npm run test:smoke:quick -- `
   smoke/tests/fixtures.agent.smoke.spec.ts `
+  smoke/tests/harness.agent-launcher.smoke.spec.ts `
   smoke/tests/api.agent-jobs.smoke.spec.ts `
   smoke/tests/cli.automation.smoke.spec.ts `
   smoke/tests/api.automation.smoke.spec.ts `
@@ -121,6 +124,7 @@ export LOTAR_SMOKE_REQUIRE_GIT=1   # only on a runner where real git works
 mkdir -p target/smoke-report
 npm run test:smoke:quick -- \
   smoke/tests/fixtures.agent.smoke.spec.ts \
+  smoke/tests/harness.agent-launcher.smoke.spec.ts \
   smoke/tests/api.agent-jobs.smoke.spec.ts \
   smoke/tests/cli.automation.smoke.spec.ts \
   smoke/tests/api.automation.smoke.spec.ts \
@@ -129,8 +133,9 @@ npm run test:smoke:quick -- \
   --outputFile.junit="$PWD/target/smoke-report/portable-agent-smoke.junit.xml"
 ```
 
-`smoke/tests/fixtures.agent.smoke.spec.ts` is self-contained (Node fixtures
-only) and runs without any lotar binary; the other three need the binary.
+`smoke/tests/fixtures.agent.smoke.spec.ts` and
+`smoke/tests/harness.agent-launcher.smoke.spec.ts` are self-contained (Node
+fixtures only) and run without any lotar binary; the other three need the binary.
 
 ## Expected results and exit codes
 

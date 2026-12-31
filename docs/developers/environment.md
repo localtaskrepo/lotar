@@ -106,7 +106,7 @@ All rows below are defined in `crates/lotar-core/src/config/env_overrides.rs`. E
 | --- | --- | --- |
 | `LOTAR_SSE_DEBOUNCE_MS` | Integer milliseconds | Default debounce for `/api/events` when clients omit `?debounce_ms=` (`crates/lotar-lib/src/web_server/sse.rs`, watchers in `web_server/watch.rs`). |
 | `LOTAR_SSE_READY` | `1` | Allows clients to request an immediate `ready` SSE event; primarily used by integration tests. |
-| `LOTAR_STATS_EFFORT_CAP` | Integer | Caps the rolling window size used by `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`). |
+| `LOTAR_STATS_EFFORT_CAP` | Integer | Caps how many tasks `lotar stats effort` aggregates (default 20000) (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`). |
 | `LOTAR_MCP_AUTORELOAD` | `0`/`1` (default `1`) | Controls whether the MCP stdio server exits (status 0, for the host to relaunch it) when the binary changes (`crates/lotar-lib/src/mcp/server.rs`). |
 | `LOTAR_DOCS_BASE_URL` | URL | Overrides the base used when rendering hyperlinks inside `lotar help` (`crates/lotar-lib/src/help/mod.rs`). |
 | `LOTAR_HELP_STYLE` | `ansi`/`plain` | Forces colored (`ansi`) or plain-text help output regardless of TTY detection. |
