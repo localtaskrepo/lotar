@@ -67,3 +67,71 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('hub Dependencies page (DEV-23
         }
     });
 });
+
+describe.skipIf(!existsSync(resolveBinaryPath()))('Dependencies page diagram height (DEV-2483)', () => {
+    it('fits its graph after a search that starts before the cards are measured', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/SHOP/1.yml': task('Read files as text', 'relationships:\n  depends_on: [SHOP-2]\n'),
+                '.tasks/SHOP/2.yml': task('Pick an encoding'),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withBrowser({ context: { viewport: { width: 1920, height: 1000 } } }, async (context) => {
+                    const page = await context.newPage();
+                    // Card measurements wait until the test releases them, as when the search beats the first frame.
+                    await page.addInitScript(() => {
+                        const held: (() => void)[] = [];
+                        let released = false;
+                        const Native = window.ResizeObserver;
+                        window.ResizeObserver = class extends Native {
+                            constructor(callback: ResizeObserverCallback) {
+                                super((entries, observer) => {
+                                    if (released) callback(entries, observer);
+                                    else held.push(() => callback(entries, observer));
+                                });
+                            }
+                        };
+                        Object.assign(window, {
+                            releaseMeasurements: () => {
+                                released = true;
+                                for (const run of held.splice(0)) run();
+                            },
+                        });
+                    });
+                    await page.goto(`${server.url}/dependencies?project=SHOP`);
+                    const diagram = page.locator('.dependency-diagram');
+                    await diagram.waitFor();
+                    const height = () => diagram.evaluate((element) => element.getBoundingClientRect().height);
+                    const estimated = await height();
+
+                    const reloaded = page.waitForResponse(
+                        (response) =>
+                            response.url().includes('/api/relationships/graph') && response.url().includes('files'),
+                    );
+                    // Typing searches by itself; Enter could open a suggested ticket instead.
+                    await page.locator('.filter-bar__search-input').fill('files');
+                    await reloaded;
+                    await page.locator('.dependency-render:not([inert])').waitFor();
+                    await page.evaluate(() =>
+                        (window as unknown as { releaseMeasurements: () => void }).releaseMeasurements(),
+                    );
+
+                    const canvas = page.locator('.dependency-canvas');
+                    await expect
+                        .poll(() => canvas.evaluate((element) => element.getBoundingClientRect().height))
+                        .toBeLessThan(estimated / 2);
+                    // The box adds only the stage header and its border to the canvas.
+                    const canvasHeight = await canvas.evaluate((element) => element.getBoundingClientRect().height);
+                    expect((await height()) - canvasHeight).toBeLessThan(60);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:27:02.845174+00:00
-modified: 2026-12-31T07:32:11.801527+00:00
+modified: 2026-12-31T08:12:10.600494+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -13,6 +13,9 @@ relationships:
   related:
   - DEV-2464
   - DEV-2495
+  - DEV-2476
+  - DEV-2481
+  - DEV-2484
 comments:
 - date: 2026-12-31T07:26:08.686890+00:00
   author: claude
@@ -59,6 +62,34 @@ comments:
       result: passed
     next: Merge
   job: job-20261231T072637.093Z-21
+- date: 2026-12-31T08:12:07.743074+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2474` is in `main`.
+
+    - Rebased `agent/DEV-2474` onto `main` (`8fb8bb287ee2`): `0452bd33eeac`
+    - Waited 17 min after CI for the merge of DEV-2484, then DEV-2481, then DEV-2476 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `0452bd33eeac`: https://github.com/localtaskrepo/lotar/actions/runs/52924302557
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2474` onto `main` (`d0ee833a91a9`): `13afd2ec23c6`
+    - The CI run passed on `0452bd33eeac`, and the rebase onto `main` was clean: `13afd2ec23c6` landed without a new run
+    - Fast-forwarded `main` to `13afd2ec23c6`
+    - Amended the pending `.tasks` changes into the merged commit: `cf03cb0eea9d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: cf03cb0ee
+      what: DEV-2474 Task panel link detection keeps the closing ' of a quoted address in code, such as curl 'https://…'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52924302557, on `0452bd33eeac` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52924302557, on `0452bd33eeac` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52924302557, on `0452bd33eeac` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8815174e9234a983737c054adc238e5f44b97476443c828cdf53167bef9c7f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba14f071ffd48701a0c6c1a33bc5fd474034208457b2f53770f050bda19a2287
@@ -81,6 +112,7 @@ description: |-
 tags:
 - web-ui
 - spare
+- live-pending
 history:
 - at: 2026-12-31T05:27:20.571353+00:00
   actor: claude
@@ -161,4 +193,15 @@ history:
   - field: tags
     old: web-ui, spare, review-passed
     new: web-ui, spare
+- at: 2026-12-31T08:12:08.221949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2476","DEV-2481","DEV-2484"]}'
+- at: 2026-12-31T08:12:10.600494+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
 fix_provider: claude

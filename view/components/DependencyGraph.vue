@@ -422,14 +422,17 @@ const diagramChoice = ref<boolean | null>(null)
 let diagramElement: HTMLElement | undefined
 let diagramScroll = { left: 0, top: 0 }
 const retainedHeight = ref(0)
-watch(
-  graph,
-  () => {
-    if (!diagramElement) return
-    retainedHeight.value = Math.max(retainedHeight.value, diagramElement.getBoundingClientRect().height)
-  },
-  { flush: 'sync' },
-)
+// DEV-2483: new cards render at an estimated, often far taller height until the
+// observer measures them; retaining that height would never let the box shrink.
+let showsEstimates = false
+// A diagram already on screen stays, also when the next graph has no connections.
+const retainedDiagram = ref(false)
+function retainDiagram() {
+  const height = diagramElement?.getBoundingClientRect().height ?? 0
+  if (height > 0) retainedDiagram.value = true
+  if (!showsEstimates) retainedHeight.value = Math.max(retainedHeight.value, height)
+}
+watch(graph, retainDiagram, { flush: 'sync' })
 function retainDiagramScroll(el: unknown) {
   if (diagramElement === el) return
   if (diagramElement) diagramScroll = { left: diagramElement.scrollLeft, top: diagramElement.scrollTop }
@@ -440,7 +443,7 @@ function retainDiagramScroll(el: unknown) {
   }
 }
 const showDiagram = computed({
-  get: () => diagramChoice.value ?? (desktop && (edges.value.length > 0 || retainedHeight.value > 0)),
+  get: () => diagramChoice.value ?? (desktop && (edges.value.length > 0 || retainedDiagram.value)),
   set: (value) => {
     diagramChoice.value = value
   },
@@ -530,6 +533,7 @@ const nodes = computed(() => {
 watch([nodes, loading, stale], () => {
   if (graph.value && !loading.value && !stale.value && !nodes.value.length) {
     retainedHeight.value = 0
+    retainedDiagram.value = false
     diagramScroll = { left: 0, top: 0 }
     cardHeights.value = {}
   }
@@ -685,12 +689,19 @@ watch(
   stale,
   (value) => {
     frozenLayout.value = value ? liveLayout.value : null
-    if (value && diagramElement)
-      retainedHeight.value = Math.max(retainedHeight.value, diagramElement.getBoundingClientRect().height)
+    if (value) retainDiagram()
   },
   { flush: 'sync' },
 )
 const layout = computed(() => frozenLayout.value ?? liveLayout.value)
+// After the DOM update, so the flag describes the layout on screen, also while the next one is pending.
+watch(
+  layout,
+  (value) => {
+    showsEstimates = !!observer && value.nodes.some((node) => !cardHeights.value[node.id])
+  },
+  { immediate: true, flush: 'post' },
+)
 const placedNodes = computed(() => layout.value.nodes)
 const stages = computed(() =>
   [...new Map(placedNodes.value.map((node) => [node.rank, { rank: node.rank, x: node.x }])).values()].sort(

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:37:44.885255+00:00
-modified: 2026-12-31T08:09:32.789694+00:00
+modified: 2026-12-31T08:12:08.222988+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2470
   - DEV-2481
   - DEV-2484
+  - DEV-2474
 comments:
 - date: 2026-12-31T06:06:24.752697+00:00
   author: claude
@@ -367,4 +368,9 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, live-pending
+- at: 2026-12-31T08:12:08.222988+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2474"]}'
 fix_provider: claude

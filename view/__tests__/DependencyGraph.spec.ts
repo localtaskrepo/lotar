@@ -454,6 +454,100 @@ describe('Bounded dependency view', () => {
         expect(wrapper.get('.dependency-canvas').attributes('style')).not.toBe(before)
         wrapper.unmount()
     })
+    it.each(['search', 'refresh'])(
+        'retains a measured diagram height, not one laid out from estimated cards, across a %s (DEV-2483)',
+        async (reload) => {
+            let resize!: ResizeObserverCallback
+            vi.stubGlobal(
+                'ResizeObserver',
+                class {
+                    constructor(callback: ResizeObserverCallback) {
+                        resize = callback
+                    }
+                    observe() {}
+                    unobserve() {}
+                    disconnect() {}
+                },
+            )
+            vi.stubGlobal(
+                'matchMedia',
+                vi.fn(() => ({ matches: true })),
+            )
+            mocks.graph.mockImplementation(async () => graph())
+            const wrapper = mount(DependencyGraph)
+            await flushPromises()
+            const diagram = wrapper.get('.dependency-diagram')
+            const canvas = wrapper.get('.dependency-canvas').element as HTMLElement
+            vi.spyOn(diagram.element, 'getBoundingClientRect').mockImplementation(
+                () => ({ height: Number.parseFloat(canvas.style.height) }) as DOMRect,
+            )
+            const measure = async () => {
+                const cards = wrapper.findAll('.dependency-node[data-task-id]').map((card) => card.element)
+                for (const card of cards)
+                    vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({ height: 84 } as DOMRect)
+                resize(
+                    cards.map((target) => ({ target }) as unknown as ResizeObserverEntry),
+                    {} as ResizeObserver,
+                )
+                await flushPromises()
+            }
+            let finish!: () => void
+            const start = async (q: string) => {
+                mocks.graph.mockImplementationOnce(
+                    () =>
+                        new Promise((resolve) => {
+                            finish = () => resolve(graph())
+                        }),
+                )
+                if (reload === 'search') await wrapper.setProps({ filters: { q } })
+                else void (wrapper.vm as unknown as { refresh: () => Promise<void> }).refresh()
+                await flushPromises()
+            }
+            const estimated = canvas.style.height
+
+            await start('files')
+            // The cards are measured while the reload is pending; a search keeps the estimated canvas until it ends.
+            if (reload === 'search') await measure()
+            expect(canvas.style.height).toBe(estimated)
+            finish()
+            await flushPromises()
+            await measure()
+            const measured = canvas.style.height
+            expect(Number.parseFloat(measured)).toBeLessThan(Number.parseFloat(estimated))
+            expect(diagram.attributes('style')).toContain('min-height: min(0px')
+
+            await start('utf-8')
+            finish()
+            await flushPromises()
+            expect(diagram.attributes('style')).toContain(`min-height: min(${measured}`)
+            wrapper.unmount()
+        },
+    )
+    it('keeps showing the diagram when a search before the cards are measured finds no links (DEV-2483)', async () => {
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            },
+        )
+        vi.stubGlobal(
+            'matchMedia',
+            vi.fn(() => ({ matches: true })),
+        )
+        mocks.graph.mockResolvedValue(graph())
+        const wrapper = mount(DependencyGraph)
+        await flushPromises()
+        const diagram = wrapper.get('.dependency-diagram').element
+        vi.spyOn(diagram, 'getBoundingClientRect').mockReturnValue({ height: 455 } as DOMRect)
+        mocks.graph.mockResolvedValue(graph({ nodes: [node('DEV-8')], edges: [] }))
+        await wrapper.setProps({ root: 'DEV-8' })
+        await flushPromises()
+        expect(wrapper.get('.dependency-diagram').element).toBe(diagram)
+        expect(wrapper.get('.dependency-diagram').attributes('style')).toContain('min-height: min(0px')
+        wrapper.unmount()
+    })
     it('does not add the stage header to retained canvas height on every refresh', async () => {
         vi.stubGlobal(
             'matchMedia',
