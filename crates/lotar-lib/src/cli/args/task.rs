@@ -927,6 +927,11 @@ pub struct TaskShowArgs {
     /// rest of the ticket too
     #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
     pub last: Option<usize>,
+    /// Print only the title and the field lines (status, assignee, tags, dates,
+    /// custom fields ...) and how many checkboxes of the description are ticked.
+    /// Takes several IDs; `lotar list 'id:DEV-1,DEV-2'` prints one line each
+    #[arg(long, conflicts_with_all = ["brief", "comment", "last"])]
+    pub fields: bool,
 }
 
 /// The comments `lotar show --comment` names.

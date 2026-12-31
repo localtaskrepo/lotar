@@ -9,6 +9,7 @@ use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::load_task_including_deleted;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::description_edit::count_checkboxes;
 use crate::types::TaskComment;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::{Value, json};
@@ -18,8 +19,30 @@ use std::path::PathBuf;
 /// How long a comment's line in `--brief` may get (DEV-884).
 const BRIEF_COMMENT_CHARS: usize = 200;
 
+/// The JSON keys of the lines [`fields_text`] prints, which `--fields` keeps (DEV-2484).
+const FIELD_KEYS: [&str; 18] = [
+    "id",
+    "url",
+    "title",
+    "status",
+    "priority",
+    "task_type",
+    "deleted_at",
+    "archived",
+    "assignee",
+    "reporter",
+    "due_date",
+    "effort",
+    "tags",
+    "sprints",
+    "releases",
+    "created",
+    "modified",
+    "custom_fields",
+];
+
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let view = View { brief: args.brief, last: args.last };
+    let view = View { brief: args.brief, last: args.last, fields: args.fields };
     let ids = split_ids(&args.ids);
     let [id] = ids.as_slice() else {
         if args.comment.is_some() {
@@ -56,6 +79,8 @@ struct View {
     brief: bool,
     /// The newest comments to show in full; without `brief`, only these (DEV-1708).
     last: Option<usize>,
+    /// Only the title, the field lines and the checkbox count (DEV-2484).
+    fields: bool,
 }
 
 /// The index of the `last`th newest comment, deleted ones not counted: this
@@ -107,7 +132,10 @@ impl Found {
     }
 
     fn json(&self, view: View) -> LoTaRResult<Value> {
-        let View { brief, last } = view;
+        if view.fields {
+            return self.fields_json();
+        }
+        let View { brief, last, .. } = view;
         let mut task = self.task.clone();
         let from = newest_from(&task.comments, last.unwrap_or(0));
         if brief {
@@ -131,6 +159,19 @@ impl Found {
             object.insert("agent_cost".to_string(), json!(cost));
             if brief {
                 object.remove("history");
+            }
+        }
+        Ok(value)
+    }
+
+    /// The task's JSON for `--fields`: its fields as in the full JSON, and
+    /// `checkboxes` when the description has some.
+    fn fields_json(&self) -> LoTaRResult<Value> {
+        let mut value = serde_json::to_value(&self.task).map_err(|e| format!("Failed to serialize {}: {e}", self.task.id))?;
+        if let Some(object) = value.as_object_mut() {
+            object.retain(|key, _| FIELD_KEYS.contains(&key.as_str()));
+            if let Some((done, total)) = ticked_checkboxes(&self.task) {
+                object.insert("checkboxes".to_string(), json!({ "done": done, "total": total }));
             }
         }
         Ok(value)
@@ -294,10 +335,15 @@ fn comment_text(index: usize, comment: &TaskComment, open: bool) -> String {
     out
 }
 
-/// Plain-text view of a task: header, fields, relationships, description,
-/// references and comments. Empty sections are left out. A brief `view` cuts
-/// each comment to one line, but for the newest ones it asks for in full.
-fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) -> String {
+/// How many checkboxes of the description are ticked and how many it has;
+/// `None` without any.
+fn ticked_checkboxes(task: &TaskDTO) -> Option<(usize, usize)> {
+    task.description.as_deref().map(count_checkboxes).filter(|(_, total)| *total > 0)
+}
+
+/// The ID and title line, the web link and one line per field that is set.
+/// A new line here needs its key in [`FIELD_KEYS`].
+fn fields_text(task: &TaskDTO) -> String {
     let mut out = format!("{}  {}\n", task.id, task.title);
     if let Some(url) = &task.url {
         out.push_str(&format!("{url}\n"));
@@ -338,6 +384,21 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
         } else {
             out.push_str(&format!("{label}: {value}\n"));
         }
+    }
+    out
+}
+
+/// Plain-text view of a task: header, fields, relationships, description,
+/// references and comments. Empty sections are left out. A brief `view` cuts
+/// each comment to one line, but for the newest ones it asks for in full; a
+/// `fields` view ends after the fields, with the checkbox count.
+fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) -> String {
+    let mut out = fields_text(task);
+    if view.fields {
+        if let Some((done, total)) = ticked_checkboxes(task) {
+            out.push_str(&format!("Checkboxes: {done} of {total}\n"));
+        }
+        return out.trim_end().to_string();
     }
 
     let rel = &task.relationships;

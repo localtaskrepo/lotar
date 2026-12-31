@@ -810,7 +810,7 @@ fn instructions_expand_to_literal_ticket_values() {
     let builtin = template.expand(DEFAULT_AGENT_INSTRUCTIONS);
     assert!(!builtin.contains("${{"), "{builtin}");
     assert!(
-        builtin.contains("show TPL-1 --brief   # takes several IDs; comments in full: --comment 3,5-7, --last <N>; also: task timeline [--last <N>],"),
+        builtin.contains("show TPL-1 --brief   # or --fields; several IDs; full comments: --comment 3,5-7, --last <N>; also: task timeline [--last <N>],"),
         "{builtin}"
     );
     assert!(builtin.contains("task edit TPL-1 --check <N|text> --append <text>   # tick a box, add text; no -D rewrite"), "{builtin}");

@@ -114,6 +114,12 @@ fn listing(boxes: &[Checkbox]) -> String {
     text
 }
 
+/// How many checkboxes of a description are ticked, and how many it has.
+pub fn count_checkboxes(description: &str) -> (usize, usize) {
+    let boxes = checkboxes(description);
+    (boxes.iter().filter(|checkbox| checkbox.ticked).count(), boxes.len())
+}
+
 /// The checkboxes in the order they are written. The Markdown parser finds
 /// them, so one shown in a code block or an HTML comment is none.
 fn checkboxes(description: &str) -> Vec<Checkbox> {
@@ -168,6 +174,12 @@ mod tests {
     fn edit(append: Option<&str>, check: &[&str], uncheck: &[&str]) -> DescriptionEdit {
         let owned = |values: &[&str]| values.iter().map(|value| (*value).to_string()).collect();
         DescriptionEdit { append: append.map(str::to_string), check: owned(check), uncheck: owned(uncheck) }
+    }
+
+    #[test]
+    fn counts_the_ticked_checkboxes() {
+        assert_eq!(count_checkboxes(TEXT), (2, 5));
+        assert_eq!(count_checkboxes("No boxes, only [x] text."), (0, 0));
     }
 
     fn error(edit: &DescriptionEdit, description: &str) -> String {
