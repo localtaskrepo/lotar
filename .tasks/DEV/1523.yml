@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-21T08:33:06.308156+00:00
-modified: 2026-12-30T20:46:42.154234+00:00
+modified: 2026-12-30T23:46:50.422051+00:00
 due_date: 2027-01-02T10:30:00+00:00
 relationships:
   blocks:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1665
   - DEV-1757
   - DEV-1471
+  - DEV-2441
   related:
   - DEV-1142
   - DEV-1410
@@ -673,6 +674,7 @@ relationships:
   - DEV-2437
   - DEV-2439
   - DEV-2440
+  - DEV-2441
 comments:
 - date: 2026-12-29T16:14:51.058142+00:00
   author: claude
@@ -806,6 +808,15 @@ comments:
       - Parked until 2027-01-02 10:30 UTC (the hold ends 10:19); then the fix agent goes on by itself from comment #6's next step
       - No rule changed. Exempting our own crates from the age hold stays open; it was not decided
       - Want it sooner: say so in a comment here
+- date: 2026-12-30T23:46:49.443993+00:00
+  author: claude
+  text: |-
+    Please read the server's memory during the 24-hour soak, for DEV-2441 (it now depends on this ticket).
+
+    - The soak is the only time the standards server runs 24 h: other next builds restart it about hourly.
+    - Before `brew unpin lotar-next`, with the process at 24 h or more: `footprint <PID> | head -3` (PID as in step 1 of the release skill), and `heap -s <PID>` for the live data.
+    - Comment the build, the uptime and both numbers on DEV-2441. It passes under 400 MB.
+    - The build must contain `a2da12e01`; `next.112` does not (cut from `b905efcaf`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A706dd128e0ada589a4fb70118861c696c2f1d9335c01cb3da3e84359a9a95ae2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d9b2bff83cd83ad0735739fe94ebc3ca364b48b91ba0f514a75b50bc8e9ef6
@@ -4334,4 +4345,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2440"]}'
+- at: 2026-12-30T23:45:39.633202+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2441"]}'
+- at: 2026-12-30T23:46:50.422051+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2441"]}'
 fix_provider: claude

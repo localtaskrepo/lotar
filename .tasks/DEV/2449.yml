@@ -1,0 +1,152 @@
+title: 'Automation: ${{...}} in set.custom_fields and in tags is saved as literal text, and config validate does not warn'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-31T02:47:53.762239+00:00
+modified: 2026-12-31T03:13:12.562512+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2448
+  - DEV-2450
+comments:
+- date: 2026-12-31T03:11:29.267095+00:00
+  author: claude
+  text: |-
+    Templates are now filled in for tags, custom fields, sprints, releases and relationships, and a misspelled variable there gets a warning.
+
+    - **Fix:** `automation_service.rs` fills in `set.custom_fields` (also inside lists), `set.tags`/`labels` and everything in `add`/`remove` once, so saving, simulate and validation see the same values. Numbers and booleans keep their type; a value with a comma stays one tag.
+    - **Warning:** `automation_variable_names.rs` also checks `add`/`remove`. Your example now warns about `previous.statuss` and saves `origin: ann` and the tag `from-Todo`.
+    - **Empty values (as the ticket proposes):** an empty custom field is cleared; an empty tag, sprint, release or relationship is skipped. Side effect: a rule with a literal `add: { sprint: "" }` used to mean the active sprint and now does nothing.
+    - **Answer options:** their `set` values stay as written; new test in `dev852_rule_question_comment_test.rs`.
+    - **Docs:** `docs/help/automation.md` lists the fields that take templates.
+
+    **5 `lotar-lib` tests failed here.** I didn't run them on `main` to compare.
+    - Refused by the sandbox (`Operation not permitted`): `run_timeout_stops_nested_process_groups`, `a_new_thread_takes_the_profiles_thread_name_with_the_tickets_templates_filled_in`, `a_thread_with_an_active_run_or_a_question_holds_the_ticket`.
+    - Probably the sandbox too, but not proven: `a_permission_request_is_a_question_in_the_job_until_it_is_answered` (timed out), `cancel_stops_commands_the_agent_started_in_their_own_session` (child process survived the cancel). Both test agent jobs, which this change doesn't touch.
+
+    No conflict with `main`. The work is uncommitted in the worktree; lotar commits it. DEV-2450 works on the same code, so I left a note there.
+  report:
+    checks:
+    - command: failing test first (custom field, tag, relationship)
+      result: passed
+      reason: failed before the fix, passes after
+    - command: cargo nextest run -p lotar-agent (automation, template and dev2449 tests)
+      result: passed
+    - command: cargo nextest run -p lotar-lib (automation, question and template tests)
+      result: failed
+      reason: 250 of 255 passed, the 5 others are listed in the comment
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint except lint:workflows
+      result: passed
+      reason: the JS and TypeScript parts ran before the last test was added, Rust parts after it
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, uv for zizmor is refused by the sandbox; no workflow changed
+    - command: ticket's reproduction with the built CLI
+      result: passed
+    - command: Try it in a browser
+      result: not_run
+      reason: no browser starts here; it uses the same simulate code
+    next: review; the merge's full suite covers the 5 tests that failed here
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc6e45300ae7eab681f7067484f9d51f136d571654d180f696a1b8a17388fee7
+description: |-
+  An automation rule that sets a custom field or a tag from a template saves the template text itself on the ticket. `lotar config validate` finds nothing wrong. `docs/help/automation.md` ("Template variables") says `${{key}}` works in `run`, `comment` "and other string-valued action fields", and "Validation" promises a warning for a misspelled variable in `set`.
+
+  ## Reproduce
+
+  Scratch project with `custom_fields: [origin, was]`, lotar 0.18.0-next.113:
+
+  ```yaml
+  automation:
+    rules:
+      - name: copy
+        when: { status: Done }
+        on:
+          updated:
+            set: { custom_fields: { origin: "${{ticket.reporter}}", was: "${{previous.statuss}}" } }
+            add: { tags: ["from-${{previous.status}}"] }
+  ```
+
+  `lotar config validate --project ABC` passes, also with the misspelled `statuss`. After `lotar status ABC-1 Done` the ticket file holds:
+
+  ```yaml
+  tags:
+  - from-${{previous.status}}
+  custom_fields:
+    origin: ${{ticket.reporter}}
+    was: ${{previous.statuss}}
+  ```
+
+  `add: { related: ["${{ticket.field:area}}"] }` isn't filled in either: the action fails with `Invalid relationship task '${{ticket.field:area}}'`, and nothing of it is saved. `title`, `description` and `effort` are filled in.
+
+  ## Cause
+
+  In `crates/lotar-agent/src/services/automation_service.rs`, `SetPlan::parse` expands the scalar fields but passes `tags`, `labels` and `custom_fields` on as written. `tag_action_values` (`add`/`remove`) and the relationship values aren't expanded either. The check for unknown variables (`automation_variable_names.rs`, `action_variables`) goes through `SetPlan::parse`, so it misses them too. By reading, not tried: `sprint` and `release` in `add`/`remove`, and the preview (`simulate`) code.
+
+  ## Done when
+
+  How empty and non-text values behave is a proposal.
+
+  - [x] A failing test first, for a custom field and a tag.
+  - [x] `${{...}}` is filled in for text values in `set.custom_fields` (also text inside a list), `set.tags`/`labels`, and in `add`/`remove`: `tags`/`labels`, `sprint`, `release`, `depends_on`, `blocks`, `related`. Numbers and booleans in custom fields keep their type.
+  - [x] A value that comes out empty clears the custom field, as `""` does; an empty tag, sprint, release or relationship entry is skipped and the rest of the action still runs.
+  - [x] A value filled in from a template is one tag or one ID, also when it holds a comma.
+  - [x] `lotar automation simulate` and the web UI's **Try it** show the filled-in values, and leave event values such as `${{previous.*}}` unexpanded with the warning they give today.
+  - [x] `lotar config validate`, `lotar verify` and saving rules warn about an unknown variable in these values.
+  - [x] An answer option's `set` values stay as written, as the docs say.
+  - [x] `docs/help/automation.md` names the action fields that take templates.
+tags:
+- spare
+history:
+- at: 2026-12-31T02:48:00.154676+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T02:50:31.677944+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T02:50:32.293594+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T02:56:39.906124+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T02:56:50.790424+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc6e45300ae7eab681f7067484f9d51f136d571654d180f696a1b8a17388fee7
+- at: 2026-12-31T03:11:27.366972+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2450"]}'
+- at: 2026-12-31T03:11:28.690156+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-31T03:13:12.562512+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,0 +1,48 @@
+title: Untracked activity feed changes a ticket’s commit when limit increases from 1 to 2
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-31T03:04:58.509728+00:00
+modified: 2026-12-31T03:05:47.486056+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2445
+  related:
+  - DEV-2445
+  - DEV-1840
+description: |-
+  With an untracked `.tasks` folder, the activity drawer and a smaller feed request can credit the same change to different commits. Reproduced during DEV-2445 review on both the installed build and `f9ad28002`. This is separate from reading tracked ticket blobs.
+
+  ## Reproduce
+
+  - Leave `.tasks/ABC/1.yml` untracked with one status change by alice at noon UTC on 2026-12-25.
+  - Make two empty commits, `ABC-1 fix` at noon and `other` at 14:00 UTC. Use a feed window spanning that day.
+  - Request `GET /api/activity/feed` with `limit=1` and `limit=2`. Both return one entry. Its message changes from `Task update for ABC-1` to `ABC-1 fix`.
+
+  In `crates/lotar-lib/src/services/git_history/activity.rs:211`, `commits.truncate(limit)` drops matching candidates before `match_commit_for_entry`. Main already limits candidates via `0..limit`.
+
+  ## Done when
+
+  - [ ] A failing regression test first demonstrates this with untracked history.
+  - [ ] Both requests return the same full item credited to `ABC-1 fix`. Limiting the result preserves the prefix of larger requests.
+  - [ ] Keep DEV-1840 matching and fallback rules and DEV-2445 tracked read bounds. Check the cost on a busy history.
+tags:
+- backend
+history:
+- at: 2026-12-31T03:05:18.036661+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1840"]}'
+- at: 2026-12-31T03:05:44.995136+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2445"]}'
+- at: 2026-12-31T03:05:47.486056+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

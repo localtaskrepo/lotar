@@ -24,14 +24,22 @@ impl Group {
     }
 }
 
+/// The group key of sprint membership.
+const SPRINTS: &str = "sprints";
+
 /// The key to group by: a built-in one, else a custom field as
-/// `field:<name>`. Any other name is an error (DEV-1654).
+/// `field:<name>`. A declared custom field `sprint` wins over the sprints
+/// (DEV-2447). Any other name is an error (DEV-1654).
 fn group_key(by: &str, scope_project: Option<&str>, resolver: &crate::workspace::TasksDirectoryResolver) -> LoTaRResult<String> {
     if let Some(key @ ("assignee" | "reporter" | "type" | "status" | "priority" | "project" | "tags")) = crate::utils::fields::is_reserved_field(by.trim()) {
         return Ok(key.to_string());
     }
     let configs = super::common::scope_configs(scope_project, resolver)?;
-    crate::cli::handlers::custom_field_key("--by", by, &configs.iter().collect::<Vec<_>>())
+    let custom_field = crate::cli::handlers::custom_field_key("--by", by, &configs.iter().collect::<Vec<_>>());
+    if custom_field.is_err() && ["sprint", SPRINTS].iter().any(|name| by.trim().eq_ignore_ascii_case(name)) {
+        return Ok(SPRINTS.to_string());
+    }
+    custom_field
 }
 
 /// The `--transitions` status, checked against the configurations of the
@@ -142,7 +150,11 @@ pub(crate) fn run(
         };
 
         // A ticket without a value counts under an empty key.
-        let mut keys = crate::utils::custom_fields::resolve_task_filter_values(&id, &t, &group_key, &cfg).unwrap_or_default();
+        let mut keys = if group_key == SPRINTS {
+            t.sprints.iter().map(|sprint| format!("#{sprint}")).collect()
+        } else {
+            crate::utils::custom_fields::resolve_task_filter_values(&id, &t, &group_key, &cfg).unwrap_or_default()
+        };
         if group_key == "tags" {
             keys = crate::utils::tags::normalize_tags(keys);
         }

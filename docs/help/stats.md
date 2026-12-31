@@ -263,8 +263,10 @@ Notes:
 Aggregate effort estimates across tasks (snapshot). Effort strings support h (hours), d (days=8h), w (weeks=40h).
 
 Options:
-- `--by <key>` grouping key. Built-ins: assignee, reporter, type, status, priority, project, tag. Declared custom fields are accepted directly (e.g., `--by sprint`). You can also use `field:<name>` explicitly. Default: `assignee`.
+- `--by <key>` grouping key. Built-ins: assignee, reporter, type, status, priority, project, tag, sprint. Declared custom fields are accepted directly (e.g., `--by component`). You can also use `field:<name>` explicitly. Default: `assignee`.
   - Any other name is an error, so a typo is not taken for a result. A bare name must be declared in `custom.fields` of a project the command covers (with `--global`, any of them); the default `*` wildcard does not count. `field:<name>` groups by any custom field, declared or not.
+  - `sprint` groups by [sprint](./sprints.md) membership, as `lotar list sprint:1` finds it: the groups are `#1`, `#2` and so on. A ticket in two sprints counts in both, as one with two tags does with `--by tag`, so the groups can add up to more than the total.
+  - If a project the command covers declares a custom field `sprint`, that field wins for `--by sprint`; `--by sprints` still groups by the sprints. `field:sprint` always means the custom field.
   - Statuses, priorities, types, assignees, reporters and tags that differ only in upper and lower case are one group, named as in [distribution](#distribution); so are the values of a custom field, as in [custom fields](#custom-fields).
   - Tickets without a value are the row `(none)` in text output, and have `"key": ""` in JSON.
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
@@ -282,8 +284,9 @@ Options:
 Examples:
 ```bash
 lotar stats effort --by assignee --unit hours
-lotar stats effort --by sprint --filter 'field:"sprint"=2025-W35'
-lotar stats effort --by field:sprint --transitions Done --since 14d
+lotar stats effort --by sprint --filter 'tag:ui'
+lotar stats effort --by component --filter 'field:"component"=billing'
+lotar stats effort --by field:component --transitions Done --since 14d
 ```
 
 Tip: `--since 2025-08-12 --until 2025-08-12` targets one day in your time zone; for exact limits, use RFC3339 times like `--since 2025-08-11T00:00:00Z --until 2025-08-13T00:00:00Z`.

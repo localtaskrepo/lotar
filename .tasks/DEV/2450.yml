@@ -1,0 +1,102 @@
+title: 'Automation: one unreadable rule also turns off valid rules with a bare number, such as add: { sprint: 1 }'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T02:47:58.307681+00:00
+modified: 2026-12-31T03:11:27.367443+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2448
+  - DEV-2449
+comments:
+- date: 2026-12-31T03:11:26.445541+00:00
+  author: claude
+  text: |-
+    Heads-up from DEV-2449, which changes the same automation code and is waiting for its merge:
+
+    - `automation_service.rs`: `SetPlan` has no lifetime and no `labels` field any more (`tags` holds either); `add`/`remove` go through the new `expand_tag_action`, and `apply_tag_actions` takes the filled-in actions.
+    - `automation_variable_names.rs` also reads `add`/`remove`.
+    - The automation `types.rs` is untouched.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A413b996c0ffd0a329371f44e65774d301baa59c76e0a47f73bf887cb1bc1b009
+description: |-
+  When one automation rule can't be read, lotar says the other rules still run. But a valid rule with a bare number, such as `add: { sprint: 1 }` or `set: { effort: 5 }`, is then skipped too. The rule worked until the other one broke, for example through a typo or a key only a newer lotar knows. lotar does print a warning for each skipped rule.
+
+  ## Reproduce
+
+  Scratch project, lotar 0.18.0-next.113:
+
+  ```yaml
+  automation:
+    rules:
+      - name: num
+        when: { status: Done }
+        on: { updated: { add: { sprint: 1 } } }
+  ```
+
+  `lotar status ABC-2 Done` adds the ticket to sprint 1, and `lotar config validate` accepts the rule. Now add an unrelated broken rule:
+
+  ```yaml
+      - name: broken
+        when: { status: Todo }
+        onn: { updated: { comment: hi } }
+  ```
+
+  `num` no longer runs:
+
+  ```text
+  rule 1 'num' is skipped, the other rules run: invalid type: integer `1`, expected a string.
+  rule 3 'broken' is skipped, the other rules run: unknown field `onn`, ...
+  ```
+
+  (In my file a third rule stood between the two.) Checked with `lotar automation simulate`, each value alone and beside a broken rule. Fine alone, skipped beside one: `set: { title: 5 }`, `set: { effort: 5 }`, `add: { release: 1.0 }`, `add: { sprint: 1 }`, `run: { command: echo, args: [1] }`. Not affected: `due_date: 2027-01-01`. Refused both ways, so not this bug: `comment: 5`, `tags: [2027]`.
+
+  ## Cause
+
+  `parse_lenient` in `crates/lotar-agent/src/automation/persistence.rs` reads the file strictly first (`from_str`), where a bare `1` is accepted for a text field. When that fails, it reads each rule from a `serde_yaml_ng::Value` (`from_value`), where `1` is already a number and a text field refuses it.
+
+  ## Done when
+
+  - [ ] A failing test first: each of the five values above, in a file with a broken rule.
+  - [ ] A rule that is valid in a file of valid rules also runs, with the same values, beside a rule that can't be read. The text is kept as written: `release: 1.0` stays `1.0`, not `1`.
+  - [ ] Rules that use a YAML anchor from elsewhere in the file still work.
+  - [ ] Only the broken rule is named as skipped, with its own position and name.
+  - [ ] `lotar config validate` still fails on the file, and what it refuses doesn't change.
+tags:
+- spare
+history:
+- at: 2026-12-31T02:48:04.053710+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T02:51:06.708004+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T02:51:10.418392+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T02:56:48.051007+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T02:56:58.921617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A413b996c0ffd0a329371f44e65774d301baa59c76e0a47f73bf887cb1bc1b009
+- at: 2026-12-31T03:11:27.367443+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2449"]}'

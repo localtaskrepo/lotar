@@ -1,0 +1,212 @@
+title: 'lotar stats effort --by sprint, an example in the help, fails or shows every ticket as (none): it ignores lotar''s own sprints'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T02:11:21.822790+00:00
+modified: 2026-12-31T02:52:14.951458+00:00
+effort: 2.22pt
+relationships:
+  blocks:
+  - DEV-2451
+  related:
+  - DEV-1654
+  - DEV-2446
+  - DEV-2451
+comments:
+- date: 2026-12-31T02:45:46.032204+00:00
+  author: claude
+  text: |-
+    `lotar stats effort --by sprint` now groups by lotar's own sprints: `#1`, `#2`, and `(none)` for tickets in no sprint.
+
+    - A ticket in two sprints counts in both, read from the same field as `lotar list sprint:1`.
+    - A declared custom field `sprint` still wins for `--by sprint`; `field:sprint` always means the custom field.
+    - Small addition: `--by sprints` works too, as `tags` does next to `tag`. It reaches the sprints even when a custom field `sprint` is declared.
+    - The new tests in `dev2447_effort_by_sprint_test.rs` failed first with the ticket's error, then passed. They cover `--filter`, `--unit`, `--limit`, `--global` and `--transitions`. The DEV-1654 tests (misspelled key exits 1) pass unchanged.
+    - `docs/help/stats.md` lists `sprint` as built-in and uses `component` as the sample custom field. The option's `--help` line names `sprint` too.
+    - No overlap with main. The work is staged, not committed: this sandbox can't sign, so lotar commits it when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/^dev2447|effort|stats|help|docs|link/)' without dev503
+      result: failed
+      reason: 283 of 285 passed; the 2 dev510_t3_session tests start T3 jobs, which the sandbox stops
+    - command: dev503_harness_jobs tests
+      result: not_run
+      reason: they start agent jobs, which the sandbox stops
+    - command: npm run lint (frontend, js, clippy, fmt, actionlint, gates)
+      result: passed
+    - command: zizmor in lint:workflows
+      result: not_run
+      reason: uv cache refused by the sandbox; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+    next: Review
+- date: 2026-12-31T02:51:38.250568+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `b1c0290dc` against `main`, recent file history, DEV-1654 and DEV-2446. Confirmed the original failure in the fix log.
+    - `effort.rs` reads the same sprint IDs as `list`. All 10 focused tests passed, covering multiple and missing memberships, text and JSON, custom fields, the requested flags and typo rejection.
+    - The broader Rust selection passed (285 plus 6 `dev503` tests), including the earlier `dev510` failures. Lint and all 4 help-link tests passed.
+    - Minor follow-up DEV-2451 covers `docs/help/stats.md:269`. The extra `--by sprints` alias also gives a declared plural field precedence. The help needs that caveat.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (DEV-2447 and DEV-1654)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (effort, stats, help, docs, link)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge DEV-2447. DEV-2451 follows on main.
+  job: job-20261231T024600.136Z-30
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2bdc6c30b845e88b5ad4a26b98910c2b0a88f0c678cae89be983f7bd223976c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5749695bd2df56688213a65a4b76659a4f8588a3636f483e770065b8f9d35a1d
+description: |-
+  The help shows `lotar stats effort --by sprint` as an example, but the command knows nothing about lotar's own sprints. It only groups by a custom field that happens to be called `sprint`. Found in spare pass DEV-2446 with `0.18.0-next.113`.
+
+  ## Now
+
+  In a scratch project with a ticket in sprint #1 (`lotar sprint add 1 MC-1`) and no custom field `sprint`:
+
+  - `lotar stats effort --by sprint` fails: `Invalid --by 'sprint': not a builtin key or declared custom field (use field:sprint for any custom field)`.
+  - Following that hint, `lotar stats effort --by field:sprint` exits 0 and puts every ticket under `(none)`, also the one in the sprint. That reads as "no ticket is in a sprint".
+  - `lotar list sprint:1` finds the ticket, so the list knows the sprint and the stats don't.
+
+  ## Cause
+
+  - `group_key` in `crates/lotar-lib/src/cli/handlers/stats/effort.rs` has no `sprint` key; `custom_field_key` in `crates/lotar-lib/src/cli/handlers/mod.rs` writes the hint.
+  - `docs/help/stats.md` lines 266, 285 and 286 use `sprint` as the sample custom field.
+
+  ## Done when
+
+  - [x] A failing test comes first: a ticket in sprint #1, no custom field `sprint`, `--by sprint` gives a group for sprint #1 with its effort.
+  - [x] `--by sprint` groups by sprint membership, read the way `lotar list sprint:1` reads it. The key is `#<number>`, in text and JSON.
+  - [x] A ticket in two sprints counts in both groups, as a ticket with two tags does with `--by tag`. Tickets in no sprint are `(none)` (`"key": ""` in JSON).
+  - [x] A project that declares a custom field `sprint` keeps today's result: the declared field wins for `--by sprint`. `field:sprint` always means the custom field.
+  - [x] `--filter`, `--unit`, `--transitions`, `--limit` and `--global` work with it as with the other keys.
+  - [x] A misspelled key still fails with exit code 1 (DEV-1654, `dev1654_effort_by_test.rs`).
+  - [x] `docs/help/stats.md` lists `sprint` as a built-in key, states which one wins, and its custom field examples use a name that is no lotar concept, such as `component`.
+
+  Not in scope: grouping by release, and `lotar stats distribution --field sprint`.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-31T02:11:38.761925+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2446"]}'
+- at: 2026-12-31T02:11:50.833182+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T02:12:35.460193+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-31T02:12:35.939322+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T02:14:07.641497+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T02:14:36.186427+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2bdc6c30b845e88b5ad4a26b98910c2b0a88f0c678cae89be983f7bd223976c
+- at: 2026-12-31T02:45:43.652830+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:43.988318+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:44.333135+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:44.660419+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:44.996931+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:45.333252+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:45.717237+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T02:45:59.646201+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T02:48:09.410873+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5749695bd2df56688213a65a4b76659a4f8588a3636f483e770065b8f9d35a1d
+- at: 2026-12-31T02:49:39.159204+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2451"]}'
+- at: 2026-12-31T02:49:51.054633+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2451"]}'
+- at: 2026-12-31T02:52:07.341348+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-31T02:52:14.951458+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

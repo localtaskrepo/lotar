@@ -1,0 +1,36 @@
+title: Stats help promises --by sprints always shows membership even when a custom field sprints wins
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-31T02:49:31.525647+00:00
+modified: 2026-12-31T02:49:51.054892+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2447
+  related:
+  - DEV-2447
+description: |-
+  Found reviewing DEV-2447 at `b1c0290dc`. The workaround in `docs/help/stats.md:269` can show custom field values instead of sprint numbers. This can happen with `--global` when one project declares `sprint` and another declares `sprints`.
+
+  In `crates/lotar-lib/src/cli/handlers/stats/effort.rs`, `group_key` checks declared fields before falling back to membership for either spelling. Preserve that compatibility.
+
+  ## Done when
+
+  - [ ] Verify with both names declared and distinct values that `stats effort --by sprints` selects the plural custom field.
+  - [ ] Qualify the workaround in the help so readers know it works only when no covered project declares `sprints`.
+  - [ ] Check the example with only `sprint` declared still shows membership for `--by sprints`.
+tags:
+- docs
+history:
+- at: 2026-12-31T02:49:47.898478+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T02:49:51.054892+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2447"]}'

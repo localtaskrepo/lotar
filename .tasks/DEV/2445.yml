@@ -1,0 +1,299 @@
+title: 'Activity feed takes 3.7 s for 50 items after a commit that changes 6,000 tickets: every ticket of the commit is read'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T01:58:58.780305+00:00
+modified: 2026-12-31T03:06:49.552432+00:00
+effort: 2.22pt
+relationships:
+  blocks:
+  - DEV-2452
+  related:
+  - DEV-1338
+  - DEV-2444
+  - DEV-2452
+comments:
+- date: 2026-12-31T02:10:59.503631+00:00
+  author: claude
+  text: |-
+    The feed stops reading a large commit once it has `limit` items: `limit=50` takes 0.12-0.21 s instead of 4.2-11.6 s.
+
+    **Measured** on a scratch project (6,000 tickets in one commit, then a commit with 8), load about 47, three requests each, old and new in turn:
+
+    | Request | `next.113` | This change (debug build) |
+    | --- | --- | --- |
+    | `limit=1` | 0.05-0.07 s | 0.04-0.06 s |
+    | `limit=50` | 4.2-11.6 s | 0.12-0.21 s |
+    | `limit=200` | 3.5-6.0 s | 0.19-0.28 s |
+
+    The answers of both builds are byte-identical for all three limits.
+
+    - `add_tracked_activity` in `git_history/activity.rs` goes through a commit's tickets by ID from the last, reads all files of one ticket together, and stops at `limit`. Tickets without new entries don't count; with `project`, others are not read.
+    - One case the proposal didn't name: an older commit can have a later date than its child (clock skew) and then comes first in the feed. Stopping at a plain count would have changed that answer, so only items that stay ahead of the commit use up its share.
+    - A git timeout still fails the request: that code is unchanged.
+    - Two new tests in `blob_batch.rs`. The read count failed first (40 tickets read for `limit=5`, now 6: five shown, one without new entries). The other compares several limits with the whole feed, also with the skewed dates.
+    - Still slow: a large commit whose tickets have no new history entries is read to its end, as "Done when" asks.
+    - No overlap with `main`. No commit hash here: the sandbox can't sign, so lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: npm run lint (each part on its own, zizmor and gates included)
+      result: passed
+    - command: 'cargo nextest: git_history, activity, dev1338, dev292, dev1840, dev1994, dev1035, dev2069 (39 of 40)'
+      result: passed
+    - command: hanging_cat_file_fails_the_activity_feed_at_the_timeout
+      result: not_run
+      reason: the sandbox refuses ps at its last step; its timeout-error assertion passed before that
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+- date: 2026-12-31T02:44:52.803917+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - On `84cfa8f2c`, increasing `limit` from 36 to 37 replaces the first item. I reproduced this through `GET /api/activity/feed` with the new test's 40 tickets and the parent dated an hour later than its child. Limits 5 and 36 start with `bulk DEV-48`. Limits 37 and 100 start with `add DEV-49`.
+    - `crates/lotar-lib/src/services/git_history/activity.rs:316` stops before the later-dated parent reaches the new `ahead` calculation. Line 232 also stops at page boundaries. This pre-existing stop still violates the ticket's prefix criterion. Order commit metadata by descending date across the window, preserving Git order on ties, before stopping blob reads.
+    - `crates/lotar-lib/src/services/git_history/blob_batch.rs:258` only tries skewed limits above the child's 36 items. Add 5 and 36 to that loop to reproduce.
+    - Reviewed the diff against `a2da12e01`, file history, DEV-1338, DEV-2444 and feed callers. Performance held on 6,000 tickets plus 8 changes. Three `limit=50` requests took 73, 76 and 127 ms. No separate findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: cargo nextest run --cargo-profile dev -E 'test(/git_history|activity|dev1338|dev292|dev1840|dev1994|dev1035|dev2069/)'
+      result: passed
+      reason: 40/40 including timeout
+    - command: GET /api/activity/feed skewed prefix
+      result: failed
+      reason: limits 36 and 37 disagree at item one
+    - command: full suites
+      result: not_run
+      reason: reserved for merge
+    next: Rework commit ordering and extend the skew fixture to limits 5 and 36.
+  job: job-20261231T021156.279Z-21
+- date: 2026-12-31T02:54:50.637741+00:00
+  author: claude
+  text: |-
+    Review finding fixed: every `limit` now answers the start of the same feed, also when a parent commit is dated after its child.
+
+    **About the finding** (on `84cfa8f2c`)
+    - Reproduced: with limit 5 in the skewed test loop, the feed started with `bulk DEV-48` instead of `add DEV-49`.
+    - `commits_by_date` now lists the whole window without file names and sorts it by date, keeping git's order on ties. Files and tickets are then read in pages from that order, so neither the `limit` stop nor a page edge can skip a later-dated commit. The `ahead` calculation is gone.
+    - The skewed test tries limits 5, 36, 37, 40 and 60, with 55 other commits in between, so the parent is on git's second page.
+    - Through `GET /api/activity/feed` with your 40 tickets and the parent an hour later: limits 5, 36, 37 and 100 all start with `add DEV-49`.
+
+    **Measured** against `next.113`, load 45-57, three requests each (new is a debug build):
+
+    | Project | Request | Old | New |
+    | --- | --- | --- | --- |
+    | 6,000 tickets + 8 | `limit=1` | 0.05-0.07 s | 0.06-0.08 s |
+    | 6,000 tickets + 8 | `limit=50` | 3.7-4.5 s | 0.10-0.11 s |
+    | 6,000 tickets + 8 | `limit=200` | 3.7-4.1 s | 0.21-0.25 s |
+    | lotar's own history | `limit=1` | 0.10-0.12 s | 0.17-0.18 s |
+    | lotar's own history | `limit=50` | 0.19-0.26 s | 0.27-0.30 s |
+    | lotar's own history | `limit=200` | 0.50-0.57 s | 0.56-0.57 s |
+
+    - Answers are byte-identical to the old build in all of these, also for `limit=1000` and with `project=DEV` on lotar's history (no skewed dates there).
+    - The cost: listing the whole window adds about 0.07 s per request on lotar's 1,187 commits of 30 days.
+
+    **Correction to my first comment:** it said zizmor passed. It hadn't run: the sandbox refused it, and I overlooked that.
+
+    No overlap with `main`. The work is staged on top of `84cfa8f2c`: the sandbox can't sign, so I couldn't amend. lotar commits it when this job ends, as a second commit.
+  report:
+    checks:
+    - command: 'cargo nextest: git_history, activity, stats, dev1338, dev292, dev1840, dev1994, dev1035, dev2069 (100 of 101)'
+      result: passed
+    - command: hanging_cat_file_fails_the_activity_feed_at_the_timeout
+      result: not_run
+      reason: the sandbox refuses ps at its last step; its timeout-error assertion passed before that
+    - command: npm run lint, all parts but zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses its uv cache; actionlint passed and no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again, then merge
+- date: 2026-12-31T03:06:28.682733+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `84cfa8f2c` and `f9ad28002` against `a2da12e01`, recent file history, DEV-1338, DEV-2444 and the feed callers. No blocking findings.
+    - Previous blocker resolved. With the parent dated an hour later, limits 5, 36, 37 and 100 returned matching prefixes starting at `add DEV-49`. The test also puts 55 commits in front of the parent.
+    - On 6,000 imported tickets plus 8 changes, `limit=50` took 198, 159 and 162 ms. All three matched the first 50 of 200. The read test saw six tickets for five items, skipping one title-only edit.
+    - Filed DEV-2452 for a separate issue reproduced on the installed build too. With untracked tickets, `git_history/activity.rs:211` limits commit candidates before matching, so the same entry can change attribution. The follow-up depends on this branch.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: cargo nextest run --cargo-profile dev -E 'test(/git_history|activity|stats|dev1338|dev292|dev1840|dev1994|dev1035|dev2069/)'
+      result: passed
+      reason: 101/101 including Git timeout
+    - command: GET /api/activity/feed tracked prefix and import
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge DEV-2445. Track untracked commit matching separately in DEV-2452.
+  job: job-20261231T025531.060Z-43
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad81ad59448114dafceabb150dd54bda11628cb2066d119d186717e74564890fa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad00cb6bb08220fdb51ad0dd6cab758307944e4059a170b4ae5e14f9de98e2c4a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5908554c93959ed99d4b75b4d31d9569cee8e62ebb737adeac4bec07e9cc959e
+description: |-
+  `GET /api/activity/feed?limit=50` reads every ticket of a commit, however many it changed. After one commit that touches thousands of tickets (the first commit of an import or of `lotar pull`, a migration), the feed takes seconds on each request, and so does the web UI's activity drawer, until the commit leaves the time window (30 days by default).
+
+  **Measured** 2026-12-30 with v0.18.0-next.113 in a scratch project: 6,000 tickets added in one commit, then a small commit with 8 files. Load about 54 on 14 cores, three requests each:
+
+  | Request | Time | Answer |
+  | --- | --- | --- |
+  | `limit=1` (the small commit is enough) | 0.06-0.07 s | 369 B |
+  | `limit=50` | 3.7 s | 54 KB |
+  | `limit=200` (200 items) | 3.6-3.7 s | 232 KB |
+
+  The same request repeated is not faster. lotar's own history has such commits too: `8f23dc406` changed 1,121 ticket files.
+
+  **Cause:** `add_tracked_activity` in `crates/lotar-lib/src/services/git_history/activity.rs` checks `limit` only between commits ("a commit's items are added whole"). It loads and parses each of the commit's files at the commit and at its parent, sorts the items, and `list_activity_feed` then throws away all but `limit`. DEV-1338 made `limit` count items, but left this case.
+
+  **Proposal:** a commit's items are ordered by ticket ID, descending as text (`b.task_id.cmp(&a.task_id)`). Go through the commit's tickets in that order and stop once the feed holds `limit` items. A ticket's files (a move or an archive has two) must be read together, before the stop. `earlier_paths` still needs `files_by_id` of the whole commit, which comes from the file names alone.
+
+  ## Done when
+
+  - [x] A failing test comes first: a commit with many more new tickets than `limit` reads only about `limit` tickets from git. Count the reads, not the time.
+  - [x] The first `limit` items are the same, in the same order, as the first `limit` items of a request with a higher limit, also when the limit falls inside a large commit.
+  - [x] Tickets in the commit without new history entries don't count towards `limit`: reading goes on until enough items are found or the commit ends.
+  - [x] An archived or moved ticket still shows once and without its old history (`dev1994_feed_moved_files_test`).
+  - [x] With `project`, only that project's tickets are read and counted. On a hub each folder stops at `limit` by itself, and the merged answer is unchanged (`dev2069_hub_activity_test`).
+  - [x] A git read that fails is reported as today, not taken as the end of the feed.
+  - [x] `limit=50` is measured again on a scratch project like the one above; the numbers are in the closing comment.
+tags:
+- backend
+- spare
+- review-returned
+history:
+- at: 2026-12-31T01:59:00.440196+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T01:59:41.489713+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-31T01:59:41.709711+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T02:00:20.771432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T02:00:22.276278+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad81ad59448114dafceabb150dd54bda11628cb2066d119d186717e74564890fa
+- at: 2026-12-31T02:10:59.211624+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-31T02:11:47.158729+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T02:12:26.922973+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad00cb6bb08220fdb51ad0dd6cab758307944e4059a170b4ae5e14f9de98e2c4a
+- at: 2026-12-31T02:44:53.723469+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-blocked
+- at: 2026-12-31T02:45:03.075738+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: backend, spare, review-blocked
+    new: backend, spare, review-returned
+- at: 2026-12-31T02:47:35.145582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T02:55:27.440894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T02:58:29.518205+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5908554c93959ed99d4b75b4d31d9569cee8e62ebb737adeac4bec07e9cc959e
+- at: 2026-12-31T03:05:08.528570+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2452"]}'
+- at: 2026-12-31T03:05:44.994788+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2452"]}'
+- at: 2026-12-31T03:06:46.202945+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, review-returned
+    new: backend, spare, review-returned, review-passed
+- at: 2026-12-31T03:06:49.552432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-returned, review-passed
+    new: backend, spare, review-returned
+fix_provider: claude

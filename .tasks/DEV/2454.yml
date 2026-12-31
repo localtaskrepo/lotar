@@ -1,0 +1,58 @@
+title: 'Automation: a run command that can''t start fails with ''No such file or directory'' and doesn''t name the program or the missing cwd'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-31T03:11:57.134326+00:00
+modified: 2026-12-31T03:12:47.909234+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2453
+description: |-
+  When a rule's `run` command can't start, lotar's message doesn't say what is missing. A misspelled program and a missing `cwd` folder give the same text, so the reader has to guess:
+
+  ```
+  [lotar][warn] Automation rule 'prog' failed on AB-1: IO error: No such file or directory (os error 2)
+  [lotar][warn] Automation rule 'dir' failed on AB-1: IO error: No such file or directory (os error 2)
+  [lotar][warn] Automation rule 'prog-async' failed on AB-1: Validation error: Failed to spawn async run command: No such file or directory (os error 2)
+  [lotar][warn] Automation rule 'noexec' failed on AB-1: IO error: Permission denied (os error 13)
+  ```
+
+  Seen with lotar 0.18.0-next.113 in a scratch project (spare pass DEV-2453).
+
+  ## Reproduce
+
+  In a scratch project, with `LOTAR_TRUST_ALL=1`, `.tasks/automation.yml`:
+
+  ```yaml
+  automation:
+    rules:
+      - { name: prog, when: { status: Done }, on: { updated: { run: { command: nosuchprog } } } }
+      - { name: dir, when: { status: Done }, on: { updated: { run: { command: echo, cwd: nosuchdir } } } }
+      - { name: prog-async, when: { status: Done }, on: { updated: { run: { command: nosuchprog, wait: false } } } }
+  ```
+
+  Then `lotar add A` and `lotar status AB-1 Done`.
+
+  ## Where
+
+  - `crates/lotar-agent/src/services/automation_service.rs`: `run_and_wait` passes the bare IO error on; `execute_prepared_run` does the same for `wait: false`.
+  - `start_failure` in `crates/lotar-agent/src/services/agent_job_service/worktree.rs` already tells a missing folder from a missing program for `agent.worktree.waiting_run`. Reuse it (move it to a shared place) instead of writing a second one.
+
+  ## Done when
+
+  - [ ] A program that doesn't exist: the message names the program, with `wait: true` and with `wait: false`.
+  - [ ] A `cwd` that doesn't exist: the message names the folder and says it is the folder that is missing, with `wait: true` and with `wait: false`.
+  - [ ] A file that isn't executable: the message names the program and keeps `Permission denied`.
+  - [ ] The same text appears on stderr, in the `automation_failed` event and in the job's log line when a job's start or end fires the rule.
+  - [ ] Unchanged: the rules after it still run, the change that fired the rule is kept, `ignore_failure` still doesn't cover a command that can't start, and the messages for a non-zero exit and a timeout stay as they are.
+  - [ ] A test fails before the fix and covers the missing program, the missing folder and `wait: false`.
+tags:
+- automation
+history:
+- at: 2026-12-31T03:12:47.909234+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

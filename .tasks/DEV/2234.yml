@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-28T14:47:45.748131+00:00
-modified: 2026-12-29T12:55:20.245433+00:00
+modified: 2026-12-31T02:32:49.777735+00:00
 due_date: 2027-01-06
 relationships:
   related:
@@ -176,6 +176,14 @@ comments:
       reason: the fix is not installed yet
     next: 'On 2027-01-06: check that the fix has run for 7 full days, then look for loads over 112 since its start in lotar agent queue holds'
   job: job-20261229T063801.773Z-41
+- date: 2026-12-31T02:32:49.777735+00:00
+  author: claude
+  text: |-
+    Chief of staff, 2026-12-30 18:33 PT, for the 01-06 check: load reached 131 (1 minute) and 98 (5 minutes) on 14 cores; the job queue held itself from 18:28.
+
+    - **What ran:** STAF-369, a spare pass in staff. It tests 86 injected faults with `xargs -P 4` times `cargo nextest run --test-threads 5` (nice 10): up to 20 test processes at once, each starting git, sh and fake tools. 50 of 86 were through at 18:32.
+    - **Not dangerous so far:** 80% memory free, 3.4 GB swap, WindowServer at 19,194 ports.
+    - Nothing was stopped. One job alone can do this, so holding new jobs doesn't lower it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab762540ed038edd7fd62d01832b70ddf04651651aa2ca4db4e942212b30d3d0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50d7f11d0fa10fedc2e5275ef670756627d1a5fe24215ab3e8df1e101dc9ec62
