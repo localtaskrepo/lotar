@@ -1,11 +1,11 @@
 title: 'Nobody knows what used up the Mac''s 4000 processes on 2026-12-31 at 06:32 UTC: log the biggest process families when a start is refused'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T06:58:32.552540+00:00
-modified: 2026-12-31T07:05:46.324737+00:00
+modified: 2026-12-31T09:06:28.841774+00:00
 relationships:
   depends_on:
   - DEV-2486
@@ -27,6 +27,7 @@ comments:
     next: 'When DEV-2486 is on main: add the process count and top programs to its warning in spawn.rs'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
 description: |-
   ## Found
 
@@ -43,7 +44,6 @@ description: |-
 tags:
 - health
 - spare
-- waits
 custom_fields:
   finding: process-limit:mac
 history:
@@ -88,4 +88,18 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-31T09:06:20.075217+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, spare, waits
+    new: health, spare
+- at: 2026-12-31T09:06:28.841774+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
 fix_provider: claude

@@ -2241,6 +2241,57 @@ fn a_new_worktree_clones_the_tracked_ticket_files() {
     assert_eq!(fs::read_to_string(root.join(&attachments).join("shot.png")).unwrap(), "committed", "the source stays");
 }
 
+/// DEV-2488: a new worktree whose checkout over the clones failed, and its
+/// removal too, isn't taken for one an agent left changes in: the next job
+/// completes it.
+#[test]
+fn a_worktree_left_half_made_by_a_failed_setup_starts_the_next_job_clean() {
+    common::require_git();
+    let (fixture, ticket) = setup(r#"printf '%s' "$LOTAR_AGENT_PROMPT" > "$(dirname "$0")/prompt""#, true);
+    let root = fixture.get_temp_path();
+    let attachments = fixture.tasks_root.strip_prefix(root).unwrap().join("SAFE/@attachments");
+    fs::create_dir_all(root.join(&attachments)).unwrap();
+    fs::write(root.join(&attachments).join("changed.md"), "committed").unwrap();
+    // Git writes this one before the ticket files.
+    fs::write(root.join(".first"), "first").unwrap();
+    fs::write(root.join(".gitattributes"), ".first filter=failing\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-m", "Add attachments"]);
+    fs::write(root.join(&attachments).join("changed.md"), "edited, not committed").unwrap();
+    // The checkout fails in this filter, which also locks the worktree, so
+    // `git worktree remove --force` refuses.
+    git(root, &["config", "filter.failing.clean", "cat"]);
+    git(root, &["config", "filter.failing.smudge", "touch \"$(git rev-parse --git-dir)/locked\"; exit 1"]);
+    git(root, &["config", "filter.failing.required", "true"]);
+
+    let failed = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+    wait_idle();
+    let failed = AgentJobService::get_job(&failed.id).unwrap();
+    assert_eq!(failed.status, "failed", "{:?}", failed.last_message);
+    let message = failed.last_message.unwrap();
+    assert!(message.contains("Worktree setup failed"), "{message}");
+    let worktree = root.join("worktrees").join(&ticket);
+    if cfg!(target_os = "macos") {
+        assert_eq!(fs::read_to_string(worktree.join(&attachments).join("changed.md")).unwrap(), "edited, not committed", "a clone stayed");
+        assert!(message.contains("removing the half-made worktree") && message.contains(&format!("worktrees/{ticket} failed too")), "{message}");
+    }
+
+    git(root, &["config", "--remove-section", "filter.failing"]);
+    let next = run_build_output_job(&fixture, &ticket);
+    assert_eq!(next.status, "completed", "{:?}", next.last_message);
+    assert_eq!(Path::new(next.worktree_path.as_deref().unwrap()).canonicalize().unwrap(), worktree.canonicalize().unwrap());
+    assert_eq!(git(&worktree, &["status", "--porcelain"]), "", "the worktree equals its branch");
+    assert_eq!(fs::read_to_string(worktree.join(&attachments).join("changed.md")).unwrap(), "committed");
+    assert_eq!(git(root, &["for-each-ref", "refs/lotar/left/"]), "", "no clones are kept as changes");
+    let prompt = fs::read_to_string(root.join("prompt")).unwrap();
+    assert!(!prompt.contains("Uncommitted changes from before this job"), "{prompt}");
+    assert_eq!(job_note(&next, "failed setup left half-made").is_some(), cfg!(target_os = "macos"));
+
+    fs::write(worktree.join("notes.txt"), "an agent's work").unwrap();
+    run_build_output_job(&fixture, &ticket);
+    assert_ne!(git(root, &["for-each-ref", "refs/lotar/left/"]), "", "changes made after the setup finished are kept");
+}
+
 /// Git ignores `target/` in the repository and its worktrees.
 fn exclude_target(root: &Path) {
     fs::create_dir_all(root.join(".git/info")).unwrap();

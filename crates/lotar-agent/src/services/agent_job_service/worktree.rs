@@ -61,6 +61,7 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
         run_git_command(&repo_root, &["branch", &branch])?;
     }
 
+    let mut finished = None;
     // Check if worktree already exists (reuse from previous phase)
     if worktree_path.exists() && worktree_path.join(".git").exists() {
         let actual = fs::canonicalize(&worktree_path).map_err(LoTaRError::IoError)?;
@@ -73,40 +74,50 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
         {
             return Err(LoTaRError::ValidationError("Existing worktree is not the isolated ticket branch".into()));
         }
-        // Worktree already set up for this ticket, reuse it
-        context.note = join_notes(restore_mass_deletion(&repo_root, &worktree_path)?, restore_build_root_dir(&repo_root, &worktree_path));
-        context.working_dir = worktree_path.clone();
-        context.worktree_path = Some(worktree_path);
-        context.worktree_branch = Some(branch);
-        return Ok(context);
+        finished = finish_checkout(&repo_root, &worktree_path)?;
+        if finished.is_none() {
+            // Worktree already set up for this ticket, reuse it
+            context.note = join_notes(restore_mass_deletion(&repo_root, &worktree_path)?, restore_build_root_dir(&repo_root, &worktree_path));
+            context.working_dir = worktree_path.clone();
+            context.worktree_path = Some(worktree_path);
+            context.worktree_branch = Some(branch);
+            return Ok(context);
+        }
     }
 
     // The ticket's branch checked out in another worktree, one made by hand
     // or a T3 Code thread's from before DEV-652 (DEV-581): git checks a
     // branch out in one worktree only, so the job runs there.
-    if let Some(path) = branch_worktree(&repo_root, &branch)? {
+    if finished.is_none()
+        && let Some(path) = branch_worktree(&repo_root, &branch)?
+    {
         if verified_common_dir(&path).map_err(LoTaRError::IoError)? != repo_common {
             return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
         }
         let note = format!("{branch} is checked out in the worktree {}, so this job runs there.", path.display());
+        let note = join_notes(Some(note), finish_checkout(&repo_root, &path)?);
         let restored = join_notes(restore_mass_deletion(&repo_root, &path)?, restore_build_root_dir(&repo_root, &path));
-        context.note = join_notes(Some(note), restored);
+        context.note = join_notes(note, restored);
         context.working_dir = path.clone();
         context.worktree_path = Some(path);
         context.worktree_branch = Some(branch);
         return Ok(context);
     }
 
-    let cleared = clear_leftover_build_output(&worktree_path)?;
-    std::fs::create_dir_all(&worktree_root).map_err(LoTaRError::IoError)?;
-    let tasks_cloned = add_worktree(&repo_root, tasks_dir, &worktree_path, &branch)?;
+    let made = if finished.is_some() {
+        finished
+    } else {
+        let cleared = clear_leftover_build_output(&worktree_path)?;
+        std::fs::create_dir_all(&worktree_root).map_err(LoTaRError::IoError)?;
+        join_notes(cleared, add_worktree(&repo_root, tasks_dir, &worktree_path, &branch)?)
+    };
     if verified_common_dir(&worktree_path).map_err(LoTaRError::IoError)? != repo_common {
         return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
     }
     let build_dir = build_root.map(|root| root.join(repo_root.file_name().unwrap_or_default()).join(&ticket_token));
     let cloned = clone_build_output(&repo_root, &config.agent().agent_worktree.branch_prefix, &branch, &worktree_path, build_dir.as_deref());
     let cloned = join_notes(Some(cloned), clone_dependencies(&repo_root, &worktree_path));
-    context.note = join_notes(join_notes(cleared, tasks_cloned), cloned);
+    context.note = join_notes(made, cloned);
 
     context.working_dir = worktree_path.clone();
     context.worktree_path = Some(worktree_path);

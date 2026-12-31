@@ -1,11 +1,11 @@
 title: A job cancelled while it waits for a free process keeps its slot for up to 10 minutes
-status: Blocked
+status: Todo
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T08:13:37.669201+00:00
+modified: 2026-12-31T09:06:23.372467+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -55,3 +55,9 @@ history:
   - field: status
     old: Todo
     new: Blocked
+- at: 2026-12-31T09:06:23.372467+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo

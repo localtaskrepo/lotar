@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T07:14:54.553263+00:00
-modified: 2026-12-31T08:25:48.221098+00:00
+modified: 2026-12-31T09:06:19.581237+00:00
 relationships:
   related:
   - DEV-2486
@@ -66,6 +66,37 @@ comments:
       reason: no such files changed; the merge runs lint
     next: Merge; it takes effect once a lotar build with it is installed
   job: job-20261231T081417.523Z-22
+- date: 2026-12-31T09:06:17.366354+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2492` is in `main`.
+
+    - Rebased `agent/DEV-2492` onto `main` (`ce2dc001cdf9`): `d4ba6bcade1b`
+    - Waited 2 min after CI for the merge of DEV-2486 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 24 min on `d4ba6bcade1b`: https://github.com/localtaskrepo/lotar/actions/runs/52932878789
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2492` onto `main` (`c0417f29446f`): `2f699ed7816f`
+    - The CI run passed on `d4ba6bcade1b`, and the rebase onto `main` was clean: `2f699ed7816f` landed without a new run
+    - Fast-forwarded `main` to `2f699ed7816f`
+    - Amended the pending `.tasks` changes into the merged commit: `2410597cb8db`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[process-limit:queue-worker]`
+  report:
+    commits:
+    - hash: 2410597cb
+      what: DEV-2492 A queue worker started from an agent's shell keeps the agent's lower process limit
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52932878789, on `d4ba6bcade1b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52932878789, on `d4ba6bcade1b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52932878789, on `d4ba6bcade1b` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af16c3dc9007ffd46f4c7f98de5f49b4501d5d212b09506b3fefcb093e0d1ccba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6718bd921a7d66f250fcfca97503592127b8ee755f7916479ed552f2e0a3d3e
@@ -85,6 +116,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: process-limit:queue-worker
 history:
@@ -152,4 +184,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-31T09:06:19.581237+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

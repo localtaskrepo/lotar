@@ -152,7 +152,8 @@ pub(super) fn clone_build_output(
 /// plain checkout gives. Only the tasks folder: a clone keeps its source's
 /// modification time, by which build tools would take changed source files for
 /// built. Without a checkout to clone from it is the plain `git worktree
-/// add`. Returns the note for the job log.
+/// add`. Returns the note for the job log. [`finish_checkout`] completes a
+/// worktree whose checkout and removal both failed.
 pub(super) fn add_worktree(repo_root: &std::path::Path, tasks_dir: &std::path::Path, worktree: &std::path::Path, branch: &str) -> LoTaRResult<Option<String>> {
     let arg = worktree.to_string_lossy();
     let volume = worktree.parent().unwrap_or(worktree);
@@ -166,6 +167,9 @@ pub(super) fn add_worktree(repo_root: &std::path::Path, tasks_dir: &std::path::P
         return Ok(None);
     }
     run_git_command(repo_root, &["worktree", "add", "--no-checkout", &arg, branch])?;
+    if let Err(err) = checkout_marker(worktree).and_then(|marker| fs::write(marker, "").map_err(LoTaRError::IoError)) {
+        return Err(remove_half_made(repo_root, worktree, &err));
+    }
     let mut cloned = 0;
     let mut used = std::collections::BTreeSet::new();
     for file in &files {
@@ -182,14 +186,49 @@ pub(super) fn add_worktree(repo_root: &std::path::Path, tasks_dir: &std::path::P
             used.insert(source.display().to_string());
         }
     }
-    if let Err(err) = check_out_over_clones(worktree) {
-        // As `git worktree add` does when its checkout fails: a half worktree
-        // would pass for the ticket's on the next job.
-        let _ = run_git_command(repo_root, &["worktree", "remove", "--force", &arg]);
-        return Err(err);
-    }
+    complete_checkout(repo_root, worktree)?;
     let from = if used.is_empty() { String::new() } else { format!(" from {}", used.into_iter().collect::<Vec<_>>().join(", ")) };
     Ok(Some(format!("Cloned {cloned} of {} tracked files in the tasks folder (copy-on-write){from}; git wrote the others and those that differ.", files.len())))
+}
+
+/// The file in a new worktree's git folder that says its checkout isn't
+/// complete, so no agent has worked there yet (DEV-2488). Found without a git
+/// process, as none may start (os error 35).
+fn checkout_marker(worktree: &std::path::Path) -> LoTaRResult<std::path::PathBuf> {
+    crate::utils::git::metadata_dirs(&worktree.join(".git"))
+        .map(|(git_dir, _)| git_dir.join("lotar-checkout-incomplete"))
+        .ok_or_else(|| LoTaRError::ValidationError(format!("no git folder found for the worktree {}", worktree.display())))
+}
+
+/// Check out over the clones, then drop the marker; when either fails, the
+/// worktree goes, as `git worktree add` does when its checkout fails.
+fn complete_checkout(repo_root: &std::path::Path, worktree: &std::path::Path) -> LoTaRResult<()> {
+    // A marker that stayed would have the next job reset an agent's changes.
+    check_out_over_clones(worktree)
+        .and_then(|()| fs::remove_file(checkout_marker(worktree)?).map_err(LoTaRError::IoError))
+        .map_err(|err| remove_half_made(repo_root, worktree, &err))
+}
+
+/// Remove a worktree whose setup failed with `err`. Returns the error for the
+/// job log, which names a removal that failed too.
+fn remove_half_made(repo_root: &std::path::Path, worktree: &std::path::Path, err: &LoTaRError) -> LoTaRError {
+    let removed = run_git_command(repo_root, &["worktree", "remove", "--force", &worktree.to_string_lossy()]);
+    LoTaRError::ValidationError(match removed {
+        Ok(()) => err.to_string(),
+        Err(removal) => format!("{err}; removing the half-made worktree {} failed too: {removal}", worktree.display()),
+    })
+}
+
+/// Complete the checkout of a worktree an earlier job's failed setup left
+/// (DEV-2488): what differs from the branch there are clones, not changes.
+/// Returns the note for the job log; none for a worktree whose checkout is
+/// complete.
+pub(super) fn finish_checkout(repo_root: &std::path::Path, worktree: &std::path::Path) -> LoTaRResult<Option<String>> {
+    if !checkout_marker(worktree)?.exists() {
+        return Ok(None);
+    }
+    complete_checkout(repo_root, worktree)?;
+    Ok(Some(format!("Completed the checkout of the worktree {}, which an earlier job's failed setup left half-made.", worktree.display())))
 }
 
 /// The files `branch` tracks in the tasks folder, relative to the

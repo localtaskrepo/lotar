@@ -1,15 +1,17 @@
 title: 'Open question on a task row or board card: its one-line summary shows Markdown marks such as **bold**'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T08:53:16.346514+00:00
-modified: 2026-12-31T08:53:48.825610+00:00
+modified: 2026-12-31T09:04:32.575703+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2495
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bec7bc9da515037f270bc075a4231187a851387f1e1e766e0106f3976646547
 description: |-
   Found in the DEV-2495 screenshots; also on `main` before that change.
 
@@ -48,3 +50,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-31T09:04:20.969265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T09:04:32.575703+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bec7bc9da515037f270bc075a4231187a851387f1e1e766e0106f3976646547
