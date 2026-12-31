@@ -1,16 +1,74 @@
 title: A taken-over job cancelled while its commits come back from its host is queued to run again
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T12:39:49.967633+00:00
-modified: 2026-12-31T12:39:51.500501+00:00
+modified: 2026-12-31T13:56:57.714293+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2501
   related:
   - DEV-2501
+comments:
+- date: 2026-12-31T13:51:44.401803+00:00
+  author: claude
+  text: |-
+    A taken-over job cancelled while its commits come back is no longer queued again; its commits still come back.
+
+    - **Fix:** `run_again_in_new_session` (`finalize.rs`) now checks for a cancel first, also one from another `lotar` process. Both places in the ticket use it, and so does the takeover of a job without a session.
+    - **Tests:** two new ones in `hosted/tests.rs` cancel the job during the fetch from its host. Both failed without the fix (the ticket was queued again) and pass with it.
+    - **Not proven here:** the second place (a t3 thread whose host cut it off, resumed, but its run didn't go on). The sandbox refuses harnessmux's `/tmp` socket, so the t3 test took the "can't be resumed" path instead. Outside the sandbox it should take the second one: `a_t3_job_cut_off_and_cancelled_while_its_commits_come_back_is_not_queued_again`.
+    - **Left as is:** a cancel in the instant between the check and the queue write can still queue the job.
+    - **Overlap with main:** none, merges cleanly. Uncommitted in the worktree: lotar commits it when the job ends.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: all steps pass except zizmor in lint:workflows (uv's Python folder is refused by the sandbox); no workflow changed
+    - command: cargo nextest run -p lotar-agent -E 'test(is_not_queued_again)'
+      result: passed
+    - command: cargo nextest run -p lotar-agent (job retry, pause and cancel tests)
+      result: passed
+    - command: cargo nextest run -p lotar-agent (takeover, cut-off and orphan tests)
+      result: not_run
+      reason: 27 of 38 pass, 11 need /tmp sockets or ps, which the sandbox refuses
+    - command: npm run test:changed
+      result: not_run
+      reason: 51 of 76 pass, 25 need a browser or /tmp, which the sandbox refuses
+    next: Review; run the hosted tests outside the sandbox
+- date: 2026-12-31T13:56:41.168677+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    A taken-over job cancelled while its commits come back isn't queued again, in both places, and its commits still come back. No findings, no tickets filed.
+
+    - **Read:** `1741eaecb`, all of `resume_session_to_end`, the three callers of `run_again_in_new_session`, and the cancel and end code. With `None`, `end_unfinished_job` leaves the cancelled job as it is, and the job's slot guard then runs its cancel rules.
+    - **The fix agent's open point is settled:** outside the sandbox the t3 test does reach the second place (a thread whose host cut it off). I confirmed it with a print there in a scratch copy, since removed.
+    - **Tests fail without the fix:** in that copy, with the check taken out, both new tests failed on the ticket being queued again.
+    - **Reran outside the sandbox:** 37 of 37 takeover and cut-off tests, 76 of 76 in `npm run test:changed`, clippy and formatting clean.
+    - **Known gap, not blocking:** a cancel in the instant between the check and the queue write can still queue the job, as the fix comment says.
+    - **Merge:** the branch sits directly on `main` (`414706bc8`), so nothing conflicts.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/taken_over|cut_off|takeover/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets
+      result: passed
+    - command: rustfmt --check (both changed files)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: only clippy and rustfmt rerun, the merge runs it
+  job: job-20261231T135157.962Z-44
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add9f4fc120e32d3f8425d6bf373bbba93198038343e8652d6c93283dc9eed95d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad28d415011d4b881972511846ec276660a3c48ddc35a1f03f3ccc0e150b01d2
 description: |-
   ## Found
 
@@ -23,10 +81,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A taken-over job cancelled while its commits come back isn't queued again, in both places; a test covers it.
-  - [ ] Its commits still come back.
+  - [x] A taken-over job cancelled while its commits come back isn't queued again, in both places; a test covers it.
+  - [x] Its commits still come back.
 tags:
 - agent
+- spare
 history:
 - at: 2026-12-31T12:39:51.258951+00:00
   actor: claude
@@ -38,3 +97,63 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-31T13:44:09.931283+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-31T13:44:10.124069+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T13:44:26.156044+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T13:44:30.506256+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add9f4fc120e32d3f8425d6bf373bbba93198038343e8652d6c93283dc9eed95d
+- at: 2026-12-31T13:51:44.150368+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T13:51:57.339733+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T13:52:06.920382+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad28d415011d4b881972511846ec276660a3c48ddc35a1f03f3ccc0e150b01d2
+- at: 2026-12-31T13:56:56.212507+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-31T13:56:57.714293+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+fix_provider: claude

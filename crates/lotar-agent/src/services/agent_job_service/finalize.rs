@@ -690,8 +690,12 @@ pub fn update_job_failure(job_id: &str, ticket_id: &str, message: String, tasks_
 /// Queue a taken-over job whose session can't be resumed to run again
 /// first, in a new session (DEV-734), with the status and assignee change it
 /// recorded. The job's note; `None` when it can't (no request: a record of
-/// an older build), or a retry after a usage limit waits already.
+/// an older build), a retry after a usage limit waits already, or the job was
+/// cancelled, maybe while its commits came back from its host (DEV-2502).
 pub(super) fn run_again_in_new_session(job_id: &str, tasks_dir: &std::path::Path) -> Option<String> {
+    if wait_cancelled(job_id, tasks_dir) {
+        return None;
+    }
     let (mut request, ticket_id) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         Some((state.request.clone()?, state.record.ticket_id.clone()))

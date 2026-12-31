@@ -12,8 +12,9 @@ use std::sync::Arc;
 /// command here, with `<root>/mac` paths rewritten to `<root>/host`, logs
 /// it to `<root>/ssh.log`, and fakes `-R` (a socket at the forwarded
 /// path) and `-L` (a TCP forward). With `<root>/host-off` the host is
-/// down; with `<root>/hold` a `true` it got waits. The host has a `t3` whose version is in
-/// `<root>/host-version` and T3 Code's state in `<root>/host-t3`.
+/// down; with `<root>/hold` a `true` it got waits; with `<root>/at-fetch` a
+/// fetch from it first creates the file that names. The host has a `t3` whose
+/// version is in `<root>/host-version` and T3 Code's state in `<root>/host-t3`.
 struct Fixture {
     _dir: tempfile::TempDir,
     root: PathBuf,
@@ -124,6 +125,7 @@ fi
 cmd="$*"
 printf '%s\n' "$cmd" >> {root}/ssh.log
 case "$cmd" in "sh -lc true"|"sh -lc 'true'") while [ -e {root}/hold ]; do sleep 0.02; done ;; esac
+case "$cmd" in *git-upload-pack*) [ ! -e {root}/at-fetch ] || : > "$(cat {root}/at-fetch)" ;; esac
 case "$cmd" in "sh -lc "*) cmd="sh -c ${{cmd#sh -lc }}" ;; esac
 cmd=$(printf '%s' "$cmd" | sed "s#{root}/mac#{root}/host#g")
 T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
@@ -1157,8 +1159,51 @@ fn a_taken_over_headless_job_whose_session_cant_be_resumed_brings_its_work_back_
     assert_eq!(retry.session, Some(crate::config::types::AgentSession::Fresh), "{retry:?}");
 }
 
-/// [`headless_job_to_take_over`] for a job cancelled before its session
-/// resumes: the session is a record only. Its short names keep its socket out
+/// Has another process cancel the job as its commits come back from dyson.
+fn cancel_at_fetch(fixture: &Fixture, tasks_dir: &Path, job_id: &str) {
+    let requests = crate::services::agent_active_jobs::dir(tasks_dir);
+    std::fs::create_dir_all(&requests).expect("requests");
+    std::fs::write(fixture.root.join("at-fetch"), requests.join(format!("{job_id}.cancel")).to_string_lossy().as_bytes()).expect("cancel at the fetch");
+}
+
+/// The job [`cancel_at_fetch`] cancelled has its commits here and isn't queued again.
+fn assert_cancelled_with_its_commits(fixture: &Fixture, tasks_dir: &Path, job_id: &str) {
+    assert!(fixture.root.join("mac/wt/work.txt").is_file(), "its commits came back: {:?}", progress(job_id));
+    assert!(!fixture.root.join("host/wt").exists(), "the host's worktree went");
+    let pending = crate::services::agent_queue_service::AgentQueueService::list_pending(tasks_dir).expect("queue");
+    assert!(pending.is_empty(), "the cancelled job doesn't run again: {pending:?}");
+    let job = crate::services::agent_job_service::AgentJobService::get_job(job_id).expect("job");
+    assert_eq!(job.status, "cancelled", "{job:?}");
+    assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
+}
+
+/// DEV-2502: a taken-over job whose session can't be resumed, cancelled while
+/// its commits came back, was queued to run again.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_taken_over_job_cancelled_while_its_commits_come_back_is_not_queued_again() {
+    use crate::config::types::AgentRunnerKind;
+    use crate::services::agent_job_service::resume_session_to_end;
+    let fixture = fixture();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", fixture.root.join("queue"));
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    }
+    let job_id = "job-dev2502-not-resumed";
+    let (tasks_dir, name, mut profile) = recorded_job_to_take_over(&fixture, job_id);
+    let broken = fixture.root.join("bin/broken-acp");
+    script(&broken, "#!/bin/sh\nexit 1\n");
+    profile.command = Some(broken.to_string_lossy().into_owned());
+    cancel_at_fetch(&fixture, &tasks_dir, job_id);
+
+    resume_session_to_end(job_id, AgentRunnerKind::Claude, "claude", &name, &profile, &tasks_dir, "DEV-1", &config_with_dyson(), "lotar exited", Some("dyson"));
+
+    assert_cancelled_with_its_commits(&fixture, &tasks_dir, job_id);
+}
+
+/// [`headless_job_to_take_over`] for a job that never gets its session
+/// resumed: the session is a record only. Its short names keep its socket out
 /// of `/tmp`, which an agent sandbox refuses.
 #[cfg(target_os = "macos")]
 fn recorded_job_to_take_over(fixture: &Fixture, job_id: &str) -> (PathBuf, String, crate::config::types::AgentProfileDetail) {
@@ -1524,6 +1569,16 @@ fn a_t3_job_cut_off_whose_commits_cant_come_back_runs_no_retry() {
     assert!(pending.is_empty(), "no run without its commits: {pending:?}");
 }
 
+/// DEV-2502: as above, but the job is cancelled while its commits come back:
+/// it was queued to run again.
+#[test]
+fn a_t3_job_cut_off_and_cancelled_while_its_commits_come_back_is_not_queued_again() {
+    let fixture = fixture();
+    let job_id = "job-dev2502-t3-cut-off";
+    let tasks_dir = t3_job_cut_off_until_the_next_day(&fixture, job_id, Night::Cancelled);
+    assert_cancelled_with_its_commits(&fixture, &tasks_dir, job_id);
+}
+
 /// What happens to dyson in the night after it cut a t3 job off.
 #[derive(Clone, Copy, PartialEq)]
 enum Night {
@@ -1534,6 +1589,8 @@ enum Night {
     /// It stays off, its worktree breaks, and the thread's run there
     /// ended on a usage limit.
     Stranded,
+    /// It stays off, and the job is cancelled once its commits come back.
+    Cancelled,
 }
 
 /// A t3 job on dyson cut off at the end of its hours, through the next
@@ -1650,6 +1707,10 @@ fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, ni
         let _ = std::fs::remove_dir_all(&dot_git);
         let _ = std::fs::remove_file(&dot_git);
         std::fs::write(&dot_git, "gitdir: /nowhere\n").expect("break dyson's worktree");
+    }
+
+    if night == Night::Cancelled {
+        cancel_at_fetch(fixture, &tasks_dir, job_id);
     }
 
     // The next day, within its hours: lotar wakes dyson, and its T3 Code
