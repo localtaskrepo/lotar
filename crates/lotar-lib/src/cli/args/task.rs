@@ -1,3 +1,4 @@
+use crate::types::ReferenceKind;
 use clap::{Args, Subcommand, ValueEnum};
 use serde::Deserialize;
 use serde::de::{Deserializer, Error as DeError};
@@ -453,7 +454,7 @@ pub enum TaskAction {
         report: CommentReportArgs,
     },
 
-    /// Add or remove references for a task
+    /// List, add or remove references for a task
     #[command(alias = "references")]
     Reference(TaskReferenceArgs),
 }
@@ -567,10 +568,59 @@ pub struct TaskReferenceArgs {
 
 #[derive(Subcommand, Deserialize, Debug)]
 pub enum TaskReferenceAction {
+    /// List a task's references, attachments with the path of their file
+    List(TaskReferenceListArgs),
     /// Attach a reference to a task
     Add(TaskReferenceAddArgs),
     /// Detach a reference from a task
     Remove(TaskReferenceRemoveArgs),
+}
+
+#[derive(Args, Deserialize, Debug)]
+pub struct TaskReferenceListArgs {
+    /// Task ID (with or without project prefix)
+    pub id: String,
+    /// Only references of this kind (repeatable, or comma-separated)
+    #[arg(long = "kind", value_enum, ignore_case = true, value_delimiter = ',')]
+    #[serde(default)]
+    pub kinds: Vec<TaskReferenceKind>,
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TaskReferenceKind {
+    Link,
+    File,
+    Code,
+    Attachment,
+    Jira,
+    Github,
+}
+
+impl TaskReferenceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Link => "link",
+            Self::File => "file",
+            Self::Code => "code",
+            Self::Attachment => "attachment",
+            Self::Jira => "jira",
+            Self::Github => "github",
+        }
+    }
+}
+
+impl From<ReferenceKind> for TaskReferenceKind {
+    fn from(kind: ReferenceKind) -> Self {
+        match kind {
+            ReferenceKind::Link => Self::Link,
+            ReferenceKind::File => Self::File,
+            ReferenceKind::Code => Self::Code,
+            ReferenceKind::Attachment => Self::Attachment,
+            ReferenceKind::Jira => Self::Jira,
+            ReferenceKind::Github => Self::Github,
+        }
+    }
 }
 
 #[derive(Args, Deserialize, Debug)]

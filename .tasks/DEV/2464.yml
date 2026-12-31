@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:05:32.990696+00:00
-modified: 2026-12-31T06:15:10.919995+00:00
+modified: 2026-12-31T06:37:18.709814+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2463
   - DEV-2474
   - DEV-2465
+  - DEV-2472
 comments:
 - date: 2026-12-31T05:15:57.166160+00:00
   author: claude
@@ -154,6 +155,41 @@ comments:
       result: passed
     next: Merge
   job: job-20261231T060151.899Z-10
+- date: 2026-12-31T06:37:07.366996+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2464` is in `main`.
+
+    - Rebased `agent/DEV-2464` onto `main` (`5a096a5358e2`): `bdf9b197c6e1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `bdf9b197c6e1`: https://github.com/localtaskrepo/lotar/actions/runs/52914687988
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2464` onto `main` (`aa1b3118441f`): `69cf9480c8d5`
+    - The CI run passed on `bdf9b197c6e1`, and the rebase onto `main` was clean: `69cf9480c8d5` landed without a new run
+    - Fast-forwarded `main` to `69cf9480c8d5`
+    - Amended the pending `.tasks` changes into the merged commit: `12c5cc671674`
+    - `main` stays unpushed: DEV-2472 is still being worked on; its merge pushes these commits:
+    ```
+    12c5cc671 DEV-2464 Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses
+    383f7035d DEV-2464 Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses
+    aa1b31184 DEV-2468 Dependencies page: Enter on text shaped like an ID, such as utf-8, opens a missing ticket instead of searching
+    b1d389a16 DEV-2472 lotar task timeline can't show only the newest events, so agents cut it with tail in the middle of a comment
+    ```
+  report:
+    commits:
+    - hash: 383f7035d
+      what: 'DEV-2464 Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses'
+    - hash: 12c5cc671
+      what: 'DEV-2464 Task panel link detection saves broken links: Markdown marks stay on the address, and a closing ) is cut from Wikipedia-style addresses'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52914687988, on `bdf9b197c6e1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52914687988, on `bdf9b197c6e1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52914687988, on `bdf9b197c6e1` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05026ba8ea1ffefc4662dfe0f75caa89c2e1ad24f12b32f473dfc7f83630bfc9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94abe52b71df8a898b2440ac1a495ccfac22adc84ec30708b03ba3ab7680bbec
@@ -183,7 +219,7 @@ description: |-
   - [x] Links already saved on tickets are not changed.
 tags:
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-31T05:06:12.495737+00:00
   actor: claude
@@ -299,4 +335,21 @@ history:
   - field: tags
     old: spare, review-returned, review-passed
     new: spare, review-returned
+- at: 2026-12-31T06:37:11.921027+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2472"]}'
+- at: 2026-12-31T06:37:18.030649+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare
+- at: 2026-12-31T06:37:18.709814+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

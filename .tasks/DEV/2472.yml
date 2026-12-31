@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix-retry'
 created: 2026-12-31T05:23:11.985366+00:00
-modified: 2026-12-31T06:34:04.428882+00:00
+modified: 2026-12-31T06:37:11.921935+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2469
   - DEV-2475
   - DEV-2468
+  - DEV-2464
 comments:
 - date: 2026-12-31T05:33:26.991569+00:00
   author: claude
@@ -236,4 +237,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2468"]}'
+- at: 2026-12-31T06:37:11.921935+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2464"]}'
 fix_provider: claude

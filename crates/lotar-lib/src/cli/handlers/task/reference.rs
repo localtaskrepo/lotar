@@ -1,17 +1,21 @@
-use crate::cli::args::{TaskReferenceAction, TaskReferenceArgs, TaskReferenceKindAdd, TaskReferenceKindRemove};
+use crate::cli::args::{TaskReferenceAction, TaskReferenceArgs, TaskReferenceKind, TaskReferenceKindAdd, TaskReferenceKindRemove, TaskReferenceListArgs};
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::errors::TaskStorageAction;
-use crate::cli::handlers::task::mutation::load_task;
+use crate::cli::handlers::task::mutation::{load_task, load_task_including_deleted};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::attachment_service::{AttachmentService, StoredUpload, UploadFile};
 use crate::services::reference_service::ReferenceService;
 use crate::workspace::TasksDirectoryResolver;
 use crate::workspace::code_repo_root;
+use serde::Serialize;
 use serde_json::json;
+use std::path::{Path, PathBuf};
 
 pub fn handle_reference(args: TaskReferenceArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     match args.action {
+        TaskReferenceAction::List(list_args) => handle_list(&list_args, project, resolver, renderer),
         TaskReferenceAction::Add(add_args) => match add_args.kind {
             TaskReferenceKindAdd::Link { id, url } => handle_add_link(&id, &url, project, resolver, renderer),
             TaskReferenceKindAdd::File { id, path } => handle_add_file(&id, &path, project, resolver, renderer),
@@ -26,6 +30,81 @@ pub fn handle_reference(args: TaskReferenceArgs, project: Option<&str>, resolver
             TaskReferenceKindRemove::Code { id, code } => handle_remove_code(&id, &code, project, resolver, renderer),
         },
     }
+}
+
+/// One reference of `lotar task reference list` (DEV-2477).
+#[derive(Serialize)]
+struct ListedReference {
+    kind: &'static str,
+    value: String,
+    #[serde(flatten)]
+    stored: Option<StoredFile>,
+}
+
+/// Where an attachment's file is, or would be when it is missing.
+#[derive(Serialize)]
+struct StoredFile {
+    path: PathBuf,
+    exists: bool,
+}
+
+impl StoredFile {
+    fn find(root: &Path, name: &str) -> LoTaRResult<Self> {
+        if let Some(path) = AttachmentService::resolve_attachment_path(root, name).ok().filter(|path| path.is_file()) {
+            return Ok(Self { path, exists: true });
+        }
+        Ok(Self { path: std::path::absolute(root.join(name))?, exists: false })
+    }
+}
+
+/// Finds the task as `lotar show` does: archived, soft-deleted and other
+/// repos' tasks too. Only reads, so a store that isn't there stays so.
+fn handle_list(args: &TaskReferenceListArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let target = ReadTarget::find(&args.id, resolver)?;
+    let mut ctx = TaskCommandContext::for_reading(&target.resolver, project, Some(&target.id))?;
+    let task = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e.to_string()))?.task;
+
+    let wanted: Vec<(TaskReferenceKind, &str)> = task
+        .references
+        .iter()
+        .flat_map(|reference| reference.values())
+        .map(|(kind, value)| (TaskReferenceKind::from(kind), value))
+        .filter(|(kind, _)| args.kinds.is_empty() || args.kinds.contains(kind))
+        .collect();
+    let store = if wanted.iter().any(|(kind, _)| *kind == TaskReferenceKind::Attachment) {
+        let config = task_project_config(ctx.storage_root(), &task.id)?;
+        Some(AttachmentService::compute_attachments_root(ctx.storage_root(), &config)?)
+    } else {
+        None
+    };
+    let mut listed = Vec::with_capacity(wanted.len());
+    for (kind, value) in wanted {
+        let stored = match &store {
+            Some(root) if kind == TaskReferenceKind::Attachment => Some(StoredFile::find(root, value)?),
+            _ => None,
+        };
+        listed.push(ListedReference { kind: kind.as_str(), value: value.to_string(), stored });
+    }
+
+    if matches!(renderer.format, OutputFormat::Json) {
+        renderer.emit_json(&json!({ "task_id": task.id, "references": listed }));
+        return Ok(());
+    }
+    target.announce(renderer);
+    if listed.is_empty() {
+        let kinds: Vec<_> = args.kinds.iter().map(|kind| kind.as_str()).collect();
+        let which = if kinds.is_empty() { String::new() } else { format!("{} ", kinds.join(" or ")) };
+        renderer.emit_info(format_args!("No {which}references for {}.", task.id));
+    }
+    for ListedReference { kind, value, stored } in &listed {
+        let file = match stored {
+            Some(StoredFile { path, exists: true }) => format!("  {}", path.display()),
+            Some(StoredFile { path, exists: false }) => format!("  missing: {}", path.display()),
+            None => String::new(),
+        };
+        renderer.emit_raw_stdout(format_args!("{kind}: {value}{file}"));
+    }
+    Ok(())
 }
 
 fn handle_add_link(task_id: &str, url: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
@@ -173,7 +252,7 @@ fn handle_upload_attachment(
         return Err(format!("{} has no attachment '{}' to replace", loaded.full_id, missing.trim()).into());
     }
     let storage_root = ctx.storage_root().to_path_buf();
-    let config = upload_config(&storage_root, &loaded.full_id)?;
+    let config = task_project_config(&storage_root, &loaded.full_id)?;
 
     let upload = AttachmentService::upload_and_attach(&storage_root, &config, &loaded.full_id, &filename, bytes).map_err(|e| e.to_string())?;
     // The store guard has dropped: post-commit hooks are safe to run.
@@ -199,7 +278,8 @@ fn handle_upload_attachment(
     emit_reference_result(renderer, "add", "attachment", &loaded.full_id, &upload.stored, attach.changed, &attach.task)
 }
 
-fn upload_config(storage_root: &std::path::Path, task_id: &str) -> Result<crate::config::types::ResolvedConfig, String> {
+/// The configuration of the task's project, which names its attachments store.
+fn task_project_config(storage_root: &std::path::Path, task_id: &str) -> Result<crate::config::types::ResolvedConfig, String> {
     let parsed = crate::storage::TaskId::parse(task_id).map_err(|e| e.to_string())?;
     crate::config::resolution::config_for_project(storage_root, Some(&parsed.project)).map_err(|e| format!("Failed to load project config: {e}"))
 }
@@ -210,7 +290,7 @@ fn handle_upload_set(task_id: &str, paths: &[String], project: Option<&str>, res
     let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
     let loaded = load_task(&mut ctx, task_id, project)?;
     let storage_root = ctx.storage_root().to_path_buf();
-    let config = upload_config(&storage_root, &loaded.full_id)?;
+    let config = task_project_config(&storage_root, &loaded.full_id)?;
     let files = read_upload_set(paths, &config)?;
     let filenames: Vec<String> = files.iter().map(|file| file.filename.clone()).collect();
 

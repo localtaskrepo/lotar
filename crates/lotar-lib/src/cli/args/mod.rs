@@ -29,6 +29,6 @@ pub use stats::{StatsAction, StatsArgs};
 pub use sync::{SyncArgs, SyncCheckArgs, SyncCommandAction, SyncCommandArgs};
 pub use task::{
     AddArgs, AddRelationshipArgs, CommentNumbers, CommentReportArgs, RelationshipKind, SortField, TaskAction, TaskAddArgs, TaskArchiveArgs, TaskDeleteArgs,
-    TaskEditArgs, TaskMoveArgs, TaskReferenceAction, TaskReferenceAddArgs, TaskReferenceArgs, TaskReferenceKindAdd, TaskReferenceKindRemove,
-    TaskReferenceRemoveArgs, TaskRelationshipsArgs, TaskRenumberArgs, TaskRestoreArgs, TaskSearchArgs, TaskShowArgs, TaskStatusArgs,
+    TaskEditArgs, TaskMoveArgs, TaskReferenceAction, TaskReferenceAddArgs, TaskReferenceArgs, TaskReferenceKind, TaskReferenceKindAdd, TaskReferenceKindRemove,
+    TaskReferenceListArgs, TaskReferenceRemoveArgs, TaskRelationshipsArgs, TaskRenumberArgs, TaskRestoreArgs, TaskSearchArgs, TaskShowArgs, TaskStatusArgs,
 };

@@ -38,7 +38,7 @@ lotar tasks <ACTION> [OPTIONS]   # alias
 | `diff` | Show the latest (or specific) git diff for a task. | History/diff helper. |
 | `at` | Print the file at a specific commit. | History helper. |
 | `comment` | Add or list comments for a task. | `lotar comment`. |
-| `reference` | Add or remove links, repository files, code ranges and attachments. | Reference and attachment services. |
+| `reference` | List, add or remove links, repository files, code ranges and attachments. | Reference and attachment services. |
 
 Each action below notes where it differs from the top-level shortcut; for behavior details see the dedicated help pages linked in the rightmost column.
 
@@ -347,7 +347,8 @@ lotar show DEV-374            # from the standards repo
 # DEV-374  Release v0.15.0
 ```
 
-`lotar show`, `lotar task timeline` and `lotar task relationships <ID>` read a
+`lotar show`, `lotar task timeline`, `lotar task reference list` and
+`lotar task relationships <ID>` read a
 ticket of another repo the same way, by `<repo>:<ID>` or a plain ID. Text output
 starts with the repo and tasks folder it came from; `--format json` prints the
 same JSON as in that repo. A project in a tasks folder of this repo always wins:
@@ -614,6 +615,7 @@ lotar task comment <TASK_ID> [TEXT] [--message|-m TEXT] [--file|-F PATH] [--dry-
 ### reference
 
 ```bash
+lotar task reference list <TASK_ID> [--kind <KIND>]...
 lotar task reference add link <TASK_ID> <URL>
 lotar task reference add file <TASK_ID> <REPO_PATH>
 lotar task reference add code <TASK_ID> <PATH#LINE[-LINE]>
@@ -623,6 +625,9 @@ lotar task reference add upload <TASK_ID> <LOCAL_FILE> --replace <STORED_NAME>..
 lotar task reference remove <link|file|code|attachment> <TASK_ID> <VALUE>
 ```
 
+- `list` prints the task's references, one per line as `<kind>: <value>`, in the order `lotar show` has them. An attachment's line has its stored name, two spaces and the absolute path of its file; a file that isn't in the store shows as `missing: <path>`, and the command still succeeds. Two names for the same content show the same path. It only reads, and finds a task as `lotar show` does: archived, soft-deleted and [another repo's](#tasks-in-another-repo) tasks too.
+- `list --kind attachment` keeps only that kind: `link`, `file`, `code`, `attachment`, `jira` or `github`. Repeat it or separate kinds with commas (`--kind link,code`); an unknown kind is refused.
+- `list` with `--format json` prints `{"task_id": ..., "references": [...]}`: each reference has `kind` and `value`, an attachment also `path` and `exists`. A task without references has an empty list; the text output says so.
 - `add link` takes any address or text, except a `javascript:`, `data:` or `vbscript:` address, also with tabs, line breaks or leading control characters in it (also over REST and MCP). Such a link already in a ticket file still loads and prints; the web UI shows it as plain text, and `remove link` removes it.
 - `add code` takes a path alone, or with `#3`, `#2-3`, `#L2` or `#L2-L3`; the `L` forms are saved without the `L`. Line 0, a line past the end of the file, an end before the start and any other anchor are refused, and the task stays unchanged (also over REST and MCP). A reference saved earlier still shows its snippet when the file is shorter now, as long as its first line exists.
 - In a code reference only the part after the last `#` names lines, and only when it has no `/` in it: `C#/Program.cs` is a path alone, `C#/Program.cs#2` its line 2. When a file is named exactly as typed, such as `notes#1` or `C#.md`, the reference means that whole file, not a line of `notes`; its lines are `notes#1#2`.
