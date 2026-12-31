@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-31T02:49:31.525647+00:00
-modified: 2026-12-31T03:56:39.775707+00:00
+modified: 2026-12-31T04:22:54.446200+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -61,6 +61,33 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261231T033749.173Z-72
+- date: 2026-12-31T04:22:50.880836+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2451` is in `main`.
+
+    - Rebased `agent/DEV-2451` onto `main` (`1d76a26935f8`): `bc1b3441625f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `bc1b3441625f`: https://github.com/localtaskrepo/lotar/actions/runs/52898312873
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2451` onto `main` (`b390a4f27a65`): `c50cf92b20dd`
+    - The CI run passed on `bc1b3441625f`, and the rebase onto `main` was clean: `c50cf92b20dd` landed without a new run
+    - Fast-forwarded `main` to `c50cf92b20dd`
+    - Amended the pending `.tasks` changes into the merged commit: `fd1ee948cadd`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: fd1ee948c
+      what: DEV-2451 Stats help promises --by sprints always shows membership even when a custom field sprints wins
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52898312873, on `bc1b3441625f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52898312873, on `bc1b3441625f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52898312873, on `bc1b3441625f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A134b15bb4cc0e717d2c7ebdf81d0a0531f9ebc64df7949cbf0e4d51f27315565
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8594008daa77b2865629191784daecc32fe47a7bc048a1de308c938ddfc10cec
@@ -77,6 +104,7 @@ description: |-
 tags:
 - docs
 - spare
+- live-pending
 history:
 - at: 2026-12-31T02:49:47.898478+00:00
   actor: claude
@@ -147,4 +175,10 @@ history:
   - field: tags
     old: docs, spare, review-passed
     new: docs, spare
+- at: 2026-12-31T04:22:54.446200+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare
+    new: docs, spare, live-pending
 fix_provider: claude

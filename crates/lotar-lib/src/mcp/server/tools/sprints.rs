@@ -60,7 +60,7 @@ pub(super) fn make_sprint_create_tool() -> Value {
 pub(super) fn make_sprint_update_tool() -> Value {
     json!({
         "name": "sprint_update",
-        "description": "Update a sprint. Omit fields to keep unchanged; set fields to null to clear where supported.",
+        "description": "Update a sprint. Fields left out stay as they are. null clears capacity_points, capacity_hours, actual_started_at and actual_closed_at, and leaves every other field unchanged. An empty string clears a text or date field: label, goal, plan_length, starts_at, ends_at, overdue_after, notes, actual_started_at or actual_closed_at.",
         "inputSchema": {
             "type": "object",
             "properties": {

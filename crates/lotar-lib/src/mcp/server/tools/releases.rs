@@ -48,7 +48,7 @@ pub(super) fn make_release_create_tool() -> Value {
 pub(super) fn make_release_update_tool() -> Value {
     json!({
         "name": "release_update",
-        "description": "Change a release. Fields left out stay as they are; an empty string clears label, notes, planned_date or released_at.",
+        "description": "Change a release. Fields left out or null stay as they are; an empty string clears label, notes, planned_date or released_at.",
         "inputSchema": {
             "type": "object",
             "properties": {

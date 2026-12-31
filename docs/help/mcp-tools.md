@@ -182,7 +182,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** JSON with `status`, created `sprint`, plus any warnings/defaults applied. A configured default length or grace period that can't be used is left out, with a warning.
 
 ### `sprint_update`
-- **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included), plus any fields to update (supports clearing capacity/actual timestamps via `null`).
+- **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included), plus any fields to update. Fields left out stay as they are. `null` clears `capacity_points`, `capacity_hours`, `actual_started_at` and `actual_closed_at`, and leaves every other field unchanged. An empty string clears a text or date field: `label`, `goal`, `plan_length`, `starts_at`, `ends_at`, `overdue_after`, `notes`, `actual_started_at` or `actual_closed_at`.
 - **Response:** JSON with `status`, updated `sprint`, and any warnings.
 
 ### `sprint_summary`
@@ -240,7 +240,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** `{ status, release, tasks[], history[] }`; `tasks` holds archived tasks too, with `archived: true`.
 
 ### `release_create` / `release_update`
-- **Params:** `version` (required to create; stored without a leading `v`, unique), `label` (unique in any case; not an ID, a version or `none`), `notes`, `planned_date` (`YYYY-MM-DD`), `released_at` (RFC 3339 or `YYYY-MM-DD`). `release_update` also takes `release`; an empty string clears a field.
+- **Params:** `version` (required to create; stored without a leading `v`, unique), `label` (unique in any case; not an ID, a version or `none`), `notes`, `planned_date` (`YYYY-MM-DD`), `released_at` (RFC 3339 or `YYYY-MM-DD`). `release_update` also takes `release`; fields left out or `null` stay as they are, and an empty string clears `label`, `notes`, `planned_date` or `released_at`.
 - **Response:** `{ status, release, changed }`; `changed` is false when nothing changed.
 
 ### `release_release` / `release_reopen`
