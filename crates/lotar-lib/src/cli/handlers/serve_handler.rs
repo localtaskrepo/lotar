@@ -241,6 +241,7 @@ impl CommandHandler for ServeHandler {
 
     fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let ServeArgs { port, host, open, web_ui_path, web_ui_embedded, allow_host, exit_on_upgrade, .. } = args;
+        crate::utils::process_limit::raise();
 
         // `--web-ui-path` first, then the value `config show` prints: `--config`, env, the folder's config, home.
         let effective_web_ui_path = web_ui_path.or_else(|| {

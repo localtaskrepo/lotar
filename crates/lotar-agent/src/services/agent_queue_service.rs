@@ -1796,6 +1796,7 @@ impl AgentQueueService {
     /// (DEV-746).
     /// False: another worker runs the queue, and this one did not start.
     pub fn run_worker_process(tasks_dir: &Path) -> LoTaRResult<bool> {
+        crate::utils::process_limit::raise();
         // In macOS's background class, or once its login session has ended, it
         // leaves the queue to a server's worker (DEV-1753, DEV-2244).
         let folders = crate::services::instance::worker_folders(tasks_dir);

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T06:35:19.712675+00:00
-modified: 2026-12-31T08:35:14.502867+00:00
+modified: 2026-12-31T09:03:32.825315+00:00
 relationships:
   blocks:
   - DEV-2491
@@ -179,6 +179,35 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T082552.261Z-25
+- date: 2026-12-31T09:03:29.050096+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2486` is in `main`.
+
+    - Rebased `agent/DEV-2486` onto `main` (`ce2dc001cdf9`): `4e98862a13a5`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `4e98862a13a5`: https://github.com/localtaskrepo/lotar/actions/runs/52932898630
+    - Fast-forwarded `main` to `4e98862a13a5`
+    - Amended the pending `.tasks` changes into the merged commit: `c0417f29446f`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[infra:worktree:eagain]`
+  report:
+    commits:
+    - hash: 72a0479a0
+      what: 'DEV-2486 Agent jobs fail at start with ''Worktree setup failed: Resource temporarily unavailable (os error 35)'', and the failure rules'' commands fail the same way'
+    - hash: c0417f294
+      what: 'DEV-2486 Agent jobs fail at start with ''Worktree setup failed: Resource temporarily unavailable (os error 35)'', and the failure rules'' commands fail the same way'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52932898630'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52932898630'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52932898630'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa62089a7e2802cd344d4ff3c805792bba6111b702f3a906dadfefcd6c8a9c9b8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae5d9acf865a340e72e2784976f42080b06b8f700d6546d77af62ea9ddb72da7
@@ -207,7 +236,7 @@ description: |-
 tags:
 - health
 - spare
-- review-returned
+- live-pending
 custom_fields:
   finding: infra:worktree:eagain
 history:
@@ -365,4 +394,16 @@ history:
   - field: tags
     old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
+- at: 2026-12-31T09:03:32.178729+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare
+- at: 2026-12-31T09:03:32.825315+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

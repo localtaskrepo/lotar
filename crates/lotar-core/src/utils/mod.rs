@@ -14,6 +14,7 @@ pub mod identity_detectors;
 pub mod member;
 pub mod pagination;
 pub mod paths;
+pub mod process_limit;
 pub mod project;
 pub mod scan;
 pub mod search_syntax;
