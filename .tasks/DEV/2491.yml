@@ -1,11 +1,10 @@
 title: 'Nobody knows what used up the Mac''s 4000 processes on 2026-12-31 at 06:32 UTC: log the biggest process families when a start is refused'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T06:58:32.552540+00:00
-modified: 2026-12-31T09:53:36.945943+00:00
+modified: 2026-12-31T10:02:35.925246+00:00
 relationships:
   depends_on:
   - DEV-2486
@@ -14,6 +13,7 @@ relationships:
   - DEV-2234
   - DEV-2493
   - DEV-2492
+  - DEV-1523
 comments:
 - date: 2026-12-31T07:05:37.654437+00:00
   author: claude
@@ -97,10 +97,42 @@ comments:
       reason: the merge runs them on CI
     next: Merge
   job: job-20261231T091612.082Z-26
+- date: 2026-12-31T09:58:51.064469+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2491` is in `main`.
+
+    - `agent/DEV-2491` was in `main` already, but not pushed: took the steps an earlier merge left
+    - Amended the pending `.tasks` changes into the merged commit: `98c84c13c6bc`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2497.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[process-limit:mac]`
+  report:
+    commits:
+    - hash: 98c84c13c
+      what: 'DEV-2491 Nobody knows what used up the Mac''s 4000 processes on 2026-12-31 at 06:32 UTC: log the biggest process families when a start is refused'
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-31T10:02:08.110913+00:00
+  author: automation
+  text: DEV-2491 is on main (`@localtaskrepo/lotar` at `98c84c13c`, `step lotar` at `98c84c13c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 98c84c13c6bc270116abfba545ada9a87c1fb1a9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecfcb3c9afdb82db1450081907ff0530b0bf7c87d61fe18666af20b50b9790a7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa44e575d0fef8c3c45f2a21114c64533fffbb48d66aeaad596c3e41efaedd2ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2db8552c32458a4c07200c8ec84b40622a2e6f62fd82d79f66702ccaf9de01cf
+releases:
+- 34
 description: |-
   ## Found
 
@@ -117,9 +149,9 @@ description: |-
 tags:
 - health
 - spare
-- job-paused
 custom_fields:
   finding: process-limit:mac
+  provider: claudeAgent
 history:
 - at: 2026-12-31T07:00:33.258311+00:00
   actor: claude
@@ -229,4 +261,54 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, job-paused
+- at: 2026-12-31T09:58:52.996+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, job-paused
+    new: health, spare
+- at: 2026-12-31T09:58:53.148564+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-31T10:02:06.162083+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T10:02:06.733234+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T10:02:08.805394+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T10:02:10.395220+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-31T10:02:12.919291+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T10:02:34.616549+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T10:02:35.925246+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

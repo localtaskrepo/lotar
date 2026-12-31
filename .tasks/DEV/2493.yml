@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-31T07:18:37.198405+00:00
-modified: 2026-12-31T09:54:19.530534+00:00
+modified: 2026-12-31T10:08:10.261222+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -130,10 +130,45 @@ comments:
       reason: merge only
     next: Stop before Git mutations after an interrupted lookup and test that main stays put.
   job: job-20261231T094907.252Z-52
+- date: 2026-12-31T10:07:37.361331+00:00
+  author: claude
+  text: |-
+    A cancelled merge no longer moves main or rebases, also when a process is free again right at the cancel.
+
+    - **Fast-forward** (`merge.rs`, `fast_forward`): it asks for the cancel after the look at `HEAD` and returns `Stop::Cancelled` before `git merge --ff-only`.
+    - **Rebase** (`merge.rs`, `rebase`): the same check after `old_copy_base`, so an interrupted look no longer counts as "no old copies".
+    - **The same gap elsewhere** (`spawn.rs`): once a cancel cuts a wait short, every later start on that job's thread is refused without a try. No other step can run on a refused one's missing answer.
+    - **Cleanups still run after a cancel**, tried once without a wait: the worktree back from a group check, the temporary CI branch, a half-made worktree, the host bridge, the job's own cleanup and the next queued job. An amend that had already staged ticket files still unstages them, and may wait up to 10 minutes for a free process to do so.
+    - **Tests**, each failing before the fix: `a_merge_cancelled_before_its_fast_forward_leaves_main_alone`, `a_merge_cancelled_before_its_rebase_does_not_rebase_once_a_process_is_free` (both free the processes during the cancel and check that nothing moved) and `nothing_starts_after_a_wait_the_stop_ended`. The cleanups above have no test of their own under a cancelled wait.
+    - **Not run or failed for the sandbox only**: 12 tests that need `ps` or ssh (5 `hosted`, 1 `load_pause`, 2 `utils::git::timeout_tests`, 4 orphan tests in `agent_safety_test`). `test:changed` needs a browser.
+    - **Overlap**: none with `main`, `agent/DEV-2491` or `agent/DEV-2496`. `agent/DEV-2494`, merging now, conflicts in `crates/lotar-core/src/utils/spawn.rs` and `docs/help/agent.md`: keep both sides, with the `stopped` check at the top of `start_patiently`.
+
+    The change is uncommitted on top of `66bb505e2`; lotar commits it when this job ends, so there is no hash here.
+  report:
+    checks:
+    - command: cargo nextest run (spawn, git, merge, jobs, worktree, dev605, agent_safety_test)
+      result: failed
+      reason: only the 12 tests that need ps or ssh, refused in the sandbox; all others passed
+    - command: new and cancel tests, 4 times in a row
+      result: passed
+    - command: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      result: passed
+    - command: npm run lint:backend:features
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: zizmor can't write its cache in the sandbox, no workflow changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no browser in the sandbox
+    next: Review
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a73bcf32cd64d6a9bc2bfbe8bc68465f889dfb9f4b52ea1aa1e4b70cc398eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53d67b79d5a3029db45096be2628cade5182731b583ed186869866859e3ee44
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98e229aa67d7699fb14c1fda95a7bf5134e7921eb0a30696143f77f6ca855063
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62271d7803ad7bbc78a59b25f7556274093dcace002cb89b9dfbf60d8933ea3d
 description: |-
   ## Found
 
@@ -280,4 +315,24 @@ history:
   - field: tags
     old: agent, spare, review-returned, review-blocked
     new: agent, spare, review-returned, review-returned-twice
+- at: 2026-12-31T09:56:57.177719+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-31T10:07:53.184986+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T10:08:10.261222+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62271d7803ad7bbc78a59b25f7556274093dcace002cb89b9dfbf60d8933ea3d
 fix_provider: claude

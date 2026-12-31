@@ -1,0 +1,40 @@
+title: Long first lines with many underscores slow down open question summaries
+status: Todo
+priority: Medium
+type: Bug
+reporter: codex
+created: 2026-12-31T09:57:33.358507+00:00
+modified: 2026-12-31T09:57:43.930178+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2497
+  related:
+  - DEV-2497
+description: |-
+  Found reviewing DEV-2497 at `be3acfa44`. In `view/utils/text.ts:44-45`, each delimiter run copies and joins both sides of the line. Lines 72-81 also repeatedly scan earlier runs. Both views do this synchronously before shortening to 80 characters.
+
+  - Check with Node and `performance.now()` around `plainMarkdownLine('some_key_name, '.repeat(n))`. For n = 1000, 2000, 4000 I measured 61, 246, 924 ms. This matters for pasted field lists, well beyond normal question length.
+  - Done when doubling the size of a long field list no longer quadruples work, with a regression check and the current wildcard and emphasis examples still passing. Use adjacent characters and avoid repeatedly copying prior runs.
+tags:
+- health
+- ui
+custom_fields:
+  finding: perf:open-question-summary
+  provider: claudeAgent
+history:
+- at: 2026-12-31T09:57:36.019876+00:00
+  actor: codex
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T09:57:37.469382+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T09:57:43.930178+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2497"]}'

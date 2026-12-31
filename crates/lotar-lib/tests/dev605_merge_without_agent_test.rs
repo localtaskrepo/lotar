@@ -1293,6 +1293,30 @@ fn a_tasks_directory_outside_the_repository_changes_nothing_for_the_push() {
     }
 }
 
+/// DEV-2496: what differs from the branch in a worktree a failed setup left
+/// half-made are clones, not changes: the merge completes its checkout,
+/// installs there as in a new worktree, and goes on.
+#[test]
+fn a_merge_completes_a_half_made_worktree() {
+    let repo = Repo::new("  merge:\n    checks: ['grep -qx feature feature.txt']\n    install: 'true'\n");
+    repo.commit_fix("feature.txt", "feature\n");
+    let path = repo.fix_worktree().to_string_lossy().to_string();
+    git(repo.root(), &["worktree", "remove", "--force", &path]);
+    git(repo.root(), &["worktree", "add", "-q", "--no-checkout", &path, BRANCH]);
+    fs::write(repo.fix_worktree().join("feature.txt"), "a clone of another version\n").expect("write clone");
+    let git_dir = git(repo.fix_worktree(), &["rev-parse", "--absolute-git-dir"]);
+    fs::write(Path::new(&git_dir).join("lotar-checkout-incomplete"), "").expect("write marker");
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    let progress = progress.join("\n");
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress}");
+    assert_eq!(git(repo.root(), &["show", "HEAD:feature.txt"]), "feature", "the fix landed, not the clone");
+    assert!(progress.contains("Completed the checkout of the worktree"), "{progress}");
+    let worktree = fs::canonicalize(repo.fix_worktree()).expect("the worktree stays");
+    assert!(progress.contains(&format!("Running the install `true` in {}", worktree.display())), "{progress}");
+}
+
 /// DEV-1199: lotar's merge hands off before landing (the ticket's worktree
 /// holds uncommitted changes) and the merge agent leaves the fast-forward to
 /// lotar. lotar's fallback fast-forward then pushes, as its own merge would.

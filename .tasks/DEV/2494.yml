@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T07:18:40.735670+00:00
-modified: 2026-12-31T09:53:04.401119+00:00
+modified: 2026-12-31T10:07:37.816938+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -143,6 +143,9 @@ comments:
       reason: merge only
     next: Merge. Keep continues until DEV-2498 links the harnessmux ticket.
   job: job-20261231T094857.163Z-51
+- date: 2026-12-31T10:07:37.816938+00:00
+  author: claude
+  text: 'DEV-2493 changed `start_patiently` again, which this ticket makes `pub`: after a cancel cut a wait short, it returns `WouldBlock` without calling `start`. An agent start then fails at once for a cancelled job, as wanted. The two branches conflict in `crates/lotar-core/src/utils/spawn.rs` and `docs/help/agent.md`; whichever merges second keeps both sides.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93f8c256b14fa224a2d65872bdf2cf7cad339c85820cee3f5bca57c72fede996
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac206e3faeb6021b8679ba4c32927bd7fc7efeb289e3a61db499a04a957d88f4f

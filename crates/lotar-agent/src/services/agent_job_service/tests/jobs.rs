@@ -196,6 +196,37 @@ fn a_continued_session_on_a_branch_with_commits_and_a_mass_deletion_stops_the_jo
     assert_eq!(deleted_files(&worktree).unwrap().len(), MASS_DELETION + 1);
 }
 
+/// DEV-2496: in a worktree a later job's failed setup left half-made, what
+/// differs from the branch are clones: a continued session starts with the
+/// branch's files, and the clones aren't kept as an earlier job's changes.
+#[test]
+fn a_continued_session_starts_clean_in_a_half_made_worktree() {
+    let (_tmp, main, worktree) = half_deleted_worktree(2);
+    let path = worktree.to_string_lossy();
+    git_ok(&main, &["worktree", "remove", "--force", &path]);
+    git_ok(&main, &["worktree", "add", "--quiet", "--no-checkout", &path, "agent/T-1"]);
+    std::fs::create_dir(worktree.join("files")).unwrap();
+    std::fs::write(worktree.join("files/0.txt"), "a clone of another version\n").unwrap();
+    let (git_dir, _) = crate::utils::git::metadata_dirs(&worktree.join(".git")).unwrap();
+    std::fs::write(git_dir.join("lotar-checkout-incomplete"), "").unwrap();
+    let start = || {
+        let context = continued_worktree_context(&main.join(".tasks"), &worktree, &worktree_config()).unwrap();
+        settle_left_changes("job-continued", &main.join(".tasks"), "T-1", &worktree, "agent/T-1", Some("session")).unwrap();
+        (context.note.unwrap_or_default(), git_stdout(&main, &["for-each-ref", "refs/lotar/left/"]).unwrap())
+    };
+
+    let (note, left) = start();
+    assert_eq!(left, "", "no clones are kept as changes");
+    assert!(note.contains("Completed the checkout"), "{note}");
+    assert_eq!(git_stdout(&worktree, &["status", "--porcelain"]).unwrap(), "");
+    assert_eq!(std::fs::read_to_string(worktree.join("files/0.txt")).unwrap(), "kept\n");
+
+    std::fs::write(worktree.join("notes.txt"), "an agent's work").unwrap();
+    let (note, left) = start();
+    assert_eq!(note, "");
+    assert_ne!(left, "", "changes made after the checkout was completed are kept");
+}
+
 #[test]
 fn context_append_respects_limit() {
     let dir = tempdir().unwrap();

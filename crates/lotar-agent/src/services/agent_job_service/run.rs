@@ -1092,16 +1092,19 @@ pub fn worktree_context_at(tasks_dir: &std::path::Path, dir: &std::path::Path) -
     }
 }
 
-/// A continued session's place in `dir`, with a worktree's mass deletion
-/// handled as in `prepare_worktree` (DEV-1048): restored, or the job refuses
-/// to start when the branch has commits beyond main.
+/// A continued session's place in `dir`. As in `prepare_worktree`, a checkout
+/// a failed setup left half-made is completed (DEV-2496), and a worktree's
+/// mass deletion (DEV-1048) is restored, or the job refuses to start when the
+/// branch has commits beyond main.
 pub(super) fn continued_worktree_context(tasks_dir: &std::path::Path, dir: &std::path::Path, config: &ResolvedConfig) -> LoTaRResult<WorktreeContext> {
     let mut context = worktree_context_at(tasks_dir, dir);
     if config.agent().agent_worktree.enabled
         && let Some(path) = context.worktree_path.as_ref()
         && let Some(repo_root) = resolve_repo_root(tasks_dir)
     {
-        context.note = restore_mass_deletion(&repo_root, path)?;
+        // A session's folder can be one that isn't a worktree's top.
+        let finished = if path.join(".git").exists() { finish_checkout(&repo_root, path)? } else { None };
+        context.note = join_notes(finished, restore_mass_deletion(&repo_root, path)?);
     }
     Ok(context)
 }

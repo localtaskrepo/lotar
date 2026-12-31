@@ -1,16 +1,19 @@
 title: 'Open question on a task row or board card: its one-line summary shows Markdown marks such as **bold**'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-31T08:53:16.346514+00:00
-modified: 2026-12-31T09:45:45.143129+00:00
+modified: 2026-12-31T09:58:07.256319+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2499
   related:
   - DEV-2495
   - DEV-2492
+  - DEV-2499
 comments:
 - date: 2026-12-31T09:11:47.170695+00:00
   author: claude
@@ -135,6 +138,41 @@ comments:
       reason: the merge runs them
     next: Review again, then merge
   job: job-20261231T093135.093Z-34
+- date: 2026-12-31T09:54:29.507900+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261231T095417.408Z-3
+- date: 2026-12-31T09:57:54.999645+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `be3acfa44` against `main` at `98c84c13c`, the ticket and prior review, DEV-2495, DEV-2492 and recent file history. Clean worktree. No blockers.
+    - Both buttons now say `Copy src/*.ts?`, matching the expanded prompts. Bold marks disappear and code, links and multiplication read correctly. `OpenQuestion.spec.ts` covers the previous failure. The renderer stays lazy and the entry chunk is 422.32 kB.
+    - Read all 32 screenshot references (24 distinct images) and fresh Tasks and Boards captures in both themes at 1920, 1440 and 390 px. At 390 the buttons are directly on rows and cards, with correct accessible names and no sideways page scroll.
+    - Filed unassigned DEV-2499 depending on this fix. `view/utils/text.ts:44-45` copies both sides for each delimiter. A 60,000-character field list took 924 ms. This affects exceptionally long prompts.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run test:ui -- view/__tests__/OpenQuestion.spec.ts
+      result: passed
+      reason: 18 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 2580 unit and 90 smoke tests
+    - command: Tasks and Boards browser review
+      result: passed
+    - command: Lighthouse and agent-browser
+      result: not_run
+      reason: checked browser accessibility trees directly
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: merge only
+    next: Merge be3acfa44. Track long-line performance separately in DEV-2499.
+  job: job-20261231T095443.032Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bec7bc9da515037f270bc075a4231187a851387f1e1e766e0106f3976646547
 - attachment: board-question-after-dark-1440.1981f6b22f1848e24175594f3022b0c9.png
@@ -170,6 +208,7 @@ references:
 - attachment: viewport-tasks-question-before-dark-390.9563b8622acd3809f03950a776cb7635.png
 - attachment: viewport-tasks-question-before-light-390.9be276a921ee137a23752feaa38d7d15.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec81820c6c50ccf83763a34574488e6e3ddee9762be4a691ccf72b7f9f5ba8b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09c74043227ef8be0221ecabab40caf9c70587e03fc2f8a0d8c998615d63138b
 description: |-
   Found in the DEV-2495 screenshots; also on `main` before that change.
 
@@ -760,4 +799,43 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-31T09:54:34.610185+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T09:54:53.232741+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09c74043227ef8be0221ecabab40caf9c70587e03fc2f8a0d8c998615d63138b
+- at: 2026-12-31T09:57:34.297749+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2499"]}'
+- at: 2026-12-31T09:57:43.929113+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2499"]}'
+- at: 2026-12-31T09:58:05.345139+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui, spare, review-returned
+    new: health, ui, spare, review-returned, review-passed
+- at: 2026-12-31T09:58:07.256319+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-returned, review-passed
+    new: health, ui, spare, review-returned
 fix_provider: claude

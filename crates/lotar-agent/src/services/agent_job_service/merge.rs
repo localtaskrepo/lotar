@@ -30,8 +30,8 @@ use self::load::{Loads, PeakLoad};
 use self::rerun::{FailedRun, Failures};
 use super::check_watch::{Limits, Watch};
 use super::{
-    JOB_REGISTRY, git_command, landing, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job,
-    update_job,
+    JOB_REGISTRY, finish_checkout, git_command, landing, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse,
+    should_stop_job, update_job,
 };
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
@@ -855,16 +855,21 @@ impl Merge<'_> {
 
     /// The worktree that has the ticket's branch checked out, else a new
     /// one of LoTaR's; `true` when its dependencies need an install: for a
-    /// new one, or one an earlier merge left on a group's commit.
+    /// new one, one a failed setup left half-made, or one an earlier merge
+    /// left on a group's commit.
     fn worktree(&mut self) -> Result<(PathBuf, bool), Stop> {
         let left_behind = self.end_group_left_behind()?;
         let worktrees = linked_worktrees(&self.repo_root).map_err(|err| hand_off(err.to_string()))?;
         if let Some((path, _)) = worktrees.into_iter().find(|(path, on)| on.as_deref() == Some(self.branch.as_str()) && path.is_dir()) {
+            // What differs from the branch there are clones, not changes (DEV-2496).
+            let finished = finish_checkout(&self.repo_root, &path).map_err(|err| hand_off(format!("no worktree for `{}`: {err}", self.branch)))?;
+            let fresh = left_behind || finished.is_some();
+            self.done.extend(finished);
             let changes = git(&path, &["status", "--porcelain"]).map_err(hand_off)?;
             if !changes.is_empty() {
                 return Err(hand_off(format!("`{}` has uncommitted changes, which lotar leaves alone", path.display())));
             }
-            return Ok((path, left_behind));
+            return Ok((path, fresh));
         }
         let context =
             prepare_worktree(self.tasks_dir, self.ticket_id, self.config).map_err(|err| hand_off(format!("no worktree for `{}`: {err}", self.branch)))?;
