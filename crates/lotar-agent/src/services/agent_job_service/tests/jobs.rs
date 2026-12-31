@@ -456,6 +456,90 @@ fn a_cancelled_jobs_end_rules_still_wait_for_a_free_process() {
     assert!(ran.exists(), "the rule's command ran once a process was free");
 }
 
+/// DEV-2493: a merge cancelled while its rebase waited to start began a new
+/// 10-minute wait to abort the rebase that never ran.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_merge_cancelled_before_its_rebase_started_frees_its_slot() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempdir().unwrap();
+    let main = tmp.path().join("main");
+    let tasks_dir = main.join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        format!(
+            "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: true\n    dir: {}\n  merge:\n    checks: ['true']\nagents:\n  merge:\n    runner: command\n    command: 'true'\n",
+            tmp.path().join("trees").display()
+        ),
+    )
+    .unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Merge me".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    git_ok(&main, &["init", "--quiet"]);
+    let commit = |message: &str| {
+        git_ok(&main, &["add", "."]);
+        git_ok(&main, &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message]);
+    };
+    commit("init");
+    git_ok(&main, &["checkout", "--quiet", "-b", "agent/AJB-1"]);
+    fs::write(main.join("fix.txt"), "fix").unwrap();
+    commit("AJB-1 Merge me");
+    git_ok(&main, &["checkout", "--quiet", "-"]);
+    fs::write(main.join("other.txt"), "other").unwrap();
+    commit("other");
+
+    // A git that stops in the last call before the rebase, which looks
+    // for old copies of main's commits on the branch, until `go` exists.
+    let (bin, calls, go) = (tmp.path().join("bin"), tmp.path().join("calls"), tmp.path().join("go"));
+    fs::create_dir(&bin).unwrap();
+    let path = std::env::var("PATH").unwrap();
+    let before_rebase = format!("{}..HEAD", rev_parse(&main, "HEAD").unwrap());
+    fs::write(
+        bin.join("git"),
+        format!(
+            "#!/bin/sh\necho \"$*\" >> '{calls}'\ncase \"$*\" in\n  *' {before_rebase}') while [ ! -e '{go}' ]; do sleep 0.05; done;;\nesac\nPATH='{path}' exec git \"$@\"\n",
+            calls = calls.display(),
+            go = go.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(bin.join("git"), fs::Permissions::from_mode(0o755)).unwrap();
+    // SAFETY: test-local overrides (nextest runs each test in its own process).
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var(crate::trust::TRUST_ALL_ENV, "1");
+        std::env::set_var("PATH", format!("{}:{path}", bin.display()));
+        // Else the job waits for this machine's own check lock.
+        std::env::set_var(crate::services::agent_env::CHECK_LOCK_HELD, "1");
+    }
+    let request = AgentJobCreateRequest { agent: Some("merge".to_string()), runner: None, ..dev56_job_request("AJB-1") };
+    let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+    let last_call = || fs::read_to_string(&calls).unwrap_or_default().lines().last().unwrap_or_default().to_string();
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !last_call().ends_with(&before_rebase) {
+        assert!(
+            Instant::now() < deadline,
+            "{:?} {:?} {:?}",
+            AgentJobService::get_job(&job.id).map(|job| (job.status, job.summary)),
+            AgentJobService::waiting_reason(&job.id),
+            fs::read_to_string(&calls)
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    let before = set_process_limit(1);
+    fs::write(&go, "").unwrap();
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(AgentJobService::queue_stats().running, 1, "the rebase waits for a free process");
+    AgentJobService::cancel_job(&job.id).unwrap();
+    let freed = slot_is_free_within(Duration::from_secs(20));
+    set_process_limit(before);
+    assert!(freed, "the cancelled merge still holds its slot");
+    assert!(last_call().ends_with(&before_rebase), "git ran after the cancel: {}", last_call());
+    assert_eq!(AgentJobService::get_job(&job.id).unwrap().status, "cancelled");
+}
+
 /// DEV-1091: a job in this process's queue whose provider is full and
 /// whose usage fallback entries are all full too says why each entry
 /// doesn't take it, as the shared queue's `waits_for` does.

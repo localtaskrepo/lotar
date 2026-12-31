@@ -46,6 +46,7 @@ use crate::storage::identity::TaskId;
 use crate::task_hooks::agent_job_states;
 use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
+use crate::utils::git::GitError;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -886,8 +887,8 @@ impl Merge<'_> {
     fn rebase(&mut self, worktree: &Path, target: &str) -> Result<(), Stop> {
         let copies = super::landing::old_copy_base(worktree, self.tasks_dir, target, "HEAD");
         let rebased = match &copies {
-            Some(copy) => git(worktree, &["rebase", "--quiet", "--onto", target, copy]),
-            None => git(worktree, &["rebase", "--quiet", target]),
+            Some(copy) => run_git(worktree, &["rebase", "--quiet", "--onto", target, copy]),
+            None => run_git(worktree, &["rebase", "--quiet", target]),
         };
         let Err(err) = rebased else {
             if let Some(copy) = copies {
@@ -895,6 +896,13 @@ impl Merge<'_> {
             }
             return Ok(());
         };
+        // No process was free, so there is nothing to abort, and no reason to
+        // wait for one again, for a cancelled job least of all (DEV-2493).
+        if matches!(&err, GitError::Run(cause) if cause.kind() == std::io::ErrorKind::WouldBlock) {
+            let why = format!("rebasing `{}` onto `{}` did not start, the branch is unchanged: {err}", self.branch, self.main);
+            return Err(if super::pauses_on(self.job_id, &err.to_string()) { Stop::Pause(why) } else { Stop::HandOff(why) });
+        }
+        let err = git_failure(&["rebase"], err);
         // A cancelled job doesn't leave the rebase half done (DEV-2493).
         let _patience = crate::utils::spawn::StartPatience::despite_stop();
         let conflicts = git(worktree, &["diff", "--name-only", "--diff-filter=U", "-z"]).unwrap_or_default();
@@ -1970,12 +1978,22 @@ fn refused_by_index_lock(err: &str) -> bool {
 
 /// `git` in `dir`: its trimmed output, or its error output.
 fn git(dir: &Path, args: &[&str]) -> AgentResult<String> {
-    use crate::utils::git::{GIT_RETRY_TIMEOUT, GitError, GitOpts, git_out};
-    match git_out(dir, args, GitOpts { no_editor: true, retry: Some(GIT_RETRY_TIMEOUT), ..GitOpts::default() }) {
-        Ok(out) => Ok(out.trim().to_string()),
-        Err(GitError::Run(err)) => Err(format!("git {}: {err}", args.join(" ")).into()),
-        // A commit hook's output, which the comment quotes.
-        Err(GitError::Failed(text)) => Err(without_colour_codes(&text, false).into()),
+    run_git(dir, args).map_err(|err| git_failure(args, err))
+}
+
+/// [`git`] for a caller that needs to know whether git ran at all.
+fn run_git(dir: &Path, args: &[&str]) -> Result<String, GitError> {
+    use crate::utils::git::{GIT_RETRY_TIMEOUT, GitOpts, git_out};
+    let out = git_out(dir, args, GitOpts { no_editor: true, retry: Some(GIT_RETRY_TIMEOUT), ..GitOpts::default() })?;
+    Ok(out.trim().to_string())
+}
+
+/// Why `git <args>` failed, as the ticket's comment quotes it.
+fn git_failure(args: &[&str], err: GitError) -> crate::errors::AgentError {
+    match err {
+        GitError::Run(err) => format!("git {}: {err}", args.join(" ")).into(),
+        // May be a commit hook's output.
+        GitError::Failed(text) => without_colour_codes(&text, false).into(),
     }
 }
 

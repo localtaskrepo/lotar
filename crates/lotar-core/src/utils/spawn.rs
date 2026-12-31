@@ -31,7 +31,7 @@ pub const PROCESS_WAIT: Duration = Duration::from_secs(10 * 60);
 #[derive(Clone)]
 struct Patience {
     limit: Duration,
-    /// Asked before each wait: `true` gives up at once.
+    /// Asked before and after each wait: `true` gives up at once.
     stop: Option<Rc<dyn Fn() -> bool>>,
     /// When the first of the starts refused since the last successful one was
     /// refused: calls in a row share one `limit`.
@@ -129,10 +129,15 @@ pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> 
             Instant::now()
         });
         PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience.clone() }));
-        if since.elapsed() >= patience.limit || patience.stop.is_some_and(|stop| stop()) {
+        let stopped = || patience.stop.as_ref().is_some_and(|stop| stop());
+        if since.elapsed() >= patience.limit || stopped() {
             return result;
         }
         std::thread::sleep(START_RETRY);
+        // Asked again, so nothing starts for a job cancelled meanwhile.
+        if stopped() {
+            return result;
+        }
     }
 }
 
@@ -299,6 +304,17 @@ mod tests {
             assert_eq!(refused_start(3).1, 4);
         }
         assert_eq!(refused_start(1).1, 1, "the stop counts again");
+    }
+
+    /// DEV-2493: a command ran though its job was cancelled during the wait,
+    /// when a process was free again by the next try.
+    #[test]
+    fn a_stop_between_two_tries_starts_nothing() {
+        // `false` when asked before the wait, `true` after it.
+        let asked = std::cell::Cell::new(0);
+        let _patience = super::StartPatience::up_to_unless(Duration::from_secs(60), move || asked.replace(asked.get() + 1) > 0);
+        let (result, tries) = refused_start(1);
+        assert_eq!((result.unwrap_err().raw_os_error(), tries), (Some(libc::EAGAIN), 1));
     }
 
     #[test]
