@@ -1,17 +1,61 @@
 title: 'Automation: a run command that can''t start fails with ''No such file or directory'' and doesn''t name the program or the missing cwd'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-31T03:11:57.134326+00:00
-modified: 2026-12-31T03:15:05.069174+00:00
+modified: 2026-12-31T03:37:31.314791+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2458
   related:
   - DEV-2453
+  - DEV-2449
+  - DEV-2458
+comments:
+- date: 2026-12-31T03:25:33.871780+00:00
+  author: claude
+  text: |-
+    A `run` command that can't start now names the program, its folder and which of them is missing, with `wait: true` and `wait: false`.
+
+    - Missing folder: ``Automation run command could not start `echo` in /x/nosuchdir: the folder doesn't exist``
+    - Missing program: ``... could not start `nosuchprog` in /x: `nosuchprog` is not on this lotar's PATH (...)``. If the rule's `env` sets a PATH, it shows that one.
+    - Not executable: ``... could not start `/x/file` in /x: Permission denied (os error 13)``
+    - Extra: a script whose interpreter is missing says so, instead of "doesn't exist".
+    - `start_failure` moved from `worktree.rs` to `process_runner.rs`; `agent.worktree.waiting_run` uses it too, and now says "the folder doesn't exist" instead of "the folder is gone".
+    - The error is an IO error in both modes (`wait: false` was a validation error), so a job end retries a start that a full disk stopped in both.
+    - For the reviewer: the PATH list is long, and a run that fails after `lotar trust` puts its error in a ticket comment, so the PATH lands there too.
+    - Test: `dev2454_run_start_failure_test.rs` (failed before the fix) checks the event, the job log, later rules, the kept change and `ignore_failure`. The ticket's reproduction with the built binary shows the text on stderr.
+    - `docs/help/automation.md` updated.
+    - Overlap: none with `main`. DEV-2449 (`da5714a6c`) changes the same `automation_service.rs`; a trial merge has no conflict. The sandbox can't message its thread.
+    - Left uncommitted: the sandbox refuses signing, so lotar commits it at the job's end.
+  report:
+    checks:
+    - command: 'cargo nextest run (dev2454, dev744, dev2025, process_runner, automation, waiting_run, run_note: 335 tests)'
+      result: passed
+      reason: 333 passed; the other 2 are listed below
+    - command: dev278 run_timeout_stops_nested_process_groups
+      result: not_run
+      reason: sandbox refuses ps
+    - command: agent_automation cancel_stops_commands_the_agent_started_in_their_own_session
+      result: not_run
+      reason: failed in the sandbox, which refuses the process listing the cancel needs; not confirmed outside it
+    - command: npm run lint (every part but lint:workflows)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox refuses uv's folders; no workflow changed
+    - command: 'test:changed picks: docLinks and 6 api/cli/harness smoke specs'
+      result: passed
+    - command: 'test:changed picks: ui.agent-activity, ui.agent-jobs, ui.board-agent-filter'
+      result: not_run
+      reason: no browser in the sandbox
+    next: Review; the merge runs the full suites
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9508496ab4eb9253bc06a278e5df3b4e85fa2d97826c9a36e4aaff1be976259
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86e812906ec52f5c8301edfd5650e9f57dea857e09617bde88244bf17ef03c4e
 description: |-
   When a rule's `run` command can't start, lotar's message doesn't say what is missing. A misspelled program and a missing `cwd` folder give the same text, so the reader has to guess:
 
@@ -45,15 +89,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A program that doesn't exist: the message names the program, with `wait: true` and with `wait: false`.
-  - [ ] A `cwd` that doesn't exist: the message names the folder and says it is the folder that is missing, with `wait: true` and with `wait: false`.
-  - [ ] A file that isn't executable: the message names the program and keeps `Permission denied`.
-  - [ ] The same text appears on stderr, in the `automation_failed` event and in the job's log line when a job's start or end fires the rule.
-  - [ ] Unchanged: the rules after it still run, the change that fired the rule is kept, `ignore_failure` still doesn't cover a command that can't start, and the messages for a non-zero exit and a timeout stay as they are.
-  - [ ] A test fails before the fix and covers the missing program, the missing folder and `wait: false`.
+  - [x] A program that doesn't exist: the message names the program, with `wait: true` and with `wait: false`.
+  - [x] A `cwd` that doesn't exist: the message names the folder and says it is the folder that is missing, with `wait: true` and with `wait: false`.
+  - [x] A file that isn't executable: the message names the program and keeps `Permission denied`.
+  - [x] The same text appears on stderr, in the `automation_failed` event and in the job's log line when a job's start or end fires the rule.
+  - [x] Unchanged: the rules after it still run, the change that fired the rule is kept, `ignore_failure` still doesn't cover a command that can't start, and the messages for a non-zero exit and a timeout stay as they are.
+  - [x] A test fails before the fix and covers the missing program, the missing folder and `wait: false`.
 tags:
 - automation
 - spare
+- job-paused
 history:
 - at: 2026-12-31T03:12:47.909234+00:00
   actor: claude
@@ -82,3 +127,44 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9508496ab4eb9253bc06a278e5df3b4e85fa2d97826c9a36e4aaff1be976259
+- at: 2026-12-31T03:25:33.604363+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-31T03:25:34.567678+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2449"]}'
+- at: 2026-12-31T03:25:48.456060+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T03:29:29.360446+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A86e812906ec52f5c8301edfd5650e9f57dea857e09617bde88244bf17ef03c4e
+- at: 2026-12-31T03:31:11.330404+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2458"]}'
+- at: 2026-12-31T03:31:25.245478+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2458"]}'
+- at: 2026-12-31T03:37:31.314791+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare
+    new: automation, spare, job-paused
+fix_provider: claude

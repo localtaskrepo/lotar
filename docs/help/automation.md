@@ -683,7 +683,13 @@ LoTaR injects the following environment variables for automation commands:
 
 ### Template variables
 
-Template variables use `${{key}}` syntax in `run`, `comment`, and other string-valued action fields.
+Template variables use `${{key}}` syntax in these action fields:
+
+- `set`: every field, with each tag and each text in `custom_fields`, also inside a list. Numbers and booleans there keep their type.
+- `add` and `remove`: `tags` (or `labels`), `sprint`, `release`, `depends_on`, `blocks` and `related`
+- `run`, `comment` (with the option labels of its [question](#asking-a-question)), `note`, `refuse`, `tell_agent.message`, and `agent`'s `model`, `effort`, `provider`, `thread_name` and `prompt`
+
+A filled-in value is one tag or one reference, also when it holds a comma. A value that comes out empty clears its field under `set`, as [an empty value](#action-fields) does. An empty tag or list item is left out (when none is left, the tags or the custom field are cleared), and `add` and `remove` skip an empty tag, sprint, release or relationship; the rest of the action still runs.
 
 Available variables:
 
@@ -987,4 +993,4 @@ LoTaR validates status/type/priority values against the project config, and that
 
 A name in `when:` that is neither a condition field nor a custom field the scope declares never matches; under `not:` its rule then acts on the tickets it should skip. `lotar config validate`, [`lotar verify`](./verify.md) and saving rules warn about it with the rule, the name and the closest valid one (`Rule 'skip held': 'tag' is neither a condition field nor a declared custom field, so the condition never matches; did you mean 'tags'?`), at the top level and inside `all`, `any`, `not`, `current`, `changes` and `custom_fields`. They also warn about a field that [`changes` can't match](#fields-for-changes), such as `sprint`, and an [`effort` value](#effort-conditions) that can't be read (`Rule 'big': effort 'big' can't be read (…), so it never matches; …`). It stays a warning: the rule keeps running as before. Letter case doesn't matter, and a global rule may name a field that only some projects declare, projects in the other folders an instance serves included. Where a project allows any custom field (`*`, the default), or an instance's other folders aren't known, only a likely typo of a condition field (`asignee`, `due`) that no ticket, archived or not, has as a custom field is reported.
 
-A [template variable](#template-variables) no event provides becomes empty text, which in `set: { description: ... }` deletes the ticket's description. The same three checks warn about it with the rule, the event, the name and the closest valid one (`Rule 'notify' (updated): '${{ticket.titel}}' is no variable any event provides, so it becomes empty text; did you mean '${{ticket.title}}'?`), in every action value that takes variables: `set`, `comment` with its question's options, `note`, `run`, `refuse`, `tell_agent` and `agent`. The rule keeps running as before. `ticket.field:<name>` is reported only when no project the rule runs for declares the custom field and none allows any. A variable another event provides (`${{comment.text}}` under `created`) isn't reported.
+A [template variable](#template-variables) no event provides becomes empty text, which in `set: { description: ... }` deletes the ticket's description. The same three checks warn about it with the rule, the event, the name and the closest valid one (`Rule 'notify' (updated): '${{ticket.titel}}' is no variable any event provides, so it becomes empty text; did you mean '${{ticket.title}}'?`), in every action value that takes variables: `set`, `add`, `remove`, `comment` with its question's options, `note`, `run`, `refuse`, `tell_agent` and `agent`. The rule keeps running as before. `ticket.field:<name>` is reported only when no project the rule runs for declares the custom field and none allows any. A variable another event provides (`${{comment.text}}` under `created`) isn't reported.

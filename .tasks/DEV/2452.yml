@@ -1,10 +1,11 @@
 title: Untracked activity feed changes a ticket’s commit when limit increases from 1 to 2
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-31T03:04:58.509728+00:00
-modified: 2026-12-31T03:05:47.486056+00:00
+modified: 2026-12-31T03:33:23.070451+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -12,6 +13,8 @@ relationships:
   related:
   - DEV-2445
   - DEV-1840
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a0918d5e43fcfbdf4bafd3c9457a9abfc2ceaa9a791ce85cd840cf470114883
 description: |-
   With an untracked `.tasks` folder, the activity drawer and a smaller feed request can credit the same change to different commits. Reproduced during DEV-2445 review on both the installed build and `f9ad28002`. This is separate from reading tracked ticket blobs.
 
@@ -30,6 +33,7 @@ description: |-
   - [ ] Keep DEV-1840 matching and fallback rules and DEV-2445 tracked read bounds. Check the cost on a busy history.
 tags:
 - backend
+- spare
 history:
 - at: 2026-12-31T03:05:18.036661+00:00
   actor: codex
@@ -46,3 +50,25 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-31T03:26:05.392298+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-31T03:26:05.633370+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T03:33:18.452260+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T03:33:23.070451+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a0918d5e43fcfbdf4bafd3c9457a9abfc2ceaa9a791ce85cd840cf470114883

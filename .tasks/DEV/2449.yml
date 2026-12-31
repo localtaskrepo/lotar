@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T02:47:53.762239+00:00
-modified: 2026-12-31T03:21:45.874600+00:00
+modified: 2026-12-31T03:25:34.567111+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2448
   - DEV-2450
+  - DEV-2454
 comments:
 - date: 2026-12-31T03:11:29.267095+00:00
   author: claude
@@ -199,4 +200,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-31T03:25:34.567111+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2454"]}'
 fix_provider: claude

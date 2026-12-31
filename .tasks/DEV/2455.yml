@@ -1,12 +1,57 @@
 title: 'Spare pass (2026-12-29, round 34): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T03:14:42.742098+00:00
-modified: 2026-12-31T03:22:03.954352+00:00
+modified: 2026-12-31T03:26:38.476849+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-2456
+  - DEV-123
+comments:
+- date: 2026-12-31T03:26:25.650630+00:00
+  author: claude
+  text: |-
+    One small bug found and filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2456** (Bug, Low): when an agent clears a sprint's goal or a release's label over MCP with `null`, lotar answers `ok` but keeps the old value. An empty string does clear it, but the sprint tool's text never says so. Reproduced in a scratch project.
+    - **How I looked:** scratch projects, with lotar `0.18.0-next.113`.
+      - 30 tickets added at once, and 40 changes at once to one ticket: nothing lost.
+      - `lotar verify` with staged files, broken files and merge conflicts; all 9 project templates; ticket history in git: no bug.
+      - Sprint commands, and about 85 MCP calls, many with wrong input: no other bug.
+    - **Too small for a ticket:** the MCP tool `schema_discover` answers with an empty list for a tool name that doesn't exist, instead of an error.
+    - **Security:** no open Dependabot or code scanning alerts. `npm audit` lists the known moderate advisories for `glob`.
+    - **Dependencies for the monthly pass:** `glob`, `jsdom`, `knip`, `vue-router`, `vue-tsc`, `mermaid` 13 (major). TypeScript 7 waits in DEV-123. Rust crate versions were not checked this time.
+    - **CI on main:** no failure in the latest 40 runs (3 cancelled, 2 skipped, 3 still running).
+    - **Housekeeping, left alone:** the merged branch `agent/DEV-1471` can be deleted.
+    - **Not covered:** the web UI in a browser, real Jira or GitHub sync, agent jobs, test coverage.
+
+    Filed: DEV-2456
+  report:
+    checks:
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 1 known finding, merged branch agent/DEV-1471
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+      reason: ran without error, only the first part of its report was read
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 2 moderate entries, glob and js-beautify through it, for the monthly pass
+    - command: npm run lint:gates:js
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: checks were run directly
+    next: none here; DEV-2456 waits for the planner
+  job: job-20261231T031449.938Z-58
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab444cf51d4e04de021884d0ee9398d1483d23da2af2e1102e60790a8c2993906
 description: |-
@@ -57,3 +102,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab444cf51d4e04de021884d0ee9398d1483d23da2af2e1102e60790a8c2993906
+- at: 2026-12-31T03:26:16.069776+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2456"]}'
+- at: 2026-12-31T03:26:26.337743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-31T03:26:38.476849+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

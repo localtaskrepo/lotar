@@ -1,0 +1,29 @@
+title: 'Automation: a missing program copies the runner''s entire PATH into a ticket after lotar trust'
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-31T03:30:49.572077+00:00
+modified: 2026-12-31T03:31:25.245772+00:00
+relationships:
+  depends_on:
+  - DEV-2454
+  related:
+  - DEV-2454
+description: |-
+  After DEV-2454, a missing bare program puts the complete search path into the error (`crates/lotar-agent/src/services/process_runner.rs:93`). The replay after `lotar trust` writes it into the tracked ticket (`automation_service.rs:2479-2493`). That publishes unrelated local directories to anyone who reads the backlog.
+
+  ## Reproduce
+  In a scratch project let an untrusted rule with a nonexistent program be skipped, then trust the project and replay it. Check the resulting comment for a distinctive directory in PATH.
+
+  ## Done when
+  - [ ] Keep the program, cwd and which PATH was searched in the automation diagnostic without copying the directory list into shared events or ticket comments.
+  - [ ] Test the replay comment with a sentinel PATH directory and keep both wait modes consistent.
+tags:
+- automation
+history:
+- at: 2026-12-31T03:31:25.245772+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2454"]}'

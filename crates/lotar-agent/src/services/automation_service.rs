@@ -1658,18 +1658,20 @@ fn describe_action(
                 push(&mut actions, action, set_or_clear(label, &value));
             }
         }
-        if let Some(values) = set.tags.as_ref().or(set.labels.as_ref()).map(|values| normalize_tags(values.as_vec())) {
+        if let Some(values) = set.tags.as_ref().or(set.labels.as_ref()).map(|values| normalize_tags(expand_values(values, |value| preview.expand(value)))) {
             let description = if values.is_empty() { "Clear tags".to_string() } else { format!("Set tags: {}", values.join(", ")) };
             push(&mut actions, "set_tags", description);
         }
         if let Some(map) = set.custom_fields.as_ref() {
             for (key, value) in map {
-                push(&mut actions, "set_custom_field", set_or_clear(&format!("custom field '{key}'"), &crate::types::custom_value_to_string(value)));
+                let value = crate::types::custom_value_items(&expand_custom_value(value, &mut |value| preview.expand(value))).join(", ");
+                push(&mut actions, "set_custom_field", set_or_clear(&format!("custom field '{key}'"), &value));
             }
         }
     }
 
     if let Some(add) = action.add.as_ref() {
+        let add = &expand_tag_action(add, |value| preview.expand(value));
         let tags = tag_action_values(add);
         if !tags.is_empty() {
             actions.push(SimulatedAction { action: "add_tags".to_string(), description: format!("Add tags: {}", tags.join(", ")) });
@@ -1688,6 +1690,7 @@ fn describe_action(
     }
 
     if let Some(remove) = action.remove.as_ref() {
+        let remove = &expand_tag_action(remove, |value| preview.expand(value));
         let tags = tag_action_values(remove);
         if !tags.is_empty() {
             actions.push(SimulatedAction { action: "remove_tags".to_string(), description: format!("Remove tags: {}", tags.join(", ")) });
@@ -1808,6 +1811,59 @@ fn tag_action_values(action: &AutomationTagAction) -> Vec<String> {
     action.tags.as_ref().map(StringOrVec::as_vec).into_iter().flatten().chain(action.labels.as_ref().map(StringOrVec::as_vec).into_iter().flatten()).collect()
 }
 
+/// The values of an action's list with their `${{...}}` templates filled in.
+fn expand_values(values: &StringOrVec, mut expand: impl FnMut(&str) -> String) -> Vec<String> {
+    values.as_vec().iter().map(|value| expand(value)).collect()
+}
+
+/// An add/remove action with its `${{...}}` templates filled in (DEV-2449).
+/// Each value stays one tag or reference, whatever it holds; an empty one is
+/// left out, so an empty sprint reference never means the active sprint.
+pub(crate) fn expand_tag_action(action: &AutomationTagAction, mut expand: impl FnMut(&str) -> String) -> AutomationTagAction {
+    let mut one = |value: &str| Some(expand(value).trim().to_string()).filter(|value| !value.is_empty());
+    let sprint = action.sprint.as_deref().and_then(&mut one);
+    let release = action.release.as_deref().and_then(&mut one);
+    let mut list = |values: &Option<StringOrVec>| {
+        let values: Vec<String> = values.as_ref()?.as_vec().iter().filter_map(|value| one(value)).collect();
+        (!values.is_empty()).then_some(StringOrVec::List(values))
+    };
+    AutomationTagAction {
+        tags: list(&action.tags),
+        labels: list(&action.labels),
+        sprint,
+        release,
+        depends_on: list(&action.depends_on),
+        blocks: list(&action.blocks),
+        related: list(&action.related),
+    }
+}
+
+/// A custom field's value with the `${{...}}` templates in its texts filled in;
+/// numbers and booleans keep their type (DEV-2449). A text the templates leave
+/// blank becomes empty, which clears the field; in a list it is left out, and a
+/// list left without items is empty too.
+fn expand_custom_value(value: &serde_yaml_ng::Value, expand: &mut dyn FnMut(&str) -> String) -> serde_yaml_ng::Value {
+    use serde_yaml_ng::Value;
+    let emptied = |before: &Value, after: &Value| after.as_str() == Some("") && before.as_str() != Some("");
+    match value {
+        Value::String(text) => {
+            let filled = expand(text);
+            Value::String(if filled != *text && filled.trim().is_empty() { String::new() } else { filled })
+        }
+        Value::Sequence(items) => {
+            let filled: Vec<Value> = items
+                .iter()
+                .map(|item| (item, expand_custom_value(item, expand)))
+                .filter(|(item, filled)| !emptied(item, filled))
+                .map(|(_, filled)| filled)
+                .collect();
+            if filled.is_empty() && !items.is_empty() { Value::String(String::new()) } else { Value::Sequence(filled) }
+        }
+        Value::Mapping(map) => Value::Mapping(map.iter().map(|(key, value)| (key.clone(), expand_custom_value(value, expand))).collect()),
+        other => other.clone(),
+    }
+}
+
 /// Template expansion and warnings for one preview (DEV-118).
 struct PreviewContext {
     tmpl: TemplateContext,
@@ -1923,20 +1979,19 @@ fn simulate_action(
         {
             simulated.reporter = (!resolved.is_empty()).then_some(resolved);
         }
-        // `tags` wins over the `labels` alias, as on apply.
-        if let Some(values) = plan.tags.or(plan.labels) {
+        if let Some(values) = plan.tags {
             simulated.tags = normalize_tags(values);
         }
-        if let Some(map) = plan.custom_fields {
-            for (key, value) in map {
-                crate::utils::custom_fields::set_value(&mut simulated.custom_fields, key, value.clone());
-            }
+        for (key, value) in plan.custom_fields {
+            crate::utils::custom_fields::set_value(&mut simulated.custom_fields, &key, value);
         }
     }
 
-    apply_tag_actions(action, &mut simulated.tags);
+    let add = action.add.as_deref().map(|add| expand_tag_action(add, |value| preview.expand(value)));
+    let remove = action.remove.as_deref().map(|remove| expand_tag_action(remove, |value| preview.expand(value)));
+    apply_tag_actions(add.as_ref(), remove.as_ref(), &mut simulated.tags);
     let moves = crate::storage::moves::MoveResolver::new(storage.root_path.as_path());
-    for (tag_action, add) in [(action.add.as_ref(), true), (action.remove.as_ref(), false)] {
+    for (tag_action, add) in [(add.as_ref(), true), (remove.as_ref(), false)] {
         let Some(tag_action) = tag_action else {
             continue;
         };
@@ -3795,19 +3850,19 @@ fn apply_action_steps(
     let mut patch = TaskUpdate::default();
     let mut updated_tags = base.tags.clone();
     let mut custom_fields = base.custom_fields.clone();
-    let has_relationship_delta = [action.add.as_ref(), action.remove.as_ref()]
-        .into_iter()
-        .flatten()
-        .any(|action| action.depends_on.is_some() || action.blocks.is_some() || action.related.is_some());
+    let add = action.add.as_deref().map(|add| expand_tag_action(add, |value| tmpl.expand(value)));
+    let remove = action.remove.as_deref().map(|remove| expand_tag_action(remove, |value| tmpl.expand(value)));
+    let has_relationship_delta =
+        [add.as_ref(), remove.as_ref()].into_iter().flatten().any(|action| action.depends_on.is_some() || action.blocks.is_some() || action.related.is_some());
 
     let mut rejected = Vec::new();
     if let Some(set) = action.set.as_ref() {
         rejected = apply_set_action(set, current, config, storage, &mut patch, &mut updated_tags, &mut custom_fields, |value| tmpl.expand(value))?;
     }
 
-    apply_tag_actions(action, &mut updated_tags);
+    apply_tag_actions(add.as_ref(), remove.as_ref(), &mut updated_tags);
     let mut releases = base.releases.clone();
-    if let Some(add) = action.add.as_ref() {
+    if let Some(add) = add.as_ref() {
         if let Some(sprint_ref) = add.sprint.as_ref() {
             apply_sprint_action(storage, &current.id, sprint_ref, true)?;
         }
@@ -3815,7 +3870,7 @@ fn apply_action_steps(
             apply_release_change(&storage.root_path, &mut releases, reference, true);
         }
     }
-    if let Some(remove) = action.remove.as_ref() {
+    if let Some(remove) = remove.as_ref() {
         if let Some(sprint_ref) = remove.sprint.as_ref() {
             apply_sprint_action(storage, &current.id, sprint_ref, false)?;
         }
@@ -3842,10 +3897,10 @@ fn apply_action_steps(
         // Under the task's locks: moves come from what the update looked up
         // before them (DEV-815).
         next_task = Some(TaskService::update_with_relationship_delta(storage, &base.id, patch, update_context, |relationships, current| {
-            if let Some(add) = &action.add {
+            if let Some(add) = &add {
                 apply_relationship_action(Some(current), add, true, relationships);
             }
-            if let Some(remove) = &action.remove {
+            if let Some(remove) = &remove {
                 apply_relationship_action(Some(current), remove, false, relationships);
             }
         })?);
@@ -4171,7 +4226,7 @@ impl CheckedField {
 /// Assignee and reporter stay raw: checking them ([`SetPlan::check_people`])
 /// and resolving aliases such as `@me` or agent profiles is the caller's job.
 #[derive(Debug, Default)]
-pub(crate) struct SetPlan<'a> {
+pub(crate) struct SetPlan {
     pub status: Option<TaskStatus>,
     pub priority: Option<Priority>,
     pub task_type: Option<TaskType>,
@@ -4181,17 +4236,15 @@ pub(crate) struct SetPlan<'a> {
     pub effort: Option<String>,
     pub assignee: Option<String>,
     pub reporter: Option<String>,
-    /// Values from `tags`.
+    /// Values from `tags`, else from its alias `labels`/`label`.
     pub tags: Option<Vec<String>>,
-    /// Values from the `labels`/`label` alias.
-    pub labels: Option<Vec<String>>,
-    pub custom_fields: Option<&'a BTreeMap<String, serde_yaml_ng::Value>>,
+    pub custom_fields: BTreeMap<String, serde_yaml_ng::Value>,
     /// Inputs (after expansion) that did not parse.
     pub rejected: Vec<(CheckedField, String)>,
 }
 
-impl<'a> SetPlan<'a> {
-    pub(crate) fn parse(set: &'a AutomationActionSet, config: &ResolvedConfig, mut expand: impl FnMut(&str) -> String) -> Self {
+impl SetPlan {
+    pub(crate) fn parse(set: &AutomationActionSet, config: &ResolvedConfig, mut expand: impl FnMut(&str) -> String) -> Self {
         let mut plan = SetPlan::default();
         if let Some(value) = set.status.as_ref() {
             let value = expand(value);
@@ -4241,9 +4294,8 @@ impl<'a> SetPlan<'a> {
         }
         plan.assignee = set.assignee.as_deref().map(&mut expand);
         plan.reporter = set.reporter.as_deref().map(&mut expand);
-        plan.tags = set.tags.as_ref().map(StringOrVec::as_vec);
-        plan.labels = set.labels.as_ref().map(StringOrVec::as_vec);
-        plan.custom_fields = set.custom_fields.as_ref();
+        plan.tags = set.tags.as_ref().or(set.labels.as_ref()).map(|values| expand_values(values, &mut expand));
+        plan.custom_fields = set.custom_fields.iter().flatten().map(|(key, value)| (key.clone(), expand_custom_value(value, &mut expand))).collect();
         plan
     }
 
@@ -4310,15 +4362,12 @@ fn apply_set_action(
         patch.reporter = resolve_reporter_value(value, current, tasks_dir).filter(|name| takes_name(name));
     }
 
-    // `tags` wins over the `labels` alias when both are present.
-    if let Some(values) = plan.tags.or(plan.labels) {
+    if let Some(values) = plan.tags {
         *updated_tags = normalize_tags(values);
     }
 
-    if let Some(map) = plan.custom_fields {
-        for (key, value) in map {
-            crate::utils::custom_fields::set_value(custom_fields, key, value.clone());
-        }
+    for (key, value) in plan.custom_fields {
+        crate::utils::custom_fields::set_value(custom_fields, &key, value);
     }
 
     Ok(plan.rejected)
@@ -4355,9 +4404,9 @@ pub(crate) fn option_set_patch(storage: &Storage, current: &TaskDTO, config: &Re
 
 /// Add and remove the action's tags, whatever their case. An added tag stays
 /// when only another spelling of it is removed (DEV-2352).
-fn apply_tag_actions(action: &AutomationAction, tags: &mut Vec<String>) {
+fn apply_tag_actions(add: Option<&AutomationTagAction>, remove: Option<&AutomationTagAction>, tags: &mut Vec<String>) {
     let values = |action: Option<&AutomationTagAction>| normalize_tags(action.map(tag_action_values).unwrap_or_default());
-    let (added, removed) = (values(action.add.as_deref()), values(action.remove.as_deref()));
+    let (added, removed) = (values(add), values(remove));
     if added.is_empty() && removed.is_empty() {
         return;
     }

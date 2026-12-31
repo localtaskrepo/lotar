@@ -111,6 +111,19 @@ fn every_action_value_that_takes_variables_is_checked() {
     for key in ["status", "priority", "type", "title", "description", "due_date", "effort", "assignee", "reporter"] {
         assert_eq!(warnings("updated", &format!("{{ set: {{ {key}: '{bad}' }} }}")).len(), 1, "set.{key}");
     }
+    for set in [
+        format!("tags: ['a-{bad}']"),
+        format!("labels: '{bad}'"),
+        format!("custom_fields: {{ area: '{bad}' }}"),
+        format!("custom_fields: {{ area: [x, '{bad}'] }}"),
+    ] {
+        assert_eq!(warnings("updated", &format!("{{ set: {{ {set} }} }}")).len(), 1, "set.{set}");
+    }
+    for side in ["add", "remove"] {
+        for key in ["tags", "labels", "sprint", "release", "depends_on", "blocks", "related"] {
+            assert_eq!(warnings("updated", &format!("{{ {side}: {{ {key}: '{bad}' }} }}")).len(), 1, "{side}.{key}");
+        }
+    }
     for key in ["model", "effort", "provider", "prompt", "thread_name"] {
         let action = format!("{{ set: {{ assignee: '@fix' }}, agent: {{ {key}: '{bad}' }} }}");
         assert_eq!(warnings("updated", &action).len(), 1, "agent.{key}");

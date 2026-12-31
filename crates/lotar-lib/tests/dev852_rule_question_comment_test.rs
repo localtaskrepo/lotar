@@ -66,6 +66,20 @@ fn a_rule_asks_and_the_answer_applies_the_option_set() {
     assert!(!lotar(dir).stdout_ok(&["list", "--has", "question"]).contains(&id), "answered");
 }
 
+/// DEV-2449: an action's own `set` fills templates in, an answer option's does not.
+#[test]
+fn an_option_set_keeps_templates_as_written() {
+    let tf = workspace(&ASKS.replace("set: { status: Done }", "set: { tags: [\"by-${{ticket.reporter}}\"] }"));
+    let dir = tf.get_temp_path();
+    let created: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "add", "Old idea"])).unwrap();
+    let id = created["task"]["id"].as_str().unwrap().to_string();
+
+    lotar(dir).stdout_ok(&["comment", &id, "--answer", "close"]);
+    let task: Value = serde_json::from_str(&lotar(dir).stdout_ok(&["--format", "json", "show", &id])).unwrap();
+    let task = task.get("task").unwrap_or(&task);
+    assert_eq!(task["tags"], json!(["by-${{ticket.reporter}}"]), "{task}");
+}
+
 #[test]
 fn the_map_form_without_a_question_writes_a_plain_comment() {
     let tf = workspace("automation:\n  rules:\n    - on:\n        created:\n          comment: { text: 'Hello ${{ticket.id}}' }\n");

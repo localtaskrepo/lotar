@@ -1,0 +1,51 @@
+title: MCP sprint_update and release_update ignore null on text fields such as goal and label, answer ok, and the tool text doesn't say so
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T03:26:15.126506+00:00
+modified: 2026-12-31T03:27:09.234316+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2455
+description: |-
+  Found in spare pass DEV-2455, with lotar 0.18.0-next.113 in a scratch project.
+
+  An MCP client that clears a sprint's or release's text field with `null` gets `status: ok`, but the old value stays:
+
+  - `sprint_update {"sprint": 1, "goal": null}` answers `ok`; `goal: g` stays in `.tasks/@sprints/1.yml`.
+  - `release_update {"release": "1", "label": null, "notes": "new"}` answers `ok` with `changed: true`; the label stays. With only `label: null` it answers `Nothing to update`.
+  - An empty string does clear these fields (`goal`, `notes`, `overdue_after`, `label`, `plan_length`, `starts_at` of a sprint; `label`, `planned_date` of a release).
+
+  The tool text leads there: `sprint_update` says "set fields to null to clear where supported" (`crates/lotar-lib/src/mcp/server/tools/sprints.rs`), marks only the capacity and `actual_*` fields as cleared by null, and never mentions the empty string. `release_update` (`tools/releases.rs`) names the empty string, but its schema allows `null` without saying it is ignored.
+
+  REST documents "null is accepted and treated as omitted (no clear)" for sprints in `docs/openapi.json`, so this ticket keeps that behaviour and corrects the text.
+
+  ## Done when
+
+  - [ ] The `sprint_update` tool description says which fields `null` clears (`capacity_points`, `capacity_hours`, `actual_started_at`, `actual_closed_at`), that `null` leaves the other fields unchanged, and that an empty string clears the text and date fields.
+  - [ ] The `release_update` tool description says that `null` leaves a field unchanged, next to the existing line about the empty string.
+  - [ ] `docs/help/mcp-tools.md` says the same for `sprint_update` and `release_update`.
+  - [ ] A test calls both MCP tools and covers: `null` on a text field changes nothing, an empty string clears it, `null` clears a sprint's capacity. Existing tests that already cover a case can be named instead.
+  - [ ] What the tools and REST accept and save does not change.
+tags:
+- spare
+history:
+- at: 2026-12-31T03:26:18.691455+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T03:27:08.643308+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T03:27:09.234316+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

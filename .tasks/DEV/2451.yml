@@ -1,16 +1,42 @@
 title: Stats help promises --by sprints always shows membership even when a custom field sprints wins
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@review'
 created: 2026-12-31T02:49:31.525647+00:00
-modified: 2026-12-31T02:49:51.054892+00:00
+modified: 2026-12-31T03:37:47.013947+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2447
   related:
   - DEV-2447
+comments:
+- date: 2026-12-31T03:37:31.352142+00:00
+  author: claude
+  text: |-
+    The help now says `--by sprints` shows sprint membership only when no covered project declares a custom field `sprints`.
+
+    - `docs/help/stats.md`: the workaround is qualified, and says that with `--global` the declarations of all projects count.
+    - New test in `dev2447_effort_by_sprint_test.rs`, with `--global`: `DEMO` declares `sprint`, `OTHER` declares `sprints`, with distinct values. Each spelling selects its own field.
+    - The same test checks that with only `sprint` declared, `--by sprints` still shows membership.
+    - `group_key` is unchanged: it already behaved this way.
+    - No commit hash: signing is refused in this sandbox, so lotar commits the staged work when the job ends.
+    - `npm run lint` stopped at `zizmor`: `Operation not permitted` in `~/.cache/uv`. No workflow file changed.
+    - No overlap or conflict with `main`.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2447_effort_by_sprint_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: all steps passed except zizmor in lint:workflows, where the sandbox refuses the uv cache; actionlint and lint:gates passed when run separately
+    next: Review the help wording and the new test
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A134b15bb4cc0e717d2c7ebdf81d0a0531f9ebc64df7949cbf0e4d51f27315565
 description: |-
   Found reviewing DEV-2447 at `b1c0290dc`. The workaround in `docs/help/stats.md:269` can show custom field values instead of sprint numbers. This can happen with `--global` when one project declares `sprint` and another declares `sprints`.
 
@@ -18,11 +44,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Verify with both names declared and distinct values that `stats effort --by sprints` selects the plural custom field.
-  - [ ] Qualify the workaround in the help so readers know it works only when no covered project declares `sprints`.
-  - [ ] Check the example with only `sprint` declared still shows membership for `--by sprints`.
+  - [x] Verify with both names declared and distinct values that `stats effort --by sprints` selects the plural custom field.
+  - [x] Qualify the workaround in the help so readers know it works only when no covered project declares `sprints`.
+  - [x] Check the example with only `sprint` declared still shows membership for `--by sprints`.
 tags:
 - docs
+- spare
 history:
 - at: 2026-12-31T02:49:47.898478+00:00
   actor: claude
@@ -34,3 +61,40 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2447"]}'
+- at: 2026-12-31T03:24:46.647632+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-31T03:24:47.117677+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T03:27:23.970488+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T03:27:27.209739+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A134b15bb4cc0e717d2c7ebdf81d0a0531f9ebc64df7949cbf0e4d51f27315565
+- at: 2026-12-31T03:37:30.921094+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-31T03:37:47.013947+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

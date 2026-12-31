@@ -6,7 +6,7 @@ use crate::automation::types::{AutomationAction, AutomationFile, AutomationRunAc
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::services::automation_condition_names::{Scope, nearest};
-use crate::services::automation_service::{SetPlan, expand_comment};
+use crate::services::automation_service::{SetPlan, expand_comment, expand_tag_action};
 use crate::utils::fields::is_reserved_field;
 use crate::utils::text_search::typo_distance;
 use std::cell::LazyCell;
@@ -40,6 +40,9 @@ fn action_variables(action: &AutomationAction, config: &ResolvedConfig) -> BTree
     };
     if let Some(set) = action.set.as_ref() {
         SetPlan::parse(set, config, &mut read);
+    }
+    for change in [&action.add, &action.remove].into_iter().flatten() {
+        expand_tag_action(change, &mut read);
     }
     if let Some(comment) = action.comment.as_ref() {
         expand_comment(comment, &mut read);
