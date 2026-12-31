@@ -1,12 +1,60 @@
 title: 'Spare pass (2026-12-29, round 36): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T04:01:24.735315+00:00
-modified: 2026-12-31T04:07:32.674302+00:00
+modified: 2026-12-31T04:14:17.552941+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2461
+  - DEV-2462
+  - DEV-123
+comments:
+- date: 2026-12-31T04:13:53.259536+00:00
+  author: claude
+  text: |-
+    Two small bugs in how lotar reads settings found and filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2461** (Bug, Low): a wrong negative upload limit, such as `max_upload_mb: -5` in `config.yml` or in the environment variable, switches the limit off without a warning. `lotar verify` doesn't report it either.
+    - **DEV-2462** (Bug, Low): a list with a missing bracket, such as `[Todo, Done`, is saved as the status `[Todo`, and `config validate` finds no error. After such a mistake in the tag list, tickets with the intended tag are refused.
+    - **How I looked:** scratch projects, with lotar `0.18.0-next.113`.
+      - About 45 `LOTAR_*` settings, good and bad values, compared with the help.
+      - About 35 ways to write a due date: no bug.
+      - Wrong input to the REST API, and the live event stream: no bug.
+    - **Security:** no open Dependabot or code scanning alerts. `npm audit` lists 2 moderate entries, the same number as last round.
+    - **Dependencies for the monthly pass:**
+      - npm: `jsdom`, `knip`, `vue-router`, `vue-tsc`, `mermaid` 13 (major). TypeScript 7 waits in DEV-123.
+      - Rust: small updates within the allowed versions, such as `tokio` 1.55.1, `ureq` 3.6.1 and `flate2` 1.2.0. Newer major versions were not checked.
+    - **CI on main:** no failure in the latest 40 runs (5 cancelled, 2 skipped, 2 still running).
+    - **Housekeeping, left alone:** the merged branch `agent/DEV-1471` can be deleted.
+    - **Not covered:** the web UI in a browser, real Jira or GitHub sync, agent jobs, test coverage.
+
+    Filed: DEV-2461, DEV-2462
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 1 known finding, merged branch agent/DEV-1471
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+      reason: ran without error, only the first part of its report was read
+    - command: cargo deny check
+      result: passed
+    - command: npm audit
+      result: failed
+      reason: 2 moderate entries, details not read this time
+    - command: npm run lint:gates:js
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: skills security, major-upgrades, doc-drift, deslop
+      result: not_run
+      reason: checks were run directly
+    next: none here; DEV-2461 and DEV-2462 wait for the planner
+  job: job-20261231T040127.335Z-88
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A127cf759a31216e93bfc6da40a27b0b92613d209fc83a45bdcffcd644e94ed33
 description: |-
@@ -57,3 +105,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A127cf759a31216e93bfc6da40a27b0b92613d209fc83a45bdcffcd644e94ed33
+- at: 2026-12-31T04:13:12.102826+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2461"]}'
+- at: 2026-12-31T04:13:32.669330+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2462"]}'
+- at: 2026-12-31T04:13:56.370409+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-31T04:14:17.552941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

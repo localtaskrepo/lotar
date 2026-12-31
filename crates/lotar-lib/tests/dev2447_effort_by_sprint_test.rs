@@ -88,3 +88,22 @@ fn a_declared_custom_field_wins_and_the_prefix_always_means_it() {
     assert_eq!(groups(&declared, &["--by", "sprints"]), json!([["", 4.0, 1], ["#1", 3.0, 2], ["#2", 2.0, 1]]));
     assert_eq!(groups(&workspace(""), &["--by", "field:sprint"]), by_field);
 }
+
+/// DEV-2451: each spelling selects its own declared field, also when the two
+/// are declared by different projects.
+#[test]
+fn a_declared_custom_field_sprints_wins_for_the_plural() {
+    let tmp = workspace("");
+    let tasks = tmp.path().join(".tasks");
+    fs::write(tasks.join("DEMO/config.yml"), "custom_fields: [sprint]\n").unwrap();
+    let by_membership = json!([["#2", 10.0, 2], ["", 4.0, 1], ["#1", 3.0, 2]]);
+    assert_eq!(groups(&tmp, &["--by", "sprints", "--global"]), by_membership);
+
+    fs::write(tasks.join("OTHER/config.yml"), "custom_fields: [sprints]\n").unwrap();
+    let task = tasks.join("OTHER/1.yml");
+    let content = fs::read_to_string(&task).unwrap();
+    fs::write(&task, format!("{content}custom_fields:\n  sprints: Q3\n")).unwrap();
+    assert_eq!(groups(&tmp, &["--by", "sprints", "--global"]), json!([["Q3", 8.0, 1], ["", 7.0, 3]]));
+    assert_eq!(groups(&tmp, &["--by", "sprint", "--global"]), json!([["", 11.0, 3], ["W35", 4.0, 1]]));
+    assert_eq!(groups(&tmp, &["--by", "sprints"]), json!([["", 4.0, 1], ["#1", 3.0, 2], ["#2", 2.0, 1]]));
+}

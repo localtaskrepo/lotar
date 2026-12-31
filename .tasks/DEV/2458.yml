@@ -1,10 +1,10 @@
 title: 'Automation: a missing program copies the runner''s entire PATH into a ticket after lotar trust'
-status: Blocked
+status: Todo
 priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-31T03:30:49.572077+00:00
-modified: 2026-12-31T03:31:25.245772+00:00
+modified: 2026-12-31T04:19:24.828390+00:00
 relationships:
   depends_on:
   - DEV-2454
@@ -27,3 +27,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2454"]}'
+- at: 2026-12-31T04:19:24.828390+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo

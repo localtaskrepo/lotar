@@ -1,0 +1,59 @@
+title: A negative attachments.max_upload_mb such as -5 in config.yml or LOTAR_ATTACHMENTS_MAX_UPLOAD_MB turns the upload limit off without a warning
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T04:13:04.671863+00:00
+modified: 2026-12-31T04:17:28.530971+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2460
+description: |-
+  Only `-1` (unlimited), `0` (off) and positive numbers are allowed (`docs/help/environment.md`). Any other negative number is accepted in two places and means unlimited: a mistake removes the limit instead of being reported. Found in the spare pass DEV-2460, reproduced in a scratch project with lotar `0.18.0-next.113`.
+
+  ## Found
+
+  With `attachments.max_upload_mb: 1` set, a 3 MB file is refused (`Attachment too large: 3000000 bytes (max 1 MiB)`). Then:
+
+  - `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB=-5 lotar task reference add upload CC-1 big.txt` stores the file, without a warning. `=abc` does warn.
+  - `max_upload_mb: -5` written in the project's `config.yml`: the upload is stored; `lotar config validate --project CC` and `lotar verify` report no error.
+  - `lotar config set attachments.max_upload_mb -5` and `--config attachments.max_upload_mb=-5` are refused correctly.
+
+  ## Cause
+
+  `check_upload_limit` (`crates/lotar-core/src/config/field_kinds.rs`) refuses numbers below -1, but only as the field's `.check(...)` in `fields.rs`. `apply_env_overrides` (`env_overrides.rs`) uses the setter `upload_limit_mb`, which only parses the number, and validation of config files has no rule for it. `check_upload_size` (`crates/lotar-tasks/src/services/attachment_service.rs`) treats every number except 0 and positive ones as unlimited; `crates/lotar-lib/src/routes/tasks/attachments.rs` and `web_server/http.rs` read the same setting.
+
+  ## Done when
+
+  - [ ] `LOTAR_ATTACHMENTS_MAX_UPLOAD_MB=-5` is ignored with the usual warning (name, value, what is accepted), and the next layer's limit applies.
+  - [ ] `max_upload_mb` below -1 in the project, global or home config is an error in `lotar config validate` for that scope, and in `lotar verify` for the project and global config.
+  - [ ] While a config file still has such a value, uploads over the CLI and REST are not unlimited: the built-in default limit applies.
+  - [ ] `-1`, `0`, positive numbers and an unset value work as before, in every layer.
+  - [ ] Tests cover the variable, the config file and an upload over the limit, and failed before the fix.
+tags:
+- spare
+history:
+- at: 2026-12-31T04:13:33.644205+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T04:15:05.189119+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T04:15:06.346707+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T04:17:28.530971+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

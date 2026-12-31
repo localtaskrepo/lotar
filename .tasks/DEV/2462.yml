@@ -1,0 +1,67 @@
+title: 'config set and LOTAR_* lists: a list with a missing bracket or a {map} is saved as names such as ''[Todo'', and config validate passes'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T04:13:25.268870+00:00
+modified: 2026-12-31T04:19:09.566739+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2460
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A308af78277fb726a443850f817c895278deb44ef216a56224cc9e9f5b7d9a538
+description: |-
+  A list value lotar can't read as YAML or JSON is split at commas and taken literally, brackets and quotes included. Found in the spare pass DEV-2460, reproduced in scratch projects with lotar `0.18.0-next.113`.
+
+  ## Found
+
+  - `lotar config set issue.states '[Todo, Done'` answers `Successfully updated issue_states` and saves the statuses `[Todo` and `Done`.
+  - `lotar config set issue.tags '["ok"'` saves the tag `["ok"`. After that `lotar add x --tag ok` fails: `Tag 'ok' is not allowed in this project. Valid tags: ["ok".`
+  - `lotar config validate --project FF` reports no error for that config.
+  - `LOTAR_ISSUE_STATES='{a: b}' lotar add x`, and the same with `--config`, creates a ticket with the status `{a: b}`.
+  - `LOTAR_SCAN_SIGNAL_WORDS='[TODO' lotar scan --dry-run` finds no TODO comments, without a warning.
+
+  ## Cause
+
+  `parse_simple_csv` (`crates/lotar-core/src/config/operations.rs`) falls back to `split(',')` whenever YAML parsing fails. It returns a `Vec`, not a `Result`, so its callers in `field_kinds.rs` can't refuse. Check `parse_status_list_value` in the same file too. `parse_tag_properties` already refuses a value that starts with `{` and doesn't parse.
+
+  ## Done when
+
+  - [ ] For lists of names (statuses and the status roles, types, priorities, tags, default tags, members, custom fields, signal words), a value that starts with `[` or `{` and is not a readable list is refused by `config set` and `--config`, in the CLI, REST and MCP. The message names the field and shows an accepted form. Nothing is saved.
+  - [ ] The same value in a `LOTAR_*` variable is ignored with the usual warning, and the next layer's value applies.
+  - [ ] `scan.ticket_patterns` may start with `[`: a single pattern such as `[A-Z]+-\d+` still works, and one with a comma is handled as today.
+  - [ ] Comma strings (`a, b`), YAML and JSON lists, `[]` and an empty value work as before, and so does a config file that already holds such a name.
+  - [ ] `docs/help/environment.md` and `docs/help/config.md` say so where they describe list values.
+  - [ ] Tests cover `config set`, `--config` and a variable, and failed before the fix.
+tags:
+- spare
+history:
+- at: 2026-12-31T04:13:48.444296+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T04:15:17.292992+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-31T04:15:17.789799+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T04:17:36.821779+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T04:19:09.566739+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A308af78277fb726a443850f817c895278deb44ef216a56224cc9e9f5b7d9a538
