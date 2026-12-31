@@ -33,6 +33,9 @@ struct Patience {
     limit: Duration,
     /// Asked before and after each wait: `true` gives up at once.
     stop: Option<Rc<dyn Fn() -> bool>>,
+    /// `stop` cut a wait short: nothing starts any more, as the caller may
+    /// take the refused start for an answer and go on.
+    stopped: bool,
     /// When the first of the starts refused since the last successful one was
     /// refused: calls in a row share one `limit`.
     refused_since: Option<Instant>,
@@ -56,21 +59,23 @@ pub struct StartPatience {
 
 impl StartPatience {
     pub fn up_to(limit: Duration) -> Self {
-        Self::set(Some(Patience { limit, stop: None, refused_since: None }))
+        Self::set(Some(Patience { limit, stop: None, stopped: false, refused_since: None }))
     }
 
     /// [`Self::up_to`], but a start gives up within a second once `stop`
-    /// answers `true`. `stop` runs between two tries, outside any lock of
-    /// this module.
+    /// answers `true`, and every later one is refused without a try, so that
+    /// no step runs on what a refused one left out. What must still run after
+    /// a stop holds [`Self::despite_stop`] or a [`NoStartPatience`]. `stop`
+    /// runs between two tries, outside any lock of this module.
     pub fn up_to_unless(limit: Duration, stop: impl Fn() -> bool + 'static) -> Self {
-        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), refused_since: None }))
+        Self::set(Some(Patience { limit, stop: Some(Rc::new(stop)), stopped: false, refused_since: None }))
     }
 
     /// The patience this thread has, if any, with its whole limit again and
     /// without its `stop`: for what a stopped job still has to do.
     pub fn despite_stop() -> Self {
         let patience = PATIENCE.with_borrow(Clone::clone);
-        Self::set(patience.map(|patience| Patience { limit: patience.limit, stop: None, refused_since: None }))
+        Self::set(patience.map(|patience| Patience { limit: patience.limit, stop: None, stopped: false, refused_since: None }))
     }
 
     fn set(patience: Option<Patience>) -> Self {
@@ -84,9 +89,15 @@ impl Drop for StartPatience {
     }
 }
 
-/// While one lives, a refused start on this thread fails at once, whatever
-/// its [`StartPatience`]. Part of the guard of a lock that web requests or
-/// other jobs wait for. A count, as such guards drop in any order.
+/// Whether this thread's [`StartPatience`] is stopped: its waits end at once.
+pub fn stopped() -> bool {
+    PATIENCE.with_borrow(Clone::clone).is_some_and(|patience| patience.stopped || patience.stop.is_some_and(|stop| stop()))
+}
+
+/// While one lives, each start on this thread is tried once and a refused one
+/// fails at once, whatever its [`StartPatience`]. Part of the guard of a lock
+/// that web requests or other jobs wait for, and held by the cleanups of a
+/// stopped job. A count, as such guards drop in any order.
 #[must_use]
 pub struct NoStartPatience {
     /// Belongs to the thread that made it.
@@ -111,6 +122,9 @@ impl Drop for NoStartPatience {
 /// thread's [`StartPatience`] lasts. For a process another library starts,
 /// or a check before each try; others go through [`spawn`].
 pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    if NO_PATIENCE.get() == 0 && PATIENCE.with_borrow(|patience| patience.as_ref().is_some_and(|patience| patience.stopped)) {
+        return Err(std::io::ErrorKind::WouldBlock.into());
+    }
     loop {
         let result = start();
         let Some(patience) = PATIENCE.with_borrow(Clone::clone).filter(|_| NO_PATIENCE.get() == 0) else { return result };
@@ -129,7 +143,13 @@ pub fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> 
             Instant::now()
         });
         PATIENCE.set(Some(Patience { refused_since: Some(since), ..patience.clone() }));
-        let stopped = || patience.stop.as_ref().is_some_and(|stop| stop());
+        let stopped = || {
+            let stopped = patience.stop.as_ref().is_some_and(|stop| stop());
+            if stopped {
+                PATIENCE.set(Some(Patience { stopped, ..patience.clone() }));
+            }
+            stopped
+        };
         if since.elapsed() >= patience.limit || stopped() {
             return result;
         }
@@ -303,7 +323,7 @@ mod tests {
             let _end = super::StartPatience::despite_stop();
             assert_eq!(refused_start(3).1, 4);
         }
-        assert_eq!(refused_start(1).1, 1, "the stop counts again");
+        assert!(refused_start(1).0.is_err(), "the stop counts again");
     }
 
     /// DEV-2493: a command ran though its job was cancelled during the wait,
@@ -315,6 +335,30 @@ mod tests {
         let _patience = super::StartPatience::up_to_unless(Duration::from_secs(60), move || asked.replace(asked.get() + 1) > 0);
         let (result, tries) = refused_start(1);
         assert_eq!((result.unwrap_err().raw_os_error(), tries), (Some(libc::EAGAIN), 1));
+    }
+
+    /// DEV-2493: a cancelled merge took its refused look at main's commit for
+    /// an answer, and the fast-forward after it ran: a process was free again.
+    #[test]
+    fn nothing_starts_after_a_wait_the_stop_ended() {
+        let stopped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let asked = stopped.clone();
+        let _patience = super::StartPatience::up_to_unless(Duration::from_secs(60), move || asked.get());
+        stopped.set(true);
+        assert!(refused_start(0).0.is_ok(), "no wait was cut short yet");
+        assert_eq!(refused_start(1).1, 1);
+        let (result, tries) = refused_start(0);
+        assert_eq!((result.unwrap_err().kind(), tries), (std::io::ErrorKind::WouldBlock, 0));
+        {
+            let _cleanup = super::NoStartPatience::new();
+            assert_eq!(refused_start(u32::MAX).1, 1, "a cleanup tries once");
+            assert!(refused_start(0).0.is_ok());
+        }
+        {
+            let _end = super::StartPatience::despite_stop();
+            assert_eq!(refused_start(3).1, 4);
+        }
+        assert_eq!(refused_start(0).1, 0, "the stop counts again");
     }
 
     #[test]

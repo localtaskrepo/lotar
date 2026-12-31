@@ -212,6 +212,8 @@ fn complete_checkout(repo_root: &std::path::Path, worktree: &std::path::Path) ->
 /// Remove a worktree whose setup failed with `err`. Returns the error for the
 /// job log, which names a removal that failed too.
 fn remove_half_made(repo_root: &std::path::Path, worktree: &std::path::Path, err: &LoTaRError) -> LoTaRError {
+    // Also for a cancelled job, but without a wait: the next job completes it.
+    let _once = crate::utils::spawn::stopped().then(crate::utils::spawn::NoStartPatience::new);
     let removed = run_git_command(repo_root, &["worktree", "remove", "--force", &worktree.to_string_lossy()]);
     LoTaRError::ValidationError(match removed {
         Ok(()) => err.to_string(),

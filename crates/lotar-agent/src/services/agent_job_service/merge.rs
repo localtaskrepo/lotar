@@ -886,6 +886,10 @@ impl Merge<'_> {
     /// ticket files main's tip was amended with (DEV-1749).
     fn rebase(&mut self, worktree: &Path, target: &str) -> Result<(), Stop> {
         let copies = super::landing::old_copy_base(worktree, self.tasks_dir, target, "HEAD");
+        // A cancel that ended the look's wait isn't "no old copies" (DEV-2493).
+        if should_stop_job(self.job_id) {
+            return Err(Stop::Cancelled);
+        }
         let rebased = match &copies {
             Some(copy) => run_git(worktree, &["rebase", "--quiet", "--onto", target, copy]),
             None => run_git(worktree, &["rebase", "--quiet", target]),
@@ -1088,6 +1092,7 @@ impl Merge<'_> {
         let result = self.ci_wait(&target, checks);
         // The temporary branch goes, pass or fail, also when cancelled: the
         // delete doesn't stop for the cancel, only after a short limit (DEV-1098).
+        let _once = crate::utils::spawn::stopped().then(crate::utils::spawn::NoStartPatience::new);
         let mut delete = git_command(worktree);
         delete.args(["push", "--quiet", &remote, "--delete", &branch]).env("GIT_TERMINAL_PROMPT", "0");
         match run_process(None, delete.into_command(), Some(CI_DELETE_LIMIT), None) {
@@ -1509,6 +1514,7 @@ impl Merge<'_> {
         // The index before the amend: what someone else staged stays staged
         // when it fails.
         let mut staged = None;
+        let mut added_to_index = false;
         let mut amend = || -> Result<AgentResult<()>, Stop> {
             let added = when_unlocked(self.job_id, &root, INDEX_LOCK_LIMIT, || {
                 still_tip()?;
@@ -1518,12 +1524,15 @@ impl Merge<'_> {
             if let Err(err) = added {
                 return Ok(Err(err));
             }
+            added_to_index = true;
             when_unlocked(self.job_id, &root, INDEX_LOCK_LIMIT, || {
                 still_tip()?;
                 git(&root, &["commit", "--quiet", "--amend", "--no-edit", "--", &tasks]).map(|_| ())
             })
         };
         if let Err(err) = amend()? {
+            // A cancelled job doesn't leave them staged (DEV-2493).
+            let _patience = (added_to_index && crate::utils::spawn::stopped()).then(crate::utils::spawn::StartPatience::despite_stop);
             let err = err.to_string();
             let failed = format!("amending the pending `{tasks}` changes into `{}` failed", short(merged));
             // Broken signing or a full disk stops the next commit too, and a
@@ -1925,12 +1934,21 @@ fn leading_ticket(subject: &str) -> Option<TaskId> {
 }
 
 /// Fast-forward the main checkout to `branch`, waiting for another git
-/// process's `index.lock` ([`when_unlocked`]): main's commit before it.
+/// process's `index.lock` ([`when_unlocked`]): main's commit before it. A
+/// cancelled job leaves main as it is.
 pub(super) fn fast_forward(job_id: &str, root: &Path, branch: &str) -> Result<AgentResult<Option<String>>, Stop> {
-    when_unlocked(job_id, root, INDEX_LOCK_LIMIT, || {
+    let merged = when_unlocked(job_id, root, INDEX_LOCK_LIMIT, || {
         let before = rev_parse(root, "HEAD");
+        // Asked after the look at main, whose wait the cancel may have ended (DEV-2493).
+        if should_stop_job(job_id) {
+            return Ok(Err(Stop::Cancelled));
+        }
         git(root, &["merge", "--ff-only", "--quiet", branch])?;
-        Ok(before)
+        Ok(Ok(before))
+    })?;
+    Ok(match merged {
+        Ok(before) => Ok(before?),
+        Err(err) => Err(err),
     })
 }
 

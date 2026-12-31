@@ -148,7 +148,11 @@ impl Merge<'_> {
             let mut output = NamedTickets::new(worktree, self.changes(target, &group));
             let ran = self.run_on_group(worktree, (head, &checked), checks, &mut output);
             // Also after a cancel: the worktree goes back to its branch.
-            let back = self.end_group(worktree);
+            let back = {
+                // Tried once then: the ticket's next merge makes up for it.
+                let _once = crate::utils::spawn::stopped().then(crate::utils::spawn::NoStartPatience::new);
+                self.end_group(worktree)
+            };
             match (ran, back) {
                 // A failure for the network or the load isn't the group's (DEV-2286, DEV-2312).
                 (Err(Stop::HandOff(why)), Ok(())) if !self.wait_stop => {

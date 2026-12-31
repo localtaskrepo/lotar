@@ -551,6 +551,8 @@ impl Drop for RunningJobSlot<'_> {
         // All process/output teardown and context writes precede ownership transfer.
         // Keep this slot counted while cancellation automation schedules a successor.
         finalize_cancelled_job(self.job_id);
+        // The rest runs for a cancelled job too, without a wait (DEV-2493).
+        let _once = should_stop_job(self.job_id).then(crate::utils::spawn::NoStartPatience::new);
         // A job that ended before its runner launched leaves the queue (DEV-964).
         let unlaunched = JOB_REGISTRY.lock().ok().and_then(|mut registry| registry.jobs.get_mut(self.job_id)?.queue_entry.take());
         if let Some(entry) = unlaunched {

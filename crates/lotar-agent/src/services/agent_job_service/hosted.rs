@@ -569,6 +569,8 @@ impl Hosted {
     /// later job continues there).
     pub fn close(&mut self) {
         if let Some(mut bridge) = self.bridge.take() {
+            // Also for a cancelled job, but without a wait (DEV-2493).
+            let _once = crate::utils::spawn::stopped().then(crate::utils::spawn::NoStartPatience::new);
             bridge.close(&self.ssh);
         }
     }

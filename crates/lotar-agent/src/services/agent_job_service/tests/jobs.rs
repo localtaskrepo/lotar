@@ -456,11 +456,12 @@ fn a_cancelled_jobs_end_rules_still_wait_for_a_free_process() {
     assert!(ran.exists(), "the rule's command ran once a process was free");
 }
 
-/// DEV-2493: a merge cancelled while its rebase waited to start began a new
-/// 10-minute wait to abort the rebase that never ran.
-#[test]
+/// Runs a merge of a branch that needs a rebase onto main, refuses every
+/// start after the git call that ends in `last(main's commit)`, and cancels
+/// the merge while it waits. `lift`: processes are free again right then, not
+/// once the job has ended. Returns the git calls after that one.
 #[cfg(target_os = "macos")]
-fn a_merge_cancelled_before_its_rebase_started_frees_its_slot() {
+fn git_calls_of_a_merge_cancelled_after(last: impl Fn(&str) -> String, lift: bool) -> Vec<String> {
     use std::os::unix::fs::PermissionsExt;
     let tmp = tempdir().unwrap();
     let main = tmp.path().join("main");
@@ -490,16 +491,17 @@ fn a_merge_cancelled_before_its_rebase_started_frees_its_slot() {
     fs::write(main.join("other.txt"), "other").unwrap();
     commit("other");
 
-    // A git that stops in the last call before the rebase, which looks
-    // for old copies of main's commits on the branch, until `go` exists.
+    let branch = rev_parse(&main, "refs/heads/agent/AJB-1").unwrap();
+
+    // A git that stops in that call until `go` exists.
     let (bin, calls, go) = (tmp.path().join("bin"), tmp.path().join("calls"), tmp.path().join("go"));
     fs::create_dir(&bin).unwrap();
     let path = std::env::var("PATH").unwrap();
-    let before_rebase = format!("{}..HEAD", rev_parse(&main, "HEAD").unwrap());
+    let last = last(&rev_parse(&main, "HEAD").unwrap());
     fs::write(
         bin.join("git"),
         format!(
-            "#!/bin/sh\necho \"$*\" >> '{calls}'\ncase \"$*\" in\n  *' {before_rebase}') while [ ! -e '{go}' ]; do sleep 0.05; done;;\nesac\nPATH='{path}' exec git \"$@\"\n",
+            "#!/bin/sh\necho \"$*\" >> '{calls}'\ncase \"$*\" in\n  *' {last}') while [ ! -e '{go}' ]; do sleep 0.05; done;;\nesac\nPATH='{path}' exec git \"$@\"\n",
             calls = calls.display(),
             go = go.display()
         ),
@@ -518,7 +520,7 @@ fn a_merge_cancelled_before_its_rebase_started_frees_its_slot() {
     let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
     let last_call = || fs::read_to_string(&calls).unwrap_or_default().lines().last().unwrap_or_default().to_string();
     let deadline = Instant::now() + Duration::from_secs(15);
-    while !last_call().ends_with(&before_rebase) {
+    while !last_call().ends_with(&last) {
         assert!(
             Instant::now() < deadline,
             "{:?} {:?} {:?}",
@@ -531,13 +533,76 @@ fn a_merge_cancelled_before_its_rebase_started_frees_its_slot() {
     let before = set_process_limit(1);
     fs::write(&go, "").unwrap();
     thread::sleep(Duration::from_secs(2));
-    assert_eq!(AgentJobService::queue_stats().running, 1, "the rebase waits for a free process");
+    assert_eq!(AgentJobService::queue_stats().running, 1, "the next git call waits for a free process");
     AgentJobService::cancel_job(&job.id).unwrap();
+    if lift {
+        set_process_limit(before);
+    }
     let freed = slot_is_free_within(Duration::from_secs(20));
     set_process_limit(before);
     assert!(freed, "the cancelled merge still holds its slot");
-    assert!(last_call().ends_with(&before_rebase), "git ran after the cancel: {}", last_call());
     assert_eq!(AgentJobService::get_job(&job.id).unwrap().status, "cancelled");
+    let calls = fs::read_to_string(&calls).unwrap();
+    assert_eq!(rev_parse(&main, "refs/heads/agent/AJB-1").unwrap(), branch, "the branch moved: {calls}");
+    calls.lines().skip_while(|call| !call.ends_with(&last)).skip(1).map(str::to_string).collect()
+}
+
+/// DEV-2493: a merge cancelled while its rebase waited to start began a new
+/// 10-minute wait to abort the rebase that never ran.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_merge_cancelled_before_its_rebase_started_frees_its_slot() {
+    // The last call before the rebase looks for old copies of main's commits
+    // on the branch.
+    let calls = git_calls_of_a_merge_cancelled_after(|main| format!("{main}..HEAD"), false);
+    assert!(calls.is_empty(), "git ran after the cancel: {calls:?}");
+}
+
+/// DEV-2493: the cancel ended the wait of the look for old copies, which then
+/// counted as none found, and the rebase ran as a process was free again.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_merge_cancelled_before_its_rebase_does_not_rebase_once_a_process_is_free() {
+    let calls = git_calls_of_a_merge_cancelled_after(|main| format!("HEAD..{main}"), true);
+    assert!(!calls.iter().any(|call| call.contains("rebase")), "the cancelled merge rebased: {calls:?}");
+}
+
+/// DEV-2493: the cancel ended the wait of the look at main's commit, and the
+/// fast-forward after it ran as a process was free again.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_merge_cancelled_before_its_fast_forward_leaves_main_alone() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    git_ok(root, &["init", "--quiet"]);
+    let commit = |message: &str| {
+        let config = ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
+        git_ok(root, &[&config[..], &["commit", "--quiet", "--allow-empty", "-m", message]].concat());
+    };
+    commit("init");
+    git_ok(root, &["checkout", "--quiet", "-b", "agent/AJB-1"]);
+    commit("AJB-1 Merge me");
+    git_ok(root, &["checkout", "--quiet", "-"]);
+    let main = rev_parse(root, "HEAD");
+    JOB_REGISTRY.lock().unwrap().jobs.insert("job-ff".to_string(), super::unit_job_state("job-ff"));
+
+    let before = set_process_limit(1);
+    let asked = std::cell::Cell::new(0);
+    // Cancelled during the wait, as a process is free again.
+    let cancelled = move || {
+        asked.set(asked.get() + 1);
+        if asked.get() == 2 {
+            JOB_REGISTRY.lock().unwrap().jobs.get_mut("job-ff").unwrap().record.status = crate::services::agent_job_service::AgentJobStatus::Cancelled;
+            set_process_limit(before);
+        }
+        asked.get() > 1
+    };
+    let patience = crate::utils::spawn::StartPatience::up_to_unless(PATIENT, cancelled);
+    let merged = super::merge::fast_forward("job-ff", root, "agent/AJB-1");
+    drop(patience);
+    set_process_limit(before);
+    assert_eq!(rev_parse(root, "HEAD"), main, "the cancelled merge moved main: {merged:?}");
+    assert!(matches!(merged, Err(super::merge::Stop::Cancelled)), "{merged:?}");
 }
 
 /// DEV-1091: a job in this process's queue whose provider is full and
