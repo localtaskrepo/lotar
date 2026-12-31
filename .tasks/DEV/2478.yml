@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:39:09.694748+00:00
-modified: 2026-12-31T08:14:58.694957+00:00
+modified: 2026-12-31T08:37:29.528534+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2473
   - DEV-2479
   - DEV-2485
+  - DEV-2484
 comments:
 - date: 2026-12-31T07:35:45.289245+00:00
   author: claude
@@ -74,6 +75,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2478` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/task/show.rs`; lotar aborted the rebase, `agent/DEV-2478` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-31T08:37:21.113751+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed.
+
+    - **Conflict:** `show.rs` clashed with `lotar show --fields` (DEV-2484), which moved the field lines into their own function. The changes were independent, so both are kept.
+    - **Checks:** CI passed on `3fb0469c4`, the rebased commit. `main` hadn't moved, so it landed without another rebase.
+    - **After CI:** I only added pending `.tasks` files (tickets and screenshots, also other tickets') to the commit, now `87a24340a`. The code is the same as CI checked.
+    - **Trust:** not needed, no rules or config changed.
+    - The temporary CI branch `merge/DEV-2478` is deleted. The fix and review comments leave no follow-up work.
+  report:
+    commits:
+    - hash: 87a24340a
+      what: DEV-2478 shorter attachment names in lotar show, with pending ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52929719902'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52929719902'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52929719902'
+  job: job-20261231T081425.368Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad536494921662ccf42740fd4edeb21f07f302b66c592d52c231c7a9ce90bbe8f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac543aa89df673cdcb27ae5a176d77fba23a22b7df46a1bd03bbe478303a23590
@@ -101,6 +127,7 @@ description: |-
   - [x] Settled while building: the one-line comments of `--brief` stay as today (cut at 200 characters), because the closing line would be longer than what it saves. Each shortened description or comment gets its own closing line, since the command for its exact text differs. Reference-style links (`[a][x]`) stay as written.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-31T05:39:14.593062+00:00
   actor: claude
@@ -181,4 +208,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf543611437f38564357ea4008e580e3128335e3a8b93e5e8decffbc5ff06195
+- at: 2026-12-31T08:37:21.615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2484"]}'
+- at: 2026-12-31T08:37:29.528534+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

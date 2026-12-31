@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { computed, onUnmounted, ref, type Ref } from 'vue'
 import { api } from '../../api/client'
 import type { SprintAssignmentRequest, TaskDTO } from '../../api/types'
 import { showToast } from '../../components/toast'
@@ -6,7 +6,6 @@ import { errorMessage } from '../../utils/errors'
 import { canHoldTask, folderOfTasks, recordId } from '../../utils/recordFolders'
 import { normalizeSprintMembership } from '../../utils/sprintPlanning'
 import type { ColKey } from '../useColumns'
-import { useCopyModifier } from '../useCopyModifier'
 import { notifySprintAssignment } from './sprintAssignment'
 import type { useReorderHint } from './useReorderHint'
 import type { useSprintTaskLists } from './useSprintTaskLists'
@@ -14,8 +13,13 @@ import type { useSprintWindow } from './useSprintWindow'
 
 interface MutationOptions {
     silent?: boolean
-    forceSingle?: boolean
 }
+
+/**
+ * Whether a drag copies: its own event says which keys are held. Browsers send no key events
+ * during a native drag, so a state kept from earlier would miss a released key.
+ */
+const isCopyDrag = (event: DragEvent) => event.altKey || event.ctrlKey || event.metaKey
 
 /** Dragging tasks between the lists (move, or copy with the modifier) and within a manually ordered one. */
 export function useSprintDragDrop(options: {
@@ -40,13 +44,6 @@ export function useSprintDragDrop(options: {
         applyTaskOrder,
     } = options.lists
     const { showReorderHint, hideReorderHint } = options.hint
-    const {
-        copyModifierActive,
-        resolveCopyModifier,
-        resetCopyModifier,
-        bindCopyModifierListeners,
-        unbindCopyModifierListeners,
-    } = useCopyModifier()
 
     const draggingTaskId = ref<string | null>(null)
     const draggingSourceSprint = ref<number | null>(null)
@@ -106,7 +103,7 @@ export function useSprintDragDrop(options: {
         }
         const task = draggingTaskId.value
         const source = draggingSourceSprint.value
-        const copyMode = resolveCopyModifier(event)
+        const copyMode = isCopyDrag(event)
         const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
         const position = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
         rowMarker.value = null
@@ -165,7 +162,7 @@ export function useSprintDragDrop(options: {
     async function assignTasksToSprint(
         taskIds: string[],
         sprintId: number,
-        options: MutationOptions = {},
+        options: MutationOptions & { forceSingle: boolean },
     ): Promise<boolean> {
         if (!taskIds.length) return false
         const targetMeta = sprintLookup.value[sprintId]
@@ -179,13 +176,12 @@ export function useSprintDragDrop(options: {
             return false
         }
 
-        const forceSingle = options.forceSingle ?? !copyModifierActive.value
         const payload: SprintAssignmentRequest = {
             tasks: [...taskIds],
             cleanup_missing: true,
             sprint: sprintId,
         }
-        if (forceSingle) {
+        if (options.forceSingle) {
             payload.force_single = true
         }
         if (allowClosed.value) payload.allow_closed = true
@@ -262,7 +258,6 @@ export function useSprintDragDrop(options: {
             event.preventDefault()
             return
         }
-        resolveCopyModifier(event)
         draggingTaskId.value = taskId
         draggingSourceSprint.value = sourceSprint
         if (!isContainerManual(sourceSprint)) showReorderHint(event, sourceSprint)
@@ -279,7 +274,6 @@ export function useSprintDragDrop(options: {
         draggingSourceSprint.value = null
         hoverSprintId.value = null
         hoverBacklog.value = false
-        resetCopyModifier()
     }
 
     function onSprintDragEnter(_event: DragEvent, id: number) {
@@ -298,7 +292,7 @@ export function useSprintDragDrop(options: {
         if (!draggingTaskId.value || !canHoldTask(id, draggingTaskId.value)) return
         event.preventDefault()
         if (event.dataTransfer) {
-            const copyMode = resolveCopyModifier(event)
+            const copyMode = isCopyDrag(event)
             event.dataTransfer.dropEffect = copyMode ? 'copy' : 'move'
         }
     }
@@ -311,10 +305,9 @@ export function useSprintDragDrop(options: {
         }
         hideReorderHint()
         if (!draggingTaskId.value) return
-        resolveCopyModifier(event)
         const taskId = draggingTaskId.value
         const source = draggingSourceSprint.value
-        const copyMode = resolveCopyModifier(event)
+        const copyMode = isCopyDrag(event)
         hoverSprintId.value = null
         if (!canHoldTask(id, taskId)) {
             onTaskDragEnd()
@@ -375,7 +368,7 @@ export function useSprintDragDrop(options: {
 
     function onBacklogDragEnter(event: DragEvent) {
         if (!draggingTaskId.value) return
-        const copyMode = resolveCopyModifier(event)
+        const copyMode = isCopyDrag(event)
         hoverBacklog.value = !copyMode
         if (event.dataTransfer) {
             event.dataTransfer.dropEffect = copyMode ? 'none' : 'move'
@@ -390,7 +383,7 @@ export function useSprintDragDrop(options: {
         if (!draggingTaskId.value) return
         event.preventDefault()
         if (event.dataTransfer) {
-            const copyMode = resolveCopyModifier(event)
+            const copyMode = isCopyDrag(event)
             hoverBacklog.value = !copyMode
             event.dataTransfer.dropEffect = copyMode ? 'none' : 'move'
         }
@@ -404,9 +397,8 @@ export function useSprintDragDrop(options: {
         }
         hideReorderHint()
         if (!draggingTaskId.value) return
-        resolveCopyModifier(event)
         const taskId = draggingTaskId.value
-        const copyMode = resolveCopyModifier(event)
+        const copyMode = isCopyDrag(event)
         hoverBacklog.value = false
         if (copyMode) {
             showToast('Release the copy modifier to move a task back to the backlog.')
@@ -455,10 +447,8 @@ export function useSprintDragDrop(options: {
         return succeeded
     }
 
-    onMounted(bindCopyModifierListeners)
     onUnmounted(() => {
         disposed = true
-        unbindCopyModifierListeners()
     })
 
     return {

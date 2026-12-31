@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2026-12-31T06:17:38.352872+00:00
-modified: 2026-12-31T08:13:40.363553+00:00
+modified: 2026-12-31T08:37:21.615288+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-2476
   - DEV-2474
   - DEV-2483
+  - DEV-2478
 comments:
 - date: 2026-12-31T06:32:24.310171+00:00
   author: automation
@@ -334,4 +335,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2483"]}'
+- at: 2026-12-31T08:37:21.615288+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2478"]}'
 fix_provider: claude

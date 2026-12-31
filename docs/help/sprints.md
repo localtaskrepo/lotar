@@ -172,13 +172,17 @@ backlog metadata file or the existing numeric sprint file; it does not rewrite
 task YAML, task timestamps, history, or sprint membership. Self/adjacent no-ops
 leave the order file unchanged as well.
 
-Dragging between containers retains the existing move/copy and closed-sprint
-rules. If the destination is automatically sorted, only membership changes and
-the selected field sort determines the displayed position. In a Manual
-destination, a drop on a row moves membership first, then places the task
-relative to that row; a placement failure is reported separately if membership
-already moved. Closed sprint reordering requires `--allow-closed` or the UI's
-existing allow-closed setting.
+Dragging a task to another sprint moves it. With Alt (Option), Ctrl or Cmd held
+it is copied: it stays in its sprint and joins the other one too. The keys held at
+the drop count, so a key released before the drop still moves the task. A drop on
+the backlog, or within the same Manual list, needs these keys released.
+
+The closed-sprint rules apply to drags too. If the destination is automatically
+sorted, only membership changes and the selected field sort determines the
+displayed position. In a Manual destination, a drop on a row moves membership
+first, then places the task relative to that row; a placement failure is
+reported separately if membership already moved. Closed sprint reordering
+requires `--allow-closed` or the UI's existing allow-closed setting.
 
 REST `GET /api/sprints/backlog/order` reads the full active backlog sequence.
 `POST /api/sprints/order` and MCP `sprint_reorder` accept `task`, optional

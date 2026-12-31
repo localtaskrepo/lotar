@@ -147,6 +147,7 @@ vi.mock('../composables/useSprintAnalytics', () => ({
     }),
 }))
 
+import { showToast } from '../components/toast'
 import SprintsList from '../pages/SprintsList.vue'
 import { registerAgentsFeature } from './agentsFeature'
 
@@ -194,6 +195,23 @@ function sprintResponse(overrides: Partial<any> = {}) {
 async function dispatchWithMeta(element: Element, type: string) {
     element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, metaKey: true }))
     await nextTick()
+}
+
+/** Drags over `target` with the copy key held, then releases the key, as each drag event reports it, and drops. */
+async function dropAfterReleasedModifier(source: Element, target: Element) {
+    source.dispatchEvent(new MouseEvent('dragstart', { bubbles: true, cancelable: true }))
+    for (const [type, altKey] of [
+        ['dragenter', true],
+        ['dragover', true],
+        ['dragover', false],
+        ['drop', false],
+    ] as const) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, altKey })
+        Object.defineProperty(event, 'dataTransfer', { value: { dropEffect: 'none' } })
+        target.dispatchEvent(event)
+        await nextTick()
+    }
+    await flushPromises()
 }
 
 describe('SprintsList no-op drop guards (DEV-102)', () => {
@@ -339,6 +357,78 @@ describe('SprintsList no-op drop guards (DEV-102)', () => {
         expect(api.sprintAdd.mock.calls[0]![0].force_single).toBeUndefined()
         // Copy mode never removes the source membership.
         expect(api.sprintRemove).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('copies when the modifier is pressed during the drag and held at the drop', async () => {
+        const wrapper = await mountSettled()
+
+        await wrapper.find('tr.task-row[data-task-id="PRJ-001"]').trigger('dragstart')
+        await dispatchWithMeta(wrapper.find('[data-sprint-id="2"]').element, 'drop')
+        await flushPromises()
+
+        expect(api.sprintAdd).toHaveBeenCalledTimes(1)
+        expect(api.sprintAdd.mock.calls[0]![0].force_single).toBeUndefined()
+        expect(api.sprintRemove).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('moves to another sprint when the modifier is released before the drop (DEV-2490)', async () => {
+        const wrapper = await mountSettled()
+        api.sprintAdd.mockResolvedValueOnce(sprintResponse({ sprint_id: 2, modified: ['PRJ-001'] }))
+
+        await dropAfterReleasedModifier(
+            wrapper.find('tr.task-row[data-task-id="PRJ-001"]').element,
+            wrapper.find('[data-sprint-id="2"]').element,
+        )
+
+        expect(api.sprintAdd).toHaveBeenCalledTimes(1)
+        expect(api.sprintAdd.mock.calls[0]![0]).toMatchObject({ tasks: ['PRJ-001'], sprint: 2, force_single: true })
+        expect(api.sprintRemove.mock.calls[0]![0]).toMatchObject({ tasks: ['PRJ-001'], sprint: 1 })
+        wrapper.unmount()
+    })
+
+    it('moves to the backlog when the modifier is released before the drop (DEV-2490)', async () => {
+        const wrapper = await mountSettled()
+        vi.mocked(showToast).mockClear()
+
+        await dropAfterReleasedModifier(
+            wrapper.find('tr.task-row[data-task-id="PRJ-001"]').element,
+            wrapper.find('#backlog').element,
+        )
+
+        expect(api.sprintRemove).toHaveBeenCalledTimes(1)
+        expect(api.sprintRemove.mock.calls[0]![0]).toMatchObject({ tasks: ['PRJ-001'], sprint: 1 })
+        expect(showToast).not.toHaveBeenCalledWith(expect.stringContaining('Release the copy modifier'))
+        wrapper.unmount()
+    })
+
+    it('reorders a manual list when the modifier is released before the drop (DEV-2490)', async () => {
+        api.listTasks.mockResolvedValue({
+            status: 'ok',
+            count: 2,
+            total: 2,
+            limit: 1000,
+            offset: 0,
+            tasks: [makeTask('PRJ-001', [1]), makeTask('PRJ-002', [1])],
+        })
+        const wrapper = await mountSettled()
+        await wrapper.find('[data-sprint-id="1"] [data-testid="sprint-manual-order"]').trigger('click')
+        api.reorderTasks.mockClear()
+        vi.mocked(showToast).mockClear()
+
+        // Entering through the list's edge, the first drag events reach the sprint, not a row.
+        const source = wrapper.find('tr.task-row[data-task-id="PRJ-001"]').element
+        const section = wrapper.find('[data-sprint-id="1"]').element
+        source.dispatchEvent(new MouseEvent('dragstart', { bubbles: true, cancelable: true }))
+        const over = new MouseEvent('dragover', { bubbles: true, cancelable: true, altKey: true })
+        Object.defineProperty(over, 'dataTransfer', { value: { dropEffect: 'none' } })
+        section.dispatchEvent(over)
+        await wrapper.find('tr.task-row[data-task-id="PRJ-002"]').trigger('drop')
+        await flushPromises()
+
+        expect(api.reorderTasks).toHaveBeenCalledTimes(1)
+        expect(showToast).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 

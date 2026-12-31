@@ -173,16 +173,6 @@ vi.mock('../composables/useSprintAnalytics', () => ({
     }),
 }))
 
-vi.mock('../composables/useCopyModifier', () => ({
-    useCopyModifier: () => ({
-        copyModifierActive: ref(false),
-        resolveCopyModifier: vi.fn(() => false),
-        resetCopyModifier: vi.fn(),
-        bindCopyModifierListeners: vi.fn(),
-        unbindCopyModifierListeners: vi.fn(),
-    }),
-}))
-
 import SprintsList from '../pages/SprintsList.vue'
 import { api } from '../api/client'
 

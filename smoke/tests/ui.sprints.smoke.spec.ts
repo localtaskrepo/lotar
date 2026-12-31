@@ -294,6 +294,63 @@ describe.concurrent('UI sprints smoke scenarios', () => {
         }
     });
 
+    it('moves the task when the copy modifier is released before the drop', async () => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            await workspace.runLotar(['sprint', 'create', '--label', 'Move Alpha']);
+            await workspace.runLotar(['sprint', 'create', '--label', 'Move Beta']);
+            const task = await workspace.addTask('Released key task', { args: ['--project', 'WEB'] });
+            await workspace.runLotar(['sprint', 'add', task.id, '--sprint', '1']);
+
+            const server = await startLotarServer(workspace);
+
+            try {
+                await withPage(server.url, async (page) => {
+                    // Browsers send no key events during a native drag; Playwright does, so keep them from the page.
+                    await page.addInitScript(() => {
+                        for (const type of ['keydown', 'keyup']) {
+                            window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+                        }
+                    });
+                    await page.goto(`${server.url}/sprints`);
+                    const row = page.locator(`[data-sprint-id="1"] tr.task-row[data-task-id="${task.id}"]`);
+                    const target = page.locator('[data-sprint-id="2"]');
+                    await row.waitFor({ timeout: 15_000 });
+                    await target.scrollIntoViewIfNeeded();
+
+                    // A real drag: the browser puts the held keys on each drag event.
+                    await row.hover();
+                    await page.mouse.down();
+                    await target.hover();
+                    await page.keyboard.down('Alt');
+                    // The first move over an element is its `dragenter`, the next one a `dragover`.
+                    await target.hover({ position: { x: 20, y: 20 } });
+                    await target.hover({ position: { x: 30, y: 20 } });
+                    await page.keyboard.up('Alt');
+                    await target.hover({ position: { x: 40, y: 20 } });
+                    await page.mouse.up();
+
+                    const memberships = await pollUntil(
+                        async () => {
+                            const [source, moved] = await Promise.all([
+                                readSprintMembership(workspace, '1'),
+                                readSprintMembership(workspace, '2'),
+                            ]);
+                            return { source, moved };
+                        },
+                        ({ source, moved }) => moved.includes(task.id) && !source.includes(task.id),
+                    );
+                    expect(memberships).toEqual({ source: [], moved: [task.id] });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('keeps sprint board in sync when sprint membership changes via the task panel', async () => {
         const workspace = await SmokeWorkspace.create();
 
