@@ -1,11 +1,11 @@
 title: An agent start refused at the process limit (os error 35) still fails the job at once
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T07:18:40.735670+00:00
-modified: 2026-12-31T07:20:40.348554+00:00
+modified: 2026-12-31T08:13:43.939829+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -48,3 +48,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2486"]}'
+- at: 2026-12-31T08:13:43.939829+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

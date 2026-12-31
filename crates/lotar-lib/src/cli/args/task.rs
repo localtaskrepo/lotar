@@ -915,16 +915,20 @@ pub struct TaskShowArgs {
     pub ids: Vec<String>,
     /// Each comment as one line, cut at 200 characters, and no history
     /// (DEV-884): the form agents read a ticket in. With --last, the newest N
-    /// comments stay in full
+    /// comments stay in full. More than 5 attachments are one line, and more
+    /// than 5 attachment links in a text print as their captions; a line then
+    /// names the commands for the names and the exact text
     #[arg(long, conflicts_with = "comment")]
     pub brief: bool,
     /// Print only these comments (the `#N` of `lotar show`) in full, as in 3,5-7.
     /// A range may run past the last comment: it fails only when it holds none.
-    /// Takes one ID, without --brief or --last
+    /// Takes one ID, without --brief or --last. More than 5 attachment links in
+    /// a comment print as their captions, as with --brief
     #[arg(long, value_name = "N[,N-M...]", value_parser = parse_comment_numbers, conflicts_with = "last")]
     pub comment: Option<CommentNumbers>,
     /// Print only the newest N comments in full, of each ID; with --brief, the
-    /// rest of the ticket too
+    /// rest of the ticket too. More than 5 attachment links in a comment print
+    /// as their captions, as with --brief
     #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
     pub last: Option<usize>,
     /// Print only the title and the field lines (status, assignee, tags, dates,

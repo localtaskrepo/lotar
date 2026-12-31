@@ -6,7 +6,7 @@ use crate::storage::task::Task;
 use crate::storage::{DeletionFilter, TaskFilter};
 use crate::types::ReferenceEntry;
 use crate::utils::time;
-use pulldown_cmark::{Event, Options, Parser, Tag};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -656,13 +656,66 @@ fn task_texts(task: &Task) -> impl Iterator<Item = &str> {
     task.description.as_deref().into_iter().chain(comments)
 }
 
+/// The Markdown syntax in which attachment links are looked for.
+const LINK_SYNTAX: Options = Options::ENABLE_TABLES.union(Options::ENABLE_FOOTNOTES);
+
+/// `text` with each `[caption](attachment:<name>)`, picture or not, as
+/// `[caption]`, and how many there were; `None` for `keep` links or fewer
+/// (DEV-2478). A name in code, prose or a link definition stays.
+pub fn shorten_attachment_links(text: &str, keep: usize) -> Option<(String, usize)> {
+    if text.matches("attachment:").count() <= keep {
+        return None;
+    }
+    // What to leave out, and the links and pictures the event is in: where the
+    // caption ends so far, and whether to shorten it.
+    let mut cuts = Vec::new();
+    let mut open: Vec<(usize, bool)> = Vec::new();
+    let mut count = 0;
+    for (event, range) in Parser::new_ext(text, LINK_SYNTAX).into_offset_iter() {
+        match event {
+            Event::Start(Tag::Link { link_type, dest_url, .. } | Tag::Image { link_type, dest_url, .. }) => {
+                let caption = range.start + if text[range.start..].starts_with('!') { 2 } else { 1 };
+                open.push((caption, link_type == LinkType::Inline && dest_url.starts_with("attachment:")));
+                continue;
+            }
+            Event::End(TagEnd::Link | TagEnd::Image) => {
+                if let Some((caption_end, true)) = open.pop()
+                    && let Some(bracket) = text[caption_end..range.end].find(']')
+                {
+                    count += 1;
+                    if text[range.start..].starts_with('!') {
+                        cuts.push(range.start..range.start + 1);
+                    }
+                    cuts.push(caption_end + bracket + 1..range.end);
+                }
+            }
+            _ => {}
+        }
+        if let Some((caption_end, _)) = open.last_mut() {
+            *caption_end = range.end.max(*caption_end);
+        }
+    }
+    if count <= keep {
+        return None;
+    }
+    cuts.sort_unstable_by_key(|cut| cut.start);
+    let mut short = String::with_capacity(text.len());
+    let mut from = 0;
+    for cut in cuts {
+        short.push_str(&text[from..cut.start]);
+        from = cut.end;
+    }
+    short.push_str(&text[from..]);
+    Some((short, count))
+}
+
 /// Whether `text` has a Markdown link or picture to `attachment:<name>` with
 /// a name `is_target` accepts. As in the web UI, a name in prose or code is
 /// no link.
 fn links_attachment(text: &str, is_target: impl Fn(&str) -> bool) -> bool {
     // Most texts link nothing; don't parse those.
     text.contains("attachment")
-        && Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES).any(|event| match event {
+        && Parser::new_ext(text, LINK_SYNTAX).any(|event| match event {
             Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => dest_url.strip_prefix("attachment:").is_some_and(&is_target),
             _ => false,
         })

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T05:39:09.694748+00:00
-modified: 2026-12-31T07:39:41.916722+00:00
+modified: 2026-12-31T08:14:58.694957+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -68,9 +68,16 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261231T073559.239Z-26
+- date: 2026-12-31T08:14:53.793543+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2478` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/task/show.rs`; lotar aborted the rebase, `agent/DEV-2478` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad536494921662ccf42740fd4edeb21f07f302b66c592d52c231c7a9ce90bbe8f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac543aa89df673cdcb27ae5a176d77fba23a22b7df46a1bd03bbe478303a23590
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf543611437f38564357ea4008e580e3128335e3a8b93e5e8decffbc5ff06195
 description: |-
   A UI ticket carries a full screenshot set, often over 100 files, and `lotar show` prints each stored name with its 32-character hash: once under References, and again as a link in the comment that shows it. Agents pay for this in every read, and some filter it out with `grep -v attachment`, which also drops the text on those lines.
 
@@ -169,4 +176,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-31T08:14:58.694957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf543611437f38564357ea4008e580e3128335e3a8b93e5e8decffbc5ff06195
 fix_provider: claude

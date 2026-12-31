@@ -1,16 +1,74 @@
 title: A queue worker started from an agent's shell keeps the agent's lower process limit
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T07:14:54.553263+00:00
-modified: 2026-12-31T08:00:37.606542+00:00
+modified: 2026-12-31T08:25:48.221098+00:00
 relationships:
   related:
   - DEV-2486
+comments:
+- date: 2026-12-31T08:13:54.733842+00:00
+  author: claude
+  text: |-
+    **The queue worker and `lotar serve` now raise their process limit at start to the highest one allowed, so a worker started from an agent's shell no longer stops at 3000.**
+
+    - **Reproduced:** without the fix, a worker and a server started from a shell with a lower limit passed it on to the commands they started.
+    - **Fix:** new `crates/lotar-core/src/utils/process_limit.rs`, called at the start of `lotar agent worker` and `lotar serve`. It applies on macOS and Linux and changes only the soft limit. If the system refuses, the limit stays as it was.
+    - **Ticket's check, run by hand:** shell at 3000, `lotar assignee` started the worker, and its job printed `4000`.
+    - **Agents stay limited:** in the same run, a `bash` in that job with a `BASH_ENV` file like STD-1693's printed `3000`. The new tests don't cover this part.
+    - **Tests:** `crates/lotar-lib/tests/dev2492_process_limit_test.rs`, one for the worker and one for the server. Both failed before the fix.
+    - **Docs:** one sentence in `docs/help/agent.md`.
+    - **Not run here:** 11 neighbouring tests fail in this sandbox, the same 11 without the change; the merge runs them outside it.
+    - **Overlap:** none with `main`; merges cleanly with `agent/DEV-2486` too.
+    - **Commit:** lotar makes it when this job ends, so there is no hash yet.
+  report:
+    checks:
+    - command: cargo nextest run dev2492 (2 new tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint, all but the zizmor step
+      result: passed
+    - command: zizmor (workflow lint)
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: 11 tests in agent_safety_test, cli_serve_features_test, dev1753
+      result: not_run
+      reason: they fail in the sandbox, also without this change
+    next: Review, then merge; it works once a lotar build with it is installed
+- date: 2026-12-31T08:25:35.485219+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **The worker and `lotar serve` get the full process limit back, and agents' shells still stop at 3000. No findings, no tickets filed.**
+
+    - **Read:** `2ed643d92` in full, this ticket, DEV-2486, and STD-1693 with its branch. It merges without conflicts with `main` and with `agent/DEV-2486`.
+    - **Ticket's check, rerun:** from a shell at 3000, `lotar assignee` started the worker. Its job printed `3000` with the installed lotar and `4000` with this branch.
+    - **Agents stay limited:** a `bash` in that job with a `BASH_ENV` file that sets 3000 printed `3000`. For Claude, STD-1693's hook lowers the limit before each command, so the worker's higher limit doesn't matter. I read that in its code and didn't run a real session.
+    - **The 11 tests that failed in the fix agent's sandbox:** their three groups pass here, outside the sandbox.
+    - **Failing test first:** I didn't rerun the new tests without the fix. The old and new results above show the same difference for the worker, not for `lotar serve`.
+  report:
+    checks:
+    - command: cargo nextest run dev2492_process_limit_test (2 tests)
+      result: passed
+    - command: cargo nextest run agent_safety_test, cli_serve_features_test, dev1753 (118 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo clippy --all-targets --all-features, cargo fmt, prettier on agent.md, lint:gates:js, cargo machete
+      result: passed
+    - command: npm run lint, the other steps (typecheck, oxlint, eslint, workflows, vulture)
+      result: not_run
+      reason: no such files changed; the merge runs lint
+    next: Merge; it takes effect once a lotar build with it is installed
+  job: job-20261231T081417.523Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af16c3dc9007ffd46f4c7f98de5f49b4501d5d212b09506b3fefcb093e0d1ccba
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6718bd921a7d66f250fcfca97503592127b8ee755f7916479ed552f2e0a3d3e
 description: |-
   Found while fixing STD-1693 (read in the code, not reproduced).
 
@@ -22,8 +80,8 @@ description: |-
 
   ## Done when
 
-  - [ ] The worker (and `lotar serve`) raises its soft process limit at start to what the user may have (macOS: `kern.maxprocperuid`, 4000), and a test covers it.
-  - [ ] Agents it starts still get the lower limit in their shells, from STD-1693's hook or BASH_ENV.
+  - [x] The worker (and `lotar serve`) raises its soft process limit at start to what the user may have (macOS: `kern.maxprocperuid`, 4000), and a test covers it.
+  - [x] Agents it starts still get the lower limit in their shells, from STD-1693's hook or BASH_ENV.
 tags:
 - health
 - spare
@@ -57,3 +115,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af16c3dc9007ffd46f4c7f98de5f49b4501d5d212b09506b3fefcb093e0d1ccba
+- at: 2026-12-31T08:13:54.426750+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-31T08:14:14.095166+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T08:14:29.078849+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6718bd921a7d66f250fcfca97503592127b8ee755f7916479ed552f2e0a3d3e
+- at: 2026-12-31T08:25:45.182487+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-31T08:25:48.221098+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

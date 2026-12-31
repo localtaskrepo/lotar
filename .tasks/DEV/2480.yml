@@ -1,11 +1,11 @@
 title: 'Web UI: Enter that confirms a Japanese, Chinese or Korean word also submits the search box, tag editor and other fields'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T05:40:37.819558+00:00
-modified: 2026-12-31T07:33:15.628987+00:00
+modified: 2026-12-31T08:31:34.932716+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -79,9 +79,285 @@ comments:
       - This is a `ui` ticket, and `ui` tickets need the host: `docs/decisions/2026-12-29-agent-sandbox-trial.md` in standards (which jobs need the host is the agents' choice). The host rule already set `provider: claudeAgent` when the tag was added.
       - Agent: the fix is committed as `1136364b6`. Take the ui-review before/after screenshots, attach them, run the smoke specs for the change, then finish.
       - Undo: assign the ticket back and answer the question again.
+- date: 2026-12-31T08:25:17.266634+00:00
+  author: claude
+  text: |-
+    Enter that confirms a Japanese, Chinese or Korean word no longer submits a field. The screenshots and smoke specs that were missing are done; the code is unchanged since `1136364b6`.
+
+    - **Browser proof:** Chromium with a composition started through its debugging protocol, so the browser itself marks the key `isComposing`. Old and new build, each on its own demo workspace. Not tried with a real input method or in Safari.
+    - **Not changed:** plain text in the task search still filters while you type, also during composition. That is the live search, not Enter.
+    - **Overlap with main:** 7 newer commits, none touch these files; `git merge-tree` is clean.
+    - **Not run:** the skill's `agent-browser` snapshot and Lighthouse, as no control or label changed.
+
+    **Screenshots** (160: before and after, light and dark, 1920, 1440 and 390, plus one-screen phone shots). While composing:
+
+    - `tasks-search` (Enter, tag:にほん). Before: filter applied. After: text kept, nothing filtered.
+      - before: [light 1920](attachment:tasks-search-before-light-1920.6d3bd46266405e766805126485beaa76.png), [light 1440](attachment:tasks-search-before-light-1440.1afa071b7428cb422d6bb18329ebe9ae.png), [light 390](attachment:tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png), [dark 1920](attachment:tasks-search-before-dark-1920.4fa7e740cab8294bd2a2a8990ba51b8d.png), [dark 1440](attachment:tasks-search-before-dark-1440.1c4a24faa3db8c81ceaa2fd9bfb316b3.png), [dark 390](attachment:tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png)
+      - after: [light 1920](attachment:tasks-search-after-light-1920.d0a22bd72d510a3c39565236d95baf31.png), [light 1440](attachment:tasks-search-after-light-1440.bf033e96525cc75bbef86d646a49576d.png), [light 390](attachment:tasks-search-after-light-390.6a78ac3459a6371352ac622358c1a98e.png), [dark 1920](attachment:tasks-search-after-dark-1920.0ddae5c2f084af090da3ccc916fae0eb.png), [dark 1440](attachment:tasks-search-after-dark-1440.a13344e937ef6b6d301d22d51d1e525b.png), [dark 390](attachment:tasks-search-after-dark-390.2ff38eb5226937b7e3a44fd6f9c9a2e6.png)
+      - phone screen, before: [light 390](attachment:viewport-tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png), [dark 390](attachment:viewport-tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png)
+      - phone screen, after: [light 390](attachment:viewport-tasks-search-after-light-390.c995cd03e4b60e210b3224c83d8041a4.png), [dark 390](attachment:viewport-tasks-search-after-dark-390.97529bbc1482344ef344d7738cd19979.png)
+    - `task-tags` (Enter). Before: tag saved. After: nothing saved.
+      - before: [light 1920](attachment:task-tags-before-light-1920.4e1cc9b6c296cc06af970e26c4048db8.png), [light 1440](attachment:task-tags-before-light-1440.5efb82d0f60a7f5c36a8a7f86f5f6082.png), [light 390](attachment:task-tags-before-light-390.8efcd3b7e6f39bbfdae22b3b0e535d9f.png), [dark 1920](attachment:task-tags-before-dark-1920.b8e700a8ada548b2a3cc1ed6ea61837d.png), [dark 1440](attachment:task-tags-before-dark-1440.d764f2cfb97486a81d8fcc18fb746233.png), [dark 390](attachment:task-tags-before-dark-390.6872424ec2c3a0ac69680a63bbb261d4.png)
+      - after: [light 1920](attachment:task-tags-after-light-1920.535c13b699762c70093483dfe6d262c6.png), [light 1440](attachment:task-tags-after-light-1440.7f14f99f5c34f7ab5cb8c092ed7a7ef2.png), [light 390](attachment:task-tags-after-light-390.06bbcc753c738cc0de7ab1db757ac3db.png), [dark 1920](attachment:task-tags-after-dark-1920.27ea19b20770a758bca995660063cd26.png), [dark 1440](attachment:task-tags-after-dark-1440.e44041faaf57d0d6950b81982b8c294c.png), [dark 390](attachment:task-tags-after-dark-390.688e34b60c33e17bfdd45528d0b5c403.png)
+      - phone screen, before: [light 390](attachment:viewport-task-tags-before-light-390.5ddfa68b99a3b9e81e115f8ad89dc3af.png), [dark 390](attachment:viewport-task-tags-before-dark-390.cebed1fc3d326738ca1fc8c3347d48ee.png)
+      - phone screen, after: [light 390](attachment:viewport-task-tags-after-light-390.06bbcc753c738cc0de7ab1db757ac3db.png), [dark 390](attachment:viewport-task-tags-after-dark-390.688e34b60c33e17bfdd45528d0b5c403.png)
+    - `settings-chip-list` (Enter). Before: member added. After: nothing added.
+      - before: [light 1920](attachment:settings-chip-list-before-light-1920.c94adb905d953e5ff0d0e5441fd42601.png), [light 1440](attachment:settings-chip-list-before-light-1440.75c3973c9c7b89d1c90f859ae6df187a.png), [light 390](attachment:settings-chip-list-before-light-390.9f7d7799507a2e45fefad20f7ac96d4c.png), [dark 1920](attachment:settings-chip-list-before-dark-1920.987f0ed9eb01a366d141460e5c8359df.png), [dark 1440](attachment:settings-chip-list-before-dark-1440.601767fdf043f11cb3b54155c84719da.png), [dark 390](attachment:settings-chip-list-before-dark-390.c004a37cfa694c93d23236ef0e95d9f6.png)
+      - after: [light 1920](attachment:settings-chip-list-after-light-1920.d6ef05831489e4af4fa33266e685cc9c.png), [light 1440](attachment:settings-chip-list-after-light-1440.c7dd4ccf6daeeb7699e0b2fc6d4d70f5.png), [light 390](attachment:settings-chip-list-after-light-390.3302c91536c5637b672e9109df552cb2.png), [dark 1920](attachment:settings-chip-list-after-dark-1920.ffe7efbbf9ff4316e0347a6dc1584bd9.png), [dark 1440](attachment:settings-chip-list-after-dark-1440.d9f62292bff38349adb890b0ebc73e28.png), [dark 390](attachment:settings-chip-list-after-dark-390.4061f455a471a7c27aeed37696eb1291.png)
+      - phone screen, before: [light 390](attachment:viewport-settings-chip-list-before-light-390.b9ffa5af0a972a21297afb03b77f2e74.png), [dark 390](attachment:viewport-settings-chip-list-before-dark-390.76e4dcdc122564c41f30ddffe096fb59.png)
+      - phone screen, after: [light 390](attachment:viewport-settings-chip-list-after-light-390.10534e7d667eddbe20bac6eb36ca853b.png), [dark 390](attachment:viewport-settings-chip-list-after-dark-390.d58e84b685e5025f201caca3feb7b595.png)
+    - `settings-search` (Enter). Before: first result opened. After: list stays open.
+      - before: [light 1920](attachment:settings-search-before-light-1920.30ea44a30f1e1df20368c9d1f2c94d25.png), [light 1440](attachment:settings-search-before-light-1440.2376c53a96f359a2ab8990286825cdb2.png), [light 390](attachment:settings-search-before-light-390.71a485932557d7374f3bec7ff1b00494.png), [dark 1920](attachment:settings-search-before-dark-1920.c0dcb0f9af65e23669955e8f2c45dfce.png), [dark 1440](attachment:settings-search-before-dark-1440.19c9ec95fbd53074c2e917cdb47da97b.png), [dark 390](attachment:settings-search-before-dark-390.f609d16b8bcf6e9484dfa16759e29e87.png)
+      - after: [light 1920](attachment:settings-search-after-light-1920.4856ad351e9e3aafada6232c78a56e6e.png), [light 1440](attachment:settings-search-after-light-1440.99699a61278c34eb8988e9655d748fe4.png), [light 390](attachment:settings-search-after-light-390.1ada221880acaee1174ad626e618fc0c.png), [dark 1920](attachment:settings-search-after-dark-1920.1a3174fb0ee53639c799ab4346415c2f.png), [dark 1440](attachment:settings-search-after-dark-1440.df2dc14e6ee817596b69c6bc4748b41d.png), [dark 390](attachment:settings-search-after-dark-390.046b784c7a77b4bf1e9c0e40b0d4d4d9.png)
+      - phone screen, before: [light 390](attachment:viewport-settings-search-before-light-390.04da471bcd3fc20195d526c6a1d40343.png), [dark 390](attachment:viewport-settings-search-before-dark-390.555f52c3ab13f23d5d601ae65afe0005.png)
+      - phone screen, after: [light 390](attachment:viewport-settings-search-after-light-390.c5c8bbcb63d64155541e3185db199278.png), [dark 390](attachment:viewport-settings-search-after-dark-390.8710756c3d069ecd0d82bb44702a2642.png)
+    - `board-columns` (Enter). Before: rename ended. After: still renaming.
+      - before: [light 1920](attachment:board-columns-before-light-1920.1b1503f28d5c4ee46f4f7a552ad45d8a.png), [light 1440](attachment:board-columns-before-light-1440.a6c631a6471b44fbf22282805efe376d.png), [light 390](attachment:board-columns-before-light-390.074db49502179201651a396a7cd8c2c0.png), [dark 1920](attachment:board-columns-before-dark-1920.1ed8e3255eab3fece52aea360b4dbe04.png), [dark 1440](attachment:board-columns-before-dark-1440.f0c98217c22567e66c9ba4a331877f4b.png), [dark 390](attachment:board-columns-before-dark-390.85c3ac5d92714beb51812374d1346b9d.png)
+      - after: [light 1920](attachment:board-columns-after-light-1920.ee858b73173c7f6f24625e4ce17f11e1.png), [light 1440](attachment:board-columns-after-light-1440.f093a441ca10ed47064a7d43e7c60b2b.png), [light 390](attachment:board-columns-after-light-390.c146140e5ddbc70003149722e363189a.png), [dark 1920](attachment:board-columns-after-dark-1920.bb1c659f5c178d58973efaa23d2c2805.png), [dark 1440](attachment:board-columns-after-dark-1440.f85dc86dbad93cc44885c4186d8a4a24.png), [dark 390](attachment:board-columns-after-dark-390.346494a0783f9f0b1b2701e50d6d43cf.png)
+      - phone screen, before: [light 390](attachment:viewport-board-columns-before-light-390.acc412ce722909a0610559bc1e15c6e7.png), [dark 390](attachment:viewport-board-columns-before-dark-390.9e860aa2f331eb7cb43812bfdf291e90.png)
+      - phone screen, after: [light 390](attachment:viewport-board-columns-after-light-390.7331ae12924b9f74312965b72f0e314a.png), [dark 390](attachment:viewport-board-columns-after-dark-390.2b13caebad24f069328f8d03f0c3a586.png)
+    - `calendar-palette` (Escape). Before: palette closed. After: stays open.
+      - before: [light 1920](attachment:calendar-palette-before-light-1920.ddaf414234254a9c85fcf40b8699a965.png), [light 1440](attachment:calendar-palette-before-light-1440.05c072469459ae4ba99b481133cc0ce6.png), [light 390](attachment:calendar-palette-before-light-390.db331a4795abbaebadaba94434bbd492.png), [dark 1920](attachment:calendar-palette-before-dark-1920.eba737f6b29c82b15327a21fed1585c6.png), [dark 1440](attachment:calendar-palette-before-dark-1440.3e9fc7b2d5621a5ad15fe2f73424744d.png), [dark 390](attachment:calendar-palette-before-dark-390.e79dd9a125f78b2e04654ca66d48093a.png)
+      - after: [light 1920](attachment:calendar-palette-after-light-1920.8dfaca1ace18ab83f8f5687cba58aca9.png), [light 1440](attachment:calendar-palette-after-light-1440.21c9c3ffc9be3360516ce307da7f50c2.png), [light 390](attachment:calendar-palette-after-light-390.8d3fa90169b5324ba7ad88a5f0d57071.png), [dark 1920](attachment:calendar-palette-after-dark-1920.28cfcf88affdb38654762df437f2614d.png), [dark 1440](attachment:calendar-palette-after-dark-1440.0acc89555fef6a5fbfa0fad46444c0ae.png), [dark 390](attachment:calendar-palette-after-dark-390.7176eda2764f3e717b2c72bf4f43759c.png)
+      - phone screen, before: [light 390](attachment:viewport-calendar-palette-before-light-390.92f39a64fe2e680cb743c7618c125f60.png), [dark 390](attachment:viewport-calendar-palette-before-dark-390.151aeb4ae58fd38811edcd28968e70f0.png)
+      - phone screen, after: [light 390](attachment:viewport-calendar-palette-after-light-390.f3494034f7214d45d74b9c319329a507.png), [dark 390](attachment:viewport-calendar-palette-after-dark-390.faa268972a6c39938bc77586e7549933.png)
+    - `sprint-dialog` (Escape). Before: dialog closed. After: stays open.
+      - before: [light 1920](attachment:sprint-dialog-before-light-1920.7a9b1eb711332dad38f550230abbd746.png), [light 1440](attachment:sprint-dialog-before-light-1440.4ea53296118693465b5ab372efc9f41c.png), [light 390](attachment:sprint-dialog-before-light-390.91b502d0b310f38210c4528cda8e98f8.png), [dark 1920](attachment:sprint-dialog-before-dark-1920.f35dfd3006cee6014f6f7baefb301cd1.png), [dark 1440](attachment:sprint-dialog-before-dark-1440.c92a205c49c0fab69812a42335d2e60b.png), [dark 390](attachment:sprint-dialog-before-dark-390.953cc1d7548e42c84785ea01e49c4233.png)
+      - after: [light 1920](attachment:sprint-dialog-after-light-1920.42a67eb282b1550ece5f79bb1f249319.png), [light 1440](attachment:sprint-dialog-after-light-1440.20ddd2a9dbfe2ea1e25c983c11a56449.png), [light 390](attachment:sprint-dialog-after-light-390.5fbd460daa4bd4057b9d7ea0792db4bb.png), [dark 1920](attachment:sprint-dialog-after-dark-1920.bb0739b0c83cd1fbd077abf735acffda.png), [dark 1440](attachment:sprint-dialog-after-dark-1440.0a9de063971496c8ca73898103d0e67f.png), [dark 390](attachment:sprint-dialog-after-dark-390.287d463ec5efc7379dd989f335ee531c.png)
+      - phone screen, before: [light 390](attachment:viewport-sprint-dialog-before-light-390.a6b41a36b251ca63e01d3bb3398829e9.png), [dark 390](attachment:viewport-sprint-dialog-before-dark-390.a0bd97af1002357fe6c5ac7cccc560b2.png)
+      - phone screen, after: [light 390](attachment:viewport-sprint-dialog-after-light-390.92951ecf05099a253bb40d5abd7df33d.png), [dark 390](attachment:viewport-sprint-dialog-after-dark-390.009f6ef324fd509bdc92218194376ab8.png)
+    - `automation-template` (Escape). Before: rule dialog closed (its Name field; the template field itself is covered by the unit spec). After: stays open.
+      - before: [light 1920](attachment:automation-template-before-light-1920.91f48adfb9fb7b9f5248f70649e24dbc.png), [light 1440](attachment:automation-template-before-light-1440.e298ae426e0a7f55ed4a0b0d3729f850.png), [light 390](attachment:automation-template-before-light-390.ababdce83c744f6dd2108c1bf6aa092c.png), [dark 1920](attachment:automation-template-before-dark-1920.a917acadf4b40238243e225d391e2bd4.png), [dark 1440](attachment:automation-template-before-dark-1440.b9e51c5fef3fc4f647021e59291dbc2b.png), [dark 390](attachment:automation-template-before-dark-390.1a9f0f98222f34e6261ca38132d7f336.png)
+      - after: [light 1920](attachment:automation-template-after-light-1920.aa0ef961b7e7d483142d4ce2c2fc5317.png), [light 1440](attachment:automation-template-after-light-1440.c20fdad47b32d1ee40ebf207cd6cba7d.png), [light 390](attachment:automation-template-after-light-390.82e7f306c60d631966677bd600fed8eb.png), [dark 1920](attachment:automation-template-after-dark-1920.570085902ce65d0850a0f62a51219b57.png), [dark 1440](attachment:automation-template-after-dark-1440.eb3725c2b78207ae74d31ec4f4c8009e.png), [dark 390](attachment:automation-template-after-dark-390.c0424419a114233c89c16ee2b0f3fbea.png)
+      - phone screen, before: [light 390](attachment:viewport-automation-template-before-light-390.1f1aef5e85ec59ff892216b0ee08fcbe.png), [dark 390](attachment:viewport-automation-template-before-dark-390.b77a694c206be60ab47edbeb930750ea.png)
+      - phone screen, after: [light 390](attachment:viewport-automation-template-after-light-390.5753d453da09caabb0404e92c09aff5e.png), [dark 390](attachment:viewport-automation-template-after-dark-390.aa00af3054b2527d9c07ac0440eef146.png)
+    - `task-relationships` (Escape). Before: add field closed. After: stays open.
+      - before: [light 1920](attachment:task-relationships-before-light-1920.a6e85ce93b11213abc34fef02d698466.png), [light 1440](attachment:task-relationships-before-light-1440.8e03a1d5f1fa5a4e45e1913c718963fc.png), [light 390](attachment:task-relationships-before-light-390.c3e12cffb97f45e6c0709bba3047b44b.png), [dark 1920](attachment:task-relationships-before-dark-1920.2d20e31fe2bf7821634a7453caa6f099.png), [dark 1440](attachment:task-relationships-before-dark-1440.9eb08ffaeff5ad597a2c9acf679a3628.png), [dark 390](attachment:task-relationships-before-dark-390.236b968385b73d0322d10257da6e7af6.png)
+      - after: [light 1920](attachment:task-relationships-after-light-1920.d68c95f16f8414c44d17a11ae032b83b.png), [light 1440](attachment:task-relationships-after-light-1440.87ef2bba37a2275ec9bdd886e79c3c98.png), [light 390](attachment:task-relationships-after-light-390.5af040eb9ed3c06b85d11ee465876472.png), [dark 1920](attachment:task-relationships-after-dark-1920.e2a955b50581209bddbd959c16639092.png), [dark 1440](attachment:task-relationships-after-dark-1440.85330526a0c674ee64e1a55350be9324.png), [dark 390](attachment:task-relationships-after-dark-390.bed20dbdcbfd6073bd074890840bce4a.png)
+      - phone screen, before: [light 390](attachment:viewport-task-relationships-before-light-390.4196b84752135781c059f330bbbac7f6.png), [dark 390](attachment:viewport-task-relationships-before-dark-390.978367cf97252b882e3a45fe78452bd1.png)
+      - phone screen, after: [light 390](attachment:viewport-task-relationships-after-light-390.5af040eb9ed3c06b85d11ee465876472.png), [dark 390](attachment:viewport-task-relationships-after-dark-390.bed20dbdcbfd6073bd074890840bce4a.png)
+    - `task-comment-edit` (Escape). Before: whole task panel closed. After: stays open.
+      - before: [light 1920](attachment:task-comment-edit-before-light-1920.76f50dd11f8e300331ead9e9607aef31.png), [light 1440](attachment:task-comment-edit-before-light-1440.f270a4c0a18d2564e685248ade9cfdff.png), [light 390](attachment:task-comment-edit-before-light-390.c99445177c45fdc79db10b03ce26885a.png), [dark 1920](attachment:task-comment-edit-before-dark-1920.e5f646a1d965af42a946874eb53e13ac.png), [dark 1440](attachment:task-comment-edit-before-dark-1440.111a7b98f272b83ee642d41808fbbd5a.png), [dark 390](attachment:task-comment-edit-before-dark-390.9803bbdd31a4b5125167b58f3240d3a6.png)
+      - after: [light 1920](attachment:task-comment-edit-after-light-1920.d9b37a2df4232199764fd0bb66eddd36.png), [light 1440](attachment:task-comment-edit-after-light-1440.5961b4108e1830c081e55b511831acad.png), [light 390](attachment:task-comment-edit-after-light-390.826ba628ae115d5e2594411b65eea1ac.png), [dark 1920](attachment:task-comment-edit-after-dark-1920.a0d1d43a0511c7aa0b421031eaaf4c16.png), [dark 1440](attachment:task-comment-edit-after-dark-1440.ee1f815a2cdad2513aaf9cc66c8a6bc0.png), [dark 390](attachment:task-comment-edit-after-dark-390.0c98d2a4fe6ac2018e7ff976c94a3dd3.png)
+      - phone screen, before: [light 390](attachment:viewport-task-comment-edit-before-light-390.85616a5435695385205a9543f229a565.png), [dark 390](attachment:viewport-task-comment-edit-before-dark-390.bd13d167fce1bf9a784b77e4b333a79e.png)
+      - phone screen, after: [light 390](attachment:viewport-task-comment-edit-after-light-390.2d8a9a21dfea400cfa1884510e31d9e4.png), [dark 390](attachment:viewport-task-comment-edit-after-dark-390.7220ec4230653a00c1897e095ae76659.png)
+
+    Same image as its phone-screen shot, in both themes at 390: `tasks-search-before`, `task-relationships-after`, `task-tags-after`.
+  report:
+    commits:
+    - hash: 1136364b6
+      what: composing keys are left to the input method in every text field, through one shared check
+    checks:
+    - command: npm run test:changed (1650 unit, 187 smoke tests)
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+      reason: in the earlier fix job, same commit content
+    - command: lint:backend, lint:fmt, lint:workflows
+      result: not_run
+      reason: no Rust or workflow change
+    next: Review on another model, then merge
+  job: job-20261231T081406.428Z-20
+- date: 2026-12-31T08:26:10.745040+00:00
+  author: automation
+  text: 'Screenshot check passed: 160 shots, 20 views; the review starts (STD-1041)'
+  job: job-20261231T082603.416Z-26
+- date: 2026-12-31T08:31:21.517187+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Enter, arrows and Escape pressed while a word is being composed no longer submit, pick or close anything. No findings, no tickets filed.
+
+    - **Read:** the diff of `1136364b6`, the ticket and its comments, and every key handler in `view/`. All handlers on a text field use `isComposingKey`; the ones without it have no text field.
+    - **Tests come first:** all 26 cases in `inputComposition.spec.ts` fail on the parent commit and pass on the branch.
+    - **Own browser check:** Chromium, 7 views, light and dark, 1920, 1440 and 390 px (42 runs). While composing, the text stayed and nothing was saved, with key codes 13/27/40 and with 229. I left Escape out in the two search boxes.
+    - **Tag dialog:** my first run saved a half-typed tag, because my simulated Enter also typed a character and so submitted the form. Chrome's guide says browsers suppress that submit when the input method takes the key. Keys sent without the character saved nothing.
+    - **Screenshots:** looked at the attached 1440 and 390 shots, one theme per view, and at my own. No visual problem. I did not open the attached 1920 shots.
+    - **Merge:** `git merge-tree` with main (`2b906d157`) is clean.
+  report:
+    checks:
+    - command: npm run test:changed (1650 unit, 187 smoke)
+      result: passed
+    - command: vitest inputComposition.spec.ts, ChipListField.spec.ts
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: lint:backend, lint:fmt, lint:workflows
+      result: not_run
+      reason: no Rust or workflow change
+    - command: real input method, Safari
+      result: not_run
+      reason: keys were simulated in Chromium
+    next: Merge
+  job: job-20261231T082620.394Z-27
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca2a0218ab2c12d3da6bd7703ee84606adc5e0944e488906d5037e10ca73a81a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A416edd1735305e085e7a27a7ef6b20ac0120686ee619bc0e6101dabc62160c58
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab46120c12492796e50b5ed7d21c548c0a101ee1eb1adcb3831dc2cf6259f0f21
+- attachment: automation-template-after-dark-1440.eb3725c2b78207ae74d31ec4f4c8009e.png
+- attachment: automation-template-after-dark-1920.570085902ce65d0850a0f62a51219b57.png
+- attachment: automation-template-after-dark-390.c0424419a114233c89c16ee2b0f3fbea.png
+- attachment: automation-template-after-light-1440.c20fdad47b32d1ee40ebf207cd6cba7d.png
+- attachment: automation-template-after-light-1920.aa0ef961b7e7d483142d4ce2c2fc5317.png
+- attachment: automation-template-after-light-390.82e7f306c60d631966677bd600fed8eb.png
+- attachment: automation-template-before-dark-1440.b9e51c5fef3fc4f647021e59291dbc2b.png
+- attachment: automation-template-before-dark-1920.a917acadf4b40238243e225d391e2bd4.png
+- attachment: automation-template-before-dark-390.1a9f0f98222f34e6261ca38132d7f336.png
+- attachment: automation-template-before-light-1440.e298ae426e0a7f55ed4a0b0d3729f850.png
+- attachment: automation-template-before-light-1920.91f48adfb9fb7b9f5248f70649e24dbc.png
+- attachment: automation-template-before-light-390.ababdce83c744f6dd2108c1bf6aa092c.png
+- attachment: board-columns-after-dark-1440.f85dc86dbad93cc44885c4186d8a4a24.png
+- attachment: board-columns-after-dark-1920.bb1c659f5c178d58973efaa23d2c2805.png
+- attachment: board-columns-after-dark-390.346494a0783f9f0b1b2701e50d6d43cf.png
+- attachment: board-columns-after-light-1440.f093a441ca10ed47064a7d43e7c60b2b.png
+- attachment: board-columns-after-light-1920.ee858b73173c7f6f24625e4ce17f11e1.png
+- attachment: board-columns-after-light-390.c146140e5ddbc70003149722e363189a.png
+- attachment: board-columns-before-dark-1440.f0c98217c22567e66c9ba4a331877f4b.png
+- attachment: board-columns-before-dark-1920.1ed8e3255eab3fece52aea360b4dbe04.png
+- attachment: board-columns-before-dark-390.85c3ac5d92714beb51812374d1346b9d.png
+- attachment: board-columns-before-light-1440.a6c631a6471b44fbf22282805efe376d.png
+- attachment: board-columns-before-light-1920.1b1503f28d5c4ee46f4f7a552ad45d8a.png
+- attachment: board-columns-before-light-390.074db49502179201651a396a7cd8c2c0.png
+- attachment: calendar-palette-after-dark-1440.0acc89555fef6a5fbfa0fad46444c0ae.png
+- attachment: calendar-palette-after-dark-1920.28cfcf88affdb38654762df437f2614d.png
+- attachment: calendar-palette-after-dark-390.7176eda2764f3e717b2c72bf4f43759c.png
+- attachment: calendar-palette-after-light-1440.21c9c3ffc9be3360516ce307da7f50c2.png
+- attachment: calendar-palette-after-light-1920.8dfaca1ace18ab83f8f5687cba58aca9.png
+- attachment: calendar-palette-after-light-390.8d3fa90169b5324ba7ad88a5f0d57071.png
+- attachment: calendar-palette-before-dark-1440.3e9fc7b2d5621a5ad15fe2f73424744d.png
+- attachment: calendar-palette-before-dark-1920.eba737f6b29c82b15327a21fed1585c6.png
+- attachment: calendar-palette-before-dark-390.e79dd9a125f78b2e04654ca66d48093a.png
+- attachment: calendar-palette-before-light-1440.05c072469459ae4ba99b481133cc0ce6.png
+- attachment: calendar-palette-before-light-1920.ddaf414234254a9c85fcf40b8699a965.png
+- attachment: calendar-palette-before-light-390.db331a4795abbaebadaba94434bbd492.png
+- attachment: settings-chip-list-after-dark-1440.d9f62292bff38349adb890b0ebc73e28.png
+- attachment: settings-chip-list-after-dark-1920.ffe7efbbf9ff4316e0347a6dc1584bd9.png
+- attachment: settings-chip-list-after-dark-390.4061f455a471a7c27aeed37696eb1291.png
+- attachment: settings-chip-list-after-light-1440.c7dd4ccf6daeeb7699e0b2fc6d4d70f5.png
+- attachment: settings-chip-list-after-light-1920.d6ef05831489e4af4fa33266e685cc9c.png
+- attachment: settings-chip-list-after-light-390.3302c91536c5637b672e9109df552cb2.png
+- attachment: settings-chip-list-before-dark-1440.601767fdf043f11cb3b54155c84719da.png
+- attachment: settings-chip-list-before-dark-1920.987f0ed9eb01a366d141460e5c8359df.png
+- attachment: settings-chip-list-before-dark-390.c004a37cfa694c93d23236ef0e95d9f6.png
+- attachment: settings-chip-list-before-light-1440.75c3973c9c7b89d1c90f859ae6df187a.png
+- attachment: settings-chip-list-before-light-1920.c94adb905d953e5ff0d0e5441fd42601.png
+- attachment: settings-chip-list-before-light-390.9f7d7799507a2e45fefad20f7ac96d4c.png
+- attachment: settings-search-after-dark-1440.df2dc14e6ee817596b69c6bc4748b41d.png
+- attachment: settings-search-after-dark-1920.1a3174fb0ee53639c799ab4346415c2f.png
+- attachment: settings-search-after-dark-390.046b784c7a77b4bf1e9c0e40b0d4d4d9.png
+- attachment: settings-search-after-light-1440.99699a61278c34eb8988e9655d748fe4.png
+- attachment: settings-search-after-light-1920.4856ad351e9e3aafada6232c78a56e6e.png
+- attachment: settings-search-after-light-390.1ada221880acaee1174ad626e618fc0c.png
+- attachment: settings-search-before-dark-1440.19c9ec95fbd53074c2e917cdb47da97b.png
+- attachment: settings-search-before-dark-1920.c0dcb0f9af65e23669955e8f2c45dfce.png
+- attachment: settings-search-before-dark-390.f609d16b8bcf6e9484dfa16759e29e87.png
+- attachment: settings-search-before-light-1440.2376c53a96f359a2ab8990286825cdb2.png
+- attachment: settings-search-before-light-1920.30ea44a30f1e1df20368c9d1f2c94d25.png
+- attachment: settings-search-before-light-390.71a485932557d7374f3bec7ff1b00494.png
+- attachment: sprint-dialog-after-dark-1440.0a9de063971496c8ca73898103d0e67f.png
+- attachment: sprint-dialog-after-dark-1920.bb0739b0c83cd1fbd077abf735acffda.png
+- attachment: sprint-dialog-after-dark-390.287d463ec5efc7379dd989f335ee531c.png
+- attachment: sprint-dialog-after-light-1440.20ddd2a9dbfe2ea1e25c983c11a56449.png
+- attachment: sprint-dialog-after-light-1920.42a67eb282b1550ece5f79bb1f249319.png
+- attachment: sprint-dialog-after-light-390.5fbd460daa4bd4057b9d7ea0792db4bb.png
+- attachment: sprint-dialog-before-dark-1440.c92a205c49c0fab69812a42335d2e60b.png
+- attachment: sprint-dialog-before-dark-1920.f35dfd3006cee6014f6f7baefb301cd1.png
+- attachment: sprint-dialog-before-dark-390.953cc1d7548e42c84785ea01e49c4233.png
+- attachment: sprint-dialog-before-light-1440.4ea53296118693465b5ab372efc9f41c.png
+- attachment: sprint-dialog-before-light-1920.7a9b1eb711332dad38f550230abbd746.png
+- attachment: sprint-dialog-before-light-390.91b502d0b310f38210c4528cda8e98f8.png
+- attachment: task-comment-edit-after-dark-1440.ee1f815a2cdad2513aaf9cc66c8a6bc0.png
+- attachment: task-comment-edit-after-dark-1920.a0d1d43a0511c7aa0b421031eaaf4c16.png
+- attachment: task-comment-edit-after-dark-390.0c98d2a4fe6ac2018e7ff976c94a3dd3.png
+- attachment: task-comment-edit-after-light-1440.5961b4108e1830c081e55b511831acad.png
+- attachment: task-comment-edit-after-light-1920.d9b37a2df4232199764fd0bb66eddd36.png
+- attachment: task-comment-edit-after-light-390.826ba628ae115d5e2594411b65eea1ac.png
+- attachment: task-comment-edit-before-dark-1440.111a7b98f272b83ee642d41808fbbd5a.png
+- attachment: task-comment-edit-before-dark-1920.e5f646a1d965af42a946874eb53e13ac.png
+- attachment: task-comment-edit-before-dark-390.9803bbdd31a4b5125167b58f3240d3a6.png
+- attachment: task-comment-edit-before-light-1440.f270a4c0a18d2564e685248ade9cfdff.png
+- attachment: task-comment-edit-before-light-1920.76f50dd11f8e300331ead9e9607aef31.png
+- attachment: task-comment-edit-before-light-390.c99445177c45fdc79db10b03ce26885a.png
+- attachment: task-relationships-after-dark-1440.85330526a0c674ee64e1a55350be9324.png
+- attachment: task-relationships-after-dark-1920.e2a955b50581209bddbd959c16639092.png
+- attachment: task-relationships-after-dark-390.bed20dbdcbfd6073bd074890840bce4a.png
+- attachment: task-relationships-after-light-1440.87ef2bba37a2275ec9bdd886e79c3c98.png
+- attachment: task-relationships-after-light-1920.d68c95f16f8414c44d17a11ae032b83b.png
+- attachment: task-relationships-after-light-390.5af040eb9ed3c06b85d11ee465876472.png
+- attachment: task-relationships-before-dark-1440.9eb08ffaeff5ad597a2c9acf679a3628.png
+- attachment: task-relationships-before-dark-1920.2d20e31fe2bf7821634a7453caa6f099.png
+- attachment: task-relationships-before-dark-390.236b968385b73d0322d10257da6e7af6.png
+- attachment: task-relationships-before-light-1440.8e03a1d5f1fa5a4e45e1913c718963fc.png
+- attachment: task-relationships-before-light-1920.a6e85ce93b11213abc34fef02d698466.png
+- attachment: task-relationships-before-light-390.c3e12cffb97f45e6c0709bba3047b44b.png
+- attachment: task-tags-after-dark-1440.e44041faaf57d0d6950b81982b8c294c.png
+- attachment: task-tags-after-dark-1920.27ea19b20770a758bca995660063cd26.png
+- attachment: task-tags-after-dark-390.688e34b60c33e17bfdd45528d0b5c403.png
+- attachment: task-tags-after-light-1440.7f14f99f5c34f7ab5cb8c092ed7a7ef2.png
+- attachment: task-tags-after-light-1920.535c13b699762c70093483dfe6d262c6.png
+- attachment: task-tags-after-light-390.06bbcc753c738cc0de7ab1db757ac3db.png
+- attachment: task-tags-before-dark-1440.d764f2cfb97486a81d8fcc18fb746233.png
+- attachment: task-tags-before-dark-1920.b8e700a8ada548b2a3cc1ed6ea61837d.png
+- attachment: task-tags-before-dark-390.6872424ec2c3a0ac69680a63bbb261d4.png
+- attachment: task-tags-before-light-1440.5efb82d0f60a7f5c36a8a7f86f5f6082.png
+- attachment: task-tags-before-light-1920.4e1cc9b6c296cc06af970e26c4048db8.png
+- attachment: task-tags-before-light-390.8efcd3b7e6f39bbfdae22b3b0e535d9f.png
+- attachment: tasks-search-after-dark-1440.a13344e937ef6b6d301d22d51d1e525b.png
+- attachment: tasks-search-after-dark-1920.0ddae5c2f084af090da3ccc916fae0eb.png
+- attachment: tasks-search-after-dark-390.2ff38eb5226937b7e3a44fd6f9c9a2e6.png
+- attachment: tasks-search-after-light-1440.bf033e96525cc75bbef86d646a49576d.png
+- attachment: tasks-search-after-light-1920.d0a22bd72d510a3c39565236d95baf31.png
+- attachment: tasks-search-after-light-390.6a78ac3459a6371352ac622358c1a98e.png
+- attachment: tasks-search-before-dark-1440.1c4a24faa3db8c81ceaa2fd9bfb316b3.png
+- attachment: tasks-search-before-dark-1920.4fa7e740cab8294bd2a2a8990ba51b8d.png
+- attachment: tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png
+- attachment: tasks-search-before-light-1440.1afa071b7428cb422d6bb18329ebe9ae.png
+- attachment: tasks-search-before-light-1920.6d3bd46266405e766805126485beaa76.png
+- attachment: tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png
+- attachment: viewport-automation-template-after-dark-390.aa00af3054b2527d9c07ac0440eef146.png
+- attachment: viewport-automation-template-after-light-390.5753d453da09caabb0404e92c09aff5e.png
+- attachment: viewport-automation-template-before-dark-390.b77a694c206be60ab47edbeb930750ea.png
+- attachment: viewport-automation-template-before-light-390.1f1aef5e85ec59ff892216b0ee08fcbe.png
+- attachment: viewport-board-columns-after-dark-390.2b13caebad24f069328f8d03f0c3a586.png
+- attachment: viewport-board-columns-after-light-390.7331ae12924b9f74312965b72f0e314a.png
+- attachment: viewport-board-columns-before-dark-390.9e860aa2f331eb7cb43812bfdf291e90.png
+- attachment: viewport-board-columns-before-light-390.acc412ce722909a0610559bc1e15c6e7.png
+- attachment: viewport-calendar-palette-after-dark-390.faa268972a6c39938bc77586e7549933.png
+- attachment: viewport-calendar-palette-after-light-390.f3494034f7214d45d74b9c319329a507.png
+- attachment: viewport-calendar-palette-before-dark-390.151aeb4ae58fd38811edcd28968e70f0.png
+- attachment: viewport-calendar-palette-before-light-390.92f39a64fe2e680cb743c7618c125f60.png
+- attachment: viewport-settings-chip-list-after-dark-390.d58e84b685e5025f201caca3feb7b595.png
+- attachment: viewport-settings-chip-list-after-light-390.10534e7d667eddbe20bac6eb36ca853b.png
+- attachment: viewport-settings-chip-list-before-dark-390.76e4dcdc122564c41f30ddffe096fb59.png
+- attachment: viewport-settings-chip-list-before-light-390.b9ffa5af0a972a21297afb03b77f2e74.png
+- attachment: viewport-settings-search-after-dark-390.8710756c3d069ecd0d82bb44702a2642.png
+- attachment: viewport-settings-search-after-light-390.c5c8bbcb63d64155541e3185db199278.png
+- attachment: viewport-settings-search-before-dark-390.555f52c3ab13f23d5d601ae65afe0005.png
+- attachment: viewport-settings-search-before-light-390.04da471bcd3fc20195d526c6a1d40343.png
+- attachment: viewport-sprint-dialog-after-dark-390.009f6ef324fd509bdc92218194376ab8.png
+- attachment: viewport-sprint-dialog-after-light-390.92951ecf05099a253bb40d5abd7df33d.png
+- attachment: viewport-sprint-dialog-before-dark-390.a0bd97af1002357fe6c5ac7cccc560b2.png
+- attachment: viewport-sprint-dialog-before-light-390.a6b41a36b251ca63e01d3bb3398829e9.png
+- attachment: viewport-task-comment-edit-after-dark-390.7220ec4230653a00c1897e095ae76659.png
+- attachment: viewport-task-comment-edit-after-light-390.2d8a9a21dfea400cfa1884510e31d9e4.png
+- attachment: viewport-task-comment-edit-before-dark-390.bd13d167fce1bf9a784b77e4b333a79e.png
+- attachment: viewport-task-comment-edit-before-light-390.85616a5435695385205a9543f229a565.png
+- attachment: viewport-task-relationships-after-dark-390.bed20dbdcbfd6073bd074890840bce4a.png
+- attachment: viewport-task-relationships-after-light-390.5af040eb9ed3c06b85d11ee465876472.png
+- attachment: viewport-task-relationships-before-dark-390.978367cf97252b882e3a45fe78452bd1.png
+- attachment: viewport-task-relationships-before-light-390.4196b84752135781c059f330bbbac7f6.png
+- attachment: viewport-task-tags-after-dark-390.688e34b60c33e17bfdd45528d0b5c403.png
+- attachment: viewport-task-tags-after-light-390.06bbcc753c738cc0de7ab1db757ac3db.png
+- attachment: viewport-task-tags-before-dark-390.cebed1fc3d326738ca1fc8c3347d48ee.png
+- attachment: viewport-task-tags-before-light-390.5ddfa68b99a3b9e81e115f8ad89dc3af.png
+- attachment: viewport-tasks-search-after-dark-390.97529bbc1482344ef344d7738cd19979.png
+- attachment: viewport-tasks-search-after-light-390.c995cd03e4b60e210b3224c83d8041a4.png
+- attachment: viewport-tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png
+- attachment: viewport-tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6ab8bcede72e018d69b072198041060082de9db8207f5a2504f7289bacb4b7a
 description: |-
   In the web UI, the Enter that confirms a word in a Japanese, Chinese or Korean input method also submits the field. The half-typed text is searched for or saved as a tag.
 
@@ -253,5 +529,59 @@ history:
   changes:
   - field: tags
     old: web, spare, fix-retried, ui, triaged
+    new: web, spare, fix-retried, ui
+- at: 2026-12-31T08:14:16.805612+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T08:14:21.504086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab46120c12492796e50b5ed7d21c548c0a101ee1eb1adcb3831dc2cf6259f0f21
+- at: 2026-12-31T08:21:27.758427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-template-after-dark-1440.eb3725c2b78207ae74d31ec4f4c8009e.png, attachment:automation-template-after-dark-1920.570085902ce65d0850a0f62a51219b57.png, attachment:automation-template-after-dark-390.c0424419a114233c89c16ee2b0f3fbea.png, attachment:automation-template-after-light-1440.c20fdad47b32d1ee40ebf207cd6cba7d.png, attachment:automation-template-after-light-1920.aa0ef961b7e7d483142d4ce2c2fc5317.png, attachment:automation-template-after-light-390.82e7f306c60d631966677bd600fed8eb.png, attachment:automation-template-before-dark-1440.b9e51c5fef3fc4f647021e59291dbc2b.png, attachment:automation-template-before-dark-1920.a917acadf4b40238243e225d391e2bd4.png, attachment:automation-template-before-dark-390.1a9f0f98222f34e6261ca38132d7f336.png, attachment:automation-template-before-light-1440.e298ae426e0a7f55ed4a0b0d3729f850.png, attachment:automation-template-before-light-1920.91f48adfb9fb7b9f5248f70649e24dbc.png, attachment:automation-template-before-light-390.ababdce83c744f6dd2108c1bf6aa092c.png, attachment:board-columns-after-dark-1440.f85dc86dbad93cc44885c4186d8a4a24.png, attachment:board-columns-after-dark-1920.bb1c659f5c178d58973efaa23d2c2805.png, attachment:board-columns-after-dark-390.346494a0783f9f0b1b2701e50d6d43cf.png, attachment:board-columns-after-light-1440.f093a441ca10ed47064a7d43e7c60b2b.png, attachment:board-columns-after-light-1920.ee858b73173c7f6f24625e4ce17f11e1.png, attachment:board-columns-after-light-390.c146140e5ddbc70003149722e363189a.png, attachment:board-columns-before-dark-1440.f0c98217c22567e66c9ba4a331877f4b.png, attachment:board-columns-before-dark-1920.1ed8e3255eab3fece52aea360b4dbe04.png, attachment:board-columns-before-dark-390.85c3ac5d92714beb51812374d1346b9d.png, attachment:board-columns-before-light-1440.a6c631a6471b44fbf22282805efe376d.png, attachment:board-columns-before-light-1920.1b1503f28d5c4ee46f4f7a552ad45d8a.png, attachment:board-columns-before-light-390.074db49502179201651a396a7cd8c2c0.png, attachment:calendar-palette-after-dark-1440.0acc89555fef6a5fbfa0fad46444c0ae.png, attachment:calendar-palette-after-dark-1920.28cfcf88affdb38654762df437f2614d.png, attachment:calendar-palette-after-dark-390.7176eda2764f3e717b2c72bf4f43759c.png, attachment:calendar-palette-after-light-1440.21c9c3ffc9be3360516ce307da7f50c2.png, attachment:calendar-palette-after-light-1920.8dfaca1ace18ab83f8f5687cba58aca9.png, attachment:calendar-palette-after-light-390.8d3fa90169b5324ba7ad88a5f0d57071.png, attachment:calendar-palette-before-dark-1440.3e9fc7b2d5621a5ad15fe2f73424744d.png, attachment:calendar-palette-before-dark-1920.eba737f6b29c82b15327a21fed1585c6.png, attachment:calendar-palette-before-dark-390.e79dd9a125f78b2e04654ca66d48093a.png, attachment:calendar-palette-before-light-1440.05c072469459ae4ba99b481133cc0ce6.png, attachment:calendar-palette-before-light-1920.ddaf414234254a9c85fcf40b8699a965.png, attachment:calendar-palette-before-light-390.db331a4795abbaebadaba94434bbd492.png, attachment:settings-chip-list-after-dark-1440.d9f62292bff38349adb890b0ebc73e28.png, attachment:settings-chip-list-after-dark-1920.ffe7efbbf9ff4316e0347a6dc1584bd9.png, attachment:settings-chip-list-after-dark-390.4061f455a471a7c27aeed37696eb1291.png, attachment:settings-chip-list-after-light-1440.c7dd4ccf6daeeb7699e0b2fc6d4d70f5.png, attachment:settings-chip-list-after-light-1920.d6ef05831489e4af4fa33266e685cc9c.png, attachment:settings-chip-list-after-light-390.3302c91536c5637b672e9109df552cb2.png, attachment:settings-chip-list-before-dark-1440.601767fdf043f11cb3b54155c84719da.png, attachment:settings-chip-list-before-dark-1920.987f0ed9eb01a366d141460e5c8359df.png, attachment:settings-chip-list-before-dark-390.c004a37cfa694c93d23236ef0e95d9f6.png, attachment:settings-chip-list-before-light-1440.75c3973c9c7b89d1c90f859ae6df187a.png, attachment:settings-chip-list-before-light-1920.c94adb905d953e5ff0d0e5441fd42601.png, attachment:settings-chip-list-before-light-390.9f7d7799507a2e45fefad20f7ac96d4c.png, attachment:settings-search-after-dark-1440.df2dc14e6ee817596b69c6bc4748b41d.png, attachment:settings-search-after-dark-1920.1a3174fb0ee53639c799ab4346415c2f.png, attachment:settings-search-after-dark-390.046b784c7a77b4bf1e9c0e40b0d4d4d9.png, attachment:settings-search-after-light-1440.99699a61278c34eb8988e9655d748fe4.png, attachment:settings-search-after-light-1920.4856ad351e9e3aafada6232c78a56e6e.png, attachment:settings-search-after-light-390.1ada221880acaee1174ad626e618fc0c.png, attachment:settings-search-before-dark-1440.19c9ec95fbd53074c2e917cdb47da97b.png, attachment:settings-search-before-dark-1920.c0dcb0f9af65e23669955e8f2c45dfce.png, attachment:settings-search-before-dark-390.f609d16b8bcf6e9484dfa16759e29e87.png, attachment:settings-search-before-light-1440.2376c53a96f359a2ab8990286825cdb2.png, attachment:settings-search-before-light-1920.30ea44a30f1e1df20368c9d1f2c94d25.png, attachment:settings-search-before-light-390.71a485932557d7374f3bec7ff1b00494.png, attachment:sprint-dialog-after-dark-1440.0a9de063971496c8ca73898103d0e67f.png, attachment:sprint-dialog-after-dark-1920.bb0739b0c83cd1fbd077abf735acffda.png, attachment:sprint-dialog-after-dark-390.287d463ec5efc7379dd989f335ee531c.png, attachment:sprint-dialog-after-light-1440.20ddd2a9dbfe2ea1e25c983c11a56449.png, attachment:sprint-dialog-after-light-1920.42a67eb282b1550ece5f79bb1f249319.png, attachment:sprint-dialog-after-light-390.5fbd460daa4bd4057b9d7ea0792db4bb.png, attachment:sprint-dialog-before-dark-1440.c92a205c49c0fab69812a42335d2e60b.png, attachment:sprint-dialog-before-dark-1920.f35dfd3006cee6014f6f7baefb301cd1.png, attachment:sprint-dialog-before-dark-390.953cc1d7548e42c84785ea01e49c4233.png, attachment:sprint-dialog-before-light-1440.4ea53296118693465b5ab372efc9f41c.png, attachment:sprint-dialog-before-light-1920.7a9b1eb711332dad38f550230abbd746.png, attachment:sprint-dialog-before-light-390.91b502d0b310f38210c4528cda8e98f8.png, attachment:task-comment-edit-after-dark-1440.ee1f815a2cdad2513aaf9cc66c8a6bc0.png, attachment:task-comment-edit-after-dark-1920.a0d1d43a0511c7aa0b421031eaaf4c16.png, attachment:task-comment-edit-after-dark-390.0c98d2a4fe6ac2018e7ff976c94a3dd3.png, attachment:task-comment-edit-after-light-1440.5961b4108e1830c081e55b511831acad.png, attachment:task-comment-edit-after-light-1920.d9b37a2df4232199764fd0bb66eddd36.png, attachment:task-comment-edit-after-light-390.826ba628ae115d5e2594411b65eea1ac.png, attachment:task-comment-edit-before-dark-1440.111a7b98f272b83ee642d41808fbbd5a.png, attachment:task-comment-edit-before-dark-1920.e5f646a1d965af42a946874eb53e13ac.png, attachment:task-comment-edit-before-dark-390.9803bbdd31a4b5125167b58f3240d3a6.png, attachment:task-comment-edit-before-light-1440.f270a4c0a18d2564e685248ade9cfdff.png, attachment:task-comment-edit-before-light-1920.76f50dd11f8e300331ead9e9607aef31.png, attachment:task-comment-edit-before-light-390.c99445177c45fdc79db10b03ce26885a.png, attachment:task-relationships-after-dark-1440.85330526a0c674ee64e1a55350be9324.png, attachment:task-relationships-after-dark-1920.e2a955b50581209bddbd959c16639092.png, attachment:task-relationships-after-dark-390.bed20dbdcbfd6073bd074890840bce4a.png, attachment:task-relationships-after-light-1440.87ef2bba37a2275ec9bdd886e79c3c98.png, attachment:task-relationships-after-light-1920.d68c95f16f8414c44d17a11ae032b83b.png, attachment:task-relationships-after-light-390.5af040eb9ed3c06b85d11ee465876472.png, attachment:task-relationships-before-dark-1440.9eb08ffaeff5ad597a2c9acf679a3628.png, attachment:task-relationships-before-dark-1920.2d20e31fe2bf7821634a7453caa6f099.png, attachment:task-relationships-before-dark-390.236b968385b73d0322d10257da6e7af6.png, attachment:task-relationships-before-light-1440.8e03a1d5f1fa5a4e45e1913c718963fc.png, attachment:task-relationships-before-light-1920.a6e85ce93b11213abc34fef02d698466.png, attachment:task-relationships-before-light-390.c3e12cffb97f45e6c0709bba3047b44b.png, attachment:task-tags-after-dark-1440.e44041faaf57d0d6950b81982b8c294c.png, attachment:task-tags-after-dark-1920.27ea19b20770a758bca995660063cd26.png, attachment:task-tags-after-dark-390.688e34b60c33e17bfdd45528d0b5c403.png, attachment:task-tags-after-light-1440.7f14f99f5c34f7ab5cb8c092ed7a7ef2.png, attachment:task-tags-after-light-1920.535c13b699762c70093483dfe6d262c6.png, attachment:task-tags-after-light-390.06bbcc753c738cc0de7ab1db757ac3db.png, attachment:task-tags-before-dark-1440.d764f2cfb97486a81d8fcc18fb746233.png, attachment:task-tags-before-dark-1920.b8e700a8ada548b2a3cc1ed6ea61837d.png, attachment:task-tags-before-dark-390.6872424ec2c3a0ac69680a63bbb261d4.png, attachment:task-tags-before-light-1440.5efb82d0f60a7f5c36a8a7f86f5f6082.png, attachment:task-tags-before-light-1920.4e1cc9b6c296cc06af970e26c4048db8.png, attachment:task-tags-before-light-390.8efcd3b7e6f39bbfdae22b3b0e535d9f.png, attachment:tasks-search-after-dark-1440.a13344e937ef6b6d301d22d51d1e525b.png, attachment:tasks-search-after-dark-1920.0ddae5c2f084af090da3ccc916fae0eb.png, attachment:tasks-search-after-dark-390.2ff38eb5226937b7e3a44fd6f9c9a2e6.png, attachment:tasks-search-after-light-1440.bf033e96525cc75bbef86d646a49576d.png, attachment:tasks-search-after-light-1920.d0a22bd72d510a3c39565236d95baf31.png, attachment:tasks-search-after-light-390.6a78ac3459a6371352ac622358c1a98e.png, attachment:tasks-search-before-dark-1440.1c4a24faa3db8c81ceaa2fd9bfb316b3.png, attachment:tasks-search-before-dark-1920.4fa7e740cab8294bd2a2a8990ba51b8d.png, attachment:tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png, attachment:tasks-search-before-light-1440.1afa071b7428cb422d6bb18329ebe9ae.png, attachment:tasks-search-before-light-1920.6d3bd46266405e766805126485beaa76.png, attachment:tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png, attachment:viewport-automation-template-after-dark-390.aa00af3054b2527d9c07ac0440eef146.png, attachment:viewport-automation-template-after-light-390.5753d453da09caabb0404e92c09aff5e.png, attachment:viewport-automation-template-before-dark-390.b77a694c206be60ab47edbeb930750ea.png, attachment:viewport-automation-template-before-light-390.1f1aef5e85ec59ff892216b0ee08fcbe.png, attachment:viewport-board-columns-after-dark-390.2b13caebad24f069328f8d03f0c3a586.png, attachment:viewport-board-columns-after-light-390.7331ae12924b9f74312965b72f0e314a.png, attachment:viewport-board-columns-before-dark-390.9e860aa2f331eb7cb43812bfdf291e90.png, attachment:viewport-board-columns-before-light-390.acc412ce722909a0610559bc1e15c6e7.png, attachment:viewport-calendar-palette-after-dark-390.faa268972a6c39938bc77586e7549933.png, attachment:viewport-calendar-palette-after-light-390.f3494034f7214d45d74b9c319329a507.png, attachment:viewport-calendar-palette-before-dark-390.151aeb4ae58fd38811edcd28968e70f0.png, attachment:viewport-calendar-palette-before-light-390.92f39a64fe2e680cb743c7618c125f60.png, attachment:viewport-settings-chip-list-after-dark-390.d58e84b685e5025f201caca3feb7b595.png, attachment:viewport-settings-chip-list-after-light-390.10534e7d667eddbe20bac6eb36ca853b.png, attachment:viewport-settings-chip-list-before-dark-390.76e4dcdc122564c41f30ddffe096fb59.png, attachment:viewport-settings-chip-list-before-light-390.b9ffa5af0a972a21297afb03b77f2e74.png, attachment:viewport-settings-search-after-dark-390.8710756c3d069ecd0d82bb44702a2642.png, attachment:viewport-settings-search-after-light-390.c5c8bbcb63d64155541e3185db199278.png, attachment:viewport-settings-search-before-dark-390.555f52c3ab13f23d5d601ae65afe0005.png, attachment:viewport-settings-search-before-light-390.04da471bcd3fc20195d526c6a1d40343.png, attachment:viewport-sprint-dialog-after-dark-390.009f6ef324fd509bdc92218194376ab8.png, attachment:viewport-sprint-dialog-after-light-390.92951ecf05099a253bb40d5abd7df33d.png, attachment:viewport-sprint-dialog-before-dark-390.a0bd97af1002357fe6c5ac7cccc560b2.png, attachment:viewport-sprint-dialog-before-light-390.a6b41a36b251ca63e01d3bb3398829e9.png, attachment:viewport-task-comment-edit-after-dark-390.7220ec4230653a00c1897e095ae76659.png, attachment:viewport-task-comment-edit-after-light-390.2d8a9a21dfea400cfa1884510e31d9e4.png, attachment:viewport-task-comment-edit-before-dark-390.bd13d167fce1bf9a784b77e4b333a79e.png, attachment:viewport-task-comment-edit-before-light-390.85616a5435695385205a9543f229a565.png, attachment:viewport-task-relationships-after-dark-390.bed20dbdcbfd6073bd074890840bce4a.png, attachment:viewport-task-relationships-after-light-390.5af040eb9ed3c06b85d11ee465876472.png, attachment:viewport-task-relationships-before-dark-390.978367cf97252b882e3a45fe78452bd1.png, attachment:viewport-task-relationships-before-light-390.4196b84752135781c059f330bbbac7f6.png, attachment:viewport-task-tags-after-dark-390.688e34b60c33e17bfdd45528d0b5c403.png, attachment:viewport-task-tags-after-light-390.06bbcc753c738cc0de7ab1db757ac3db.png, attachment:viewport-task-tags-before-dark-390.cebed1fc3d326738ca1fc8c3347d48ee.png, attachment:viewport-task-tags-before-light-390.5ddfa68b99a3b9e81e115f8ad89dc3af.png, attachment:viewport-tasks-search-after-dark-390.97529bbc1482344ef344d7738cd19979.png, attachment:viewport-tasks-search-after-light-390.c995cd03e4b60e210b3224c83d8041a4.png, attachment:viewport-tasks-search-before-dark-390.adf2237d6586ce094e181cc128774233.png, attachment:viewport-tasks-search-before-light-390.78cd258124ba7402c827e917407eeef4.png
+- at: 2026-12-31T08:25:43.902683+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-31T08:26:14.594299+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T08:26:28.171470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6ab8bcede72e018d69b072198041060082de9db8207f5a2504f7289bacb4b7a
+- at: 2026-12-31T08:31:30.083157+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, spare, fix-retried, ui
+    new: web, spare, fix-retried, ui, review-passed
+- at: 2026-12-31T08:31:34.932716+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web, spare, fix-retried, ui, review-passed
     new: web, spare, fix-retried, ui
 fix_provider: claude

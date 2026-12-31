@@ -1,11 +1,11 @@
 title: 'Agent jobs fail at start with ''Worktree setup failed: Resource temporarily unavailable (os error 35)'', and the failure rules'' commands fail the same way'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T06:35:19.712675+00:00
-modified: 2026-12-31T08:02:45.331188+00:00
+modified: 2026-12-31T08:35:14.502867+00:00
 relationships:
   blocks:
   - DEV-2491
@@ -118,10 +118,72 @@ comments:
       reason: the merge runs them
     next: 'Rework: no waiting for a process while the job list or the machine''s slot lock is held, with a test'
   job: job-20261231T065857.549Z-1
+- date: 2026-12-31T08:25:12.090052+00:00
+  author: claude
+  text: |-
+    **Fixed: a job no longer waits for a free process while it holds a lock that the Agents page or other jobs need.**
+
+    - **Finding (job list frozen for up to 10 minutes):** correct. The wait is now off while a thread holds the job list or this machine's slot lock; a refused start then fails at once, as before this ticket. It is part of the locks' own guards (`NoStartPatience` in `crates/lotar-core/src/utils/spawn.rs`), so it also covers the end-rule start in `api.rs` and any later code that takes these locks.
+    - **Same problem in a second place, also fixed:** while a worktree cleanup runs git, a new job for that ticket waits for it with the slot lock held. The cleanup no longer waits for a free process either; at the process limit the worktree stays for a later cleanup.
+    - **Still waits as before:** worktree setup, merge steps and end-rule commands.
+    - **Tests:** `a_pass_over_the_queue_does_not_wait_for_a_free_process` is your probe: 20 s without the fix, under 0.1 s with it. `no_start_waits_for_a_free_process_under_a_shared_lock` covers the three locks. Both fail without the fix.
+    - **Docs:** `docs/help/agent.md` says what doesn't wait.
+    - **Commit:** the review read HEAD `5c5bc711a`. The sandbox can't sign, so the changes are staged on top of it and lotar commits them when this job ends. No conflict with `main`.
+  report:
+    checks:
+    - command: npm run lint (all parts but lint:workflows)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uvx's cache; no workflow file changed
+    - command: new and changed spawn and process-limit tests
+      result: passed
+    - command: agent_safety_test
+      result: failed
+      reason: 61 of 65 pass; 4 need ps, which the sandbox refuses
+    - command: nextest lotar-core and lotar-agent job, slot, memory and process tests
+      result: failed
+      reason: 45 fail in the sandbox (ssh to the host, ps, writes outside the worktree); the same 45 fail on 5c5bc711a
+    - command: npm run test:changed
+      result: failed
+      reason: 51 of 76 pass; 25 did not pass because no browser starts in the sandbox
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-31T08:35:02.544552+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **The blocking finding is fixed: a job no longer waits for a free process while it holds the job list or this machine's slot lock.** I reviewed `506c7b6a1` and found nothing new.
+
+    - **Locks:** every place that takes the job list, the slot lock or a ticket's worktree cleanup now gets the "don't wait" guard with it, including the end-rule start in `api.rs:374`. Ticket files aren't affected: git and rule commands already never run under a ticket lock.
+    - **Still waits as intended:** worktree setup, merge steps and end-rule commands. A test starts a job at the process limit, and the job completes once processes are free.
+    - **The new tests catch the bug:** with the guard switched off in a scratch copy, all three fail, and the queue pass blocks for 20 s. With it, they pass.
+    - **Sandbox failures cleared:** the tests the fix agent couldn't run or saw fail in its sandbox pass here: all 65 of `agent_safety_test`, all 76 of `test:changed`, and `lint:workflows`. The `lotar-core` and `lotar-agent` tests I selected for jobs, queue, slots, memory and processes pass too.
+    - **Merge:** no conflict with `main` (`2b906d157`).
+    - **Already filed, waiting for this one:** DEV-2491 (what used up the processes), DEV-2493 (a job cancelled during the wait keeps its slot), DEV-2494 (the agent's own start still fails at once). No new tickets.
+  report:
+    checks:
+    - command: cargo nextest lotar-core and lotar-agent (spawn, git, job service, queue, slots, merge, automation)
+      result: passed
+    - command: cargo nextest agent_safety_test
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T082552.261Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa62089a7e2802cd344d4ff3c805792bba6111b702f3a906dadfefcd6c8a9c9b8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae5d9acf865a340e72e2784976f42080b06b8f700d6546d77af62ea9ddb72da7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3696672b464b4bb28b2962e9fc6f4995865b11438a8d7abf889943c26b5ca72
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc30d00844dca239788598b0dd51d97c2ccccf4fae3b6bf05cdc2ce9a42ba32b
 description: |-
   ## Found
 
@@ -271,4 +333,36 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3696672b464b4bb28b2962e9fc6f4995865b11438a8d7abf889943c26b5ca72
+- at: 2026-12-31T08:25:38.369175+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T08:26:06.086305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc30d00844dca239788598b0dd51d97c2ccccf4fae3b6bf05cdc2ce9a42ba32b
+- at: 2026-12-31T08:35:10.773910+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-passed
+- at: 2026-12-31T08:35:14.502867+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-passed
+    new: health, spare, review-returned
 fix_provider: claude

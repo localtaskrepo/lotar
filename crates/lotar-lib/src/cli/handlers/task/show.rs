@@ -9,6 +9,7 @@ use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::cli::handlers::task::mutation::load_task_including_deleted;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::attachment_service::shorten_attachment_links;
 use crate::services::description_edit::count_checkboxes;
 use crate::types::TaskComment;
 use crate::workspace::TasksDirectoryResolver;
@@ -40,6 +41,10 @@ const FIELD_KEYS: [&str; 18] = [
     "modified",
     "custom_fields",
 ];
+
+/// How many attachments `--brief`, `--last` and `--comment` name in full, in
+/// the references and in each text; more are shortened (DEV-2478).
+const NAMED_ATTACHMENTS: usize = 5;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let view = View { brief: args.brief, last: args.last, fields: args.fields };
@@ -127,7 +132,8 @@ impl Found {
     /// These comments in full, a blank line between them.
     fn comments_text(&self, comments: &[(usize, &TaskComment)]) -> String {
         let open = crate::types::open_questions(&self.task.comments);
-        let texts: Vec<_> = comments.iter().map(|(index, comment)| comment_text(*index, comment, open.contains(index)).trim().to_string()).collect();
+        let texts: Vec<_> =
+            comments.iter().map(|(index, comment)| comment_text(*index, comment, open.contains(index), Some(&self.task.id)).trim().to_string()).collect();
         texts.join("\n\n")
     }
 
@@ -251,7 +257,7 @@ fn show_comment(found: &Found, number: usize, renderer: &OutputRenderer) -> LoTa
         OutputFormat::Json => renderer.emit_json(comment),
         OutputFormat::Text => {
             let open = crate::types::open_questions(&found.task.comments).contains(&index);
-            renderer.emit_raw_stdout(comment_text(index, comment, open).trim());
+            renderer.emit_raw_stdout(comment_text(index, comment, open, Some(&found.task.id)).trim());
         }
     }
     Ok(())
@@ -317,10 +323,29 @@ fn brief_line(text: &str) -> String {
     if more { format!("{cut}…") } else { cut }
 }
 
+/// The description or comment `text` with many attachment links cut to their
+/// captions, and the line that says so; `exact` is the command that prints
+/// the text as stored. `None` when it has few (DEV-2478).
+fn short_text(text: &str, id: &str, exact: &str) -> Option<(String, String)> {
+    let (short, count) = shorten_attachment_links(text, NAMED_ATTACHMENTS)?;
+    let note = format!(
+        "(Not the exact text: {count} attachment links shortened to their captions. Names and paths: {}. Exact text, for an edit: {exact})",
+        list_attachments(id)
+    );
+    Some((short, note))
+}
+
+fn list_attachments(id: &str) -> String {
+    format!("lotar task reference list {id} --kind attachment")
+}
+
 /// One comment in full: `#N`, date, marker, author and its text, then the
-/// report's lines.
-fn comment_text(index: usize, comment: &TaskComment, open: bool) -> String {
-    let mut lines = comment.text.lines();
+/// report's lines. With the ticket's ID in `short_for`, many attachment links
+/// are shortened.
+fn comment_text(index: usize, comment: &TaskComment, open: bool, short_for: Option<&str>) -> String {
+    let short = short_for.and_then(|id| short_text(&comment.text, id, &format!("lotar show {id} --comment {} --format json", index + 1)));
+    let (text, note) = short.as_ref().map_or((comment.text.as_str(), None), |(text, note)| (text, Some(note)));
+    let mut lines = text.lines();
     let author = comment.author.as_deref().map(|author| format!("{author}: ")).unwrap_or_default();
     let marker = crate::cli::handlers::comment::comment_marker(comment, open);
     let mut out = format!("  #{}  {}  {marker}{author}{}\n", index + 1, comment.date, lines.next().unwrap_or_default());
@@ -331,6 +356,9 @@ fn comment_text(index: usize, comment: &TaskComment, open: bool) -> String {
         for line in crate::cli::handlers::comment::report_lines(report) {
             out.push_str(&format!("    {line}\n"));
         }
+    }
+    if let Some(note) = note {
+        out.push_str(&format!("    {note}\n"));
     }
     out
 }
@@ -390,8 +418,9 @@ fn fields_text(task: &TaskDTO) -> String {
 
 /// Plain-text view of a task: header, fields, relationships, description,
 /// references and comments. Empty sections are left out. A brief `view` cuts
-/// each comment to one line, but for the newest ones it asks for in full; a
-/// `fields` view ends after the fields, with the checkbox count.
+/// each comment to one line, but for the newest ones it asks for in full, and
+/// shortens many attachments; a `fields` view ends after the fields, with the
+/// checkbox count.
 fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) -> String {
     let mut out = fields_text(task);
     if view.fields {
@@ -401,6 +430,7 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
         return out.trim_end().to_string();
     }
 
+    let short_for = view.brief.then_some(task.id.as_str());
     let rel = &task.relationships;
     let mut links: Vec<(&str, Vec<String>)> = vec![
         ("Depends on", rel.depends_on.clone()),
@@ -438,7 +468,9 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
 
     if let Some(description) = task.description.as_deref().filter(|d| !d.trim().is_empty()) {
         out.push_str("\nDescription\n");
-        for line in description.lines() {
+        let short = short_for.and_then(|id| short_text(description, id, &format!("lotar show {id} --format json")));
+        let (text, note) = short.as_ref().map_or((description, None), |(text, note)| (text, Some(note.as_str())));
+        for line in text.lines().chain(note) {
             out.push_str(&format!("  {line}\n"));
         }
     }
@@ -450,9 +482,12 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
         }
     }
 
+    let attachments = task.references.iter().filter(|reference| reference.attachment.is_some()).count();
+    let short_attachments = short_for.filter(|_| attachments > NAMED_ATTACHMENTS);
     let references: Vec<String> = task
         .references
         .iter()
+        .filter(|reference| short_attachments.is_none() || reference.attachment.is_none())
         .filter_map(|reference| {
             [
                 ("link", &reference.link),
@@ -465,6 +500,7 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
             .into_iter()
             .find_map(|(kind, value)| value.as_ref().map(|value| format!("{kind}: {value}")))
         })
+        .chain(short_attachments.map(|id| format!("{attachments} attachments: {}", list_attachments(id))))
         .collect();
     if !references.is_empty() {
         out.push_str("\nReferences\n");
@@ -486,7 +522,7 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
                 let marker = crate::cli::handlers::comment::comment_marker(comment, open.contains(&index));
                 out.push_str(&format!("  #{}  {}  {marker}{author}{}\n", index + 1, comment.date, brief_line(&comment.text)));
             } else {
-                out.push_str(&comment_text(index, comment, open.contains(&index)));
+                out.push_str(&comment_text(index, comment, open.contains(&index), short_for));
             }
         }
         if view.brief {

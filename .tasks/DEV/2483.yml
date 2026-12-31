@@ -1,15 +1,19 @@
 title: 'Dependencies page: a quick search sometimes leaves the diagram box 527 px tall around a 148 px graph'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T06:02:01.014241+00:00
-modified: 2026-12-31T07:20:11.481619+00:00
+modified: 2026-12-31T08:24:30.015712+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2468
+  - DEV-2474
+  - DEV-2476
+  - DEV-2481
+  - DEV-2484
+  - DEV-1523
 comments:
 - date: 2026-12-31T06:38:56.892018+00:00
   author: claude
@@ -107,6 +111,33 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261231T071504.473Z-15
+- date: 2026-12-31T08:13:37.777942+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2483` is in `main`.\n\n- Rebased `agent/DEV-2483` onto `main` (`cea8eca9f9ea`): `e3d0991f9b7b`\n- Waited 25 min after CI for the merge of DEV-2484, then DEV-2481, then DEV-2476, then DEV-2474 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 27 min on `e3d0991f9b7b`: https://github.com/localtaskrepo/lotar/actions/runs/52922743666\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52922743666 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1879304Z   {\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1879525Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1880001Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1880259Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1880630Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1881234Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1881681Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1881992Z   },\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1882326Z   {\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1882603Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1882868Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1883102Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1883570Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1884451Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1885349Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1885694Z   }\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1886032Z ]\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.1886231Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.3042441Z  ✓  wall-clock  tests/ui.live-update-requests.smoke.spec.ts (1 test) 8291ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.3044001Z    ✓ live task updates on open pages (DEV-1365) (1)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:09.3044842Z      ✓ costs each open page at most one small request per task update 8289ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2725823Z  ✓  wall-clock  tests/ui.waiting-for-you.smoke.spec.ts (2 tests) 1488ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2726861Z    ✓ UI waiting for you (DEV-1480) (2)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2731933Z      ✓ counts my waiting tickets in every project, opens their board and follows changes 1268ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2733902Z      ✓ marks a status blocked only where its project waits in it 1485ms\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2812544Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2813744Z ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2814816Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2822733Z  FAIL   wall-clock  tests/ui.relationships.smoke.spec.ts > UI relationship integrity and dependencies (DEV-15/DEV-8/DEV-9) > searches ID-shaped text on Enter and still opens tickets by their exact or old ID\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2828145Z AssertionError: expected 'REL-1' to be 'rel-1' // Object.is equality\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2828929Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2829360Z Expected: \"rel-1\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2830348Z Received: \"REL-1\"\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2830737Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.2831705Z  ❯ tests/ui.relationships.smoke.spec.ts:1132:60\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3109371Z     1130|                     await search.fill(source.id.toLowerCase());\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3111590Z     1131|                     await search.press('Enter');\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3113037Z     1132|                     await expect.poll(() => param('root')).toBe(source…\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3114298Z        |                                                            ^\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3115277Z     1133|                     await expect\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3117015Z     1134|                         .poll(() => page.locator(`.dependency-selected…\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3118141Z  ❯ helpers/ui.ts:122:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3119210Z  ❯ withBrowser helpers/ui.ts:102:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3120648Z  ❯ tests/ui.relationships.smoke.spec.ts:1111:17\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3121305Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3121999Z Caused by: Error: Matcher did not succeed in time.\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3123295Z  ❯ tests/ui.relationships.smoke.spec.ts:1132:21\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3124401Z  ❯ helpers/ui.ts:122:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3125369Z  ❯ withBrowser helpers/ui.ts:102:20\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3126513Z  ❯ tests/ui.relationships.smoke.spec.ts:1111:17\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3127126Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3127623Z ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3127995Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3128031Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3137738Z  Test Files  1 failed | 162 passed | 1 skipped (164)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3143677Z       Tests  1 failed | 547 passed | 1 skipped (549)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3144706Z    Start at  07:25:51\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3152051Z    Duration  380.11s (tests 85%, import 13%, setup 1%, transform 1%)\nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.3168314Z \nSmoke Tests\tRun smoke suite\t2026-12-31T07:32:11.4042862Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2483` onto `main` (`cf03cb0eea9d`): `f234177559ef`\n- The CI run passed on `e3d0991f9b7b`, and the rebase onto `main` was clean: `f234177559ef` landed without a new run\n- Fast-forwarded `main` to `f234177559ef`\n- Amended the pending `.tasks` changes into the merged commit: `2b906d157193`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 2b906d157
+      what: 'DEV-2483 Dependencies page: a quick search sometimes leaves the diagram box 527 px tall around a 148 px graph'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922743666, on `e3d0991f9b7b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922743666, on `e3d0991f9b7b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52922743666, on `e3d0991f9b7b` before a clean rebase'
+- date: 2026-12-31T08:24:05.092917+00:00
+  author: automation
+  text: DEV-2483 is on main (`@localtaskrepo/lotar` at `2b906d157`, `step lotar` at `2b906d157`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2b906d1571939a861fe524d022859ca34c30198a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89da7afc323a622afff55e9ae3e316145af9b67ec46b5c5b69b7724efa25b122
 - attachment: dependencies-after-dark-1440.cac176fb321676950ed562b500bd5704.png
@@ -138,6 +169,8 @@ references:
 - attachment: viewport-dependencies-before-dark-390.c94f34b904e64a5936cd48c7f5864b16.png
 - attachment: viewport-dependencies-before-light-390.0dc529365b15dfc75dd11dba3315e30b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed398d65e077072d6f3c2588ed8624d20c682c147b7a0b69ad6c38499b0b857
+releases:
+- 34
 description: |-
   **Problem.** Searching on the Dependencies page right after it loads sometimes leaves the diagram box far taller than its graph: 527 px around a 148 px canvas (normally 179 px). It stayed that way for the 2.5 s watched.
 
@@ -550,5 +583,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-31T08:13:40.361833+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2474","DEV-2476","DEV-2481","DEV-2484"]}'
+- at: 2026-12-31T08:13:46.969703+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-31T08:24:03.732958+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T08:24:06.656312+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T08:24:12.144206+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-31T08:24:19.940046+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T08:24:28.184440+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T08:24:30.015712+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude
