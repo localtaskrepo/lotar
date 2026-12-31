@@ -1,0 +1,50 @@
+title: 'Open question on a task row or board card: its one-line summary shows Markdown marks such as **bold**'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T08:53:16.346514+00:00
+modified: 2026-12-31T08:53:48.825610+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2495
+description: |-
+  Found in the DEV-2495 screenshots; also on `main` before that change.
+
+  - Ask a question whose first line has Markdown (`Use the **example page**?`): the toggle on the Tasks row and the board card shows the asterisks.
+  - Cause: `summary` in `view/components/OpenQuestion.vue` takes the first line of the prompt as it is. It is in the entry chunk, so don't pull the Markdown renderer in (DEV-2495).
+
+  ## Done when
+
+  - [ ] The summary shows the first line without Markdown marks, with a unit test in `view/__tests__/OpenQuestion.spec.ts`.
+tags:
+- health
+- ui
+- spare
+custom_fields:
+  finding: ui:open-question-summary-markdown
+  provider: claudeAgent
+history:
+- at: 2026-12-31T08:53:17.451635+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T08:53:18.238432+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-31T08:53:48.598612+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-31T08:53:48.825610+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

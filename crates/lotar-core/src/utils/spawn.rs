@@ -11,7 +11,8 @@
 //!
 //! At the user's process limit the system refuses a start with `EAGAIN`
 //! ("Resource temporarily unavailable", os error 35 on macOS). A thread that
-//! holds a [`StartPatience`] waits for a free process instead (DEV-2486).
+//! holds a [`StartPatience`] waits for a free process instead (DEV-2486), but
+//! never while it also holds a [`NoStartPatience`], as the locks others need do.
 
 use std::cell::Cell;
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
@@ -30,6 +31,8 @@ struct Patience {
 
 thread_local! {
     static PATIENCE: Cell<Option<Patience>> = const { Cell::new(None) };
+    /// How many [`NoStartPatience`] this thread holds.
+    static NO_PATIENCE: Cell<usize> = const { Cell::new(0) };
 }
 
 /// While it lives, a process this thread can't start for want of a free
@@ -54,12 +57,35 @@ impl Drop for StartPatience {
     }
 }
 
+/// While one lives, a refused start on this thread fails at once, whatever
+/// its [`StartPatience`]. Part of the guard of a lock that web requests or
+/// other jobs wait for. A count, as such guards drop in any order.
+#[must_use]
+pub struct NoStartPatience {
+    /// Belongs to the thread that made it.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl NoStartPatience {
+    #[expect(clippy::new_without_default, reason = "a guard is taken on purpose, never as a default")]
+    pub fn new() -> Self {
+        NO_PATIENCE.set(NO_PATIENCE.get() + 1);
+        Self { _thread: std::marker::PhantomData }
+    }
+}
+
+impl Drop for NoStartPatience {
+    fn drop(&mut self) {
+        NO_PATIENCE.set(NO_PATIENCE.get() - 1);
+    }
+}
+
 /// Runs `start` again while the system has no process to spare and this
 /// thread's [`StartPatience`] lasts.
 fn start_patiently<T>(program: &std::ffi::OsStr, mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     loop {
         let result = start();
-        let Some(patience) = PATIENCE.get() else { return result };
+        let Some(patience) = PATIENCE.get().filter(|_| NO_PATIENCE.get() == 0) else { return result };
         // `WouldBlock` is `EAGAIN`: no process was started.
         if !result.as_ref().is_err_and(|err| err.kind() == std::io::ErrorKind::WouldBlock) {
             PATIENCE.set(Some(Patience { refused_since: None, ..patience }));
@@ -206,6 +232,17 @@ mod tests {
         assert_eq!(tries, 4);
         drop(patience);
         assert_eq!(refused_start(1).1, 1, "the patience ended with its guard");
+    }
+
+    #[test]
+    fn a_thread_that_holds_a_shared_lock_does_not_wait() {
+        let _patience = super::StartPatience::up_to(Duration::from_secs(60));
+        let (first, second) = (super::NoStartPatience::new(), super::NoStartPatience::new());
+        assert_eq!(refused_start(1).1, 1);
+        drop(first);
+        assert_eq!(refused_start(1).1, 1, "the second lock is still held");
+        drop(second);
+        assert_eq!(refused_start(1).1, 2, "it waits again once both are free");
     }
 
     #[test]

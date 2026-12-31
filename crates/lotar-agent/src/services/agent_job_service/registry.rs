@@ -26,9 +26,36 @@ pub static JOB_REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
 pub struct Registry(pub Mutex<JobRegistry>);
 
 impl Registry {
-    pub fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, JobRegistry>> {
+    pub fn lock(&self) -> std::sync::LockResult<RegistryGuard<'_>> {
         crate::storage::safety::check_no_storage_lock("waiting for the job registry");
-        self.0.lock()
+        self.0.lock().map(RegistryGuard::new).map_err(|err| PoisonError::new(RegistryGuard::new(err.into_inner())))
+    }
+}
+
+/// The held job registry. Every web request that lists jobs waits for it, so
+/// its holder never waits for a free process (DEV-2486).
+pub struct RegistryGuard<'a> {
+    registry: MutexGuard<'a, JobRegistry>,
+    _no_wait: crate::utils::spawn::NoStartPatience,
+}
+
+impl<'a> RegistryGuard<'a> {
+    fn new(registry: MutexGuard<'a, JobRegistry>) -> Self {
+        Self { registry, _no_wait: crate::utils::spawn::NoStartPatience::new() }
+    }
+}
+
+impl std::ops::Deref for RegistryGuard<'_> {
+    type Target = JobRegistry;
+
+    fn deref(&self) -> &JobRegistry {
+        &self.registry
+    }
+}
+
+impl std::ops::DerefMut for RegistryGuard<'_> {
+    fn deref_mut(&mut self) -> &mut JobRegistry {
+        &mut self.registry
     }
 }
 
@@ -298,28 +325,34 @@ pub struct AgentJobService;
 /// Worktree cleanup runs git for tens of seconds under load, so it holds
 /// a ticket's worktrees with this claim instead of `JOB_REGISTRY`
 /// (DEV-647): a job for the ticket waits in `start` until it drops, other
-/// jobs go on.
-pub(super) struct CleanupClaim(pub(super) String);
+/// jobs go on. That start holds this machine's slot lock, so the cleanup
+/// never waits for a free process (DEV-2486).
+pub(super) struct CleanupClaim {
+    ticket_id: String,
+    _no_wait: crate::utils::spawn::NoStartPatience,
+}
 
 impl CleanupClaim {
     /// Waits for another cleanup of the ticket to end, then claims it while
     /// `registry` is held.
-    pub(super) fn take(registry: MutexGuard<'static, JobRegistry>, ticket_id: &str) -> (MutexGuard<'static, JobRegistry>, Self) {
+    pub(super) fn take(registry: RegistryGuard<'static>, ticket_id: &str) -> (RegistryGuard<'static>, Self) {
         let mut registry = wait_for_cleanup(registry, ticket_id);
         registry.cleaning.insert(ticket_id.to_string());
-        (registry, Self(ticket_id.to_string()))
+        (registry, Self { ticket_id: ticket_id.to_string(), _no_wait: crate::utils::spawn::NoStartPatience::new() })
     }
 }
 
 impl Drop for CleanupClaim {
     fn drop(&mut self) {
-        JOB_REGISTRY.lock().unwrap_or_else(PoisonError::into_inner).cleaning.remove(&self.0);
+        JOB_REGISTRY.lock().unwrap_or_else(PoisonError::into_inner).cleaning.remove(&self.ticket_id);
         CLEANUP_FINISHED.notify_all();
     }
 }
 
-pub(super) fn wait_for_cleanup(registry: MutexGuard<'static, JobRegistry>, ticket_id: &str) -> MutexGuard<'static, JobRegistry> {
-    CLEANUP_FINISHED.wait_while(registry, |registry| registry.cleaning.contains(ticket_id)).unwrap_or_else(PoisonError::into_inner)
+pub(super) fn wait_for_cleanup(registry: RegistryGuard<'static>, ticket_id: &str) -> RegistryGuard<'static> {
+    let RegistryGuard { registry, _no_wait } = registry;
+    let registry = CLEANUP_FINISHED.wait_while(registry, |registry| registry.cleaning.contains(ticket_id)).unwrap_or_else(PoisonError::into_inner);
+    RegistryGuard { registry, _no_wait }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

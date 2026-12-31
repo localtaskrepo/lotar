@@ -1,16 +1,20 @@
 title: 'Web entry chunk is above the 520 kB size limit again: 544 kB'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: '@merge'
 created: 2026-12-31T07:26:20.674780+00:00
-modified: 2026-12-31T08:12:28.436036+00:00
+modified: 2026-12-31T08:56:38.437705+00:00
 relationships:
   related:
   - DEV-1084
   - DEV-2474
   - DEV-992
+  - DEV-2497
+  - DEV-2478
+  - DEV-2483
+  - DEV-2490
 comments:
 - date: 2026-12-31T08:12:25.565987+00:00
   author: claude
@@ -66,8 +70,215 @@ comments:
     - key: skip
       label: Skip the screenshots, go to review
     recommended: normal-instance
+- date: 2026-12-31T08:46:38.232901+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Run it on the normal instance. The ticket has tag `ui` and provider `claudeAgent`, so its next job runs there, where a browser starts (`~/Development/standards/configs/claude-sandbox/README.md`, `docs/decisions/2026-12-29-agent-sandbox-trial.md`). This is how to test, not a choice for the owner (`docs/decisions/2026-12-22-kinds-agents-decide.md`). Left to do on commit `fa171edd9`: the changed smoke specs (`npm run test:changed`) and the screenshots. Undo: revert this ticket's commit.
+  answer:
+    to: 2026-12-31T08:12:26.538287+00:00
+    choice:
+    - normal-instance
+    note: 'Run it on the normal instance. The ticket has tag `ui` and provider `claudeAgent`, so its next job runs there, where a browser starts (`~/Development/standards/configs/claude-sandbox/README.md`, `docs/decisions/2026-12-29-agent-sandbox-trial.md`). This is how to test, not a choice for the owner (`docs/decisions/2026-12-22-kinds-agents-decide.md`). Left to do on commit `fa171edd9`: the changed smoke specs (`npm run test:changed`) and the screenshots. Undo: revert this ticket''s commit.'
+- date: 2026-12-31T08:53:25.187281+00:00
+  author: claude
+  text: |-
+    Ready for review: the web entry chunk is 421 kB (was 544 kB), the build prints no size warning, and the browser checks pass.
+
+    - Commit `b684d2f6a`: the earlier `fa171edd9`, rebased onto `main` without conflicts and unchanged. Four tickets landed meanwhile (DEV-2474, DEV-2483, DEV-2478, DEV-2490); none touches a file of this change.
+    - **Look**: loaded views match the old build, apart from the "x seconds ago" text and faint rendering noise.
+    - **New states**: "Loading…" and "The formatting didn't load. **Try again**" with the plain text below. **Try again** worked in all 18 cases (3 views, light and dark, 3 widths); an opened question stayed open. No page scrolls sideways at 390 px.
+    - **How shot**: `before` is a build of `main`; for loading and failed, the test held back or refused the renderer's download.
+    - Filed separately as DEV-2497, also on `main`: the question's one-line summary shows `**` marks.
+
+    **Screenshots**
+
+    - board-question-after: [dark 1440](attachment:board-question-after-dark-1440.7b64af8271cfe803c95631917a49f440.png), [dark 1920](attachment:board-question-after-dark-1920.2f38b2522d304d5739f241b0c2a23881.png), [dark 390](attachment:board-question-after-dark-390.5e06aa45db847f45f21ca2d46d84f6d1.png), [light 1440](attachment:board-question-after-light-1440.93b444528b78c5ff13d8863645643901.png), [light 1920](attachment:board-question-after-light-1920.4ecde5bdeead73e8ecc9fae03d1a38fc.png), [light 390](attachment:board-question-after-light-390.c4bf875e2824bd72e4052fe0f0db24b4.png)
+    - board-question-before: [dark 1440](attachment:board-question-before-dark-1440.a4ef410d4820a2921a2500102606707e.png), [dark 1920](attachment:board-question-before-dark-1920.2f38b2522d304d5739f241b0c2a23881.png), [dark 390](attachment:board-question-before-dark-390.5e06aa45db847f45f21ca2d46d84f6d1.png), [light 1440](attachment:board-question-before-light-1440.41aae77ec598018edeeb90dfb408dd81.png), [light 1920](attachment:board-question-before-light-1920.c3904c7c96bab42452b302c679c43368.png), [light 390](attachment:board-question-before-light-390.c4bf875e2824bd72e4052fe0f0db24b4.png)
+    - board-question-failed-new: [dark 1440](attachment:board-question-failed-new-dark-1440.ee59f7985dab588aa9368ed1cabcc303.png), [dark 1920](attachment:board-question-failed-new-dark-1920.6ec86973f8d9e3a6f8d521f4d096df6b.png), [dark 390](attachment:board-question-failed-new-dark-390.f32a230d0b5ad6425522ef0ea6f3cadd.png), [light 1440](attachment:board-question-failed-new-light-1440.bcdde5119482dfc09de14b4e9659373c.png), [light 1920](attachment:board-question-failed-new-light-1920.33a44e980965f845aa9abc9c4f1aba42.png), [light 390](attachment:board-question-failed-new-light-390.ceaaa6be69d3c494e1679ff14da0c845.png)
+    - board-question-loading-new: [dark 1440](attachment:board-question-loading-new-dark-1440.d2a1958351eeaa509df1ddb8a59d5358.png), [dark 1920](attachment:board-question-loading-new-dark-1920.79f1a9ca46ce6080b060159f9ae4efd3.png), [dark 390](attachment:board-question-loading-new-dark-390.84272f3967118c7869f3574932a9a7e5.png), [light 1440](attachment:board-question-loading-new-light-1440.4559a73ad1fd6cb8b33d0882ac29a5ab.png), [light 1920](attachment:board-question-loading-new-light-1920.4b8721406e29d9aec2b0ec8d672cc9ae.png), [light 390](attachment:board-question-loading-new-light-390.e64fdccc90aa80229f2c2730b96eeba7.png)
+    - file-viewer-after: [dark 1440](attachment:file-viewer-after-dark-1440.96fd9393f633e0340e59742142c5bfa3.png), [dark 1920](attachment:file-viewer-after-dark-1920.c64cdd4dbc3dad0c22421a7edd2e9e45.png), [dark 390](attachment:file-viewer-after-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png), [light 1440](attachment:file-viewer-after-light-1440.574a95b96e9036a034aadace644a929c.png), [light 1920](attachment:file-viewer-after-light-1920.68fb8b1e6c0adef3cbd012538ebf084f.png), [light 390](attachment:file-viewer-after-light-390.a3def891a1e8a135c655c211e25e4924.png)
+    - file-viewer-before: [dark 1440](attachment:file-viewer-before-dark-1440.070e79942aab4f148a8704995c2ef5cd.png), [dark 1920](attachment:file-viewer-before-dark-1920.d1d51cb8af29d290306321c8d631ace1.png), [dark 390](attachment:file-viewer-before-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png), [light 1440](attachment:file-viewer-before-light-1440.48c6f47e96d1453223990159b51effcb.png), [light 1920](attachment:file-viewer-before-light-1920.be5205135e27de2cfbf369f9ef4a04da.png), [light 390](attachment:file-viewer-before-light-390.a3def891a1e8a135c655c211e25e4924.png)
+    - file-viewer-failed-new: [dark 1440](attachment:file-viewer-failed-new-dark-1440.5451047bb4f4afc5d191bb4559827bf4.png), [dark 1920](attachment:file-viewer-failed-new-dark-1920.e778d251696e07ec1ca82e108a276337.png), [dark 390](attachment:file-viewer-failed-new-dark-390.a934988a5d1059a8b1058457b234fa3b.png), [light 1440](attachment:file-viewer-failed-new-light-1440.a031660adfab5323742ba341e31ad646.png), [light 1920](attachment:file-viewer-failed-new-light-1920.ee3a08c8ab0e34bb6ac0395dc8817a14.png), [light 390](attachment:file-viewer-failed-new-light-390.5a6bf07a94dae1ca2ffdfe8543eb44fa.png)
+    - file-viewer-loading-new: [dark 1440](attachment:file-viewer-loading-new-dark-1440.0ee77c9b985be8570b7d563e6ed77083.png), [dark 1920](attachment:file-viewer-loading-new-dark-1920.d00d4236e0491713812b0856806f64f3.png), [dark 390](attachment:file-viewer-loading-new-dark-390.a1f78b406c42354e5c9ba9fd68e54273.png), [light 1440](attachment:file-viewer-loading-new-light-1440.6b39d17bc92c5f732ff8b8f282f8a518.png), [light 1920](attachment:file-viewer-loading-new-light-1920.6e0853050278c0341e222971d4dc2813.png), [light 390](attachment:file-viewer-loading-new-light-390.9656077929d4641251d7a9e260e9d0c1.png)
+    - tasks-question-after: [dark 1440](attachment:tasks-question-after-dark-1440.80c446c6032e02c0a4fdc1f993a04d75.png), [dark 1920](attachment:tasks-question-after-dark-1920.b77da0fcbed8c2bbb0d49412c9e979be.png), [dark 390](attachment:tasks-question-after-dark-390.09f25503e54b502d159a0d110d78d3d7.png), [light 1440](attachment:tasks-question-after-light-1440.1ae5fc77d73474aed32ed125f580d2a4.png), [light 1920](attachment:tasks-question-after-light-1920.ab2f04b835a1e62efc3a83fa1f5c7c05.png), [light 390](attachment:tasks-question-after-light-390.c8e7b08aa7de9db23304e00e65d7ca6e.png)
+    - tasks-question-before: [dark 1440](attachment:tasks-question-before-dark-1440.4eaf96f8f8454d0e73aafc4c25efefd6.png), [dark 1920](attachment:tasks-question-before-dark-1920.b77da0fcbed8c2bbb0d49412c9e979be.png), [dark 390](attachment:tasks-question-before-dark-390.56128acb39b001892dd9e0ab151ed56c.png), [light 1440](attachment:tasks-question-before-light-1440.face269a787412d128bf1d6cb5fcd48d.png), [light 1920](attachment:tasks-question-before-light-1920.ab2f04b835a1e62efc3a83fa1f5c7c05.png), [light 390](attachment:tasks-question-before-light-390.5a191bab706765d67cda039711ca37d1.png)
+    - tasks-question-failed-new: [dark 1440](attachment:tasks-question-failed-new-dark-1440.a3b4a84cdee2df0f21ddd5e13da0b8f8.png), [dark 1920](attachment:tasks-question-failed-new-dark-1920.1ae573c3c7b5657f2e59bdd0a7e7622b.png), [dark 390](attachment:tasks-question-failed-new-dark-390.1b9da5c59aaa39dcdd049ce0e4e95d38.png), [light 1440](attachment:tasks-question-failed-new-light-1440.6fa75e9a6ec8facc10f840a7e5e92343.png), [light 1920](attachment:tasks-question-failed-new-light-1920.6afcfcbc9a6adcda6d6996dab5ce1115.png), [light 390](attachment:tasks-question-failed-new-light-390.88c49bdbed829e4bcf604646e2b94293.png)
+    - tasks-question-loading-new: [dark 1440](attachment:tasks-question-loading-new-dark-1440.0c65fd876a394b147304f2f521bae04a.png), [dark 1920](attachment:tasks-question-loading-new-dark-1920.1e871472d03c62da6e7c8bd9bbd37356.png), [dark 390](attachment:tasks-question-loading-new-dark-390.6540797916e33e21b1fdfbdbccfd8ea3.png), [light 1440](attachment:tasks-question-loading-new-light-1440.08f0c9285e7362f17212d72c6f074ac7.png), [light 1920](attachment:tasks-question-loading-new-light-1920.d27f6f160170326c665d954847f13040.png), [light 390](attachment:tasks-question-loading-new-light-390.a4abc9226d6fa56a9e95e133b9593729.png)
+    - viewport-board-question-after: [dark 390](attachment:viewport-board-question-after-dark-390.ba7547420757d5bfbbe9329bbda554e3.png), [light 390](attachment:viewport-board-question-after-light-390.aa14d4c8eadb73dd6ed7775a671ff1a3.png)
+    - viewport-board-question-before: [dark 390](attachment:viewport-board-question-before-dark-390.ba7547420757d5bfbbe9329bbda554e3.png), [light 390](attachment:viewport-board-question-before-light-390.aa14d4c8eadb73dd6ed7775a671ff1a3.png)
+    - viewport-board-question-failed-new: [dark 390](attachment:viewport-board-question-failed-new-dark-390.ce8455824f81092ce3a4d4a9a1471550.png), [light 390](attachment:viewport-board-question-failed-new-light-390.40ffba3da4facf83a3505d6e951adf29.png)
+    - viewport-board-question-loading-new: [dark 390](attachment:viewport-board-question-loading-new-dark-390.9c68e730a9dfc165872fd03a655f1678.png), [light 390](attachment:viewport-board-question-loading-new-light-390.ce9285b40ddb62eab80ba00fd4e4dbeb.png)
+    - viewport-file-viewer-after: [dark 390](attachment:viewport-file-viewer-after-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png), [light 390](attachment:viewport-file-viewer-after-light-390.a3def891a1e8a135c655c211e25e4924.png)
+    - viewport-file-viewer-before: [dark 390](attachment:viewport-file-viewer-before-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png), [light 390](attachment:viewport-file-viewer-before-light-390.a3def891a1e8a135c655c211e25e4924.png)
+    - viewport-file-viewer-failed-new: [dark 390](attachment:viewport-file-viewer-failed-new-dark-390.a934988a5d1059a8b1058457b234fa3b.png), [light 390](attachment:viewport-file-viewer-failed-new-light-390.5a6bf07a94dae1ca2ffdfe8543eb44fa.png)
+    - viewport-file-viewer-loading-new: [dark 390](attachment:viewport-file-viewer-loading-new-dark-390.6bdb575abb71c775be4634b3cf7897d7.png), [light 390](attachment:viewport-file-viewer-loading-new-light-390.61d2780e3531ec64ef669cf9dbc9e3c5.png)
+    - viewport-tasks-question-after: [dark 390](attachment:viewport-tasks-question-after-dark-390.53799750498a37d931aea689be10196a.png), [light 390](attachment:viewport-tasks-question-after-light-390.d50c1535dd6f57b417d5ebf4bc8e12b1.png)
+    - viewport-tasks-question-before: [dark 390](attachment:viewport-tasks-question-before-dark-390.cee0710005974006dd4e73fbd2af8279.png), [light 390](attachment:viewport-tasks-question-before-light-390.625511cb9e7bb8456f5758558747f8eb.png)
+    - viewport-tasks-question-failed-new: [dark 390](attachment:viewport-tasks-question-failed-new-dark-390.70353f9e96220e300a8416ee6aaff724.png), [light 390](attachment:viewport-tasks-question-failed-new-light-390.5d287e00726c9b25a6efb825932be33c.png)
+    - viewport-tasks-question-loading-new: [dark 390](attachment:viewport-tasks-question-loading-new-dark-390.d3006953f8717fff15d8b3abe47ec695.png), [light 390](attachment:viewport-tasks-question-loading-new-light-390.485f0b42e277a0fa33783a550c3fdbab.png)
+  report:
+    commits:
+    - hash: b684d2f6a
+      what: Markdown renderer loads on demand, entry chunk 544 kB to 421 kB
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run side by side
+    - command: npm run test:changed
+      result: passed
+      reason: 20 unit spec files, 38 smoke spec files
+    - command: vitest smoke ui.file-viewer
+      result: passed
+      reason: not picked by test:changed, run by hand
+    - command: npm run build:web size warning
+      result: passed
+      reason: none; index-*.js 420.97 kB, limit 520 kB
+    - command: before/after screenshots, light and dark, 1920/1440/390
+      result: passed
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: unpinned npx program; try.ts gives it no browser
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261231T084703.722Z-38
+- date: 2026-12-31T08:53:42.031138+00:00
+  author: automation
+  text: 'Screenshot check passed: 96 shots, 18 views; the review starts (STD-1041)'
+  job: job-20261231T085337.632Z-40
+- date: 2026-12-31T08:56:31.179239+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The web entry chunk is about 421 kB, the build prints no size warning, and the 520 kB limit is unchanged.
+
+    - **Reviewed:** `b684d2f6a` (6 files), the ticket and its comments, `chunkLoad.ts`, and the recent `main` commits to the changed files. Both "Done when" points are met. I did not re-measure which code grew the chunk.
+    - **Code:** `LazyMarkdownContent.vue` passes on everything its two users need. It uses the same in-place recovery as the task panel, so a failed download doesn't reload the page.
+    - **My own browser run:** Tasks, board and file viewer, light and dark, at 1920, 1440 and 390 px. With the renderer's download blocked, the plain text and **Try again** appeared. **Try again** then worked in all 18 cases, with no page reload, script error or sideways scroll.
+    - **Screenshots:** I looked at the fix agent's full-page shots and mine, and found no visible problem. Seven "before" or "after" shots share one stored file with their identical counterpart, so none is missing.
+    - **Findings:** none new. The `**` marks in the question's summary line are already filed as DEV-2497.
+  report:
+    checks:
+    - command: npm run build:smoke
+      result: passed
+      reason: no size warning
+    - command: lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: vitest LazyMarkdownContent, OpenQuestion, FileViewer, chunkLoad
+      result: passed
+      reason: 17 tests
+    - command: smoke ui.question-comments, ui.file-viewer
+      result: passed
+      reason: 7 tests
+    - command: Rust and workflow lint, test:changed, full suites
+      result: not_run
+      reason: no Rust or workflow change; the merge runs the full suites
+  job: job-20261231T085345.198Z-41
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A723ef8051de26ea89bd2dcf167c33f10a39548d983610487c72f185538b61a4e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cea967fd3230a92b52ffd896e1d8ea57ed915f88b56436f7d829a1e5f8bb931
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8a624292b32e50f8b4d14983ff033e7787a60d4e85a8593ab94fe947c445d56
+- attachment: tasks-question-before-light-1920.ab2f04b835a1e62efc3a83fa1f5c7c05.png
+- attachment: board-question-after-dark-1440.7b64af8271cfe803c95631917a49f440.png
+- attachment: board-question-after-dark-1920.2f38b2522d304d5739f241b0c2a23881.png
+- attachment: board-question-after-dark-390.5e06aa45db847f45f21ca2d46d84f6d1.png
+- attachment: board-question-after-light-1440.93b444528b78c5ff13d8863645643901.png
+- attachment: board-question-after-light-1920.4ecde5bdeead73e8ecc9fae03d1a38fc.png
+- attachment: board-question-after-light-390.c4bf875e2824bd72e4052fe0f0db24b4.png
+- attachment: board-question-before-dark-1440.a4ef410d4820a2921a2500102606707e.png
+- attachment: board-question-before-dark-1920.2f38b2522d304d5739f241b0c2a23881.png
+- attachment: board-question-before-dark-390.5e06aa45db847f45f21ca2d46d84f6d1.png
+- attachment: board-question-before-light-1440.41aae77ec598018edeeb90dfb408dd81.png
+- attachment: board-question-before-light-1920.c3904c7c96bab42452b302c679c43368.png
+- attachment: board-question-before-light-390.c4bf875e2824bd72e4052fe0f0db24b4.png
+- attachment: board-question-failed-new-dark-1440.ee59f7985dab588aa9368ed1cabcc303.png
+- attachment: board-question-failed-new-dark-1920.6ec86973f8d9e3a6f8d521f4d096df6b.png
+- attachment: board-question-failed-new-dark-390.f32a230d0b5ad6425522ef0ea6f3cadd.png
+- attachment: board-question-failed-new-light-1440.bcdde5119482dfc09de14b4e9659373c.png
+- attachment: board-question-failed-new-light-1920.33a44e980965f845aa9abc9c4f1aba42.png
+- attachment: board-question-failed-new-light-390.ceaaa6be69d3c494e1679ff14da0c845.png
+- attachment: board-question-loading-new-dark-1440.d2a1958351eeaa509df1ddb8a59d5358.png
+- attachment: board-question-loading-new-dark-1920.79f1a9ca46ce6080b060159f9ae4efd3.png
+- attachment: board-question-loading-new-dark-390.84272f3967118c7869f3574932a9a7e5.png
+- attachment: board-question-loading-new-light-1440.4559a73ad1fd6cb8b33d0882ac29a5ab.png
+- attachment: board-question-loading-new-light-1920.4b8721406e29d9aec2b0ec8d672cc9ae.png
+- attachment: board-question-loading-new-light-390.e64fdccc90aa80229f2c2730b96eeba7.png
+- attachment: file-viewer-after-dark-1440.96fd9393f633e0340e59742142c5bfa3.png
+- attachment: file-viewer-after-dark-1920.c64cdd4dbc3dad0c22421a7edd2e9e45.png
+- attachment: file-viewer-after-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png
+- attachment: file-viewer-after-light-1440.574a95b96e9036a034aadace644a929c.png
+- attachment: file-viewer-after-light-1920.68fb8b1e6c0adef3cbd012538ebf084f.png
+- attachment: file-viewer-after-light-390.a3def891a1e8a135c655c211e25e4924.png
+- attachment: file-viewer-before-dark-1440.070e79942aab4f148a8704995c2ef5cd.png
+- attachment: file-viewer-before-dark-1920.d1d51cb8af29d290306321c8d631ace1.png
+- attachment: file-viewer-before-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png
+- attachment: file-viewer-before-light-1440.48c6f47e96d1453223990159b51effcb.png
+- attachment: file-viewer-before-light-1920.be5205135e27de2cfbf369f9ef4a04da.png
+- attachment: file-viewer-before-light-390.a3def891a1e8a135c655c211e25e4924.png
+- attachment: file-viewer-failed-new-dark-1440.5451047bb4f4afc5d191bb4559827bf4.png
+- attachment: file-viewer-failed-new-dark-1920.e778d251696e07ec1ca82e108a276337.png
+- attachment: file-viewer-failed-new-dark-390.a934988a5d1059a8b1058457b234fa3b.png
+- attachment: file-viewer-failed-new-light-1440.a031660adfab5323742ba341e31ad646.png
+- attachment: file-viewer-failed-new-light-1920.ee3a08c8ab0e34bb6ac0395dc8817a14.png
+- attachment: file-viewer-failed-new-light-390.5a6bf07a94dae1ca2ffdfe8543eb44fa.png
+- attachment: file-viewer-loading-new-dark-1440.0ee77c9b985be8570b7d563e6ed77083.png
+- attachment: file-viewer-loading-new-dark-1920.d00d4236e0491713812b0856806f64f3.png
+- attachment: file-viewer-loading-new-dark-390.a1f78b406c42354e5c9ba9fd68e54273.png
+- attachment: file-viewer-loading-new-light-1440.6b39d17bc92c5f732ff8b8f282f8a518.png
+- attachment: file-viewer-loading-new-light-1920.6e0853050278c0341e222971d4dc2813.png
+- attachment: file-viewer-loading-new-light-390.9656077929d4641251d7a9e260e9d0c1.png
+- attachment: tasks-question-after-dark-1440.80c446c6032e02c0a4fdc1f993a04d75.png
+- attachment: tasks-question-after-dark-1920.b77da0fcbed8c2bbb0d49412c9e979be.png
+- attachment: tasks-question-after-dark-390.09f25503e54b502d159a0d110d78d3d7.png
+- attachment: tasks-question-after-light-1440.1ae5fc77d73474aed32ed125f580d2a4.png
+- attachment: tasks-question-after-light-1920.ab2f04b835a1e62efc3a83fa1f5c7c05.png
+- attachment: tasks-question-after-light-390.c8e7b08aa7de9db23304e00e65d7ca6e.png
+- attachment: tasks-question-before-dark-1440.4eaf96f8f8454d0e73aafc4c25efefd6.png
+- attachment: tasks-question-before-dark-1920.b77da0fcbed8c2bbb0d49412c9e979be.png
+- attachment: tasks-question-before-dark-390.56128acb39b001892dd9e0ab151ed56c.png
+- attachment: tasks-question-before-light-1440.face269a787412d128bf1d6cb5fcd48d.png
+- attachment: tasks-question-before-light-390.5a191bab706765d67cda039711ca37d1.png
+- attachment: tasks-question-failed-new-dark-1440.a3b4a84cdee2df0f21ddd5e13da0b8f8.png
+- attachment: tasks-question-failed-new-dark-1920.1ae573c3c7b5657f2e59bdd0a7e7622b.png
+- attachment: tasks-question-failed-new-dark-390.1b9da5c59aaa39dcdd049ce0e4e95d38.png
+- attachment: tasks-question-failed-new-light-1440.6fa75e9a6ec8facc10f840a7e5e92343.png
+- attachment: tasks-question-failed-new-light-1920.6afcfcbc9a6adcda6d6996dab5ce1115.png
+- attachment: tasks-question-failed-new-light-390.88c49bdbed829e4bcf604646e2b94293.png
+- attachment: tasks-question-loading-new-dark-1440.0c65fd876a394b147304f2f521bae04a.png
+- attachment: tasks-question-loading-new-dark-1920.1e871472d03c62da6e7c8bd9bbd37356.png
+- attachment: tasks-question-loading-new-dark-390.6540797916e33e21b1fdfbdbccfd8ea3.png
+- attachment: tasks-question-loading-new-light-1440.08f0c9285e7362f17212d72c6f074ac7.png
+- attachment: tasks-question-loading-new-light-1920.d27f6f160170326c665d954847f13040.png
+- attachment: tasks-question-loading-new-light-390.a4abc9226d6fa56a9e95e133b9593729.png
+- attachment: viewport-board-question-after-dark-390.ba7547420757d5bfbbe9329bbda554e3.png
+- attachment: viewport-board-question-after-light-390.aa14d4c8eadb73dd6ed7775a671ff1a3.png
+- attachment: viewport-board-question-before-dark-390.ba7547420757d5bfbbe9329bbda554e3.png
+- attachment: viewport-board-question-before-light-390.aa14d4c8eadb73dd6ed7775a671ff1a3.png
+- attachment: viewport-board-question-failed-new-dark-390.ce8455824f81092ce3a4d4a9a1471550.png
+- attachment: viewport-board-question-failed-new-light-390.40ffba3da4facf83a3505d6e951adf29.png
+- attachment: viewport-board-question-loading-new-dark-390.9c68e730a9dfc165872fd03a655f1678.png
+- attachment: viewport-board-question-loading-new-light-390.ce9285b40ddb62eab80ba00fd4e4dbeb.png
+- attachment: viewport-file-viewer-after-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png
+- attachment: viewport-file-viewer-after-light-390.a3def891a1e8a135c655c211e25e4924.png
+- attachment: viewport-file-viewer-before-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png
+- attachment: viewport-file-viewer-before-light-390.a3def891a1e8a135c655c211e25e4924.png
+- attachment: viewport-file-viewer-failed-new-dark-390.a934988a5d1059a8b1058457b234fa3b.png
+- attachment: viewport-file-viewer-failed-new-light-390.5a6bf07a94dae1ca2ffdfe8543eb44fa.png
+- attachment: viewport-file-viewer-loading-new-dark-390.6bdb575abb71c775be4634b3cf7897d7.png
+- attachment: viewport-file-viewer-loading-new-light-390.61d2780e3531ec64ef669cf9dbc9e3c5.png
+- attachment: viewport-tasks-question-after-dark-390.53799750498a37d931aea689be10196a.png
+- attachment: viewport-tasks-question-after-light-390.d50c1535dd6f57b417d5ebf4bc8e12b1.png
+- attachment: viewport-tasks-question-before-dark-390.cee0710005974006dd4e73fbd2af8279.png
+- attachment: viewport-tasks-question-before-light-390.625511cb9e7bb8456f5758558747f8eb.png
+- attachment: viewport-tasks-question-failed-new-dark-390.70353f9e96220e300a8416ee6aaff724.png
+- attachment: viewport-tasks-question-failed-new-light-390.5d287e00726c9b25a6efb825932be33c.png
+- attachment: viewport-tasks-question-loading-new-dark-390.d3006953f8717fff15d8b3abe47ec695.png
+- attachment: viewport-tasks-question-loading-new-light-390.485f0b42e277a0fa33783a550c3fdbab.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaade2c7289cf23e4f45a6e9eb32157f096f0ceb54651de35c9a7e9762f77a711
 description: |-
   Found while working on DEV-2474 (on its branch, based on `main` at `cea8eca9f`; that change adds only a few lines).
 
@@ -148,5 +359,119 @@ history:
     new: '@triage'
   - field: tags
     old: health, spare, ui, triage-start
+    new: health, spare, ui
+- at: 2026-12-31T08:46:01.113951+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-31T08:46:01.408617+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, triage-start
+- at: 2026-12-31T08:46:01.716339+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: health, spare, ui, triage-start
+    new: health, spare, ui
+- at: 2026-12-31T08:46:10.178429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, triaged
+- at: 2026-12-31T08:46:10.996530+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cea967fd3230a92b52ffd896e1d8ea57ed915f88b56436f7d829a1e5f8bb931
+- at: 2026-12-31T08:46:43.381393+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-31T08:46:44.228813+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui, triaged
+    new: health, spare, ui
+- at: 2026-12-31T08:47:20.161293+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T08:47:24.473967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8a624292b32e50f8b4d14983ff033e7787a60d4e85a8593ab94fe947c445d56
+- at: 2026-12-31T08:52:51.462803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-question-before-light-1920.ab2f04b835a1e62efc3a83fa1f5c7c05.png
+- at: 2026-12-31T08:52:56.819032+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-question-after-dark-1440.7b64af8271cfe803c95631917a49f440.png, attachment:board-question-after-dark-1920.2f38b2522d304d5739f241b0c2a23881.png, attachment:board-question-after-dark-390.5e06aa45db847f45f21ca2d46d84f6d1.png, attachment:board-question-after-light-1440.93b444528b78c5ff13d8863645643901.png, attachment:board-question-after-light-1920.4ecde5bdeead73e8ecc9fae03d1a38fc.png, attachment:board-question-after-light-390.c4bf875e2824bd72e4052fe0f0db24b4.png, attachment:board-question-before-dark-1440.a4ef410d4820a2921a2500102606707e.png, attachment:board-question-before-dark-1920.2f38b2522d304d5739f241b0c2a23881.png, attachment:board-question-before-dark-390.5e06aa45db847f45f21ca2d46d84f6d1.png, attachment:board-question-before-light-1440.41aae77ec598018edeeb90dfb408dd81.png, attachment:board-question-before-light-1920.c3904c7c96bab42452b302c679c43368.png, attachment:board-question-before-light-390.c4bf875e2824bd72e4052fe0f0db24b4.png, attachment:board-question-failed-new-dark-1440.ee59f7985dab588aa9368ed1cabcc303.png, attachment:board-question-failed-new-dark-1920.6ec86973f8d9e3a6f8d521f4d096df6b.png, attachment:board-question-failed-new-dark-390.f32a230d0b5ad6425522ef0ea6f3cadd.png, attachment:board-question-failed-new-light-1440.bcdde5119482dfc09de14b4e9659373c.png, attachment:board-question-failed-new-light-1920.33a44e980965f845aa9abc9c4f1aba42.png, attachment:board-question-failed-new-light-390.ceaaa6be69d3c494e1679ff14da0c845.png, attachment:board-question-loading-new-dark-1440.d2a1958351eeaa509df1ddb8a59d5358.png, attachment:board-question-loading-new-dark-1920.79f1a9ca46ce6080b060159f9ae4efd3.png, attachment:board-question-loading-new-dark-390.84272f3967118c7869f3574932a9a7e5.png, attachment:board-question-loading-new-light-1440.4559a73ad1fd6cb8b33d0882ac29a5ab.png, attachment:board-question-loading-new-light-1920.4b8721406e29d9aec2b0ec8d672cc9ae.png, attachment:board-question-loading-new-light-390.e64fdccc90aa80229f2c2730b96eeba7.png, attachment:file-viewer-after-dark-1440.96fd9393f633e0340e59742142c5bfa3.png, attachment:file-viewer-after-dark-1920.c64cdd4dbc3dad0c22421a7edd2e9e45.png, attachment:file-viewer-after-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png, attachment:file-viewer-after-light-1440.574a95b96e9036a034aadace644a929c.png, attachment:file-viewer-after-light-1920.68fb8b1e6c0adef3cbd012538ebf084f.png, attachment:file-viewer-after-light-390.a3def891a1e8a135c655c211e25e4924.png, attachment:file-viewer-before-dark-1440.070e79942aab4f148a8704995c2ef5cd.png, attachment:file-viewer-before-dark-1920.d1d51cb8af29d290306321c8d631ace1.png, attachment:file-viewer-before-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png, attachment:file-viewer-before-light-1440.48c6f47e96d1453223990159b51effcb.png, attachment:file-viewer-before-light-1920.be5205135e27de2cfbf369f9ef4a04da.png, attachment:file-viewer-before-light-390.a3def891a1e8a135c655c211e25e4924.png, attachment:file-viewer-failed-new-dark-1440.5451047bb4f4afc5d191bb4559827bf4.png, attachment:file-viewer-failed-new-dark-1920.e778d251696e07ec1ca82e108a276337.png, attachment:file-viewer-failed-new-dark-390.a934988a5d1059a8b1058457b234fa3b.png, attachment:file-viewer-failed-new-light-1440.a031660adfab5323742ba341e31ad646.png, attachment:file-viewer-failed-new-light-1920.ee3a08c8ab0e34bb6ac0395dc8817a14.png, attachment:file-viewer-failed-new-light-390.5a6bf07a94dae1ca2ffdfe8543eb44fa.png, attachment:file-viewer-loading-new-dark-1440.0ee77c9b985be8570b7d563e6ed77083.png, attachment:file-viewer-loading-new-dark-1920.d00d4236e0491713812b0856806f64f3.png, attachment:file-viewer-loading-new-dark-390.a1f78b406c42354e5c9ba9fd68e54273.png, attachment:file-viewer-loading-new-light-1440.6b39d17bc92c5f732ff8b8f282f8a518.png, attachment:file-viewer-loading-new-light-1920.6e0853050278c0341e222971d4dc2813.png, attachment:file-viewer-loading-new-light-390.9656077929d4641251d7a9e260e9d0c1.png, attachment:tasks-question-after-dark-1440.80c446c6032e02c0a4fdc1f993a04d75.png, attachment:tasks-question-after-dark-1920.b77da0fcbed8c2bbb0d49412c9e979be.png, attachment:tasks-question-after-dark-390.09f25503e54b502d159a0d110d78d3d7.png, attachment:tasks-question-after-light-1440.1ae5fc77d73474aed32ed125f580d2a4.png, attachment:tasks-question-after-light-1920.ab2f04b835a1e62efc3a83fa1f5c7c05.png, attachment:tasks-question-after-light-390.c8e7b08aa7de9db23304e00e65d7ca6e.png, attachment:tasks-question-before-dark-1440.4eaf96f8f8454d0e73aafc4c25efefd6.png, attachment:tasks-question-before-dark-1920.b77da0fcbed8c2bbb0d49412c9e979be.png, attachment:tasks-question-before-dark-390.56128acb39b001892dd9e0ab151ed56c.png, attachment:tasks-question-before-light-1440.face269a787412d128bf1d6cb5fcd48d.png, attachment:tasks-question-before-light-390.5a191bab706765d67cda039711ca37d1.png, attachment:tasks-question-failed-new-dark-1440.a3b4a84cdee2df0f21ddd5e13da0b8f8.png, attachment:tasks-question-failed-new-dark-1920.1ae573c3c7b5657f2e59bdd0a7e7622b.png, attachment:tasks-question-failed-new-dark-390.1b9da5c59aaa39dcdd049ce0e4e95d38.png, attachment:tasks-question-failed-new-light-1440.6fa75e9a6ec8facc10f840a7e5e92343.png, attachment:tasks-question-failed-new-light-1920.6afcfcbc9a6adcda6d6996dab5ce1115.png, attachment:tasks-question-failed-new-light-390.88c49bdbed829e4bcf604646e2b94293.png, attachment:tasks-question-loading-new-dark-1440.0c65fd876a394b147304f2f521bae04a.png, attachment:tasks-question-loading-new-dark-1920.1e871472d03c62da6e7c8bd9bbd37356.png, attachment:tasks-question-loading-new-dark-390.6540797916e33e21b1fdfbdbccfd8ea3.png, attachment:tasks-question-loading-new-light-1440.08f0c9285e7362f17212d72c6f074ac7.png, attachment:tasks-question-loading-new-light-1920.d27f6f160170326c665d954847f13040.png, attachment:tasks-question-loading-new-light-390.a4abc9226d6fa56a9e95e133b9593729.png, attachment:viewport-board-question-after-dark-390.ba7547420757d5bfbbe9329bbda554e3.png, attachment:viewport-board-question-after-light-390.aa14d4c8eadb73dd6ed7775a671ff1a3.png, attachment:viewport-board-question-before-dark-390.ba7547420757d5bfbbe9329bbda554e3.png, attachment:viewport-board-question-before-light-390.aa14d4c8eadb73dd6ed7775a671ff1a3.png, attachment:viewport-board-question-failed-new-dark-390.ce8455824f81092ce3a4d4a9a1471550.png, attachment:viewport-board-question-failed-new-light-390.40ffba3da4facf83a3505d6e951adf29.png, attachment:viewport-board-question-loading-new-dark-390.9c68e730a9dfc165872fd03a655f1678.png, attachment:viewport-board-question-loading-new-light-390.ce9285b40ddb62eab80ba00fd4e4dbeb.png, attachment:viewport-file-viewer-after-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png, attachment:viewport-file-viewer-after-light-390.a3def891a1e8a135c655c211e25e4924.png, attachment:viewport-file-viewer-before-dark-390.77005ae2cfab52c24f6c9b1d5aeffd9f.png, attachment:viewport-file-viewer-before-light-390.a3def891a1e8a135c655c211e25e4924.png, attachment:viewport-file-viewer-failed-new-dark-390.a934988a5d1059a8b1058457b234fa3b.png, attachment:viewport-file-viewer-failed-new-light-390.5a6bf07a94dae1ca2ffdfe8543eb44fa.png, attachment:viewport-file-viewer-loading-new-dark-390.6bdb575abb71c775be4634b3cf7897d7.png, attachment:viewport-file-viewer-loading-new-light-390.61d2780e3531ec64ef669cf9dbc9e3c5.png, attachment:viewport-tasks-question-after-dark-390.53799750498a37d931aea689be10196a.png, attachment:viewport-tasks-question-after-light-390.d50c1535dd6f57b417d5ebf4bc8e12b1.png, attachment:viewport-tasks-question-before-dark-390.cee0710005974006dd4e73fbd2af8279.png, attachment:viewport-tasks-question-before-light-390.625511cb9e7bb8456f5758558747f8eb.png, attachment:viewport-tasks-question-failed-new-dark-390.70353f9e96220e300a8416ee6aaff724.png, attachment:viewport-tasks-question-failed-new-light-390.5d287e00726c9b25a6efb825932be33c.png, attachment:viewport-tasks-question-loading-new-dark-390.d3006953f8717fff15d8b3abe47ec695.png, attachment:viewport-tasks-question-loading-new-light-390.485f0b42e277a0fa33783a550c3fdbab.png
+- at: 2026-12-31T08:53:16.830952+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2497"]}'
+- at: 2026-12-31T08:53:25.491022+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2478","DEV-2483","DEV-2490"]}'
+- at: 2026-12-31T08:53:35.407510+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-31T08:53:43.466540+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-31T08:53:50.610430+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaade2c7289cf23e4f45a6e9eb32157f096f0ceb54651de35c9a7e9762f77a711
+- at: 2026-12-31T08:56:37.895510+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, review-passed
+- at: 2026-12-31T08:56:38.437705+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, ui, review-passed
     new: health, spare, ui
 fix_provider: claude

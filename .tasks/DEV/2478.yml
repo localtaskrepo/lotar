@@ -1,11 +1,10 @@
 title: 'lotar show --brief, --last and --comment: a third of the output agents read is attachment names; shorten them'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T05:39:09.694748+00:00
-modified: 2026-12-31T08:37:29.528534+00:00
+modified: 2026-12-31T08:53:25.489321+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -15,6 +14,9 @@ relationships:
   - DEV-2479
   - DEV-2485
   - DEV-2484
+  - DEV-2490
+  - DEV-1523
+  - DEV-2495
 comments:
 - date: 2026-12-31T07:35:45.289245+00:00
   author: claude
@@ -100,10 +102,22 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52929719902'
   job: job-20261231T081425.368Z-23
+- date: 2026-12-31T08:41:48.202531+00:00
+  author: automation
+  text: DEV-2478 is on main (`@localtaskrepo/lotar` at `87a24340a`, `step lotar` at `ce2dc001c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 87a24340a96a8ffd1a75ef8e85e059e8ec64ac4b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad536494921662ccf42740fd4edeb21f07f302b66c592d52c231c7a9ce90bbe8f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac543aa89df673cdcb27ae5a176d77fba23a22b7df46a1bd03bbe478303a23590
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf543611437f38564357ea4008e580e3128335e3a8b93e5e8decffbc5ff06195
+releases:
+- 34
 description: |-
   A UI ticket carries a full screenshot set, often over 100 files, and `lotar show` prints each stored name with its 32-character hash: once under References, and again as a link in the comment that shows it. Agents pay for this in every read, and some filter it out with `grep -v attachment`, which also drops the text on those lines.
 
@@ -127,7 +141,8 @@ description: |-
   - [x] Settled while building: the one-line comments of `--brief` stay as today (cut at 200 characters), because the closing line would be longer than what it saves. Each shortened description or comment gets its own closing line, since the command for its exact text differs. Reference-style links (`[a][x]`) stay as written.
 tags:
 - spare
-- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T05:39:14.593062+00:00
   actor: claude
@@ -219,4 +234,52 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-31T08:38:19.026246+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2490"]}'
+- at: 2026-12-31T08:41:47.495585+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-31T08:41:47.794197+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T08:41:48.525836+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-31T08:41:49.294481+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-31T08:41:50.275040+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-31T08:41:52.426673+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-31T08:41:52.767125+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-31T08:53:25.489321+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2495"]}'
 fix_provider: claude

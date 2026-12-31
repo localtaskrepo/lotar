@@ -241,6 +241,102 @@ fn a_held_job_waits_for_memory_even_with_a_free_slot() {
     assert!(AgentJobService::waiting_reason(&job.id).unwrap().starts_with("it waits for memory: macOS reports memory pressure warn"));
 }
 
+/// Sets the soft limit on the user's processes and returns the one before.
+#[cfg(target_os = "macos")]
+fn set_process_limit(soft: libc::rlim_t) -> libc::rlim_t {
+    // Read anew each time: macOS lowers the hard limit with the first change.
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: both calls only use the struct above, which outlives them.
+    unsafe {
+        assert_eq!(libc::getrlimit(libc::RLIMIT_NPROC, &raw mut limit), 0);
+        let before = std::mem::replace(&mut limit.rlim_cur, soft);
+        assert_eq!(libc::setrlimit(libc::RLIMIT_NPROC, &raw const limit), 0);
+        before
+    }
+}
+
+/// Runs `body` on a thread that waits for a free process, as a job's own
+/// does, while the user's process limit refuses every start.
+#[cfg(target_os = "macos")]
+fn at_the_process_limit<T>(body: impl FnOnce() -> T) -> T {
+    let before = set_process_limit(1);
+    let _patience = crate::utils::spawn::StartPatience::up_to(PATIENT);
+    let result = body();
+    set_process_limit(before);
+    result
+}
+
+/// How long the starts in [`at_the_process_limit`] wait.
+#[cfg(target_os = "macos")]
+const PATIENT: Duration = Duration::from_secs(20);
+
+/// DEV-2486 review: a job's thread waits for a free process, but not while
+/// it holds a lock that web requests or other jobs' starts wait for.
+#[test]
+#[cfg(target_os = "macos")]
+fn no_start_waits_for_a_free_process_under_a_shared_lock() {
+    let tmp = tempfile::tempdir().unwrap();
+    // SAFETY: test-local override (nextest runs each test in its own process).
+    unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
+    let refused_at_once = || {
+        let started = Instant::now();
+        let refused = crate::utils::spawn::output(&mut Command::new("true")).unwrap_err();
+        assert_eq!(refused.raw_os_error(), Some(libc::EAGAIN));
+        started.elapsed() < PATIENT / 2
+    };
+    let (slots, registry, cleanup) = at_the_process_limit(|| {
+        let slots = {
+            let _slots = crate::services::agent_active_jobs::lock_mac_slots().unwrap();
+            refused_at_once()
+        };
+        let registry = {
+            let _registry = JOB_REGISTRY.lock().unwrap();
+            refused_at_once()
+        };
+        let (held, _claim) = CleanupClaim::take(JOB_REGISTRY.lock().unwrap(), "AJB-1");
+        drop(held);
+        (slots, registry, refused_at_once())
+    });
+    assert!(slots, "waited with this machine's slot lock held");
+    assert!(registry, "waited with the job registry held");
+    assert!(cleanup, "waited with the ticket's worktrees claimed");
+}
+
+/// DEV-2486 review: the end of a job starts the next queued one on the same
+/// thread, which reads memory with `sysctl` under both locks.
+#[test]
+#[cfg(all(target_os = "macos", feature = "machine"))]
+fn a_pass_over_the_queue_does_not_wait_for_a_free_process() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    std::fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: false\n",
+    )
+    .unwrap();
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Held job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    // SAFETY: test-local overrides (nextest runs each test in its own
+    // process): the queue directory, and memory read from the system.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::remove_var("LOTAR_MEMORY_READING");
+    }
+    crate::services::memory_gate::hold_for_test("macOS reports memory pressure warn");
+    let job = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap();
+    assert_eq!(job.status, "queued");
+
+    let pass = at_the_process_limit(|| {
+        crate::services::memory_gate::forget_reading_for_test();
+        let started = Instant::now();
+        process_pending_queue();
+        started.elapsed()
+    });
+    assert!(pass < PATIENT / 2, "the pass held the job registry for {pass:?}");
+}
+
 /// DEV-1091: a job in this process's queue whose provider is full and
 /// whose usage fallback entries are all full too says why each entry
 /// doesn't take it, as the shared queue's `waits_for` does.

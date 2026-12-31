@@ -1485,6 +1485,9 @@ thread_local! {
 /// This machine's slot lock ([`lock_mac_slots`]); released when dropped.
 pub struct MacSlots {
     held: Option<crate::storage::safety::StorageLock>,
+    /// Every other start waits for this lock, so its holder never waits for
+    /// a free process (DEV-2486).
+    _no_wait: crate::utils::spawn::NoStartPatience,
 }
 
 impl Drop for MacSlots {
@@ -1504,13 +1507,13 @@ impl Drop for MacSlots {
 /// this machine's (DEV-1242, DEV-1267).
 pub fn lock_mac_slots() -> Option<MacSlots> {
     if MAC_SLOTS_HELD.with(std::cell::Cell::get) {
-        return Some(MacSlots { held: None });
+        return Some(MacSlots { held: None, _no_wait: crate::utils::spawn::NoStartPatience::new() });
     }
     let dir = crate::services::agent_queue_service::queue_dir();
     std::fs::create_dir_all(&dir).ok()?;
     let file = crate::storage::safety::acquire_storage_lock_within(&dir, "mac-slots", std::time::Duration::from_secs(5)).ok()?;
     MAC_SLOTS_HELD.with(|held| held.set(true));
-    Some(MacSlots { held: Some(file) })
+    Some(MacSlots { held: Some(file), _no_wait: crate::utils::spawn::NoStartPatience::new() })
 }
 
 #[cfg(test)]

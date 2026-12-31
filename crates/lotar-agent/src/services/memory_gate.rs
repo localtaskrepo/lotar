@@ -622,6 +622,12 @@ pub(crate) fn gate_hold_for_test(reason: &str, gate: Gate) {
     std::fs::write(&path, serde_json::to_string(&state).unwrap_or_default()).ok();
 }
 
+/// Drop the last reading, so the next [`check`] reads memory again.
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn forget_reading_for_test() {
+    let _ = std::fs::remove_file(state_path());
+}
+
 fn load(path: &Path) -> GateState {
     std::fs::read_to_string(path).ok().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
 }
