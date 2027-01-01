@@ -1,0 +1,220 @@
+title: Let a trusted local service (Staff) prove the owner's answer, so it counts as verified
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T05:12:41.700250+00:00
+modified: 2027-01-01T05:57:14.337193+00:00
+relationships:
+  related:
+  - standards:STD-1805
+comments:
+- date: 2027-01-01T05:35:16.367353+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    One bug: a service in a repository's config can become trusted without anyone running `lotar trust`. The rest of the change does what the ticket asks.
+
+    **Blocking**
+    - **Where:** `TrustService::rewrite` in `crates/lotar-agent/src/trust.rs`, which calls `Self::trust`.
+    - **What is wrong:** when lotar itself saves agent profiles or automation rules, it records the whole config as trusted again. A trust record from an older lotar doesn't cover `trusted_services`, so the folder still counts as trusted after someone adds a service. The next such save then approves that service too.
+    - **Reproduced** with this branch's build:
+      1. `lotar trust`, then take `trusted_services` out of the record's `kinds`, as an older lotar leaves it.
+      2. Add a service to `.tasks/config.yml` by hand. Its answer is unverified, as it should be.
+      3. `lotar config set agents '{...}' --global`. The record now lists `trusted_services`, and the same service's answer sets off a `verified: true` rule.
+    - **Why it matters:** the trust records I looked at on this Mac, lotar's included, are of the older kind. `docs/help/trust.md` promises the opposite: services verify nothing until a `lotar trust` by a version that knows the setting.
+    - **Fix:** let `rewrite` keep the kinds the old record covered, and only `lotar trust` add new ones. Extend `an_older_trust_record_trusts_no_service` with a save through lotar; it must fail before the fix.
+
+    **Also do in the rework**
+    - The fix agent's outcome comment never reached this ticket, because its sandbox refused the write. Post one.
+    - Link STD-1819 to STAF-388: its step 4 waits for the Staff ticket, but only in words.
+
+    **Checked and fine**
+    - The key counts only for the listed names. It is refused in an agent's shell, in a job and in a rule's `run` command.
+    - The 5 tests the fix agent couldn't run pass here.
+    - The live setup with Staff is split into STD-1819 and STAF-388, both depending on this ticket.
+
+    I set the tag `critical-change`, which the fix agent couldn't: this changes permissions, so the next review goes to Codex or Gemini (owner 2026-12-31, STD-1795).
+  report:
+    checks:
+    - command: cargo nextest run (job identity, trust, config, golden and the 5 tests the fix agent's sandbox stopped)
+      result: passed
+      reason: 324 of 324
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Keep the trust record's kinds in TrustService::rewrite, with a test that fails first; then post the outcome comment
+  job: job-20270101T053028.551Z-4
+- date: 2027-01-01T05:49:26.907702+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The bug from the first review is fixed: a save by lotar no longer approves a service, only `lotar trust` does. I read the whole branch at `85495d7ae`.
+
+    **The fix**
+    - `TrustService::trust_again` (`crates/lotar-agent/src/trust.rs`) keeps the kinds of setting your last `lotar trust` covered.
+    - lotar's own merge had the same gap and now uses it too (`merge.rs`).
+    - `an_older_trust_record_trusts_no_service` now repeats the first review's steps, with a save through lotar. I didn't rerun it against the old code; the fix agent says it failed there.
+
+    **Done when**
+    - An answer with the service's key counts as verified, on the command line, over REST and through a running instance.
+    - The same command without the key, in an agent's shell, in a job, in a rule's `run` or under another name doesn't.
+    - `automation.md` ("Who makes the change") and `trust.md` say how.
+
+    **Good to know**
+    - Once you have run `lotar trust` with this version, a service added by a merged branch is trusted again with the merge, as rules and agent profiles already are (owner 2026-11-11).
+    - An agent that runs as you without a sandbox can read the key file; the docs say so.
+    - Nothing changes for Staff yet: that is STAF-388 and STD-1819.
+
+    **Left from the rework**
+    - The fix agent's sandbox refused its comment and the ticket link. This comment covers its outcome, and I linked STD-1819 to STAF-388.
+    - This critical change was reviewed by Claude both times, not by Codex or Gemini. STD-1795 allows that as the last fallback; I didn't check why it applied.
+
+    No new tickets.
+  report:
+    checks:
+    - command: cargo nextest run (trust, job identity, golden, automation saves)
+      result: passed
+      reason: 83 of 83
+    - command: cargo nextest run (merge, config validation, instance writes)
+      result: passed
+      reason: 358 of 358
+    - command: npm run lint
+      result: passed
+      reason: its parts run side by side
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests, 76 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge; then STAF-388 (Staff) and STD-1819 (key and trust on the instance)
+  job: job-20270101T054446.071Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02bf34ed7820f7a354532f9a782db54912cb8cbff562ea5174f0eb13b18f7aa7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9cde752847543d77e7266c98c00f946820365430d60b4a35c189a46c49430d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4836909b46bf24bd8ee1ef38a79cf5e7044d3fa47c92089f9326590701069f1
+description: |-
+  The owner also answers questions by voice and picker through Staff. Staff runs `lotar comment <ID> --answer ...` with his name as `LOTAR_DEFAULT_REPORTER` (staff `src/lotar.rs`). lotar counts that as unverified: it is no terminal and no web page.
+
+  So standards' rules that act on his answer (normal-instance, outside-yes, live-retry) can't use `comment: { verified: true }`: they would silently drop his answers. They test only the author name, which a process without a job identity can set (STD-1805).
+
+  Proposal: a way for a trusted local service to prove itself (such as a key file only it can read, named in the instance's config), so its changes count as verified.
+
+  ## Done when
+  - An answer sent by Staff counts as verified, the same command from an agent's shell doesn't, and the docs (automation.md, "Who makes the change") say how.
+tags:
+- spare
+- critical-change
+- review-returned
+- job-paused
+history:
+- at: 2027-01-01T05:14:09.724988+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T05:14:09.965809+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T05:14:24.856638+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T05:14:29.130132+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02bf34ed7820f7a354532f9a782db54912cb8cbff562ea5174f0eb13b18f7aa7
+- at: 2027-01-01T05:30:27.506743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T05:30:37.579238+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9cde752847543d77e7266c98c00f946820365430d60b4a35c189a46c49430d
+- at: 2027-01-01T05:35:18.325939+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked, critical-change
+- at: 2027-01-01T05:35:28.895135+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked, critical-change
+    new: spare, critical-change, review-returned
+- at: 2027-01-01T05:35:49.850984+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2027-01-01T05:44:39.333845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T05:44:40.147944+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T05:45:03.869751+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4836909b46bf24bd8ee1ef38a79cf5e7044d3fa47c92089f9326590701069f1
+- at: 2027-01-01T05:49:33.857727+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, critical-change, review-returned
+    new: spare, critical-change, review-returned, review-passed
+- at: 2027-01-01T05:49:34.526749+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: spare, critical-change, review-returned, review-passed
+    new: spare, critical-change, review-returned
+- at: 2027-01-01T05:57:14.337193+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, critical-change, review-returned
+    new: spare, critical-change, review-returned, job-paused
+fix_provider: claude

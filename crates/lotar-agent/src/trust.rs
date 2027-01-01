@@ -22,7 +22,8 @@
 //!
 //! Writes LoTaR makes itself (UI, REST, CLI and MCP config or automation
 //! edits) keep a trusted workspace trusted, see [`TrustService::rewrite`];
-//! they cannot turn an untrusted workspace into a trusted one.
+//! they cannot turn an untrusted workspace into a trusted one, nor add a
+//! kind to the record.
 
 use crate::errors::{LoTaRError, LoTaRResult};
 use serde::{Deserialize, Serialize};
@@ -86,8 +87,12 @@ impl TrustRecord {
     /// kind the record's LoTaR didn't know don't count: that LoTaR never ran
     /// them (DEV-716).
     fn state(&self, sources: &[CommandSource]) -> TrustState {
-        let known = TrustService::fingerprint(sources.iter().filter(|source| self.covers(source.kind)));
-        if known.as_deref() == Some(self.fingerprint.as_str()) { TrustState::Trusted } else { TrustState::Changed }
+        if self.fingerprint_of(sources) == self.fingerprint { TrustState::Trusted } else { TrustState::Changed }
+    }
+
+    /// Fingerprint of the sources this record covers; empty when none is left.
+    fn fingerprint_of(&self, sources: &[CommandSource]) -> String {
+        TrustService::fingerprint(sources.iter().filter(|source| self.covers(source.kind))).unwrap_or_default()
     }
 }
 
@@ -257,6 +262,23 @@ impl TrustService {
         Ok(true)
     }
 
+    /// Record the sources after a change lotar made itself to a trusted
+    /// folder. The record keeps the kinds it covers: only [`Self::trust`], the
+    /// user's own word, adds one (DEV-2528).
+    pub fn trust_again(tasks_dir: &Path) -> LoTaRResult<()> {
+        let key = workspace_key(tasks_dir);
+        if !load_trust_file()?.workspaces.contains_key(&key) {
+            return Self::trust(tasks_dir).map(|_| ());
+        }
+        let sources = Self::sources(tasks_dir);
+        update_trust_file(|file| {
+            if let Some(record) = file.workspaces.get_mut(&key) {
+                record.fingerprint = record.fingerprint_of(&sources);
+                record.trusted_at = crate::utils::time::now_rfc3339();
+            }
+        })
+    }
+
     /// Forget the trust record. Returns whether one existed.
     pub fn revoke(tasks_dir: &Path) -> LoTaRResult<bool> {
         let key = workspace_key(tasks_dir);
@@ -274,7 +296,7 @@ impl TrustService {
             return Ok(result);
         };
         if Self::fingerprint(&Self::sources(tasks_dir)) != before
-            && let Err(err) = Self::trust(tasks_dir)
+            && let Err(err) = Self::trust_again(tasks_dir)
         {
             crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn)
                 .log_warn(format_args!("Could not update the trust record: {err}"));
@@ -608,6 +630,37 @@ mod tests {
         let gone = source("config.yml", "gone_kind", "x\n");
         let trusted = record(&[automation.clone(), gone], Some(&["automation", "gone_kind"]));
         assert_eq!(trusted.state(&[automation]), TrustState::Changed);
+    }
+
+    /// DEV-2528: lotar's own saves and merges trust a folder again only for
+    /// the kinds the user trusted, also when no source of those is left.
+    #[test]
+    fn trusting_again_adds_no_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        let tasks = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks).unwrap();
+        // SAFETY: test-local override; nextest runs each test in its own process.
+        unsafe {
+            std::env::remove_var(TRUST_ALL_ENV);
+            std::env::set_var(TRUST_FILE_ENV, dir.path().join("trust.yml"));
+        }
+        let service = "server:\n  trusted_services:\n    desk: { key_file: ~/desk.key, users: [ann] }\n";
+        let agents = "agents:\n  bot: { runner: command, command: sh }\n";
+        let save = |text: &str| TrustService::rewrite(&tasks, || std::fs::write(tasks.join("config.yml"), text)).unwrap();
+        std::fs::write(tasks.join("config.yml"), agents).unwrap();
+        assert!(TrustService::trust(&tasks).unwrap());
+        update_trust_file(|file| file.workspaces.values_mut().for_each(|record| record.kinds = None)).unwrap();
+
+        save(&format!("{agents}{service}"));
+        for text in [format!("{}{service}", agents.replace("bot", "other")), service.to_string()] {
+            save(&text);
+            assert_eq!(TrustService::state(&tasks), TrustState::Trusted, "{text}");
+            assert!(!TrustService::trusts_services(&tasks), "{text}");
+        }
+        std::fs::write(tasks.join("config.yml"), format!("{agents}{service}")).unwrap();
+        assert_eq!(TrustService::state(&tasks), TrustState::Changed, "agents added by hand");
+        assert!(TrustService::trust(&tasks).unwrap());
+        assert!(TrustService::trusts_services(&tasks));
     }
 
     /// DEV-1280: the queue worker asks trust per entry and poll; an

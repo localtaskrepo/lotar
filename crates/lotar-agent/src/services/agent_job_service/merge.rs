@@ -1603,9 +1603,8 @@ impl Merge<'_> {
         (!tasks.is_empty()).then_some(tasks)
     }
 
-    /// Trust the merged rules and agent profiles again, as the merge
-    /// agent's `lotar trust` does (owner 2026-11-11), when the repository
-    /// was trusted before the merge changed them.
+    /// Trust the merged rules and agent profiles again (owner 2026-11-11),
+    /// when the repository was trusted before the merge changed them.
     fn trust(&mut self, trusted_before: bool) -> Result<(), Stop> {
         if TrustService::state(self.tasks_dir).allows_commands() {
             return Ok(());
@@ -1616,9 +1615,9 @@ impl Merge<'_> {
             );
             return Ok(());
         }
-        TrustService::trust(self.tasks_dir)
-            .map_err(|err| hand_off(format!("`lotar trust` failed after the merge changed rules, agent profiles or `agent.merge`: {err}")))?;
-        self.done.push("The merge changed rules, agent profiles or `agent.merge`: ran `lotar trust`".to_string());
+        TrustService::trust_again(self.tasks_dir)
+            .map_err(|err| hand_off(format!("trusting the repository again failed after the merge changed rules, agent profiles or `agent.merge`: {err}")))?;
+        self.done.push("The merge changed rules, agent profiles or `agent.merge`: trusted them again".to_string());
         for run in crate::services::automation_service::AutomationService::rerun_skipped_runs(self.tasks_dir) {
             let what = if run.result == "rule_changed" { "not run, its run command changed" } else { run.result };
             self.done.push(format!("Rule '{}' skipped on {} while untrusted: {what}", run.rule, run.ticket));

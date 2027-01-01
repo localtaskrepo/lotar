@@ -39,7 +39,7 @@ Any change to those files made outside LoTaR (an edit, a pull, a merge) makes th
 
 A new LoTaR version that adds a kind of setting to this list doesn't make a trusted repository untrusted: the record names the kinds it covers, and settings of a kind added later count from your next `lotar trust`. Trusted services are the exception: they verify nothing until a `lotar trust` by a version that knows the setting. A version that stops checking a kind shows the repository as changed until you run `lotar trust` again.
 
-Edits made through LoTaR itself (the web UI, REST, MCP, `lotar config set`) keep a trusted repository trusted. They cannot make an untrusted repository trusted.
+Edits made through LoTaR itself (the web UI, REST, MCP, `lotar config set`) keep a trusted repository trusted. They cannot make an untrusted repository trusted, and neither they nor LoTaR's own merge approve a kind of setting that your last `lotar trust` didn't cover.
 
 ## Skipped runs
 

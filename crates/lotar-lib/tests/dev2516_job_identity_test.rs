@@ -567,6 +567,16 @@ fn an_older_trust_record_trusts_no_service() {
     assert!(ok && out.contains("of no service") && !text(&ws, 1).contains("heard"), "{out}");
     let (_, out) = trusting(lotar(&ws, "ann")).text(&["trust", "--status"]);
     assert!(out.contains("Trusted: "), "{out}");
+
+    // A save by lotar keeps the folder trusted, and approves no service.
+    trusting(lotar(&ws, "ann")).succeeds(&["config", "set", "agents", "{ helper: { runner: command, command: 'true' } }", "--global"]);
+    let (_, out) = trusting(lotar(&ws, "ann")).text(&["trust", "--status"]);
+    assert!(out.contains("Trusted: ") && out.contains("helper"), "{out}");
+    let (ok, out) = trusting(service(&ws, &key, "ann")).text(&["comment", "TEST-1", "yes"]);
+    assert!(ok && out.contains("of no service") && !text(&ws, 1).contains("heard"), "{out}");
+    trusting(lotar(&ws, "ann")).succeeds(&["trust"]);
+    trusting(service(&ws, &key, "ann")).succeeds(&["comment", "TEST-1", "yes"]);
+    assert!(text(&ws, 1).contains("heard"), "`lotar trust` approves it");
 }
 
 /// A hub's services count in a folder it serves, whatever that folder's file
