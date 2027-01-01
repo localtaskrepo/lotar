@@ -1,11 +1,11 @@
 title: 'Code scanning alerts: open'
-status: Blocked
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T16:20:44.464856+00:00
-modified: 2027-01-01T17:45:27.603241+00:00
+modified: 2027-01-01T18:22:13.726472+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -156,12 +156,67 @@ comments:
 - date: 2027-01-01T17:45:14.692988+00:00
   author: automation
   text: The merge agent's job job-20270101T170445.120Z-16 failed (lotar agent logs job-20270101T170445.120Z-16); the fix agent retries it on branch agent/DEV-2564.
+- date: 2027-01-01T18:18:49.037864+00:00
+  author: claude
+  text: |-
+    Not live yet: the merge can run again. The test that stopped it is fixed on `main`, and this branch needed no change.
+
+    - **Blocker gone:** DEV-2568 is on `main` as `a4093ab51`
+    - **Checked together:** this branch with `main`'s fixed `dev892_release_merge_done_test.rs` passes that test and the push tests, 154 in all
+    - **Overlap:** none; `c2c3664e8` merges into `main` without conflicts. I did not rebase it
+    - **Open alerts:** only 38, in `crates/lotar-lib/src/services/push/message.rs`. It can close only when CodeQL scans `main` after the merge; tag `continues` brings the ticket back to check that
+    - **Still to run:** the full test suite, in the merge's CI run
+  report:
+    commits:
+    - hash: c2c3664e8
+      what: key and nonce in message.rs use the cipher's own types (unchanged since the review)
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev892_release_merge_done_test::/) + test(/push/)'
+      result: passed
+      reason: 154 tests, with main's fixed dev892 test
+    - command: npm run lint
+      result: not_run
+      reason: no code change since the review's passing run
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: not_run
+      reason: alert 38 can only close after the merge
+    next: 'Merge: rebase agent/DEV-2564 onto main, full CI run, push; then check that CodeQL closed alert 38'
+  job: job-20270101T181619.679Z-90
+- date: 2027-01-01T18:22:06.928665+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The fix is right, doesn't change how messages are encrypted, and can merge. Alert 38 can only close after the merge; tag `continues` brings the ticket back to check it.
+
+    - **Code:** `c2c3664e8` is unchanged since the last review and touches only `crates/lotar-lib/src/services/push/message.rs`. Key and nonce are still derived before use, errors are still returned, and the RFC 8291 example test still passes
+    - **Alert 38:** "This hard-coded value is used as a key", on the `[0; 16]` that the commit removes. Only the scan proves that it closes
+    - **Alerts 37, 40, 41:** dismissed on GitHub as "used in tests", each with a reason. No other alert is open
+    - **Earlier merge failure:** its fix, `a4093ab51` (DEV-2568), is on `main`. This branch merges into `main` without conflicts
+    - **Reran on this branch:** lint and the 153 push tests pass
+    - No findings, no tickets filed
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/push/)'
+      result: passed
+    - command: full test suite on top of main
+      result: not_run
+      reason: the merge's CI runs it
+    - command: CodeQL on the fix
+      result: not_run
+      reason: it runs on GitHub after the push to main
+    next: 'After the merge and its CodeQL run on main: check that alert 38 is closed'
+  job: job-20270101T181904.365Z-92
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6d8b59c852e3aaf9627aedbd0e1954c7a8862c33147d38ebd8b62dda6a2a7e7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9856354b9cbee6c2089972e9b81aac40c31544e70768e2dce6c5bf0cf69eb788
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A086ed663c1f2a65d1c02550f42c7a15c5edfe7bc6d15c0c29ee3d21437d28356
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad273b4402e490fea860815de80eedcc98ec5fb0706383ff411a69c696e78d471
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc2ecbf47b45e16c4bd2da8bd08b96d7f714a8fa43bb43d7a610d508cf5736a6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28fa8b366e12efccedfc4bbc03db51668afcefeed5e0d854ddae35d575b252a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83bace2a66985929285960cb95c9150a2e39f37172c5fe07ea992c4667348be
 description: |-
   4 open code scanning alerts (gh api repos/localtaskrepo/lotar/code-scanning/alerts, skill security)
 
@@ -349,4 +404,59 @@ history:
   - field: status
     old: Merging
     new: Blocked
+- at: 2027-01-01T18:16:17.322987+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Merging
+- at: 2027-01-01T18:16:29.558520+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2027-01-01T18:16:32.511621+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28fa8b366e12efccedfc4bbc03db51668afcefeed5e0d854ddae35d575b252a
+- at: 2027-01-01T18:19:01.708732+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2027-01-01T18:19:01.910639+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light'
+    new: '@review-critical'
+- at: 2027-01-01T18:19:13.785310+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83bace2a66985929285960cb95c9150a2e39f37172c5fe07ea992c4667348be
+- at: 2027-01-01T18:22:13.326519+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, continues, small-diff, merge-retried
+    new: health, continues, small-diff, merge-retried, review-passed
+- at: 2027-01-01T18:22:13.726472+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: health, continues, small-diff, merge-retried, review-passed
+    new: health, continues, small-diff, merge-retried
 fix_provider: claude

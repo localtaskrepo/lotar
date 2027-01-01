@@ -23,6 +23,7 @@
       <div class="task-panel__description-body">
         <textarea
           v-if="!descriptionPreview"
+          :key="task.id"
           ref="descriptionTextarea"
           v-model="form.description"
           rows="5"

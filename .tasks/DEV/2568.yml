@@ -1,11 +1,10 @@
 title: 'dev892_release_merge_done_test fails on main since the rules copy a27a23792: every merge''s CI run fails'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T17:42:48.664845+00:00
-modified: 2027-01-01T18:10:29.204870+00:00
+modified: 2027-01-01T18:16:30.340275+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -16,6 +15,7 @@ relationships:
   - DEV-2561
   - DEV-2558
   - DEV-2566
+  - DEV-1523
 comments:
 - date: 2027-01-01T17:52:26.106616+00:00
   author: claude
@@ -69,9 +69,48 @@ comments:
       result: not_run
       reason: the merge runs it
   job: job-20270101T175334.180Z-66
+- date: 2027-01-01T18:15:11.754675+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2568` is in `main`.
+
+    - Rebase onto `main` changed nothing (`1471df3b4c45`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `1471df3b4c45`: https://github.com/localtaskrepo/lotar/actions/runs/53176695897
+    - Fast-forwarded `main` to `1471df3b4c45`
+    - Amended the pending `.tasks` changes into the merged commit: `a4093ab51a4f`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ci:dev892-release-rule]`
+  report:
+    commits:
+    - hash: a4093ab51
+      what: 'DEV-2568 dev892_release_merge_done_test fails on main since the rules copy a27a23792: every merge''s CI run fails'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53176695897'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53176695897'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53176695897'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2027-01-01T18:15:58.575168+00:00
+  author: automation
+  text: DEV-2568 is on main (`@localtaskrepo/lotar` at `a4093ab51`, `step lotar` at `a4093ab51`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a4093ab51a4f2009c54b0aecd87b9bbfec24b7ba
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551f3091e9985f8cf779a85499bf869e4ca654930ebf53ef7815b81ed30e058a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59b21073fec9f2505ec78e2a66a592bfdef9f93550c917516bb9857992b9274a
+releases:
+- 34
 description: "`dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket` fails on main since `a27a23792`, so the CI run of every merge fails.\n\n## Found\n\n- Main: https://github.com/localtaskrepo/lotar/actions/runs/53165124392 (on `a27a23792`)\n- Merge of DEV-2561, same test, also on the rerun: https://github.com/localtaskrepo/lotar/actions/runs/53166327750\n\n## Cause\n\n`a27a23792` copied new rules from standards into `.tasks/DEV/automation.yml`. The test reads that file, and its sample tickets are out of date:\n\n- A release ticket now must not come from outside (`not: *outside`). A ticket without a reporter counts as outside, and the test's tickets have none. So \"Merge agent lifecycle\" runs instead of \"Release merged: finish the release\".\n- That rule now assigns `@release`, not `@fix`.\n\nThe rules look intended; the test needs the change.\n\n## Fix, tried in DEV-2561's worktree\n\nWith this patch the test passes (run alone). It is not committed anywhere. Also change `@fix` to `@release` in the comments at the top of the file and above the agent profiles.\n\n```diff\ndiff --git a/crates/lotar-lib/tests/dev892_release_merge_done_test.rs b/crates/lotar-lib/tests/dev892_release_merge_done_test.rs\nindex 7e6fa365f..fe8c5ac24 100644\n--- a/crates/lotar-lib/tests/dev892_release_merge_done_test.rs\n+++ b/crates/lotar-lib/tests/dev892_release_merge_done_test.rs\n@@ -15,14 +15,14 @@ fn merge_job_waits_for_delivery_except_on_a_release_ticket() {\n     let tasks = tmp.path().join(\".tasks\");\n     std::fs::create_dir_all(tasks.join(\"DEV\")).unwrap();\n     // The rules name @fix and @merge: as agent profiles, not people.\n-    std::fs::write(tasks.join(\"config.yml\"), \"default:\\n  project: DEV\\nagents:\\n  fix: &agent\\n    runner: command\\n    command: 'true'\\n  merge: *agent\\n\")\n+    std::fs::write(tasks.join(\"config.yml\"), \"default:\\n  project: DEV\\nagents:\\n  fix: &agent\\n    runner: command\\n    command: 'true'\\n  merge: *agent\\n  release: *agent\\n\")\n         .unwrap();\n     std::fs::write(tasks.join(\"DEV/config.yml\"), \"issue:\\n  states: [Todo, InProgress, Merging, HelpNeeded, Blocked, Done, WontDo]\\n\").unwrap();\n     std::fs::copy(std::path::Path::new(env!(\"REPO_ROOT\")).join(\".tasks/DEV/automation.yml\"), tasks.join(\"DEV/automation.yml\")).unwrap();\n     for (id, title) in [(1, \"Release v9.9.9\"), (2, \"Fix a bug\")] {\n         std::fs::write(\n             tasks.join(format!(\"DEV/{id}.yml\")),\n-            format!(\"title: {title}\\nstatus: Merging\\npriority: Medium\\ntype: Chore\\nassignee: '@merge'\\ncreated: 2026-11-26T00:00:00Z\\n\"),\n+            format!(\"title: {title}\\nstatus: Merging\\npriority: Medium\\ntype: Chore\\nassignee: '@merge'\\nreporter: claude\\ncreated: 2026-11-26T00:00:00Z\\n\"),\n         )\n         .unwrap();\n     }\n@@ -34,7 +34,7 @@ fn merge_job_waits_for_delivery_except_on_a_release_ticket() {\n     assert!(!names.contains(&\"Merge agent lifecycle\"), \"{names:?}\");\n     let after = release.task_after.unwrap();\n     assert_ne!(after.status.to_string(), \"Done\", \"{names:?}\");\n-    assert_eq!(after.assignee.as_deref(), Some(\"@fix\"), \"{names:?}\");\n+    assert_eq!(after.assignee.as_deref(), Some(\"@release\"), \"{names:?}\");\n \n     let other = AutomationService::simulate(&tasks, \"DEV-2\", AutomationEvent::JobCompleted).unwrap();\n     let names: Vec<&str> = other.rules.iter().map(|rule| rule.name.as_str()).collect();\n```\n\n## Done when\n\n- [x] `cargo nextest run --cargo-profile dev -E 'test(/^dev892_release_merge_done_test::/)'` passes with main's rules.\n- [ ] The CI run passes in full. It stopped at this failure with 793 of 5,854 tests not run, so others may fail too."
 tags:
 - health
@@ -177,4 +216,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2566"]}'
+- at: 2027-01-01T18:15:13.352787+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2027-01-01T18:15:57.759777+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T18:15:59.364505+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T18:16:00.378438+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2027-01-01T18:16:01.937165+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T18:16:29.681494+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T18:16:30.340275+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
+    new: health, small-diff
 fix_provider: claude

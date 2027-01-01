@@ -129,6 +129,23 @@ export function useTaskDescriptionEditor(options: {
         if (!editingDescription.value && current()) void save()
     }
 
+    // Each ticket gets its own field (its key). One that went away can still end its composition, and
+    // v-model would write its text into the form, which by then holds another ticket.
+    watch(
+        descriptionTextarea,
+        (textarea) => {
+            if (!textarea) return
+            const id = task.id
+            const ignoreOldTicket = (event: Event) => {
+                if (textarea !== descriptionTextarea.value && task.id !== id) event.stopImmediatePropagation()
+            }
+            for (const type of ['compositionend', 'input', 'change']) {
+                textarea.addEventListener(type, ignoreOldTicket, { capture: true })
+            }
+        },
+        { flush: 'sync' },
+    )
+
     function autosizeDescriptionTextarea() {
         const el = descriptionTextarea.value
         if (!el) return

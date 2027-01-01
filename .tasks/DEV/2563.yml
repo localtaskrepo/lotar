@@ -1,11 +1,11 @@
 title: lotar stats effort --transitions answers 'no tasks' with exit 0 when git fails
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T15:40:43.239846+00:00
-modified: 2027-01-01T17:46:39.740077+00:00
+modified: 2027-01-01T18:29:41.646473+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -114,10 +114,74 @@ comments:
 - date: 2027-01-01T17:46:35.050808+00:00
   author: automation
   text: The merge agent's job job-20270101T163135.857Z-34 failed (lotar agent logs job-20270101T163135.857Z-34); the fix agent retries it on branch agent/DEV-2563.
+- date: 2027-01-01T18:25:55.018996+00:00
+  author: claude
+  text: |-
+    Ready to merge again, not live yet: the test that stopped the merge is fixed on main, and this branch needed no change.
+
+    - **Blocker gone:** [DEV-2568](https://lotar.pyxzl.net/task/DEV-2568) is on main as `a4093ab51`. With its test file on this branch, `dev892_release_merge_done_test` passes.
+    - **This fix:** the failing-`git` test and the other `stats` tests still pass.
+    - **Overlap with main:** none; `git merge-tree` is clean. The branch is one commit behind, and rebasing needs signing, which the sandbox refuses.
+    - **Still open for CI:** the 820 tests the last run never reached.
+    - **If DEV-2561 lands first:** it conflicts in `stats/effort.rs`. Keep this branch's `for` loop with DEV-2561's `reader`.
+  report:
+    commits:
+    - hash: a50fee290
+      what: stats effort --transitions fails with git's error when the history can't be read (unchanged)
+    checks:
+    - command: 'cargo nextest run: stats, effort and dev892 tests, with main''s dev892 test file'
+      result: passed
+      reason: 90 tests
+    - command: npm run lint
+      result: passed
+      reason: each part run on its own, except lint:workflows
+    - command: npm run lint:workflows
+      result: not_run
+      reason: actionlint passed, zizmor can't write uv's cache in the sandbox; passed on CI on a50fee290
+    - command: dev503_harness_jobs_test
+      result: not_run
+      reason: the sandbox blocks starting agents
+    - command: npm run test:changed
+      result: not_run
+      reason: no browser in the sandbox; smoke and UI unit tests passed on CI on a50fee290
+    next: 'Merge: rebase agent/DEV-2563 onto main (has a4093ab51), full CI run, fast-forward, push'
+  job: job-20270101T182213.964Z-96
+- date: 2027-01-01T18:29:35.399723+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `lotar stats effort --transitions` fails with git's error when the history can't be read. No findings, no tickets filed.
+
+    - **Read:** the diff of `a50fee290`, `value_history` and its git errors, `stats time-in-status`, `docs/help/stats.md`, and the comments on this ticket.
+    - **Same code as the first review:** the fix and its test didn't change in the rebase.
+    - **Tried with a `git` whose `log` exits 3:** the installed build prints "No tasks with effort found." with exit 0. This branch prints `git log failed … broken log` with exit 1, also with `--format json`, the same as `time-in-status`.
+    - **No new false errors:** a repo without commits still answers with exit 0. With working git, a finished ticket is counted and a ticket not yet committed doesn't stop the command.
+    - **Failing test first:** I didn't run the new test on the old code; the installed build shows the bug it covers.
+    - **Earlier merge failure:** its fix is on main (`a4093ab51`). This branch is that one commit behind and merges without conflicts.
+    - **If DEV-2561 lands first:** it conflicts in `stats/effort.rs`. Keep this branch's `for` loop and `?` with DEV-2561's `reader`.
+  report:
+    checks:
+    - command: cargo nextest run (stats, effort, 132 tests)
+      result: passed
+    - command: cargo nextest run (dev503_harness_jobs_test, 119 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches this change
+    - command: dev892_release_merge_done_test with main's fix
+      result: not_run
+      reason: the fix agent ran it; the merge's CI runs it after the rebase
+    next: 'Merge: rebase onto main, full CI run'
+  job: job-20270101T182606.031Z-97
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73bf6fe439a2807cba6b6266c0f57d5b6691eef589c779dd59bac4f3b0f35a31
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60b6c6712ea6b0cd75ae064452587f61de84a3933befbe01e90f85fc5f758b1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7373c98473319a9e62e23d34e5f8f9150c933db1d7e75f5d6b69edac1e2f89
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55a8a34cc74d1dd9f0b89a5382671fa2768bb5e282347f6e73e728ecc89a73a2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7125f78b4695a04b1c97e96adc4a294f15fe5d3b670c0f80346683bf4fb2923
 description: |-
   Found in DEV-2561, and there before it: `stats/effort.rs` treats a ticket whose git history can't be read as one without the transition.
 
@@ -228,4 +292,53 @@ history:
   - field: status
     old: Merging
     new: Blocked
+- at: 2027-01-01T18:16:28.902845+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Merging
+- at: 2027-01-01T18:22:19.534857+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2027-01-01T18:22:20.843940+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55a8a34cc74d1dd9f0b89a5382671fa2768bb5e282347f6e73e728ecc89a73a2
+- at: 2027-01-01T18:26:04.711156+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T18:26:12.486289+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7125f78b4695a04b1c97e96adc4a294f15fe5d3b670c0f80346683bf4fb2923
+- at: 2027-01-01T18:29:41.332038+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, review-passed
+- at: 2027-01-01T18:29:41.646473+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, merge-retried, review-passed
+    new: health, spare, merge-retried
 fix_provider: claude

@@ -690,4 +690,69 @@ describe('working with attached files', () => {
             expect((wrapper.vm as any).form.description).toBe('other')
         })
     })
+
+    describe('with another ticket opened while a word is being composed (DEV-2560)', () => {
+        async function composeWord() {
+            apiFixtures.state.tasks['TP-1']!.description = 'end'
+            apiFixtures.state.tasks['TP-2']!.description = 'other'
+            const wrapper = await mountPanel('TP-1')
+            wrappers.push(wrapper)
+            await wrapper.find('.task-panel__description-display').trigger('click')
+            await nextTick()
+            const field = wrapper.find('.task-panel__description-body textarea').element as HTMLTextAreaElement
+            field.focus()
+            field.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+            field.value = 'endé'
+            field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+            return { wrapper, field, form: (wrapper.vm as any).form }
+        }
+        const endComposition = (field: HTMLTextAreaElement) =>
+            field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+
+        const shownField = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
+            wrapper.find('.task-panel__description-body textarea').element as HTMLTextAreaElement
+
+        it.each([
+            ['after the other ticket loaded', true],
+            ['while it still loads', false],
+        ])('keeps its description when the word ends %s', async (_case, loadedFirst) => {
+            const { wrapper, field, form } = await composeWord()
+            let load!: () => void
+            apiFixtures.state.taskGate = new Promise<void>((resolve) => (load = resolve))
+            await wrapper.setProps({ taskId: 'TP-2' })
+            await drains()
+            if (!loadedFirst) endComposition(field)
+            expect(form.description).toBe('')
+            load()
+            await drains()
+            if (loadedFirst) endComposition(field)
+            field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+            await drains()
+            expect(form.description).toBe('other')
+
+            const shown = shownField(wrapper)
+            expect(shown.value).toBe('other')
+            shown.focus()
+            shown.blur()
+            await drains()
+            expect(apiFixtures.updateTaskMock).not.toHaveBeenCalled()
+        })
+
+        it('leaves the description of a new task empty', async () => {
+            const { wrapper, field, form } = await composeWord()
+            await wrapper.setProps({ taskId: 'new' })
+            await drains()
+            endComposition(field)
+            await drains()
+            expect(form.description).toBe('')
+            expect(shownField(wrapper).value).toBe('')
+        })
+
+        it('keeps the word when only the preview replaced the field', async () => {
+            const { wrapper, field, form } = await composeWord()
+            await wrapper.find('[data-testid="description-preview-toggle"]').trigger('click')
+            endComposition(field)
+            expect(form.description).toBe('endé')
+        })
+    })
 })
