@@ -4,13 +4,13 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2026-12-31T22:22:27.979978+00:00
-due_date: 2027-01-01T17:00:00+00:00
+modified: 2027-01-01T17:01:24.883726+00:00
 relationships:
   depends_on:
   - DEV-1611
   - DEV-2440
   - DEV-2509
+  - DEV-2566
   related:
   - DEV-2440
   - DEV-2509
@@ -221,6 +221,98 @@ comments:
       result: not_run
       reason: fix not installed
     next: 'After 2027-01-01 09:00 PST: confirm with git merge-base --is-ancestor 518b9dade <installed tag> and that the server restarted on it, then time both requests five times each on 10.0.0.10:19305 at load about 40'
+- date: 2027-01-01T16:38:52.718267+00:00
+  author: claude
+  text: |-
+    **Still over 300 ms at load about 40, but the multi-second answers did not appear: 0.30-0.88 s today, up to 4.5 s on Dec 31.**
+
+    - **Installed:** `0.18.0-next.142`, which contains the fix `518b9dade` (DEV-2509). The server doesn't report its build; the web files it serves are all in the installed binary, which fits.
+    - **Measured:** Jan 1, 10:33-10:38 CST, `curl` on `10.0.0.10:19305`, five calls of each request per round, all HTTP 200. Load is the one-minute average at the start of the round.
+
+    | Time | Load | Running list | History |
+    |---|---|---|---|
+    | 10:33 | 43 | 297-504 ms | 349-884 ms |
+    | 10:34 | 25 | 130-195 ms | 215-817 ms |
+    | 10:35 | 28 | 296-748 ms | 309-399 ms |
+    | 10:37 | 23 | 215-360 ms | 198-338 ms |
+    | 10:38 | 16 | 107-163 ms | 133-291 ms |
+
+    - Running list: `/api/jobs?active=true&limit=50&tickets=true`. History: `/api/jobs?limit=50`.
+    - Only the first round was at load about 40: 9 of its 10 calls took over 300 ms. Only the round at load 16 passed completely.
+    - `/api/projects/list` took 9-80 ms in the same rounds, so the job lists are slower than the server itself.
+    - **What is left:** not profiled, so the cause is unknown. Candidates still in the code: `config_fingerprint` (`crates/lotar-core/src/config/resolution.rs`), `job_slots` (`crates/lotar-agent/src/services/agent_queue_service.rs`), and building all of about 12,000 jobs per request to count them (named in DEV-2509).
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: installed build contains DEV-2509 (518b9dade)
+      result: passed
+    - command: both /api/jobs requests, 5 times each, under 300 ms at load about 40
+      result: failed
+      reason: 9 of 10 calls over, worst 884 ms
+    - command: both requests under 300 ms at load 16
+      result: passed
+    - command: server on 19305 runs next.142
+      result: not_run
+      reason: it does not report its build; its web files match the installed one
+    next: 'Owner answers the question: profile the rest, or accept'
+  job: job-20270101T163213.913Z-35
+- date: 2027-01-01T16:38:54.445912+00:00
+  author: claude
+  text: |-
+    With the newest fix, the job lists take 0.3-0.9 s at load 43 (up to 4.5 s before). The goal is 0.3 s at load 40. What next?
+
+    Options:
+    - profile: File a ticket to profile the live server and fix what is left (recommended)
+    - accept: Good enough, close this ticket
+  question:
+    options:
+    - key: profile
+      label: File a ticket to profile the live server and fix what is left
+    - key: accept
+      label: Good enough, close this ticket
+    recommended: profile
+  job: job-20270101T163213.913Z-35
+- date: 2027-01-01T16:41:49.180282+00:00
+  author: triage
+  text: |-
+    Answer: profile (File a ticket to profile the live server and fix what is left)
+
+    **Chosen: profile. The 300 ms goal is still missed and the cause of the rest is unknown, so it gets a fix instead of being accepted.**
+
+    - **Why:** comment 12 has 9 of 10 calls over 300 ms at load 43 (worst 884 ms). A missed goal is a fault: find the cause first. Dropping the goal is asked only once the cause is known and not worth fixing (standards `docs/decisions/2026-12-22-kinds-agents-decide.md`, `docs/decisions/2026-12-31-follow-up-checks.md`).
+    - **For the agent:** file one follow-up with its own Done when (profile the live server on port 19305 during a slow round, then fix the cause). DEV-2509 profiled only a seeded hub first, and its review found a second cause live. No open ticket covers this. Make DEV-1620 depend on it, then set DEV-1620 to `Blocked` and clear its assignee. The live check stays here.
+    - **Undo:** close the follow-up as `WontDo` and close this ticket, or ask the question again.
+  answer:
+    to: 2027-01-01T16:38:54.445912+00:00
+    choice:
+    - profile
+    note: |-
+      **Chosen: profile. The 300 ms goal is still missed and the cause of the rest is unknown, so it gets a fix instead of being accepted.**
+
+      - **Why:** comment 12 has 9 of 10 calls over 300 ms at load 43 (worst 884 ms). A missed goal is a fault: find the cause first. Dropping the goal is asked only once the cause is known and not worth fixing (standards `docs/decisions/2026-12-22-kinds-agents-decide.md`, `docs/decisions/2026-12-31-follow-up-checks.md`).
+      - **For the agent:** file one follow-up with its own Done when (profile the live server on port 19305 during a slow round, then fix the cause). DEV-2509 profiled only a seeded hub first, and its review found a second cause live. No open ticket covers this. Make DEV-1620 depend on it, then set DEV-1620 to `Blocked` and clear its assignee. The live check stays here.
+      - **Undo:** close the follow-up as `WontDo` and close this ticket, or ask the question again.
+- date: 2027-01-01T17:00:54.010369+00:00
+  author: claude
+  text: |-
+    **Still too slow, now waiting for [DEV-2566](https://lotar.pyxzl.net/task/DEV-2566): profile the live server in a slow round and fix the cause.**
+
+    - **Measured again:** Jan 1, about 11:00 CST, load 49-51, installed `0.18.0-next.143`, five calls each on `10.0.0.10:19305`, all HTTP 200:
+      - `/api/jobs?active=true&limit=50&tickets=true`: 0.69-2.88 s
+      - `/api/jobs?limit=50`: 1.51-4.33 s
+      - `/api/projects/list`: 21-59 ms
+    - **So the multi-second answers are back.** Comment 12 saw at most 0.88 s. The cause is unknown; the server doesn't report its build, so DEV-2566 confirms that first.
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: both /api/jobs requests, 5 times each, under 300 ms at load about 40
+      result: failed
+      reason: 0.69-4.33 s at load 49-51
+    - command: profile of the live server
+      result: not_run
+      reason: part of DEV-2566
+    next: 'When DEV-2566 is done and its fix is installed and running: time both requests five times each on 10.0.0.10:19305 at load about 40'
+  job: job-20270101T165623.767Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
@@ -230,6 +322,9 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf0300eb93f729a2a61eab647fc7f68212f39b6d4c46e5d1d12b884d7c3ab40d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a01f3c08c714148cee6ca5e972f64b2f722ef3567dc01616dc2e1e85afaeffb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A695a32c7d6e4173a01596c32896a81191ba261ce1129bdc4678c3bb9e4ff253a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13a4d591d2ecc411b913dadc8a51d6a081af9a06b8639f8bf683bb8ccac2d8d8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac43322f55dc91211339370a736a662975c29e234b3fb02cf74253431fdf67131
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32a0ee67b37839d8fcf1421c762e84554ff5cf235527403f8b7a4b2c4e07c240
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -572,6 +667,110 @@ history:
 - at: 2026-12-31T22:22:27.979978+00:00
   actor: claude
   changes:
+  - field: assignee
+    old: '@fix'
+- at: 2027-01-01T16:26:13.350393+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, goal:DEV-1335, waits
+    new: spare, goal:DEV-1335
+- at: 2027-01-01T16:26:13.535743+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T16:32:57.410432+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13a4d591d2ecc411b913dadc8a51d6a081af9a06b8639f8bf683bb8ccac2d8d8
+- at: 2027-01-01T16:39:09.949459+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2027-01-01T16:39:10.693893+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, goal:DEV-1335
+    new: spare, goal:DEV-1335, triage-start
+- at: 2027-01-01T16:39:11.325677+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, goal:DEV-1335, triage-start
+    new: spare, goal:DEV-1335
+- at: 2027-01-01T16:41:12.195656+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, goal:DEV-1335
+    new: spare, goal:DEV-1335, triaged
+- at: 2027-01-01T16:41:14.120352+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac43322f55dc91211339370a736a662975c29e234b3fb02cf74253431fdf67131
+- at: 2027-01-01T16:42:01.722169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2027-01-01T16:42:04.479343+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, goal:DEV-1335, triaged
+    new: spare, goal:DEV-1335
+- at: 2027-01-01T16:58:24.878812+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T16:58:59.169922+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32a0ee67b37839d8fcf1421c762e84554ff5cf235527403f8b7a4b2c4e07c240
+- at: 2027-01-01T16:59:58.249419+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2566"]}'
+- at: 2027-01-01T17:01:04.381480+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, goal:DEV-1335
+    new: spare, goal:DEV-1335, waits
+- at: 2027-01-01T17:01:12.676581+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-01T17:00:00+00:00
+- at: 2027-01-01T17:01:24.883726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
   - field: assignee
     old: '@fix'
 fix_provider: claude

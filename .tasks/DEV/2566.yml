@@ -1,0 +1,349 @@
+title: 'GET /api/jobs still takes 0.3-4.3 s at load 40-50 with DEV-2509: profile the live server in a slow round and fix the cause'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T16:59:50.262670+00:00
+modified: 2027-01-01T18:10:39.251424+00:00
+effort: 2.19pt
+relationships:
+  blocks:
+  - DEV-1620
+  related:
+  - DEV-2509
+  - DEV-2440
+  - DEV-1611
+  - DEV-2568
+  parent: DEV-1335
+comments:
+- date: 2027-01-01T17:06:39.770946+00:00
+  author: claude
+  text: |-
+    **Not started: the live profile this ticket requires first can't run in this job's sandbox. No code changed.**
+
+    - **What needs the normal instance:** the first "Done when" box, which build the server runs and where the time goes. `ps` and `pgrep` can't list processes, and `sample` lacks the privileges.
+    - **Timed again at 11:06 CST, load 45-47** (`curl`, all HTTP 200, installed `0.18.0-next.143`):
+      - `/api/jobs?active=true&limit=50&tickets=true`: 195-284 ms
+      - `/api/jobs?limit=50`: 222-482 ms
+      - `/api/projects/list`: 26-90 ms
+    - **What that shows:** much faster than the 690-4330 ms of about 11:00 at a similar load, so load alone doesn't explain the slow rounds. I don't know why it changed: a restart onto the new build, or a slow round that ended.
+    - **For the next job:** compare the server's start time with the install time of next.143 first, then sample while `/api/jobs?limit=50` takes over 1 s.
+  report:
+    checks:
+    - command: sample of the live server
+      result: not_run
+      reason: the sandbox refuses ps, pgrep and sample
+    next: 'On the normal instance: confirm the server''s start time and build, sample it and list its child processes in a slow round, then fix the cause'
+  job: job-20270101T170508.112Z-17
+- date: 2027-01-01T17:06:39.770947+00:00
+  author: claude
+  text: |-
+    This job's sandbox refuses ps and sample ("/bin/ps: Operation not permitted"), so it can't profile the live server on port 19305. Run this ticket on the normal instance?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - no-profile: Stay sandboxed, work from a seeded hub without a live profile
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: no-profile
+      label: Stay sandboxed, work from a seeded hub without a live profile
+    recommended: normal-instance
+  job: job-20270101T170508.112Z-17
+- date: 2027-01-01T17:09:27.523913+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Run it on the normal instance: the ticket needs the refused commands.
+
+    - Refused: `ps` ("/bin/ps: Operation not permitted"), and with it `sample` of the live server on port 19305.
+    - Needed by: "Check" (`sample` and the child process list need a job outside the sandbox) and the first "Done when" box (build and time from a live profile).
+    - Read only: do not restart or stop the server.
+    - Source: `~/Development/standards/docs/decisions/2026-12-30-triage-normal-instance.md`.
+    - Undo: remove the `provider` field from this ticket.
+  answer:
+    to: 2027-01-01T17:06:39.770947+00:00
+    choice:
+    - normal-instance
+    note: |-
+      Run it on the normal instance: the ticket needs the refused commands.
+
+      - Refused: `ps` ("/bin/ps: Operation not permitted"), and with it `sample` of the live server on port 19305.
+      - Needed by: "Check" (`sample` and the child process list need a job outside the sandbox) and the first "Done when" box (build and time from a live profile).
+      - Read only: do not restart or stop the server.
+      - Source: `~/Development/standards/docs/decisions/2026-12-30-triage-normal-instance.md`.
+      - Undo: remove the `provider` field from this ticket.
+- date: 2027-01-01T17:58:56.061667+00:00
+  author: claude
+  text: |-
+    **Both job lists need about a quarter to a third less CPU time. Not live yet; under 300 ms at load 40+ is likely for the active list, borderline for `limit=50`.**
+
+    **Where the time went (live server, profiled at load 44-48)**
+    - Build: `0.18.0-next.143` (`2bdd0e1ac`), which contains [DEV-2509](https://lotar.pyxzl.net/task/DEV-2509) (`518b9dade`).
+    - Live times: `limit=50` 409-505 ms, `active=true&limit=50&tickets=true` 308-377 ms.
+    - It is the request's own work, plus waiting for a CPU. The samples showed no child processes and no lock waits.
+    - The server runs at Nice 10, which stretched the same work about 2.5 times in my test.
+    - Cause: each of the 15 folders repeated the same machine-wide work (running jobs, live processes, paths), and about 12,000 jobs were built and sorted to show 50.
+
+    **What changed**
+    - One request looks at the machine's jobs and processes once, for all folders.
+    - Only the jobs on the shown page are built in full. The text search still builds all of them.
+    - Two new tests in `crates/lotar-lib/tests/dev2566_machine_read_once_test.rs` check this, plus counts, names and new, changed and deleted logs. Both failed without the change.
+    - Old and new code gave identical answers for both requests on the real data.
+
+    **Before and after, run side by side (median)**
+
+    | Conditions | Request | Before | After |
+    |---|---|---|---|
+    | Low priority like live, load 22 | `limit=50` | 275 ms | 184 ms |
+    | Low priority like live, load 22 | active | 128 ms | 94 ms |
+    | Normal priority, load 21 | `limit=50` | 96 ms | 64 ms |
+    | Normal priority, load 21 | active | 56 ms | 46 ms |
+    | Normal priority, load 44, first part of the fix only | `limit=50` | 84 ms | 63 ms |
+    | Normal priority, load 44, first part of the fix only | active | 66 ms | 46 ms |
+
+    **Limits**
+    - The finished code was not timed at load 40+. My estimate for live at load 44-48: `limit=50` about 300 ms, active about 255 ms.
+    - The remaining time is spread over many small steps, with no single large one left.
+    - If [DEV-1620](https://lotar.pyxzl.net/task/DEV-1620) still measures over 300 ms, the next lever is the server's priority. Nice 10 is the owner's decision ([STD-762](https://standards.pyxzl.net/task/STD-762)), so I left it alone.
+
+    **Overlap:** none. `main` has not moved, and no other agent branch changes these files.
+  report:
+    commits:
+    - hash: f2446fdc5
+      what: one look at the machine per request, only the shown page is built
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-core
+      result: passed
+      reason: 1360 tests
+    - command: cargo nextest run, the 41 integration test files that touch jobs or queues
+      result: passed
+      reason: 729 tests, including the 2 new ones
+    - command: npm run test:changed
+      result: passed
+      reason: 81 tests in 12 files
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    - command: both lists under 300 ms on the live server at load 40 or more
+      result: not_run
+      reason: needs the fix installed, DEV-1620
+    next: 'After the merge and install: time both requests on the standards server at load 40 or more (DEV-1620)'
+  job: job-20270101T171039.070Z-26
+- date: 2027-01-01T18:10:28.581099+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    No blocking finding in `f2446fdc5`. **Merge it after [DEV-2568](https://lotar.pyxzl.net/task/DEV-2568):** until that fix is on `main`, CI fails on a test this branch didn't break.
+
+    - **Same lists as before:** I compared old and new code for filters, counts, names, order, page cursor and the status of logged jobs. They agree. The text search still builds every job.
+    - **No stale answers between requests:** the shared look at jobs and processes ends with the request. I also read the other places that use it (job start, queue stall check, status feed): each keeps it for one look, and every started job begins a new one.
+    - **Tests:** both new tests pass. They count the process looks, machine job lists and built jobs, and check new, changed and deleted logs. I did not rerun them against the old code; that they failed there is the fix agent's statement.
+    - **The one failure:** `dev892_release_merge_done_test` also fails alone. It reads `.tasks/DEV/automation.yml`, which `a27a23792` on `main` changed. This branch changes neither the test nor that file.
+    - **"Done when":** build, profile, cause, fix and before/after times are in the fix comment. The finished code was timed at load 21-22 only. Whether `limit=50` gets under 300 ms at load 40+ is open, and [DEV-1620](https://lotar.pyxzl.net/task/DEV-1620) checks it.
+    - **Tickets filed:** none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run, tests named job, queue, identity and dev2566/1611/2440/2509/1600
+      result: failed
+      reason: 1151 of 1152 pass, the one failure is dev892_release_merge_done_test, broken on main (DEV-2568)
+    - command: npm run test:changed
+      result: not_run
+      reason: not repeated, the fix agent reports it passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: times and profile on the live server
+      result: not_run
+      reason: not repeated, the live times after install are DEV-1620
+    next: Merge after DEV-2568 is on main, else CI fails on dev892_release_merge_done_test; then DEV-1620 times both lists live
+  job: job-20270101T175909.599Z-70
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbe9499795fa838b396c22a056d6f7e94c05bbcd0b9f3616d3865198b9182839
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5f352e56fd1f407a5b2bcc8d834948edb3afe01e1369a87bd3040078ba2d65b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8da19710cca6aad1bf15005fff1bfaaa93f71a464e2e142fb97a7ca066adebfa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6a1f23601c3e9cfede73fa262115e62655c149ab085b01149aeacbbed2cbbf2
+description: |-
+  Both job lists on the standards server still miss their 300 ms goal at load 40 and above, also with the fix from DEV-2509 installed. Split from DEV-1620, whose question was answered "profile: File a ticket to profile the live server and fix what is left" (by triage, 2027-01-01).
+
+  ## Found (2027-01-01, `curl` on `http://10.0.0.10:19305`, all HTTP 200)
+
+  Load is the one-minute average. Five calls of each request per round.
+
+  | Time (CST) | Installed | Load | `/api/jobs?active=true&limit=50&tickets=true` | `/api/jobs?limit=50` | `/api/projects/list` |
+  |---|---|---|---|---|---|
+  | 10:33 | next.142 | 43 | 297-504 ms | 349-884 ms | 9-80 ms (all rounds of 10:33-10:38) |
+  | 10:38 | next.142 | 16 | 107-163 ms | 133-291 ms | as above |
+  | about 11:00 | next.143 | 49-51 | 690-2878 ms | 1507-4330 ms | 21-59 ms |
+
+  - The small request stays fast in the same round, so the job lists have a cost or a wait of their own.
+  - The server doesn't report its build, so which one it ran is not confirmed. Confirm that first: a server not restarted since before `518b9dade` would explain the times.
+
+  ## Cause: unknown, the live server was not profiled with DEV-2509 installed
+
+  Already fixed, don't repeat: asking the check lock's holders one after another, and git per queued merge in `checked_in_group` (both DEV-2509).
+
+  Places to look, none of them proven:
+
+  - Other child processes or waits per queued job (DEV-2509's review found the last cause by counting the server's new child processes during a request).
+  - Every request builds all of about 12,000 jobs to count them, and checks the logs again when their folder changed (DEV-2440).
+  - `config_fingerprint` (`crates/lotar-core/src/config/resolution.rs`) reads and hashes the config files on each lookup.
+  - `job_slots` (`crates/lotar-agent/src/services/agent_queue_service.rs`) runs twice per folder with waiting tickets.
+
+  ## Check
+
+  Profile the live server on port 19305 during a slow round before choosing a fix; a seeded hub alone missed the live cause in DEV-2509. `sample` and the list of its child processes need a job outside the sandbox: if yours is sandboxed, ask for the normal instance. Read only: don't restart or stop the server. The installed build has no symbols; a build with symbols against the same data, read only, can name the functions.
+
+  ## Done when
+
+  - [ ] A comment confirms which build the server ran, and names where the time goes in a live slow round, from a profile: work, a lock, a child process or waiting for a CPU.
+  - [ ] The cause is fixed, with a test that shows the blamed work no longer happens per request.
+  - [ ] Counts, names and new, changed or deleted logs in the lists stay correct.
+  - [ ] Before and after times of both requests under the same load are in a comment.
+
+  The live check on the standards server at load about 40 stays in DEV-1620.
+tags:
+- health
+custom_fields:
+  finding: perf:api-jobs-live-slow-round
+  provider: claudeAgent
+history:
+- at: 2027-01-01T17:00:20.276480+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T17:00:27.084796+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T17:06:11.393884+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T17:06:15.073747+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbe9499795fa838b396c22a056d6f7e94c05bbcd0b9f3616d3865198b9182839
+- at: 2027-01-01T17:06:51.820600+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2027-01-01T17:06:53.424521+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, triage-start
+- at: 2027-01-01T17:06:54.909453+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, triage-start
+    new: health
+- at: 2027-01-01T17:09:00.547942+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, triaged
+- at: 2027-01-01T17:09:03.303159+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5f352e56fd1f407a5b2bcc8d834948edb3afe01e1369a87bd3040078ba2d65b
+- at: 2027-01-01T17:09:30.136994+00:00
+  actor: triage
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T17:09:49.661859+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2027-01-01T17:09:59.972906+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, triaged
+    new: health
+- at: 2027-01-01T17:11:18.810205+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T17:11:25.380110+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8da19710cca6aad1bf15005fff1bfaaa93f71a464e2e142fb97a7ca066adebfa
+- at: 2027-01-01T17:59:07.749325+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T17:59:07.958646+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T17:59:15.660909+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6a1f23601c3e9cfede73fa262115e62655c149ab085b01149aeacbbed2cbbf2
+- at: 2027-01-01T18:10:29.204423+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2568"]}'
+- at: 2027-01-01T18:10:37.719701+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2027-01-01T18:10:39.251424+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

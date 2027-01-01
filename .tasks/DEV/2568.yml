@@ -1,0 +1,180 @@
+title: 'dev892_release_merge_done_test fails on main since the rules copy a27a23792: every merge''s CI run fails'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T17:42:48.664845+00:00
+modified: 2027-01-01T18:10:29.204870+00:00
+effort: 2.19pt
+relationships:
+  blocks:
+  - DEV-2564
+  - DEV-2561
+  - DEV-2563
+  related:
+  - DEV-2561
+  - DEV-2558
+  - DEV-2566
+comments:
+- date: 2027-01-01T17:52:26.106616+00:00
+  author: claude
+  text: |-
+    Not live yet: the test matches the new release rules and passes again.
+
+    - Changed only `crates/lotar-lib/tests/dev892_release_merge_done_test.rs`: its sample tickets have a reporter, `@release` is an agent profile, and the release ticket is expected to go to `@release`. The rules are unchanged.
+    - `a27a23792` changed only `.tasks/DEV/automation.yml`. A search found one other test that reads that file, `dev370_release_waiting_checks_test`; it passes too.
+    - Still open: about 800 tests were skipped in each failed CI run. The last main run before the rules copy (`53160957284`) was green, so I expect no other failure, but only the merge's CI run proves it.
+    - No overlap with main: nothing newer there, and the merge check is clean.
+    - The merges of DEV-2561, DEV-2563 and DEV-2564 also failed in CI's Rust test step; DEV-2561's on this test.
+  report:
+    commits:
+    - hash: 1471df3b4
+      what: test matches the new release rule
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^(dev892|dev370)_/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full CI run
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; the merge's CI run shows whether the tests skipped so far pass
+  job: job-20270101T174300.036Z-16
+- date: 2027-01-01T17:55:47.913663+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Change:** `1471df3b4` touches only `crates/lotar-lib/tests/dev892_release_merge_done_test.rs` and matches the ticket's patch plus the two comment fixes. No assertion was dropped.
+    - **Agrees with the rules on main:** "Release merged: finish the release" assigns `@release`, and a ticket without a reporter counts as outside. The `release` agent profile exists in lotar's real config.
+    - **Failed before, passes now:** CI failed on this test on main (`53165124392`). In all four failed CI runs (main, DEV-2561, DEV-2563, DEV-2564) it is the only test that failed.
+    - **Correction to the fix comment:** the green main run `53160957284` skipped the Rust checks, so it proves nothing about the roughly 800 tests not run. Better evidence: DEV-2558's merge run `53160376296` passed them, and apart from ticket files only `.tasks/DEV/automation.yml` and two UI files differ between its commit and main.
+    - **Other test that reads the rules:** `dev370_release_waiting_checks_test` passes too.
+    - **Still open:** the full CI run. The merge runs it and doesn't land if it fails, so I did not add the tag `continues`.
+    - **Seen outside this change, no ticket filed:** `~/Development/standards/configs/lotar/README.md` line 186 still says the release goes to `@fix`; the rule says `@release`.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^(dev892_release_merge_done_test|dev370_release_waiting_checks_test)::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: not repeated in review, the fix agent reports it passed
+    - command: full CI run
+      result: not_run
+      reason: the merge runs it
+  job: job-20270101T175334.180Z-66
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551f3091e9985f8cf779a85499bf869e4ca654930ebf53ef7815b81ed30e058a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59b21073fec9f2505ec78e2a66a592bfdef9f93550c917516bb9857992b9274a
+description: "`dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket` fails on main since `a27a23792`, so the CI run of every merge fails.\n\n## Found\n\n- Main: https://github.com/localtaskrepo/lotar/actions/runs/53165124392 (on `a27a23792`)\n- Merge of DEV-2561, same test, also on the rerun: https://github.com/localtaskrepo/lotar/actions/runs/53166327750\n\n## Cause\n\n`a27a23792` copied new rules from standards into `.tasks/DEV/automation.yml`. The test reads that file, and its sample tickets are out of date:\n\n- A release ticket now must not come from outside (`not: *outside`). A ticket without a reporter counts as outside, and the test's tickets have none. So \"Merge agent lifecycle\" runs instead of \"Release merged: finish the release\".\n- That rule now assigns `@release`, not `@fix`.\n\nThe rules look intended; the test needs the change.\n\n## Fix, tried in DEV-2561's worktree\n\nWith this patch the test passes (run alone). It is not committed anywhere. Also change `@fix` to `@release` in the comments at the top of the file and above the agent profiles.\n\n```diff\ndiff --git a/crates/lotar-lib/tests/dev892_release_merge_done_test.rs b/crates/lotar-lib/tests/dev892_release_merge_done_test.rs\nindex 7e6fa365f..fe8c5ac24 100644\n--- a/crates/lotar-lib/tests/dev892_release_merge_done_test.rs\n+++ b/crates/lotar-lib/tests/dev892_release_merge_done_test.rs\n@@ -15,14 +15,14 @@ fn merge_job_waits_for_delivery_except_on_a_release_ticket() {\n     let tasks = tmp.path().join(\".tasks\");\n     std::fs::create_dir_all(tasks.join(\"DEV\")).unwrap();\n     // The rules name @fix and @merge: as agent profiles, not people.\n-    std::fs::write(tasks.join(\"config.yml\"), \"default:\\n  project: DEV\\nagents:\\n  fix: &agent\\n    runner: command\\n    command: 'true'\\n  merge: *agent\\n\")\n+    std::fs::write(tasks.join(\"config.yml\"), \"default:\\n  project: DEV\\nagents:\\n  fix: &agent\\n    runner: command\\n    command: 'true'\\n  merge: *agent\\n  release: *agent\\n\")\n         .unwrap();\n     std::fs::write(tasks.join(\"DEV/config.yml\"), \"issue:\\n  states: [Todo, InProgress, Merging, HelpNeeded, Blocked, Done, WontDo]\\n\").unwrap();\n     std::fs::copy(std::path::Path::new(env!(\"REPO_ROOT\")).join(\".tasks/DEV/automation.yml\"), tasks.join(\"DEV/automation.yml\")).unwrap();\n     for (id, title) in [(1, \"Release v9.9.9\"), (2, \"Fix a bug\")] {\n         std::fs::write(\n             tasks.join(format!(\"DEV/{id}.yml\")),\n-            format!(\"title: {title}\\nstatus: Merging\\npriority: Medium\\ntype: Chore\\nassignee: '@merge'\\ncreated: 2026-11-26T00:00:00Z\\n\"),\n+            format!(\"title: {title}\\nstatus: Merging\\npriority: Medium\\ntype: Chore\\nassignee: '@merge'\\nreporter: claude\\ncreated: 2026-11-26T00:00:00Z\\n\"),\n         )\n         .unwrap();\n     }\n@@ -34,7 +34,7 @@ fn merge_job_waits_for_delivery_except_on_a_release_ticket() {\n     assert!(!names.contains(&\"Merge agent lifecycle\"), \"{names:?}\");\n     let after = release.task_after.unwrap();\n     assert_ne!(after.status.to_string(), \"Done\", \"{names:?}\");\n-    assert_eq!(after.assignee.as_deref(), Some(\"@fix\"), \"{names:?}\");\n+    assert_eq!(after.assignee.as_deref(), Some(\"@release\"), \"{names:?}\");\n \n     let other = AutomationService::simulate(&tasks, \"DEV-2\", AutomationEvent::JobCompleted).unwrap();\n     let names: Vec<&str> = other.rules.iter().map(|rule| rule.name.as_str()).collect();\n```\n\n## Done when\n\n- [x] `cargo nextest run --cargo-profile dev -E 'test(/^dev892_release_merge_done_test::/)'` passes with main's rules.\n- [ ] The CI run passes in full. It stopped at this failure with 793 of 5,854 tests not run, so others may fail too."
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: ci:dev892-release-rule
+  provider: claudeAgent
+history:
+- at: 2027-01-01T17:42:54.883938+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T17:42:58.077898+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T17:42:59.975768+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T17:44:07.817574+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T17:44:11.974411+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551f3091e9985f8cf779a85499bf869e4ca654930ebf53ef7815b81ed30e058a
+- at: 2027-01-01T17:44:42.705621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2564"]}'
+- at: 2027-01-01T17:45:05.022453+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2561"]}'
+- at: 2027-01-01T17:46:15.124386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2563"]}'
+- at: 2027-01-01T17:52:25.025135+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2027-01-01T17:52:50.836328+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2027-01-01T17:52:52.344047+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light'
+    new: '@review-critical'
+- at: 2027-01-01T17:54:04.642788+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59b21073fec9f2505ec78e2a66a592bfdef9f93550c917516bb9857992b9274a
+- at: 2027-01-01T17:55:48.623747+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2558"]}'
+- at: 2027-01-01T17:55:57.350152+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2027-01-01T17:55:59.363932+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff
+- at: 2027-01-01T18:10:29.204870+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2566"]}'
+fix_provider: claude

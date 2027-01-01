@@ -1,19 +1,24 @@
 title: 'lotar stats time-in-status and effort --transitions take minutes on a large repo: git history is read again for every ticket'
-status: Reviewing
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
 created: 2027-01-01T15:24:21.148775+00:00
-modified: 2027-01-01T15:41:46.636029+00:00
+modified: 2027-01-01T17:45:35.726536+00:00
 effort: 2.21pt
 relationships:
+  depends_on:
+  - DEV-2568
   related:
   - DEV-2559
   - DEV-2299
   - DEV-2073
   - DEV-2562
   - DEV-2563
+  - DEV-1206
+  - DEV-995
+  - DEV-2568
+  - DEV-2564
 comments:
 - date: 2027-01-01T15:36:11.753927+00:00
   author: claude
@@ -52,9 +57,125 @@ comments:
       reason: no UI spec reaches the change
     next: Review
   job: job-20270101T152605.164Z-24
+- date: 2027-01-01T16:20:17.272383+00:00
+  author: claude
+  text: |-
+    DEV-2563 changes the same lines of `stats/effort.rs`, so the branch that lands second gets a small conflict.
+
+    - **Resolve:** keep DEV-2563's `for` loop, with your `let mut reader = …for_tickets(…)` line above it and `let history = reader.value_history(&file_rel, parse_status_from_yaml)?;` inside.
+    - Its test in `stats_git_test.rs` checks that git's error is still reported.
+- date: 2027-01-01T16:20:36.271154+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Both commands now read git's history once per command, and the results match the installed build. No blocking or minor findings, no tickets filed.
+
+    - **Read:** the whole diff of `87d7561d3` (on top of current main), its callers, this ticket, DEV-2562 and DEV-2563.
+    - **Full run:** `stats time-in-status --since 1d` on this repo took 16.5 s here (fix agent: 9.8 s), under the 30 s target.
+    - **Same output as the installed build:** 50 tickets spread over the project, 2026-10-01 to 2026-12-30, byte for byte. 29 of them had time in the window for `time-in-status`; `effort --transitions Done` counted 29.
+    - **Single ticket:** `stats status --time-in-status` and `history-by-field status` gave the same output for DEV-995, DEV-1206 and DEV-2299. I didn't time them.
+    - **Merges, moves, archive, `Ä`, renamed tasks folder:** this repo has no merge commits, so the new test on 12 generated histories covers these. It passes, also with git's `log.follow=true`.
+    - **The fix agent's open check:** `hanging_cat_file_fails_the_activity_feed_at_the_timeout` ran here and passes.
+    - **git errors:** `effort --transitions` still hides them, as before this change; DEV-2563 covers it.
+    - **DEV-2562** changes the final sort in the same file (`stats/status.rs`), in other lines; whichever lands second keeps both.
+  report:
+    checks:
+    - command: cargo nextest run (dev2561, dev2299, dev2308, dev2168, stats, history, feed, changelog, timeline, blob, cat_file; 255 tests)
+      result: passed
+    - command: cargo clippy --all-targets --all-features, lint:backend:features
+      result: passed
+    - command: npm run lint:frontend, lint:js, lint:fmt, lint:gates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    - command: npm run fmt:js:check
+      result: not_run
+      reason: no JS, TS or Vue file changed
+    next: Merge
+  job: job-20270101T154133.624Z-36
+- date: 2027-01-01T17:07:13.438909+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/53166327750 failed on `e440e6a0dfd0`, and again when its failed jobs reran. Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 53166327750 --log-failed --attempt 2`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2554202Z         FAIL [   0.048s] (5058/5854) lotar-lib::integration dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2555913Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2556667Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2557076Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2558147Z     test dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2558924Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2559100Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2559347Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2559521Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2560376Z         dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2561043Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2561683Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3728 filtered out; finished in 0.04s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2562649Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2563275Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2563665Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2565332Z     thread 'dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket' (293155) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:33:5:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2567487Z     [\"Merge agent lifecycle\", \"Merged: queue the live step\", \"Planner: a job ended\"]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2568783Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2569314Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2570314Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2571318Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2572358Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2574184Z        2: <integration::dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2575933Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2577481Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2578984Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2579669Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:54.2580381Z   Cancelling due to test failure: 3 tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1057734Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1059074Z      Summary [ 548.326s] 5061/5854 tests run: 5060 passed (2 slow, 2 leaky), 1 failed, 0 skipped\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1060888Z         FAIL [   0.048s] (5058/5854) lotar-lib::integration dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1061817Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1062055Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1062169Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1062726Z     test dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1063192Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1063290Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1063426Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1063525Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1064001Z         dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1064669Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1065040Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3728 filtered out; finished in 0.04s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1065582Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1065935Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1066161Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1067397Z     thread 'dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket' (293155) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:33:5:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1068600Z     [\"Merge agent lifecycle\", \"Merged: queue the live step\", \"Planner: a job ended\"]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1069090Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1069385Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1069978Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1070551Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1071125Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1072254Z        2: <integration::dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1073299Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1074095Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1074956Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1075348Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1076159Z warning: 793/5854 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1439790Z error: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T17:06:56.1470536Z ##[error]Process completed with exit code 100.\n```\n\n- Rebased `agent/DEV-2561` onto `main` (`a27a23792961`): `e440e6a0dfd0`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53166327750'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53166327750'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53166327750'
+    next: The merge agent takes over in a new session
+- date: 2027-01-01T17:43:29.311378+00:00
+  author: claude
+  text: |-
+    Not merged: CI fails on a test that is already broken on main, not on this branch.
+
+    - **Failing test:** `dev892_release_merge_done_test`. Main's own run on `a27a23792` fails on it too: https://github.com/localtaskrepo/lotar/actions/runs/53165124392
+    - **Cause:** `a27a23792` copied new release rules from standards; the test's sample tickets don't fit them. Nothing in this branch touches the test or the rules.
+    - **Fix:** filed as [DEV-2568](https://lotar.pyxzl.net/task/DEV-2568) (High, on @fix) with a patch. With it the test passes here, run alone.
+    - **Still unknown:** CI stopped at this failure with 793 of 5,854 tests not run, so this branch needs a full run after the fix.
+    - **Extra local run:** 113 `dev503_harness_jobs_test` tests failed in the sandbox, at least 89 error lines being `/tmp/harnessmux-…: Operation not permitted`. I didn't rerun them outside it. CI reported no `dev503` failure.
+    - **State:** `agent/DEV-2561` is unchanged at `e440e6a0d`, rebased on main `a27a23792`. Nothing pushed to main; the `merge/DEV-2561` branch on GitHub is gone.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: no result checked; the CI run failed on main's broken test
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53166327750, dev892 test, fails on main too (DEV-2568)'
+    - command: npm run -s smoke
+      result: not_run
+      reason: no result checked; the CI run failed on main's broken test
+    next: 'After DEV-2568 is on main: rebase, new CI run, fast-forward'
+  job: job-20270101T163033.271Z-31
+- date: 2027-01-01T17:43:32.156659+00:00
+  author: claude
+  text: |-
+    CI fails on a test that main broke (DEV-2568 fixes it). When should DEV-2561 merge?
+
+    Options:
+    - wait: After DEV-2568 is on main, with a new full CI run (recommended)
+    - now: Merge now, although CI is red and 793 tests did not run
+  question:
+    options:
+    - key: wait
+      label: After DEV-2568 is on main, with a new full CI run
+    - key: now
+      label: Merge now, although CI is red and 793 tests did not run
+    recommended: wait
+  job: job-20270101T163033.271Z-31
+- date: 2027-01-01T17:45:00.327475+00:00
+  author: triage
+  text: |-
+    Answer: wait (After DEV-2568 is on main, with a new full CI run)
+
+    Not yours: main's checks are red, so this waits for DEV-2568, then a new full CI run. From `docs/decisions/2026-12-19-agents-own-failures.md` and `2026-11-15-inbox-triage.md` (point 2) in standards. To undo: remove the link to DEV-2568 and set the ticket back to Merging.
+  answer:
+    to: 2027-01-01T17:43:32.156659+00:00
+    choice:
+    - wait
+    note: 'Not yours: main''s checks are red, so this waits for DEV-2568, then a new full CI run. From `docs/decisions/2026-12-19-agents-own-failures.md` and `2026-11-15-inbox-triage.md` (point 2) in standards. To undo: remove the link to DEV-2568 and set the ticket back to Merging.'
+- date: 2027-01-01T17:45:13.669790+00:00
+  author: triage
+  text: |-
+    Blocked until [DEV-2568](https://lotar.pyxzl.net/task/DEV-2568) is done; nothing for you to do.
+
+    - **Why:** CI fails on `dev892_release_merge_done_test`, broken on main by `a27a23792`, not by this branch.
+    - **Then:** the ticket goes on by itself. `agent/DEV-2561` (`e440e6a0d`) gets rebased on the fixed main and needs a full CI run before it merges.
+  job: job-20270101T174408.950Z-59
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af988a9e9796d63e93533b0a2b206349825fb62405b736c46584935a7d06cf475
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff58d83769f4757a7d37f4322708ca26ecddf8dec351462a5892c6cf7d877952
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66836c084a89ddd8063649d933284f2027efb54d73a756702afc837ea5fd6e12
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6e324834660f3fa960501e16994d3805d9347ae060f402a4abcc434ff783831
 description: |-
   `lotar stats time-in-status` didn't finish within 100 s on this repo (spare pass DEV-2559). The time grows with the number of tickets looked at, also with a short `--since`.
 
@@ -84,6 +205,8 @@ description: |-
   - [x] When git fails, the commands report the error as they do now.
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-01T15:24:24.466929+00:00
   actor: claude
@@ -171,4 +294,113 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff58d83769f4757a7d37f4322708ca26ecddf8dec351462a5892c6cf7d877952
+- at: 2027-01-01T16:20:37.403049+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1206","DEV-995"]}'
+- at: 2027-01-01T16:20:47.614817+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-01T16:20:48.595010+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2027-01-01T17:07:14.761015+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66836c084a89ddd8063649d933284f2027efb54d73a756702afc837ea5fd6e12
+- at: 2027-01-01T17:42:52.083242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2568"]}'
+- at: 2027-01-01T17:43:45.499478+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2027-01-01T17:43:46.869453+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2027-01-01T17:43:49.546393+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2564"]}'
+- at: 2027-01-01T17:43:49.863296+00:00
+  actor: mallox
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T17:43:50.339096+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare
+- at: 2027-01-01T17:43:52.496035+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triage-start
+- at: 2027-01-01T17:43:53.784530+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, triage-start
+    new: spare
+- at: 2027-01-01T17:44:22.035736+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triaged
+- at: 2027-01-01T17:44:24.415043+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6e324834660f3fa960501e16994d3805d9347ae060f402a4abcc434ff783831
+- at: 2027-01-01T17:45:05.021596+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2568"]}'
+- at: 2027-01-01T17:45:30.705145+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2027-01-01T17:45:35.726536+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, triaged
+    new: spare
 fix_provider: claude

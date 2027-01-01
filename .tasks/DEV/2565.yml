@@ -1,0 +1,408 @@
+title: Major upgrades 2027-01
+status: Merging
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T16:28:19.946359+00:00
+modified: 2027-01-01T17:29:07.007202+00:00
+relationships:
+  blocks:
+  - DEV-2567
+  related:
+  - DEV-123
+  - DEV-2567
+comments:
+- date: 2027-01-01T17:20:37.345579+00:00
+  author: claude
+  text: |-
+    mermaid is upgraded to 13.0.0 and TypeScript 7 stays held. Not live yet.
+
+    **mermaid 12.4.1 -> 13.0.0** (`dbaf3d06b`)
+    - Web bundle before compression: 7.7 MB -> 5.0 MB; gzipped: 2.2 MB -> 1.7 MB. 111 packages gone, 37 new ones, all published by the Mermaid project.
+    - You will see new colours: v13 redrew its `default` and `dark` themes. I kept them, as dark mode is easier to read. `theme: 'classic'` and `'classic-dark'` would bring the old ones back.
+    - Ten diagram types compared side by side in light and dark: all draw. In light mode, the text on a red (`crit`) gantt bar is now dark and harder to read.
+    - No longer drawn without extra Mermaid plugins: math, icons, hand-drawn style, ELK layout. No ticket here uses them.
+    - Fixed on the way: v13 wraps a failed download in its own error, so lotar would have reloaded the page and lost a draft. The test failed first, then passed (`view/utils/chunkLoad.ts`).
+    - Removed as no longer needed: the chunk-size exception for Mermaid in `vite.config.mts` (no chunk is above 520 kB now), `type-fest`, and a cleanup step. Mermaid's chunks now carry their package's name.
+    - Scripts, `javascript:` links and raw HTML in a diagram stay blocked. Web links work, as before; `docs/help/comment.md` said they didn't, corrected.
+
+    **TypeScript 6.0.3 -> 7.1.2: held**
+    - The newest stable `typescript-eslint` (8.79.0) still requires TypeScript below 6.1.0. Tracked in DEV-123.
+
+    **Overlap with main:** none.
+
+    **Screenshots** (task panel)
+    - All types, v12 left, v13 right: [types-v12-v13-dark](attachment:types-v12-v13-dark.844f682941157905e7dbf4ee03277faa.png), [types-v12-v13-light](attachment:types-v12-v13-light.e95c0706b4781dea613c46a4365af10b.png)
+    - description, before: [dark 390](attachment:description-before-dark-390.70719666a29b849a15521b6b32fa8f34.png), [dark 1440](attachment:description-before-dark-1440.ef7b91771152d11ef46aee6a7f9b9b35.png), [dark 1920](attachment:description-before-dark-1920.d16a29df8f31674961ed0e506618634a.png), [light 390](attachment:description-before-light-390.089f877cf58f96a3e0ec28af522f844e.png), [light 1440](attachment:description-before-light-1440.bc1892cb67508a394e6a762dc78611d1.png), [light 1920](attachment:description-before-light-1920.bbbad951f8bdfdefa4ac8c66da260802.png)
+    - description, after: [dark 390](attachment:description-after-dark-390.47f9dd703f7fe609afef8f15d0913639.png), [dark 1440](attachment:description-after-dark-1440.2fe2c99ef25461735dbabe2b940e4e35.png), [dark 1920](attachment:description-after-dark-1920.e187a084d9347adabc67540ddafa8ad8.png), [light 390](attachment:description-after-light-390.398c7ba7ebf3a697fbde7c0dc5879b57.png), [light 1440](attachment:description-after-light-1440.1cef3e853c4cd983f373f16a9415bfe0.png), [light 1920](attachment:description-after-light-1920.756e5db848e8ddd597f3ea5efa092c27.png)
+    - comments, before: [dark 390](attachment:comments-before-dark-390.77f3bb228f299403fa8d7afcea0745a8.png), [dark 1440](attachment:comments-before-dark-1440.c516372c7adace13de78e3f824af4ffd.png), [dark 1920](attachment:comments-before-dark-1920.91d8207f518ff8ef3e1cc43af419f3d4.png), [light 390](attachment:comments-before-light-390.0392f1f5ffd2009492e96e5d889e84c9.png), [light 1440](attachment:comments-before-light-1440.42c3ced72009b938a9a0f4a374563177.png), [light 1920](attachment:comments-before-light-1920.2e8927f212a428ea9c72fa62a3f1e3dc.png)
+    - comments, after: [dark 390](attachment:comments-after-dark-390.ed44fe6c72f8e28388a143ce3d378008.png), [dark 1440](attachment:comments-after-dark-1440.7f3a278926f9fb20f6bacd16c455bdcb.png), [dark 1920](attachment:comments-after-dark-1920.db4b44decd5defe316216b92d2fba9b5.png), [light 390](attachment:comments-after-light-390.97ab92ea7cfc2fc824efcf497a51d3c6.png), [light 1440](attachment:comments-after-light-1440.aa2e3c73a51bb353abe428e18e230130.png), [light 1920](attachment:comments-after-light-1920.58875472f67270cf911c7375cd3abbfb.png)
+    - viewport-comments, before: [dark 390](attachment:viewport-comments-before-dark-390.77f3bb228f299403fa8d7afcea0745a8.png), [light 390](attachment:viewport-comments-before-light-390.0392f1f5ffd2009492e96e5d889e84c9.png)
+    - viewport-comments, after: [dark 390](attachment:viewport-comments-after-dark-390.409132e44d227fed80abca41e09ab9c6.png), [light 390](attachment:viewport-comments-after-light-390.57f7703171403d5beca6d404f2613816.png)
+    - viewport-description, before: [dark 390](attachment:viewport-description-before-dark-390.70719666a29b849a15521b6b32fa8f34.png), [light 390](attachment:viewport-description-before-light-390.089f877cf58f96a3e0ec28af522f844e.png)
+    - viewport-description, after: [dark 390](attachment:viewport-description-after-dark-390.47f9dd703f7fe609afef8f15d0913639.png), [light 390](attachment:viewport-description-after-light-390.398c7ba7ebf3a697fbde7c0dc5879b57.png)
+  report:
+    commits:
+    - hash: dbaf3d06b
+      what: mermaid 13.0.0, chunk error fix, obsolete config removed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: supply-chain.ts
+      result: passed
+    - command: npm audit signatures
+      result: passed
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20270101T170621.764Z-20
+- date: 2027-01-01T17:23:39.386076+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20270101T172318.070Z-34
+- date: 2027-01-01T17:28:47.001389+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    mermaid 13.0.0 is ready to merge and the TypeScript 7 hold is justified. One minor finding, filed as [DEV-2567](https://lotar.pyxzl.net/task/DEV-2567).
+
+    - **Done when:** met. `typescript-eslint` 8.79.0 is the newest and requires TypeScript `<6.1.0`; the hold is noted in DEV-123. `npm outdated` lists no other major.
+    - **Lockfile:** only mermaid and its 37 own packages are new or changed, 113 entries removed (the fix comment says 111). No install scripts.
+    - **Draft-loss fix:** the new test fails with the old `view/utils/chunkLoad.ts` and passes with the new one.
+    - **Chunk-size exception removed:** holds. The largest chunk is 425 kB, the limit 520 kB, and the build gives no warning.
+    - **Security, tried in the app:** script and image tags in labels show as text, a `javascript:` link is dropped, and a diagram can't switch to `loose`. Nothing ran and no outside request was made. A web link works, as `docs/help/comment.md` now says.
+    - **Cleanup step removed:** holds. A diagram that fails to draw leaves nothing behind in the page.
+    - **Screenshots:** read all of the fix agent's, and took my own of the task description in light and dark at 1920, 1440 and 390 px. No sideways scroll at 390 px, and long labels fit.
+    - **Minor (DEV-2567):** in light mode, the label on a red `crit` gantt bar is dark and hard to read. Measured contrast is 3.86:1, against 4.0:1 before, so it doesn't block.
+  report:
+    checks:
+    - command: lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: ui.mermaid smoke (6 tests)
+      result: passed
+    - command: supply-chain.ts main
+      result: passed
+    - command: npm audit signatures
+      result: passed
+    - command: Rust and workflow lint
+      result: not_run
+      reason: no Rust or workflow change
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20270101T172350.702Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e36bd116df1cc2944586e76d8a3182556009724479e776f8af0ac4bf6e2baf
+- attachment: description-after-dark-1440.2fe2c99ef25461735dbabe2b940e4e35.png
+- attachment: description-after-dark-1920.e187a084d9347adabc67540ddafa8ad8.png
+- attachment: description-after-dark-390.47f9dd703f7fe609afef8f15d0913639.png
+- attachment: description-after-light-1440.1cef3e853c4cd983f373f16a9415bfe0.png
+- attachment: description-after-light-1920.756e5db848e8ddd597f3ea5efa092c27.png
+- attachment: description-after-light-390.398c7ba7ebf3a697fbde7c0dc5879b57.png
+- attachment: description-before-dark-1440.ef7b91771152d11ef46aee6a7f9b9b35.png
+- attachment: description-before-dark-1920.d16a29df8f31674961ed0e506618634a.png
+- attachment: description-before-dark-390.70719666a29b849a15521b6b32fa8f34.png
+- attachment: description-before-light-1440.bc1892cb67508a394e6a762dc78611d1.png
+- attachment: description-before-light-1920.bbbad951f8bdfdefa4ac8c66da260802.png
+- attachment: description-before-light-390.089f877cf58f96a3e0ec28af522f844e.png
+- attachment: comments-after-dark-1440.7f3a278926f9fb20f6bacd16c455bdcb.png
+- attachment: comments-after-dark-1920.db4b44decd5defe316216b92d2fba9b5.png
+- attachment: comments-after-dark-390.ed44fe6c72f8e28388a143ce3d378008.png
+- attachment: comments-after-light-1440.aa2e3c73a51bb353abe428e18e230130.png
+- attachment: comments-after-light-1920.58875472f67270cf911c7375cd3abbfb.png
+- attachment: comments-after-light-390.97ab92ea7cfc2fc824efcf497a51d3c6.png
+- attachment: comments-before-dark-1440.c516372c7adace13de78e3f824af4ffd.png
+- attachment: comments-before-dark-1920.91d8207f518ff8ef3e1cc43af419f3d4.png
+- attachment: comments-before-dark-390.77f3bb228f299403fa8d7afcea0745a8.png
+- attachment: comments-before-light-1440.42c3ced72009b938a9a0f4a374563177.png
+- attachment: comments-before-light-1920.2e8927f212a428ea9c72fa62a3f1e3dc.png
+- attachment: comments-before-light-390.0392f1f5ffd2009492e96e5d889e84c9.png
+- attachment: viewport-comments-after-dark-390.409132e44d227fed80abca41e09ab9c6.png
+- attachment: viewport-comments-after-light-390.57f7703171403d5beca6d404f2613816.png
+- attachment: viewport-comments-before-dark-390.77f3bb228f299403fa8d7afcea0745a8.png
+- attachment: viewport-comments-before-light-390.0392f1f5ffd2009492e96e5d889e84c9.png
+- attachment: viewport-description-after-dark-390.47f9dd703f7fe609afef8f15d0913639.png
+- attachment: viewport-description-after-light-390.398c7ba7ebf3a697fbde7c0dc5879b57.png
+- attachment: viewport-description-before-dark-390.70719666a29b849a15521b6b32fa8f34.png
+- attachment: viewport-description-before-light-390.089f877cf58f96a3e0ec28af522f844e.png
+- attachment: types-v12-v13-dark.844f682941157905e7dbf4ee03277faa.png
+- attachment: types-v12-v13-light.e95c0706b4781dea613c46a4365af10b.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9845811547c93ad5c1df2a398200f868843bf8d814354a10e3070f4e3717c15e
+description: |-
+  A major version behind in this repo:
+
+  - `mermaid` 12.4.1 -> 13.0.0 (2026-12-16): a rewrite with a new core and one package per diagram type. Check the bundle size and the rendered diagrams. https://github.com/mermaid-js/mermaid/blob/mermaid%4013.0.0/packages/mermaid/CHANGELOG.md
+  - `typescript` 6.0.3 -> 7.1.2 (2026-12-17): still blocked on 2027-01-01 by `typescript-eslint` 8.79.0 (<6.1.0); tracked in DEV-123. Recheck, else hold again. https://devblogs.microsoft.com/typescript/
+
+  Check: `npm outdated`.
+
+  Done when each is upgraded or held with its reason in this ticket.
+
+  Follow `.agents/skills/major-upgrades/SKILL.md` in `~/Development/standards`, Per repo. Versions are the newest at least 3 days old on 2027-01-01. Found by STD-1826.
+tags:
+- health
+- spare
+- ui
+custom_fields:
+  finding: major:2027-01
+  provider: claudeAgent
+history:
+- at: 2027-01-01T16:28:24.680258+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2027-01-01T16:28:26.255181+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T17:05:17.454136+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2027-01-01T17:05:18.394768+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T17:06:43.920331+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T17:06:46.265440+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e36bd116df1cc2944586e76d8a3182556009724479e776f8af0ac4bf6e2baf
+- at: 2027-01-01T17:20:12.109113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-dark-1440.2fe2c99ef25461735dbabe2b940e4e35.png
+- at: 2027-01-01T17:20:12.342189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-dark-1920.e187a084d9347adabc67540ddafa8ad8.png
+- at: 2027-01-01T17:20:12.577597+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-dark-390.47f9dd703f7fe609afef8f15d0913639.png
+- at: 2027-01-01T17:20:12.800899+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-light-1440.1cef3e853c4cd983f373f16a9415bfe0.png
+- at: 2027-01-01T17:20:13.007165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-light-1920.756e5db848e8ddd597f3ea5efa092c27.png
+- at: 2027-01-01T17:20:13.246632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-light-390.398c7ba7ebf3a697fbde7c0dc5879b57.png
+- at: 2027-01-01T17:20:13.474711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-before-dark-1440.ef7b91771152d11ef46aee6a7f9b9b35.png
+- at: 2027-01-01T17:20:13.724195+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-before-dark-1920.d16a29df8f31674961ed0e506618634a.png
+- at: 2027-01-01T17:20:13.947807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-before-dark-390.70719666a29b849a15521b6b32fa8f34.png
+- at: 2027-01-01T17:20:14.175662+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-before-light-1440.bc1892cb67508a394e6a762dc78611d1.png
+- at: 2027-01-01T17:20:14.385585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-before-light-1920.bbbad951f8bdfdefa4ac8c66da260802.png
+- at: 2027-01-01T17:20:14.626555+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-before-light-390.089f877cf58f96a3e0ec28af522f844e.png
+- at: 2027-01-01T17:20:14.844772+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-after-dark-1440.7f3a278926f9fb20f6bacd16c455bdcb.png
+- at: 2027-01-01T17:20:15.071071+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-after-dark-1920.db4b44decd5defe316216b92d2fba9b5.png
+- at: 2027-01-01T17:20:15.303252+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-after-dark-390.ed44fe6c72f8e28388a143ce3d378008.png
+- at: 2027-01-01T17:20:15.534454+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-after-light-1440.aa2e3c73a51bb353abe428e18e230130.png
+- at: 2027-01-01T17:20:15.761051+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-after-light-1920.58875472f67270cf911c7375cd3abbfb.png
+- at: 2027-01-01T17:20:15.988873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-after-light-390.97ab92ea7cfc2fc824efcf497a51d3c6.png
+- at: 2027-01-01T17:20:16.195629+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-before-dark-1440.c516372c7adace13de78e3f824af4ffd.png
+- at: 2027-01-01T17:20:16.395237+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-before-dark-1920.91d8207f518ff8ef3e1cc43af419f3d4.png
+- at: 2027-01-01T17:20:16.602116+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-before-dark-390.77f3bb228f299403fa8d7afcea0745a8.png
+- at: 2027-01-01T17:20:16.831066+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-before-light-1440.42c3ced72009b938a9a0f4a374563177.png
+- at: 2027-01-01T17:20:17.043752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-before-light-1920.2e8927f212a428ea9c72fa62a3f1e3dc.png
+- at: 2027-01-01T17:20:17.272050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comments-before-light-390.0392f1f5ffd2009492e96e5d889e84c9.png
+- at: 2027-01-01T17:20:17.467651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-comments-after-dark-390.409132e44d227fed80abca41e09ab9c6.png
+- at: 2027-01-01T17:20:17.666739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-comments-after-light-390.57f7703171403d5beca6d404f2613816.png
+- at: 2027-01-01T17:20:17.882832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-comments-before-dark-390.77f3bb228f299403fa8d7afcea0745a8.png
+- at: 2027-01-01T17:20:18.097707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-comments-before-light-390.0392f1f5ffd2009492e96e5d889e84c9.png
+- at: 2027-01-01T17:20:18.300759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-description-after-dark-390.47f9dd703f7fe609afef8f15d0913639.png
+- at: 2027-01-01T17:20:18.499076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-description-after-light-390.398c7ba7ebf3a697fbde7c0dc5879b57.png
+- at: 2027-01-01T17:20:18.698856+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-description-before-dark-390.70719666a29b849a15521b6b32fa8f34.png
+- at: 2027-01-01T17:20:18.916867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-description-before-light-390.089f877cf58f96a3e0ec28af522f844e.png
+- at: 2027-01-01T17:20:19.126645+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:types-v12-v13-dark.844f682941157905e7dbf4ee03277faa.png
+- at: 2027-01-01T17:20:19.344+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:types-v12-v13-light.e95c0706b4781dea613c46a4365af10b.png
+- at: 2027-01-01T17:20:20.191976+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, ui
+- at: 2027-01-01T17:20:52.093678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T17:23:44.412269+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T17:23:56.914677+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9845811547c93ad5c1df2a398200f868843bf8d814354a10e3070f4e3717c15e
+- at: 2027-01-01T17:28:18.260699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2567"],"related":["DEV-2567"]}'
+- at: 2027-01-01T17:29:04.542666+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, review-passed
+- at: 2027-01-01T17:29:07.007202+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, ui, review-passed
+    new: health, spare, ui
+fix_provider: claude

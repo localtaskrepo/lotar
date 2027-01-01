@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-23T02:00:54.370436+00:00
-modified: 2026-12-31T18:11:03.268870+00:00
+modified: 2027-01-01T16:59:58.247670+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -25,6 +25,7 @@ relationships:
   - DEV-1523
   - DEV-2440
   - DEV-2509
+  - DEV-2566
   parent: DEV-1335
 comments:
 - date: 2026-12-23T02:01:57.983097+00:00
@@ -329,4 +330,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2509"]}'
+- at: 2027-01-01T16:59:58.247670+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2566"]}'
 fix_provider: claude
